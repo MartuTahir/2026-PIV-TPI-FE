@@ -6,6 +6,9 @@ import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 
+/** Where a denial goes unless the route says otherwise (and where a hidden route goes if the snapshot failed). */
+const DEFAULT_REDIRECT = '/dashboard';
+
 /**
  * Route-level half of the same policy the templates read. Declared as
  * CanMatchFn on purpose: the router then rejects the route before resolving
@@ -16,7 +19,7 @@ import { TokenStoreService } from '../services/token-store.service';
  *
  * Use `hiddenPermissionGuard` to hide the route instead of redirecting.
  */
-export function permissionGuard(capability: Capability, redirectTo = '/dashboard'): CanMatchFn {
+export function permissionGuard(capability: Capability, redirectTo = DEFAULT_REDIRECT): CanMatchFn {
   return guardWith(capability, redirectTo);
 }
 
@@ -55,7 +58,7 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
       if (permissions.can(capability)) return true;
       // Hide the route, unless the snapshot failed: "unknown" must not read as "does not exist".
       if (redirectTo === null && capabilities.state() !== 'error') return false;
-      const destination = redirectTo ?? '/dashboard';
+      const destination = redirectTo ?? DEFAULT_REDIRECT;
       const navigation = router.currentNavigation();
       const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';
@@ -64,7 +67,7 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
       const organizationSlug =
         attemptedSegments[0]?.path === 'o' ? attemptedSegments[1]?.path : undefined;
       const target =
-        destination === '/dashboard' && organizationSlug
+        destination === DEFAULT_REDIRECT && organizationSlug
           ? ['/o', organizationSlug, 'dashboard']
           : [destination];
       return router.createUrlTree(target, {

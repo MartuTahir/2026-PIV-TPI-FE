@@ -8,6 +8,7 @@ import { platformGatesGuard } from '../../core/guards/platform-gates.guard';
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
 import { I18nPort } from '../../core/i18n';
 import { platformContextGuard } from '../../core/organization/organization-context.guard';
+import { TokenStoreService } from '../../core/services/token-store.service';
 
 /** Platform console mounted beneath `/platform`, separate from organization routes. */
 export const PLATFORM_ROUTES: Routes = [
@@ -115,6 +116,24 @@ export const PLATFORM_ROUTES: Routes = [
       {
         path: '',
         loadChildren: () => import('../auth/auth.routes').then(m => m.PLATFORM_AUTH_ROUTES),
+      },
+      {
+        // An unknown path with a session (also a route hidden from this account) gets the 404 with
+        // the topbar and the sidebar. It sits after the sign-in routes so they keep matching first;
+        // without a session it does not match, and the fallback below sends the visitor to login.
+        path: '',
+        canMatch: [(): boolean => inject(TokenStoreService).isAuthenticated()],
+        canActivate: [platformGuard],
+        component: MainLayoutComponent,
+        children: [
+          {
+            path: '**',
+            loadComponent: () =>
+              import('../../core/ui/not-found-page/not-found-page.component').then(
+                m => m.NotFoundPageComponent,
+              ),
+          },
+        ],
       },
       { path: '**', redirectTo: 'login' },
     ],

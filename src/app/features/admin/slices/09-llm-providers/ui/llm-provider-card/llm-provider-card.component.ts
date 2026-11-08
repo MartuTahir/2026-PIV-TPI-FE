@@ -6,11 +6,13 @@ import {
   Component,
   computed,
   effect,
+  DestroyRef,
   ElementRef,
   inject,
   Injector,
   input,
   output,
+  Renderer2,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -34,6 +36,11 @@ import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-
 
 // The test result moved to the models; it stays importable from here for the screens that used it.
 export type { ProviderTestState } from '../../data-access/llm-provider.models';
+
+/** A click closes the gesture of the pointerup before it if it comes within this many ms of it. */
+const GESTURE_CLICK_WINDOW_MS = 1000;
+/** Pointer travel from pointerdown to pointerup that makes a gesture a drag, not a click. */
+const DRAG_DISTANCE_PX = 4;
 
 /** Menu actions of a provider card. */
 export type ProviderCardAction =
@@ -66,14 +73,19 @@ export type ProviderCardAction =
   templateUrl: './llm-provider-card.component.html',
   styleUrl: './llm-provider-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(pointerdown)': 'rememberSelection()', '(document:pointerup)': 'endGesture()' },
+  host: { '(pointerdown)': 'rememberSelection($event)' },
 })
 export class LlmProviderCardComponent {
   /** The selected text when the current pointer gesture began; null outside a gesture. */
   private selectionAtPointerDown: string | null = null;
+  private pointerDownX = 0;
+  /** When and where the gesture's pointer went up; null while it is still down. */
+  private gestureEnd: { readonly at: number; readonly dragged: boolean } | null = null;
+  private stopWatchingPointerUp: (() => void) | null = null;
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
+  private readonly renderer = inject(Renderer2);
 
   readonly card = input.required<ProviderCard>();
   /** Protocol display name ("OpenAI compatible", "Anthropic"...). */
@@ -189,6 +201,7 @@ export class LlmProviderCardComponent {
       this.layout();
       untracked(() => this.closeMenu());
     });
+    inject(DestroyRef).onDestroy(() => this.stopWatchingPointerUp?.());
     // When the detail closes, focus comes back to the provider name, the card's own way into it,
     // whether the detail was opened from the name, the card or the ⋮ menu (whose entry is gone).
     let wasOpen = false;
@@ -226,36 +239,52 @@ export class LlmProviderCardComponent {
     this.action.emit(item.id as ProviderCardAction);
   }
 
-  /** Called on pointerdown anywhere in the card, so the click can tell what this gesture selected. */
-  rememberSelection(): void {
-    this.selectionAtPointerDown = this.document.getSelection()?.toString() ?? '';
-  }
-
   /**
-   * The pointer went up somewhere: the gesture is over. The click that closes it fires right after
-   * the pointerup, in the same task, so forgetting on the next one keeps it for that click and
-   * drops it when the gesture ended off the name (menu, card body, a drag).
+   * Called on pointerdown anywhere in the card, so the click can tell what this gesture selected.
+   * The pointerup is watched only while a gesture is on, and its event time is what later tells a
+   * click that closes this gesture from one that has nothing to do with it (no timers involved).
+   *
+   * @param event the pointerdown
    */
-  endGesture(): void {
-    if (this.selectionAtPointerDown !== null) {
-      setTimeout(() => (this.selectionAtPointerDown = null));
-    }
+  rememberSelection(event: MouseEvent): void {
+    this.selectionAtPointerDown = this.document.getSelection()?.toString() ?? '';
+    this.pointerDownX = event.clientX;
+    this.gestureEnd = null;
+    this.stopWatchingPointerUp?.();
+    this.stopWatchingPointerUp = this.renderer.listen(
+      this.document,
+      'pointerup',
+      (up: MouseEvent) => {
+        this.gestureEnd = {
+          at: up.timeStamp,
+          dragged: Math.abs(up.clientX - this.pointerDownX) > DRAG_DISTANCE_PX,
+        };
+        this.stopWatchingPointerUp?.();
+        this.stopWatchingPointerUp = null;
+      },
+    );
   }
 
   /**
    * The provider name, or a click anywhere on the card, opens the detail. A click that ends a
    * text selection made in this same gesture does not: the admin was copying, not opening. An
    * older selection does not block it (a button click does not clear it, so it would keep every
-   * card shut), and neither does any selection on a keyboard activation (`detail` 0), even when an
-   * earlier pointer gesture ended somewhere else and never reached here.
+   * card shut), and neither does any selection on a keyboard activation (`detail` 0) or on a click
+   * that comes long after the last pointerup (a gesture that ended elsewhere, a synthetic click).
    *
    * @param event the click on the provider name
    */
   openDetail(event: MouseEvent): void {
-    const before = this.selectionAtPointerDown;
+    const end = this.gestureEnd;
+    const sameGesture = end === null || event.timeStamp - end.at <= GESTURE_CLICK_WINDOW_MS;
+    const before = sameGesture ? this.selectionAtPointerDown : null;
     this.selectionAtPointerDown = null;
+    this.gestureEnd = null;
     const now = this.document.getSelection()?.toString() ?? '';
-    if (event.detail !== 0 && before !== null && now !== '' && now !== before) {
+    // A drag over text that was already selected leaves the same selection, so the pointer's
+    // travel counts too.
+    const selectedByThisGesture = now !== '' && (now !== before || end?.dragged === true);
+    if (event.detail !== 0 && before !== null && selectedByThisGesture) {
       return;
     }
     this.action.emit('detail');

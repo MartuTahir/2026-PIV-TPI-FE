@@ -318,11 +318,17 @@ describe('LlmProviderCardComponent', () => {
       range.selectNodeContents(host.querySelector('.mono')!);
       document.getSelection()!.addRange(range);
     }
-    const pointerDown = (host: HTMLElement): boolean =>
-      host.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const withTime = <T extends Event>(event: T, timeStamp: number | undefined): T => {
+      if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      return event;
+    };
+    const pointerDown = (host: HTMLElement, x = 0): boolean =>
+      host.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: x }));
+    const pointerUp = (timeStamp: number, x = 0): boolean =>
+      document.dispatchEvent(withTime(new MouseEvent('pointerup', { clientX: x }), timeStamp));
     // A mouse click has detail >= 1; element.click() and keyboard activation have detail 0.
-    const mouseClick = (el: HTMLElement): boolean =>
-      el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    const mouseClick = (el: HTMLElement, timeStamp?: number): boolean =>
+      el.dispatchEvent(withTime(new MouseEvent('click', { bubbles: true, detail: 1 }), timeStamp));
 
     it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
       const host = render(GROQ_CARD);
@@ -371,17 +377,41 @@ describe('LlmProviderCardComponent', () => {
       expect(picked).toEqual(['detail']);
     });
 
-    it('forgetsTheGestureOnceThePointerIsUp_soALaterClickWithoutPointerdownOpens', async () => {
-      // Review #2444: a gesture that ended off the name (menu, card body, drag) must not leave a
-      // stale selection behind for a later synthetic or assistive click to be compared against.
+    it('doesNotOpenWhenTheClickFollowsTheGestureThatSelectedText', () => {
       const host = render(GROQ_CARD);
       const picked = actions();
       pointerDown(host);
-      document.dispatchEvent(new Event('pointerup'));
-      await new Promise(resolve => setTimeout(resolve));
+      selectDestination(host);
+      pointerUp(1000);
+
+      mouseClick(openButton(host), 1004);
+
+      expect(picked).toEqual([]);
+    });
+
+    it('doesNotOpenWhenTheGestureDraggedOverTheSameTextThatWasAlreadySelected', () => {
+      // Review #2444: the selection after the drag equals the one before, but the pointer moved.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
+      pointerDown(host, 0);
+      pointerUp(1000, 40);
+
+      mouseClick(openButton(host), 1004);
+
+      expect(picked).toEqual([]);
+    });
+
+    it('opensWhenTheClickComesLongAfterAGestureThatEndedElsewhere', () => {
+      // Review #2444: a gesture that ended off the name (menu, card body) leaves nothing to compare
+      // a later synthetic or assistive click against. Event times, not timers, tell them apart.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      pointerUp(1000);
       selectDestination(host);
 
-      mouseClick(openButton(host));
+      mouseClick(openButton(host), 5000);
 
       expect(picked).toEqual(['detail']);
     });
