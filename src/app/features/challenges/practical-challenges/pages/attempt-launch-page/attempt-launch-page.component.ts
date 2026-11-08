@@ -812,20 +812,25 @@ export class AttemptLaunchPageComponent {
   });
   /** Tone of the session status in the kit status label. */
   protected readonly statusTone = computed(() => STATUS_LABEL_TONES[this.statusView().tone]);
-  /** When the deadline falls and the time left ("30/10, 08:39 · faltan 17 días 4 h"), not a countdown. */
-  readonly deadlineText = computed(() => {
-    this.i18n.lang();
+  private readonly effectiveDeadline = computed(() => {
     const lifecycle = this.lifecycle();
     // An activation-required attempt has no academic deadline until Practical applies the
     // activation: a stale or pre-filled deadline must never be shown as if the timer had started.
-    if (lifecycle.activationRequired && !lifecycle.timerStarted) {
+    if (this.statusView().closed || (lifecycle.activationRequired && !lifecycle.timerStarted)) {
       return null;
     }
     const status = this.status();
-    const deadline = lifecycle.timerStarted
-      ? (status?.activationDeadline ?? status?.deadline)
-      : status?.deadline;
-    const left = this.statusView().closed ? null : timeLeftUntil(deadline, this.nowMs());
+    return (
+      (lifecycle.timerStarted
+        ? (status?.activationDeadline ?? status?.deadline)
+        : status?.deadline) ?? null
+    );
+  });
+  /** When the deadline falls and the time left ("30/10, 08:39 · faltan 17 días 4 h"), not a countdown. */
+  readonly deadlineText = computed(() => {
+    this.i18n.lang();
+    const deadline = this.effectiveDeadline();
+    const left = timeLeftUntil(deadline, this.nowMs());
     if (!deadline || left === null) {
       return null;
     }
@@ -837,14 +842,12 @@ export class AttemptLaunchPageComponent {
   /** Time left until the deadline ("17 días 4 h"), for the summary of the wizard. */
   readonly deadlineLeft = computed(() => {
     this.i18n.lang();
-    const left = this.statusView().closed
-      ? null
-      : timeLeftUntil(this.status()?.deadline, this.nowMs());
+    const left = timeLeftUntil(this.effectiveDeadline(), this.nowMs());
     return left === null ? null : formatTimeLeft(this.i18n, left);
   });
   /** When the deadline falls ("30/10, 08:39"), for the summary of the wizard. */
   readonly deadlineClose = computed(() => {
-    const deadline = this.status()?.deadline;
+    const deadline = this.effectiveDeadline();
     return deadline ? this.regionalFormat.dateTime(new Date(deadline)) : null;
   });
   /** Time of the last signal of the app (HH:mm:ss), or null when it never sent one. */
