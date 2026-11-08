@@ -200,120 +200,6 @@
   section card, its stacking context would leave them under the app header.
 -->
 <ng-template #dialogs>
-  @if (editing(); as e) {
-    <app-entity-editor-dialog
-      kind="node"
-      [heading]="e.heading | t"
-      [nodeId]="e.nodeId"
-      [initialTitle]="e.title"
-      [initialDescription]="e.description"
-      [initialBiome]="e.biome"
-      [initialNodeType]="e.nodeType"
-      [initialUrl]="e.url"
-      [initialChallengeId]="e.challengeId ?? ''"
-      [initialChallengeTitle]="e.challengeTitle ?? ''"
-      [initialChallengeCreatedNotice]="e.challengeCreatedNotice ?? false"
-      [initialIsMandatory]="e.isMandatory ?? true"
-      [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
-      [initialAvailable]="e.available ?? true"
-      [challengeUnavailable]="e.challengeUnavailable ?? false"
-      [currentUserId]="currentUserId()"
-      [isAdmin]="isAdmin()"
-      [initialIconKey]="e.iconKey"
-      [initialContentId]="e.contentId"
-      [repositoryContentId]="e.repositoryContentId"
-      [initialResourceType]="e.resourceType ?? null"
-      [initialResourceUrl]="e.resourceUrl ?? null"
-      [initialResourceFormat]="e.resourceFormat ?? null"
-      [initialDifficulty]="e.difficulty"
-      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
-      [maxRetries]="courseParameters.maxRetries()"
-      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
-      [initialAvailableFrom]="e.availableFrom"
-      [initialAvailableUntil]="e.availableUntil"
-      [initialAlwaysAvailable]="e.alwaysAvailable ?? false"
-      [initialAllowedRetries]="e.allowedRetries"
-      [initialTimeLimitMinutes]="e.timeLimitMinutes"
-      [initialItemEffects]="e.allowedItemEffects"
-      [itemOffers]="itemOffers()"
-      [initialUsesAi]="e.usesAi ?? null"
-      [initialAiRoles]="e.aiRoles"
-      [openRichContentFormat]="e.richContentFormat ?? null"
-      [aiEnabled]="aiEnabled()"
-      [materials]="store.materialChoicesOf(e.sectionId)"
-      [courseCohortId]="store.courseCohortId()"
-      [courseSectionId]="courseSectionId()"
-      [challengePool]="challengePoolStore.catalog()"
-      [isNew]="e.isNew"
-      [canCreateChallenge]="canAuthorChallenges()"
-      [offersNewChallenge]="false"
-      [challengeAuthoring]="challengeAuthoring()"
-      [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
-      [ruleOptions]="editingRuleOptions()"
-      [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
-      [initialRuleMode]="e.ruleMode ?? (e.nodeId ? savedModeOf(e.nodeId) : 'AND')"
-      [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
-      [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
-      [retriesFromMotor]="retriesFromMotor()"
-      [challengeDefaults]="challengeDefaultsFromMotor()"
-      [canAddResource]="canLeaveToCreate()"
-      [allowHtmlPage]="canAddHtmlPage()"
-      [pendingLink]="e.pendingLink ?? null"
-      [saving]="nodeSaving()"
-      (cancelled)="cancelEditing()"
-      (retryMaterials)="store.loadMaterials()"
-      (retryChallengePool)="challengePoolStore.reload()"
-      (saveResult)="onSave($event)"
-      (createChallenge)="onCreateChallenge(e.sectionId, $event)"
-      (editChallenge)="onEditChallenge(e.sectionId, $event)"
-      (challengeSelected)="onChallengeSelected($event)"
-      (challengeChanged)="refreshChallengeDefaults(e.challengeId)"
-      (addResource)="leaveToAddResource($event)"
-      (addHtmlPage)="leaveToAddResource($event, 'html')"
-      (materialLinked)="confirmMaterialLinked()"
-      (resourceUploaded)="onResourceUploaded()"
-    />
-  }
-
-  @if (pendingTurnOff(); as pending) {
-    <app-turn-off-confirm
-      [name]="pending.name"
-      [requirerNames]="pending.requirerNames"
-      (confirmed)="confirmTurnOff()"
-      (cancelled)="cancelTurnOff()"
-    />
-  }
-
-  @if (wizardSectionId(); as sectionId) {
-    <app-node-creation-wizard
-      [sections]="store.sections()"
-      [initialSectionId]="sectionId"
-      [connections]="store.connections()"
-      [initialDraft]="wizardDraft()"
-      [canCreateChallenge]="canAuthorChallenges()"
-      [challengeAuthoring]="challengeAuthoring()"
-      (createChallenge)="onWizardCreateChallenge($event)"
-      [challengePool]="challengePoolStore.catalog()"
-      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
-      [maxRetries]="courseParameters.maxRetries()"
-      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
-      [materialsOf]="materialsOf"
-      [aiEnabled]="aiEnabled()"
-      [courseCohortId]="store.courseCohortId() ?? ''"
-      [courseSectionId]="courseSectionId()"
-      [saving]="wizardSaving()"
-      [contentUploading]="contentUploading()"
-      [contentUploadError]="contentUploadError()"
-      [uploadedContent]="uploadedContent()"
-      (contentUploadRequested)="onWizardContentUpload($event)"
-      (cancelled)="closeWizard()"
-      (retryChallengePool)="challengePoolStore.reload()"
-      (retryMaterials)="store.loadMaterials()"
-      (completed)="onWizardSave($event)"
-      (sectionCompleted)="onWizardSectionSave($event)"
-    />
-  }
-
   @if (rulesNodeId(); as nodeId) {
     <app-rules-wizard
       kind="node"
@@ -389,5 +275,13 @@
         (cancelled)="cancelRemoval()"
       />
     }
+  }
+
+  @if (replacingResource(); as resource) {
+    <app-content-replace-dialog
+      [resource]="resource"
+      (replaced)="onResourceReplaced()"
+      (closed)="replacingResource.set(null)"
+    />
   }
 </ng-template>

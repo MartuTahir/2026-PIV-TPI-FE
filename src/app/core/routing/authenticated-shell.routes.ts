@@ -5,7 +5,7 @@ import { Observable, defaultIfEmpty, map } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
-import { permissionGuard } from '../guards/permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
 import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
@@ -42,7 +42,8 @@ function isSystemSettings(segments: readonly UrlSegment[]): boolean {
 /**
  * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the settings screen is
  * the only exception, because the organization Git grant (`backoffice.git.write`) opens it
- * without the users write code. Any other `/admin` path keeps the original gate.
+ * without the users write code. Any other `/admin` path keeps the original gate. A denial does not
+ * match, so the shell's wildcard answers with the 404 instead of revealing the Backoffice.
  */
 export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapshot) => {
   const tokenStore = inject(TokenStoreService);
@@ -50,7 +51,7 @@ export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapsho
 
   const permissions = inject(PermissionsService);
   const settingsPath = isSystemSettings(segments);
-  const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
+  const result = hiddenPermissionGuard('openBackoffice')(route, segments, currentSnapshot);
   const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
 
   if (result === true) return true;
@@ -113,12 +114,22 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'profile',
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
         },
         {
+          // "Términos y condiciones" of the sidebar footer: a placeholder page until legal lands.
+          path: 'terms',
+          title: () => inject(I18nPort).t('navbar.sidebar.terms'),
+          data: { preload: true },
+          loadComponent: () =>
+            import('../ui/terms-page/terms-page.component').then(m => m.TermsPageComponent),
+        },
+        {
           path: 'courses',
           title: sectionTitle('courses'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/courses/courses.routes').then(m => m.COURSES_ROUTES),
         },
@@ -141,6 +152,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'accounting',
           title: sectionTitle('wallet'),
+          data: { preload: true },
           canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),
@@ -148,6 +160,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'marketplace',
           title: sectionTitle('marketplace'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
         },
@@ -159,6 +172,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'ranking',
           title: sectionTitle('ranking'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
         },
@@ -186,7 +200,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin/ia-governance',
-          canMatch: [permissionGuard('viewIaGovernanceAlerts')],
+          canMatch: [hiddenPermissionGuard('viewIaGovernanceAlerts')],
           loadChildren: () =>
             import('../../features/ia-governance/ia-governance.routes').then(
               m => m.IA_GOVERNANCE_ROUTES,
@@ -213,6 +227,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'dashboard',
           title: sectionTitle('dashboard'),
+          data: { preload: true },
           loadChildren: () =>
             import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
         },

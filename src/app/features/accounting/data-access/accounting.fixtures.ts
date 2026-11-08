@@ -53,7 +53,8 @@ const ANGULAR_ITEMS = {
   },
   chest: {
     id: 'ang-7',
-    scope: 'NO_EXAMS',
+    scope: 'ALL',
+    usableInExams: false,
     quantity: 1,
     name: 'Cofre sorpresa',
     art: { kind: 'chest', tier: 1 },

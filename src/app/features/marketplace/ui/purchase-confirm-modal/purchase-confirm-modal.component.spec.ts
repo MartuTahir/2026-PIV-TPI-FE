@@ -1,4 +1,6 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../core/mascot/mascot.models';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
@@ -52,11 +54,17 @@ class ModalHostComponent {
 describe('PurchaseConfirmModalComponent', () => {
   let fixture: ComponentFixture<ModalHostComponent>;
   let host: HTMLElement;
+  const appMascot = signal<MascotKind>('ROBOT');
 
   beforeEach(async () => {
+    appMascot.set('ROBOT');
     await TestBed.configureTestingModule({
       imports: [ModalHostComponent],
-      providers: [provideSpanishI18n(), provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        provideSpanishI18n(),
+        { provide: MascotVisibilityService, useValue: { appMascot } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ModalHostComponent);
@@ -315,6 +323,15 @@ describe('PurchaseConfirmModalComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('opens the modal without a mascot when the organization has none', () => {
+    appMascot.set('NONE');
+    open();
+
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(host.querySelector('app-platform-mascot')).toBeNull();
+    expect(host.querySelector('app-mascot')).toBeNull();
   });
 
   it('makes the mascot react to a failed purchase request', () => {

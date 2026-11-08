@@ -13,7 +13,12 @@ function offer(overrides: Partial<CourseCatalogManageOffer> = {}): CourseCatalog
     unitsSold: 0,
     icon: { shape: 1, variant: 'default' },
     active: true,
-    configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    configuration: {
+      itemType: 'SHIELD',
+      charges: 2,
+      applicableChallenges: 'ALL',
+      usableInExams: true,
+    },
     effectSummary: 'Absorbe un fallo.',
     ...overrides,
   };
@@ -67,7 +72,12 @@ describe('toCatalogOfferView', () => {
     const view = toCatalogOfferView(
       i18n,
       offer({
-        configuration: { itemType: 'SHIELD', charges: 9, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 9,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
         icon: { shape: 2, variant: 'amber' },
       }),
       'ACTIVE',

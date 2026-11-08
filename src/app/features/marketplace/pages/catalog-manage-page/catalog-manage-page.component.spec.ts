@@ -26,7 +26,7 @@ import { CatalogManagePageComponent } from './catalog-manage-page.component';
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
 
 /** The page size of the screen: the requests that carry it are the list, the rest are counts. */
-const LIST_SIZE = '8';
+const LIST_SIZE = '10';
 
 /** A manage offer as tpi-market answers it, after the case converter. */
 interface FakeOffer {
@@ -248,7 +248,7 @@ describe('CatalogManagePageComponent', () => {
     await settle();
   }
 
-  /** The query of the last list read (a page of eight) the fake answered. */
+  /** The query of the last list read (a page of ten) the fake answered. */
   function lastListQuery(): URLSearchParams {
     const list = answered.filter(query => query.get('size') === LIST_SIZE);
     return list[list.length - 1];
@@ -355,6 +355,69 @@ describe('CatalogManagePageComponent', () => {
     await settle();
   }
 
+  describe('responsive card pagination', () => {
+    const callbacks = new Map<Element, () => void>();
+    beforeEach(() => {
+      callbacks.clear();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly callback: ResizeObserverCallback) {}
+          observe(target: Element): void {
+            callbacks.set(target, () => this.callback([], this));
+          }
+          disconnect(): void {
+            callbacks.clear();
+          }
+          unobserve(target: Element): void {
+            callbacks.delete(target);
+          }
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function resize(width: number): Promise<void> {
+      const host = element();
+      Object.defineProperty(host, 'clientWidth', { configurable: true, value: width });
+      host.style.setProperty('--space-3', '0.75rem');
+      host.style.fontSize = '16px';
+      callbacks.get(host)?.();
+      await settle();
+    }
+
+    it('matches two 18rem CSS tracks only once their rem gap also fits', async () => {
+      await renderOffers();
+      await resize(580);
+      expect(fixture.componentInstance.pageSize()).toBe(2);
+      await resize(588);
+      expect(fixture.componentInstance.pageSize()).toBe(4);
+    });
+
+    it('keeps the first offer of the page in view when resized columns change', async () => {
+      await renderOffers([...managementOffers, ...extraShields(20)]);
+      await resize(900);
+      fixture.componentInstance.requestedPage.set(2);
+      await settle();
+      expect(fixture.componentInstance.page()).toBe(2);
+      const firstShown = 2 * fixture.componentInstance.pageSize();
+      await resize(588);
+      const { page, pageSize } = fixture.componentInstance;
+      expect(page() * pageSize()).toBeLessThanOrEqual(firstShown);
+      expect((page() + 1) * pageSize()).toBeGreaterThan(firstShown);
+    });
+
+    it('does not reset a list page when only card columns change', async () => {
+      await renderOffers([...managementOffers, ...extraShields(20)]);
+      fixture.componentInstance.view.set('list');
+      await settle();
+      fixture.componentInstance.requestedPage.set(1);
+      await settle();
+      await resize(588);
+      expect(fixture.componentInstance.page()).toBe(1);
+    });
+  });
+
   /** `count` extra active shield offers named "Escudo 1", "Escudo 2"... */
   function extraShields(count: number): FakeOffer[] {
     return Array.from({ length: count }, (_, index) => ({
@@ -373,10 +436,11 @@ describe('CatalogManagePageComponent', () => {
 
       const current = element().querySelector('app-manage-market-header a[aria-current="page"]');
       expect(current?.textContent?.trim()).toBe('Tienda');
-      expect(linkNamed('Movimientos')?.getAttribute('href')).toBe('/courses/C1/market/movements');
       expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
         '/courses/C1/market/goals',
       );
+      // Movimientos has its own entry in the shell sidebar, not a tab of the market header.
+      expect(linkNamed('Movimientos')).toBeUndefined();
       // The catalog totals moved to Análisis.
       expect(element().querySelector('dl.stats')).toBeNull();
     });
@@ -394,13 +458,13 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Vencida');
     });
 
-    it('asks the server for the newest first page of eight, with no filter', async () => {
+    it('asks the server for the newest first page of ten, with no filter', async () => {
       await renderOffers();
 
       expect(Object.fromEntries(lastListQuery())).toEqual({
         sort: 'recent',
         page: '0',
-        size: '8',
+        size: '10',
       });
     });
 
@@ -570,7 +634,7 @@ describe('CatalogManagePageComponent', () => {
     it('reads the result count from the server total, not from the page', async () => {
       await renderOffers([...managementOffers, ...extraShields(22)]);
 
-      expect(offerCards().length).toBe(8);
+      expect(offerCards().length).toBe(10);
       expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe(
         '25 ofertas',
       );
@@ -693,7 +757,7 @@ describe('CatalogManagePageComponent', () => {
       await renderAs('PROFESSOR');
 
       const skeletons = element().querySelectorAll('[aria-busy="true"] generic-skeleton');
-      expect(skeletons.length).toBe(8);
+      expect(skeletons.length).toBe(10);
       expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
       await settle();
@@ -717,23 +781,23 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('pagination', () => {
-    it('shows eight offers per page and no pager while everything fits on one page', async () => {
-      await renderOffers([...managementOffers, ...extraShields(5)]);
+    it('shows two rows of cards (ten offers) per page and no pager while everything fits on one page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(7)]);
 
-      expect(offerCards().length).toBe(8);
+      expect(offerCards().length).toBe(10);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
 
-    it('shows a pager from the ninth offer on, with eight offers on the first page', async () => {
-      await renderOffers([...managementOffers, ...extraShields(6)]);
+    it('shows a pager from the 11th offer on, with ten offers on the first page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(8)]);
 
-      expect(offerCards().length).toBe(8);
+      expect(offerCards().length).toBe(10);
       expect(element().querySelector('generic-pagination')).not.toBeNull();
       expect(text()).toContain('ofertas');
     });
 
     it('asks the server for the page the pager moves to', async () => {
-      await renderOffers([...managementOffers, ...extraShields(11)]);
+      await renderOffers([...managementOffers, ...extraShields(13)]);
 
       fixture.componentInstance.requestedPage.set(1);
       await settle();
@@ -743,7 +807,7 @@ describe('CatalogManagePageComponent', () => {
     });
 
     it('returns to the first page when the view changes', async () => {
-      await renderOffers([...managementOffers, ...extraShields(11)]);
+      await renderOffers([...managementOffers, ...extraShields(13)]);
       const page = fixture.componentInstance;
       page.requestedPage.set(1);
       await settle();
@@ -753,11 +817,11 @@ describe('CatalogManagePageComponent', () => {
 
       expect(page.page()).toBe(0);
       expect(lastListQuery().get('page')).toBe('0');
-      expect(offerCards().length).toBe(8);
+      expect(offerCards().length).toBe(10);
     });
 
     it('returns to the first page when a filter changes', async () => {
-      await renderOffers([...managementOffers, ...extraShields(11)]);
+      await renderOffers([...managementOffers, ...extraShields(13)]);
       const page = fixture.componentInstance;
 
       page.requestedPage.set(1);
@@ -784,7 +848,7 @@ describe('CatalogManagePageComponent', () => {
     });
 
     it('keeps the pager on the last page that still exists when the list shrinks', async () => {
-      await renderOffers([...managementOffers, ...extraShields(8)]);
+      await renderOffers([...managementOffers, ...extraShields(10)]);
       const page = fixture.componentInstance;
       page.statusFilter.set('ACTIVE');
       page.requestedPage.set(1);
@@ -792,12 +856,12 @@ describe('CatalogManagePageComponent', () => {
       expect(page.page()).toBe(1);
       expect(offerCards().length).toBe(1);
 
-      served = [managementOffers[0], ...extraShields(7)];
+      served = [managementOffers[0], ...extraShields(9)];
       page.catalog.reload();
       await settle();
 
       expect(page.page()).toBe(0);
-      expect(offerCards().length).toBe(8);
+      expect(offerCards().length).toBe(10);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
   });
@@ -973,7 +1037,7 @@ describe('CatalogManagePageComponent', () => {
         'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.',
       );
       expect(linkNamed('Publicar ítem')).toBeUndefined();
-      expect(linkNamed('Movimientos')).toBeDefined();
+      expect(linkNamed('Metas colaborativas')).toBeDefined();
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');
@@ -1070,7 +1134,7 @@ describe('CatalogManagePageComponent', () => {
     it('shows card skeletons while loading, never an empty vitrina', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelectorAll('.tpi-skeleton-card').length).toBe(8);
+      expect(element().querySelectorAll('.tpi-skeleton-card').length).toBe(10);
       // A busy ancestor would defer the loading announcement until loading ends.
       expect(element().querySelector('[role="status"]')?.closest('[aria-busy="true"]')).toBeNull();
       expect(

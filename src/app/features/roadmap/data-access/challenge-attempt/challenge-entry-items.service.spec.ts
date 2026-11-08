@@ -23,6 +23,8 @@ function unit(
     itemInstanceId: id,
     itemName: `Item ${id}`,
     itemType: 'SHIELD',
+    applicableChallengeScope: 'ALL',
+    usableInExams: true,
     itemEffect: `EFFECT_${id}`,
     equippedRow: row,
     status,
@@ -138,7 +140,12 @@ describe('ChallengeEntryItemsService', () => {
 
     it('marks every equipped unit as blocked when the challenge takes no items', async () => {
       getMyItems.mockReturnValue(
-        of({ items: [unit('t', 'THEORETICAL'), unit('x', 'EXERCISES_ONLY')] }),
+        of({
+          items: [
+            unit('t', 'THEORETICAL'),
+            { ...unit('x', 'ALL_CHALLENGES'), usableInExams: false },
+          ],
+        }),
       );
 
       const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
@@ -158,7 +165,7 @@ describe('ChallengeEntryItemsService', () => {
           items: [
             { ...unit('s', 'THEORETICAL'), itemEffect: 'ABSORB_FAILURE' },
             { ...unit('x', 'THEORETICAL'), itemEffect: 'BOOST_XP' },
-            { ...unit('c', 'EXERCISES_ONLY'), itemEffect: 'BOOST_COINS' },
+            { ...unit('c', 'ALL_CHALLENGES'), usableInExams: false, itemEffect: 'BOOST_COINS' },
           ],
         }),
       );
@@ -343,7 +350,11 @@ describe('ChallengeEntryItemsService', () => {
     it('lists every applying unit when the policy allows every effect and has no cap', async () => {
       getMyItems.mockReturnValue(
         of({
-          items: [unit('t', 'THEORETICAL'), unit('x', 'EXERCISES_ONLY'), unit('p', 'PRACTICAL')],
+          items: [
+            unit('t', 'THEORETICAL'),
+            { ...unit('x', 'ALL_CHALLENGES'), usableInExams: false },
+            unit('p', 'PRACTICAL'),
+          ],
         }),
       );
 
@@ -370,7 +381,12 @@ describe('ChallengeEntryItemsService', () => {
 
     it('blocks every equipped unit when the policy takes no items', async () => {
       getMyItems.mockReturnValue(
-        of({ items: [unit('t', 'THEORETICAL'), unit('x', 'EXERCISES_ONLY')] }),
+        of({
+          items: [
+            unit('t', 'THEORETICAL'),
+            { ...unit('x', 'ALL_CHALLENGES'), usableInExams: false },
+          ],
+        }),
       );
 
       const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
@@ -534,9 +550,14 @@ describe('ChallengeEntryItemsService', () => {
       expect(result?.acceptsItems).toBe(false);
     });
 
-    it('leaves the exercises-only row out when the Motor says the attempt is an exam', async () => {
+    it('leaves a unit without an E out when the Motor says the attempt is an exam', async () => {
       getMyItems.mockReturnValue(
-        of({ items: [unit('t', 'THEORETICAL'), unit('x', 'EXERCISES_ONLY')] }),
+        of({
+          items: [
+            unit('t', 'THEORETICAL'),
+            { ...unit('x', 'ALL_CHALLENGES'), usableInExams: false },
+          ],
+        }),
       );
 
       // The caller did not know it was an exam; the Motor's answer wins.
@@ -548,8 +569,10 @@ describe('ChallengeEntryItemsService', () => {
       expect(ids((await entry)?.items)).toEqual(['t']);
     });
 
-    it('keeps the exercises-only row when the Motor says it is not an exam', async () => {
-      getMyItems.mockReturnValue(of({ items: [unit('x', 'EXERCISES_ONLY')] }));
+    it('keeps a unit without an E when the Motor says it is not an exam', async () => {
+      getMyItems.mockReturnValue(
+        of({ items: [{ ...unit('x', 'ALL_CHALLENGES'), usableInExams: false }] }),
+      );
 
       const entry = firstValueFrom(
         service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', { exam: true }),

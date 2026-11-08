@@ -36,7 +36,7 @@ import {
   selector: 'app-auction-actions',
   imports: [GenericButton, GenericButtonStyle, GenericDropdown, RouterLink, TPipe],
   template: `
-    @for (button of actions().buttons; track button) {
+    @for (button of part() === 'menu' ? [] : actions().buttons; track button) {
       @switch (button) {
         @case ('openNow') {
           <generic-button
@@ -86,7 +86,7 @@ import {
         }
       }
     }
-    @if (menuItems().length > 0) {
+    @if (part() !== 'buttons' && menuItems().length > 0) {
       <generic-dropdown
         iconOnly
         align="right"
@@ -110,6 +110,11 @@ export class AuctionActionsComponent {
   readonly busy = input(false);
   /** Names each button after the lot ("Programar: Escudo"), for rows that repeat the labels. */
   readonly labelled = input(false, { transform: booleanAttribute });
+  /**
+   * Which part to draw: everything (the list rows), only the visible buttons, or only the "more"
+   * menu, so a card can put the menu in its top corner and the buttons at its foot.
+   */
+  readonly part = input<'all' | 'buttons' | 'menu'>('all');
 
   readonly action = output<AuctionAction>();
 

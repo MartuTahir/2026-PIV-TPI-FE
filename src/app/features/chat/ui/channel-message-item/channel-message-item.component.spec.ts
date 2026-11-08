@@ -741,6 +741,10 @@ describe('ChannelMessageItemComponent', () => {
       toggle?.click();
       fixture.detectChanges();
       expect(sourcesHost?.textContent).toContain('apunte.pdf');
+      // Each source shows only its name until it is opened on its own.
+      expect(sourcesHost?.textContent).not.toContain('LIFO');
+      sourcesHost?.querySelector<HTMLButtonElement>('.source-toggle')?.click();
+      fixture.detectChanges();
       expect(sourcesHost?.textContent).toContain('LIFO');
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
     });

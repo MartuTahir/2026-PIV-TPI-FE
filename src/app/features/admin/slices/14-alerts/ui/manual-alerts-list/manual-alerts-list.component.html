@@ -1,3 +1,5 @@
+<!-- The container keeps the last page on screen while the next one loads, so a sort or a page
+     change never swaps the table for the empty state; this covers only the very first read. -->
 @if (loading() && alerts().length === 0) {
   <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
   <span class="tpi-sr-only" role="status">{{ 'admin.alerts.loading' | t }}</span>
@@ -11,6 +13,7 @@
     </generic-button>
   </generic-empty-state>
 } @else {
+  <!-- The table holds one page as it came: the arrows and the pager ask the backend for the rest. -->
   <generic-table
     rowKey="id"
     [columns]="columns()"
@@ -19,6 +22,11 @@
     [pageSize]="rows().length"
     [caption]="'admin.alerts.manual.list.caption' | t"
     [emptyMessage]="'admin.alerts.manual.list.emptyTitle' | t"
+    [actionsHeader]="'admin.alerts.manual.list.columns.actions' | t"
+    actionsMode="menu"
+    actionsLabelKey="title"
+    [actions]="rowActions()"
+    (actionClick)="onRowAction($event.row)"
     (sortChange)="onSortChange($event)"
   >
     <!-- The cells hold what the backend sorts by; each template shows the words. -->

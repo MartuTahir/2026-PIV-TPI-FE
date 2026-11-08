@@ -1,20 +1,28 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../../core/mascot/mascot.models';
 
 import { TUTOR_MAX_DOCUMENT_IDS } from '../../data-access/practical-challenges.models';
 import { AttemptTutorPanelComponent } from './attempt-tutor-panel.component';
 
 describe('AttemptTutorPanelComponent', () => {
   let fixture: ComponentFixture<AttemptTutorPanelComponent>;
+  const appMascot = signal<MascotKind>('ROBOT');
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [AttemptTutorPanelComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: MascotVisibilityService, useValue: { appMascot } },
+      ],
     });
+    appMascot.set('ROBOT');
     fixture = TestBed.createComponent(AttemptTutorPanelComponent);
   });
 
@@ -276,6 +284,16 @@ describe('AttemptTutorPanelComponent', () => {
       expect(host.querySelector('.tutor-panel-mascot svg')?.getAttribute('aria-hidden')).toBe(
         'true',
       );
+      expect(host.querySelector('.tutor-panel-title')?.textContent).toContain('Asistencia de IA');
+    });
+
+    it('draws no mascot when the organization has none, and keeps the heading', () => {
+      appMascot.set('NONE');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.tutor-panel-mascot')).toBeNull();
+      expect(host.querySelector('app-platform-mascot')).toBeNull();
       expect(host.querySelector('.tutor-panel-title')?.textContent).toContain('Asistencia de IA');
     });
 

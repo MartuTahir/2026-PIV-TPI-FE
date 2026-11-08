@@ -18,7 +18,7 @@ describe('accounting stock', () => {
   };
   const mystery: AccountingItem = {
     id: 'mystery',
-    scope: 'NO_EXAMS',
+    scope: 'PRACTICAL_ONLY',
     name: 'Misterio',
     art: { kind: 'chest', tier: 1 },
     quantity: 1,
@@ -34,8 +34,8 @@ describe('accounting stock', () => {
 
     expect(groups.map(g => [g.section.scope, g.items.map(i => i.id)])).toEqual([
       ['ALL', ['shield']],
+      ['PRACTICAL_ONLY', ['mystery']],
       ['THEORETICAL_ONLY', ['book']],
-      ['NO_EXAMS', ['mystery']],
     ]);
   });
 

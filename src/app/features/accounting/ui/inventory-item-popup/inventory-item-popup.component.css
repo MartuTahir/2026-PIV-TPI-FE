@@ -59,6 +59,7 @@
 }
 
 .popup-art {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -68,6 +69,24 @@
   background: var(--bg-surface-alt);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);
+}
+
+/* The same "E" the tile draws on an item that also goes into exams. */
+.exam-mark {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  min-width: 1.1em;
+  padding: 0 var(--space-1);
+  color: var(--on-accent-primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  background: var(--accent-primary-fill);
+  border: 1px solid var(--tpi-surface);
+  border-radius: var(--radius-pill);
 }
 
 .popup-title {

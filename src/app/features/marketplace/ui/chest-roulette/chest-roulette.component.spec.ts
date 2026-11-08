@@ -59,6 +59,18 @@ describe('ChestRouletteComponent', () => {
     fixture.detectChanges();
   });
 
+  it('keeps the stored free tint on the winning roulette tile', () => {
+    fixture.componentRef.setInput('round', {
+      winner: { ...mockWinner, iconVariant: '#e03131' },
+      nonce: 1,
+    });
+    fixture.detectChanges();
+    const tile = (fixture.nativeElement as HTMLElement).querySelectorAll('li.tile')[
+      ROULETTE_WINNER_INDEX
+    ];
+    expect(tile.querySelector('rect[fill="#e03131"]')).not.toBeNull();
+  });
+
   it('generates a full strip of tiles on initialization', () => {
     const root = fixture.nativeElement as HTMLElement;
     const tiles = root.querySelectorAll('li.tile');
