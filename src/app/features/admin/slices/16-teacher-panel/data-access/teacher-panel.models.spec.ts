@@ -400,6 +400,34 @@ describe('filterByName', () => {
     expect(ids(result)).toEqual(['b']);
   });
 
+  it('filterByName_emailTyped_matchesTheStudentWithThatEmail', () => {
+    // GIVEN: the student `c` has an email; nobody else does
+    const withEmail = new Map<string, StudentIdentity>([
+      ['a', { name: 'Ana María Pérez', email: null, legajo: null }],
+      ['b', { name: 'Rosa Rojo', email: null, legajo: null }],
+      ['c', { name: 'Gabriela Pérez', email: 'gabriela.perez@utn.edu.ar', legajo: null }],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, withEmail, 'gabriela.perez@utn');
+
+    // THEN
+    expect(ids(result)).toEqual(['c']);
+  });
+
+  it('filterByName_surnameInItsOwnField_isFound', () => {
+    // GIVEN: the account keeps the surname apart from the first names
+    const split = new Map<string, StudentIdentity>([
+      ['a', { name: 'Ana María Pérez', firstNames: 'Ana María', lastNames: 'Pérez', email: null, legajo: null }],
+    ]);
+
+    // WHEN
+    const result = filterByName(students, split, 'perez ana');
+
+    // THEN
+    expect(ids(result)).toEqual(['a']);
+  });
+
   it('filterByName_legajoWithoutName_isFoundByLegajo', () => {
     // GIVEN: the student `d` has a legajo but its name is not known yet
     const legajoOnly = new Map<string, StudentIdentity>([

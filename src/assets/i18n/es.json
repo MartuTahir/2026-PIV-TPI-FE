@@ -15197,7 +15197,7 @@
         "noStudentsBody": "Todavía no hay alumnos con actividad registrada en este curso.",
         "orderNote": "Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva más tiempo sin actividad.",
         "searchLabel": "Buscar alumno",
-        "searchPlaceholder": "Nombre, apellido o legajo",
+        "searchPlaceholder": "Nombre, apellido, correo o legajo",
         "filterRisk": "Riesgo",
         "filterTrend": "Evolución",
         "searchTooShort": "Escribí al menos 2 letras para buscar.",
