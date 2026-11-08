@@ -8,6 +8,7 @@ import { ADVENTURER_NPC_MODEL } from '../domain/world-gen/world-gen';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
+import { JAPAN_ATMOSPHERE } from './japan-scenery';
 
 interface JapanInternals {
   biome: string;
@@ -22,9 +23,13 @@ interface JapanInternals {
   arcadeBg: THREE.Texture | null;
   currentTheme: 'tabletop' | 'arcade';
   ocean: { mesh: THREE.Mesh } | null;
+  japanTabletopRidge: THREE.Object3D[];
+  dirLight: THREE.DirectionalLight | null;
+  accentLight1: THREE.PointLight | null;
   addDistantCities(cx: number, cz: number, islandR: number): Promise<void>;
   resetJapanState(): void;
   npcBaseScale(kind: NpcKind, model: string): number | undefined;
+  updateMarketProximity(market: { moduleId: string } | null): void;
 }
 
 function setup(load: () => Promise<THREE.Group>): {
@@ -48,52 +53,58 @@ function setup(load: () => Promise<THREE.Group>): {
 }
 
 describe('World3dService Japan scenery', () => {
-  it('shares one tinted material per source and frees only what it cloned', async () => {
-    const shared = new THREE.MeshStandardMaterial({ color: 0x808080 });
-    const second = new THREE.MeshStandardMaterial({ color: 0x404040 });
-    const geometry = new THREE.BoxGeometry();
-    const geometryDispose = vi.spyOn(geometry, 'dispose');
-    const sharedDispose = vi.spyOn(shared, 'dispose');
-    const city = (): Promise<THREE.Group> => {
-      const g = new THREE.Group();
-      g.add(new THREE.Mesh(geometry, shared));
-      // A mesh with a material array must not break the build
-      g.add(new THREE.Mesh(geometry, [shared, second]));
-      return Promise.resolve(g);
-    };
-    const { internals } = setup(city);
-
+  it('keeps the outdoor landscape visible when walking into and out of market proximity', async () => {
+    const { world, internals } = setup(() => Promise.resolve(new THREE.Group()));
     await internals.addDistantCities(0, 0, 10);
-
-    const group = internals.japanCityGroup!;
-    expect(group).not.toBeNull();
-    const used = new Set<THREE.Material>();
-    group.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) used.add(m);
-    });
-    // 24 clusters, two source materials: two tinted copies in total, neither of them the source
-    expect(used.size).toBe(2);
-    expect(used.has(shared)).toBe(false);
-    expect(shared.color.getHex()).toBe(0x808080);
-
-    const tintedDispose = [...used].map(m => vi.spyOn(m, 'dispose'));
-    internals.resetJapanState();
-
-    tintedDispose.forEach(spy => expect(spy).toHaveBeenCalledTimes(1));
-    // Geometry and the original material belong to the asset cache
-    expect(geometryDispose).not.toHaveBeenCalled();
-    expect(sharedDispose).not.toHaveBeenCalled();
-    expect(internals.japanCityGroup).toBeNull();
+    const enterStore = vi.spyOn(world, 'setInStore');
+    internals.updateMarketProximity({ moduleId: '__market' });
+    expect(internals.lastNearMarketId).toBe('__market');
+    expect(internals.japanCityGroup!.visible).toBe(true);
+    internals.updateMarketProximity(null);
+    expect(internals.lastNearMarketId).toBeNull();
+    expect(internals.japanCityGroup!.visible).toBe(true);
+    expect(enterStore).not.toHaveBeenCalled();
+  });
+  it('replaces the old rock ring and room accent lights only while immersive scenery is active', () => {
+    const { world, internals } = setup(() => Promise.resolve(new THREE.Group()));
+    const ridge = new THREE.Group();
+    internals.japanTabletopRidge = [ridge];
+    internals.dirLight = new THREE.DirectionalLight();
+    internals.accentLight1 = new THREE.PointLight();
+    world.setEffectsEnabled(true);
+    expect(ridge.visible).toBe(false);
+    expect(internals.accentLight1.visible).toBe(false);
+    world.setEffectsEnabled(false);
+    expect(ridge.visible).toBe(true);
+    expect(internals.accentLight1.visible).toBe(true);
+  });
+  it('builds Fuji and a grounded coast even when external scenery assets are unavailable', async () => {
+    const load = vi.fn(() => Promise.reject(new Error('offline')));
+    const { internals } = setup(load);
+    await internals.addDistantCities(12, -8, 20);
+    const scenery = internals.japanCityGroup;
+    expect(scenery).not.toBeNull();
+    expect(scenery!.getObjectByName('mount-fuji')).toBeDefined();
+    expect(scenery!.getObjectByName('coastal-villages')).toBeDefined();
+    expect(load).not.toHaveBeenCalled();
   });
 
-  it('keeps the world alive and logs when the skyline model fails to load', async () => {
-    const { internals, logger } = setup(() => Promise.reject(new Error('404')));
-
-    await expect(internals.addDistantCities(0, 0, 10)).resolves.toBeUndefined();
-
-    expect(logger.error).toHaveBeenCalledTimes(1);
+  it('releases generated geometry and materials exactly once when leaving the world', async () => {
+    const { internals } = setup(() => Promise.resolve(new THREE.Group()));
+    await internals.addDistantCities(0, 0, 10);
+    const group = internals.japanCityGroup!;
+    const disposed: ReturnType<typeof vi.spyOn>[] = [];
+    group.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return;
+      disposed.push(vi.spyOn(object.geometry, 'dispose'));
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach(material => disposed.push(vi.spyOn(material, 'dispose')));
+    });
+    internals.resetJapanState();
+    internals.resetJapanState();
+    expect(disposed.length).toBeGreaterThan(0);
+    disposed.forEach(spy => expect(spy).toHaveBeenCalledTimes(1));
+    expect(group.parent).toBeNull();
     expect(internals.japanCityGroup).toBeNull();
   });
 
@@ -189,7 +200,7 @@ describe('World3dService Japan scenery', () => {
     expect(internals.environmentGroup.visible).toBe(false);
     expect(internals.ocean.mesh.visible).toBe(true);
     expect(internals.japanCloudGroup.visible).toBe(true);
-    expect((internals.scene.background as THREE.Color).getHex()).toBe(0x9fd8f5);
+    expect((internals.scene.background as THREE.Color).getHex()).toBe(JAPAN_ATMOSPHERE.sky);
   });
   it('does not let a delayed room texture overwrite the active Japan sky when FX is ON', () => {
     const { world, internals } = setup(() => Promise.resolve(new THREE.Group()));
@@ -206,7 +217,7 @@ describe('World3dService Japan scenery', () => {
     expect(finishLoad).toBeDefined();
     finishLoad!(loadedTexture);
 
-    expect((internals.scene.background as THREE.Color).getHex()).toBe(0x9fd8f5);
+    expect((internals.scene.background as THREE.Color).getHex()).toBe(JAPAN_ATMOSPHERE.sky);
 
     world.setEffectsEnabled(false);
     expect(internals.scene.background).toBe(loadedTexture);
