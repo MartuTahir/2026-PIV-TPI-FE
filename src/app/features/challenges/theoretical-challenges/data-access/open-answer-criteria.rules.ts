@@ -5,6 +5,15 @@ import {
 } from './open-answer-rubric.models';
 import { OpenAnswerGradingCriterion } from './theory-bank.models';
 
+/**
+ * A weight as a professor reads it: the locale's separators and at most two decimals.
+ * @param value the weight (or sum) in points
+ * @param locale the BCP 47 locale to format with
+ * @returns the formatted number
+ */
+export const formatWeight = (value: number, locale: string): string =>
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
+
 /** What the weights of a rubric add up to, in hundredths: 100 with two decimals (D24). */
 export const FULL_WEIGHT_HUNDREDTHS = 10_000;
 

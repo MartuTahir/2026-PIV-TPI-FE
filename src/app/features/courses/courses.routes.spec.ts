@@ -29,6 +29,7 @@ import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { studentAttendanceRedirectGuard } from './data-access/student-attendance-redirect.guard';
 import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -66,6 +67,20 @@ function routeAt(path: string): Route {
 }
 
 describe('COURSES_ROUTES', () => {
+  it('registers both section and roadmap node edit pages with creation guards', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const kind of ['content', 'challenge']) {
+      for (const prefix of ['general', 'general/sections/:sectionId']) {
+        const edit = children.find(route => route.path === `${prefix}/${kind}/:nodeId/edit`);
+        const create = children.find(route => route.path === `${prefix}/${kind}/new`);
+        expect(edit?.loadComponent).toBeDefined();
+        expect(edit?.canMatch?.length).toBe(create?.canMatch?.length);
+        expect(edit?.canActivate).toEqual(create?.canActivate);
+        expect(edit?.canDeactivate).toEqual([unsavedChangesGuard]);
+      }
+    }
+  });
+
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);
@@ -81,7 +96,14 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      if (subroute === 'attendance' || subroute === 'parameters') {
+      if (subroute === 'attendance') {
+        // A student goes to their own attendance first; then the professor and capability guards.
+        expect(child?.canActivate?.[0]).toBe(studentAttendanceRedirectGuard);
+        expect(child?.canActivate?.[1]).toBe(cohortProfessorGuard);
+        expect(child?.canActivate?.length).toBe(3);
+        continue;
+      }
+      if (subroute === 'parameters') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
         expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
         expect(child?.canActivate?.length).toBe(2);
@@ -841,6 +863,23 @@ describe('legacy course AI redirects', () => {
       expect(children.find(route => route.path === path)?.canActivate).toEqual([
         cohortProfessorGuard,
       ]);
+    }
+  });
+});
+
+describe('course section shortcuts of the shell menu', () => {
+  it('sends /courses/<section> to that section of the last course, before the course routes take it as an id', () => {
+    const cohort = COURSES_ROUTES.findIndex(route => route.path === ':cohortId');
+
+    for (const path of ['progress', 'community', 'market', 'movements', 'grades', 'ai']) {
+      const index = COURSES_ROUTES.findIndex(route => route.path === path);
+      const route = COURSES_ROUTES[index];
+
+      expect(index).toBeGreaterThan(-1);
+      expect(index).toBeLessThan(cohort);
+      expect(route.pathMatch).toBe('full');
+      expect(route.canActivate?.length).toBe(1);
+      expect(route.children).toEqual([]);
     }
   });
 });

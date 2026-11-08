@@ -30,6 +30,10 @@
           [label]="'courses.links.name' | t"
           [placeholder]="'courses.links.namePlaceholder' | t"
           [disabled]="disabled()"
+          [maxlength]="maxNameLength"
+          [hint]="
+            'courses.links.characterCount' | t: { used: formName().length, max: maxNameLength }
+          "
           [value]="formName()"
           [error]="nameError()"
           (valueChange)="formName.set($event); nameError.set('')"
@@ -40,7 +44,10 @@
           [placeholder]="'courses.links.descriptionPlaceholder' | t"
           [disabled]="disabled()"
           [maxlength]="maxDescriptionLength"
-          [hint]="formDescription().length + ' / ' + maxDescriptionLength"
+          [hint]="
+            'courses.links.characterCount'
+              | t: { used: formDescription().length, max: maxDescriptionLength }
+          "
           [value]="formDescription()"
           [error]="descriptionError()"
           (valueChange)="formDescription.set($event); descriptionError.set('')"

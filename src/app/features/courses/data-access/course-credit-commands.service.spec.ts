@@ -26,9 +26,8 @@ const command: CourseCreditCommand = {
   subjectId: 'teacher',
   cohortId: 'cohort',
   studentIds: ['student'],
-  mode: 'allocation',
   credits: '50000',
-  reason: 'Authorized allocation',
+  reason: 'Authorized top-up',
 };
 const base = '/api/llm/courses/cohort/ai-budget/students';
 /** Rethrows a problem body as ApiError, the way the auth interceptor hands errors to callers. */
@@ -80,18 +79,20 @@ describe('CourseCreditCommandsService', () => {
     ])
       expect(isValidCreditAllocation(amount)).toBe(false);
   });
-  it('sends exact credits and reason to the individual allocation endpoint', () => {
+  it('sends exact credits and reason to the individual top-up endpoint, never a replacement', () => {
     service.execute(command).subscribe();
-    const req = http.expectOne(base + '/student/credit-allocation');
-    expect(req.request.method).toBe('PUT');
+    http.expectNone(base + '/student/credit-allocation');
+    const req = http.expectOne(base + '/student/top-ups/credits');
+    expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ credits: '50000', reason: command.reason });
     expect(req.request.headers.get('Idempotency-Key')).toMatch(/^[\da-f-]{36}$/);
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ policy_version: 'CREDITS_V1' });
   });
-  it('uses an atomic bulk allocation and never fans it out into monetary writes', () => {
+  it('uses an atomic bulk top-up and never fans it out nor replaces totals', () => {
     service.execute({ ...command, studentIds: ['b', 'a', 'a'] }).subscribe();
-    const req = http.expectOne(base + '/bulk/credit-allocation');
+    http.expectNone(base + '/bulk/credit-allocation');
+    const req = http.expectOne(base + '/bulk/top-ups/credits');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       student_ids: ['a', 'b'],
@@ -101,7 +102,7 @@ describe('CourseCreditCommandsService', () => {
     req.flush({ policy_version: 'CREDITS_V1' });
   });
   it('retains a top-up key on uncertain retries and changes it after confirmed success', () => {
-    const topUp = { ...command, mode: 'topUp' as const };
+    const topUp = { ...command };
     service.execute(topUp).subscribe({ error: () => undefined });
     const first = http.expectOne(base + '/student/top-ups/credits');
     const key = first.request.headers.get('Idempotency-Key');
@@ -117,7 +118,7 @@ describe('CourseCreditCommandsService', () => {
     next.flush({ policy_version: 'CREDITS_V1' });
   });
   it('uses one atomic incremental bulk and retains the immutable operation after a timeout', () => {
-    const bulk = { ...command, mode: 'topUp' as const, studentIds: ['b', 'a', 'a'] };
+    const bulk = { ...command, studentIds: ['b', 'a', 'a'] };
     service.execute(bulk).subscribe({ error: () => undefined });
     const first = http.expectOne(base + '/bulk/top-ups/credits');
     const key = first.request.headers.get('Idempotency-Key');
@@ -143,7 +144,7 @@ describe('CourseCreditCommandsService', () => {
     expect(service.pending('teacher', 'cohort')).toBeUndefined();
   });
   it.each([400, 401, 403, 422])('allows correction after a definitive rejection: %s', status => {
-    const topUp = { ...command, mode: 'topUp' as const };
+    const topUp = { ...command };
     service.execute(topUp).subscribe({ error: () => undefined });
     http.expectOne(base + '/student/top-ups/credits').flush({}, { status, statusText: 'Rejected' });
     expect(service.pending('teacher', 'cohort')).toBeUndefined();
@@ -169,9 +170,7 @@ describe('CourseCreditCommandsService', () => {
       [403, 'LLM_FORBIDDEN', 'forbidden'],
     ])('releases the operation after a definitive %s', (status, code, error) => {
       let received: unknown;
-      service
-        .execute({ ...command, mode: 'topUp' })
-        .subscribe({ error: (failure: unknown) => (received = failure) });
+      service.execute(command).subscribe({ error: (failure: unknown) => (received = failure) });
       http
         .expectOne(base + '/student/top-ups/credits')
         .flush(problem(status, code, error), { status, statusText: 'Rejected' });
@@ -179,7 +178,7 @@ describe('CourseCreditCommandsService', () => {
       expect(service.pending('teacher', 'cohort')).toBeUndefined();
     });
     it('keeps the operation after a server failure, which may follow a committed top-up', () => {
-      service.execute({ ...command, mode: 'topUp' }).subscribe({ error: () => undefined });
+      service.execute(command).subscribe({ error: () => undefined });
       http
         .expectOne(base + '/student/top-ups/credits')
         .flush(problem(503, 'LLM_DEPENDENCY_UNAVAILABLE', 'dependency_unavailable'), {
@@ -192,7 +191,7 @@ describe('CourseCreditCommandsService', () => {
   it('gives up waiting after 30 s but keeps the operation and its key, so a retry cannot add twice', () => {
     vi.useFakeTimers();
     try {
-      const topUp = { ...command, mode: 'topUp' as const };
+      const topUp = { ...command };
       let received: unknown;
       service.execute(topUp).subscribe({ error: (failure: unknown) => (received = failure) });
       const first = http.expectOne(base + '/student/top-ups/credits');
@@ -211,30 +210,21 @@ describe('CourseCreditCommandsService', () => {
     }
   });
   it('does not automatically retry a conflicting idempotency key', () => {
-    service.execute({ ...command, mode: 'topUp' }).subscribe({ error: () => undefined });
+    service.execute(command).subscribe({ error: () => undefined });
     http
       .expectOne(base + '/student/top-ups/credits')
       .flush({ code: 'LLM_IDEMPOTENCY_KEY_REUSED' }, { status: 409, statusText: 'Conflict' });
     http.expectNone(() => true);
     expect(service.pending('teacher', 'cohort')).toBeDefined();
   });
-  it('accepts comments of up to 500 characters, optional in an allocation and required in a top-up', () => {
-    for (const mode of ['allocation', 'topUp'] as const) {
-      expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason), mode)).toBe(true);
-      expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason + 1), mode)).toBe(false);
-    }
-    expect(isValidCreditReason('   ', 'allocation')).toBe(true);
-    expect(isValidCreditReason('   ', 'topUp')).toBe(false);
-  });
-  it('sends empty comments of an allocation as null, as its contract admits', () => {
-    service.execute({ ...command, reason: '  ' }).subscribe();
-    const req = http.expectOne(base + '/student/credit-allocation');
-    expect(req.request.body).toEqual({ credits: '50000', reason: null });
-    req.flush({ policy_version: 'CREDITS_V1' });
+  it('requires comments of up to 500 characters', () => {
+    expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason))).toBe(true);
+    expect(isValidCreditReason('x'.repeat(CREDIT_COMMAND_LIMITS.reason + 1))).toBe(false);
+    expect(isValidCreditReason('   ')).toBe(false);
   });
   it.each([
     ['comments over 500 characters', { reason: 'x'.repeat(501) }],
-    ['a top-up without comments', { mode: 'topUp' as const, reason: ' ' }],
+    ['a top-up without comments', { reason: ' ' }],
     ['more than 500 recipients', { studentIds: Array.from({ length: 501 }, (_, i) => `s${i}`) }],
     ['credits of 14 digits', { credits: '99999999999990' }],
   ])('sends nothing for %s', (_label, change) => {
@@ -247,10 +237,10 @@ describe('CourseCreditCommandsService', () => {
     expect(failed).toBe(true);
     http.expectNone(() => true);
   });
-  it('sends a bulk allocation of exactly 500 recipients', () => {
+  it('sends a bulk top-up of exactly 500 recipients', () => {
     const studentIds = Array.from({ length: CREDIT_COMMAND_LIMITS.recipients }, (_, i) => `s${i}`);
     service.execute({ ...command, studentIds }).subscribe();
-    const req = http.expectOne(base + '/bulk/credit-allocation');
+    const req = http.expectOne(base + '/bulk/top-ups/credits');
     expect((req.request.body as { student_ids: string[] }).student_ids).toHaveLength(500);
     req.flush({ policy_version: 'CREDITS_V1' });
   });

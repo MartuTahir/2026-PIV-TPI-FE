@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationBrandAccentClaims } from '../../../../core/organization/organization-brand-accent';
 import { AuthShell } from './auth-shell';
 
 @Component({
@@ -22,6 +23,22 @@ describe('AuthShell', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
+
+  it('render_whileOnScreen_asksForTheOrganizationColourAndStopsWhenDestroyed', () => {
+    // GIVEN
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const fixture = TestBed.createComponent(Host);
+    const claims = TestBed.inject(OrganizationBrandAccentClaims);
+
+    // WHEN
+    fixture.detectChanges();
+    const whileShown = claims.active();
+    fixture.destroy();
+
+    // THEN
+    expect(whileShown).toBe(true);
+    expect(claims.active()).toBe(false);
+  });
 
   it('render_whenTitleAndSubtitleGiven_showsBoth', () => {
     // GIVEN

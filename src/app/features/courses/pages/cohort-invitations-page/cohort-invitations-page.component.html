@@ -90,7 +90,7 @@
           type="button"
           variant="primary"
           size="sm"
-          [disabled]="isLoadingActions()"
+          [disabled]="isLoadingActions() || isResending()"
           (click)="openSendConfirmation()"
         >
           {{ 'cohort.invitations.sendToNotInvited' | t }}
@@ -216,7 +216,11 @@
       >
         {{ 'cohort.invitations.confirm.cancel' | t }}
       </generic-button>
-      <generic-button variant="primary" [disabled]="isLoadingActions()" (click)="sendPending()">
+      <generic-button
+        variant="primary"
+        [disabled]="isLoadingActions() || isResending()"
+        (click)="sendPending()"
+      >
         {{
           (isLoadingActions()
             ? 'cohort.invitations.confirm.sending'

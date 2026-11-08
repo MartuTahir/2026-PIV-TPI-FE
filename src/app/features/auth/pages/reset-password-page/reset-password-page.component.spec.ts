@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { OrganizationBrandAccentClaims } from '../../../../core/organization/organization-brand-accent';
 import { ResetPasswordPageComponent } from './reset-password-page.component';
 
 function invalidCode(): ApiError {
@@ -53,6 +54,16 @@ describe('ResetPasswordPageComponent', () => {
       'auth.resetPassword.requestNewLink',
     );
     expect(host.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  it('asks for the organization colour while it is on screen and stops when it goes away', () => {
+    const fixture = render('abc', () => of(undefined));
+    const claims = TestBed.inject(OrganizationBrandAccentClaims);
+    expect(claims.active()).toBe(true);
+
+    fixture.destroy();
+
+    expect(claims.active()).toBe(false);
   });
 
   it('offers the language switch before signing in, next to the theme and appearance ones', () => {

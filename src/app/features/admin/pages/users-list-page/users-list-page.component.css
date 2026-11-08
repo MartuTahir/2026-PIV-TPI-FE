@@ -11,7 +11,15 @@
 
 .toolbar-search {
   flex: 1 1 16rem;
-  max-width: 28rem;
+}
+
+/* The order, the clear button and "Nuevo usuario" on a row of their own, below search and chips. */
+.toolbar-actions {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
 }
 
 .toolbar-sort {

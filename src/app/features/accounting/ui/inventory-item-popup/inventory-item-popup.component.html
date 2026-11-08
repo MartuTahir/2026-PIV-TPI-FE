@@ -85,7 +85,9 @@
   }
 
   <!-- The mascot peeks up from the bottom edge of the popup, cut by it. -->
-  <div class="peek">
-    <app-mascot class="mascot" [mood]="mood()" />
-  </div>
+  @if (mascotKind() !== 'NONE') {
+    <div class="peek">
+      <app-platform-mascot class="mascot" [kind]="mascotKind()" [mood]="mood()" />
+    </div>
+  }
 </section>

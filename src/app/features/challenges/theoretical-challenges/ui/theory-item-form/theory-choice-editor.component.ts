@@ -31,6 +31,8 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 /** What the right options of a weighted question add up to. */
 const FULL_WEIGHT = 100;
 
+let nextLegendId = 0;
+
 /** Multiple-choice editor view; scoring state and validation stay in the form. */
 @Component({
   selector: 'app-theory-choice-editor',
@@ -52,6 +54,9 @@ const FULL_WEIGHT = 100;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryChoiceEditorComponent {
+  /** Names the answers group by its heading. */
+  protected readonly legendId = `choice-answers-legend-${nextLegendId++}`;
+
   readonly options = input.required<readonly string[]>();
   /** Client-only row ids of `options`, same order; they keep each input on its own row. */
   readonly optionIds = input.required<readonly string[]>();

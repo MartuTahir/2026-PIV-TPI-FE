@@ -140,13 +140,57 @@ describe('OpenAnswerCriteriaLibraryComponent (D24 T-R4)', () => {
   };
 
   it('offers the library only inside a course', () => {
-    expect(host(render()).querySelector('.load-rubric')).not.toBeNull();
+    const inside = render();
+    expect(inside.componentInstance.available()).toBe(true);
+    expect(host(inside).querySelector('.add-saved-criterion')).not.toBeNull();
 
     course.next(convertToParamMap({}));
     const outside = render();
 
-    expect(host(outside).querySelector('.load-rubric')).toBeNull();
+    expect(outside.componentInstance.available()).toBe(false);
+    expect(host(outside).querySelector('.add-saved-criterion')).toBeNull();
     expect(host(outside).querySelector('.save-criterion')).toBeNull();
+  });
+
+  it('keeps "Agregar un criterio guardado" with the empty question and "Guardar como rúbrica" with the criteria, in the criteria header', () => {
+    const empty = render();
+    expect(host(empty).querySelector('.add-saved-criterion')).not.toBeNull();
+    expect(host(empty).querySelector('.save-rubric')).toBeNull();
+
+    const filled = render([row('a', 100)]);
+    expect(host(filled).querySelector('.criteria-header .add-saved-criterion')).not.toBeNull();
+    expect(host(filled).querySelector('.criteria-header .save-rubric')).not.toBeNull();
+  });
+
+  it('keeps "Agregar un criterio guardado" after "Agregar criterios" adds the first row', () => {
+    const fixture = render();
+
+    click(fixture, '.add-criterion');
+
+    expect(fixture.componentInstance.criteria()).toHaveLength(1);
+    expect(host(fixture).querySelector('.criteria-header .add-saved-criterion')).not.toBeNull();
+    expect(host(fixture).querySelector('.criteria-header .save-rubric')).not.toBeNull();
+  });
+
+  it('puts "Guardar como rúbrica" at the right end, with "Agregar un criterio guardado" on its left and no icon', () => {
+    const fixture = render([row('a', 100)]);
+    const actions = [...host(fixture).querySelectorAll('.library-actions > button')];
+
+    expect(actions.map(button => button.className)).toEqual([
+      expect.stringContaining('add-saved-criterion'),
+      expect.stringContaining('save-rubric'),
+    ]);
+    expect(actions.every(button => button.querySelector('generic-icon') === null)).toBe(true);
+  });
+
+  it('opens the picker of rubrics when the host asks for it', () => {
+    const fixture = render();
+
+    fixture.componentInstance.openPicker('rubric');
+    fixture.detectChanges();
+
+    expect(picker(fixture).open()).toBe(true);
+    expect(picker(fixture).kind()).toBe('rubric');
   });
 
   it('copies a rubric into an empty question, with its instruction and its origin', () => {

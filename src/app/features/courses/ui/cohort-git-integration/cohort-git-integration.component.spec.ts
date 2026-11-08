@@ -77,7 +77,7 @@ describe('CohortGitIntegrationComponent', () => {
     expect(linkButton().disabled).toBe(false);
   });
 
-  it('shows the canonical organization read-only when the integration is active', () => {
+  it('keeps the canonical organization read-only and offers a change flow when linked', () => {
     service.config.set({
       provider: 'GITHUB',
       organization: 'utn-frc-piv-2026',
@@ -91,9 +91,14 @@ describe('CohortGitIntegrationComponent', () => {
     expect(input?.value).toBe('utn-frc-piv-2026');
     expect(input?.disabled).toBe(true);
     expect(text()).toContain('Vinculada');
-    expect(host().querySelector('.git-action')).toBeNull();
+    expect(linkButton().textContent).toContain('Cambiar organización');
+    expect(linkButton().disabled).toBe(false);
     expect(host().querySelector('generic-input + generic-badge')).not.toBeNull();
     expect(host().querySelector('label')?.htmlFor).toBe(input?.id);
+
+    linkButton().click();
+
+    expect(linkRequests).toBe(1);
   });
 
   it('renders a retry when the GET fails for a reason other than not linked', () => {
