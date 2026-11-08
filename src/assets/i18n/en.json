@@ -559,7 +559,10 @@
       "COURSE_IMPORT_SUBJECT_CREATE_FORBIDDEN": "You do not have permission to create subjects. Choose an existing one in the subject selector.",
       "COURSE_IMPORT_GITHUB_RATE_LIMITED": "GitHub limited the requests for a moment. Wait {{ retryAfterSeconds }} seconds and try again.",
       "UNAUTHENTICATED": "Your session is invalid or has expired. Sign in again to continue.",
-      "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment."
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment.",
+      "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
+      "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -11231,7 +11234,10 @@
         "emptyTitle": "No alerts recorded",
         "emptyDescription": "No threshold breaches were detected in the monitored indicators.",
         "searchLabel": "Search alerts",
-        "indicatorFilter": { "label": "Indicator", "all": "All indicators" },
+        "indicatorFilter": {
+          "label": "Indicator",
+          "all": "All indicators"
+        },
         "searchPlaceholder": "Indicator, course or detail…",
         "status": {
           "label": "Status",
@@ -24637,6 +24643,7 @@
     "towerPassed": "Tower passed ✅",
     "recoverLife": "Recover a life",
     "recoveryAvailability": "It becomes available when you run out of lives. Pass it to recover one.",
+    "livesLoading": "Loading your lives…",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
     "nextAttemptRisksLife": "Your next attempt risks a life",
@@ -24868,6 +24875,7 @@
     "missingXp": "You need {{ xp }} more XP.",
     "goTo": "Go to {{ name }}",
     "goToInUnit": "Go to {{ name }} ({{ unit }})",
+    "recoveryWaiting": "Only without lives",
     "availability": {
       "availableFrom": "Available from {{ dateTime }}.",
       "availableUntil": "Available until {{ dateTime }}.",
@@ -35860,7 +35868,14 @@
       "title": "Unit rules",
       "intro": "Choose which units must be completed before entering this one.",
       "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
-      "empty": "There are no other units to choose from yet."
+      "empty": "There are no other units to choose from yet.",
+      "blocked": {
+        "nodeContainment": "You cannot choose a node from this same section.",
+        "sectionContainment": "Cannot choose: it contains this section or is inside it.",
+        "self": "This is the same section.",
+        "cycle": "Cannot choose: it already depends on this section and would close a cycle.",
+        "other": "Cannot choose: {{reason}}"
+      }
     }
   },
   "challengePreview": {

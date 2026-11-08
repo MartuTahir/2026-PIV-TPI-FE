@@ -16,6 +16,8 @@ export interface PrerequisiteOption {
   readonly path: string;
   /** Requiring it would close a cycle: shown, never pickable. A saved one stays pickable. */
   readonly blocked: boolean;
+  /** Translated explanation for a blocked row, when the caller has a more specific context. */
+  readonly reason?: string;
   /**
    * A row the picker shows but never opens nor picks. Not used for the unit of the node: a node
    * can require another node of its own unit, so that unit is `blocked` as a whole (it would ask
