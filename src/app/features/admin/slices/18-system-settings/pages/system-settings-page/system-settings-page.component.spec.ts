@@ -102,6 +102,7 @@ describe('SystemSettingsPageComponent', () => {
   let mascotReload: ReturnType<typeof vi.fn>;
   let mascotUpdate: ReturnType<typeof vi.fn>;
   let patchClaims: ReturnType<typeof vi.fn>;
+  let refreshContext: ReturnType<typeof vi.fn>;
 
   /** The stored maximum of trusted devices (PAR-27); `undefined` stands for a failed load. */
   let trustedStored: ReturnType<typeof signal<TrustedDevicesSetting | undefined>>;
@@ -165,6 +166,7 @@ describe('SystemSettingsPageComponent', () => {
     mascotReload = vi.fn();
     mascotUpdate = vi.fn((settings: MascotSettings) => of(settings));
     patchClaims = vi.fn();
+    refreshContext = vi.fn();
     trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
@@ -242,6 +244,7 @@ describe('SystemSettingsPageComponent', () => {
           useValue: {
             slug: (): string | null => organizationSlug(),
             organization: (): null => null,
+            refresh: refreshContext,
           },
         },
         {
@@ -1417,6 +1420,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(patchClaims).toHaveBeenCalledWith({ mascot: 'ROBOT' });
     });
 
+    it('reads the public context of the organization again so the sign-in screen is not stale', async () => {
+      show();
+      choose(mascotSelect(), 'ROBOT');
+
+      await submit();
+
+      expect(refreshContext).toHaveBeenCalledTimes(1);
+    });
+
     it('gives the admin no mascot when the other roles place was unchecked', async () => {
       show();
       choose(mascotSelect(), 'ROBOT');
@@ -1436,6 +1448,7 @@ describe('SystemSettingsPageComponent', () => {
       await submit();
 
       expect(patchClaims).not.toHaveBeenCalled();
+      expect(refreshContext).not.toHaveBeenCalled();
     });
 
     it('saves only the places that stay checked', async () => {

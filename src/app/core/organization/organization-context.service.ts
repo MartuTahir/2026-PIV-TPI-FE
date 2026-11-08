@@ -111,6 +111,37 @@ export class OrganizationContextService {
     });
   }
 
+  /**
+   * Reads the public context of the current organization again and replaces the cached one, so
+   * what a signed-in admin just saved (the sign-in mascot) shows on the sign-in screen without a
+   * reload. The revision is not bumped (it is the same organization) and the accent follows the
+   * colour of the fresh answer, as on any load. A failed read keeps what was there, without a toast.
+   */
+  refresh(): void {
+    const slug = this.currentOrganization()?.slug;
+    if (!slug || !this.organizationResource.reload()) return;
+
+    let requestStarted = false;
+    const stateEffect = effect(
+      () => {
+        const state = this.resourceState();
+        if (state.slug !== slug || state.status === 'error' || state.status === 'idle') {
+          stateEffect.destroy();
+          return;
+        }
+        if (state.status === 'loading' || state.status === 'reloading') requestStarted = true;
+        const fresh = state.value;
+        // The answer that was already there is not the new one: wait for the request to run.
+        if (!requestStarted || state.status !== 'resolved' || fresh?.slug !== slug) return;
+        untracked(() => {
+          if (this.currentOrganization()?.slug === slug) this.currentOrganization.set(fresh);
+        });
+        stateEffect.destroy();
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** Clears the organization brand while preserving the person's saved accent and theme. */
   clear(): void {
     if (!this.currentOrganization() && this.requestedSlug() === null) return;

@@ -1208,6 +1208,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
             // The admin saving it is never a student: the "other roles" place is theirs. Without
             // this they would see the old mascot everywhere until they reload.
             this.tokenStore.patchClaims({ mascot: saved.forStaff ? saved.mascot : 'NONE' });
+            // The sign-in screen reads the cached public context of the organization.
+            this.organizationContext.refresh();
           }),
           map((): SaveResult => ({ change: null, target: 'mascot', error: null })),
           catchError((error: unknown) => of<SaveResult>({ change: null, target: 'mascot', error })),

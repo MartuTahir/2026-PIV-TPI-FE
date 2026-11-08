@@ -73,6 +73,86 @@ describe('OrganizationContextService', () => {
     expect(accent.active()).toBe('#16a34a');
   });
 
+  describe('refresh', () => {
+    const answer = (signInMascot: string, primaryColor = '#0b7285'): Record<string, unknown> => ({
+      slug: 'tup',
+      name: 'TUP',
+      logoUrl: null,
+      primaryColor,
+      accessMethods: ['PASSWORD'],
+      selfRegistration: true,
+      signInMascot,
+    });
+
+    const loadTup = async (signInMascot: string): Promise<void> => {
+      context.load('tup').subscribe();
+      TestBed.flushEffects();
+      http.expectOne(API.publicOrganization('tup')).flush(answer(signInMascot));
+      TestBed.flushEffects();
+      await vi.waitFor(() => expect(context.slug()).toBe('tup'));
+    };
+
+    it('replaces the cached context with the one the backend answers now', async () => {
+      await loadTup('NONE');
+      expect(context.organization()?.signInMascot).toBe('NONE');
+
+      context.refresh();
+      TestBed.flushEffects();
+      http.expectOne(API.publicOrganization('tup')).flush(answer('ROBOT'));
+      TestBed.flushEffects();
+
+      await vi.waitFor(() => expect(context.organization()?.signInMascot).toBe('ROBOT'));
+    });
+
+    it('does not take the answer that was already there for the new one', async () => {
+      await loadTup('ROBOT');
+
+      context.refresh();
+      TestBed.flushEffects();
+
+      // The request is still running: nothing changes yet.
+      expect(context.organization()?.signInMascot).toBe('ROBOT');
+      http.expectOne(API.publicOrganization('tup')).flush(answer('NONE'));
+      TestBed.flushEffects();
+      await vi.waitFor(() => expect(context.organization()?.signInMascot).toBe('NONE'));
+    });
+
+    it('keeps the revision and lets the accent follow the colour of the fresh answer', async () => {
+      const accent = TestBed.inject(AccentService);
+      await loadTup('NONE');
+      const revision = context.revision();
+
+      context.refresh();
+      TestBed.flushEffects();
+      http.expectOne(API.publicOrganization('tup')).flush(answer('ROBOT', '#ff0000'));
+      TestBed.flushEffects();
+      await vi.waitFor(() => expect(context.organization()?.signInMascot).toBe('ROBOT'));
+
+      expect(context.revision()).toBe(revision);
+      expect(accent.active()).toBe('#ff0000');
+    });
+
+    it('keeps what was there when the read fails', async () => {
+      await loadTup('ROBOT');
+
+      context.refresh();
+      TestBed.flushEffects();
+      http.expectOne(API.publicOrganization('tup')).flush('down', { status: 503, statusText: 'x' });
+      TestBed.flushEffects();
+
+      expect(context.organization()?.signInMascot).toBe('ROBOT');
+      expect(context.slug()).toBe('tup');
+    });
+
+    it('does nothing without an organization', () => {
+      context.refresh();
+      TestBed.flushEffects();
+
+      http.expectNone(API.publicOrganization('tup'));
+      expect(context.organization()).toBeNull();
+    });
+  });
+
   describe('accent priority', () => {
     const loadTup = async (): Promise<void> => {
       context.load('tup').subscribe();
