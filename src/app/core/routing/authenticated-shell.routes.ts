@@ -5,7 +5,7 @@ import { Observable, defaultIfEmpty, map } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
-import { permissionGuard } from '../guards/permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from '../guards/permission.guard';
 import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
@@ -42,7 +42,8 @@ function isSystemSettings(segments: readonly UrlSegment[]): boolean {
 /**
  * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the settings screen is
  * the only exception, because the organization Git grant (`backoffice.git.write`) opens it
- * without the users write code. Any other `/admin` path keeps the original gate.
+ * without the users write code. Any other `/admin` path keeps the original gate. A denial does not
+ * match, so the shell's wildcard answers with the 404 instead of revealing the Backoffice.
  */
 export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapshot) => {
   const tokenStore = inject(TokenStoreService);
@@ -50,7 +51,7 @@ export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapsho
 
   const permissions = inject(PermissionsService);
   const settingsPath = isSystemSettings(segments);
-  const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
+  const result = hiddenPermissionGuard('openBackoffice')(route, segments, currentSnapshot);
   const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
 
   if (result === true) return true;
@@ -199,7 +200,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin/ia-governance',
-          canMatch: [permissionGuard('viewIaGovernanceAlerts')],
+          canMatch: [hiddenPermissionGuard('viewIaGovernanceAlerts')],
           loadChildren: () =>
             import('../../features/ia-governance/ia-governance.routes').then(
               m => m.IA_GOVERNANCE_ROUTES,

@@ -37,6 +37,7 @@ export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
 export interface ResourceNodeInfo {
   /** Name of the reading node: the teacher's title, which may differ from the file's. */
   readonly name: string;
+  readonly description?: string;
   readonly state: 'resolved' | 'available' | 'blocked' | 'loading';
   readonly chips: readonly PrerequisiteChip[];
   readonly modeKey: string | null;
@@ -151,6 +152,9 @@ export interface ResourceEntry {
                     <generic-icon name="clock" [size]="14" aria-hidden="true" />
                     {{ availability.label }}
                   </span>
+                }
+                @if (info?.description; as description) {
+                  <p class="resource-description">{{ description }}</p>
                 }
                 @if (info && info.chips.length) {
                   <app-prerequisite-chips
@@ -364,6 +368,13 @@ export interface ResourceEntry {
     }
     .resource-availability-danger {
       color: var(--tpi-danger);
+    }
+    .resource-description {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
     }
     .sr-only {
       position: absolute;

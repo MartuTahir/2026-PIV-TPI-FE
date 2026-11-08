@@ -575,10 +575,8 @@ describe('ADMIN_ROUTES', () => {
         ['backoffice.reports.read', 'backoffice.alerts.read', 'users.users.read'],
       );
 
-      const result = runAdminEntry();
-
-      expect(result).toBeInstanceOf(UrlTree);
-      expect((result as UrlTree).toString()).toBe('/dashboard');
+      // QA F0 (D1): the entry does not match, so the shell's wildcard answers with the 404.
+      expect(runAdminEntry()).toBe(false);
     });
 
     for (const role of ['GESTOR', 'ADMIN'] as const) {

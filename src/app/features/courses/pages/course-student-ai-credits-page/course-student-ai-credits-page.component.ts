@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -36,9 +37,10 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import {
   canRetryCourseCredits,
   createCourseCreditContext,
-  refreshCourseCreditsAutomatically,
   sameCreditQuery,
+  COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -161,11 +163,26 @@ export class CourseStudentAiCreditsPageComponent {
       }
       if (this.detail.status() === 'resolved' && this.detail.hasValue()) {
         const data = this.detail.value();
-        if (data?.courseCohortId === query.cohortId && data.studentId === query.studentId)
+        if (data?.courseCohortId === query.cohortId && data.studentId === query.studentId) {
+          const previous = untracked(this.retained);
           this.retained.set({ query, data });
+          // A balance that moved since the last read has movements the history does not show yet
+          // (a top-up, a use of the tutor): only then is the history read again.
+          if (
+            previous &&
+            sameCreditQuery(previous.query, query) &&
+            accountChanged(previous.data, data) &&
+            this.historyQuery()
+          )
+            untracked(() => this.cursor.refreshHistory());
+        }
       }
     });
-    refreshCourseCreditsAutomatically(() => this.refreshDetail());
+    // Read again silently while the page is on screen, and at once when its tab comes back.
+    pollEvery(() => this.refreshDetail(), {
+      intervalMs: COURSE_CREDITS_POLL_MS,
+      isBusy: () => this.detail.isLoading(),
+    });
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.studentQuery()) this.detail.set(undefined);
@@ -173,7 +190,7 @@ export class CourseStudentAiCreditsPageComponent {
     });
     effect(() => this.cursor.setHistoryQuery(this.historyQuery()));
   }
-  /** Automatic refresh is one detail request; roster/history require an explicit refresh. */
+  /** Automatic refresh is one detail request; the history follows only when the account moved. */
   refreshDetail(): void {
     if (
       this.studentQuery() &&
@@ -182,16 +199,11 @@ export class CourseStudentAiCreditsPageComponent {
     )
       this.detail.reload();
   }
-  refresh(): void {
-    if (
-      !this.studentQuery() ||
-      this.detail.isLoading() ||
-      !canRetryCourseCredits(this.detail.error())
-    )
-      return;
-    this.detail.reload();
-    if (this.historyQuery()) this.cursor.refreshHistory();
-    if (!this.roster.isLoading() && canRetryCourseCredits(this.roster.error()))
-      this.roster.reload();
-  }
+}
+
+/** Whether the account moved between two reads: its exact amounts or its unsettled uses. */
+function accountChanged(before: ProfessorCreditStudent, after: ProfessorCreditStudent): boolean {
+  const account = (student: ProfessorCreditStudent): string =>
+    JSON.stringify([student.balance, student.financialQuality.pendingAttempts]);
+  return account(before) !== account(after);
 }
