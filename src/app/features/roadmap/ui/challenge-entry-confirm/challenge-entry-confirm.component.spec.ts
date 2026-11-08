@@ -218,6 +218,15 @@ describe('ChallengeEntryConfirmComponent', () => {
       expect(link?.getAttribute('href')).toContain('row=THEORETICAL');
     });
 
+    it('does not offer to move items when the challenge takes none', () => {
+      fixture.componentRef.setInput('otherRow', [shield]);
+      fixture.componentRef.setInput('row', 'THEORETICAL');
+      render([], [], false);
+
+      expect(text()).not.toContain('En otra fila');
+      expect(text()).not.toContain('movelo a la fila');
+    });
+
     it('keeps the usual message when the row of the challenge is not known', () => {
       renderOtherRow([], [shield], null);
 

@@ -214,9 +214,12 @@ export class ChallengeEntryConfirmComponent {
 
   protected readonly groups = computed(() => groupByName(this.items() ?? []));
   protected readonly blockedGroups = computed(() => groupByName(this.blocked()));
-  /** Items in another row; without the challenge's row there is no row to send them to. */
+  /**
+   * Items in another row; without the challenge's row there is no row to send them to, and a
+   * challenge that takes no items has nothing to move them for.
+   */
   protected readonly otherRowGroups = computed(() =>
-    this.row() ? groupByName(this.otherRow()) : [],
+    this.row() && this.acceptsItems() ? groupByName(this.otherRow()) : [],
   );
   /** Name of the challenge's row, as the backpack titles it. */
   protected readonly rowLabel = computed(() => {
