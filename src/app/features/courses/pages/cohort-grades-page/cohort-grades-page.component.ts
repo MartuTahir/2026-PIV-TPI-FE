@@ -35,6 +35,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -75,6 +76,9 @@ import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+/** How often the grades are read again in the background, so a correction made elsewhere shows up. */
+const GRADES_REFRESH_MS = 15_000;
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -289,11 +293,40 @@ export class CohortGradesPageComponent {
     });
   });
 
+  /**
+   * A read the page makes by itself every few seconds (see `keepFresh`). It must not mark the results
+   * busy: a screen reader would announce it each time, and nobody asked for it.
+   */
+  private readonly backgroundRead = signal(false);
+
+  /** The last read failed and nobody asked for it: the table stays as it was, no error callout. */
+  private readonly silentFailure = signal(false);
+
+  /**
+   * Follows each read: a read the teacher asks for clears a previous silent failure, and once a
+   * background read ends the mark is cleared, remembering whether it failed.
+   */
+  private readonly endBackgroundRead = effect(() => {
+    const loading = this.gradebookPage.isLoading();
+    const failed = this.gradebookPage.status() === 'error';
+    untracked(() => {
+      if (loading) {
+        if (!this.backgroundRead()) this.silentFailure.set(false);
+        return;
+      }
+      this.silentFailure.set(failed && this.backgroundRead());
+      this.backgroundRead.set(false);
+    });
+  });
+
   readonly isRefreshing = computed(
-    () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()),
+    () => this.gradebookPage.isLoading() && Boolean(this.lastResponse()) && !this.backgroundRead(),
   );
   readonly isPageError = computed(
-    () => this.gradebookPage.status() === 'error' && Boolean(this.lastResponse()),
+    () =>
+      this.gradebookPage.status() === 'error' &&
+      Boolean(this.lastResponse()) &&
+      !this.silentFailure(),
   );
 
   readonly view = computed<GradebookView>(() => {
@@ -454,6 +487,25 @@ export class CohortGradesPageComponent {
   );
 
   readonly breakdown = this.gradesService.breakdown(this.breakdownContext);
+
+  /**
+   * A correction is made on another screen (or another tab), so the grades read when this page
+   * opened go stale: the "pending" count stayed until a manual refresh. The page reads them again in
+   * the background, keeping what is on screen, and at once when the tab is shown again.
+   */
+  private readonly keepFresh = pollEvery(
+    () => {
+      this.backgroundRead.set(true);
+      // The service keeps the pages it read: without dropping them the reload would return the old one.
+      this.gradesService.clearGradebookCache();
+      this.gradebookPage.reload();
+      if (this.selectedStudentId()) this.breakdown.reload();
+    },
+    {
+      intervalMs: GRADES_REFRESH_MS,
+      isBusy: () => this.gradebookPage.isLoading() || this.breakdown.isLoading(),
+    },
+  );
 
   readonly breakdownState = computed<BreakdownLoadState>(() => {
     if (this.breakdown.hasValue()) {

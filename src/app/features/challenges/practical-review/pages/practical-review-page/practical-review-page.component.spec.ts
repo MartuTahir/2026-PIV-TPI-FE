@@ -9,6 +9,11 @@ import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { PendingCorrectionQueue } from '../../../../courses/data-access/pending-correction-queue';
+import {
+  PendingCorrection,
+  PendingCorrectionsService,
+} from '../../../../courses/data-access/pending-corrections.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../../../core/models/auth.model';
@@ -247,6 +252,7 @@ describe('PracticalReviewPageComponent', () => {
             'challengeVariants',
             'navbar.items',
             'courses.routes.grades',
+            'courses.submissions.queue',
             'myAttempts',
           ),
         ),
@@ -4012,6 +4018,154 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).toContain('80');
       expect(text()).toContain('attemptRewards.lifeKept');
       http.match(() => true).forEach(req => req.flush({}));
+    });
+  });
+
+  describe('navigation between the attempts of the challenge', () => {
+    const history = (): unknown[] => [
+      motor({ attempt_id: 'a0', attempt_number: 1 }),
+      motor({ attempt_id: 'a1', attempt_number: 2 }),
+      motor({ attempt_id: 'a2', attempt_number: 3 }),
+    ];
+
+    /** The teacher opens a1 with the history of the student in hand. */
+    const openWithHistory = async (rows: unknown[] = history(), number = 2): Promise<void> => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review({ ...DELIVERED, attempt_number: number }));
+      await answerTeacherReads(rows);
+      await tick();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      await tick();
+    };
+
+    const arrows = (): HTMLAnchorElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+          '.attempt-navigation a',
+        ),
+      );
+    /** Whether each arrow is dimmed for the screen reader (no neighbour in that direction). */
+    const dimmed = (): boolean[] => arrows().map(arrow => arrow.ariaDisabled === 'true');
+
+    it('shows the arrow, the number of the attempt and the arrow, like the student view', async () => {
+      await openWithHistory();
+
+      const group = (fixture.nativeElement as HTMLElement).querySelector('.attempt-navigation');
+      expect(group?.querySelectorAll('a').length).toBe(2);
+      expect(group?.querySelector('span')).not.toBeNull();
+      expect(fixture.componentInstance.attemptNavigation().number).toBe(2);
+      expect(dimmed()).toEqual([false, false]);
+      expect(arrows().map(arrow => arrow.getAttribute('href') !== null)).toEqual([true, true]);
+    });
+
+    it('disables the previous arrow on the first attempt', async () => {
+      await openWithHistory(
+        [
+          motor({ attempt_id: 'a1', attempt_number: 1 }),
+          motor({ attempt_id: 'a2', attempt_number: 2 }),
+        ],
+        1,
+      );
+
+      expect(dimmed()).toEqual([true, false]);
+      expect(arrows()[0].getAttribute('href')).toBeNull();
+    });
+
+    it('disables the next arrow on the last attempt', async () => {
+      await openWithHistory([
+        motor({ attempt_id: 'a0', attempt_number: 1 }),
+        motor({ attempt_id: 'a1', attempt_number: 2 }),
+      ]);
+
+      expect(dimmed()).toEqual([false, true]);
+      expect(arrows()[1].getAttribute('href')).toBeNull();
+    });
+
+    it('disables both arrows when the challenge has a single attempt', async () => {
+      await openWithHistory([motor({ attempt_id: 'a1', attempt_number: 1 })], 1);
+
+      expect(dimmed()).toEqual([true, true]);
+      expect(fixture.componentInstance.attemptNavigation().number).toBe(1);
+    });
+
+    it('keeps the arrows in the tab order at the ends, so the keyboard focus is not lost', async () => {
+      await openWithHistory([motor({ attempt_id: 'a1', attempt_number: 1 })], 1);
+
+      expect(arrows().map(arrow => arrow.tabIndex)).toEqual([0, 0]);
+      expect(arrows().map(arrow => arrow.getAttribute('role'))).toEqual(['link', 'link']);
+    });
+  });
+
+  describe('pending corrections bar', () => {
+    const pending = (id: string): PendingCorrection => ({
+      attemptId: id,
+      challengeId: 'c1',
+      challengeTitle: 'Sorting',
+      contentType: 'PRACTICAL',
+      studentId: 'student-1',
+      studentName: 'Ana',
+      attemptNumber: 1,
+      submittedAt: null,
+    });
+    const scope = { cohortId: 'cohort-1', challenges: [], students: new Map<string, string>() };
+    const bar = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-pending-correction-bar nav');
+
+    const answerTeacherScreen = async (): Promise<void> => {
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      await tick();
+    };
+
+    beforeEach(() => {
+      TestBed.overrideProvider(PendingCorrectionsService, {
+        useValue: {
+          load: () => of({ items: [pending('a1'), pending('a2')], failedChallenges: 0 }),
+        },
+      });
+    });
+
+    it('is not shown when the teacher did not come from the pending list', async () => {
+      await openTeacher();
+      await answerTeacherScreen();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('is shown to the teacher for an attempt of the pending list', async () => {
+      await openTeacher();
+      await answerTeacherScreen();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a1'), pending('a2')]);
+      await tick();
+
+      expect(bar()).not.toBeNull();
+    });
+
+    it('is not shown for an attempt that is not in the pending list', async () => {
+      await openTeacher();
+      await answerTeacherScreen();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a8'), pending('a9')]);
+      await tick();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('is never shown to a student, even with a queue in progress', async () => {
+      await openReady();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a1'), pending('a2')]);
+      fixture.detectChanges();
+
+      expect(bar()).toBeNull();
+      // The delivery read the page starts once it has rendered again; answer it for the verify.
+      http
+        .match(PRACTICAL('a1', 'submission'))
+        .forEach(request => request.flush({ attempt_id: 'a1', files_available: true }));
     });
   });
 });

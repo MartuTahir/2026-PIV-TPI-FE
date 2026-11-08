@@ -22812,9 +22812,38 @@
       "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
       "caption": "Submissions by challenge",
       "search": "Search challenge",
+      "clearSearch": "Clear search",
       "noMatch": "No challenge matches the search",
       "actions": "Actions",
       "tracking": "View tracking",
+      "queue": {
+        "show": "View pending corrections ({{ count }})",
+        "showAll": "View all challenges",
+        "caption": "Attempts pending correction",
+        "search": "Search student or challenge",
+        "empty": "No attempts are pending correction",
+        "correct": "Correct",
+        "noun": "attempts",
+        "range": "Showing {{ from }}–{{ to }} of {{ total }} attempts",
+        "partial": "The attempts of some challenges could not be read: the list may be incomplete.",
+        "error": {
+          "title": "The pending corrections could not be loaded",
+          "description": "Try again in a few moments."
+        },
+        "columns": {
+          "student": "Student",
+          "challenge": "Challenge",
+          "type": "Type",
+          "delivered": "Delivered"
+        },
+        "nav": "Pending corrections",
+        "position": "Pending {{ number }} of {{ total }}",
+        "corrected": "Corrected · {{ count }} left to correct",
+        "none": "No pending corrections left",
+        "previous": "Previous pending attempt",
+        "next": "Next pending attempt",
+        "leave": "Leave the pending list"
+      },
       "columns": {
         "challenge": "Challenge",
         "type": "Type",
