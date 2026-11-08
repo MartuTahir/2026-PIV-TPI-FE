@@ -14561,6 +14561,7 @@
           "hide": "Ocultar",
           "required": "Preencha este campo.",
           "httpsOnly": "Precisa ser uma URL HTTPS.",
+          "secretTooLong": "A chave aceita até {{ max }} caracteres.",
           "testOk": "Conexão OK · {{ ms }} ms",
           "vaultNoteTitle": "A chave é salva no vault",
           "vaultNoteBody": "Na base ficam apenas a referência e a máscara. Se o provedor a rejeitar, nada é salvo.",
@@ -16859,7 +16860,8 @@
         "itemLoading": "Carregando o item adquirido",
         "itemFailed": "Não foi possível ler o item",
         "movedItem": "Item",
-        "usesLeft": "Usos restantes"
+        "usesLeft": "Usos restantes",
+        "note": "Motivo"
       },
       "resource": "Recurso",
       "resources": {
@@ -16935,7 +16937,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Contribuição para um objetivo coletivo",
           "COLLECTIVE_FORFEIT_DEBIT": "Moedas perdidas em uma meta coletiva",
           "COINS_REVERSAL": "Reversão de um movimento",
-          "CHEST_REWARD_CREDIT": "Recompensa de um baú"
+          "CHEST_REWARD_CREDIT": "Recompensa de um baú",
+          "MANUAL_GRANT_CREDIT": "Crédito manual",
+          "MANUAL_GRANT_DEBIT": "Débito manual"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciais",
@@ -17055,7 +17059,8 @@
         "goal": "Meta coletiva",
         "lives": "Vidas",
         "items": "Itens",
-        "reversal": "Reversões"
+        "reversal": "Reversões",
+        "manual": "Ajustes manuais"
       },
       "rosterFailed": "Não foi possível carregar a lista de alunos: os nomes e a busca não estão disponíveis.",
       "searchCut": "Mais de 100 alunos coincidem: refine a busca para ver todos.",
@@ -17104,7 +17109,8 @@
         "reversal": "Reversão",
         "life": "Vida",
         "item": "Item",
-        "coins": "Moedas"
+        "coins": "Moedas",
+        "manual": "Ajuste manual"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recebido",
@@ -17130,7 +17136,8 @@
         },
         "balanceAfter": "Saldo depois",
         "livesAfter": "Vidas depois",
-        "active": "Vigente"
+        "active": "Vigente",
+        "madeBy": "Feito por"
       },
       "linked": {
         "reversed": "Este movimento foi revertido.",
@@ -17215,6 +17222,105 @@
           "amount": "Valor em moedas",
           "balance": "Saldo de moedas"
         }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Ajuste de crédito",
+      "title": "Ajuste de crédito",
+      "subtitle": "Credite ou debite moedas manualmente para alunos do curso",
+      "tabs": {
+        "credit": "Creditar",
+        "debit": "Debitar"
+      },
+      "students": {
+        "legend": "Alunos",
+        "search": "Buscar por nome ou matrícula",
+        "selectAll": "Selecionar todos",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Matrícula {{ number }}",
+        "loading": "Carregando os alunos do curso…",
+        "loadFailed": "Não conseguimos carregar os alunos do curso.",
+        "empty": "O curso ainda não tem alunos.",
+        "noMatch": "Nenhum aluno corresponde à busca.",
+        "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
+        "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
+        "selectedNotAllowed": "Escolher vários alunos não está habilitado: escolha apenas um.",
+        "tooMany": "Você pode escolher até {{ max }} alunos por movimento."
+      },
+      "reason": {
+        "label": "Motivo",
+        "placeholder": "Selecionar motivo",
+        "empty": "Não há motivos disponíveis para esta operação.",
+        "conceptInvalid": "Esse motivo não está mais disponível para esta operação: escolha outro.",
+        "description": "Descrição",
+        "descriptionHint": "O aluno a vê no histórico: não inclua dados pessoais.",
+        "descriptionRequired": "Escreva uma descrição de até 100 caracteres."
+      },
+      "amount": {
+        "label": "Valor por aluno",
+        "hint": "Máximo por aluno: {{ max }}. Até 2 casas decimais, com vírgula ou ponto.",
+        "errors": {
+          "required": "Escreva o valor.",
+          "format": "Escreva apenas números, com vírgula ou ponto para os decimais.",
+          "decimals": "Use até 2 casas decimais.",
+          "positive": "O valor deve ser maior que 0.",
+          "tooLarge": "O valor não pode passar de {{ max }} por aluno.",
+          "server": "Revise o valor: maior que 0, até 2 casas decimais e dentro do máximo."
+        }
+      },
+      "missing": {
+        "concept": "Escolha um motivo para continuar.",
+        "description": "Escreva a descrição do motivo para continuar.",
+        "amount": "Escreva um valor válido para continuar.",
+        "students": "Escolha pelo menos um aluno para continuar."
+      },
+      "summary": {
+        "selected": "{{ count }} alunos selecionados",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Creditar",
+        "debit": "Debitar",
+        "busy": "Enviando…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "Creditar as moedas?",
+          "debit": "Descontar as moedas?"
+        },
+        "message": {
+          "credit": "Você vai creditar {{ amount }} moedas para {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
+          "debit": "Você vai descontar {{ amount }} moedas de {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui."
+        },
+        "back": "Voltar"
+      },
+      "success": {
+        "credit": "{{ amount }} moedas foram creditadas para {{ count }} alunos.",
+        "debit": "{{ amount }} moedas foram descontadas de {{ count }} alunos."
+      },
+      "skipped": {
+        "title": "{{ count }} alunos não receberam o movimento",
+        "reason": {
+          "ACCOUNT_INACTIVE": "Não está mais ativo no curso",
+          "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Não tem moedas disponíveis suficientes",
+          "unknown": "Não foi possível aplicar"
+        }
+      },
+      "errors": {
+        "validation": "Revise os dados marcados e tente de novo.",
+        "archived": "O curso está arquivado: não é possível mover moedas.",
+        "noEligible": "Nenhum dos alunos escolhidos pode receber este movimento.",
+        "amountLimit": "O valor passa do máximo permitido por aluno.",
+        "overflow": "O valor é grande demais: o saldo de algum aluno passaria do máximo permitido. Nada foi aplicado; corrija o valor.",
+        "debitDisabled": "Descontar moedas não está habilitado.",
+        "targetNotAllowed": "Essa forma de escolher alunos não está habilitada.",
+        "tooManyStudents": "Você escolheu mais alunos do que o permitido.",
+        "idConflict": "Os dados mudaram desde a confirmação. Revise e confirme de novo.",
+        "forbidden": "Você não tem permissão para mover moedas neste curso.",
+        "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
+        "disabled": "O ajuste manual de moedas ainda não está habilitado neste curso.",
+        "retry": "Não conseguimos concluir a operação. Tente de novo."
       }
     }
   },
@@ -28495,7 +28601,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Criando o repositório no GitHub…",
-    "creatingBody": "Agora você pode editar o template. Salvamos suas alterações neste navegador e você poderá salvá-las no repositório assim que terminar.",
+    "creatingBody": "O editor de código abre assim que terminar. As alterações que você já fez continuam salvas neste navegador e você poderá salvá-las no repositório.",
     "ready": "O repositório está pronto. Agora você pode salvar.",
     "failedTitle": "Não foi possível criar o repositório",
     "failedBody": "Suas alterações continuam salvas neste navegador. Tente criar de novo para poder salvar.",
@@ -29103,6 +29209,11 @@
     "loadingTitle": "Carregando desafio…",
     "untitledChallenge": "Desafio sem título",
     "tabFocusHint": "Tab move o foco · Ctrl+M para voltar a indentar",
+    "editorWait": {
+      "loadingTitle": "Carregando repositório",
+      "loadingBody": "O editor abre quando o repositório do desafio estiver pronto. Enquanto isso, você pode revisar o restante da página.",
+      "unavailable": "O editor abre quando o repositório estiver disponível. Confira o aviso acima para tentar novamente."
+    },
     "statementPreviewTab": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
     "exitCourse": "Voltar ao curso",

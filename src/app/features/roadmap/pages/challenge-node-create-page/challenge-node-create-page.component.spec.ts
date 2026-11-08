@@ -18,6 +18,7 @@ import { provideFakeAuthoringParameters } from '../../../challenges/data-access/
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { markPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import {
   provideFakeLanguageCatalog,
   publishingOption,
@@ -945,6 +946,34 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
   });
 
+  it('leaves the first-trip browser back on «Contenido» generated without creating another challenge', async () => {
+    reachPracticalContent();
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+    TestBed.inject(Location).replaceState('/', '', {});
+
+    page.generatePractical();
+    await settle();
+
+    const resumedFrom = new URLSearchParams(
+      TestBed.inject(Location).path(true).split('?')[1] ?? '',
+    );
+    const resume = resumedFrom.get('resume') ?? '';
+    expect(resume).toBe('content');
+    markPracticalContentSaved(CREATED.id);
+
+    // The browser back opens this same history entry: no navigation state, only the tab marker.
+    fixture.componentRef.setInput('resume', resume);
+    page.ngOnInit();
+
+    expect(page.step()).toBe('content');
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+  });
+
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
@@ -975,6 +1004,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('content');
     expect(page.contentError()).toContain('editor');
     expect(page.contentTiming()).toBe('now');
+  });
+
+  it('resumes a saved practical challenge when the browser back dropped the hand-back state', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved(CREATED.id);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+    // A browser back only unlocks the step: the wizard never submits by itself.
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not use the saved marker of another challenge', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved('another-challenge');
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.contentState()).toBe('unsaved');
+    expect(page.contentStepValid()).toBe(false);
+    expect(sessionStorage.getItem(DRAFT_KEY)).not.toContain('"contentSaved":true');
   });
 
   it('keeps that the editor saved the content, so a reload of «Contenido» still lets it go on', () => {

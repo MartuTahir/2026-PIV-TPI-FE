@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { DebugElement, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
@@ -2301,6 +2301,107 @@ describe('ChallengeContentPageComponent', () => {
 
       expect(serviceStub.syncTemplate).toHaveBeenCalled();
       expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('keeps the page but closes the editor when a save finds the repository being created', () => {
+      vi.useFakeTimers();
+      try {
+        useContext();
+        serviceStub.provisioningStatus.mockReturnValue(
+          of({ status: 'READY', retryable: true, errorCode: null, baselineMatches: null }),
+        );
+        serviceStub.syncTemplate.mockReturnValue(
+          throwError(
+            () =>
+              new ChallengeAuthoringWriteError(409, 'provisioning', {
+                type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+                title: undefined,
+                detail: undefined,
+                retryAfter: undefined,
+              }),
+          ),
+        );
+        seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+        const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+        const toast = TestBed.inject(ToastService);
+        const info = vi.spyOn(toast, 'info');
+        const error = vi.spyOn(toast, 'error');
+        const workbench = (): DebugElement =>
+          fixture.debugElement.query(element => element.name === 'app-inline-authoring-workbench');
+        const editorWait = (): unknown =>
+          (workbench().componentInstance as InlineAuthoringWorkbenchComponent).editorWait();
+        expect(editorWait()).toBeNull();
+
+        workbench().triggerEventHandler('keyChange', {
+          type: ChallengeType.BugHunting,
+          scoringMode: 'ALL_OR_NOTHING',
+          answerMode: 'OPTIONS',
+          bugs: [{ id: 'bug-1', lines: { from: 1, to: 1 } }],
+          blanks: [],
+        });
+        workbench().triggerEventHandler('save', undefined);
+        fixture.detectChanges();
+
+        // The workbench stays with the rest of the page; only its editor waits for the repository.
+        expect(fixture.componentInstance.repositoryPending()).toBe(false);
+        expect(workbench()).not.toBeNull();
+        expect(editorWait()).toBe('loading');
+        expect(nativeText()).toContain('Creando el repositorio en GitHub');
+        expect(info).toHaveBeenCalledWith(
+          'El repositorio todavía se está creando. Tus cambios siguen guardados en este navegador.',
+        );
+        expect(error).not.toHaveBeenCalled();
+        expect(navigateByUrl).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+
+        expect(serviceStub.provisioningStatus).toHaveBeenCalledWith('challenge-1');
+        expect(editorWait()).toBeNull();
+        expect(nativeText()).not.toContain('Creando el repositorio en GitHub');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('waits the Retry-After of the refused save before reading the repository state', () => {
+      vi.useFakeTimers();
+      try {
+        serviceStub.provisioningStatus.mockReturnValue(
+          of({ status: 'READY', retryable: true, errorCode: null, baselineMatches: null }),
+        );
+        serviceStub.syncTemplate.mockReturnValue(
+          throwError(
+            () =>
+              new ChallengeAuthoringWriteError(409, 'provisioning', {
+                type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+                title: undefined,
+                detail: undefined,
+                retryAfter: '3',
+              }),
+          ),
+        );
+        seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+        const workbench = fixture.debugElement.query(
+          element => element.name === 'app-inline-authoring-workbench',
+        );
+        workbench.triggerEventHandler('keyChange', {
+          type: ChallengeType.BugHunting,
+          scoringMode: 'ALL_OR_NOTHING',
+          answerMode: 'OPTIONS',
+          bugs: [{ id: 'bug-1', lines: { from: 1, to: 1 } }],
+          blanks: [],
+        });
+        workbench.triggerEventHandler('save', undefined);
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(2999);
+        expect(serviceStub.provisioningStatus).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(serviceStub.provisioningStatus).toHaveBeenCalledWith('challenge-1');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('names on its save where the professor goes once the challenge is saved', () => {
