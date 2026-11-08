@@ -208,6 +208,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly ruleMarked = signal<readonly string[]>([]);
   private readonly ruleDraft = signal<RequirementDraft | null>(null);
   private readonly ruleDirty = signal(false);
+  /** The last save failed on the rules step, so its error is a Roadmap one. */
+  private ruleSaveFailed = false;
 
   readonly ruleOptions = computed<PrerequisiteOptions>(() => {
     const unit = this.unit();
@@ -591,6 +593,7 @@ export class SectionEditorDrawerComponent implements OnInit {
     }
     this.saving.set(true);
     this.saveError.set('');
+    this.ruleSaveFailed = false;
     const current = this.section();
     const coreChanged =
       value.title !== current.title ||
@@ -635,7 +638,7 @@ export class SectionEditorDrawerComponent implements OnInit {
           // not hit a false conflict.
           this.settingsResource.reload();
           this.saveError.set(
-            this.ruleDirty()
+            this.ruleSaveFailed
               ? roadmapErrorMessage(error, this.i18n.t('roadmapStore.unitRulesFailed'), this.i18n)
               : this.errorText(error),
           );
@@ -675,7 +678,10 @@ export class SectionEditorDrawerComponent implements OnInit {
           subscriber.next();
           subscriber.complete();
         },
-        error => subscriber.error(error),
+        error => {
+          this.ruleSaveFailed = true;
+          subscriber.error(error);
+        },
         { inlineError: true },
       );
     });
