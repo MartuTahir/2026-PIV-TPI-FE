@@ -31416,7 +31416,15 @@
         "blocked": "Não posso responder essa pergunta. Tente escrevê-la de outra forma.",
         "failed": "Não consegui responder agora. Tente de novo.",
         "you": "Você",
-        "agent": "Agente"
+        "agent": "Agente",
+        "sources": {
+          "toggle": "Fontes ({{ selected }} de {{ total }})",
+          "title": "Fontes do agente",
+          "all": "Todas",
+          "none": "Nenhuma",
+          "noUnit": "Outras fontes",
+          "required": "Escolha pelo menos uma fonte para perguntar ao agente."
+        }
       }
     }
   },

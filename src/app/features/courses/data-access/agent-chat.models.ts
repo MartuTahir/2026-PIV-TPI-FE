@@ -33,6 +33,20 @@ export interface AgentChat {
   readonly messages: readonly AgentChatMessage[];
 }
 
+/** One source the student can pick for the agent to answer from. */
+export interface AgentChatSource {
+  /** The document id `documentIds` takes. */
+  readonly id: string;
+  readonly name: string;
+  /** Title of its unit; `null` when the source has none. */
+  readonly unit: string | null;
+}
+
+/** `GET /llm/courses/{cohortId}/agent/chat/materials`: by unit in course order, then by name. */
+export interface AgentChatSources {
+  readonly items: readonly AgentChatSource[];
+}
+
 /** `POST /llm/courses/{cohortId}/agent/chat/messages` answer. */
 export interface AgentChatTurn {
   readonly question: AgentChatMessage;

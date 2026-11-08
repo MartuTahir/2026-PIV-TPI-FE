@@ -31279,7 +31279,15 @@
         "blocked": "I can't answer that question. Try writing it another way.",
         "failed": "I couldn't answer right now. Try again.",
         "you": "You",
-        "agent": "Agent"
+        "agent": "Agent",
+        "sources": {
+          "toggle": "Sources ({{ selected }} of {{ total }})",
+          "title": "Agent sources",
+          "all": "All",
+          "none": "None",
+          "noUnit": "Other sources",
+          "required": "Pick at least one source to ask the agent."
+        }
       }
     }
   },
