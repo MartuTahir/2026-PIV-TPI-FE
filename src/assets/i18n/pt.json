@@ -30010,7 +30010,8 @@
         "CHAT": "Mensagens",
         "MARKET": "Mercado",
         "COMMUNITY": "Comunidade",
-        "SYSTEM": "Sistema"
+        "SYSTEM": "Sistema",
+        "BIENESTAR": "Bem-estar"
       },
       "search": "Pesquisar notificações",
       "searchPlaceholder": "Pesquise suas notificações…",
@@ -30232,7 +30233,8 @@
           "CHAT": "Mensagens",
           "MARKET": "Mercado",
           "COMMUNITY": "Comunidade",
-          "SYSTEM": "Sistema"
+          "SYSTEM": "Sistema",
+          "BIENESTAR": "Bem-estar"
         },
         "categoryHints": {
           "GRADES": "Resultados e devolutivas",
@@ -30479,6 +30481,18 @@
       "RANKING_PERCENTILE_REACHED": {
         "title": "Alerta de classificação",
         "body": "Alcançou o percentil {{ percentile }} da classificação."
+      },
+      "MANUAL_GRANT_CREDIT": {
+        "title": "Você recebeu moedas",
+        "body": "Valor: {{ amount }} moedas. Motivo: {{ reason }}."
+      },
+      "MANUAL_GRANT_DEBIT": {
+        "title": "Moedas foram descontadas",
+        "body": "Valor: {{ amount }} moedas. Motivo: {{ reason }}."
+      },
+      "WELLBEING_STATE_CHANGED": {
+        "title": "Bem-estar",
+        "body": "Seu estado de bem-estar mudou em {{ course_name }}."
       }
     }
   },
