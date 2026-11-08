@@ -68,6 +68,8 @@ import {
   removeDraftLeaf,
   requirementLeaf,
   requirementSummary,
+  invalidMinXpGroupIds,
+  setDraftMinXp,
   setDraftOp,
   type RequirementDraft,
   type RequirementGroupDraft,
@@ -168,7 +170,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   /** Roadmap unit of the Courses section, absent until the section is synced. */
   readonly unit = computed<Section | undefined>(() =>
-    this.store.unitOfCourseSection(this.section().title),
+    this.store.unitOfCourseSection(this.section().title, this.section().id),
   );
 
   readonly biome = linkedSignal<Biome>(() => this.unit()?.biome ?? 'Forest');
@@ -283,6 +285,10 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly currentRuleDraft = computed(() => this.ruleDraft() ?? this.savedRuleDraft());
 
   readonly ruleLeafIds = computed(() => draftLeafIds(this.currentRuleDraft()));
+  readonly ruleMinXpText = computed(() => this.currentRuleDraft().minXpText);
+  readonly invalidRuleMinXp = computed(
+    () => invalidMinXpGroupIds(this.currentRuleDraft()).length > 0,
+  );
   readonly ruleMode = computed(() => this.currentRuleDraft().op);
   readonly ruleRows = computed<RequirementsRuleOperand[]>(() => {
     this.i18n.lang();
@@ -465,6 +471,11 @@ export class SectionEditorDrawerComponent implements OnInit {
     this.ruleMarked.set(this.ruleMarked().filter(id => rows.has(id)));
   }
 
+  setRuleMinXp(text: string): void {
+    if (this.ruleDraft() === null) this.ruleDraft.set(this.savedRuleDraft());
+    this.writeRuleDraft(setDraftMinXp(this.currentRuleDraft(), 0, text));
+  }
+
   private markedRuleRefs(): RequirementRef[] {
     const draft = this.currentRuleDraft();
     const marked = this.ruleMarked();
@@ -554,6 +565,11 @@ export class SectionEditorDrawerComponent implements OnInit {
   // --- Save ----------------------------------------------------------------------------------
 
   save(): void {
+    const draft = this.currentRuleDraft();
+    if (this.unit() && invalidMinXpGroupIds(draft).length > 0) {
+      this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      return;
+    }
     const value = this.settingsEditor()?.collect();
     if (!value) return;
     if (

@@ -127,6 +127,63 @@ describe('SectionEditorDrawerComponent', () => {
     expect(component.effectiveSection().title).toBe('Unidad 1: Introducción');
   });
 
+  it('resolves the roadmap unit by section id even when its name differs', () => {
+    const unit = { id: 'unit-1', name: 'Roadmap name', biome: 'Forest' };
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(unit);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    expect(component.unit()).toBe(unit);
+    expect(roadmapStoreStub.unitOfCourseSection).toHaveBeenLastCalledWith(
+      mockSection.title,
+      mockSection.id,
+    );
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('saves an XP-only rule as an empty AND tree with a minimum', () => {
+    const unit = { id: 'unit-1', name: 'Roadmap name', biome: 'Forest' };
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(unit);
+    roadmapStoreStub.sections.mockReturnValue([{ ...unit, activities: [] }]);
+    roadmapStoreStub.saveUnitRules = vi.fn((_id: string, _rules: unknown, done: () => void): void =>
+      done(),
+    );
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    Object.defineProperty(component, 'settingsEditor', {
+      value: () => ({ collect: () => ({ ...mockSection, settings: DEFAULT_SECTION_SETTINGS }) }),
+    });
+    Object.assign(sectionsStub, {
+      replaceSectionSettings: vi.fn().mockReturnValue(of(DEFAULT_SECTION_SETTINGS_RESPONSE)),
+      invalidateListingCache: vi.fn(),
+    });
+    component.setRuleMinXp('200');
+    component.save();
+    expect(roadmapStoreStub.saveUnitRules).toHaveBeenCalledWith(
+      'unit-1',
+      expect.objectContaining({ rule: { op: 'AND', minXp: 200, operands: [] } }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('blocks save when minimum XP is invalid', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({ id: 'unit-1', name: 'Unit' });
+    const saveSettings = vi.fn();
+    Object.defineProperty(component, 'settingsEditor', {
+      value: () => ({ collect: saveSettings }),
+    });
+    component.setRuleMinXp('-1');
+    component.save();
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(component.saveError()).toContain('XP');
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
   it('emits closed output when drawer is dismissed', () => {
     let closed = false;
     component.closed.subscribe(() => (closed = true));

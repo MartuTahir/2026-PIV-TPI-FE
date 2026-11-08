@@ -121,7 +121,7 @@
           <app-prerequisite-picker
             [label]="'entityEditor.rulesPicker.unitsLabel' | t"
             [sections]="ruleOptions().sections"
-            [selected]="selecting() ? ruleLeafIds() : []"
+            [selected]="ruleLeafIds()"
             [selecting]="selecting()"
             (toggled)="toggleRuleLeaf($event)"
             (cleared)="cancelRuleSelection()"
@@ -138,6 +138,19 @@
             (group)="groupRuleOperands($event)"
             (remove)="removeRuleOperand($event)"
             (modeChange)="setRuleMode($event)"
+          />
+          <generic-input
+            class="xp-field"
+            type="number"
+            inputmode="numeric"
+            [min]="0"
+            [label]="'graphEditor.unlock.xpAria' | t"
+            [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
+            [hint]="'requirementsPicker.xpHint' | t"
+            [error]="invalidRuleMinXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
+            [value]="ruleMinXpText()"
+            [disabled]="saving()"
+            (valueChange)="setRuleMinXp($event)"
           />
         }
       </fieldset>
