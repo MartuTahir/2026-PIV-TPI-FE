@@ -165,6 +165,44 @@ describe('CourseAgentChatComponent', () => {
     );
   });
 
+  it('gives the focus back to the composer once the answer arrives, so the student keeps writing', async () => {
+    await open();
+    const composer = host.querySelector<HTMLTextAreaElement>('textarea')!;
+    composer.focus();
+    await ask('¿Qué es un join?');
+    // A browser drops the focus of a field that gets disabled; jsdom does not.
+    composer.blur();
+
+    service.replies.next({ question: message('q', 'student'), reply: message('r', 'agent') });
+    await render();
+
+    expect(document.activeElement).toBe(composer);
+  });
+
+  it('gives the focus back to the composer after a failure too', async () => {
+    await open();
+    const composer = host.querySelector<HTMLTextAreaElement>('textarea')!;
+    composer.focus();
+    await ask('¿Qué es un join?');
+    composer.blur();
+
+    await fail(400);
+
+    expect(document.activeElement).toBe(composer);
+  });
+
+  it('does not take the focus from where the student went while waiting', async () => {
+    await open();
+    await ask('¿Qué es un join?');
+    const close = host.querySelector<HTMLButtonElement>('.agent-chat-close')!;
+    close.focus();
+
+    service.replies.next({ question: message('q', 'student'), reply: message('r', 'agent') });
+    await render();
+
+    expect(document.activeElement).toBe(close);
+  });
+
   it('shows agent answers without their inline source references', async () => {
     service.value.set({
       available: true,

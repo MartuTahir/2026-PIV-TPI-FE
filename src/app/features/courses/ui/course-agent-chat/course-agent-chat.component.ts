@@ -330,12 +330,16 @@ export class CourseAgentChatComponent {
       .subscribe({
         next: turn => {
           this.state.succeed(turn);
-          this.afterRender(() => this.scrollToEnd());
+          this.afterRender(() => {
+            this.scrollToEnd();
+            this.returnFocusToComposer();
+          });
         },
         error: (error: unknown) => {
           const failure = agentChatFailure(error);
           this.state.fail(failure, errorDetail(error));
           if (failure === 'forbidden') this.forbidden.set(true);
+          this.afterRender(() => this.returnFocusToComposer());
           // A 409 may mean the turn was being saved: the history then brings it back.
           if (failure === 'unavailable' || errorStatus(error) === 409) this.chat.reload();
         },
@@ -353,6 +357,17 @@ export class CourseAgentChatComponent {
     const composer = this.query<HTMLTextAreaElement>('textarea');
     if (composer && !composer.disabled) composer.focus();
     else this.query<HTMLElement>('.agent-chat-log')?.focus();
+  }
+
+  /**
+   * The composer is disabled while a question is on its way, and that drops its focus on <body>.
+   * Once it is enabled again the student can keep writing, unless they moved on to something else.
+   */
+  private returnFocusToComposer(): void {
+    const active = this.host.nativeElement.ownerDocument.activeElement;
+    if (!this.state.open() || (active && active !== active.ownerDocument.body)) return;
+    const composer = this.query<HTMLTextAreaElement>('textarea');
+    if (composer && !composer.disabled) composer.focus();
   }
 
   private afterRender(fn: () => void): void {
