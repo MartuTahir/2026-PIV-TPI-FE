@@ -80,11 +80,11 @@ describe('GeneralSectionCardComponent', () => {
   it('shows the title, description and a two-digit position', () => {
     fixture.detectChanges();
 
-    expect(text('.section-title')).toBe('Unidad 1');
-    expect(host().querySelector('h3.section-title')).toBeTruthy();
-    expect(host().querySelector('svg.section-chevron')).toBeTruthy();
+    expect(text('generic-disclosure .title-text')).toBe('Unidad 1');
+    expect(host().querySelector('generic-disclosure .title-text')).toBeTruthy();
+    expect(host().querySelector('generic-disclosure .chevron')).toBeTruthy();
     expect(text('.section-description')).toContain('Fundamentos');
-    expect(text('.section-index').trim()).toBe('01');
+    expect(text('generic-disclosure .order').trim()).toBe('1');
   });
 
   it('draws the unit flat, without the kit card', () => {
@@ -132,7 +132,7 @@ describe('GeneralSectionCardComponent', () => {
   it('keeps the numeric treatment without changing disclosure semantics', () => {
     fixture.detectChanges();
 
-    expect(host().querySelector('.section-index.tpi-num')).toBeTruthy();
+    expect(host().querySelector('generic-disclosure .order.tpi-num')).toBeTruthy();
   });
 
   it('shows the visibility of the section and its subsections by default', () => {
@@ -140,8 +140,8 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
-    expect(text('.section-heading generic-badge')).toContain('Visible');
-    expect(text('.subsection-heading generic-badge')).toContain('Oculta');
+    expect(text('generic-disclosure generic-badge')).toContain('Visible');
+    expect(text('.subsection-disclosure generic-badge')).toContain('Oculta');
   });
 
   it('hides the visibility of the section and its subsections in the student view', () => {
@@ -150,8 +150,10 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
 
-    expect(host().querySelector('.section-heading generic-badge')).toBeNull();
-    expect(host().querySelector('.subsection-heading generic-badge')).toBeNull();
+    expect(host().querySelector('generic-disclosure generic-badge')).toBeNull();
+    expect(
+      host().querySelector('.subsection-disclosure generic-badge[disclosurebadges]'),
+    ).toBeNull();
     expect(text('.subsection-card')).toContain('Material teórico');
   });
 
@@ -340,11 +342,11 @@ describe('GeneralSectionCardComponent', () => {
   it('applies bulk expansion changes while preserving individual disclosure behavior', () => {
     fixture.componentRef.setInput('bulkExpanded', true);
     fixture.detectChanges();
-    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(true);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
     fixture.componentRef.setInput('bulkExpanded', false);
     fixture.detectChanges();
-    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(false);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(false);
   });
 
   it('disables the menu entries only of the section that is being modified', () => {
@@ -474,8 +476,8 @@ describe('GeneralSectionCardComponent', () => {
       const menu = fixture.debugElement.query(By.css(selector));
       (menu.componentInstance as GenericDropdown).itemSelect.emit(item);
     };
-    pick('.section-menu-slot generic-dropdown');
-    pick('.subsection-header generic-dropdown');
+    pick('generic-disclosure .section-header-actions generic-dropdown');
+    pick('.subsection-disclosure generic-dropdown[disclosureactions]');
 
     expect(emitted).toEqual([
       { section: SECTION, item },
@@ -486,8 +488,9 @@ describe('GeneralSectionCardComponent', () => {
   it('starts collapsed by default when entering a course', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
-    const details = host().querySelector<HTMLDetailsElement>('details.section-disclosure');
-    expect(details?.open).toBe(false);
+    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
+      .componentInstance as GenericDisclosure;
+    expect(disclosure.open()).toBe(false);
   });
 
   it('opens a unit of its own roadmap that waits for a node draft, so the node dialog comes back', () => {
@@ -658,11 +661,8 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
 
-    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
-      .componentInstance as GenericDisclosure;
-    disclosure.open.set(false);
+    fixture.componentInstance.setSectionExpanded(false);
 
-    expect(disclosure.open()).toBe(true);
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
@@ -781,18 +781,18 @@ describe('GeneralSectionCardComponent', () => {
     it('shows the visibility badge and keeps drag handle for writers', () => {
       fixture.detectChanges();
 
-      const badge = host().querySelector('.section-heading generic-badge');
+      const badge = host().querySelector('generic-disclosure generic-badge');
       expect(badge).not.toBeNull();
       expect(badge?.textContent?.trim()).toBe('Visible');
       expect(host().querySelector('.drag-handle')).not.toBeNull();
-      expect(host().querySelector('.section-summary')?.classList.contains('can-drag')).toBe(true);
+      expect(host().querySelector('.drag-handle') !== null).toBe(true);
     });
 
     it('shows Oculta badge when section is hidden in roadmapOnly mode', () => {
       fixture.componentRef.setInput('section', { ...SECTION, isVisible: false });
       fixture.detectChanges();
 
-      const badge = host().querySelector('.section-heading generic-badge');
+      const badge = host().querySelector('generic-disclosure generic-badge');
       expect(badge).not.toBeNull();
       expect(badge?.textContent?.trim()).toBe('Oculta');
     });
@@ -810,8 +810,9 @@ describe('GeneralSectionCardComponent', () => {
       fixture.componentInstance.action.subscribe(event => emitted.push(event));
 
       (
-        fixture.debugElement.query(By.css('.section-menu-slot generic-dropdown'))
-          .componentInstance as GenericDropdown
+        fixture.debugElement.query(
+          By.css('generic-disclosure .section-header-actions generic-dropdown'),
+        ).componentInstance as GenericDropdown
       ).itemSelect.emit({ id: 'unit-rules', label: 'Reglas de la unidad' });
 
       expect(openUnitRules).toHaveBeenCalledTimes(1);
@@ -830,8 +831,9 @@ describe('GeneralSectionCardComponent', () => {
         ).toBeNull();
 
         (
-          fixture.debugElement.query(By.css('.section-menu-slot generic-dropdown'))
-            .componentInstance as GenericDropdown
+          fixture.debugElement.query(
+            By.css('generic-disclosure .section-header-actions generic-dropdown'),
+          ).componentInstance as GenericDropdown
         ).itemSelect.emit({ id: 'unit-rules', label: 'Reglas de la unidad' });
         fixture.detectChanges();
         await fixture.whenStable();

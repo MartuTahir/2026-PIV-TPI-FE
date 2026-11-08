@@ -36,15 +36,22 @@ export class ChallengePoolStore {
    * unit, the map or the admin settings asked for both modalities of a course nobody was editing.
    */
   private readonly enabled = signal(false);
+  private readonly roadmapEditorAllowed = signal(false);
+  private readonly canReadPool = computed(
+    () =>
+      this.permissions.can('readChallengePool') ||
+      (this.roadmapEditorAllowed() && this.permissions.can('editRoadmap')),
+  );
 
   /**
    * Allows the read and starts it. Called when the screen that offers challenges opens; calling it
    * again is harmless.
    */
-  enable(): void {
+  enable(allowRoadmapEditor = false): void {
+    if (allowRoadmapEditor) this.roadmapEditorAllowed.set(true);
     // A student has no business reading the pool (the backend answers 403): the screen may call
     // this on mount, so the role is checked here and never becomes a failed request.
-    if (!this.permissions.can('readChallengePool')) return;
+    if (!this.canReadPool()) return;
     this.enabled.set(true);
   }
 
@@ -53,7 +60,7 @@ export class ChallengePoolStore {
    * is staff-only (the backend answers a student 403), so a student never asks for it.
    */
   private readonly courseCohortId = computed(() => {
-    if (!this.enabled() || !this.permissions.can('readChallengePool')) return '';
+    if (!this.enabled() || !this.canReadPool()) return '';
     // The course of the screen, which `open()` sets before loading the roadmap: waiting for the
     // roadmap made the pool depend on a read it does not need (and left it empty when that read
     // was failing).
@@ -74,7 +81,7 @@ export class ChallengePoolStore {
     // Asking for a retry is itself asking for the pool: a screen that forgot to `enable()` it still
     // answers the person who pressed the button.
     this.enable();
-    if (!this.permissions.can('readChallengePool')) return;
+    if (!this.canReadPool()) return;
     // With no course there is nothing to ask: retrying means reading the roadmap again, which is
     // what failed and left the pool unreadable.
     if (!this.courseCohortId()) {

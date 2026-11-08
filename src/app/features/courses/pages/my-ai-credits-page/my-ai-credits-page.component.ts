@@ -35,14 +35,16 @@ import {
 import type {
   CreditAmount,
   StudentCreditMovement,
+  StudentCreditSummary,
 } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { CreditAvailabilityComponent } from '../../../../shared/ai-credits/ui/credit-availability/credit-availability.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import {
+  COURSE_CREDITS_POLL_MS,
   canRetryCourseCredits,
   createCourseCreditContext,
-  refreshCourseCreditsAutomatically,
 } from '../../data-access/course-ai-credit-context';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import {
@@ -100,9 +102,26 @@ export class MyAiCreditsPageComponent {
   readonly summary = inject(CourseAiCreditsService).myCreditsResource(
     () => this.context.cohortId() ?? undefined,
   );
-  readonly data = computed(() => (this.summary.hasValue() ? this.summary.value() : undefined));
+  private readonly retained = signal<StudentCreditSummary | undefined>(undefined);
+  /**
+   * Last balance of this course: it stays while a refresh fails, as on the professor screens, so a
+   * temporary failure never reads as an empty account. A denial hides it.
+   */
+  readonly data = computed(() => {
+    if (this.summary.hasValue()) return this.summary.value();
+    const retained = this.retained();
+    return retained?.courseCohortId === this.context.cohortId() &&
+      canRetryCourseCredits(this.summary.error())
+      ? retained
+      : undefined;
+  });
   readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
   readonly canRetry = canRetryCourseCredits;
+  /**
+   * Uses whose real cost is not settled yet: the balance may still change, so it is never read as
+   * final (a use that answered "unavailable" may have cost something too).
+   */
+  readonly settling = computed(() => (this.data()?.financialQuality.pendingAttempts ?? 0) > 0);
 
   /**
    * A course that does not limit by credits and an account never opened has nothing to count: its
@@ -220,9 +239,28 @@ export class MyAiCreditsPageComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.rangeTimer));
-    refreshCourseCreditsAutomatically(() => {
-      if (!this.summary.isLoading() && canRetryCourseCredits(this.summary.error()))
-        this.summary.reload();
+    // Read again silently while the page is on screen, and at once when its tab comes back; a
+    // denial stops asking. The last balance stays on screen while each read runs.
+    pollEvery(
+      () => {
+        if (canRetryCourseCredits(this.summary.error())) this.summary.reload();
+      },
+      { intervalMs: COURSE_CREDITS_POLL_MS, isBusy: () => this.summary.isLoading() },
+    );
+    effect(() => {
+      const cohortId = this.context.cohortId();
+      const mine = this.summary.hasValue() ? this.summary.value() : undefined;
+      if (!cohortId) {
+        this.retained.set(undefined);
+        return;
+      }
+      if (mine?.courseCohortId !== cohortId) return;
+      const previous = untracked(this.retained);
+      this.retained.set(mine);
+      // A balance that moved since the last read has movements the list does not show yet, as after
+      // a use of the assistance: the history is read again only then, not on every refresh.
+      if (previous?.courseCohortId === cohortId && accountChanged(previous, mine))
+        untracked(() => this.history.refresh());
     });
     effect(() => {
       const cohortId = this.context.cohortId();
@@ -303,4 +341,11 @@ export class MyAiCreditsPageComponent {
       ? formatCreditDecimal(item.postedDelta.credits, this.i18n.locale(), item.direction)
       : this.i18n.t('aiCredits.unknown');
   }
+}
+
+/** Whether the account moved between two reads: its exact amounts or its unsettled uses. */
+function accountChanged(before: StudentCreditSummary, after: StudentCreditSummary): boolean {
+  const account = (summary: StudentCreditSummary): string =>
+    JSON.stringify([summary.balance, summary.financialQuality.pendingAttempts]);
+  return account(before) !== account(after);
 }

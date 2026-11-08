@@ -4,20 +4,24 @@ import {
   provideHttpClientTesting,
   type TestRequest,
 } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { DebugElement, getDebugNode, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { GenericPagination } from '@2026-p4-fe/ui';
+import { GenericInput, GenericPagination, GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CoinAdjustmentDraft } from '../../data-access/coin-adjustment';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { argentinaDay } from '../../data-access/staff-economy';
+import { StaffEconomyTotalsComponent } from '../../ui/staff-economy-totals/staff-economy-totals.component';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -66,6 +70,7 @@ const MOVEMENTS = {
 describe('StaffEconomyPageComponent', () => {
   let fixture: ComponentFixture<StaffEconomyPageComponent>;
   let http: HttpTestingController;
+  const exporter = { exportToCsv: vi.fn() };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const cards = (): string =>
@@ -91,6 +96,41 @@ describe('StaffEconomyPageComponent', () => {
     }
     await settle();
   }
+
+  /** The filters panel; it lives in an overlay, outside the page, and only while open. */
+  const panel = (): HTMLElement | null => document.querySelector<HTMLElement>('.filters-panel');
+  /** Opens the filters popover of the bar. */
+  async function openFilters(): Promise<void> {
+    const popover = fixture.debugElement.query(By.directive(GenericPopover))
+      .componentInstance as GenericPopover;
+    // A click outside closes it: a panel still fading out is no open one.
+    if (!popover.open()) popover.open.set(true);
+    await settle();
+  }
+  /** The controls of a kind inside the panel, in their order. */
+  const parts = (tag: string): DebugElement[] =>
+    Array.from(panel()?.querySelectorAll(tag) ?? []).map(
+      element => getDebugNode(element) as DebugElement,
+    );
+  const periodSelect = (): DebugElement => parts('generic-select')[0];
+  const pickPeriod = (value: string): void =>
+    periodSelect().triggerEventHandler('valueChange', value);
+  const directionSelect = (): DebugElement => parts('generic-select')[1];
+  const pickDirection = (value: string): void =>
+    directionSelect().triggerEventHandler('valueChange', value);
+  const pickTypes = (values: string[]): void =>
+    parts('app-multi-select-dropdown')[0].triggerEventHandler('selectionChange', values);
+  /** "Desde" and "Hasta" of the days, then of the amount. */
+  const fields = (): GenericInput[] =>
+    parts('generic-input').map(input => input.componentInstance as GenericInput);
+  const typeAmount = (bound: 'min' | 'max', text: string): void =>
+    parts('generic-input')[bound === 'min' ? 2 : 3].triggerEventHandler('valueChange', text);
+  /** "Limpiar filtros (n)" of the bar; null while no filter is on. */
+  const clearAll = (): HTMLButtonElement | null =>
+    host().querySelector<HTMLButtonElement>('app-list-filter-bar .clear button');
+  /** The count on "Filtros"; empty while no filter is on. */
+  const badge = (): string =>
+    host().querySelector('.filters-trigger generic-badge')?.textContent?.trim() ?? '';
 
   const backend = (url: string): object | undefined => {
     if (url.endsWith('/economy/movements')) return MOVEMENTS;
@@ -127,6 +167,7 @@ describe('StaffEconomyPageComponent', () => {
         provideRouter([]),
         provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: ExportService, useValue: exporter },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -429,9 +470,262 @@ describe('StaffEconomyPageComponent', () => {
     }
   });
 
+  describe('filters', () => {
+    // A purchase of 151 coins and a challenge that gave 40.
+    const credit = {
+      ...MOVEMENTS.content[0],
+      coins: {
+        ...MOVEMENTS.content[0].coins,
+        id: 'c2',
+        amount: 40,
+        balanceAfter: 192,
+        movementType: 'CHALLENGE_CREDIT',
+        sourceReferenceId: 'attempt-1',
+        createdDatetime: '2026-10-09T10:00:00Z',
+      },
+    };
+    const twoMovements = (url: string): object | undefined =>
+      url.endsWith('/economy/movements')
+        ? { ...MOVEMENTS, content: [...MOVEMENTS.content, credit], totalElements: 2 }
+        : backend(url);
+    const rows = (): number => host().querySelectorAll('button.more').length;
+    const movementReads = (): TestRequest[] =>
+      http.match(request => request.url.endsWith('/economy/movements'));
+    const multiSelect = (index: number): MultiSelectDropdownComponent =>
+      parts('app-multi-select-dropdown')[index].componentInstance as MultiSelectDropdownComponent;
+
+    beforeEach(async () => {
+      await answer(twoMovements);
+      await openFilters();
+    });
+
+    it('puts the period, the dates, the type, credits or debits and the amount in one panel', () => {
+      expect(host().querySelector('.head-row generic-select')).toBeNull();
+      expect(
+        (periodSelect().componentInstance as GenericSelect).options().map(option => option.value),
+      ).toEqual(['today', 'days7', 'days30', 'month', 'week', 'course', 'custom']);
+      // Nothing checked is every type: "Todos" is no option.
+      expect(
+        multiSelect(0)
+          .options()
+          .map(option => option.value),
+      ).not.toContain('all');
+      expect(
+        (directionSelect().componentInstance as GenericSelect)
+          .options()
+          .map(option => option.value),
+      ).toEqual(['all', 'credit', 'debit']);
+      expect(fields().length).toBe(4);
+    });
+
+    it('keeps only the debits without reading the movements again, and "all" is every one', async () => {
+      expect(rows()).toBe(2);
+      pickDirection('debit');
+      await settle();
+      expect(rows()).toBe(1);
+      expect(movementReads().length).toBe(0);
+
+      pickDirection('all');
+      await settle();
+      expect(rows()).toBe(2);
+      expect((directionSelect().componentInstance as GenericSelect).value()).toBe('all');
+    });
+
+    it('asks the server for one type, and for every one when several are checked', async () => {
+      pickTypes(['purchase']);
+      await settle();
+      expect(movementReads()[0].request.params.getAll('movement_type')).toContain(
+        'DIRECT_PURCHASE_DEBIT',
+      );
+      await answer(twoMovements);
+      expect(rows()).toBe(1);
+
+      pickTypes(['purchase', 'auction']);
+      await settle();
+      expect(movementReads()[0].request.params.has('movement_type')).toBe(false);
+      await answer(twoMovements);
+      // The challenge credit is of neither type.
+      expect(rows()).toBe(1);
+      expect(badge()).toBe('1');
+    });
+
+    it('fills the dates from the period, and the whole course is no filter', async () => {
+      pickPeriod('days7');
+      await answer(twoMovements);
+      await openFilters();
+      expect(fields()[1].value()).toBe(argentinaDay(new Date()));
+      expect(fields()[0].value()).not.toBe('');
+      expect(badge()).toBe('1');
+
+      pickPeriod('course');
+      await answer(twoMovements);
+      await openFilters();
+      expect(fields()[0].value()).toBe('');
+      expect(clearAll()).toBeNull();
+    });
+
+    it('filters by amount on what was read, and an invalid range filters nothing', async () => {
+      typeAmount('min', '100');
+      await settle();
+      expect(rows()).toBe(1);
+      expect(movementReads().length).toBe(0);
+
+      typeAmount('max', '50');
+      await settle();
+      expect(rows()).toBe(2);
+      expect(fields()[3].error()).toBe('accounting.staffEconomy.filters.amountOrder');
+    });
+
+    it('counts the filters in use on "Filtros" and clears them all', async () => {
+      expect(badge()).toBe('');
+      pickPeriod('days7');
+      pickTypes(['coins']);
+      pickDirection('credit');
+      typeAmount('min', '1');
+      await answer(twoMovements);
+      expect(badge()).toBe('4');
+      const bar = fixture.debugElement.query(By.directive(ListFilterBarComponent))
+        .componentInstance as ListFilterBarComponent;
+      expect(bar.activeCount()).toBe(4);
+
+      clearAll()!.click();
+      await answer(twoMovements);
+      expect(clearAll()).toBeNull();
+      expect(badge()).toBe('');
+      expect(rows()).toBe(2);
+    });
+
+    it('counts min and max amount range together as one filter in activeCount', async () => {
+      expect(badge()).toBe('');
+      typeAmount('min', '10');
+      await settle();
+      expect(badge()).toBe('1');
+      typeAmount('max', '50');
+      await settle();
+      expect(badge()).toBe('1');
+    });
+
+    it('sets aria-label on the popover trigger announcing active filters', async () => {
+      const popover = fixture.debugElement.query(By.directive(GenericPopover))
+        .componentInstance as GenericPopover;
+      expect(popover.triggerLabel()).toBe('accounting.staffEconomy.filters.button');
+
+      pickDirection('credit');
+      await settle();
+      expect(popover.triggerLabel()).toBe(
+        'accounting.staffEconomy.filters.button, accounting.staffEconomy.filters.activeCountOne',
+      );
+
+      pickTypes(['coins']);
+      await settle();
+      expect(popover.triggerLabel()).toBe(
+        'accounting.staffEconomy.filters.button, accounting.staffEconomy.filters.activeCountOther',
+      );
+    });
+
+    it('preserves period totals from summary when list filters are active', async () => {
+      const totals = fixture.debugElement.query(By.directive(StaffEconomyTotalsComponent))
+        .componentInstance as StaffEconomyTotalsComponent;
+
+      expect(totals.earned()).toBe(SUMMARY.coins.earned);
+      expect(totals.spent()).toBe(SUMMARY.coins.spent);
+
+      pickDirection('credit');
+      await settle();
+      expect(totals.earned()).toBe(SUMMARY.coins.earned);
+      expect(totals.spent()).toBe(SUMMARY.coins.spent);
+    });
+  });
+
+  describe('export', () => {
+    const exportButton = (): HTMLButtonElement | null =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>('.filter-bar generic-button button'),
+      ).find(button => button.textContent?.includes('accounting.staffEconomy.export.button')) ??
+      null;
+
+    beforeEach(() => exporter.exportToCsv.mockClear());
+
+    it('exports every filtered transaction, not only the page, with translated headers', async () => {
+      // Twelve purchases and one credit: the page shows ten, the debits are twelve.
+      const purchases = Array.from({ length: 12 }, (_, index) => ({
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: `c${index}`,
+          sourceReferenceId: `order-${index}`,
+          createdDatetime: new Date(Date.UTC(2026, 9, 8, 21, 47 - index)).toISOString(),
+        },
+      }));
+      const credit = {
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: 'credit',
+          amount: 40,
+          movementType: 'CHALLENGE_CREDIT',
+          sourceReferenceId: 'attempt-1',
+        },
+      };
+      await answer(url =>
+        url.endsWith('/economy/movements')
+          ? { content: [...purchases, credit], page: 0, size: 100, totalElements: 13 }
+          : backend(url),
+      );
+      await openFilters();
+      pickDirection('debit');
+      await settle();
+      expect(host().querySelectorAll('button.more').length).toBe(10);
+
+      exportButton()?.click();
+      expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);
+      const [data, filename, columns] = exporter.exportToCsv.mock.calls[0] as [
+        Record<string, unknown>[],
+        string,
+        { key: string; header: string }[],
+      ];
+      expect(data.length).toBe(12);
+      expect(data[0]).toEqual({
+        // 21:47 UTC is 18:47 in Argentina.
+        date: '2026-10-08 18:47',
+        student: 'Ana Real',
+        legajo: '45678',
+        type: 'accounting.staffEconomy.chip.purchase',
+        movement: data[0]['movement'],
+        amount: -151,
+        balance: 152,
+      });
+      expect(columns.map(column => column.header)).toEqual([
+        'accounting.staffEconomy.export.col.date',
+        'accounting.staffEconomy.export.col.student',
+        'accounting.staffEconomy.export.col.legajo',
+        'accounting.staffEconomy.export.col.type',
+        'accounting.staffEconomy.export.col.movement',
+        'accounting.staffEconomy.export.col.amount',
+        'accounting.staffEconomy.export.col.balance',
+      ]);
+      expect(filename).toBe(
+        `accounting.staffEconomy.export.filenamePrefix-${argentinaDay(new Date())}`,
+      );
+      // Exporting reads nothing new.
+      expect(http.match(request => request.url.endsWith('/economy/movements')).length).toBe(0);
+    });
+
+    it('cannot export without rows', async () => {
+      await answer(url =>
+        url.endsWith('/economy/movements')
+          ? { ...MOVEMENTS, content: [], totalElements: 0 }
+          : backend(url),
+      );
+      expect(exportButton()?.disabled).toBe(true);
+      exportButton()?.click();
+      expect(exporter.exportToCsv).not.toHaveBeenCalled();
+    });
+  });
+
   describe('default dates', () => {
     const dateInputs = (): HTMLInputElement[] =>
-      Array.from(host().querySelectorAll<HTMLInputElement>('generic-input input[type="date"]'));
+      Array.from(panel()?.querySelectorAll<HTMLInputElement>('input[type="date"]') ?? []);
     const clearButton = (): HTMLButtonElement | null =>
       host().querySelector<HTMLButtonElement>('generic-empty-state generic-button button');
     const noMovements = (url: string): object | undefined =>
@@ -449,6 +743,7 @@ describe('StaffEconomyPageComponent', () => {
       fixture = TestBed.createComponent(StaffEconomyPageComponent);
       fixture.componentRef.setInput('courseId', 'c1');
       await settle();
+      await openFilters();
 
       expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
       const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
@@ -461,13 +756,14 @@ describe('StaffEconomyPageComponent', () => {
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
       expect(clearButton()).toBeNull();
 
+      await openFilters();
       const to = dateInputs()[1];
       to.value = '2026-10-01';
       to.dispatchEvent(new Event('input'));
       await new Promise(resolve => setTimeout(resolve, 350));
       await answer(noMovements);
       clearButton()?.click();
-      await settle();
+      await openFilters();
 
       expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
       expect(clearButton()).toBeNull();
