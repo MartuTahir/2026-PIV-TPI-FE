@@ -7,6 +7,7 @@ import {
   Route,
   Router,
   RouterOutlet,
+  Routes,
   UrlTree,
 } from '@angular/router';
 import { Observable, of } from 'rxjs';
@@ -47,6 +48,8 @@ import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-gro
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
 import { CohortParametersPageComponent } from './pages/cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
+import { ChallengeIntroPageComponent } from './pages/challenge-intro-page/challenge-intro-page.component';
+import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { AuctionDetailStudentPageComponent } from '../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component';
@@ -63,6 +66,17 @@ function routeAt(path: string): Route {
     throw new Error(`Route "${path}" is not defined`);
   }
   return route;
+}
+
+function providesRoadmapPort(route: Route | undefined): boolean {
+  const flatten = (value: unknown): unknown[] =>
+    Array.isArray(value) ? value.flatMap(flatten) : [value];
+  return flatten(route?.providers ?? []).some(
+    provider =>
+      typeof provider === 'object' &&
+      provider !== null &&
+      (provider as { provide?: unknown }).provide === RoadmapDataPort,
+  );
 }
 
 describe('COURSES_ROUTES', () => {
@@ -219,6 +233,47 @@ describe('COURSES_ROUTES', () => {
           (provider as { provide?: unknown }).provide === RoadmapDataPort,
       ),
     ).toBe(true);
+  });
+
+  it('provides the roadmap data port to the challenge intro route', () => {
+    const intro = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'challenges/:challengeId/intro',
+    );
+
+    expect(providesRoadmapPort(intro)).toBe(true);
+  });
+
+  // Components that inject RoadmapDataPort. The port has no `providedIn`, so a route that
+  // lazy-loads one of them must have it declared on the route or on an ancestor, or the
+  // component fails with NG0201 when it is created.
+  it('provides the roadmap data port to every route that loads a component injecting it', async () => {
+    const injectingPort: Type<unknown>[] = [
+      ChallengeIntroPageComponent,
+      CohortSettingsPageComponent,
+      CourseListPageComponent,
+    ];
+    const missing: string[] = [];
+    const reached = new Set<Type<unknown>>();
+
+    const walk = async (routes: Routes, inherited: boolean, trail: string): Promise<void> => {
+      for (const route of routes) {
+        const here = inherited || providesRoadmapPort(route);
+        const path = `${trail}/${route.path ?? ''}`;
+        const component = route.component ?? (await route.loadComponent?.());
+        if (component && injectingPort.includes(component as Type<unknown>)) {
+          reached.add(component as Type<unknown>);
+          if (!here) missing.push(`${path} -> ${(component as Type<unknown>).name}`);
+        }
+        await walk(route.children ?? [], here, path);
+      }
+    };
+    await walk(COURSES_ROUTES, false, '');
+
+    expect(missing).toEqual([]);
+    // Guards the guard: each listed component must still be routed from this tree.
+    expect([...reached].map(component => component.name).sort()).toEqual(
+      injectingPort.map(component => component.name).sort(),
+    );
   });
 
   it('guards cohort-level material creation as a professor route', () => {
