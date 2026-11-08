@@ -19,6 +19,7 @@ import { STAGE_BADGES, auctionStage } from '../../data-access/auction-stage';
 import { auctionView, isFinalPhase, myBidState } from '../../data-access/auction-bid-rules';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { TYPE_KINDS } from '../catalog-offer/catalog-offer-view';
 import { AuctionRulesComponent } from '../auction-rules/auction-rules.component';
@@ -47,6 +48,7 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
     OverlayFocusDirective,
     RouterLink,
     TPipe,
+    ItemArtComponent,
   ],
   host: { '[attr.data-stage]': 'stage().stage', '(click)': 'openDetail($event)' },
   template: `
@@ -62,10 +64,10 @@ import { AuctionTimeComponent } from '../auction-time/auction-time.component';
         [attr.aria-label]="lotName()"
       >
         <div class="art">
-          <generic-item-icon
+          <app-item-art
             [kind]="itemKind()"
             [tier]="itemIcon().shape"
-            [variant]="itemIcon().variant"
+            [color]="itemIcon().variant"
             [size]="layout() === 'row' ? 48 : 64"
           />
         </div>

@@ -56,13 +56,14 @@ describe('CatalogOfferComponent', () => {
     }).compileComponents(),
   );
 
-  describe('cards view', () => {
-    it('draws the marketplace item card with the offer facts', () => {
-      const terms = Array.from(render().querySelectorAll('dt')).map(dt => dt.textContent?.trim());
-      expect(terms).toEqual(['Precio', 'Stock', 'Ventas']);
+  describe('cards view (professor)', () => {
+    it('draws the same shop card as the student, with the offer facts', () => {
+      // GIVEN / WHEN
       const root = render();
 
-      expect(root.querySelector('app-market-item-card')).not.toBeNull();
+      // THEN
+      expect(root.querySelector('app-shop-card')).not.toBeNull();
+      expect(root.querySelector('generic-card .mc')).toBeNull();
       const text = root.textContent ?? '';
       expect(text).toContain('Escudo Arcano');
       expect(text).toContain('Escudo');
@@ -71,82 +72,104 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('4 de 10 disponibles');
       expect(text).toContain('6 vendidas');
       expect(text).toContain('Activa');
-      expect(root.querySelector('generic-item-icon')).not.toBeNull();
     });
 
-    it('draws the icon module at the size the card uses', () => {
-      // The 3D item on trial (MARKET_ART_3D) draws a canvas, or the kit sprite inside it when the
-      // kind has no model; without the trial the kit sprite is the art itself.
-      const slot = render().querySelector('.item-icon');
-      const canvas = slot?.querySelector('canvas');
-      const sprite = slot?.querySelector('generic-item-icon svg');
-
-      expect(canvas ? canvas.style.width : sprite?.getAttribute('width')).toBe(
-        canvas ? '52px' : '52',
-      );
-    });
-
-    it('puts the stock and the sold count on lines of their own', () => {
+    it('sells nothing: no buy button and a click on the card does nothing', () => {
+      // GIVEN
       const root = render();
-      const info = root.querySelector<HTMLElement>('dl.info');
-      if (!info) throw new Error('No offer facts');
+      const bought: number[] = [];
+      fixture.componentInstance.buy.subscribe(id => bought.push(id));
 
-      expect(Array.from(info.querySelectorAll('dd')).map(dd => dd.textContent?.trim())).toEqual([
-        '350',
-        '4 de 10 disponibles',
-        '6 vendidas',
-      ]);
-      expect(getComputedStyle(info).flexDirection).toBe('column');
+      // WHEN
+      root.querySelector<HTMLElement>('app-shop-card')?.click();
+
+      // THEN
+      expect(button(root, 'Comprar')).toBeUndefined();
+      expect(root.querySelector('app-shop-card.can-buy')).toBeNull();
+      expect(bought).toEqual([]);
+    });
+
+    it('puts the price and the actions together in the footer', () => {
+      // GIVEN / WHEN
+      const foot = render().querySelector('app-shop-card .bottom');
+
+      // THEN
+      expect(foot?.querySelector('.price')?.textContent).toContain('350');
+      expect(foot?.querySelector('.cta')?.textContent).toContain('Pausar');
+      expect(foot?.querySelector('.cta')?.textContent).toContain('Editar');
     });
 
     it('clamps a long name to two lines and shows it whole only on the title', () => {
+      // GIVEN
       const name = 'W'.repeat(150);
       fixture = TestBed.createComponent(CatalogOfferComponent);
       fixture.componentRef.setInput('offer', {
         ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
         name,
       });
-      fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-      const title = root.querySelector<HTMLElement>('app-market-item-card .item-name');
-      if (!title) throw new Error('No offer name');
 
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      const root = fixture.nativeElement as HTMLElement;
+      const title = root.querySelector<HTMLElement>('app-shop-card .name');
+      if (!title) throw new Error('No offer name');
+      expect(title.tagName).toBe('H3');
       expect(title.textContent?.trim()).toBe(name);
       expect(title.getAttribute('title')).toBe(name);
       expect(root.hasAttribute('title')).toBe(false);
-      // An unbroken name wraps first, so the clamp can cut it at the second line.
       const style = getComputedStyle(title);
       expect(style.overflowWrap).toBe('anywhere');
       expect(style.overflow).toBe('hidden');
-      // jsdom resolves the reserved `2lh` height to pixels, so the clamp is checked instead.
-      expect(style.display).toBe('-webkit-box');
       expect(style.getPropertyValue('-webkit-line-clamp')).toBe('2');
-      expect(style.getPropertyValue('line-clamp')).toBe('2');
     });
 
-    it('tells the status in text beside a shape, never by colour alone', () => {
+    it('tells the status in text, never by colour alone', () => {
       for (const [state, label] of [
         ['ACTIVE', 'Activa'],
         ['INACTIVE', 'Pausada'],
         ['EXPIRED', 'Vencida'],
       ] as const) {
-        const status = render(state).querySelector('.item-status');
+        const status = render(state).querySelectorAll('app-shop-card .badges generic-badge')[1];
 
         expect(status?.textContent?.trim()).toBe(label);
-        expect(status?.querySelector('generic-icon')).not.toBeNull();
       }
     });
 
+    it('greys the card of an offer that is not on sale', () => {
+      expect(render('ACTIVE').querySelector('app-shop-card.is-off')).toBeNull();
+      expect(render('INACTIVE').querySelector('app-shop-card.is-off')).not.toBeNull();
+    });
+
     it('keeps the title tooltip in step with a renamed offer', () => {
+      // GIVEN
       render();
+
+      // WHEN
       fixture.componentRef.setInput('offer', {
         ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
         name: 'Escudo renombrado',
       });
       fixture.detectChanges();
 
-      const title = (fixture.nativeElement as HTMLElement).querySelector('.item-name');
+      // THEN
+      const title = (fixture.nativeElement as HTMLElement).querySelector('app-shop-card .name');
       expect(title?.getAttribute('title')).toBe('Escudo renombrado');
+    });
+
+    it('shows the publication expiry when the offer has one', () => {
+      // GIVEN / WHEN
+      fixture = TestBed.createComponent(CatalogOfferComponent);
+      fixture.componentRef.setInput('offer', {
+        ...toCatalogOfferView(i18n, OFFER, 'ACTIVE'),
+        publicationExpiry: 'Disponible hasta 30/11/2026',
+      });
+      fixture.detectChanges();
+
+      // THEN
+      const expiry = (fixture.nativeElement as HTMLElement).querySelector('app-shop-card .expiry');
+      expect(expiry?.textContent).toContain('Disponible hasta 30/11/2026');
     });
   });
 
@@ -175,7 +198,7 @@ describe('CatalogOfferComponent', () => {
 
       fixture.componentRef.setInput('view', 'cards');
       fixture.detectChanges();
-      expect(root.querySelector('app-market-item-card .item-name')?.getAttribute('title')).toBe(
+      expect(root.querySelector('app-shop-card .name')?.getAttribute('title')).toBe(
         'Escudo Arcano',
       );
     });
