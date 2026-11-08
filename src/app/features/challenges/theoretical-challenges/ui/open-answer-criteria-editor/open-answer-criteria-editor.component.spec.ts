@@ -1,5 +1,8 @@
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -116,10 +119,129 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
   });
 
   it('counts an emoji as one character in the total text', () => {
-    const fixture = render([{ key: 'a', name: '🙂', description: 'ab', weight: 100 }], 'xyz');
+    // 1 (emoji) + 2 + 3195 = 3198, not 3199 as UTF-16 would count it; shown from 3200 on.
+    const filler = 'x'.repeat(3195);
+    const fixture = render([{ key: 'a', name: '🙂', description: 'ab', weight: 100 }], filler);
+    expect(text(fixture)).not.toContain('Texto total');
 
-    // 1 (emoji) + 2 + 3, not 7 as UTF-16 would count it.
-    expect(text(fixture)).toContain('Texto total: 6 / 4000');
+    fixture.componentRef.setInput('generalInstructions', filler + 'xx');
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('Texto total: 3200 / 4000');
+  });
+
+  it('shows the total text only from 80% of the limit, and always when over it', () => {
+    const rows = [{ key: 'a', name: 'a', description: 'b', weight: 100 }];
+    expect(text(render(rows, 'x'.repeat(100)))).not.toContain('Texto total');
+    expect(text(render(rows, 'x'.repeat(3197)))).not.toContain('Texto total');
+    expect(text(render(rows, 'x'.repeat(3198)))).toContain('Texto total: 3200 / 4000');
+    const over = text(render(rows, 'x'.repeat(4000)));
+    expect(over).toContain('Texto total: 4002 / 4000');
+    expect(over).toContain('se pasan de 4000 caracteres');
+  });
+
+  it('splits 100 into whole parts, the first rows taking the rounding one point each', () => {
+    const fixture = render([row('a', 10), row('b', 20), row('c', 30)]);
+    element(fixture).querySelector<HTMLButtonElement>('.split-evenly')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([34, 33, 33]);
+    expect(text(fixture)).toContain('Suma: 100 / 100');
+
+    const four = render([row('a', 1), row('b', 1), row('c', 1), row('d', 1)]);
+    four.componentInstance.splitEvenly();
+    expect(four.componentInstance.criteria().map(each => each.weight)).toEqual([25, 25, 25, 25]);
+
+    const seven = render(Array.from({ length: 7 }, (_, i) => row(String(i), 1)));
+    seven.componentInstance.splitEvenly();
+    expect(seven.componentInstance.criteria().map(each => each.weight)).toEqual([
+      15, 15, 14, 14, 14, 14, 14,
+    ]);
+  });
+
+  it('says how much is missing or over next to the sum', () => {
+    expect(text(render([row('a', 60), row('b', 30)]))).toContain('Suma: 90 / 100 · faltan 10');
+    expect(text(render([row('a', 60), row('b', 50)]))).toContain('Suma: 110 / 100 · sobran 10');
+  });
+
+  it('numbers the rows instead of heading each with an uppercase label', () => {
+    const fixture = render([row('a', 50), row('b', 50)]);
+    const ranks = [...element(fixture).querySelectorAll('.criterion-rank')].map(each =>
+      each.textContent?.trim(),
+    );
+
+    expect(ranks).toEqual(['1.', '2.']);
+    expect(element(fixture).querySelector('.criterion-row .criterion-row')).toBeNull();
+  });
+
+  it('keeps icons only on the buttons without text, each with a tooltip saying what it does', () => {
+    const fixture = render([row('a', 100)]);
+    fixture.componentRef.setInput('library', true);
+    fixture.detectChanges();
+
+    expect(element(fixture).querySelector('.split-evenly generic-icon')).toBeNull();
+    const tips = fixture.debugElement
+      .queryAll(By.directive(GenericTooltip))
+      .map(tip => (tip.componentInstance as GenericTooltip).text());
+    const labels = [...element(fixture).querySelectorAll('.criterion-tools button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+    expect(labels).toHaveLength(2);
+    expect(tips).toEqual(labels);
+  });
+
+  it('keeps the explanation of the criteria behind an info button beside the heading', () => {
+    const fixture = render([row('a', 100)]);
+    const hint = element(fixture).querySelector('.criteria-title-row app-help-hint button');
+
+    expect(hint?.getAttribute('aria-label')).toBe('Ayuda: Criterios con peso');
+    expect(element(fixture).querySelector('.criteria-title app-help-hint')).toBeNull();
+    expect(text(fixture)).not.toContain('Repartí la nota en criterios.');
+  });
+
+  it('labels the name and weight columns with visible headers above the rows', () => {
+    const fixture = render([row('a', 100)]);
+    const headers = [...element(fixture).querySelectorAll('.criteria-columns > span')]
+      .map(each => each.textContent?.trim())
+      .filter(Boolean);
+
+    expect(headers).toEqual(['Criterio', 'Peso']);
+    expect(element(render()).querySelector('.criteria-columns')).toBeNull();
+  });
+
+  it('keeps one toolbar in the header in both states, so the host actions do not move', () => {
+    const empty = render();
+    expect(
+      element(empty).querySelector('.criteria-header .criteria-actions .add-criterion'),
+    ).not.toBeNull();
+
+    const filled = render([row('a', 100)]);
+    expect(
+      element(filled).querySelector('.criteria-header .criteria-actions .split-evenly'),
+    ).not.toBeNull();
+    expect(element(filled).querySelector('.criteria-footer .add-criterion')).not.toBeNull();
+  });
+
+  it('shows the actions the host projects beside "Agregar criterios" and in the header', () => {
+    @Component({
+      imports: [OpenAnswerCriteriaEditorComponent],
+      template: `
+        <app-open-answer-criteria-editor [(criteria)]="rows">
+          <button criteriaActions class="from-host" type="button">Host action</button>
+        </app-open-answer-criteria-editor>
+      `,
+    })
+    class HostComponent {
+      readonly rows = signal<OpenAnswerGradingCriterion[]>([]);
+    }
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.criteria-empty .from-host')).not.toBeNull();
+
+    fixture.componentInstance.rows.set([row('a', 100)]);
+    fixture.detectChanges();
+    expect(el.querySelector('.criteria-header .from-host')).not.toBeNull();
+    expect(el.querySelectorAll('.from-host')).toHaveLength(1);
   });
 
   it('warns when names, descriptions and the general instruction go over 4000', () => {

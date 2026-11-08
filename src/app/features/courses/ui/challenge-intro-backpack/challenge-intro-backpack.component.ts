@@ -42,7 +42,7 @@ import {
   equipmentSaveErrorKey,
 } from '../../../accounting/data-access/accounting-error';
 import type { CourseAccountingRef } from '../../../accounting/data-access/course-accounting.service';
-import { sectionOfScope } from '../../../accounting/data-access/accounting.models';
+import { sectionOfRow } from '../../../accounting/data-access/accounting.models';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
 import { tileScope } from '../../../accounting/data-access/item-art';
 import {
@@ -51,15 +51,19 @@ import {
   layoutSelection,
   placeUnit,
   removeUnit,
-  scopeOfRow,
   unitIds,
 } from '../../../accounting/data-access/equip-layout';
-import type { BagLayout, BagRow, BagSlot } from '../../../accounting/data-access/equip-layout';
+import type {
+  BagLayout,
+  BagRow,
+  BagSlot,
+  ItemFit,
+} from '../../../accounting/data-access/equip-layout';
 import { unitsBlockedByChallenge } from '../../../accounting/data-access/item-use';
 import type { OwnedUnit } from '../../../accounting/data-access/item-use';
 import { ChallengeIntroBackpackStageComponent } from '../challenge-intro-backpack-stage/challenge-intro-backpack-stage.component';
 
-const SHOWN_ROWS: readonly BagRow[] = ['PRACTICAL', 'EXERCISES_ONLY'];
+const SHOWN_ROWS: readonly BagRow[] = ['PRACTICAL', 'ALL_CHALLENGES'];
 const PRACTICAL_PHRASE_COUNT = 8;
 const GENERAL_PHRASE_COUNT = 6;
 const PHRASE_ROTATION_MS = 6_000;
@@ -76,9 +80,7 @@ interface SavedItem {
   item: AccountingItem;
 }
 
-type DragData =
-  | { from: 'saved'; unitId: string; scope: AccountingItem['scope'] }
-  | { from: 'slot'; unitId: string; scope: AccountingItem['scope'] };
+type DragData = ItemFit & { from: 'saved' | 'slot'; unitId: string };
 
 @Component({
   selector: 'app-challenge-intro-backpack',
@@ -257,7 +259,7 @@ export class ChallengeIntroBackpackComponent {
     const byUnit = this.byUnit();
     const blocked = this.blockedUnits();
     return SHOWN_ROWS.map(row => {
-      const section = sectionOfScope(scopeOfRow(row));
+      const section = sectionOfRow(row);
       return {
         row,
         section,
@@ -368,7 +370,7 @@ export class ChallengeIntroBackpackComponent {
     const current = this.layout()[row][index];
     return (
       !this.saving() &&
-      canEquipIn(data.scope, row) &&
+      canEquipIn(data, row) &&
       (current === null || (data.from === 'slot' && current === data.unitId))
     );
   };
@@ -378,8 +380,8 @@ export class ChallengeIntroBackpackComponent {
 
   protected dropOnSlot(event: CdkDragDrop<BagSlot, unknown, DragData>): void {
     if (this.saving()) return;
-    const { unitId, scope } = event.item.data;
-    const next = placeUnit(this.layout(), unitId, scope, event.container.data);
+    const { unitId } = event.item.data;
+    const next = placeUnit(this.layout(), unitId, event.item.data, event.container.data);
     if (next) {
       this.save(
         next,
@@ -416,7 +418,7 @@ export class ChallengeIntroBackpackComponent {
       this.saveError.set('courses.challengeIntro.backpack.noFreeSlot');
       return;
     }
-    const next = placeUnit(this.layout(), entry.unitId, entry.item.scope, {
+    const next = placeUnit(this.layout(), entry.unitId, entry.item, {
       row: entry.row,
       index,
     } satisfies BagSlot);

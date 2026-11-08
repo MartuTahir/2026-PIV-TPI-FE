@@ -22,7 +22,8 @@
 
 /* Room for the slot's caption, which hangs below it. */
 .field-icon {
-  padding-bottom: var(--space-4);
+  place-self: center center;
+  padding-bottom: 0;
 }
 
 @media (width <= 40rem) {
@@ -88,4 +89,17 @@
 .limit-max-wrap,
 .limit-period-wrap {
   min-width: 0;
+}
+
+.field-desc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+@media (width <= 40rem) {
+  .field-desc {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

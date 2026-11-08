@@ -10,7 +10,9 @@ import {
   CohortParticipantPageResponse,
   getParticipantDisplayName,
 } from '../../courses/data-access/cohort-participant.models';
+import { ACCOUNTING_ENDPOINTS } from './accounting-http/accounting-endpoints';
 import type { BackendHistoryPage } from './accounting-http/backend-accounting.dto';
+import type { CoinGrantPolicy, CoinGrantRequest, CoinGrantResponse } from './coin-adjustment';
 import { readAllPages } from './read-all-pages';
 import {
   BackendSale,
@@ -135,8 +137,14 @@ export class StaffEconomyService {
     });
   }
 
-  /** Students of the course, to name each row and to search them. */
-  rosterResource(courseId: () => string | undefined): ResourceRef<StaffStudent[] | undefined> {
+  /**
+   * Participants of the course, to name each row and to search them: the students by default;
+   * with `role` null, everybody, to name who made a manual adjustment.
+   */
+  rosterResource(
+    courseId: () => string | undefined,
+    role: string | null = 'STUDENT',
+  ): ResourceRef<StaffStudent[] | undefined> {
     return rxResource({
       params: courseId,
       stream: ({ params: id }) => {
@@ -144,7 +152,7 @@ export class StaffEconomyService {
         return readAllPages(
           page =>
             this.http.get<CohortParticipantPageResponse>(url, {
-              params: { role: 'STUDENT', page, size: ROSTER_PAGE_SIZE },
+              params: { ...(role ? { role } : {}), page, size: ROSTER_PAGE_SIZE },
               context: skipErrorToast(),
             }),
           student => student.userId,
@@ -197,6 +205,36 @@ export class StaffEconomyService {
         ),
         cut: page.content.length < (page.page?.totalElements ?? 0),
       })),
+    );
+  }
+
+  /**
+   * What the signed-in person may adjust on the cohort. A 403 means they cannot: the screen hides
+   * the adjustment, so the failure is told by its absence.
+   */
+  coinGrantPolicyResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<CoinGrantPolicy | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        // error-toast-exempt: the policy only decides whether the button shows; without it, it hides.
+        this.http.get<CoinGrantPolicy>(ACCOUNTING_ENDPOINTS.coinGrantPolicy(id), {
+          context: skipErrorToast(),
+        }),
+    });
+  }
+
+  /**
+   * Credits or debits coins by hand. `201` the first time, `200` for a retry of the same grant
+   * id: both carry the same body. Quiet: the panel tells every failure next to the data the
+   * person loaded, so they can fix it and retry.
+   */
+  grantCoins(courseId: string, request: CoinGrantRequest): Observable<CoinGrantResponse> {
+    return this.http.post<CoinGrantResponse, CoinGrantRequest>(
+      ACCOUNTING_ENDPOINTS.coinGrants(courseId),
+      request,
+      { context: skipErrorToast() },
     );
   }
 }

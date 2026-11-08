@@ -1,5 +1,5 @@
 <app-page
-  [title]="'roadmapNodes.newContentHeading' | t"
+  [title]="(nodeId() ? 'courseBuilder.editNodeHeading' : 'roadmapNodes.newContentHeading') | t"
   [backLink]="backLink()"
   [backLabel]="'challengeNodeCreate.backToCourse' | t"
 >
@@ -50,23 +50,61 @@
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
       </generic-callout>
+    } @else if (nodeMissing()) {
+      <app-error-state [description]="'challengeNodeCreate.errors.unitMissing' | t">
+        <generic-button stateAction variant="ghost" (click)="cancel()">
+          {{ 'challengeNodeCreate.backToCourse' | t }}
+        </generic-button>
+      </app-error-state>
     } @else if (unitMissing()) {
       <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.unitMissingTitle' | t">
         <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
       </generic-callout>
     } @else {
+      @if (saveError()) {
+        <generic-callout tone="danger">{{ saveError() }}</generic-callout>
+      }
       <!-- The same editor as the side panel, with every option it has, hosted in the page. -->
       <app-entity-editor-dialog
         class="cn-editor"
-        presentation="inline"
         kind="node"
         [hostedOnPage]="true"
-        [heading]="'roadmapNodes.newContentHeading' | t"
-        [isNew]="true"
+        [heading]="
+          (nodeId() ? 'courseBuilder.editNodeHeading' : 'roadmapNodes.newContentHeading') | t
+        "
+        [isNew]="!nodeId()"
+        [nodeId]="nodeId()"
+        [initialUrl]="node()?.resourceUrl ?? draft()?.form?.url ?? resourceUrl() ?? ''"
+        [initialChallengeId]="node()?.challengeId ?? ''"
+        [initialIsMandatory]="node()?.isMandatory ?? draft()?.form?.isMandatory ?? true"
+        [initialLivesPolicy]="node()?.livesPolicy ?? draft()?.form?.livesPolicy ?? 'STANDARD'"
+        [initialAvailable]="node()?.available ?? draft()?.form?.available ?? true"
+        [challengeUnavailable]="node()?.challengeUnavailable ?? false"
+        [initialIconKey]="node()?.iconKey"
+        [initialContentId]="node()?.contentId ?? resourceId()"
+        [repositoryContentId]="repositoryId()"
+        [initialResourceType]="resourceType() ?? null"
+        [initialResourceUrl]="resourceUrl() ?? null"
+        [initialResourceFormat]="resourceFormat() ?? null"
+        [openRichContentFormat]="openRichFormat() ?? null"
+        [initialDifficulty]="node()?.difficulty"
+        [initialAvailableFrom]="node()?.availableFrom ?? draft()?.form?.availableFrom"
+        [initialAvailableUntil]="node()?.availableUntil ?? draft()?.form?.availableUntil"
+        [initialAllowedRetries]="
+          node()?.allowedRetries ?? draft()?.form?.allowedRetries ?? undefined
+        "
+        [initialTimeLimitMinutes]="
+          node()?.timeLimitMinutes ?? draft()?.form?.timeLimitMinutes ?? undefined
+        "
+        [initialItemEffects]="
+          node()?.allowedItemEffects ?? draft()?.form?.allowedItemEffects ?? undefined
+        "
+        [initialUsesAi]="node()?.usesAi ?? draft()?.form?.usesAi ?? null"
+        [initialAiRoles]="node()?.aiRoles ?? draft()?.form?.aiRoles ?? undefined"
         [saving]="saving()"
-        [initialNodeType]="'theory'"
-        [initialTitle]="''"
-        [initialDescription]="''"
+        [initialNodeType]="node()?.type ?? draft()?.form?.nodeType ?? 'theory'"
+        [initialTitle]="node()?.name ?? draft()?.form?.title ?? resourceTitle() ?? ''"
+        [initialDescription]="node()?.description ?? draft()?.form?.description ?? ''"
         [currentUserId]="currentUserId()"
         [isAdmin]="isAdmin()"
         [itemOffers]="itemOffers()"
@@ -76,10 +114,16 @@
         [courseSectionId]="courseSectionId()"
         [canAddResource]="true"
         [allowHtmlPage]="true"
-        [ruleCandidates]="[]"
+        [ruleCandidates]="ruleCandidates()"
         [ruleOptions]="ruleOptions()"
-        [initialRuleIds]="[]"
-        [initialRuleMode]="'AND'"
+        [initialRule]="nodeRule()"
+        [rulesCombined]="!!nodeRule()"
+        [initialRuleIds]="
+          nodeId()
+            ? ruleIds()
+            : (draft()?.form?.ruleIds ?? (prerequisiteId() ? [prerequisiteId()!] : []))
+        "
+        [initialRuleMode]="nodeRule()?.op ?? draft()?.form?.ruleMode ?? 'AND'"
         (cancelled)="cancel()"
         (saveResult)="onSave($event)"
         (retryMaterials)="store.loadMaterials()"
@@ -137,4 +181,20 @@
       (cancelled)="cancelLeave()"
     />
   }
+}
+
+@if (pendingTurnOff()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'roadmapNodes.turnOff.title' | t: { name: node()?.name ?? '' }"
+    [message]="'roadmapNodes.turnOff.lead' | t"
+    [confirmLabel]="'roadmapNodes.turnOff.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmTurnOff()"
+    (cancelled)="pendingTurnOff.set(null)"
+  >
+    <p>{{ turnOffMessage() }}</p>
+    <p>{{ 'roadmapNodes.turnOff.note' | t }}</p>
+  </generic-confirm-modal>
 }

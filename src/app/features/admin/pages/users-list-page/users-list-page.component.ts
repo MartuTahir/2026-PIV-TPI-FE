@@ -1,4 +1,3 @@
-import { httpResource } from '@angular/common/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
@@ -14,6 +13,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -38,9 +38,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
-import { API } from '../../../../core/config/api.config';
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
-import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import {
@@ -52,6 +50,7 @@ import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
+import { AdminUsersService } from '../../data-access/admin-users.service';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
   UserDeleteDialogComponent,
@@ -64,10 +63,10 @@ const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 /** How long the search waits before it writes the query to the URL. The local filter reacts to
  *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
 export const SEARCH_DEBOUNCE_MS = 350;
-/** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
- *  10 rows per page, the same default as every other Backoffice table. */
+/** Rows per page on first load: 10, the same default as every other Backoffice table. */
 const DEFAULT_PAGE_SIZE = 10;
-const SKELETON_ROWS: readonly number[] = Array.from({ length: DEFAULT_PAGE_SIZE }, (_, i) => i);
+/** Choices of the rows-per-page selector of the paginator. */
+const PAGE_SIZES: number[] = [10, 20, 50];
 
 type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
 type SortDir = 'asc' | 'desc';
@@ -141,7 +140,7 @@ type RowAction = 'profile' | 'role' | 'delete' | 'access';
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
-  Record<'q' | 'role' | 'status' | 'page' | 'sort' | 'dir', string | null>
+  Record<'q' | 'role' | 'status' | 'page' | 'size' | 'sort' | 'dir', string | null>
 >;
 
 /** Splits a comma-joined query param into its allowed values, dropping unknown entries. */
@@ -200,6 +199,7 @@ function statusValues(raw: string | undefined): string[] {
 })
 export class UsersListPageComponent {
   private readonly router = inject(Router);
+  private readonly adminUsers = inject(AdminUsersService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
@@ -213,14 +213,14 @@ export class UsersListPageComponent {
   readonly role = input<string>();
   readonly status = input<string>();
   readonly page = input<string>();
+  readonly size = input<string>();
   readonly sort = input<string>();
   readonly dir = input<string>();
 
   /** The page explains a failed read in its own callout, so it raises no global toast. */
-  protected readonly users = httpResource<AdminUser[]>(() => ({
-    url: API.users,
-    context: skipErrorToast(),
-  }));
+  protected readonly users = rxResource<AdminUser[], undefined>({
+    stream: () => this.adminUsers.listUsers({ quiet: true }),
+  });
   protected readonly errorMessage = computed(() => {
     const error: unknown = this.users.error();
     if (!error) return '';
@@ -237,8 +237,16 @@ export class UsersListPageComponent {
   /** Account being deleted in the confirmation modal; `null` hides it. */
   protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
-  protected readonly skeletonRows = SKELETON_ROWS;
-  protected readonly pageSize = DEFAULT_PAGE_SIZE;
+  /** Rows per page from the URL (`?size=`), so a deep link or back/forward keeps the same slice; an unknown value falls back to the default. */
+  protected readonly pageSize = computed(() => {
+    const requested = Number(this.size());
+    return PAGE_SIZES.includes(requested) ? requested : DEFAULT_PAGE_SIZE;
+  });
+  protected readonly pageSizes = PAGE_SIZES;
+  /** One placeholder per row of the page, so the loading state has the height of the real one. */
+  protected readonly skeletonRows = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
   protected readonly statusOptions = computed(() => {
     this.i18n.lang();
     return STATUS_ORDER.map(status => ({
@@ -396,13 +404,14 @@ export class UsersListPageComponent {
 
   /** The page actually shown, clamped so a stale `?page=` never lands past the last page. */
   protected readonly visiblePageIndex = computed(() => {
-    const last = Math.max(0, Math.ceil(this.filtered().length / DEFAULT_PAGE_SIZE) - 1);
+    const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
     return Math.min(this.pageIndex(), last);
   });
 
   protected readonly pageRows = computed(() => {
-    const start = this.visiblePageIndex() * DEFAULT_PAGE_SIZE;
-    return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
+    const size = this.pageSize();
+    const start = this.visiblePageIndex() * size;
+    return this.sorted().slice(start, start + size);
   });
 
   /** The page on screen as table rows; the cells render the account itself, found by its id. */
@@ -504,6 +513,13 @@ export class UsersListPageComponent {
 
   protected setPage(index: number): void {
     this.updateParams({ page: index > 0 ? String(index + 1) : null });
+  }
+
+  protected setPageSize(size: number): void {
+    // Both in one navigation: the kit also emits `pageChange(0)`, and two merged navigations
+    // against the same URL would leave the later one's params and a stale `?page=`.
+    this.pageIndex.set(0);
+    this.updateParams({ size: size === DEFAULT_PAGE_SIZE ? null : String(size), page: null });
   }
 
   protected clearFilters(): void {

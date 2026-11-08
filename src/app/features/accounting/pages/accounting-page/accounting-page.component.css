@@ -15,17 +15,13 @@ generic-page-loading {
   min-block-size: 50vh;
 }
 
+/* A little air above the title (under the tabs of the course) and under the row, so the title
+   and its switch do not sit on the tabs nor on the card below. */
 .page-header {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-
-/* The return-to-challenge link gets its own row because the inventory title stays visible. */
-.return-link {
-  display: block;
-  width: fit-content;
-  margin-bottom: var(--space-2);
+  padding-block: var(--space-2) var(--space-1);
 }
 
 .title-row {
@@ -36,26 +32,18 @@ generic-page-loading {
   gap: var(--space-3) var(--space-5);
 }
 
-/* 75ch keeps each subtitle on one line with the narrower sober font, within a readable measure. */
-.subtitle {
-  max-width: 75ch;
-}
-
-/*
- * On tablets and phones one line of subtitle runs under the open course menu: it breaks in two
- * lines of even length, which end before the column of the picker.
- */
-@media (width < 1024px) {
-  .subtitle {
-    max-width: 45ch;
-    text-wrap: balance;
-  }
+/* The course picker and the switch of section, one beside the other and wrapping together. */
+.title-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3) var(--space-4);
 }
 
 /*
  * The way back to the wallet shares one cell with the title, and only one of them is seen: the
- * link in the full list of movements, the title elsewhere. The return-to-challenge link has its
- * own row because the inventory title stays visible. Both stay in the flow of every view, so
+ * link in the full list of movements, the title elsewhere. Both stay in the flow of every view, so
  * the slot always takes the wider of the two (the link never runs over the course picker, also
  * with the dyslexia font) and the row wraps at the same width in every view. The height is the
  * title's alone: the link, taller, hangs centred from a box of no height, so the header does not

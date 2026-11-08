@@ -63,3 +63,17 @@ export function buildTestsScope(repositoryUrl: string | null | undefined): Tests
   const repository = GITHUB_REPOSITORY_URL.exec(repositoryUrl ?? '')?.[1];
   return repository ? { testsRepo: repository, testsPath: PRIVATE_TESTS_PATH } : null;
 }
+
+/**
+ * Whether two scopes name the same tests, so a rebuilt scope does not count as a change.
+ * @param a one scope, or null
+ * @param b the other scope, or null
+ * @returns true when both are null or both have the same repository and path
+ */
+export function sameTestsScope(
+  a: Pick<TestsScope, 'testsRepo' | 'testsPath'> | null | undefined,
+  b: Pick<TestsScope, 'testsRepo' | 'testsPath'> | null | undefined,
+): boolean {
+  if (a == null || b == null) return a == b;
+  return a.testsRepo === b.testsRepo && a.testsPath === b.testsPath;
+}

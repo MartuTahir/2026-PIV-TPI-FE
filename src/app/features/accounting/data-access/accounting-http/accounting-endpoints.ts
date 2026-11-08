@@ -4,7 +4,7 @@
  * `/api/accounting/**`, without a version segment.
  *
  * Every endpoint is scoped to one course: accounts are per student and course. All are GETs
- * but the equipment selection, a PUT.
+ * but the equipment selection, a PUT, and the coin grants, a POST.
  * `/me` endpoints take the student from the gateway identity (`X-User-Id`).
  */
 const accounts = (courseId: string): string =>
@@ -41,4 +41,11 @@ export const ACCOUNTING_ENDPOINTS = {
   /** ADMIN: lives movements of a student, paged. */
   studentLivesMovements: (courseId: string, studentId: string): string =>
     `${student(courseId, studentId)}/lives-movements`,
+
+  /** PROFESSOR of the cohort, ADMIN (POST): credits or debits coins by hand to some students. */
+  coinGrants: (courseId: string): string =>
+    `/accounting/courses/${encodeURIComponent(courseId)}/coin-grants`,
+  /** PROFESSOR of the cohort, ADMIN: what they may adjust; 403 for anyone else. */
+  coinGrantPolicy: (courseId: string): string =>
+    `/accounting/courses/${encodeURIComponent(courseId)}/coin-grants/policy`,
 } as const;

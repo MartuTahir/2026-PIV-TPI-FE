@@ -33,6 +33,31 @@ function zoneOption(timeZone: string): GenericComboboxOption {
 
 let zones: readonly GenericComboboxOption[] | null = null;
 
+/**
+ * The zones this browser lists. `Intl.supportedValuesOf` is missing in older engines (Chrome/Edge
+ * before 99, Firefox before 93, Safari before 15.4, some WebViews); there, or if it throws, the
+ * list falls back to the browser's own zone and UTC, so the settings still render.
+ */
+function browserZones(): string[] {
+  try {
+    if (typeof Intl.supportedValuesOf === 'function') return Intl.supportedValuesOf('timeZone');
+  } catch {
+    // Falls back below.
+  }
+  let own = '';
+  try {
+    own = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    // No zone of its own: UTC alone.
+  }
+  return [...new Set([own, 'UTC'])].filter(Boolean);
+}
+
+/** Test-only: forgets the cached zone list, so a spec can load it again under another engine. */
+export function resetTimezoneOptionsCache(): void {
+  zones = null;
+}
+
 /** The name this browser lists for a zone (`America/Argentina/Cordoba` is `America/Cordoba` in Chrome). */
 function listedName(timeZone: string): string {
   try {
@@ -51,7 +76,7 @@ function listedName(timeZone: string): string {
  * @param current the zone the settings hold
  */
 export function timezoneOptions(current: string): GenericComboboxOption[] {
-  zones ??= Intl.supportedValuesOf('timeZone').map(zoneOption);
+  zones ??= browserZones().map(zoneOption);
   if (!current || zones.some(zone => zone.value === current)) return [...zones];
   const alias = listedName(current);
   const index = zones.findIndex(zone => zone.value === alias);

@@ -78,7 +78,12 @@
                   type="button"
                   class="slot saved-chip drag-item"
                   cdkDrag
-                  [cdkDragData]="{ from: 'saved', unitId: entry.unitId, scope: entry.item.scope }"
+                  [cdkDragData]="{
+                    from: 'saved',
+                    unitId: entry.unitId,
+                    scope: entry.item.scope,
+                    usableInExams: entry.item.usableInExams,
+                  }"
                   [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
                   [cdkDragDisabled]="saving()"
                   [disabled]="saving()"
@@ -142,6 +147,7 @@
                               from: 'slot',
                               unitId: cell.id,
                               scope: cell.item.scope,
+                              usableInExams: cell.item.usableInExams,
                             }"
                             [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
                             [cdkDragDisabled]="saving()"

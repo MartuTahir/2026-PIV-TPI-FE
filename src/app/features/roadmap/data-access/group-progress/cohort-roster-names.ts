@@ -1,4 +1,4 @@
-import { Signal, effect, signal, untracked } from '@angular/core';
+import { Signal, effect, linkedSignal, untracked } from '@angular/core';
 
 import { cohortParticipantName } from '../../../courses/data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
@@ -15,8 +15,11 @@ export function cohortRosterNames(
   courses: CohortGroupsService,
   cohortId: () => string | undefined,
 ): Signal<ReadonlyMap<string, string>> {
-  const page = signal(0);
-  const names = signal<ReadonlyMap<string, string>>(new Map());
+  const page = linkedSignal({ source: cohortId, computation: () => 0 });
+  const names = linkedSignal({
+    source: cohortId,
+    computation: (): ReadonlyMap<string, string> => new Map(),
+  });
   const roster = courses.listStudents(cohortId, page, () => '');
 
   effect(() => {

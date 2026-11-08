@@ -27,6 +27,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { auctionStage } from '../../data-access/auction-stage';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   AuctionBidRequest,
@@ -137,11 +138,21 @@ export const BID_POLL_DELAYS: readonly number[] = [
         }
 
         <div class="detail" [attr.data-stage]="stage().stage">
-          <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
+          <generic-card
+            class="info-card"
+            padding="md"
+            [fill]="true"
+            customTopAccentColor="var(--sem)"
+          >
             <app-auction-rules [auction]="a" />
           </generic-card>
 
-          <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)">
+          <generic-card
+            class="clock-card"
+            padding="md"
+            [fill]="true"
+            customTopAccentColor="var(--sem)"
+          >
             <app-auction-time variant="clock" [auction]="a" [now]="now()">
               <p class="span">{{ spanText() }}</p>
             </app-auction-time>
@@ -269,11 +280,12 @@ export class AuctionDetailStudentPageComponent {
     this.i18n.lang();
     const a = this.auction();
     if (!a?.endsAt) return '';
-    const end = this.regionalFormat.dateTime(a.endsAt);
+    // tpi-market sends zoneless UTC: hand the formatter an instant, not the raw text.
+    const end = this.regionalFormat.dateTime(parseMarketDateTime(a.endsAt));
     if (this.stage().stage === 'closed') return this.i18n.t(KEY + 'detail.closedOn', { end });
     return a.startsAt
       ? this.i18n.t(KEY + 'detail.opensCloses', {
-          start: this.regionalFormat.dateTime(a.startsAt),
+          start: this.regionalFormat.dateTime(parseMarketDateTime(a.startsAt)),
           end,
         })
       : this.i18n.t(KEY + 'detail.closesOn', { end });

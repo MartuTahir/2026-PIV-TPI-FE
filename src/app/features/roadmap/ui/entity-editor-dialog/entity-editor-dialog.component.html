@@ -1,24 +1,7 @@
-@if (presentation() === 'drawer') {
-  <generic-drawer
-    [closeLabel]="'common.actions.close' | t"
-    [open]="true"
-    [size]="htmlEditorOpen() ? 'xl' : 'lg'"
-    [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
-    [confirmClose]="true"
-    (closeRequested)="requestCancel()"
-  >
-    <ng-container [ngTemplateOutlet]="editorBody" />
-    <div footer><ng-container [ngTemplateOutlet]="editorFooter" /></div>
-  </generic-drawer>
-} @else {
-  <section
-    class="inline-editor"
-    [attr.aria-label]="heading() || ('entityEditor.defaultHeading' | t)"
-  >
-    <div class="inline-editor-body"><ng-container [ngTemplateOutlet]="editorBody" /></div>
-    <ng-container [ngTemplateOutlet]="editorFooter" />
-  </section>
-}
+<section class="inline-editor" [attr.aria-label]="heading() || ('entityEditor.defaultHeading' | t)">
+  <div class="inline-editor-body"><ng-container [ngTemplateOutlet]="editorBody" /></div>
+  <ng-container [ngTemplateOutlet]="editorFooter" />
+</section>
 
 <ng-template #editorBody>
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
@@ -397,6 +380,10 @@
             "
             [placeholder]="'entityEditor.descriptionPlaceholder' | t"
             [rows]="3"
+            [showCount]="kind() === 'node'"
+            [maxLength]="kind() === 'node' ? descriptionMaxLength : undefined"
+            [countLabel]="'entityEditor.descriptionCount' | t"
+            [error]="descriptionError()"
             [(value)]="description"
           />
 
@@ -982,10 +969,17 @@
             </generic-tooltip>
           </div>
           <div class="group-stack">
+            <!-- Always available: no window is saved, and the dates are kept but disabled. -->
+            <generic-switch
+              [label]="'entityEditor.alwaysAvailable' | t"
+              [checked]="alwaysAvailable()"
+              (checkedChange)="setAlwaysAvailable($event)"
+            />
             <div class="window-grid">
               <generic-date-time-field
                 [label]="'entityEditor.availableFrom' | t"
                 [dateLabel]="'entityEditor.date' | t"
+                [disabled]="alwaysAvailable()"
                 [min]="earliestAvailableFrom()"
                 [max]="availableUntilField()"
                 [(value)]="availableFromField"
@@ -993,6 +987,7 @@
               <generic-date-time-field
                 [label]="'entityEditor.availableUntil' | t"
                 [dateLabel]="'entityEditor.date' | t"
+                [disabled]="alwaysAvailable()"
                 [min]="availableFromField()"
                 [error]="windowError()"
                 [(value)]="availableUntilField"
@@ -1489,8 +1484,8 @@
       </generic-button>
     } @else {
       <!-- Only after a first attempt: it covers the fields of the tabs the teacher is not on. -->
-      @if (submitted() && blockingError()) {
-        <p class="blocking-error" role="status">{{ blockingError() }}</p>
+      @if (submitted() && footerError()) {
+        <p class="blocking-error" role="status">{{ footerError() }}</p>
       }
       <!-- On a page the notice lives in the bar below the blocks, so it never moves them. -->
       @if (hostedOnPage() && resourcePublishedNotice()) {
@@ -1506,7 +1501,7 @@
       <generic-button variant="ghost" size="sm" (click)="requestCancel()">
         {{ 'entityEditor.cancel' | t }}
       </generic-button>
-      @if (showTabs() && !isLastStep()) {
+      @if (showTabs() && !isLastStep() && (isNew() || !hostedOnPage())) {
         @if (!isFirstStep()) {
           <generic-button variant="ghost" size="sm" (click)="previousStep()">
             {{ 'entityEditor.wizard.previous' | t }}
@@ -1516,6 +1511,12 @@
           {{ 'entityEditor.wizard.next' | t }}
         </generic-button>
       } @else {
+        <!-- The last step keeps the way back too: only next becomes save. -->
+        @if (showTabs() && !isFirstStep()) {
+          <generic-button variant="ghost" size="sm" (click)="previousStep()">
+            {{ 'entityEditor.wizard.previous' | t }}
+          </generic-button>
+        }
         <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
           {{ (saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t }}
         </generic-button>

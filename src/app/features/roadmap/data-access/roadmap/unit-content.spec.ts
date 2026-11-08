@@ -13,7 +13,10 @@ import type {
   Section,
 } from './roadmap.models';
 import {
+  availabilityNoticeOf,
+  availabilityWindowStateOf,
   contentNodeIdsOf,
+  effectiveAvailabilityWindowOf,
   isUnitLocked,
   loadUnitContent,
   readingSummaryOf,
@@ -560,5 +563,129 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     await firstValueFrom(loadUnitContent(adapter, COURSE_SEED_ID, section.id, 'g-2'));
 
     expect(getRoadmap).toHaveBeenCalledWith(COURSE_SEED_ID, 'g-2', { quiet: true });
+  });
+});
+
+describe('availabilityNoticeOf', () => {
+  const now = Date.parse('2026-11-07T12:00:00Z');
+  const hours = (n: number): string => new Date(now + n * 3_600_000).toISOString();
+  const format = {
+    translate: (key: string): string => key.replace('unitNodeList.availability.', ''),
+    dateTime: (value: string): string => value,
+    date: (value: string): string => value,
+  };
+
+  it('says nothing without a window', () => {
+    expect(availabilityNoticeOf({}, format, now)).toBeUndefined();
+  });
+
+  it('describes a window that has not opened yet', () => {
+    expect(availabilityNoticeOf({ availableFrom: hours(5) }, format, now)).toMatchObject({
+      state: 'scheduled',
+      label: 'availableFrom',
+      shortLabel: 'short.availableFrom',
+      tone: 'neutral',
+    });
+  });
+
+  it('raises the tone only as the closing instant approaches', () => {
+    const toneAt = (h: number): string | undefined =>
+      availabilityNoticeOf({ availableUntil: hours(h) }, format, now)?.tone;
+    expect(toneAt(200)).toBe('neutral');
+    expect(toneAt(48)).toBe('gold');
+    expect(toneAt(10)).toBe('danger');
+  });
+
+  it('describes a window that already closed', () => {
+    expect(availabilityNoticeOf({ availableUntil: hours(-1) }, format, now)).toMatchObject({
+      state: 'expired',
+      shortLabel: 'short.expired',
+      icon: 'clock',
+    });
+  });
+});
+
+describe('effectiveAvailabilityWindowOf', () => {
+  interface Bounds {
+    availableFrom?: string;
+    availableUntil?: string;
+  }
+  const windowOf = (unit: Bounds, node: Bounds): Bounds =>
+    effectiveAvailabilityWindowOf(unit as Section, node as Activity);
+
+  it('opens at the later of the unit and the node', () => {
+    const window = windowOf(
+      { availableFrom: '2026-11-01T00:00:00Z' },
+      { availableFrom: '2026-11-05T00:00:00Z' },
+    );
+    expect(window.availableFrom).toBe('2026-11-05T00:00:00Z');
+  });
+
+  it('closes at the earlier of the unit and the node', () => {
+    const window = windowOf(
+      { availableUntil: '2026-11-20T00:00:00Z' },
+      { availableUntil: '2026-11-10T00:00:00Z' },
+    );
+    expect(window.availableUntil).toBe('2026-11-10T00:00:00Z');
+  });
+
+  it('keeps the one bound that exists', () => {
+    expect(windowOf({ availableFrom: '2026-11-01T00:00:00Z' }, {})).toEqual({
+      availableFrom: '2026-11-01T00:00:00Z',
+    });
+    expect(windowOf({}, { availableUntil: '2026-11-10T00:00:00Z' })).toEqual({
+      availableUntil: '2026-11-10T00:00:00Z',
+    });
+  });
+
+  it('ignores a malformed date instead of letting it win', () => {
+    const window = windowOf(
+      { availableFrom: 'not-a-date', availableUntil: '2026-11-10T00:00:00Z' },
+      { availableFrom: '2026-11-05T00:00:00Z', availableUntil: 'also-bad' },
+    );
+    expect(window).toEqual({
+      availableFrom: '2026-11-05T00:00:00Z',
+      availableUntil: '2026-11-10T00:00:00Z',
+    });
+  });
+
+  it('is empty when neither has dates', () => {
+    expect(windowOf({}, {})).toEqual({});
+  });
+});
+
+describe('availabilityWindowStateOf', () => {
+  const now = Date.parse('2026-11-07T12:00:00Z');
+  const at = (hoursFromNow: number, extraMs = 0): string =>
+    new Date(now + hoursFromNow * 3_600_000 + extraMs).toISOString();
+
+  it('treats exactly 72 hours left as expiring soon and one millisecond more as open', () => {
+    expect(availabilityWindowStateOf({ availableUntil: at(72) }, now)).toBe('expires-soon');
+    expect(availabilityWindowStateOf({ availableUntil: at(72, 1) }, now)).toBe('open');
+  });
+
+  it('treats exactly 24 hours left as the last hours and one millisecond more as expiring soon', () => {
+    expect(availabilityWindowStateOf({ availableUntil: at(24) }, now)).toBe('last-hours');
+    expect(availabilityWindowStateOf({ availableUntil: at(24, 1) }, now)).toBe('expires-soon');
+  });
+
+  it('is expired exactly at the closing instant', () => {
+    expect(availabilityWindowStateOf({ availableUntil: at(0) }, now)).toBe('expired');
+    expect(availabilityWindowStateOf({ availableUntil: at(0, 1) }, now)).toBe('last-hours');
+  });
+
+  it('is scheduled before the opening even when it also has a closing', () => {
+    expect(availabilityWindowStateOf({ availableFrom: at(5), availableUntil: at(200) }, now)).toBe(
+      'scheduled',
+    );
+  });
+
+  it('is open once it opened and nothing closes it', () => {
+    expect(availabilityWindowStateOf({ availableFrom: at(-5) }, now)).toBe('open');
+  });
+
+  it('says nothing for a malformed closing or no dates at all', () => {
+    expect(availabilityWindowStateOf({ availableUntil: 'not-a-date' }, now)).toBeUndefined();
+    expect(availabilityWindowStateOf({}, now)).toBeUndefined();
   });
 });
