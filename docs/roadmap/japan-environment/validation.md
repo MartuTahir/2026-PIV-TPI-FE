@@ -1,9 +1,13 @@
 # Japan environment validation
 
-Validated on 2026-11-07 (America/Buenos_Aires), after merging `origin/develop` at
-`f06347936839`. The merge completed without conflicts; no hooks were bypassed.
+Validated on 2026-11-07 (America/Buenos_Aires), after merging `origin/develop` first at
+`f06347936839` and again at `b628c2dbd065`. Both merges completed without conflicts;
+no hooks were bypassed.
 
 ## Results
+
+The final integrated **Core + Roadmap** run passed **6,646 tests in 427 spec files**
+on the final merged base, using one worker.
 
 | Check                                  | Result                                                                                                                                      |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,6 +27,10 @@ letter in the challenge-entry warning, while the current translation places that
 a sentence. A separate test-only commit makes all corresponding presence/absence assertions
 case-insensitive. The UI copy and behavior are unchanged; the complete suite then passed.
 
+The broader Core/Roadmap run also found eight Portuguese notification translations missing
+from develop. Another isolated fix restores their keys and the existing Spanish placeholder
+contracts; notification behavior and the other languages are unchanged.
+
 JSDOM emits existing canvas-context warnings because it does not implement a native canvas.
 Actual WebGL/shader rendering is checked separately in Chrome. ESLint also reports existing
 warnings; it reports no errors. Neither warning class is hidden or suppressed by this change.
@@ -38,7 +46,8 @@ release gate. No standalone local production build was run.
 The installed checker ran on an exact archive of tracked source, linked to the repository's
 original Git refs. This avoids slow per-file reads on the Windows-mounted filesystem and
 excludes generated dependencies. The initial integrated ref was `b2095eadedea`, containing
-`origin/develop` at `f06347936839`; files were read from that archived working tree.
+`origin/develop` at `f06347936839`. The final source audit checked `f749489c079f`, containing
+`origin/develop` at `b628c2dbd065`; files were read from those exact archived working trees.
 
 | Level | Area        | Finding and ownership                                                                                                                                                                                                    |
 | ----- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
