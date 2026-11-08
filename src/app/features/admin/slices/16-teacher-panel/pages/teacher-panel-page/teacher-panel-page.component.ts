@@ -176,7 +176,10 @@ export class TeacherPanelPageComponent {
    */
   private readonly scopeLookupToCohort = effect(() => {
     const cohortId = this.inCourse() ? this.courseId()?.trim() : undefined;
-    this.userLookup.scopeToCohort(cohortId || null);
+    // Nullish, not logical or: an empty id would survive as '' instead of null. The lookup
+    // reads the cohort by truthiness, so both reach the general profile either way, and the
+    // linter asks for the safer operator.
+    this.userLookup.scopeToCohort(cohortId ?? null);
   });
   private readonly permissions = inject(PermissionsService);
   private readonly toastService = inject(ToastService);
