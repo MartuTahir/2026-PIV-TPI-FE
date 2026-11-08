@@ -412,6 +412,27 @@ describe('TokenStoreService', () => {
     });
   });
 
+  describe('mascot', () => {
+    it('is none before a session and when /me does not say', () => {
+      expect(service.mascot()).toBe('NONE');
+      service.setFromMe(meFor());
+      expect(service.mascot()).toBe('NONE');
+    });
+
+    it('follows /me', () => {
+      service.setFromMe(meFor({ mascot: 'ROBOT' }));
+      expect(service.mascot()).toBe('ROBOT');
+      service.setFromMe(meFor({ mascot: 'NONE' }));
+      expect(service.mascot()).toBe('NONE');
+    });
+
+    it('goes back to none when the session is cleared', () => {
+      service.setFromMe(meFor({ mascot: 'ROBOT' }));
+      service.clear({ broadcast: false });
+      expect(service.mascot()).toBe('NONE');
+    });
+  });
+
   describe('gitLinkRequired', () => {
     it('follows /me and defaults to required when absent or before a session', () => {
       expect(service.gitLinkRequired()).toBe(true);

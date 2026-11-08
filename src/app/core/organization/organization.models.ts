@@ -1,3 +1,5 @@
+import type { MascotKind } from '../mascot/mascot.models';
+
 /** Public branding and sign-in policy returned for one organization slug. */
 export interface PublicOrganization {
   slug: string;
@@ -8,6 +10,8 @@ export interface PublicOrganization {
   primaryColor: string | null;
   accessMethods: string[];
   selfRegistration: boolean;
+  /** Mascot shown on sign-in and registration; absent or `NONE` means none. */
+  signInMascot?: MascotKind;
 }
 
 /** Name shown on the sign-in screen, sidebar and topbar: `displayName` or, if absent, `name`. */

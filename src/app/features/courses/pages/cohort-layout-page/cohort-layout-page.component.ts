@@ -3,13 +3,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
@@ -28,6 +30,11 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import {
+  ACCESS_DENIED_PATH,
+  isMembershipAccessDenied,
+} from '../../data-access/cohort-membership.guard';
+import { CohortMembershipService } from '../../data-access/cohort-membership.service';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -92,9 +99,29 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
   ],
   template: `
     <section class="cohort-layout-wrapper">
-      @let initialLoading = isLoading() && !cohort();
+      @let membershipLoadError = membershipError();
+      @let initialLoading = isLoading() && !cohort() && !membershipLoadError;
       <generic-page-loading [title]="'courses.layout.loading' | t" [loading]="initialLoading" />
-      @if (initialLoading) {
+      @if (membershipLoadError) {
+        <div class="state-container">
+          <app-error-state
+            [title]="'courses.layout.membershipErrorTitle' | t"
+            [description]="membershipLoadError"
+            [retryLabel]="
+              (isRetryingMembership()
+                ? 'courses.layout.retryingMembership'
+                : 'courses.layout.retryMembership'
+              ) | t
+            "
+            [retryDisabled]="isRetryingMembership()"
+            (retry)="retryMembership()"
+          >
+            <generic-button stateAction variant="ghost" size="sm" (click)="goBack()">
+              {{ 'courses.layout.backToCourses' | t }}
+            </generic-button>
+          </app-error-state>
+        </div>
+      } @else if (initialLoading) {
         <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
@@ -308,6 +335,8 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
   private readonly coursesService = inject(CoursesService);
@@ -326,6 +355,8 @@ export class CohortLayoutPageComponent {
   readonly cohort = this.facade.cohort;
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
+  readonly membershipError = this.facade.membershipError;
+  readonly isRetryingMembership = this.facade.isRetryingMembership;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
@@ -499,7 +530,7 @@ export class CohortLayoutPageComponent {
     }, 'before');
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
-      if (id) {
+      if (id && !this.facade.hasMembershipErrorFor(id)) {
         this.facade.loadCohort(id);
       }
     });
@@ -507,6 +538,36 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
+  }
+
+  /** Retries the failed membership check without restarting the session or auto-retrying. */
+  retryMembership(): void {
+    const cohortId = this.cohort()?.id ?? this.cohortId() ?? this.courseId();
+    if (!cohortId || !this.facade.beginMembershipRetry(cohortId)) {
+      return;
+    }
+
+    this.injector
+      .get(CohortMembershipService)
+      .getMembership(cohortId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.facade.finishMembershipRetry()),
+      )
+      .subscribe({
+        next: membership => {
+          this.facade.setMembership(membership);
+          this.facade.loadCohort(cohortId);
+        },
+        error: (error: unknown) => {
+          if (isMembershipAccessDenied(error)) {
+            this.facade.clearMembershipError();
+            void this.router.navigateByUrl(ACCESS_DENIED_PATH);
+            return;
+          }
+          this.facade.setMembershipFailure(cohortId);
+        },
+      });
   }
 
   goBack(): void {

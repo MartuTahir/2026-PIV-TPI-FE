@@ -41,13 +41,38 @@ describe("with a comma, in the title", () => {
 describe('vitestTestNames', () => {
   it('reads the describe and it titles of a component test file', () => {
     expect(vitestTestNames(SUITE)).toEqual([
-      'sums two numbers',
-      'keeps the sign',
-      'adds, but slowly',
-      'adds %i',
-      'runs alone',
-      'is skipped',
-      'works',
+      'sum > sums two numbers',
+      'sum > keeps the sign',
+      'sum > adds, but slowly',
+      'sum > adds %i',
+      'sum > runs alone',
+      'sum > is skipped',
+      'with a comma, in the title > works',
+    ]);
+  });
+
+  it('joins nested describe blocks of any depth with " > "', () => {
+    const content = `
+      describe('math', () => {
+        describe.skip('nested', () => {
+          it('divides', () => {});
+        });
+        it('after the nested block', () => {});
+      });
+      it('top level', () => {});
+    `;
+
+    expect(vitestTestNames(content)).toEqual([
+      'math > nested > divides',
+      'math > after the nested block',
+      'top level',
+    ]);
+  });
+
+  it('keeps the bare title of a test outside any describe', () => {
+    expect(vitestTestNames(`test('alone', () => {}); it("also alone", () => {});`)).toEqual([
+      'alone',
+      'also alone',
     ]);
   });
 
@@ -65,6 +90,40 @@ describe('vitestTestNames', () => {
 
   it('reports no titles for a file without tests', () => {
     expect(vitestTestNames('export const sum = (a: number) => a;')).toEqual([]);
+  });
+
+  it('keeps braces inside a regular expression literal out of the describe blocks', () => {
+    const content = `
+      describe('math', () => {
+        const brace = /\\{/;
+        it('inside', () => {});
+      });
+      it('top level', () => {});
+    `;
+
+    expect(vitestTestNames(content)).toEqual(['math > inside', 'top level']);
+  });
+
+  it('does not give the title of a describe without an inline body to the next block', () => {
+    const content = `
+      describe('shared', sharedSuite);
+      if (enabled) {
+        it('inside a plain block', () => {});
+      }
+    `;
+
+    expect(vitestTestNames(content)).toEqual(['inside a plain block']);
+  });
+
+  it('still reads division and a describe with a function body', () => {
+    const content = `
+      describe('ratio', function () {
+        const half = total / 2 / 1;
+        it('halves', () => {});
+      });
+    `;
+
+    expect(vitestTestNames(content)).toEqual(['ratio > halves']);
   });
 });
 
@@ -89,6 +148,10 @@ describe('isValidVitestTestName', () => {
   it('accepts a bare test title, with spaces and commas', () => {
     expect(isValidVitestTestName('sums two numbers')).toBe(true);
     expect(isValidVitestTestName('adds, but slowly')).toBe(true);
+  });
+
+  it('accepts a full name with its describe path', () => {
+    expect(isValidVitestTestName('math > nested > divides')).toBe(true);
   });
 
   it('refuses a blank title or one that holds the list separator', () => {

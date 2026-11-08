@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascote",
+      "kind": "Mascote",
+      "none": "Sem mascote",
+      "places": "Onde é exibido",
+      "onSignIn": "Login e cadastro",
+      "forStudents": "Alunos",
+      "forStaff": "Outros perfis",
+      "hint": "O mascote acompanha as pessoas da sua organização. Escolha qual e onde aparece: no login e no cadastro, para os alunos ou para os outros perfis (professores e administradores).",
+      "summary": {
+        "off": "Sem mascote",
+        "noPlaces": "sem lugares",
+        "onSignIn": "login",
+        "forStudents": "alunos",
+        "forStaff": "outros perfis"
+      }
+    },
+    "kinds": {
+      "robot": "Robô"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -12257,7 +12279,8 @@
             "amountAmbiguous": "Use 2 ou 4 casas decimais: com 3 parecem milhares.",
             "maxLength": "Use um motivo de até 500 caracteres."
           },
-          "distributableHint": "O que os professores podem distribuir entre os estudantes agora."
+          "distributableHint": "O que os professores podem distribuir entre os estudantes agora.",
+          "revision": "Versão {{ version }} · atualizada: {{ date }}"
         }
       },
       "estimated": {
@@ -14538,6 +14561,7 @@
           "hide": "Ocultar",
           "required": "Preencha este campo.",
           "httpsOnly": "Precisa ser uma URL HTTPS.",
+          "secretTooLong": "A chave aceita até {{ max }} caracteres.",
           "testOk": "Conexão OK · {{ ms }} ms",
           "vaultNoteTitle": "A chave é salva no vault",
           "vaultNoteBody": "Na base ficam apenas a referência e a máscara. Se o provedor a rejeitar, nada é salvo.",
@@ -15261,11 +15285,13 @@
         "reports": "Período dos relatórios",
         "gitLink": "Vinculação de repositórios",
         "trustedDevices": "Dispositivos confiáveis",
+        "mascot": "Mascote",
         "descriptions": {
           "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
           "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
           "gitLink": "Defina se vincular um provedor de repositórios é obrigatório durante o onboarding.",
           "trustedDevices": "Defina quantos dispositivos confiáveis cada usuário pode ter; com 0 a função é desativada.",
+          "mascot": "Escolha o mascote da sua organização e onde ele é exibido.",
           "region": "Configure o idioma padrão e o fuso horário da plataforma.",
           "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
           "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."
@@ -15385,6 +15411,7 @@
         "trustedDevices": "Dispositivos confiáveis",
         "trustedDevicesValue": "Até {{ count }} por usuário",
         "trustedDevicesOff": "Desativado",
+        "mascot": "Mascote",
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
         "globalGitUnlinked": "Não vinculada",
@@ -15512,6 +15539,10 @@
         "loadError": "Esta opção não pôde ser carregada.",
         "saveError": "Não foi possível salvar. Tente novamente.",
         "conflict": "Outra pessoa alterou esta opção ao mesmo tempo. Mostramos o valor atual."
+      },
+      "mascot": {
+        "loadError": "Esta opção não pôde ser carregada.",
+        "saveError": "Não foi possível salvar. Tente novamente."
       },
       "globalGit": {
         "title": "Vincular GitHub",
@@ -16832,7 +16863,8 @@
         "itemLoading": "Carregando o item adquirido",
         "itemFailed": "Não foi possível ler o item",
         "movedItem": "Item",
-        "usesLeft": "Usos restantes"
+        "usesLeft": "Usos restantes",
+        "note": "Motivo"
       },
       "resource": "Recurso",
       "resources": {
@@ -16908,7 +16940,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Contribuição para um objetivo coletivo",
           "COLLECTIVE_FORFEIT_DEBIT": "Moedas perdidas em uma meta coletiva",
           "COINS_REVERSAL": "Reversão de um movimento",
-          "CHEST_REWARD_CREDIT": "Recompensa de um baú"
+          "CHEST_REWARD_CREDIT": "Recompensa de um baú",
+          "MANUAL_GRANT_CREDIT": "Crédito manual",
+          "MANUAL_GRANT_DEBIT": "Débito manual"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciais",
@@ -17028,7 +17062,8 @@
         "goal": "Meta coletiva",
         "lives": "Vidas",
         "items": "Itens",
-        "reversal": "Reversões"
+        "reversal": "Reversões",
+        "manual": "Ajustes manuais"
       },
       "rosterFailed": "Não foi possível carregar a lista de alunos: os nomes e a busca não estão disponíveis.",
       "searchCut": "Mais de 100 alunos coincidem: refine a busca para ver todos.",
@@ -17077,7 +17112,8 @@
         "reversal": "Reversão",
         "life": "Vida",
         "item": "Item",
-        "coins": "Moedas"
+        "coins": "Moedas",
+        "manual": "Ajuste manual"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} recebido",
@@ -17103,7 +17139,8 @@
         },
         "balanceAfter": "Saldo depois",
         "livesAfter": "Vidas depois",
-        "active": "Vigente"
+        "active": "Vigente",
+        "madeBy": "Feito por"
       },
       "linked": {
         "reversed": "Este movimento foi revertido.",
@@ -17188,6 +17225,105 @@
           "amount": "Valor em moedas",
           "balance": "Saldo de moedas"
         }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Ajuste de crédito",
+      "title": "Ajuste de crédito",
+      "subtitle": "Credite ou debite moedas manualmente para alunos do curso",
+      "tabs": {
+        "credit": "Creditar",
+        "debit": "Debitar"
+      },
+      "students": {
+        "legend": "Alunos",
+        "search": "Buscar por nome ou matrícula",
+        "selectAll": "Selecionar todos",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Matrícula {{ number }}",
+        "loading": "Carregando os alunos do curso…",
+        "loadFailed": "Não conseguimos carregar os alunos do curso.",
+        "empty": "O curso ainda não tem alunos.",
+        "noMatch": "Nenhum aluno corresponde à busca.",
+        "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
+        "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
+        "selectedNotAllowed": "Escolher vários alunos não está habilitado: escolha apenas um.",
+        "tooMany": "Você pode escolher até {{ max }} alunos por movimento."
+      },
+      "reason": {
+        "label": "Motivo",
+        "placeholder": "Selecionar motivo",
+        "empty": "Não há motivos disponíveis para esta operação.",
+        "conceptInvalid": "Esse motivo não está mais disponível para esta operação: escolha outro.",
+        "description": "Descrição",
+        "descriptionHint": "O aluno a vê no histórico: não inclua dados pessoais.",
+        "descriptionRequired": "Escreva uma descrição de até 100 caracteres."
+      },
+      "amount": {
+        "label": "Valor por aluno",
+        "hint": "Máximo por aluno: {{ max }}. Até 2 casas decimais, com vírgula ou ponto.",
+        "errors": {
+          "required": "Escreva o valor.",
+          "format": "Escreva apenas números, com vírgula ou ponto para os decimais.",
+          "decimals": "Use até 2 casas decimais.",
+          "positive": "O valor deve ser maior que 0.",
+          "tooLarge": "O valor não pode passar de {{ max }} por aluno.",
+          "server": "Revise o valor: maior que 0, até 2 casas decimais e dentro do máximo."
+        }
+      },
+      "missing": {
+        "concept": "Escolha um motivo para continuar.",
+        "description": "Escreva a descrição do motivo para continuar.",
+        "amount": "Escreva um valor válido para continuar.",
+        "students": "Escolha pelo menos um aluno para continuar."
+      },
+      "summary": {
+        "selected": "{{ count }} alunos selecionados",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Creditar",
+        "debit": "Debitar",
+        "busy": "Enviando…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "Creditar as moedas?",
+          "debit": "Descontar as moedas?"
+        },
+        "message": {
+          "credit": "Você vai creditar {{ amount }} moedas para {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui.",
+          "debit": "Você vai descontar {{ amount }} moedas de {{ count }} alunos (total {{ total }}). Motivo: \"{{ reason }}\". Esta ação não pode ser desfeita aqui."
+        },
+        "back": "Voltar"
+      },
+      "success": {
+        "credit": "{{ amount }} moedas foram creditadas para {{ count }} alunos.",
+        "debit": "{{ amount }} moedas foram descontadas de {{ count }} alunos."
+      },
+      "skipped": {
+        "title": "{{ count }} alunos não receberam o movimento",
+        "reason": {
+          "ACCOUNT_INACTIVE": "Não está mais ativo no curso",
+          "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Não tem moedas disponíveis suficientes",
+          "unknown": "Não foi possível aplicar"
+        }
+      },
+      "errors": {
+        "validation": "Revise os dados marcados e tente de novo.",
+        "archived": "O curso está arquivado: não é possível mover moedas.",
+        "noEligible": "Nenhum dos alunos escolhidos pode receber este movimento.",
+        "amountLimit": "O valor passa do máximo permitido por aluno.",
+        "overflow": "O valor é grande demais: o saldo de algum aluno passaria do máximo permitido. Nada foi aplicado; corrija o valor.",
+        "debitDisabled": "Descontar moedas não está habilitado.",
+        "targetNotAllowed": "Essa forma de escolher alunos não está habilitada.",
+        "tooManyStudents": "Você escolheu mais alunos do que o permitido.",
+        "idConflict": "Os dados mudaram desde a confirmação. Revise e confirme de novo.",
+        "forbidden": "Você não tem permissão para mover moedas neste curso.",
+        "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
+        "disabled": "O ajuste manual de moedas ainda não está habilitado neste curso.",
+        "retry": "Não conseguimos concluir a operação. Tente de novo."
       }
     }
   },
@@ -18412,6 +18548,7 @@
         "originRequired": "Você deve selecionar um curso de origem para clonar.",
         "subjectRequired": "Você precisa selecionar uma disciplina.",
         "subjectUnavailable": "A disciplina escolhida não está disponível. Escolha outra.",
+        "invalidGitHubOrganization": "Informe um nome de organização válido com letras, números e hifens; não pode começar ou terminar com hífen.",
         "startBeforeToday": "A data de início não pode ser anterior a hoje.",
         "startRequired": "A data de início é obrigatória.",
         "endBeforeStart": "A data de término deve ser posterior à data de início.",
@@ -18435,6 +18572,10 @@
     "layout": {
       "loading": "Carregando dados do curso...",
       "errorTitle": "Erro ao carregar o curso",
+      "membershipErrorTitle": "Não foi possível verificar seu acesso",
+      "membershipError": "Não foi possível verificar o acesso a este curso. Confira sua conexão ou tente novamente em instantes; não é necessário entrar novamente.",
+      "retryMembership": "Tentar verificar novamente",
+      "retryingMembership": "Tentando novamente...",
       "backToCourses": "Voltar para Meus Cursos",
       "archivedTitle": "Curso arquivado",
       "archivedBody": "Este curso está arquivado: você pode consultar as informações, mas elas não podem mais ser modificadas.",
@@ -18472,6 +18613,8 @@
       "inventoryTitle": "Abrir a sua mochila com os itens comprados no curso",
       "myBadges": "Minhas insígnias",
       "myBadgesTooltip": "Ver as insígnias que você desbloqueou neste curso",
+      "showAgent": "Agente",
+      "showAgentTooltip": "Mostrar de novo a bolha do agente do curso",
       "invitationAria": "Código de convite do curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de convite {{ code }}",
@@ -18899,6 +19042,8 @@
       "gitLinked": "Vinculado",
       "gitNotLinked": "Você ainda não vinculou uma organização do GitHub. Use o botão para escolhê-la e instalar o app do curso.",
       "gitLink": "Vincular organização",
+      "gitChangeOrganization": "Alterar organização",
+      "gitChangeOrganizationHint": "O GitHub será aberto para você escolher a organização onde o app do curso será instalado.",
       "gitLinking": "Redirecionando para GitHub…",
       "gitLinkHint": "Você vai ao GitHub para escolher e instalar o app do curso e volta a esta tela ao terminar.",
       "gitUnsaved": "Salve ou descarte suas alterações antes de vincular a organização.",
@@ -18971,6 +19116,7 @@
       "newTitle": "Novo link",
       "name": "Nome *",
       "namePlaceholder": "Ex. Servidor do Discord / Pasta do Drive",
+      "characterCount": "{{ used }} de {{ max }} caracteres",
       "description": "Descrição (opcional)",
       "descriptionPlaceholder": "Ex. Canal oficial para dúvidas e avisos",
       "url": "Link / URL *",
@@ -18987,6 +19133,7 @@
       "deleteConfirmBody": "«{{ name }}» é removido dos links do curso.",
       "deleteConfirmAction": "Excluir",
       "nameRequired": "Insira um nome para o link.",
+      "nameTooLong": "O nome não pode exceder {{ max }} caracteres.",
       "urlRequired": "Insira um endereço URL.",
       "descriptionTooLong": "A descrição não pode exceder {{ max }} caracteres."
     },
@@ -19085,6 +19232,8 @@
     "sectionCard": {
       "expandSubsection": "Expandir {{ title }}",
       "collapseSubsection": "Recolher {{ title }}",
+      "showMore": "Mostrar mais descrição",
+      "showLess": "Mostrar menos descrição",
       "outOfIndex": "Fora do índice",
       "noDescription": "Nenhuma descrição.",
       "restrictionsAria": "Restrições de {{ title }}",
@@ -24573,15 +24722,15 @@
   "studentNodeStatus": {
     "viewed": "Visto",
     "redo": "Refazer",
-    "redoWithGradeAndRetries": "Refazer · {{ score }}/100 · {{ count }} tentativas que não consomem vidas",
-    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/100 · 1 tentativa que não consome vida",
-    "redoWithGrade": "Refazer · {{ score }}/100",
+    "redoWithGradeAndRetries": "Refazer · {{ score }}/{{ max }} · {{ count }} tentativas que não consomem vidas",
+    "redoWithGradeAndOneRetry": "Refazer · {{ score }}/{{ max }} · 1 tentativa que não consome vida",
+    "redoWithGrade": "Refazer · {{ score }}/{{ max }}",
     "redoWithRetries": "Refazer · {{ count }} tentativas que não consomem vidas",
     "redoWithOneRetry": "Refazer · 1 tentativa que não consome vida",
     "redoRiskLife": "Refazer · a próxima tentativa arrisca uma vida",
-    "redoRiskLifeWithGrade": "Refazer · {{ score }}/100 · a próxima tentativa arrisca uma vida",
+    "redoRiskLifeWithGrade": "Refazer · {{ score }}/{{ max }} · a próxima tentativa arrisca uma vida",
     "passed": "Aprovado",
-    "passedWithGrade": "Aprovado · {{ score }}/100",
+    "passedWithGrade": "Aprovado · {{ score }}/{{ max }}",
     "toGrade": "Para corrigir",
     "pendingReading": "Pendente de leitura",
     "read": "Lido"
@@ -25191,6 +25340,8 @@
     "description": "Descrição",
     "descriptionOptional": "Descrição (opcional)",
     "descriptionPlaceholder": "Descrição ou objetivos...",
+    "descriptionCount": "{used} de {max} caracteres",
+    "descriptionTooLong": "A descrição excede o limite de {{ max }} caracteres.",
     "color": "Cor",
     "biome": "Bioma (mundo 3D)",
     "biomes": {
@@ -28457,7 +28608,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Criando o repositório no GitHub…",
-    "creatingBody": "Agora você pode editar o template. Salvamos suas alterações neste navegador e você poderá salvá-las no repositório assim que terminar.",
+    "creatingBody": "O editor de código abre assim que terminar. As alterações que você já fez continuam salvas neste navegador e você poderá salvá-las no repositório.",
     "ready": "O repositório está pronto. Agora você pode salvar.",
     "failedTitle": "Não foi possível criar o repositório",
     "failedBody": "Suas alterações continuam salvas neste navegador. Tente criar de novo para poder salvar.",
@@ -29065,6 +29216,11 @@
     "loadingTitle": "Carregando desafio…",
     "untitledChallenge": "Desafio sem título",
     "tabFocusHint": "Tab move o foco · Ctrl+M para voltar a indentar",
+    "editorWait": {
+      "loadingTitle": "Carregando repositório",
+      "loadingBody": "O editor abre quando o repositório do desafio estiver pronto. Enquanto isso, você pode revisar o restante da página.",
+      "unavailable": "O editor abre quando o repositório estiver disponível. Confira o aviso acima para tentar novamente."
+    },
     "statementPreviewTab": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
     "exitCourse": "Voltar ao curso",
@@ -30061,7 +30217,8 @@
         "CHAT": "Mensagens",
         "MARKET": "Mercado",
         "COMMUNITY": "Comunidade",
-        "SYSTEM": "Sistema"
+        "SYSTEM": "Sistema",
+        "BIENESTAR": "Bem-estar"
       },
       "search": "Pesquisar notificações",
       "searchPlaceholder": "Pesquise suas notificações…",
@@ -30283,7 +30440,8 @@
           "CHAT": "Mensagens",
           "MARKET": "Mercado",
           "COMMUNITY": "Comunidade",
-          "SYSTEM": "Sistema"
+          "SYSTEM": "Sistema",
+          "BIENESTAR": "Bem-estar"
         },
         "categoryHints": {
           "GRADES": "Resultados e devolutivas",
@@ -30530,6 +30688,18 @@
       "RANKING_PERCENTILE_REACHED": {
         "title": "Alerta de classificação",
         "body": "Alcançou o percentil {{ percentile }} da classificação."
+      },
+      "MANUAL_GRANT_CREDIT": {
+        "title": "Você recebeu moedas",
+        "body": "Valor: {{ amount }} moedas. Motivo: {{ reason }}."
+      },
+      "MANUAL_GRANT_DEBIT": {
+        "title": "Moedas foram descontadas",
+        "body": "Valor: {{ amount }} moedas. Motivo: {{ reason }}."
+      },
+      "WELLBEING_STATE_CHANGED": {
+        "title": "Bem-estar",
+        "body": "Seu estado de bem-estar mudou em {{ course_name }}."
       }
     }
   },
@@ -30856,6 +31026,7 @@
       "locked": "Já há entregas de alunos: o destino não pode ser alterado.",
       "lockedLabel": "Destino bloqueado",
       "errorTitle": "Não foi possível atribuir o destino",
+      "loading": "Carregando destinos de execução...",
       "saveFailed": "O destino não pôde ser salvo. Tente novamente.",
       "unavailable": "O destino escolhido não está mais disponível. Escolha outro e tente novamente."
     },
@@ -31162,8 +31333,10 @@
         "usage": "Uso diário",
         "open": "Pergunte ao agente",
         "close": "Fechar o chat do agente",
+        "legend": "Usa o material do curso",
+        "hideAria": "Ocultar a bolha do agente",
         "title": "Agente do curso",
-        "placeholder": "Sua pergunta",
+        "placeholder": "Escreva uma mensagem",
         "send": "Enviar",
         "thinking": "Pensando…",
         "retry": "Tentar de novo",
@@ -34040,6 +34213,9 @@
       "confirmAllocation": "O total atribuído de {{ count }} aluno(s) será definido em {{ credits }} créditos. Substitui a atribuição anterior.",
       "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
       "success": "Operação confirmada. Atualizando os saldos de créditos.",
+      "successTitle": "Créditos adicionados",
+      "successOne": "{{ name }} recebeu +{{ credits }} créditos. Agora tem {{ total }} atribuídos.",
+      "successMany": "Cada um dos {{ count }} alunos recebeu +{{ credits }} créditos ({{ total }} no total).",
       "saving": "Aplicando créditos…",
       "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 13 dígitos e sem separadores.",
       "reasonRequired": "Em uma recarga, escreva um comentário.",
@@ -34095,6 +34271,7 @@
       "PENDING_COURSE_POOL": "Enquanto o curso não tiver orçamento, a assistência com IA não vai responder às suas perguntas. Avise sua equipe docente. Você pode continuar resolvendo e entregar normalmente."
     },
     "updated": "Atualizado: {{ date }}",
+    "settling": "Alguns usos da assistência com IA ainda estão sendo confirmados: seu saldo pode mudar.",
     "history": {
       "title": "Seus movimentos",
       "reserved": "Você tem {{ amount }} créditos reservados enquanto suas solicitações de IA são respondidas. Não são um consumo: ao terminar cada solicitação, é descontado só o que foi usado.",

@@ -154,6 +154,8 @@ const RULES = {
    * organization, so it never gets it.
    */
   manageOrganizationGitLinkSettings: ['ADMIN'],
+  /** The mascot of the signed-in organization (`users.organization.write`). */
+  manageOrganizationMascotSettings: ['ADMIN'],
   /** The maximum of trusted devices of the signed-in organization. */
   manageOrganizationTrustedDevices: ['ADMIN'],
   /**
@@ -631,6 +633,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   manageOrganizationGitLinkSettings: ['users.organization.write'],
+  manageOrganizationMascotSettings: ['users.organization.write'],
   manageOrganizationTrustedDevices: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
