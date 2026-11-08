@@ -1,13 +1,8 @@
-/** Formats the hour of a message as 24-hour time (`14:05`) in the given locale and local zone. */
-export function messageClock(locale: string): (iso: string) => string {
-  const format = new Intl.DateTimeFormat(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  return iso => {
-    // The backend sends microseconds; some browsers only read milliseconds.
-    const date = new Date(iso.replace(/(\.\d{3})\d+/, '$1'));
-    return Number.isNaN(date.getTime()) ? '' : format.format(date);
-  };
+/**
+ * A message's creation time in a form every browser reads, or `null` when it is not a date.
+ * The backend sends microseconds and some browsers only parse milliseconds, so the extra digits go.
+ */
+export function messageInstant(iso: string): string | null {
+  const normalized = iso.replace(/(\.\d{3})\d+/, '$1');
+  return Number.isNaN(new Date(normalized).getTime()) ? null : normalized;
 }

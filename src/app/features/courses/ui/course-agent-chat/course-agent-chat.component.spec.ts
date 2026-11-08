@@ -5,6 +5,11 @@ import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/agent-chat.models';
 import { dragTransform } from './agent-chat-bubble-motion';
@@ -86,6 +91,7 @@ describe('CourseAgentChatComponent', () => {
       imports: [CourseAgentChatComponent],
       providers: [
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         provideRouter([]),
         { provide: AgentChatService, useClass: AgentChatServiceStub },
       ],
@@ -203,21 +209,40 @@ describe('CourseAgentChatComponent', () => {
     expect(document.activeElement).toBe(close);
   });
 
-  it('shows the hour of each message on a 24-hour clock', async () => {
-    const at = (h: number, min: number): string => new Date(2026, 10, 6, h, min).toISOString();
-    service.value.set({
-      available: true,
-      remainingQuestions: 3,
-      messages: [
-        { ...message('m1', 'student'), createdAt: at(9, 3) },
-        { ...message('m2', 'agent'), createdAt: at(21, 45) },
-      ],
-    });
-    await open();
+  describe('the hour of each message', () => {
+    const hours = (): (string | undefined)[] =>
+      [...host.querySelectorAll('.agent-chat-time')].map(t => t.textContent?.trim());
 
-    const times = [...host.querySelectorAll('.agent-chat-time')];
-    expect(times.map(t => t.textContent?.trim())).toEqual(['09:03', '21:45']);
-    expect(times[0].getAttribute('datetime')).toBe(at(9, 3));
+    async function openWith(...createdAt: string[]): Promise<void> {
+      service.value.set({
+        available: true,
+        remainingQuestions: 3,
+        messages: createdAt.map((at, i) => ({ ...message(`m${i}`, 'student'), createdAt: at })),
+      });
+      await open();
+    }
+
+    it('is read in the zone the admin set, with the 24-hour pattern of the settings', async () => {
+      const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+      settings.settings.update(current => ({ ...current, timeZone: 'UTC' }));
+      await openWith('2026-11-06T09:03:00Z', '2026-11-06T21:45:10.123456Z');
+
+      expect(hours()).toEqual(['09:03', '21:45']);
+
+      settings.settings.update(current => ({ ...current, timeZone: 'America/Argentina/Cordoba' }));
+      await render();
+
+      expect(hours()).toEqual(['06:03', '18:45']);
+    });
+
+    it('keeps the datetime attribute and shows nothing for a date it cannot read', async () => {
+      await openWith('2026-11-06T09:03:00Z', 'not a date');
+
+      expect(host.querySelectorAll('.agent-chat-time').length).toBe(1);
+      expect(host.querySelector('.agent-chat-time')?.getAttribute('datetime')).toBe(
+        '2026-11-06T09:03:00Z',
+      );
+    });
   });
 
   it('shows agent answers without their inline source references', async () => {

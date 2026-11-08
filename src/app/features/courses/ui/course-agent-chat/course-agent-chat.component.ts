@@ -28,7 +28,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
+import { TPipe } from '../../../../core/i18n';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent-chat.models';
@@ -50,7 +51,7 @@ import {
   saveBubbleEdge,
 } from './agent-chat-bubble';
 import { BubbleDragController } from './agent-chat-bubble-drag';
-import { messageClock } from './agent-chat-time';
+import { messageInstant } from './agent-chat-time';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
@@ -92,7 +93,7 @@ export class CourseAgentChatComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
@@ -175,8 +176,14 @@ export class CourseAgentChatComponent {
       ),
   );
 
-  /** The hour of a message on a 24-hour clock, in the language the student reads the page in. */
-  protected readonly clock = computed(() => messageClock(this.i18n.locale()));
+  /**
+   * The hour of a message as the rest of the platform writes it: the zone (SYS-02) and the time
+   * format (SYS-03) the admin set, not the browser's. Empty when the date cannot be read.
+   */
+  protected clock(createdAt: string): string {
+    const instant = messageInstant(createdAt);
+    return instant ? this.regional.time(instant) : '';
+  }
 
   toggle(event?: MouseEvent): void {
     if (this.drag.consumeClick(event)) return;

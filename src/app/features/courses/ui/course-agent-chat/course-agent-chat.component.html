@@ -41,7 +41,7 @@
 
         <ol class="agent-chat-log" role="log" aria-live="polite" tabindex="-1">
           @for (message of shownMessages(); track message.id) {
-            @let hour = clock()(message.createdAt);
+            @let hour = clock(message.createdAt);
             @let hasSources = message.kind === 'material' && message.citations.length > 0;
             <li
               class="agent-chat-message"
