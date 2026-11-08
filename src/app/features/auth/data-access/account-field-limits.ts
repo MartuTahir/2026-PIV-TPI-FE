@@ -14,7 +14,11 @@ export const LEGAJO_MAX_LENGTH = 20;
  */
 export const PASSWORD_MIN_LENGTH = 12;
 
-/** The character classes `PasswordPolicy` asks for: a lowercase, an uppercase and a digit. */
+/**
+ * The character classes the password forms ask for: a lowercase, an uppercase and a digit. It is a
+ * rule of the front: `PasswordPolicy` in users-service only asks for the length, the 72 bytes and
+ * a password that is not a common one.
+ */
 export const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
 
 /** BCrypt stops at 72 bytes (`PasswordPolicy`), and an accented letter takes more than one. */

@@ -51,8 +51,8 @@ export function challengeIntroQueryParams(node: Activity, sectionId: string): Pa
 }
 
 /**
- * The only node of the course map a student can open this challenge from, or null when there is
- * none or there are several (the same challenge in two units): then the page cannot tell which
+ * The only node of the course map that offers this challenge to the student (one that is not
+ * hidden from them; a locked one still counts), or null when there is none or there are several (the same challenge in two units): then the page cannot tell which
  * node's rules apply and the student opens it from the map.
  * @param sections units of the course map, with their zones
  * @param challengeId challenge of the introduction

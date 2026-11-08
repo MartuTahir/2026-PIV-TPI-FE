@@ -23,6 +23,9 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
+import { RankingPageComponent } from '../ranking/pages/ranking-page/ranking-page.component';
+import { RANKING_ROUTES } from '../ranking/ranking.routes';
+import { ROADMAP_ROUTES } from '../roadmap/roadmap.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -251,6 +254,7 @@ describe('COURSES_ROUTES', () => {
       ChallengeIntroPageComponent,
       CohortSettingsPageComponent,
       CourseListPageComponent,
+      RankingPageComponent,
     ];
     const missing: string[] = [];
     const reached = new Set<Type<unknown>>();
@@ -267,13 +271,19 @@ describe('COURSES_ROUTES', () => {
         await walk(route.children ?? [], here, path);
       }
     };
+    // Ranking is mounted apart from the courses, so it declares the port on its own.
     await walk(COURSES_ROUTES, false, '');
+    await walk(RANKING_ROUTES, false, '/ranking');
 
     expect(missing).toEqual([]);
     // Guards the guard: each listed component must still be routed from this tree.
     expect([...reached].map(component => component.name).sort()).toEqual(
       injectingPort.map(component => component.name).sort(),
     );
+  });
+
+  it('provides the roadmap data port at the root of the roadmap routes', () => {
+    expect(providesRoadmapPort(ROADMAP_ROUTES.find(route => route.path === ''))).toBe(true);
   });
 
   it('guards cohort-level material creation as a professor route', () => {
