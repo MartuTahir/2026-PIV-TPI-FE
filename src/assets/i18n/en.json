@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascot",
+      "kind": "Mascot",
+      "none": "No mascot",
+      "places": "Where it is shown",
+      "onSignIn": "Sign-in and registration",
+      "forStudents": "Students",
+      "forStaff": "Other roles",
+      "hint": "The mascot accompanies the people of your organization. Choose which one and where it appears: on sign-in and registration, for students, or for the other roles (professors and administrators).",
+      "summary": {
+        "off": "No mascot",
+        "noPlaces": "nowhere",
+        "onSignIn": "sign-in",
+        "forStudents": "students",
+        "forStaff": "other roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -15249,11 +15271,13 @@
         "reports": "Report period",
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
+        "mascot": "Mascot",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
           "gitLink": "Define whether linking a repository provider is required during onboarding.",
           "trustedDevices": "Define how many trusted devices each user can have; 0 turns it off.",
+          "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
           "reports": "Set the range of days shown by default in reports."
@@ -15373,6 +15397,7 @@
         "trustedDevices": "Trusted devices",
         "trustedDevicesValue": "Up to {{ count }} per user",
         "trustedDevicesOff": "Turned off",
+        "mascot": "Mascot",
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
@@ -15500,6 +15525,10 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      },
+      "mascot": {
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again."
       },
       "globalGit": {
         "title": "Connect GitHub",

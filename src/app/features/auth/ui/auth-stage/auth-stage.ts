@@ -16,9 +16,11 @@ import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/ro
 import { filter, map } from 'rxjs';
 
 import { OrganizationBrandComponent } from '../../../../core/layout/organization-brand/organization-brand.component';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { organizationBrandName } from '../../../../core/organization/organization.models';
-import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { AuthPrefs } from '../auth-prefs/auth-prefs';
 import { AuthStageController } from './auth-stage.controller';
 
@@ -30,7 +32,7 @@ import { AuthStageController } from './auth-stage.controller';
 @Component({
   selector: 'app-auth-stage',
   standalone: true,
-  imports: [RouterOutlet, AuthPrefs, MascotComponent, OrganizationBrandComponent],
+  imports: [RouterOutlet, AuthPrefs, PlatformMascotComponent, OrganizationBrandComponent],
   providers: [AuthStageController],
   host: { '(mousedown)': 'onMouseDown($event)', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +45,8 @@ export class AuthStage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly organizationContext = inject(OrganizationContextService);
+  /** Mascot of the organization on sign-in; `NONE` on the platform sign-in. */
+  protected readonly mascotKind = inject(MascotVisibilityService).signInMascot;
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -70,7 +74,7 @@ export class AuthStage {
     };
   });
 
-  private readonly mascot = viewChild(MascotComponent);
+  private readonly mascot = viewChild(PlatformMascotComponent);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
   /** True while a revealed password (or its show/hide button) has the focus. */

@@ -16,6 +16,32 @@ export function isPlatformRoute(url: string): boolean {
   return path === '/platform' || path.startsWith('/platform/');
 }
 
+/**
+ * First path segment of the screens where the organization colour always shows, whatever accent
+ * the person chose: sign-in and its steps, registration and invitations, and the public links
+ * that recover or activate an account.
+ */
+const ORGANIZATION_BRANDED_SCREENS: ReadonlySet<string> = new Set([
+  'login',
+  'verify-code',
+  'forgot-password',
+  'staff-invitation',
+  'invitation',
+  'resend-activation',
+  'activate',
+  'reset',
+]);
+
+/**
+ * Whether a URL is one of the sign-in, registration or account-recovery screens. They are always
+ * drawn in the organization colour, even when the person has a colour of their own.
+ */
+export function isOrganizationBrandedScreen(url: string): boolean {
+  const path = withoutOrganizationPrefix(url.split(/[?#]/, 1)[0] ?? '/');
+  const segment = path.replace(/^\/platform(?=\/|$)/, '').split('/')[1] ?? '';
+  return ORGANIZATION_BRANDED_SCREENS.has(segment);
+}
+
 /** Adds the organization prefix to a feature path when the active route is scoped. */
 export function scopeOrganizationPath(prefix: string, path: string): string {
   if (!prefix || path === prefix || path.startsWith(`${prefix}/`)) return path;

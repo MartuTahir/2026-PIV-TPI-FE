@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
 import {
+  isOrganizationBrandedScreen,
   organizationLoginTree,
   stripOrganizationRoutePrefix,
   withoutOrganizationPrefix,
@@ -17,6 +18,61 @@ describe('stripOrganizationRoutePrefix', () => {
   it('keeps platform and unscoped routes intact', () => {
     expect(stripOrganizationRoutePrefix('/platform/accounts')).toBe('/platform/accounts');
     expect(stripOrganizationRoutePrefix('/admin/users')).toBe('/admin/users');
+  });
+});
+
+describe('isOrganizationBrandedScreen', () => {
+  it('is true for sign-in, its steps, registration and invitations, inside an organization', () => {
+    for (const screen of [
+      'login',
+      'verify-code',
+      'forgot-password',
+      'staff-invitation',
+      'invitation',
+      'invitation/register',
+      'invitation/verify',
+      'invitation/redeem',
+    ]) {
+      expect(isOrganizationBrandedScreen(`/o/tup/${screen}`), screen).toBe(true);
+    }
+  });
+
+  it('is true for the public links that recover or activate an account', () => {
+    expect(isOrganizationBrandedScreen('/o/tup/resend-activation')).toBe(true);
+    expect(isOrganizationBrandedScreen('/o/tup/activate?token=abc')).toBe(true);
+    expect(isOrganizationBrandedScreen('/o/tup/reset#token=abc')).toBe(true);
+  });
+
+  it('ignores the query, the fragment and the platform namespace', () => {
+    expect(isOrganizationBrandedScreen('/o/tup/login?returnUrl=%2Fo%2Ftup%2Fdashboard')).toBe(true);
+    expect(isOrganizationBrandedScreen('/o/tup/invitation#token=abc')).toBe(true);
+    expect(isOrganizationBrandedScreen('/platform/login')).toBe(true);
+    expect(isOrganizationBrandedScreen('/login')).toBe(true);
+  });
+
+  it('is false for the rest of the app, including the screens that need a session', () => {
+    for (const url of [
+      '/',
+      '/o/tup',
+      '/o/tup/dashboard',
+      '/o/tup/admin/settings',
+      '/o/tup/accept-terms',
+      '/o/tup/change-password',
+      '/o/tup/account-pending',
+      '/o/tup/secondary-email',
+      '/o/tup/not-a-screen',
+    ]) {
+      expect(isOrganizationBrandedScreen(url), url).toBe(false);
+    }
+  });
+
+  it('does not take a screen name that only starts like a branded one', () => {
+    expect(isOrganizationBrandedScreen('/o/tup/login-history')).toBe(false);
+    expect(isOrganizationBrandedScreen('/o/tup/invitations')).toBe(false);
+  });
+
+  it('does not take the organization slug for a screen name', () => {
+    expect(isOrganizationBrandedScreen('/o/login/dashboard')).toBe(false);
   });
 });
 
