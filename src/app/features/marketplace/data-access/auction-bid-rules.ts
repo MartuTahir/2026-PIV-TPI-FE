@@ -1,3 +1,4 @@
+import { parseMarketDateTime } from './offer-publication';
 import { StudentAuctionItem, StudentBidState } from './course-auctions-student.models';
 
 /** What the student can see of the offers: all, none (blind), or none in the final blind phase. */
@@ -9,7 +10,10 @@ export function isFinalPhase(auction: StudentAuctionItem, now: number): boolean 
   if (auction.inFinalPhase) return true;
   const finalMinutes = auction.finalPhaseMinutes ?? 0;
   if (finalMinutes <= 0 || !auction.endsAt) return false;
-  const diffMs = new Date(auction.endsAt).getTime() - now;
+  // tpi-market sends zoneless UTC: `new Date` would read it in the browser's zone.
+  const endsAt = parseMarketDateTime(auction.endsAt)?.getTime();
+  if (endsAt === undefined) return false;
+  const diffMs = endsAt - now;
   return diffMs > 0 && diffMs <= finalMinutes * 60_000;
 }
 

@@ -18,6 +18,7 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -116,6 +117,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [isGestor]="canAssignProfessors()"
           [isArchived]="isArchived()"
           [hasGitOrganization]="hasGitOrganization()"
+          [questionBankOpen]="questionBankOpen()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -321,8 +323,8 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
-  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
+  /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
   /**
    * The read-only notice follows the role, not `canWrite()`: that one is also false while the
@@ -338,6 +340,12 @@ export class CohortLayoutPageComponent {
       map(event => event.urlAfterRedirects),
     ),
     { initialValue: this.router.url },
+  );
+  /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
+  readonly questionBankOpen = computed(() =>
+    /^\/courses\/[^/]+\/question-bank\/?$/.test(
+      withoutOrganizationPrefix(this.url().split(/[?#]/, 1)[0]),
+    ),
   );
   /** The student's agent chat, only on the course material pages. */
   readonly showAgentChat = computed(() => this.isStudent() && agentChatVisibleAt(this.url()));

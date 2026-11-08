@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
 
@@ -22,6 +22,7 @@ import { memoryStorage } from '../../../../testing/memory-storage.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
@@ -416,6 +417,38 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
   });
 
+  it('handles card menu navigation in the page', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const card = fixture.debugElement.query(By.directive(GoalCardComponent))
+      .componentInstance as GoalCardComponent;
+    card.pick({ id: 'viewDetail', label: 'View' });
+    card.pick({ id: 'edit', label: 'Edit' });
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenNthCalledWith(1, [
+      '/courses',
+      'C1',
+      'market',
+      'goals',
+      card.goal().goalId,
+    ]);
+    expect(navigate).toHaveBeenNthCalledWith(2, [
+      '/courses',
+      'C1',
+      'market',
+      'goals',
+      card.goal().goalId,
+      'edit',
+    ]);
+  });
+
   it('publishes a draft goal and reloads list', async () => {
     await renderAs('PROFESSOR');
     http
@@ -434,7 +467,9 @@ describe('CourseGoalsManagePageComponent', () => {
 
     const publishReq = http.expectOne(`${GOALS_BASE_URL}/11/publish`);
     expect(publishReq.request.method).toBe('POST');
+    expect(fixture.componentInstance.celebration.active().has(11)).toBe(false);
     publishReq.flush({});
+    expect(fixture.componentInstance.celebration.active().has(11)).toBe(true);
     fixture.detectChanges();
 
     expect(successSpy).toHaveBeenCalledWith('Meta publicada.');
@@ -448,6 +483,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
     // BDD-1: the published goal is listed as OPEN.
     const card = element().querySelector('app-goal-card');
+    expect(card?.getAttribute('data-celebrate')).toBe('true');
     expect(card?.textContent).toContain('Borrador de meta');
     expect(card?.querySelector('generic-badge')?.textContent?.trim()).toBe('Abierta');
   });
@@ -1244,9 +1280,10 @@ describe('CourseGoalsManagePageComponent', () => {
       expect(fixture.componentInstance.discardModalOpen()).toBe(false);
       expect(fixture.componentInstance.publishModalOpen()).toBe(false);
 
+      // The command buttons; the "more" menu trigger has no text.
       const cardButtons = Array.from(
         element().querySelectorAll<HTMLButtonElement>('app-goal-card .card-actions button'),
-      );
+      ).filter(b => !!b.textContent?.trim());
       expect(cardButtons.length).toBeGreaterThan(0);
       expect(cardButtons.every(b => b.disabled)).toBe(true);
 

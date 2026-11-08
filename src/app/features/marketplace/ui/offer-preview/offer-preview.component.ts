@@ -49,6 +49,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
             [effect]="view.effect"
             [paused]="paused()"
             [clampName]="false"
+            [art3d]="true"
           >
             <span heading [class.name-pending]="namePending()">
               {{ namePending() ? ('marketplace.offerForm.namePending' | t) : view.name }}
@@ -91,7 +92,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
               <!-- GenericDisclosure hides closed content; the kit button keeps a three-line summary visible. -->
               <button
                 genericButton
-                variant="link"
+                variant="ghost"
                 size="sm"
                 type="button"
                 [attr.aria-expanded]="descriptionExpanded()"

@@ -4,6 +4,7 @@ import type { ResourceRef, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
+import { BehaviorSubject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -131,6 +132,7 @@ interface Setup {
   groups?: HttpResourceRef<CohortGroup[] | undefined>;
   /** Pages of the roster of Courses, in order. */
   roster?: CohortParticipantPageResponse[];
+  nextRoster?: CohortParticipantPageResponse[];
   answer?: AnswerFn;
   cohort?: CohortAnswerFn;
 }
@@ -140,11 +142,13 @@ interface Created {
   roadmap: FakePort;
   /** Pages of the roster the page asked Courses for. */
   rosterPages: number[];
+  navigateTo: (cohortId: string) => void;
 }
 
 function create(setup: Setup = {}): Created {
   const roadmap = fakePort(setup.answer ?? ((): Answer => 'loading'), setup.cohort);
   const rosterPages: number[] = [];
+  const params = new BehaviorSubject(convertToParamMap({ id: COURSE }));
   const pages = setup.roster ?? [{ content: [] }];
   TestBed.configureTestingModule({
     imports: [GroupProgressPageComponent],
@@ -153,7 +157,7 @@ function create(setup: Setup = {}): Created {
       provideSpanishI18n(),
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { paramMap: convertToParamMap({ id: COURSE }) } },
+        useValue: { snapshot: { paramMap: params.value }, paramMap: params },
       },
       {
         provide: CohortGroupsService,
@@ -161,13 +165,13 @@ function create(setup: Setup = {}): Created {
           listGroups: (): HttpResourceRef<CohortGroup[] | undefined> =>
             setup.groups ?? resource([G_2W1, G_2W2]),
           listStudents: (
-            _cohortId: () => string | undefined,
+            cohortId: () => string | undefined,
             page: () => number,
           ): HttpResourceRef<CohortParticipantPageResponse | undefined> =>
             ({
               value: computed(() => {
                 rosterPages.push(page());
-                return pages[page()];
+                return (cohortId() === COURSE ? pages : setup.nextRoster)?.[page()];
               }),
               hasValue: () => true,
             }) as unknown as HttpResourceRef<CohortParticipantPageResponse | undefined>,
@@ -178,7 +182,12 @@ function create(setup: Setup = {}): Created {
   });
   const fixture = TestBed.createComponent(GroupProgressPageComponent);
   fixture.detectChanges();
-  return { fixture, roadmap, rosterPages };
+  return {
+    fixture,
+    roadmap,
+    rosterPages,
+    navigateTo: cohortId => params.next(convertToParamMap({ id: cohortId })),
+  };
 }
 
 /** Protected members the specs need to drive. */
@@ -289,6 +298,32 @@ describe('GroupProgressPageComponent', () => {
     expect(rows[0].textContent).toContain('Ana Sosa');
     expect(rows[1].textContent).toContain('Zoe Vera');
     expect(text(fixture)).not.toContain('Estudiante u-zoe');
+  });
+
+  it('reloads the roster and clears the selected group when the route changes cohort', async () => {
+    const { fixture, roadmap, rosterPages, navigateTo } = create({
+      answer: () =>
+        progressOf(G_2W1, [{ studentId: 'u-ana', xpTotal: 30, completedNodes: 1, totalNodes: 2 }]),
+      roster: [
+        { content: [], totalPages: 2 },
+        { content: [{ userId: 'u-ana', fullName: 'Ana Sosa' }], totalPages: 2 },
+      ],
+      nextRoster: [{ content: [{ userId: 'u-ana', fullName: 'Ana Vera' }], totalPages: 1 }],
+    });
+    await pick(fixture, G_2W1.id);
+    expect(text(fixture)).toContain('Ana Sosa');
+    expect(rosterPages.at(-1)).toBe(1);
+
+    navigateTo('course-2');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(internals(fixture.componentInstance).groupId()).toBe('');
+    expect(rosterPages.at(-1)).toBe(0);
+    expect(text(fixture)).not.toContain('Ana Sosa');
+
+    await pick(fixture, G_2W1.id);
+    expect(roadmap.asked.at(-1)).toEqual(['course-2', G_2W1.id]);
+    expect(text(fixture)).toContain('Ana Vera');
   });
 
   it('pages the roster instead of rendering every student at once', async () => {

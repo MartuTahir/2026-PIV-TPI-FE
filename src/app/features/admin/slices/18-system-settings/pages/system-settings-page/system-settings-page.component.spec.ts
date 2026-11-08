@@ -1746,6 +1746,7 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Parámetros globales',
         'Ayuda: Organización',
         'Ayuda: Integración con GitHub',
+        'Ayuda: Dispositivos de confianza',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -1778,12 +1779,7 @@ describe('SystemSettingsPageComponent', () => {
         expect(group.getAttribute('role')).toBe('group');
         expect(group.querySelector('legend')).toBeNull();
         const help = group.querySelector('app-help-hint[disclosureBadges]');
-        // These groups have no contextual help definition approved by the person yet.
-        if (groupKey(group) === 'trustedDevices') {
-          expect(group.querySelector('app-help-hint')).toBeNull();
-        } else {
-          expect(help?.tagName).toBe('APP-HELP-HINT');
-        }
+        expect(help?.tagName).toBe('APP-HELP-HINT');
       }
     });
 

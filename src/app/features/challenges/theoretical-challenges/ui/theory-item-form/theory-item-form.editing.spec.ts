@@ -615,13 +615,19 @@ describe('TheoryItemFormComponent authoring operations', () => {
       fixture.componentRef.setInput('courseHasAi', true);
       fixture.detectChanges();
       const form = fixture.componentInstance;
+      // The AI correction starts off: turning it on is an edit by itself, so it is turned on to
+      // load the rubric and back off to check that the rubric alone is not counted.
+      form.aiCorrection.set(true);
+      fixture.detectChanges();
 
       expect(form.openGradingInstructions()).toBe('Explains the concept');
-      expect(form.dirty()).toBe(false);
       expect(form.buildRequest().criterion).toEqual({
         gradingInstructions: 'Explains the concept',
         rubricRef: { id: 'general', version: 2 },
       });
+
+      form.aiCorrection.set(false);
+      expect(form.dirty()).toBe(false);
 
       form.openGradingInstructions.set('Explains the concept with an example');
       expect(form.dirty()).toBe(true);
@@ -683,10 +689,10 @@ describe('AI correction switch of an open answer', () => {
     expect(switchOf(open({ type: 'TRUE_FALSE', courseHasAi: true }))).toBeNull();
   });
 
-  it('starts on for a new question and that alone is not an edit', () => {
+  it('starts off for a new question and that alone is not an edit', () => {
     const form = open({ courseHasAi: true }).componentInstance;
 
-    expect(form.aiCorrection()).toBe(true);
+    expect(form.aiCorrection()).toBe(false);
     expect(form.dirty()).toBe(false);
   });
 
@@ -721,11 +727,11 @@ describe('AI correction switch of an open answer', () => {
     form.statement.set('Explain');
     form.openInstructions.set('Use an example');
 
-    expect(form.buildRequest().aiCorrection).toBe(true);
-
-    form.aiCorrection.set(false);
-
     expect(form.buildRequest().aiCorrection).toBe(false);
+
+    form.aiCorrection.set(true);
+
+    expect(form.buildRequest().aiCorrection).toBe(true);
   });
 
   it('omits the field without AI, so an edit keeps the saved value', () => {
