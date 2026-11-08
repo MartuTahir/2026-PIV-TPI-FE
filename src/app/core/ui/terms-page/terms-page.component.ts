@@ -17,12 +17,7 @@ import { TPipe } from '../../i18n';
       <generic-text>{{ 'navbar.sidebar.termsPlaceholder' | t }}</generic-text>
     </section>
   `,
-  styles: `
-    .page {
-      display: grid;
-      gap: var(--page-gap);
-    }
-  `,
+  styleUrl: './terms-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TermsPageComponent {}
