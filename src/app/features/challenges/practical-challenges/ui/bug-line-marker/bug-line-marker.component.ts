@@ -69,6 +69,9 @@ interface ClickSnapshot {
   },
   template: `
     <p class="tpi-sr-only" [id]="hintId">{{ 'inlineWorkbench.marker.keyboardHint' | t }}</p>
+    @if (!readonly()) {
+      <p class="mouse-hint">{{ 'inlineWorkbench.marker.mouseHint' | t }}</p>
+    }
     <ol
       class="code"
       [class.code-pending]="pendingStart() !== null"

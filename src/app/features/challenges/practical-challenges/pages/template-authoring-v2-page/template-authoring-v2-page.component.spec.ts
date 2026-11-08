@@ -6084,6 +6084,60 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
+    describe('reason note when the sample cannot be loaded', () => {
+      const reasonNote = (): string | null =>
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('[data-testid="sample-unavailable-reason"]')
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? null;
+
+      it('is absent while the sample can be loaded', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+        expect(fixture.componentInstance.sampleUnavailableReasonKey()).toBeNull();
+        expect(reasonNote()).toBeNull();
+      });
+
+      it('says the sample only exists for Java when the language is another one', () => {
+        challenge.language = 'JAVASCRIPT';
+        try {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'src/index.js', content: 'export const answer = 42;' }]);
+
+          expect(sampleButton()).toBeNull();
+          expect(reasonNote()).toBe(
+            'El desafío de ejemplo solo existe para Java: este desafío usa otro lenguaje.',
+          );
+        } finally {
+          challenge.language = 'JAVA';
+        }
+      });
+
+      it('says why over a composed project', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'components/api/pom.xml', content: '<project/>' }]);
+
+        expect(sampleButton()).toBeNull();
+        expect(fixture.componentInstance.sampleUnavailableReasonKey()).toBe(
+          'practicalAuthoringV2.loadSample.unavailableComposed',
+        );
+        expect(reasonNote()).toContain('proyecto compuesto');
+      });
+
+      it('asks to wait while the repository template is being prepared', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        const component = fixture.componentInstance;
+        component.provisioning.markProvisioning('challenge-1');
+        fixture.detectChanges();
+
+        expect(sampleButton()?.disabled).toBe(true);
+        expect(reasonNote()).toContain('Esperá a que termine de prepararse la plantilla');
+        component.provisioning.stop();
+      });
+    });
+
     it('is rendered whenever the editor has files and still asks before overwriting them', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([{ path: 'Main.java', content: 'class Main {}' }]);
