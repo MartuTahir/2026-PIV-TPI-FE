@@ -18,6 +18,7 @@ import { provideFakeAuthoringParameters } from '../../../challenges/data-access/
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { markPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import {
   provideFakeLanguageCatalog,
   publishingOption,
@@ -975,6 +976,19 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('content');
     expect(page.contentError()).toContain('editor');
     expect(page.contentTiming()).toBe('now');
+  });
+
+  it('resumes a saved practical challenge when the browser back dropped the hand-back state', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved(CREATED.id);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
   });
 
   it('keeps that the editor saved the content, so a reload of «Contenido» still lets it go on', () => {

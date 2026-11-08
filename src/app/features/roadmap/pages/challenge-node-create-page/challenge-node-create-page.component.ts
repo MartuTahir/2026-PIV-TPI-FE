@@ -81,6 +81,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
 import type { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
@@ -2025,13 +2026,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.restoreDraft(draft);
     const challenge = this.progress().challenge;
     if (challenge) {
-      const saved = this.takeSavedHandBack(challenge.id);
+      const handBackSaved = this.takeSavedHandBack(challenge.id);
+      // The editor also leaves a tab marker: a browser back or a reload has no history state.
+      const saved = handBackSaved || isPracticalContentSaved(challenge.id);
       if (saved) {
         // Kept in the draft: a reload of «Contenido» must not lose that the editor saved it.
         this.progress.update(progress => ({ ...progress, contentSaved: true }));
         this.writeDraft();
       }
-      this.finishOnReturn.set(saved);
+      this.finishOnReturn.set(handBackSaved);
     }
     this.checkPracticalGeneration();
   }

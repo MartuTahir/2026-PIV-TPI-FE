@@ -110,6 +110,10 @@ import {
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import {
+  clearPracticalContentSaved,
+  isPracticalContentSaved,
+} from '../../data-access/practical-content-saved.store';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
 import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
 import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
@@ -522,6 +526,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
   beforeEach(() => {
     params.next(convertToParamMap({}));
+    clearPracticalContentSaved('challenge-1');
     toast.info.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
@@ -1786,6 +1791,33 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(target.toString()).toBe(RETURN_URL + '?editedChallenge=challenge-1');
     expect(extras).toEqual({
       state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
+    });
+  });
+
+  it('hands a saved practical challenge back with the saved-content flag', () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        nodeUnitId: 'unit-7',
+      }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.editContent('class Main { int saved; }');
+
+    saveWithPrompt();
+    fixture.detectChanges();
+
+    expect(isPracticalContentSaved('challenge-1')).toBe(true);
+    expect(fixture.componentInstance.backState()).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'unit-7',
+        challengeId: 'challenge-1',
+        contentSaved: true,
+      },
     });
   });
 
