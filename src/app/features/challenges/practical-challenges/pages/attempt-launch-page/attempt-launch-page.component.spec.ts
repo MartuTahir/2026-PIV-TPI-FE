@@ -1073,8 +1073,9 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render(ATTEMPT, true);
 
       const deadline = query('[data-testid="deadline"]');
-      expect(deadline?.textContent).toMatch(
-        /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · faltan 17 días 4 h$/,
+      expect(deadline?.textContent).toBe('faltan 17 días 4 h');
+      expect(query('[data-testid="deadline-close"]')?.textContent).toMatch(
+        /\d{2}\/\d{2}\/\d{4}.*\d{2}:\d{2}/,
       );
       expect(deadline?.querySelector('generic-countdown-timer')).toBeNull();
     });
@@ -1360,7 +1361,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         'Empezar un intento nuevo',
       );
       expect(query('[data-testid="workspace-recheck"]')).toBeNull();
-      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-wizard')).toBeNull();
       expect(query('[data-testid="request-command"]')).toBeNull();
       expect(textOf(fixture)).not.toContain('docker run');
       expect(query('[data-testid="workspace-chip"]')?.textContent?.trim()).toBe(
@@ -1399,7 +1400,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       statusResource.answer.set({ session: 'NONE', workspaceStatus: 'FAILED' });
       fixture.detectChanges();
 
-      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-wizard')).toBeNull();
       expect(textOf(fixture)).not.toContain('docker run');
       expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
     });
@@ -1517,13 +1518,13 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       );
     });
 
-    it('places the activation explanation beside the command while keeping the phase accessible', () => {
+    it('announces the activation explanation alongside the status badges', () => {
       statusResource.answer.set(pending({ workspaceStatus: 'READY' }));
       render();
       click('request-command');
 
-      expect(query('.flow-lead')?.textContent).toContain('el repositorio esté listo');
-      expect(query('.flow-lead')?.textContent).toContain('la app de evaluación se conecte');
+      expect(note()).toContain('El repositorio está listo');
+      expect(note()).toContain('la app de evaluación se conecte');
       expect(query('[data-testid="academic-timer-note"]')?.classList.contains('tpi-sr-only')).toBe(
         true,
       );
@@ -1541,7 +1542,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       );
       render();
       click('request-command');
-      expect(query('.flow-lead')?.textContent).not.toContain('su reloj comienzan');
+      expect(textOf(fixture)).not.toContain('su reloj comienzan');
     });
 
     it('never shows a deadline before activation even when a stale one arrives', () => {
@@ -1599,7 +1600,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('no hay tiempo académico consumido');
       expect(textOf(fixture)).toContain('pendiente de confirmación');
       expect(query('[data-testid="session-status"]')?.textContent).toContain('cancelado');
-      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-wizard')).toBeNull();
       expect(query('[data-testid="request-command"]')).toBeNull();
       expect(query('[data-testid="workspace-start-again"]')?.textContent?.trim()).toBe(
         'Volver al desafío',
@@ -1920,10 +1921,11 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(lifecycleChallengeId).toBe('engine-challenge');
-      expect(query('app-launch-preparing')).not.toBeNull();
+      expect(query('app-launch-wizard')).not.toBeNull();
       expect(textOf(fixture)).not.toContain('No pudimos iniciar el intento');
-      expect(query('app-launch-flow')).not.toBeNull();
-      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(query<HTMLButtonElement>('[data-testid="request-command"] button')?.disabled).toBe(
+        true,
+      );
       expect(query('[data-testid="deadline"]')).toBeNull();
     });
 
@@ -1954,7 +1956,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('no hay tiempo académico consumido');
       expect(textOf(fixture)).toContain('No hubo recursos reservados que devolver');
       expect(textOf(fixture)).not.toContain('El proveedor de Git rechazó');
-      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-wizard')).toBeNull();
       expect(query('[data-testid="request-command"]')).toBeNull();
       expect(query('[data-testid="workspace-cleanup"]')).toBeNull();
       expect(query('[data-testid="workspace-recheck"]')).toBeNull();
@@ -1968,7 +1970,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(lifecycleResource.id()).toBeUndefined();
       expect(textOf(fixture)).not.toContain('No pudimos iniciar el intento');
       expect(query('[data-testid="motor-preparing"]')).toBeNull();
-      expect(query('app-launch-flow')).not.toBeNull();
+      expect(query('app-launch-wizard')).not.toBeNull();
       expect(query('[data-testid="status-stale"]')).not.toBeNull();
     });
 
@@ -1977,7 +1979,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       statusResource.failure.set(notFound);
       lifecycleResource.answer.set(preparing());
       render();
-      expect(query('app-launch-preparing')).not.toBeNull();
+      expect(query('app-launch-wizard')).not.toBeNull();
 
       statusResource.failure.set(undefined);
       statusResource.answer.set({
@@ -1990,7 +1992,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.detectChanges();
 
       expect(query('[data-testid="motor-preparing"]')).toBeNull();
-      expect(query('app-launch-flow')).not.toBeNull();
+      expect(query('app-launch-wizard')).not.toBeNull();
       expect(query('[data-testid="request-command"]')).not.toBeNull();
       expect(textOf(fixture)).toContain('cronómetro académico no está corriendo');
     });
@@ -2004,7 +2006,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="motor-preparing"]')).toBeNull();
       expect(textOf(fixture)).toContain('No se pudo abrir el intento');
       expect(query('[data-testid="attempt-not-open-back"]')).not.toBeNull();
-      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-wizard')).toBeNull();
 
       statusResource.reload.mockClear();
       lifecycleResource.reload.mockClear();
@@ -2019,10 +2021,11 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       lifecycleResource.loading.set(true);
       render();
 
-      expect(query('app-launch-preparing')).not.toBeNull();
+      expect(query('app-launch-wizard')).not.toBeNull();
       expect(query('[data-testid="motor-preparing"]')).toBeNull();
-      expect(query('[data-testid="request-command"]')).toBeNull();
-      expect(query('app-launch-flow')).not.toBeNull();
+      expect(query<HTMLButtonElement>('[data-testid="request-command"] button')?.disabled).toBe(
+        true,
+      );
       expect(textOf(fixture)).not.toContain('cronómetro académico');
     });
 
@@ -2038,10 +2041,11 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         lifecycleResource.failure.set(failure);
         render();
 
-        expect(query('app-launch-preparing')).not.toBeNull();
+        expect(query('app-launch-wizard')).not.toBeNull();
         expect(query('[data-testid="motor-preparing"]')).toBeNull();
-        expect(query('app-launch-flow')).not.toBeNull();
-        expect(query('[data-testid="request-command"]')).toBeNull();
+        expect(query<HTMLButtonElement>('[data-testid="request-command"] button')?.disabled).toBe(
+          true,
+        );
         expect(textOf(fixture)).toContain('No pudimos comprobar el intento');
         expect(textOf(fixture)).not.toContain('cronómetro académico');
       },
@@ -2070,7 +2074,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.detectChanges();
 
       expect(requestCode).not.toHaveBeenCalled();
-      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-wizard')).toBeNull();
       expect(query('[data-testid="request-command"]')).toBeNull();
       expect(query('[data-testid="attempt-not-open-back"]')).not.toBeNull();
     });
@@ -2088,7 +2092,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.detectChanges();
 
       expect(requestCode).not.toHaveBeenCalled();
-      expect(query('app-launch-flow')).toBeNull();
+      expect(query('app-launch-wizard')).toBeNull();
       expect(query('[data-testid="request-command"]')).toBeNull();
       expect(query('[data-testid="attempt-not-open-back"]')).not.toBeNull();
     });
@@ -2109,7 +2113,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.componentRef.setInput('attemptId', 'attempt-b');
       fixture.detectChanges();
       expect(lifecycleChallengeId).toBe('engine-b');
-      expect(query('app-launch-preparing')).not.toBeNull();
+      expect(query('app-launch-wizard')).not.toBeNull();
       sessionStorage.clear();
     });
   });
@@ -2124,18 +2128,18 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.componentRef.setInput('starting', true);
       fixture.componentRef.setInput('automaticStart', true);
       fixture.detectChanges();
-      const panel = query('app-launch-flow');
+      const panel = query('app-launch-wizard');
       expect(panel).not.toBeNull();
       expect(requestCode).not.toHaveBeenCalled();
       handoff.finish(ATTEMPT);
       fixture.componentRef.setInput('attemptId', ATTEMPT);
       fixture.componentRef.setInput('starting', false);
       fixture.detectChanges();
-      expect(query('app-launch-flow')).toBe(panel);
+      expect(query('app-launch-wizard')).toBe(panel);
       expect(requestCode).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps the loading panel until the automatic code request answers', () => {
+    it('keeps the wizard waiting until the automatic code request answers', () => {
       const pending = new Subject<PairingCode>();
       requestCode.mockReturnValueOnce(pending);
       const handoff = TestBed.inject(PracticalLaunchHandoff);
@@ -2148,15 +2152,13 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.componentRef.setInput('automaticStart', true);
       fixture.detectChanges();
       expect(requestCode).toHaveBeenCalledTimes(1);
-      expect(query('app-launch-preparing')).not.toBeNull();
-      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(query('app-launch-wizard')).not.toBeNull();
+      expect(fixture.componentInstance.visibleCode()).toBeNull();
       pending.next(code('ABCD-EFGH'));
       pending.complete();
       fixture.detectChanges();
-      expect(query('[data-testid="request-command"]')?.textContent).toContain(
-        'Generar otro código',
-      );
-      expect(query('app-launch-preparing')).toBeNull();
+      expect(fixture.componentInstance.visibleCode()?.code).toBe('ABCD-EFGH');
+      expect(query('app-launch-wizard')).not.toBeNull();
     });
 
     it('shows and retries an opening failure without leaving the page', () => {
@@ -2221,32 +2223,32 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       undefined);
 
     describe('code request after the preparing screen', () => {
-      it('does not request the code on arrival: it lives five minutes and the student goes on first', () => {
+      it('requests the code on arrival and advances to the link level', () => {
         const handoff = TestBed.inject(PracticalLaunchHandoff);
         handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
         handoff.finish(ATTEMPT);
 
         render(ATTEMPT, true);
 
-        expect(requestCode).not.toHaveBeenCalled();
-        // The statement was read on the introduction: the wizard goes on from the computer level,
-        // where the preparing screen left it.
-        expect(query('[data-testid="stage-computer"]')).not.toBeNull();
+        expect(requestCode).toHaveBeenCalledTimes(1);
+        expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+        // A live code advances the wizard to the link level.
+        expect(query('[data-testid="pairing-code"]')).not.toBeNull();
         expect(query('[data-testid="statement"]')).toBeNull();
-        // The armed request is discarded, so it never fires later.
+        // The handoff is consumed so the automatic request cannot fire twice.
         expect(handoff.codeRequestAttemptId()).toBeNull();
       });
     });
 
-    it('requests the code only when the student asks for it in the link stage', () => {
+    it('requests another code when the student asks after the automatic request', () => {
       TestBed.inject(PracticalLaunchHandoff).finish(ATTEMPT);
       render();
 
-      expect(requestCode).not.toHaveBeenCalled();
+      expect(requestCode).toHaveBeenCalledTimes(1);
       click('request-command');
 
-      expect(requestCode).toHaveBeenCalledTimes(1);
-      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(requestCode).toHaveBeenCalledTimes(2);
+      expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT);
     });
 
     it('never requests a code on a direct visit, so a reload keeps the live code', () => {

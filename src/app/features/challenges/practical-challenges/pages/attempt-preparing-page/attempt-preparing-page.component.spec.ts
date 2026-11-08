@@ -117,9 +117,6 @@ describe('AttemptPreparingPageComponent', () => {
 
     expect(query('h1')?.textContent).toContain('Suma de números pares');
     expect(query('[data-testid="stage-computer"]')).not.toBeNull();
-    expect(query('[data-testid="preparing-status"]')?.getAttribute('role')).toBe('status');
-    expect(textOf(fixture)).toContain('Generando tu código');
-    expect(textOf(fixture)).toContain('Escribí sumaPares.');
     expect(textOf(fixture)).toContain('Java');
     expect(query('[data-testid="preparing-retry"]')).toBeNull();
 
@@ -134,7 +131,7 @@ describe('AttemptPreparingPageComponent', () => {
 
     const pending = query('[data-testid="link-pending"]');
     expect(pending?.getAttribute('role')).toBe('status');
-    expect(pending?.textContent).toContain('Estamos preparando tu intento');
+    expect(pending?.textContent).toContain('Generando tu código');
     expect(query('[data-testid="request-command"]')).toBeNull();
   });
 
@@ -322,7 +319,7 @@ describe('AttemptPreparingPageComponent', () => {
 
     expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
     expect(query('[data-testid="preparing-command"]')).toBeNull();
-    expect(query('app-launch-flow')).toBeNull();
+    expect(query('app-launch-wizard')).toBeNull();
     expect(textOf(fixture)).not.toContain('app de escritorio');
   });
 
