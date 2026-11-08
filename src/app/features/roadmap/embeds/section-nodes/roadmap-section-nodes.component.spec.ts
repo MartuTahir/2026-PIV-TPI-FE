@@ -2188,9 +2188,45 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const labels = (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
 
       // A material that is not a node yet has nothing to move.
-      expect(labels).toEqual(['Editar nodo', 'Eliminar']);
+      expect(labels).toEqual(['Editar nodo', 'Reemplazar archivo', 'Eliminar']);
       // Rules are edited inside the node dialog now: no separate button on the row.
       expect(rowOf(fixture, FILE.title).querySelector('generic-button')).toBeNull();
+    });
+
+    it('offers «Editar enlace o video» for a link and nothing to replace in a repository', () => {
+      const repository: SectionResource = { ...FILE, id: 'repo-1', repository: true };
+      const { fixture } = mountWith([LINK, repository]);
+      const component = fixture.componentInstance;
+      const labelsOf = (id: string): string[] => {
+        const row = component.rows().find(r => r.resource?.id === id);
+        if (!row) throw new Error('no row for the material');
+        return (component.rowMenus().get(component.rowKey(row)) ?? []).map(i => i.label);
+      };
+
+      expect(labelsOf(LINK.id)).toEqual(['Editar nodo', 'Editar enlace o video', 'Eliminar']);
+      expect(labelsOf('repo-1')).toEqual(['Editar nodo', 'Eliminar']);
+    });
+
+    it('opens the replacement of a material and asks the page to read it again once done', () => {
+      const { fixture } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const row = component.rows().find(r => r.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the material');
+      let reloads = 0;
+      component.resourceUploaded.subscribe(() => reloads++);
+
+      component.onRowMenuPick({ id: 'replace', label: 'Reemplazar archivo' }, row);
+      fixture.detectChanges();
+
+      expect(component.replacingResource()).toEqual(FILE);
+      // The dialogs are drawn in their own container at the end of the body.
+      expect(document.body.querySelector('app-content-replace-dialog')).not.toBeNull();
+
+      component.onResourceReplaced();
+      fixture.detectChanges();
+
+      expect(component.replacingResource()).toBeNull();
+      expect(reloads).toBe(1);
     });
 
     it('edits a resource as a new reading node linked to it', () => {
