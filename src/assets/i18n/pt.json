@@ -26554,6 +26554,16 @@
       "badge": "Bloqueado pelo desafio",
       "note": "O desafio não permite estes itens: eles continuam equipados e não são gastos."
     },
+    "otherRow": {
+      "message": "Você tem itens que servem neste desafio, mas eles estão equipados em outra fileira, então você entra sem eles.",
+      "listLabel": "Itens equipados em outra fileira",
+      "badge": "Em outra fileira",
+      "note": {
+        "PRACTICAL": "Os itens são usados na fileira onde você os equipa. Para usar estes neste desafio, passe-os para a fileira Práticos no seu inventário; se não, eles continuam equipados e não são gastos.",
+        "THEORETICAL": "Os itens são usados na fileira onde você os equipa. Para usar estes neste desafio, passe-os para a fileira Teóricos no seu inventário; se não, eles continuam equipados e não são gastos.",
+        "unknown": "Os itens são usados na fileira onde você os equipa. Para usar estes neste desafio, mude-os de fileira no seu inventário; se não, eles continuam equipados e não são gastos."
+      }
+    },
     "unknown": {
       "message": "Não conseguimos ver seus itens equipados. Se algum servir, ele é reservado só quando a tentativa começa; ao começar, verificamos se ainda está disponível."
     },

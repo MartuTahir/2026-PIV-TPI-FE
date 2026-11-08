@@ -26554,6 +26554,16 @@
       "badge": "Bloqueado por el desafío",
       "note": "El desafío no permite estos ítems: siguen equipados y no se gastan."
     },
+    "otherRow": {
+      "message": "Tenés ítems que sirven en este desafío, pero están equipados en otra fila, así que entrás sin ellos.",
+      "listLabel": "Ítems equipados en otra fila",
+      "badge": "En otra fila",
+      "note": {
+        "PRACTICAL": "Los ítems se usan en la fila donde los equipás. Para usar estos en este desafío, pasalos a la fila Prácticos en tu inventario; si no, siguen equipados y no se gastan.",
+        "THEORETICAL": "Los ítems se usan en la fila donde los equipás. Para usar estos en este desafío, pasalos a la fila Teóricos en tu inventario; si no, siguen equipados y no se gastan.",
+        "unknown": "Los ítems se usan en la fila donde los equipás. Para usar estos en este desafío, cambialos de fila en tu inventario; si no, siguen equipados y no se gastan."
+      }
+    },
     "unknown": {
       "message": "No pudimos ver tus ítems equipados. Si tenés alguno que sirva, se reserva recién cuando el intento empieza; al empezar revisamos que siga disponible."
     },

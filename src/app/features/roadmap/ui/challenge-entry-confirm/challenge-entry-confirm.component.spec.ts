@@ -179,4 +179,53 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(dialog()?.querySelectorAll('ul.items')).toHaveLength(1);
     expect(dialog()?.querySelector('generic-badge')).toBeNull();
   });
+
+  describe('with items equipped in a row the challenge does not use (#2436)', () => {
+    function renderOtherRow(
+      items: readonly EntryItem[],
+      row: 'PRACTICAL' | 'THEORETICAL' | null,
+      blocked: readonly EntryItem[] = [],
+    ): void {
+      fixture.componentRef.setInput('otherRow', [shield]);
+      fixture.componentRef.setInput('row', row);
+      render(items, blocked);
+    }
+
+    it('says the student enters without them, and names the row to move them to', () => {
+      renderOtherRow([], 'THEORETICAL');
+
+      expect(text()).toContain('están equipados en otra fila, así que entrás sin ellos');
+      expect(text()).toContain('Escudo');
+      expect(text()).toContain('En otra fila');
+      expect(text()).toContain('pasalos a la fila Teóricos en tu inventario');
+      // The note already says what to do in the inventory: no second hint about it.
+      expect(text()).not.toContain('Si querés usar ítems, equipalos en tu inventario');
+    });
+
+    it('names Prácticos before a practical challenge, and no row when it is not known', () => {
+      renderOtherRow([], 'PRACTICAL');
+      expect(text()).toContain('pasalos a la fila Prácticos');
+
+      fixture.componentRef.setInput('row', null);
+      fixture.detectChanges();
+      expect(text()).toContain('cambialos de fila en tu inventario');
+    });
+
+    it('lists them apart from the items it enters with and from the blocked ones', () => {
+      renderOtherRow([booster], 'THEORETICAL', [booster]);
+
+      expect(text()).toContain('¿Entrás con estos ítems?');
+      expect(dialog()?.querySelectorAll('ul.items')).toHaveLength(3);
+      const lists = Array.from(dialog()?.querySelectorAll('ul.items') ?? []).map(list =>
+        list.getAttribute('aria-label'),
+      );
+      expect(lists[2]).toBe('Ítems equipados en otra fila');
+    });
+
+    it('lets the items it enters with lead the question', () => {
+      renderOtherRow([booster], 'THEORETICAL');
+
+      expect(text()).not.toContain('así que entrás sin ellos');
+    });
+  });
 });

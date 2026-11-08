@@ -120,9 +120,30 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
+    });
+
+    it('names apart a general item equipped in a row the challenge does not use (#2436)', async () => {
+      getMyItems.mockReturnValue(
+        of({
+          items: [
+            { ...unit('general', 'PRACTICAL'), applicableChallengeScope: 'ALL' },
+            { ...unit('practical', 'PRACTICAL'), applicableChallengeScope: 'PRACTICAL_ONLY' },
+          ],
+        }),
+      );
+
+      const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+
+      // Only the general one can move to Teóricos; the practical one has no row that goes in.
+      const result = await entry;
+      expect(result?.items).toEqual([]);
+      expect(ids(result?.otherRow)).toEqual(['general']);
+      expect(result?.row).toBe('THEORETICAL');
     });
 
     it('draws each unit with the icon the professor chose in Mercado', async () => {
@@ -147,6 +168,8 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [],
         blocked: [entryOf('t'), entryOf('x')],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: false,
         exact: false,
       });
@@ -172,6 +195,8 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('s', 'ABSORB_FAILURE')],
         blocked: [entryOf('x', 'BOOST_XP'), entryOf('c', 'BOOST_COINS')],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -205,6 +230,8 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [],
         blocked: [entryOf('t')],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: false,
         exact: false,
       });
@@ -218,7 +245,14 @@ describe('ChallengeEntryItemsService', () => {
       noPolicy();
 
       // No equipped unit would go in, so whether the challenge takes items does not matter.
-      expect(await entry).toEqual({ items: [], blocked: [], acceptsItems: true, exact: false });
+      expect(await entry).toEqual({
+        items: [],
+        blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
+        acceptsItems: true,
+        exact: false,
+      });
       http().expectNone(req => req.url.includes('/intro'));
     });
 
@@ -245,6 +279,8 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -260,6 +296,8 @@ describe('ChallengeEntryItemsService', () => {
       await expect(entry).resolves.toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -291,6 +329,8 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t')],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: false,
       });
@@ -309,6 +349,8 @@ describe('ChallengeEntryItemsService', () => {
       await expect(entry).resolves.toEqual({
         items: [],
         blocked: [entryOf('t')],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: false,
         exact: false,
       });
@@ -353,6 +395,8 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [entryOf('t'), entryOf('x')],
         blocked: [],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: true,
         exact: true,
       });
@@ -379,6 +423,8 @@ describe('ChallengeEntryItemsService', () => {
       expect(await entry).toEqual({
         items: [],
         blocked: [entryOf('t'), entryOf('x')],
+        otherRow: [],
+        row: 'THEORETICAL',
         acceptsItems: false,
         exact: true,
       });

@@ -11,6 +11,7 @@ import {
   type ChallengeItemRules,
   unitsBlockedByChallenge,
   unitsForChallenge,
+  unitsInOtherRow,
 } from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
 import {
@@ -57,6 +58,14 @@ export interface EntryItem {
 export interface EntryItems {
   items: EntryItem[];
   blocked: EntryItem[];
+  /**
+   * Equipped units that would serve the challenge but sit in a row it does not use (a general
+   * item in Prácticos before a theoretical challenge): they stay equipped and are not spent.
+   * Absent when there are none.
+   */
+  otherRow?: EntryItem[];
+  /** Row the challenge uses, the one to move `otherRow` to; absent when not told. */
+  row?: 'PRACTICAL' | 'THEORETICAL';
   /**
    * Whether the challenge takes some item at all, as far as the front can tell: false when it
    * takes none (its intro) or its node allows no effect, so equipping is not the way in.
@@ -251,6 +260,8 @@ function entryFor(
   return {
     items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
     blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
+    otherRow: unitsInOtherRow(units, content, exam, rules).map(toEntryItem),
+    row: content,
     acceptsItems:
       rules.itemsAllowed !== false && rules.allowedEffects?.length !== 0 && rules.maxItems !== 0,
     exact,

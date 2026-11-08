@@ -38,13 +38,14 @@
   margin: 0;
 }
 
-/* The blocked items are a section of their own, set apart from the ones that go in. */
-.blocked-group {
+/* The blocked items and the ones in another row are sections of their own, set apart from the
+   ones that go in. */
+.apart {
   padding-top: var(--space-3);
   border-top: 1px solid var(--tpi-border);
 }
 
-.blocked-text {
+.with-badge {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -52,10 +53,10 @@
 }
 
 /* They stay equipped but do not go in: drawn quieter than the items that do. */
-.blocked generic-item-icon {
+.left-out generic-item-icon {
   opacity: 0.6;
 }
 
-.blocked .name {
+.left-out .name {
   color: var(--tpi-text-secondary);
 }

@@ -22,6 +22,9 @@ interface EntryItemGroup {
  * When the inventory could not be read it says so, instead of telling the student they enter
  * without items while the Motor may still reserve some. Equipped items the challenge's rules leave
  * out are listed apart, marked as blocked by the challenge, so the student does not expect them.
+ * Equipped items that would serve the challenge from another row (a general item in Prácticos
+ * before a theoretical challenge) are listed apart too, with the row to move them to: the row an
+ * item sits in decides which challenges use it.
  */
 @Component({
   selector: 'app-challenge-entry-confirm',
@@ -71,17 +74,17 @@ interface EntryItemGroup {
             <p>{{ 'attemptEntry.unequipHint' | t }}</p>
           </div>
         </div>
-      } @else if (!unknown() && acceptsItems()) {
+      } @else if (!unknown() && acceptsItems() && otherRowGroups().length === 0) {
         <!-- Only when the challenge takes some item: otherwise equipping is not the way in. -->
         <div class="notes">
           <p>{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
         </div>
       }
       @if (blockedGroups().length > 0) {
-        <div class="group blocked-group">
+        <div class="group apart">
           <ul class="items" [attr.aria-label]="'attemptEntry.blocked.listLabel' | t">
             @for (group of blockedGroups(); track group.name) {
-              <li class="item blocked">
+              <li class="item left-out">
                 <generic-item-icon
                   [kind]="group.art.kind"
                   [tier]="group.art.tier"
@@ -89,7 +92,7 @@ interface EntryItemGroup {
                   [size]="28"
                 />
                 <!-- The badge sits next to the name, or under it when the name is long. -->
-                <span class="blocked-text">
+                <span class="with-badge">
                   <span class="name">
                     {{ group.name }}
                     @if (group.count > 1) {
@@ -108,6 +111,39 @@ interface EntryItemGroup {
           </ul>
           <div class="notes">
             <p>{{ 'attemptEntry.blocked.note' | t }}</p>
+          </div>
+        </div>
+      }
+      @if (otherRowGroups().length > 0) {
+        <div class="group apart">
+          <ul class="items" [attr.aria-label]="'attemptEntry.otherRow.listLabel' | t">
+            @for (group of otherRowGroups(); track group.name) {
+              <li class="item left-out">
+                <generic-item-icon
+                  [kind]="group.art.kind"
+                  [tier]="group.art.tier"
+                  [variant]="group.art.variant ?? 'default'"
+                  [size]="28"
+                />
+                <span class="with-badge">
+                  <span class="name">
+                    {{ group.name }}
+                    @if (group.count > 1) {
+                      <span class="count">
+                        {{ 'attemptEntry.count' | t: { count: group.count } }}
+                      </span>
+                    }
+                  </span>
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    <generic-icon name="backpack" [size]="14" />
+                    {{ 'attemptEntry.otherRow.badge' | t }}
+                  </generic-badge>
+                </span>
+              </li>
+            }
+          </ul>
+          <div class="notes">
+            <p>{{ otherRowNote() | t }}</p>
           </div>
         </div>
       }
@@ -141,6 +177,13 @@ export class ChallengeEntryConfirmComponent {
    * that the challenge may take fewer items is shown only when they do not.
    */
   readonly exact = input(false);
+  /**
+   * Equipped units that would serve the challenge from a row it does not use: they stay equipped
+   * and are not spent unless the student moves them to `row`.
+   */
+  readonly otherRow = input<readonly EntryItem[]>([]);
+  /** Row the challenge uses, the one `otherRow` has to move to; null when it is not known. */
+  readonly row = input<'PRACTICAL' | 'THEORETICAL' | null>(null);
   /** Cohort id of the course, for the link to the inventory. */
   readonly courseId = input.required<string>();
 
@@ -156,13 +199,21 @@ export class ChallengeEntryConfirmComponent {
       ? 'attemptEntry.message'
       : this.unknown()
         ? 'attemptEntry.unknown.message'
-        : this.blocked().length > 0
-          ? 'attemptEntry.blocked.message'
-          : 'attemptEntry.noItems.message',
+        : this.otherRow().length > 0
+          ? 'attemptEntry.otherRow.message'
+          : this.blocked().length > 0
+            ? 'attemptEntry.blocked.message'
+            : 'attemptEntry.noItems.message',
   );
+  /** Names the row to move the items to, when it is known. */
+  protected readonly otherRowNote = computed(() => {
+    const row = this.row();
+    return row ? `attemptEntry.otherRow.note.${row}` : 'attemptEntry.otherRow.note.unknown';
+  });
 
   protected readonly groups = computed(() => groupByName(this.items() ?? []));
   protected readonly blockedGroups = computed(() => groupByName(this.blocked()));
+  protected readonly otherRowGroups = computed(() => groupByName(this.otherRow()));
 }
 
 /** Units of the same item, named once with how many there are. */

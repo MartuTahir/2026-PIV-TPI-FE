@@ -26554,6 +26554,16 @@
       "badge": "Blocked by the challenge",
       "note": "The challenge does not allow these items: they stay equipped and are not spent."
     },
+    "otherRow": {
+      "message": "You have items that serve this challenge, but they are equipped in another row, so you enter without them.",
+      "listLabel": "Items equipped in another row",
+      "badge": "In another row",
+      "note": {
+        "PRACTICAL": "Items are used in the row where you equip them. To use these in this challenge, move them to the Practical row in your inventory; otherwise they stay equipped and are not spent.",
+        "THEORETICAL": "Items are used in the row where you equip them. To use these in this challenge, move them to the Theoretical row in your inventory; otherwise they stay equipped and are not spent.",
+        "unknown": "Items are used in the row where you equip them. To use these in this challenge, move them to another row in your inventory; otherwise they stay equipped and are not spent."
+      }
+    },
     "unknown": {
       "message": "We could not see your equipped items. If one works in this challenge, it is reserved only when the attempt starts; when it starts we check it is still available."
     },

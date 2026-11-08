@@ -56,6 +56,13 @@ export interface EntryConfirmation {
   items: EntryItem[] | null;
   /** Equipped items the challenge's rules leave out: they stay equipped and are not spent. */
   blocked: EntryItem[];
+  /**
+   * Equipped items that would serve the challenge from another row (a general item in Prácticos
+   * before a theoretical challenge); absent when there are none.
+   */
+  otherRow?: EntryItem[];
+  /** Row the challenge uses, where `otherRow` would have to go; absent when not told. */
+  row?: 'PRACTICAL' | 'THEORETICAL';
   /** Whether the challenge takes some item at all; absent or true when it cannot be told. */
   acceptsItems?: boolean;
   /** Whether the lists follow the Motor item policy exactly; absent or false when approximated. */
@@ -371,6 +378,8 @@ export class ChallengeAttemptService {
             command,
             items: entry?.items ?? null,
             blocked: entry?.blocked ?? [],
+            otherRow: entry?.otherRow,
+            row: entry?.row,
             acceptsItems: entry?.acceptsItems ?? true,
             exact: entry?.exact ?? false,
           });

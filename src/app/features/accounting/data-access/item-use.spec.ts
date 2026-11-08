@@ -5,6 +5,7 @@ import {
   spareUnits,
   unitsBlockedByChallenge,
   unitsForChallenge,
+  unitsInOtherRow,
   type OwnedUnit,
 } from './item-use';
 
@@ -321,6 +322,97 @@ describe('unitsForChallenge', () => {
       expect(ids(unitsForChallenge(rows, 'THEORETICAL', true, { maxItems: 1 }))).toEqual(['t']);
       expect(ids(unitsForChallenge(rows, 'THEORETICAL', false, { maxItems: 1 }))).toEqual(['x']);
     });
+  });
+});
+
+describe('unitsInOtherRow', () => {
+  function equipped(
+    id: string,
+    effect: string | null,
+    row: BagRow,
+    scope: ItemScope,
+    bought = MONDAY,
+  ): OwnedUnit {
+    return {
+      itemInstanceId: id,
+      status: 'EQUIPPED',
+      itemEffect: effect,
+      equippedRow: row,
+      createdDatetime: bought,
+      remainingUses: 2,
+      applicableChallengeScope: scope,
+    };
+  }
+
+  const ids = (units: OwnedUnit[]): string[] => units.map(unit => unit.itemInstanceId);
+
+  it('names a general shield equipped in Prácticos before a theoretical challenge (#2436)', () => {
+    const units = [equipped('shield', 'ABSORB_FAILURE', 'PRACTICAL', 'ALL')];
+
+    expect(unitsForChallenge(units, 'THEORETICAL')).toEqual([]);
+    expect(ids(unitsInOtherRow(units, 'THEORETICAL', false))).toEqual(['shield']);
+    // In its own row it goes in: nothing to move.
+    expect(unitsInOtherRow(units, 'PRACTICAL', false)).toEqual([]);
+  });
+
+  it('leaves out the items that cannot move to the row of the challenge', () => {
+    const units = [
+      equipped('practical', 'ABSORB_FAILURE', 'PRACTICAL', 'PRACTICAL_ONLY'),
+      equipped('exercises', 'BOOST_XP', 'EXERCISES_ONLY', 'NO_EXAMS'),
+      equipped('unknown-scope', 'BOOST_COINS', 'PRACTICAL', 'ODD' as ItemScope),
+      {
+        ...equipped('no-scope', 'BOOST_COINS', 'PRACTICAL', 'ALL'),
+        applicableChallengeScope: null,
+      },
+    ];
+
+    // The exercises-only row does not go into an exam, and no other row takes that item.
+    expect(unitsInOtherRow(units, 'THEORETICAL', true)).toEqual([]);
+    expect(unitsInOtherRow(units, 'THEORETICAL', false)).toEqual([]);
+  });
+
+  it('leaves out an effect that already goes in from the row of the challenge', () => {
+    const units = [
+      equipped('in-row', 'ABSORB_FAILURE', 'THEORETICAL', 'ALL', TUESDAY),
+      equipped('elsewhere', 'ABSORB_FAILURE', 'PRACTICAL', 'ALL'),
+      equipped('xp', 'BOOST_XP', 'PRACTICAL', 'ALL'),
+      equipped('xp-twin', 'BOOST_XP', 'PRACTICAL', 'ALL', TUESDAY),
+    ];
+
+    // One unit of an effect goes in: the second XP scroll would be a spare after the move too.
+    expect(ids(unitsInOtherRow(units, 'THEORETICAL', false))).toEqual(['xp']);
+  });
+
+  it('follows the rules of the challenge: its effects, whether it takes items and its cap', () => {
+    const units = [
+      equipped('in-row', 'BOOST_COINS', 'THEORETICAL', 'ALL'),
+      equipped('shield', 'ABSORB_FAILURE', 'PRACTICAL', 'ALL'),
+      equipped('xp', 'BOOST_XP', 'PRACTICAL', 'ALL'),
+    ];
+
+    expect(
+      ids(
+        unitsInOtherRow(units, 'THEORETICAL', false, { allowedEffects: ['SHIELD', 'BOOST_COINS'] }),
+      ),
+    ).toEqual(['shield']);
+    expect(unitsInOtherRow(units, 'THEORETICAL', false, { itemsAllowed: false })).toEqual([]);
+    // The coins boost already fills a cap of one: moving another item would not let it in.
+    expect(unitsInOtherRow(units, 'THEORETICAL', false, { maxItems: 1 })).toEqual([]);
+    // A cap of two leaves room for one of them.
+    expect(ids(unitsInOtherRow(units, 'THEORETICAL', false, { maxItems: 2 }))).toEqual(['shield']);
+    expect(ids(unitsInOtherRow(units, 'THEORETICAL', false, { maxItems: 3 }))).toEqual([
+      'shield',
+      'xp',
+    ]);
+  });
+
+  it('reads only equipped units', () => {
+    const units = [
+      { ...equipped('bag', 'ABSORB_FAILURE', 'PRACTICAL', 'ALL'), status: 'AVAILABLE' },
+      { ...equipped('in-use', 'ABSORB_FAILURE', 'PRACTICAL', 'ALL'), status: 'RESERVED' },
+    ];
+
+    expect(unitsInOtherRow(units, 'THEORETICAL', false)).toEqual([]);
   });
 });
 

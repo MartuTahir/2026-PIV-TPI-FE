@@ -1,5 +1,5 @@
-import type { AccountingItem } from './accounting.models';
-import { layoutSelection } from './equip-layout';
+import type { AccountingItem, ItemScope } from './accounting.models';
+import { layoutSelection, rowsOf } from './equip-layout';
 import type { BagLayout, BagRow } from './equip-layout';
 
 /** A challenge as the reservation tells them apart: what it is about and whether it is an exam. */
@@ -70,6 +70,8 @@ export interface OwnedUnit {
   equippedRow?: BagRow | null;
   createdDatetime?: string;
   remainingUses?: number;
+  /** Scope of the item (`applicable_challenge_scope`): the rows the student can equip it in. */
+  applicableChallengeScope?: ItemScope | null;
 }
 
 /**
@@ -206,6 +208,44 @@ export function unitsBlockedByChallenge<T extends OwnedUnit>(
   if (!hasCap(rules)) return byEffect;
   const overCap = pickedBeforeCap(units, content, exam, rules).slice(rules.maxItems ?? 0);
   return [...byEffect, ...overCap];
+}
+
+/**
+ * Equipped units that would serve the challenge but sit in a row it does not use: a general item
+ * equipped in Prácticos does not go into a theoretical challenge, though the student could move it
+ * to Teóricos. Only the units the move would let in: the challenge takes their effect, no unit of
+ * that effect goes in already, and as many as its cap leaves room for. They stay equipped and are
+ * not spent.
+ * @param units every instance of the student in the course
+ * @param content what the challenge is about
+ * @param exam whether the attempt is an exam
+ * @param rules what the front knows of the challenge's item rules
+ */
+export function unitsInOtherRow<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam: boolean,
+  rules: ChallengeItemRules = {},
+): T[] {
+  const picked = unitsForChallenge(units, content, exam, rules);
+  const room = hasCap(rules) ? Math.max((rules.maxItems ?? 0) - picked.length, 0) : Infinity;
+  const effectsIn = new Set(picked.map(unit => unit.itemEffect).filter(Boolean));
+  const context = { content, exam };
+  const seen = new Set<string>();
+  const movable = units.filter(unit => {
+    if (unit.status !== 'EQUIPPED' || unit.equippedRow == null) return false;
+    if (appliesTo(unit.equippedRow, context)) return false;
+    const scope = unit.applicableChallengeScope;
+    if (!scope || !rowsOf(scope).some(row => appliesTo(row, context))) return false;
+    if (!challengeAllowsEffect(rules, unit.itemEffect)) return false;
+    if (!unit.itemEffect) return true;
+    // One unit of each effect goes in: a second one would wait as a spare after the move too.
+    if (effectsIn.has(unit.itemEffect) || seen.has(unit.itemEffect)) return false;
+    seen.add(unit.itemEffect);
+    return true;
+  });
+  // Only as many as the cap leaves room for, after the units that already go in.
+  return movable.slice(0, room);
 }
 
 function boughtAt(item: AccountingItem, id: string): number {
