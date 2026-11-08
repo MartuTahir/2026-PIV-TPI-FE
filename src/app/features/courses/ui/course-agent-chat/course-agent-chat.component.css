@@ -155,7 +155,7 @@
 }
 
 .agent-chat-message {
-  display: flow-root;
+  position: relative;
   align-self: flex-start;
   max-inline-size: 90%;
   padding: var(--space-2) var(--space-3);
@@ -176,15 +176,27 @@
   overflow-wrap: anywhere;
 }
 
-/* Like a messaging app: small, muted, at the bottom right of the bubble, beside the last line if it fits. */
+/* Pinned to the bottom right corner of the bubble, whatever the length of the message. */
 .agent-chat-time {
-  float: inline-end;
-  margin-inline-start: var(--space-3);
-  margin-block-start: var(--space-2);
+  position: absolute;
+  inset-block-end: var(--space-1);
+  inset-inline-end: var(--space-3);
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+/* Leaves room at the end of the last line, so the text never runs under the hour. */
+.agent-chat-text:has(.agent-chat-time)::after {
+  content: '';
+  display: inline-block;
+  inline-size: 3rem;
+}
+
+/* An answer with sources keeps its own row for the hour under them. */
+.agent-chat-message.has-sources {
+  padding-block-end: calc(var(--space-2) + 1rem);
 }
 
 .agent-chat-status {
