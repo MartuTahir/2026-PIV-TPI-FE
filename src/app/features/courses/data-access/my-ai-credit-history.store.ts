@@ -26,9 +26,11 @@ interface HistoryState {
   items: StudentCreditMovement[];
   nextCursor: string | null;
   asOf: string | null;
+  /** A refresh asked for while a read was running, done as soon as that read ends. */
+  refreshPending: boolean;
 }
 
-const EMPTY = { cursor: undefined, items: [], nextCursor: null, asOf: null };
+const EMPTY = { cursor: undefined, items: [], nextCursor: null, asOf: null, refreshPending: false };
 
 /**
  * The student's own history, page by page. It is provided by the page, so nothing survives a
@@ -62,7 +64,14 @@ export const MyAiCreditHistoryStore = signalStore(
      * or a top-up made elsewhere shows up without waiting for a new course or range.
      */
     refresh(): void {
-      if (!store.query() || store.page.isLoading()) return;
+      if (!store.query()) return;
+      // A read still running ("Ver más", say) would overtake it: the refresh waits for that read
+      // instead of being lost, so a movement that moved the balance meanwhile still shows up.
+      if (store.page.isLoading()) {
+        patchState(store, { refreshPending: true });
+        return;
+      }
+      patchState(store, { refreshPending: false });
       if (store.cursor() === undefined) store.page.reload();
       else patchState(store, { cursor: undefined });
     },
@@ -92,6 +101,15 @@ export const MyAiCreditHistoryStore = signalStore(
             asOf: page.asOf,
           });
         });
+      });
+      effect(() => {
+        if (!store.refreshPending() || store.page.isLoading()) return;
+        // A denied read hides the history: there is nothing to refresh until access comes back.
+        if ([401, 403].includes(httpStatusOf(store.page.error()) ?? 0)) {
+          untracked(() => patchState(store, { refreshPending: false }));
+          return;
+        }
+        untracked(() => store.refresh());
       });
     },
   }),

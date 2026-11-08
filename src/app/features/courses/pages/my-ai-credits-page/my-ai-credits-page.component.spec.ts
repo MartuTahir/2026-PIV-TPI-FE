@@ -587,6 +587,40 @@ describe('MyAiCreditsPageComponent', () => {
     expect((document.activeElement as HTMLElement | null)?.dataset['movement']).toBe('b');
   });
 
+  it('keeps a history refresh asked for while "Ver más" loads, and does it once that page arrives', async () => {
+    await load(
+      summary(),
+      historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')], { next_cursor: 'opaque' }),
+    );
+    fixture.componentInstance.loadMore();
+    tick();
+    const older = http.expectOne(
+      req => req.url === HISTORY_URL && req.params.get('cursor') === 'opaque',
+    );
+    // The balance moves while the older page is still on its way.
+    fixture.componentInstance.summary.reload();
+    tick();
+    http
+      .expectOne(req => req.url === URL)
+      .flush(summary({}, { consumed: amount('12640'), available: amount('37100') }));
+    await next();
+    // Nothing is lost: the refresh waits for the running read instead of being dropped.
+    http.expectNone(req => req.url === HISTORY_URL && !req.params.has('cursor'));
+    older.flush(historyPage([movement('b', 'TOP_UP', 'CREDIT', '100')]));
+    await next();
+    const fresh = http.expectOne(req => req.url === HISTORY_URL && !req.params.has('cursor'));
+    fresh.flush(
+      historyPage([
+        movement('c', 'CONSUMPTION', 'DEBIT', '300'),
+        movement('a', 'TOP_UP', 'CREDIT', '5000'),
+      ]),
+    );
+    await fixture.whenStable();
+    tick();
+    expect(text()).toContain('37.100');
+    expect(text()).toContain('Uso de asistencia');
+  });
+
   it('tells a failed history apart from the balance, which stays on screen', async () => {
     tick();
     http.expectOne(req => req.url === URL).flush(summary());
