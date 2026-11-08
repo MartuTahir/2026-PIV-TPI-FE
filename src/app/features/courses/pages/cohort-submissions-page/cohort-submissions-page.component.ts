@@ -104,6 +104,7 @@ const TABLE_PAGE_SIZE = 10;
                 @if (pendingList.isLoading() && !pendingResult()) {
                   <generic-skeleton variant="text" [lines]="tablePageSize" />
                 } @else if (pendingList.error() && !pendingResult()) {
+                  <!-- ui-review: [title] is an input of app-error-state, not a native title attribute -->
                   <app-error-state
                     [title]="'courses.submissions.queue.error.title' | t"
                     [description]="'courses.submissions.queue.error.description' | t"

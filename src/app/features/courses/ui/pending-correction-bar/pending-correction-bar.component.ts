@@ -33,7 +33,7 @@ import {
   template: `
     @if (visible()) {
       <nav class="bar" [attr.aria-label]="'courses.submissions.queue.nav' | t">
-        <div class="steps">
+        <div class="attempt-walk">
           <button
             genericButton
             variant="quiet"
@@ -74,34 +74,7 @@ import {
       </nav>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    .bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2) var(--space-4);
-      padding: var(--space-2) var(--space-3);
-      background: var(--tpi-surface);
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-    }
-    .steps {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-    }
-    .previous-icon {
-      transform: rotate(180deg);
-    }
-    .position {
-      font-variant-numeric: tabular-nums;
-      color: var(--tpi-text);
-    }
-  `,
+  styleUrl: './pending-correction-bar.component.css',
 })
 export class PendingCorrectionBarComponent {
   private readonly queue = inject(PendingCorrectionQueue);
