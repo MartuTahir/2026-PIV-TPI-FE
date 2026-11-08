@@ -9,10 +9,14 @@ export class PodiumScore {
   private active = false;
   private allowed = false;
   private revision = 0;
+  private hidden = false;
+  private visibilityRevision = 0;
   private fadeEnd: number | null = null;
 
-  async enable(): Promise<boolean> {
+  /** Undefined means the request was superseded and must not change the caller's state. */
+  async enable(): Promise<boolean | undefined> {
     const revision = ++this.revision;
+    const visibilityRevision = this.visibilityRevision;
     try {
       if (!this.audio) {
         this.audio = new Audio('assets/ranking/audio/podium-epic.webm');
@@ -21,18 +25,17 @@ export class PodiumScore {
       }
       if (!this.active) this.audio.currentTime = SOUNDTRACK_START_SECONDS;
       this.audio.volume = 0.55;
-      await this.audio.play();
-      if (revision !== this.revision) {
-        // Stop/dispose already handled the old request; a newer enable may own this audio now.
-        return false;
-      }
       this.active = true;
-      this.allowed = true;
-      return true;
+      if (!this.hidden) await this.audio.play();
     } catch {
-      if (revision === this.revision) this.active = false;
-      return false;
+      // Hiding the tab can abort play(). Keep the intent so visibility can resume it.
+      if (revision === this.revision && visibilityRevision === this.visibilityRevision)
+        this.active = false;
     }
+    if (revision !== this.revision) return undefined;
+    if (!this.active) return false;
+    this.allowed = true;
+    return true;
   }
 
   cue(frame: PodiumPresentationFrame): void {
@@ -41,10 +44,7 @@ export class PodiumScore {
       this.active = true;
       this.audio.currentTime = SOUNDTRACK_START_SECONDS;
       this.audio.volume = 0.55;
-      const revision = this.revision;
-      void this.audio.play().catch(() => {
-        if (revision === this.revision) this.active = false;
-      });
+      if (!this.hidden) this.playInBackground(this.audio);
     }
     // Do not restart the song when the camera switches to the next student.
     this.fadeEnd = frame.tier === null ? this.audio.currentTime + 4 * (1 - frame.progress) : null;
@@ -61,14 +61,21 @@ export class PodiumScore {
   }
 
   pause(hidden: boolean): void {
+    if (hidden === this.hidden) return;
+    this.hidden = hidden;
+    this.visibilityRevision++;
     if (!this.audio || !this.active) return;
     if (hidden) this.audio.pause();
-    else {
-      const revision = this.revision;
-      void this.audio.play().catch(() => {
-        if (revision === this.revision) this.active = false;
-      });
-    }
+    else this.playInBackground(this.audio);
+  }
+
+  private playInBackground(audio: HTMLAudioElement): void {
+    const revision = this.revision;
+    const visibilityRevision = this.visibilityRevision;
+    void audio.play().catch(() => {
+      if (revision === this.revision && visibilityRevision === this.visibilityRevision)
+        this.active = false;
+    });
   }
 
   dispose(): void {
