@@ -44,6 +44,7 @@ import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -93,6 +94,12 @@ import { CourseBudgetEditorComponent } from '../../ui/course-budget-editor/cours
 
 /** `409` of a total change in a course whose teachers contribute; nothing was written. */
 const CONTRIBUTIONS_MANAGED = 'economic_contract_upgrade_required';
+
+/**
+ * Milliseconds between the silent reads of the course pool and accounts (`pollEvery`: no button,
+ * no message), the same as the course credit pages: a top-up a teacher makes shows up by itself.
+ */
+export const ADMIN_CREDITS_POLL_MS = 15_000;
 
 /** The contract `code` of a failure, whether the auth interceptor wrapped it or not. */
 function problemCode(error: unknown): string | null {
@@ -278,6 +285,17 @@ export class AiCreditsCoursePageComponent {
     return value
       ? this.i18n.t('admin.aiConsumption.credits.budget.credits', {
           amount: formatCreditDecimal(value.total.credits, this.i18n.locale()),
+        })
+      : '';
+  });
+  /** Version of the total and when it was set, as the service sent them; the author stays out. */
+  readonly budgetRevision = computed(() => {
+    this.i18n.lang();
+    const value = this.budgetData();
+    return value?.updatedAt && value.version > 0
+      ? this.i18n.t('admin.aiConsumption.credits.budget.revision', {
+          version: value.version,
+          date: this.format.dateTime(value.updatedAt),
         })
       : '';
   });
@@ -528,6 +546,31 @@ export class AiCreditsCoursePageComponent {
         }
       });
     });
+    pollEvery(() => this.refreshInBackground(), {
+      intervalMs: ADMIN_CREDITS_POLL_MS,
+      isBusy: () => this.budgetLoading() || this.summaryLoading(),
+    });
+  }
+
+  /**
+   * Teachers top up while the admin looks at the course: the pool and the accounts are read again,
+   * keeping what is on screen meanwhile. The budget waits while it is being edited or a write is
+   * being checked, so a draft or a confirmation never moves under the admin; a denial stops asking.
+   */
+  private refreshInBackground(): void {
+    const course = this.courseCohortId();
+    if (!course) return;
+    if (
+      !this.usageDetail &&
+      this.budgetPhase() === 'idle' &&
+      !this.budgetEditorOpen() &&
+      !deniedRead(this.budget.error()) &&
+      !deniedRead(this.pool.error())
+    ) {
+      this.budget.reload();
+      this.pool.reload();
+    }
+    if (this.query() && !deniedRead(this.summary.error())) this.summary.reload();
   }
 
   /**
@@ -902,4 +945,11 @@ export class AiCreditsCoursePageComponent {
           : creditUsdText(costs.costUsd, locale, unknown),
     };
   }
+}
+
+/** Whether a read failed because the session or the permission no longer allows it. */
+function deniedRead(error: unknown): boolean {
+  if (!error) return false;
+  const status = toConsumptionProblem(error).status;
+  return status === 401 || status === 403;
 }

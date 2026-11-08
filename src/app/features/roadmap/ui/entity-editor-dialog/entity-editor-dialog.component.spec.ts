@@ -8,7 +8,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GenericDateTimeField, GenericDrawer } from '@2026-p4-fe/ui';
+import { GenericDateTimeField } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -3431,7 +3431,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
         RUBRIC_PROVIDER,
         {
           provide: CourseContentService,
-          useValue: { replaceExternal, deleteContent },
+          useValue: { replaceExternal, replaceFile, deleteContent },
         },
       ],
     });
@@ -3511,9 +3511,28 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.uploadModalOpen()).toBe(false);
   });
 
+  it('uploads a new version of the file under the same id and deletes nothing', async () => {
+    await open('mat-1');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    replaceFile.mockClear();
+    deleteContent.mockClear();
+    replaceFile.mockReturnValueOnce(of({ id: 'mat-1', title: 'Guía de lectura' } as CourseContent));
+
+    component.editResource(component.visibleResources()[0]);
+    const pdf = new File(['v2'], 'guia-v2.pdf', { type: 'application/pdf' });
+    component.selectUploadFiles([pdf]);
+    component.submitUpload();
+
+    expect(replaceFile).toHaveBeenCalledWith('mat-1', pdf, 'Lectura 1');
+    expect(deleteContent).not.toHaveBeenCalled();
+    expect(component.contentId()).toBe('mat-1');
+    expect(component.uploadModalOpen()).toBe(false);
+  });
+
   it('keeps the published title when replacing an external link with an empty node title', async () => {
     await open('mat-1');
     fixture.componentRef.setInput('initialResourceType', 'LINK');
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guide');
     fixture.detectChanges();
     component.title.set('');
@@ -3523,11 +3542,11 @@ describe('EntityEditorDialogComponent — resources already published for a read
     replaceExternal.mockClear();
     component.submitExternalResource();
 
+    // Same type: a new version under the same id, with the published title.
     expect(replaceExternal).toHaveBeenCalledWith(
-      'cohort-1',
-      undefined,
       'mat-1',
-      expect.objectContaining({ title: 'Guía de lectura' }),
+      'https://example.com/guide-v2',
+      'Guía de lectura',
     );
   });
 
@@ -3912,50 +3931,12 @@ describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (
     return () => count;
   }
 
-  /** The drawer itself, as X, Escape and the backdrop reach it (GenericDrawer.close()). */
-  function drawer(): GenericDrawer {
-    return fixture.debugElement.query(By.directive(GenericDrawer))
-      .componentInstance as GenericDrawer;
-  }
-
-  it('keeps the drawer open while it asks, when the teacher closes it with changes', async () => {
-    await open();
-    const cancelled = cancelCount();
-    component.title.set('Lectura 1 revisada');
-
-    drawer().close();
-    fixture.detectChanges();
-
-    expect(drawer().open()).toBe(true);
-    expect(component.discardConfirmationOpen()).toBe(true);
-    expect(cancelled()).toBe(0);
-
-    component.keepEditingForm();
-    fixture.detectChanges();
-    expect(drawer().open()).toBe(true);
-    expect(component.title()).toBe('Lectura 1 revisada');
-  });
-
-  it('closes through the drawer at once when nothing changed', async () => {
-    await open();
-    const cancelled = cancelCount();
-
-    drawer().close();
-
-    expect(component.discardConfirmationOpen()).toBe(false);
-    expect(cancelled()).toBe(1);
-  });
-
-  it('ignores the drawer close while the host is saving', async () => {
+  it('ignores a cancellation while the host is saving', async () => {
     await open();
     const cancelled = cancelCount();
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
-
-    drawer().close();
-    fixture.detectChanges();
-
-    expect(drawer().open()).toBe(true);
+    component.requestCancel();
     expect(cancelled()).toBe(0);
   });
 

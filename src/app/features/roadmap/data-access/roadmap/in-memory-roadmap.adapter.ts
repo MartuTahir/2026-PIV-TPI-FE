@@ -439,13 +439,14 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   override updateItemEffects(
     courseCohortId: string,
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
   ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const activity = roadmap && this.node(roadmap, nodeId);
     if (!roadmap || !activity)
       return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
-    activity.allowedItemEffects = [...effects];
+    if (effects === null) delete activity.allowedItemEffects;
+    else activity.allowedItemEffects = [...effects];
     this.save(roadmap);
     return of(structuredClone(activity));
   }
@@ -1298,7 +1299,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
             : previous?.aiRoles,
       allowedItemEffects:
         dto.allowedItemEffects !== undefined
-          ? [...dto.allowedItemEffects]
+          ? dto.allowedItemEffects === null
+            ? undefined
+            : [...dto.allowedItemEffects]
           : previous?.allowedItemEffects,
       contentId: isTheory ? this.contentIdOf(dto, previous) : undefined,
     };

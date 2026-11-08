@@ -164,6 +164,10 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       <symbol id="nav-chevron" viewBox="0 0 24 24">
         <path d="m6 9 6 6 6-6" />
       </symbol>
+      <symbol id="nav-trending-up" viewBox="0 0 24 24">
+        <path d="m22 7-8.5 8.5-5-5L2 17" />
+        <path d="M16 7h6v6" />
+      </symbol>
     </svg>
   `,
   styles: `

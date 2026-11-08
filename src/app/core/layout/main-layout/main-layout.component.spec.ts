@@ -14,7 +14,9 @@ import { Role } from '../../models/auth.model';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { SIDEBAR_COLLAPSED_KEY } from '../sidebar/sidebar-state.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
+import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { MainLayoutComponent } from './main-layout.component';
 
@@ -98,6 +100,8 @@ describe('MainLayoutComponent', () => {
           provide: TermsNoticeSyncService,
           useValue: { serverChanges: signal(0), check: termsCheck },
         },
+        // No course on screen: the sidebar links through the last-course shortcuts.
+        { provide: CohortContextFacade, useValue: { cohort: signal(null) } },
       ],
     });
     router = TestBed.inject(Router);
@@ -107,6 +111,7 @@ describe('MainLayoutComponent', () => {
   }
 
   beforeEach(() => {
+    localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
     TestBed.resetTestingModule();
   });
 
@@ -174,7 +179,9 @@ describe('MainLayoutComponent', () => {
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
-    expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.map(item => item.path));
+    // The phone bar keeps four tabs and moves the rest of the menu behind "More".
+    expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.slice(0, 4).map(item => item.path));
+    expect(host.querySelector('app-bottom-nav button.item')).not.toBeNull();
   });
 
   it('gives a GESTOR only the Backoffice groups they may open', () => {
@@ -197,13 +204,46 @@ describe('MainLayoutComponent', () => {
     expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
   });
 
-  it('leaves the rail out for a student and keeps it for the Backoffice', () => {
+  it('keeps the sidebar for every role, the student included, in the order of the menu', () => {
     create('STUDENT');
-    expect(host.querySelector('app-sidebar')).toBeNull();
+
+    const links = Array.from(host.querySelectorAll('app-sidebar ul.group a.tpi-rail-item')).map(
+      link => link.getAttribute('href'),
+    );
+    expect(links).toEqual(NAVIGATION_BY_ROLE.STUDENT.primary.map(item => item.path));
 
     TestBed.resetTestingModule();
     create('ADMIN');
     expect(host.querySelector('app-sidebar')).not.toBeNull();
+  });
+
+  it('tells the pages how wide the sidebar is, expanded or collapsed', () => {
+    create();
+    const shell = fixture.nativeElement as HTMLElement;
+    expect(shell.classList.contains('sidebar-collapsed')).toBe(false);
+
+    host.querySelector<HTMLButtonElement>('app-sidebar button.toggle')!.click();
+    fixture.detectChanges();
+
+    expect(shell.classList.contains('sidebar-collapsed')).toBe(true);
+  });
+
+  it('signs out from the sidebar footer once the person confirms', () => {
+    create();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    host.querySelector<HTMLButtonElement>('app-sidebar button.signout')!.click();
+    fixture.detectChanges();
+    const dialog = host.querySelector('app-sidebar generic-confirm-modal [role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(logout).not.toHaveBeenCalled();
+
+    const buttons = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('button'));
+    buttons[buttons.length - 1].click();
+    fixture.detectChanges();
+
+    expect(logout).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/login');
   });
 
   it('uses the platform home and omits organization courses for a platform session', async () => {

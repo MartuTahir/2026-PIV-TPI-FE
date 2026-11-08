@@ -540,11 +540,30 @@ export function economyWindow(fromDay: string, toDay: string): EconomyWindow | n
   };
 }
 
-/** Period presets of the header. */
-export const ECONOMY_PERIODS = ['month', 'week', 'course', 'custom'] as const;
+/** Period presets of the filters panel. */
+export const ECONOMY_PERIODS = [
+  'today',
+  'days7',
+  'days30',
+  'month',
+  'week',
+  'course',
+  'custom',
+] as const;
 export type EconomyPeriod = (typeof ECONOMY_PERIODS)[number];
 
-/** The days a preset stands for, in Argentina: from the 1st, from Monday, or the course (open). */
+/** Days before today where each "last days" preset starts: today counts as one of them. */
+const LAST_DAYS: Readonly<Partial<Record<EconomyPeriod, number>>> = {
+  today: 0,
+  days7: 6,
+  days30: 29,
+};
+
+/**
+ * The days a preset stands for, in Argentina, all ending today: today alone, the last 7 or 30
+ * days with today included (so "last 7 days" on a Friday starts the Saturday before), from the
+ * 1st of the month, from Monday, or the course (open).
+ */
 export function periodDays(
   period: Exclude<EconomyPeriod, 'custom'>,
   now: Date = new Date(),
@@ -552,7 +571,10 @@ export function periodDays(
   if (period === 'course') return { from: '', to: '' };
   const today = onArgentinaClock(now);
   const start = new Date(today);
-  start.setUTCDate(period === 'month' ? 1 : today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+  const back = LAST_DAYS[period];
+  if (back !== undefined) start.setUTCDate(today.getUTCDate() - back);
+  else if (period === 'month') start.setUTCDate(1);
+  else start.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
   return { from: isoDay(start), to: isoDay(today) };
 }
 

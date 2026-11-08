@@ -122,11 +122,11 @@
             [attr.data-prize]="row.prize.id"
             (keydown)="prizeKeydown($event, row)"
           >
-            <generic-item-icon
+            <app-item-art
               class="prize-icon"
               [kind]="row.item.kind"
               [tier]="row.item.icon.shape"
-              [variant]="row.item.icon.variant"
+              [color]="row.item.icon.variant"
               [size]="20"
             />
             <!-- Every prize takes one line: a long name is cut and the tooltip shows it whole. -->
