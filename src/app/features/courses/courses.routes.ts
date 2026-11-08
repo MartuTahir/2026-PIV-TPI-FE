@@ -131,6 +131,12 @@ export const COURSES_ROUTES: Routes = [
     children: [],
   },
   {
+    path: 'movements',
+    pathMatch: 'full',
+    canActivate: [toLastCourseSection('market', 'movements')],
+    children: [],
+  },
+  {
     path: 'grades',
     pathMatch: 'full',
     canActivate: [toLastCourseSection('grades')],

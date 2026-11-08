@@ -129,7 +129,11 @@ const resources: NavItem = {
   icon: 'wallet',
   courseSection: 'inventory',
 };
-/** The market of the last course; the old global picker lights it too. */
+/**
+ * The market of the last course, for the student and the professor alike (the professor's one
+ * carries the store, goals, auctions, chests and the accounting movements of the course); the old
+ * global picker lights it too.
+ */
 const market: NavItem = {
   path: '/courses/market',
   labelKey: 'navbar.items.marketplace',
@@ -153,13 +157,15 @@ const community: NavItem = {
 };
 
 // ── Professor: the course they teach, in the order of the menu ──
-/** Economía: the market management picker, then the market of the chosen course. */
-const economy: NavItem = {
-  path: '/marketplace',
-  labelKey: 'navbar.items.economy',
+/** The accounting movements of the last course: a section of its market, with its own entry. */
+const movements: NavItem = {
+  path: '/courses/movements',
+  labelKey: 'navbar.items.movements',
   icon: 'coin',
-  courseSection: 'market',
+  courseSection: 'market/movements',
 };
+/** The professor's market, without the movements, which have their own entry. */
+const professorMarket: NavItem = { ...market, excludes: [courseSection('market/movements')] };
 /** The ranking of a course, from the ranking picker or inside the course. */
 const courseRanking: NavItem = { ...ranking, courseSection: 'ranking' };
 /** Calificaciones: the grade book of the last course, with its submissions, corrections and appeals. */
@@ -179,7 +185,14 @@ const ai: NavItem = {
 };
 
 const STUDENT_SECTIONS: readonly NavItem[] = [resources, market, progress, community];
-const PROFESSOR_SECTIONS: readonly NavItem[] = [economy, courseRanking, grades, ai, community];
+const PROFESSOR_SECTIONS: readonly NavItem[] = [
+  professorMarket,
+  movements,
+  courseRanking,
+  grades,
+  ai,
+  community,
+];
 /** Chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
   path: '/chat',

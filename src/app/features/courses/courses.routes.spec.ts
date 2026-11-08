@@ -843,7 +843,7 @@ describe('course section shortcuts of the shell menu', () => {
   it('sends /courses/<section> to that section of the last course, before the course routes take it as an id', () => {
     const cohort = COURSES_ROUTES.findIndex(route => route.path === ':cohortId');
 
-    for (const path of ['progress', 'community', 'market', 'grades', 'ai']) {
+    for (const path of ['progress', 'community', 'market', 'movements', 'grades', 'ai']) {
       const index = COURSES_ROUTES.findIndex(route => route.path === path);
       const route = COURSES_ROUTES[index];
 

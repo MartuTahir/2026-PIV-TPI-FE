@@ -4347,7 +4347,8 @@
       "progress": "Mi progreso",
       "community": "Comunidad",
       "grades": "Calificaciones",
-      "ai": "IA"
+      "ai": "IA",
+      "movements": "Movimientos"
     },
     "sidebar": {
       "collapse": "Contraer el menú",

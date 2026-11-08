@@ -53,11 +53,12 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors the courses, the economy, the ranking, the grades, the AI and the community', () => {
+  it('gives professors the courses, the market, the ranking, the grades, the AI and the community', () => {
     expect(primaryPaths('PROFESSOR')).toEqual([
       '/dashboard',
       '/courses',
-      '/marketplace',
+      '/courses/market',
+      '/courses/movements',
       '/ranking',
       '/courses/grades',
       '/courses/ai',
@@ -325,6 +326,8 @@ describe('isNavItemActive', () => {
     expect(activeFor('PROFESSOR', '/courses/c-1/ai-consumption/models')).toEqual(['/courses/ai']);
     expect(activeFor('PROFESSOR', '/admin/ia-governance/calibration/c-1')).toEqual(['/courses/ai']);
     expect(activeFor('PROFESSOR', '/courses/c-1/ranking')).toEqual(['/ranking']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/market/auctions')).toEqual(['/courses/market']);
+    expect(activeFor('PROFESSOR', '/courses/c-1/market/movements')).toEqual(['/courses/movements']);
   });
 
   it('links a course section straight to the course on screen, and the rest to its own route', () => {
