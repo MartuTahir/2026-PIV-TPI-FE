@@ -272,3 +272,21 @@ for Vitest ids with a captured sample.
 - REFACTORING is creatable in TypeScript only when its analyzer is wired, and the catalog publishes it with
   `frontend_kind none`. JavaScript stays off.
 - Tests: 8 analyzer, 4 refactoring metrics, 1 catalog, 1 policy (new); 574 related tests green, Checkstyle 0, PMD clean.
+
+## 14. J4 samples and J5 real-bytes proof - 2026-11-08
+
+- New fixtures: `sample-typescript-bug-fixing.fixture.ts`, `sample-typescript-refactoring.fixture.ts` and the shared
+  `sample-typescript-scaffold.ts`. The authoring page offers them for a TypeScript bug-fixing or refactoring challenge
+  (not for other TypeScript types, not over `components/`), warns when the base template's `add_numbers` exercise is
+  still there, and previews TypeScript bug-fixing drafts (`bugFixPreviewProblem` now takes the language).
+- READMEs in es/en/pt; `unavailableNotJava` copy now says Java, plus TypeScript for these two types.
+- Proof with the exact bytes of the builders (TypeScript 5.9.3, Vitest 3.2.7, files laid out as the Sandbox does):
+  - Bug fixing: `tsc` passes; starter 10 tests, 2 failing, both in `hidden/boundary.test.ts`, visible tests green;
+    changing `>` to `>=` gives 10 of 10.
+  - Refactoring: `tsc` passes; starter 11 of 11 and a reference refactoring 11 of 11. The backend analyzer reads the
+    starter as complexity 0 and style 92, the reference as complexity 74 and style 100: the policy (25% complexity,
+    0% style regression) is met.
+- The reference run exposed a third analyzer defect, fixed in the backend: string literal types and module paths were
+  counted as duplicated literals, which made a correct refactoring look worse than the starter.
+- Not run: the Sandbox itself (no kafka mode locally), a real create-and-publish flow, JavaScript samples (off by design).
+- Tests: 11246 FE tests in `challenges` and the node-create page pass.

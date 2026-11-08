@@ -385,6 +385,70 @@ describe('bugFixPreviewProblem', () => {
   });
 });
 
+describe('bugFixPreviewProblem for a TypeScript draft', () => {
+  const ts = (
+    path: string,
+    content = 'export const a = 1;',
+  ): { path: string; content: string } => ({
+    path,
+    content,
+  });
+  const COMPLETE = [
+    ts('src/index.ts'),
+    ts('visible/index.test.ts'),
+    ts('tests/hidden/index.test.ts'),
+    ts('tests/grading.yml', 'profile: node22-vitest'),
+  ];
+  const KEY = 'practicalAuthoringV2.bugFixBaseline.previewLimits';
+
+  it('accepts the layout of the TypeScript template', () => {
+    expect(bugFixPreviewProblem(COMPLETE, 'TYPESCRIPT')).toBeNull();
+    expect(bugFixPreviewProblem(COMPLETE, 'typescript')).toBeNull();
+  });
+
+  it('is not satisfied by the Java rules, and Java is not satisfied by these', () => {
+    expect(bugFixPreviewProblem(COMPLETE)).toBe(`${KEY}.java`);
+    expect(bugFixPreviewProblem(COMPLETE, 'JAVA')).toBe(`${KEY}.java`);
+  });
+
+  it('asks for a TypeScript source, not counting tests, declarations or the wrapper', () => {
+    expect(
+      bugFixPreviewProblem(
+        [
+          ts('visible/index.test.ts'),
+          ts('src/index.spec.ts'),
+          ts('src/types.d.ts'),
+          ts('tests/reference/index.ts'),
+          ...COMPLETE.slice(2),
+        ],
+        'TYPESCRIPT',
+      ),
+    ).toBe(`${KEY}.typescript`);
+  });
+
+  it('asks for a private test under tests/hidden and a non-blank grading file', () => {
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[1], COMPLETE[3]], 'TYPESCRIPT')).toBe(
+      `${KEY}.privateTestsTypescript`,
+    );
+    expect(
+      bugFixPreviewProblem(
+        [COMPLETE[0], ts('tests/other/index.test.ts'), COMPLETE[3]],
+        'TYPESCRIPT',
+      ),
+    ).toBe(`${KEY}.privateTestsTypescript`);
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2]], 'TYPESCRIPT')).toBe(`${KEY}.grading`);
+  });
+
+  it('reads backslash separators like the backend', () => {
+    expect(
+      bugFixPreviewProblem(
+        [ts('src\\index.ts'), ts('tests\\hidden\\index.test.ts'), COMPLETE[3]],
+        'TYPESCRIPT',
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('bugFixSnapshotKey', () => {
   const a = { path: 'src/A.java', content: 'class A {}' };
   const b = { path: 'tests/grading.yml', content: 'version: 1' };
