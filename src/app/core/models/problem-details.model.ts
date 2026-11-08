@@ -101,6 +101,7 @@ export type ErrorTypeSlug =
   | 'attempt-ownership-forbidden'
   | 'attempts-exhausted'
   | 'attempt-cooldown-active'
+  | 'accounting-reservation-rejected'
   | 'attempt-type-not-allowed'
   | 'active-attempt-exists'
   | 'provider-not-supported'
@@ -296,6 +297,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'attempt-ownership-forbidden': 'Ese intento no te pertenece.',
   'attempts-exhausted': 'No te quedan intentos disponibles para este desafío.',
   'attempt-cooldown-active': 'Todavía no podés abrir otro intento. Esperá unos minutos.',
+  'accounting-reservation-rejected':
+    'No pudimos reservar lo que necesita este intento. Revisá tus vidas e ítems e intentá de nuevo.',
   'attempt-type-not-allowed': 'Este desafío no admite ese tipo de intento.',
   'active-attempt-exists': 'Ya tenés un intento pendiente de corrección en este desafío.',
   'service-unavailable':
