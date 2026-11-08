@@ -12,6 +12,8 @@
 }
 
 .preview-header {
+  min-block-size: 3.5rem;
+  margin-block-end: var(--space-3);
   display: flex;
   align-items: center;
   justify-content: space-between;

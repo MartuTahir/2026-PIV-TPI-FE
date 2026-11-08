@@ -11,11 +11,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-p4-fe/ui';
+
+import { ItemKind } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ChestRarity, ChestStudentPrize, OrderChestReward } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
+import { itemIconColorOf } from '../../data-access/item-icon';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import { chestRarityClass } from '../chest-rarity/chest-rarity';
 
 export interface ChestSpinRound {
@@ -81,7 +84,7 @@ function toRouletteTile(prize: ChestStudentPrize | OrderChestReward, i18n: I18nP
  */
 @Component({
   selector: 'app-chest-roulette',
-  imports: [GenericItemIcon],
+  imports: [ItemArtComponent],
   template: `
     <div #track class="roulette" [class.spinning]="spinning()" [class.looping]="looping()">
       <span class="marker" aria-hidden="true"></span>
@@ -97,10 +100,10 @@ function toRouletteTile(prize: ChestStudentPrize | OrderChestReward, i18n: I18nP
       >
         @for (tile of tiles(); track $index) {
           <li [class]="'tile ' + rarityClass(tile.rarity)">
-            <generic-item-icon
+            <app-item-art
               [kind]="tile.kind"
               [tier]="tile.iconShape ?? 1"
-              [variant]="iconVariant(tile.iconVariant)"
+              [color]="iconVariant(tile.iconVariant)"
               [size]="64"
             />
             <span class="tile-name" [title]="tile.name">{{ tile.name }}</span>
@@ -191,9 +194,7 @@ export class ChestRouletteComponent {
     return chestRarityClass(rarity);
   }
 
-  protected iconVariant(v?: string | null): ItemIconVariant {
-    return (v as ItemIconVariant) || 'default';
-  }
+  protected readonly iconVariant = itemIconColorOf;
 
   private spin(winner: OrderChestReward | ChestStudentPrize): void {
     const strip = this.buildStrip(this.prizeTiles());

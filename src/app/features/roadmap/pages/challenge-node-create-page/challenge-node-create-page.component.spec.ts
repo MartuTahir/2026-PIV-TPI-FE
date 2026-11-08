@@ -956,7 +956,37 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.challengeLocked()).toBe(true);
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(page.practicalGeneration()).toBe('ready');
+    // The repository only holds the starting template: nothing was saved in the editor yet.
+    expect(page.contentState()).toBe('unsaved');
+  });
+
+  it('does not let a generated challenge go on while its content was never saved in the editor', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+
+    expect(page.contentReady()).toBe(false);
+    expect(page.mustPublish()).toBe(true);
+    expect(page.contentStepValid()).toBe(false);
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentError()).toContain('editor');
+    expect(page.contentTiming()).toBe('now');
+  });
+
+  it('keeps that the editor saved the content, so a reload of «Contenido» still lets it go on', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
     expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
   });
 
   it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {
@@ -1862,7 +1892,11 @@ describe('ChallengeNodeCreatePageComponent', () => {
       positionX: 0,
       positionY: 0,
     } as Activity;
-    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+    // The node shows up once the challenge exists (a name already taken before is refused up front).
+    createChallenge.mockImplementation(() => {
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+      return of(CREATED);
+    });
     reachReview();
 
     page.submit();
@@ -1875,6 +1909,66 @@ describe('ChallengeNodeCreatePageComponent', () => {
       CreatedChallengeForNode
     >;
     expect(state[CREATED_CHALLENGE_STATE_KEY]?.nodeId).toBe('existing-node');
+  });
+
+  describe('node name already taken in the unit', () => {
+    const nodeNamed = (name: string, id = 'other-node'): Activity =>
+      ({ id, name, type: 'theoretical-challenge', positionX: 0, positionY: 0 }) as Activity;
+
+    it('refuses a title equal (ignoring case) to an active node of the unit and creates nothing', async () => {
+      fillTheoretical();
+      store.sections.set([
+        { id: UNIT_ID, name: 'Unidad 1', activities: [nodeNamed(' recursión ')] },
+      ]);
+
+      expect(page.nodeNameError()).not.toBe('');
+      expect(page.titleError()).toBe(page.nodeNameError());
+      expect(page.challengeStepValid()).toBe(false);
+
+      page.submit();
+      await settle();
+
+      expect(createChallenge).not.toHaveBeenCalled();
+      expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    });
+
+    it('accepts a title that no node of the unit uses, whatever another unit holds', () => {
+      fillTheoretical();
+      store.sections.set([
+        { id: UNIT_ID, name: 'Unidad 1', activities: [nodeNamed('Punteros')] },
+        { id: 'unit-2', name: 'Unidad 2', activities: [nodeNamed('Recursión')] },
+      ]);
+
+      expect(page.nodeNameError()).toBe('');
+      expect(page.challengeStepValid()).toBe(true);
+    });
+
+    it('does not flag its own node once the challenge is saved', async () => {
+      fillTheoretical();
+      reachReview();
+      store.failNode = true;
+
+      page.submit();
+      await settle();
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [nodeNamed('Recursión')] }]);
+
+      expect(page.nodeNameError()).toBe('');
+    });
+  });
+
+  it('keeps the draft with the challenge id when a later step fails', async () => {
+    fillTheoretical();
+    reachReview();
+    store.failNode = true;
+
+    page.submit();
+    await settle();
+
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as {
+      progress?: { challenge?: { id?: string }; nodeId?: string };
+    };
+    expect(draft.progress?.challenge?.id).toBe(CREATED.id);
+    expect(draft.progress?.nodeId ?? null).toBeNull();
   });
 
   it('recovers the node after a duplicate-name refusal and goes on with it', async () => {

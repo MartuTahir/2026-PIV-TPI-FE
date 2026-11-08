@@ -13,6 +13,7 @@ import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
 import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { roadmapCreationGuard } from './data-access/roadmap-creation.guard';
+import { studentAttendanceRedirectGuard } from './data-access/student-attendance-redirect.guard';
 import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -569,6 +570,7 @@ export const COURSES_ROUTES: Routes = [
         path: 'attendance',
         title: titleOf('courses.routes.attendance.title'),
         canActivate: [
+          studentAttendanceRedirectGuard,
           cohortProfessorGuard,
           cohortCapabilityGuard('readCourseAttendance', 'participants'),
         ],
