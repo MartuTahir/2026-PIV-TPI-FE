@@ -1540,6 +1540,7 @@
         "passedOver": "You scored more than {{ value }} points and met every condition.",
         "failed": "You did not pass the challenge.",
         "failedUnder": "Your result did not reach {{ value }} points.",
+        "failedAtThreshold": "Your result reached {{ value }} points, but passing requires exceeding them.",
         "failedMinimum": "Your result is over {{ value }} points, but {{ names }} stayed below its minimum.",
         "failedMinimumOnly": "{{ names }} stayed below its minimum.",
         "pending": "The correction has not finished yet."

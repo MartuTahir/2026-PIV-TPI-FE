@@ -1539,6 +1539,7 @@
         "passedOver": "Você superou os {{ value }} pontos e cumpriu todas as condições.",
         "failed": "Você não foi aprovado no desafio.",
         "failedUnder": "Seu resultado não chegou aos {{ value }} pontos.",
+        "failedAtThreshold": "Seu resultado chegou aos {{ value }} pontos, mas para aprovar é preciso superá-los.",
         "failedMinimum": "Seu resultado supera os {{ value }} pontos, mas {{ names }} ficou abaixo do seu mínimo.",
         "failedMinimumOnly": "{{ names }} ficou abaixo do seu mínimo.",
         "pending": "A correção ainda não terminou."
