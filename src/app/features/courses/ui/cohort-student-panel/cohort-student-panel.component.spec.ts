@@ -12,7 +12,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PracticalEnvironmentService } from '../../../challenges/practical-challenges/data-access/practical-environment.service';
 import { AgentChatBubbleService } from '../course-agent-chat/agent-chat-bubble.service';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
-import { CohortStudentPanelComponent } from './cohort-student-panel.component';
+import { AGENT_HIGHLIGHT_MS, CohortStudentPanelComponent } from './cohort-student-panel.component';
 
 describe('CohortStudentPanelComponent', () => {
   let fixture: ComponentFixture<CohortStudentPanelComponent>;
@@ -178,7 +178,7 @@ describe('CohortStudentPanelComponent', () => {
       fixture.detectChanges();
       expect(slot().classList).toContain('is-highlighted');
 
-      vi.advanceTimersByTime(1100);
+      vi.advanceTimersByTime(AGENT_HIGHLIGHT_MS);
       fixture.detectChanges();
       expect(slot().classList).not.toContain('is-highlighted');
     });

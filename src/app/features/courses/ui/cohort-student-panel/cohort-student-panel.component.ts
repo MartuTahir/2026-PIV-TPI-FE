@@ -32,6 +32,9 @@ import {
  * and always the links to the course backpack and to the student's badges of the course. A course
  * with a Git organization also offers the download of the practical environment (the IDE).
  */
+/** How long the button that brings the agent back stays marked once the bubble is stored. */
+export const AGENT_HIGHLIGHT_MS = 1100;
+
 @Component({
   selector: 'app-cohort-student-panel',
   standalone: true,
@@ -65,7 +68,6 @@ export class CohortStudentPanelComponent {
   protected readonly agentAvailable = this.agentBubble.available;
 
   /** How long the restore button stays marked: one flash of light, as long as its animation. */
-  private static readonly HIGHLIGHT_MS = 1100;
 
   /** The bubble has just been stored: the button that brings it back is marked for a moment. */
   protected readonly agentHighlighted = signal(false);
@@ -103,10 +105,7 @@ export class CohortStudentPanelComponent {
   private highlightAgent(): void {
     clearTimeout(this.highlightTimer);
     this.agentHighlighted.set(true);
-    this.highlightTimer = setTimeout(
-      () => this.agentHighlighted.set(false),
-      CohortStudentPanelComponent.HIGHLIGHT_MS,
-    );
+    this.highlightTimer = setTimeout(() => this.agentHighlighted.set(false), AGENT_HIGHLIGHT_MS);
   }
 
   protected showAgent(): void {
