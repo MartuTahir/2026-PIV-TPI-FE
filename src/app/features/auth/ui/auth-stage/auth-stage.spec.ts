@@ -9,6 +9,7 @@ import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { MascotKind } from '../../../../core/mascot/mascot.models';
+import { OrganizationBrandAccentClaims } from '../../../../core/organization/organization-brand-accent';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { PublicOrganization } from '../../../../core/organization/organization.models';
 import { AuthStage } from './auth-stage';
@@ -94,6 +95,16 @@ describe('AuthStage', () => {
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
     expect(host.querySelector('app-mascot')).not.toBeNull();
+  });
+
+  it('asks for the organization colour while it is on screen and stops when it goes away', async () => {
+    await create();
+    const claims = TestBed.inject(OrganizationBrandAccentClaims);
+    expect(claims.active()).toBe(true);
+
+    fixture.destroy();
+
+    expect(claims.active()).toBe(false);
   });
 
   it('reserves room above the card only while there is a mascot to peek over it', async () => {

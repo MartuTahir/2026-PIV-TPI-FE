@@ -1,17 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AccentService } from '@2026-p4-fe/ui';
 
 import { API } from '../config/api.config';
+import { OrganizationBrandAccentClaims } from './organization-brand-accent';
 import { OrganizationContextService } from './organization-context.service';
-
-@Component({ template: '' })
-class ScreenStub {}
 
 describe('OrganizationContextService', () => {
   let context: OrganizationContextService;
@@ -21,11 +17,7 @@ describe('OrganizationContextService', () => {
     localStorage.removeItem('generic-ui-accent');
     document.documentElement.removeAttribute('style');
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([{ path: '**', component: ScreenStub }]),
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     context = TestBed.inject(OrganizationContextService);
     http = TestBed.inject(HttpTestingController);
@@ -106,10 +98,10 @@ describe('OrganizationContextService', () => {
       expect(accent.active()).toBe('#0b7285');
     });
 
-    it('shows the organization colour on the sign-in screens, even with a personal accent', async () => {
+    it('shows the organization colour while a screen asks for it, even with a personal accent', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');
-      await TestBed.inject(Router).navigateByUrl('/o/tup/login');
+      TestBed.inject(OrganizationBrandAccentClaims).claim();
       await loadTup();
       TestBed.flushEffects();
 
@@ -117,44 +109,41 @@ describe('OrganizationContextService', () => {
       expect(accent.active()).toBe('#0b7285');
     });
 
-    it('keeps the personal accent over the organization colour on every other screen', async () => {
+    it('keeps the personal accent over the organization colour when no screen asks for it', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');
-      await TestBed.inject(Router).navigateByUrl('/o/tup/dashboard');
       await loadTup();
       TestBed.flushEffects();
 
       expect(accent.active()).toBe('#16a34a');
     });
 
-    it('ends on the organization colour when the organization loads as a sign-in screen opens', async () => {
+    it('takes the organization colour when a screen starts asking after the organization loaded', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');
-      await TestBed.inject(Router).navigateByUrl('/');
-
-      // The guard that loads the organization runs before the navigation ends.
-      const navigation = TestBed.inject(Router).navigateByUrl('/o/tup/invitation');
       await loadTup();
-      await navigation;
+      expect(accent.active()).toBe('#16a34a');
+
+      TestBed.inject(OrganizationBrandAccentClaims).claim();
       TestBed.flushEffects();
 
       expect(accent.active()).toBe('#0b7285');
     });
 
-    it('hands the screen to the personal accent when leaving sign-in and takes it back on returning', async () => {
+    it('hands the screen back to the personal accent when the last screen that asked goes away', async () => {
       const accent = TestBed.inject(AccentService);
-      const router = TestBed.inject(Router);
+      const claims = TestBed.inject(OrganizationBrandAccentClaims);
       accent.set('#16a34a');
-      await router.navigateByUrl('/o/tup/login');
+      const release = claims.claim();
       await loadTup();
       TestBed.flushEffects();
       expect(accent.active()).toBe('#0b7285');
 
-      await router.navigateByUrl('/o/tup/dashboard');
+      release();
       TestBed.flushEffects();
       expect(accent.active()).toBe('#16a34a');
 
-      await router.navigateByUrl('/o/tup/login');
+      claims.claim();
       TestBed.flushEffects();
       expect(accent.active()).toBe('#0b7285');
       expect(accent.accent()).toBe('#16a34a');

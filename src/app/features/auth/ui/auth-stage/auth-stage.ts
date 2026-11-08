@@ -17,6 +17,7 @@ import { filter, map } from 'rxjs';
 
 import { OrganizationBrandComponent } from '../../../../core/layout/organization-brand/organization-brand.component';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { OrganizationBrandAccentDirective } from '../../../../core/organization/organization-brand-accent';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { organizationBrandName } from '../../../../core/organization/organization.models';
 import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
@@ -33,6 +34,7 @@ import { AuthStageController } from './auth-stage.controller';
   selector: 'app-auth-stage',
   standalone: true,
   imports: [RouterOutlet, AuthPrefs, PlatformMascotComponent, OrganizationBrandComponent],
+  hostDirectives: [OrganizationBrandAccentDirective],
   providers: [AuthStageController],
   host: { '(mousedown)': 'onMouseDown($event)', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
