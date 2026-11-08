@@ -5,7 +5,6 @@ import {
   inject,
   input,
   output,
-  signal,
 } from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericMenuItem, GenericPagination } from '@2026-p4-fe/ui';
@@ -144,12 +143,14 @@ export interface KeyFundsRow {
             </span>
           </div>
         } @empty {
-          <p class="empty">{{ 'admin.aiConsumption.keys.empty' | t }}</p>
+          <p class="empty">
+            {{ (query() ? 'admin.aiConsumption.keys.noResults' : 'admin.aiConsumption.keys.empty') | t }}
+          </p>
         }
       </div>
     </div>
 
-    @if (rows().length > pageSize()) {
+    @if (total() > pageSize()) {
       <div class="pagination-row">
         <generic-pagination
           appAnnouncePagination
@@ -157,14 +158,14 @@ export interface KeyFundsRow {
           [page]="page()"
           [pageSize]="pageSize()"
           [pageSizeOptions]="[10, 12, 20]"
-          [total]="rows().length"
+          [total]="total()"
           [navLabel]="'admin.aiConsumption.keys.pagination.nav' | t"
           [previousLabel]="'admin.aiConsumption.keys.pagination.previous' | t"
           [nextLabel]="'admin.aiConsumption.keys.pagination.next' | t"
           [showingLabel]="'admin.aiConsumption.keys.pagination.showing' | t"
           [ofLabel]="'admin.aiConsumption.keys.pagination.of' | t"
-          (pageChange)="requestedPage.set($event)"
-          (pageSizeChange)="onPageSizeChange($event)"
+          (pageChange)="pageChange.emit($event)"
+          (pageSizeChange)="pageSizeChange.emit($event)"
         />
       </div>
     }
@@ -177,50 +178,30 @@ export class KeyFundsTableComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly items = input.required<readonly CredentialFunds[]>();
+  readonly total = input(0);
+  readonly page = input(0);
+  readonly pageSize = input(10);
+  readonly sort = input('key-asc');
+  readonly query = input('');
   /** Whether whoever looks may load or correct the balances; otherwise the table only reads. */
   readonly editable = input(true);
 
   readonly loadRequest = output<KeyFundsRequest>();
+  readonly pageChange = output<number>();
+  readonly pageSizeChange = output<number>();
+  readonly sortChange = output<string>();
 
-  private readonly order = signal<{ field: KeySortField; direction: SortDirection }>({
-    field: 'key',
-    direction: 'asc',
-  });
-
-  protected readonly pageSize = signal(10);
-  protected readonly requestedPage = signal(0);
-
-  /** Zero-based page, kept inside the pages the keys still fill. */
-  protected readonly page = computed(() =>
-    Math.min(
-      this.requestedPage(),
-      Math.max(0, Math.ceil(this.rows().length / this.pageSize()) - 1),
-    ),
-  );
-
-  /** The rows of the current page, once every key is ordered. */
-  protected readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.rows().slice(start, start + this.pageSize());
-  });
-
-  protected onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.requestedPage.set(0);
-  }
+  protected readonly pageRows = computed(() => this.rows());
 
   protected directionOf(field: KeySortField): SortDirection | null {
-    return this.order().field === field ? this.order().direction : null;
+    const [current, direction] = this.sort().split('-');
+    return current === field ? (direction === 'desc' ? 'desc' : 'asc') : null;
   }
 
   /** A click on a title: ascending first, descending when it is already the ordering one. */
   protected sortBy(field: KeySortField): void {
-    const { field: current, direction } = this.order();
-    this.requestedPage.set(0);
-    this.order.set({
-      field,
-      direction: current === field && direction === 'asc' ? 'desc' : 'asc',
-    });
+    const [current, direction] = this.sort().split('-');
+    this.sortChange.emit(`${field}-${current === field && direction === 'asc' ? 'desc' : 'asc'}`);
   }
 
   readonly menuItems = computed<GenericMenuItem[]>(() => {
@@ -237,46 +218,20 @@ export class KeyFundsTableComponent {
   /** Ordered by provider and then by name; every amount formatted once for the locale. */
   readonly rows = computed<KeyFundsRow[]>(() => {
     const locale = this.i18n.locale();
-    const { field, direction } = this.order();
-    const factor = direction === 'asc' ? 1 : -1;
-    const byProvider = (a: CredentialFunds, b: CredentialFunds): number =>
-      a.providerKey.localeCompare(b.providerKey) || a.displayName.localeCompare(b.displayName);
-    const value = (item: CredentialFunds): number => {
-      switch (field) {
-        case 'funded':
-          return Number(item.fundedUsd) || 0;
-        case 'consumed':
-          return Number(item.consumedUsd) || 0;
-        case 'remaining':
-          return Number(item.remainingUsd) || 0;
-        case 'periodSpent':
-          return Number(item.periodSpentUsd) || 0;
-        case 'lastMovement':
-          return item.lastMovement ? new Date(item.lastMovement.at).getTime() || 0 : 0;
-        default:
-          return 0;
-      }
-    };
-    return [...this.items()]
-      .sort((a, b) =>
-        field === 'key'
-          ? byProvider(a, b) * factor
-          : (value(a) - value(b)) * factor || byProvider(a, b),
-      )
-      .map(item => ({
-        id: item.credentialId,
-        displayName: item.displayName,
-        providerKey: item.providerKey,
-        scopeLabel: this.i18n.t(`admin.aiConsumption.keys.scope.${item.scope}`),
-        funded: formatUsd(item.fundedUsd, locale),
-        consumed: formatUsd(item.consumedUsd, locale),
-        remaining: formatUsd(item.remainingUsd, locale),
-        spent: Number(item.remainingUsd) < 0,
-        consumedPct: formatPercent(percentOf(item.consumedUsd, item.fundedUsd), locale),
-        consumedPercent: percentOf(item.consumedUsd, item.fundedUsd),
-        periodSpent: formatUsd(item.periodSpentUsd ?? '0', locale),
-        lastMovement: item.lastMovement ? this.movementText(item, locale) : null,
-      }));
+    return this.items().map(item => ({
+      id: item.credentialId,
+      displayName: item.displayName,
+      providerKey: item.providerKey,
+      scopeLabel: this.i18n.t(`admin.aiConsumption.keys.scope.${item.scope}`),
+      funded: formatUsd(item.fundedUsd, locale),
+      consumed: formatUsd(item.consumedUsd, locale),
+      remaining: formatUsd(item.remainingUsd, locale),
+      spent: Number(item.remainingUsd) < 0,
+      consumedPct: formatPercent(percentOf(item.consumedUsd, item.fundedUsd), locale),
+      consumedPercent: percentOf(item.consumedUsd, item.fundedUsd),
+      periodSpent: formatUsd(item.periodSpentUsd ?? '0', locale),
+      lastMovement: item.lastMovement ? this.movementText(item, locale) : null,
+    }));
   });
 
   /**
