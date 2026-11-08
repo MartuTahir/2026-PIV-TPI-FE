@@ -103,10 +103,11 @@ Two exceptions keep the warning honest:
 - While a delivery waits for its correction (`SUBMITTED`, `EVALUATING` or `PENDING_MANUAL`) the
   introduction does not offer a new attempt: it says the delivery is pending correction.
 
-The front keeps this rule behind `environment.lifePaidAttemptsEnabled`, off in development and
-production until the Motor deployment removes the cap. With the switch off the introduction keeps
-the current hard `1 + retries` limit, so it never enables an attempt the Motor would refuse. Turn it
-on together with the Motor deployment of #449.
+The front always applies this rule: the Motor deployment with issue #449 admits an attempt past
+the retry budget and charges a life on failure, so the introduction keeps offering it and the gate
+(`no_lives`) is the only block. A Motor without #449 refuses that attempt with
+`attempts-exhausted`; the fix must be deployed (and carried by the Motor `develop` branch this
+front is released with) before relying on this rule.
 
 ## 3. Challenge pool: only your own challenges
 
