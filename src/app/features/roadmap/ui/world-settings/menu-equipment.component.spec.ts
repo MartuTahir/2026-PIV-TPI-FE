@@ -80,6 +80,48 @@ describe('MenuEquipmentComponent', () => {
     TestBed.resetTestingModule();
   });
 
+  it('keeps the inventory on screen while its items reload, so nothing the student chose is lost', () => {
+    const loading = signal(false);
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: CourseAccountingService,
+          useValue: {
+            courseAccounting: (): CourseAccountingRef => ({
+              value: signal(COURSES_FIXTURE[0]),
+              error: signal(undefined),
+              accountingError: signal(undefined),
+              noCourse: signal(false),
+              isLoading: loading,
+              reload: vi.fn(),
+              applyEquipped: vi.fn(),
+              reloadItems: vi.fn(),
+            }),
+          },
+        },
+        { provide: AccountingApiService, useValue: {} },
+      ],
+    });
+    TestBed.overrideComponent(MenuEquipmentComponent, {
+      remove: { imports: [EconomyInventoryComponent] },
+      add: { imports: [SuitcaseStub] },
+    });
+    const fixture = TestBed.createComponent(MenuEquipmentComponent);
+    fixture.componentRef.setInput('courseId', 'course-a');
+    fixture.detectChanges();
+    const before: unknown = fixture.debugElement.query(
+      By.directive(SuitcaseStub),
+    ).componentInstance;
+
+    loading.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-spinner')).toBeNull();
+    expect(fixture.debugElement.query(By.directive(SuitcaseStub)).componentInstance).toBe(before);
+    TestBed.resetTestingModule();
+  });
+
   it('shows an empty-course message after enrollments resolve without the active course', () => {
     TestBed.configureTestingModule({
       providers: [

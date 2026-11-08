@@ -22,6 +22,7 @@ import {
   equippedIds,
   equippedStrays,
   fitsFilter,
+  heldScopes,
   isBackpackFull,
   pickedUnits,
   pressRemoves,
@@ -101,6 +102,9 @@ export class InventoryHudComponent {
   /** Items that can be equipped, with their units. */
   protected readonly stacks = computed(() => equippableStacks(this.view().items));
 
+  /** Units in use in a challenge: they keep their slot, so they count against the nine. */
+  private readonly held = computed(() => heldScopes(this.view().items));
+
   /** What is equipped now. It only changes when its content does, not with every new view. */
   private readonly equipped = computed(() => equippedIds(this.view().items), {
     equal: sameSelection,
@@ -141,7 +145,7 @@ export class InventoryHudComponent {
           .filter(
             stack =>
               pickedUnits(stack, this.selection()) === 0 &&
-              !canPickMore(stack, this.selection(), this.stacks()),
+              !canPickMore(stack, this.selection(), this.stacks(), this.held()),
           )
           .map(stack => stack.id),
       ),
@@ -152,12 +156,14 @@ export class InventoryHudComponent {
     () =>
       new Set(
         this.visible()
-          .filter(stack => pressRemoves(stack, this.selection(), this.stacks()))
+          .filter(stack => pressRemoves(stack, this.selection(), this.stacks(), this.held()))
           .map(stack => stack.id),
       ),
   );
 
-  protected readonly full = computed(() => isBackpackFull(this.selection(), this.stacks()));
+  protected readonly full = computed(() =>
+    isBackpackFull(this.selection(), this.stacks(), this.held()),
+  );
 
   /** Equipped items the backpack cannot list (a scope with no row): shown in the team to remove. */
   private readonly strays = computed(() => equippedStrays(this.view().items));
@@ -195,7 +201,7 @@ export class InventoryHudComponent {
 
   protected pick(stack: AccountingItem): void {
     if (this.locked() || this.saving()) return;
-    this.selection.set(pressStack(stack, this.selection(), this.stacks()).selection);
+    this.selection.set(pressStack(stack, this.selection(), this.stacks(), this.held()).selection);
   }
 
   protected drop(stack: AccountingItem): void {
