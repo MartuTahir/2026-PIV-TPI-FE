@@ -12257,7 +12257,8 @@
             "amountAmbiguous": "Use 2 ou 4 casas decimais: com 3 parecem milhares.",
             "maxLength": "Use um motivo de até 500 caracteres."
           },
-          "distributableHint": "O que os professores podem distribuir entre os estudantes agora."
+          "distributableHint": "O que os professores podem distribuir entre os estudantes agora.",
+          "revision": "Versão {{ version }} · atualizada: {{ date }}"
         }
       },
       "estimated": {
@@ -34042,6 +34043,9 @@
       "confirmAllocation": "O total atribuído de {{ count }} aluno(s) será definido em {{ credits }} créditos. Substitui a atribuição anterior.",
       "confirmTopUp": "Serão somados {{ credits }} créditos à atribuição vigente do aluno.",
       "success": "Operação confirmada. Atualizando os saldos de créditos.",
+      "successTitle": "Créditos adicionados",
+      "successOne": "{{ name }} recebeu +{{ credits }} créditos. Agora tem {{ total }} atribuídos.",
+      "successMany": "Cada um dos {{ count }} alunos recebeu +{{ credits }} créditos ({{ total }} no total).",
       "saving": "Aplicando créditos…",
       "invalidCredits": "Informe um inteiro positivo múltiplo de 10, com até 13 dígitos e sem separadores.",
       "reasonRequired": "Em uma recarga, escreva um comentário.",
@@ -34097,6 +34101,7 @@
       "PENDING_COURSE_POOL": "Enquanto o curso não tiver orçamento, a assistência com IA não vai responder às suas perguntas. Avise sua equipe docente. Você pode continuar resolvendo e entregar normalmente."
     },
     "updated": "Atualizado: {{ date }}",
+    "settling": "Alguns usos da assistência com IA ainda estão sendo confirmados: seu saldo pode mudar.",
     "history": {
       "title": "Seus movimentos",
       "reserved": "Você tem {{ amount }} créditos reservados enquanto suas solicitações de IA são respondidas. Não são um consumo: ao terminar cada solicitação, é descontado só o que foi usado.",

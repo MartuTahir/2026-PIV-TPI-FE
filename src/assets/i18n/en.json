@@ -12865,7 +12865,8 @@
             "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
             "maxLength": "Use a reason of up to 500 characters."
           },
-          "distributableHint": "What teachers can distribute among students now."
+          "distributableHint": "What teachers can distribute among students now.",
+          "revision": "Version {{ version }} · updated: {{ date }}"
         }
       }
     },
@@ -33919,6 +33920,9 @@
       "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
+      "successTitle": "Credits added",
+      "successOne": "{{ name }} received +{{ credits }} credits. They now have {{ total }} allocated.",
+      "successMany": "Each of the {{ count }} students received +{{ credits }} credits ({{ total }} in total).",
       "saving": "Applying credits…",
       "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
       "reasonRequired": "Write a comment for a top-up.",
@@ -33974,6 +33978,7 @@
       "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
     },
     "updated": "Updated: {{ date }}",
+    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
       "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
