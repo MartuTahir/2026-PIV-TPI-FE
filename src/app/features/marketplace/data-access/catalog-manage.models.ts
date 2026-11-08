@@ -1,6 +1,4 @@
-import type { ItemIconVariant } from '@2026-p4-fe/ui';
-
-import type { ItemIcon } from './item-icon';
+import type { ItemIcon, ItemIconColor } from './item-icon';
 
 /**
  * Closed set of catalog item types a course offer can represent.
@@ -69,8 +67,8 @@ export interface CatalogOfferPublishRequest {
   configuration: CatalogOfferConfiguration;
   /** Icon shape the professor picked (the kit `tier`); omitted means 1. */
   iconShape?: number;
-  /** Icon colour the professor picked; omitted means `default`. */
-  iconVariant?: ItemIconVariant;
+  /** Icon colour the professor picked: a kit palette or a free `#rrggbb`; omitted means `default`. */
+  iconVariant?: ItemIconColor;
 }
 
 /**
@@ -91,8 +89,8 @@ export interface CatalogOfferUpdateRequest {
   restartPublication?: boolean;
   /** Icon shape; omitted keeps the stored one. Editable even after sales. */
   iconShape?: number;
-  /** Icon colour; omitted keeps the stored one. */
-  iconVariant?: ItemIconVariant;
+  /** Icon colour (kit palette or free `#rrggbb`); omitted keeps the stored one. */
+  iconVariant?: ItemIconColor;
 }
 
 /**

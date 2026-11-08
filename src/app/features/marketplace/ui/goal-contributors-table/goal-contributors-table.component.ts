@@ -7,6 +7,7 @@ import {
   GenericTabs,
   GenericTable,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
@@ -60,7 +61,8 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               "
               [columns]="contributorColumns()"
               [rows]="contributorRows()"
-              [pageSize]="50"
+              [pageSize]="10"
+              [paginationLabels]="paginationLabels()"
               [searchable]="false"
             />
           </div>
@@ -92,7 +94,8 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               "
               [columns]="nonContributorColumns()"
               [rows]="nonContributorRows()"
-              [pageSize]="50"
+              [pageSize]="10"
+              [paginationLabels]="paginationLabels()"
               [searchable]="false"
             />
           </div>
@@ -112,6 +115,22 @@ export class GoalContributorsTableComponent {
   readonly nonContributorsAvailable = input(true);
 
   readonly activeTab = signal<string>('contributors');
+
+  /** The kit pager in the active language, as the auction bids table has it. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      noun: this.i18n.t('marketplace.goals.manage.detail.contributorsNoun'),
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();

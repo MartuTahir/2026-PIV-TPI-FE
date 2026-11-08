@@ -23,10 +23,12 @@ import {
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
+  GenericNavTabLink,
+  GenericNavTabs,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -80,11 +82,9 @@ import {
 } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
-import {
-  EconomyNavComponent,
-  economyPath,
-} from '../../../../core/layout/economy-nav/economy-nav.component';
+import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
+import { StudentWalletHeroComponent } from '../../ui/student-wallet-hero/student-wallet-hero.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { ResourceAmountComponent } from '../../ui/resource-amount/resource-amount.component';
@@ -180,12 +180,13 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
     GenericPageLoading,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericSkeleton,
-    GenericSubtitle,
     GenericTitle,
     EconomyInventoryComponent,
-    EconomyNavComponent,
     EconomyStatsComponent,
+    StudentWalletHeroComponent,
     ResourceAmountComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
@@ -219,6 +220,28 @@ export class AccountingPageComponent {
     return id ? `/courses/${encodeURIComponent(id)}/inventory` : null;
   });
   protected readonly movementsPath = computed(() => economyPath(this.base(), 'movements'));
+
+  /**
+   * The two sections the links next to the title lead to (the full list belongs to the wallet).
+   * In the global hub the course travels in `?course=`, so the student keeps looking at the same
+   * one; inside a course it is already in the path.
+   */
+  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
+    const course = this.selected()?.courseId;
+    const queryParams = course && !this.base() ? { course } : undefined;
+    return (['wallet', 'inventory'] as const).map(section => {
+      const link = economyPath(this.base(), section);
+      return {
+        id: section,
+        label: this.label(
+          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
+        ),
+        href: link,
+        link,
+        queryParams,
+      };
+    });
+  });
   protected readonly walletPath = computed(() => economyPath(this.base(), 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
@@ -236,6 +259,8 @@ export class AccountingPageComponent {
   );
   protected readonly isInventory = computed(() => this.view() === 'inventory');
   protected readonly isMovements = computed(() => this.view() === 'movements');
+  /** Section the switch marks: the full list of movements counts as the wallet. */
+  protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
 
   /** Movements the full list shows (`?scope=auctions` for the auctions only). */
   protected readonly scope = toSignal(
@@ -738,6 +763,11 @@ export class AccountingPageComponent {
       ...(scope === 'auctions' ? { scope } : {}),
       ...this.returnQuery(),
     };
+  }
+
+  /** Query params of the movements of coins, opened from the card of the balance. */
+  protected coinsMovementsParams(): Record<string, string> {
+    return { ...this.movementsParams('all'), resource: 'coins' };
   }
 
   /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
