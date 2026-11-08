@@ -124,10 +124,12 @@ export class BubbleDragController {
   pointerUp(event: PointerEvent): void {
     const press = this.press;
     if (press?.pointerId !== event.pointerId) return;
-    // Read before the capture is released: losing it ends the press and clears the offset.
-    const offset = this.offset;
+    // Read before the capture is released: losing it ends the press and clears all of this.
+    const { offset } = this;
+    const wasDragging = this.dragging();
+    const overTarget = this.overHideTarget();
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
-    if (!this.dragging()) {
+    if (!wasDragging) {
       this.endPress();
       return;
     }
@@ -138,7 +140,7 @@ export class BubbleDragController {
     clearTimeout(this.swallowTimer);
     this.swallowTimer = setTimeout(() => (this.swallowClick = false), SWALLOW_CLICK_MS);
     press.bubble.blur();
-    if (this.overHideTarget()) {
+    if (overTarget) {
       this.endPress();
       this.options.closePanel();
       this.cancelMotion = animateHide(press.bubble, offset, () => this.options.hide());
@@ -162,8 +164,11 @@ export class BubbleDragController {
   /** The browser took the pointer back (or it was lost): the press can never end by itself. */
   pointerCancel(): void {
     const bubble = this.press?.bubble;
+    const wasDragging = this.dragging();
     this.endPress();
     if (bubble) resetMotion(bubble);
+    // A drag cut short never gets a pointer leave of its own: the tooltip comes back as after one.
+    if (wasDragging) this.pointerLeave();
   }
 
   /**

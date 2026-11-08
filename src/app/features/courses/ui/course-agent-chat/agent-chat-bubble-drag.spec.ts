@@ -101,6 +101,32 @@ describe('BubbleDragController', () => {
     expect(drag.suppressTooltip()).toBe(false);
   });
 
+  it('still drops the bubble when losing the capture ends the press at once', () => {
+    const opts = options();
+    const drag = new BubbleDragController(opts);
+    // Some browsers fire lostpointercapture while the capture is being released.
+    bubble.releasePointerCapture = (): void => drag.pointerCancel();
+    drag.pointerDown(pointer('pointerdown', { x: 120, y: 120 }, bubble));
+    drag.pointerMove(pointer('pointermove', { x: 220, y: 160 }, bubble));
+
+    drag.pointerUp(pointer('pointerup', { x: 220, y: 160 }, bubble));
+
+    expect(opts.drop).toHaveBeenCalledTimes(1);
+    expect(drag.consumeClick(new MouseEvent('click', { detail: 1 }))).toBe(true);
+  });
+
+  it('brings the tooltip back after a drag the browser cancelled', () => {
+    const drag = new BubbleDragController(options());
+    drag.pointerDown(pointer('pointerdown', { x: 120, y: 120 }, bubble));
+    drag.pointerMove(pointer('pointermove', { x: 220, y: 160 }, bubble));
+    expect(drag.suppressTooltip()).toBe(true);
+
+    drag.pointerCancel();
+    vi.advanceTimersByTime(TOOLTIP_RELEASE_MS);
+
+    expect(drag.suppressTooltip()).toBe(false);
+  });
+
   it('ends a press the browser took back', () => {
     const drag = new BubbleDragController(options());
     drag.pointerDown(pointer('pointerdown', { x: 120, y: 120 }, bubble));
