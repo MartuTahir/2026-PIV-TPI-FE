@@ -32,9 +32,7 @@ export type BackendItemStatus = 'AVAILABLE' | 'EQUIPPED' | 'RESERVED' | 'CONSUME
  * decides which challenges use it, so it is part of the contract and not a choice of this screen.
  * - `PRACTICAL` / `THEORETICAL`: challenges of that kind.
  * - `ALL_CHALLENGES`: practical and theoretical challenges; it takes only general (`ALL`) items.
- * In any row, an exam takes the unit only when `usableInExams` is true. Accounting does not have
- * `ALL_CHALLENGES` yet: the contract is proposed in tpi-accounting#470, and until it lands the PUT
- * rejects that row.
+ * In any row, an exam takes the unit only when `usableInExams` is true (tpi-accounting#470).
  */
 export const BACKEND_EQUIPMENT_ROWS = ['PRACTICAL', 'THEORETICAL', 'ALL_CHALLENGES'] as const;
 
@@ -56,14 +54,13 @@ export interface BackendInventoryItem {
   catalogItemId?: string;
   /** What the item does, e.g. `ABSORB_FAILURE`; open catalog value. */
   itemEffect?: string | null;
-  /** Challenges the item applies to; `null` when Accounting does not know it. */
-  applicableChallengeScope?: BackendChallengeScope | null;
+  /** Challenges the item applies to; Accounting always sends it (tpi-accounting#470). */
+  applicableChallengeScope: BackendChallengeScope;
   /**
    * Whether the item also goes into exams (tpi-accounting#470): `true` means "exams too", never
-   * "only exams"; `false` keeps it out of every exam. Missing on an Accounting older than the
-   * field, which let every item into exams, so it is read as `true`.
+   * "only exams"; `false` keeps it out of every exam. Accounting always sends it.
    */
-  usableInExams?: boolean;
+  usableInExams: boolean;
   /** Uses each instance was created with. */
   maxCharges?: number;
   /** Uses left before the instance is consumed. */

@@ -18,6 +18,7 @@ const instance = (
   itemType: 'SHIELD',
   itemEffect: 'ABSORB_FAILURE',
   applicableChallengeScope: 'ALL',
+  usableInExams: true,
   status: 'AVAILABLE',
   createdDatetime: '2026-09-26T00:00:00Z',
   maxCharges: 2,
@@ -142,12 +143,12 @@ describe('backendItemsToAccountingItems', () => {
     ]);
   });
 
-  it('reads a null scope as any challenge, as Accounting does', () => {
-    const [item] = backendItemsToAccountingItems([
-      instance('i-1', { applicableChallengeScope: null }),
-    ]);
+  it('leaves out an item without a scope, which Accounting never sends', () => {
+    const missing = null as unknown as BackendInventoryItem['applicableChallengeScope'];
 
-    expect(item.scope).toBe('ALL');
+    expect(
+      backendItemsToAccountingItems([instance('i-1', { applicableChallengeScope: missing })]),
+    ).toEqual([]);
   });
 
   it('leaves out an item with a scope outside the closed set and names that scope once', () => {
@@ -160,7 +161,10 @@ describe('backendItemsToAccountingItems', () => {
 
     expect(backendItemsToAccountingItems(instances).map(i => i.scope)).toEqual(['PRACTICAL_ONLY']);
     expect(unknownScopes(instances)).toEqual(['EXAMS_ONLY']);
-    expect(unknownScopes([instance('i-4', { applicableChallengeScope: null })])).toEqual([]);
+    const missing = null as unknown as BackendInventoryItem['applicableChallengeScope'];
+    expect(unknownScopes([instance('i-4', { applicableChallengeScope: missing })])).toEqual([
+      'null',
+    ]);
   });
 
   it('reads the old NO_EXAMS scope as unknown, since Accounting no longer stores it', () => {

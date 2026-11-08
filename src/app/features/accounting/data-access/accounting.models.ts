@@ -7,9 +7,8 @@ import type { ItemArt } from './item-art';
 export type BadgeAppearance = 'soft' | 'solid' | 'outline';
 
 /**
- * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
- * Accounting stores it as a closed set; a null scope means the item applies to any challenge,
- * so it is read as `ALL`. Whether the item also goes into exams is not a scope: it is
+ * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`):
+ * always one of these three. Whether the item also goes into exams is not a scope: it is
  * `AccountingItem.usableInExams` (tpi-accounting#470).
  */
 export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';

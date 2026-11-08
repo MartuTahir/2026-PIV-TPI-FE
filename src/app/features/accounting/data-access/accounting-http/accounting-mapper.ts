@@ -22,14 +22,11 @@ const KNOWN_SCOPES: ReadonlySet<string> = new Set(
 );
 
 /**
- * Scope of an item: a null one means any challenge, as Accounting reads it.
- * @returns the scope, or `null` for a value outside the closed set
+ * Scope of an item; Accounting always sends one of the closed set.
+ * @returns the scope, or `null` for a missing value or one outside the closed set
  */
 function scopeOf(raw: string | null | undefined): ItemScope | null {
-  if (raw === null || raw === undefined) {
-    return 'ALL';
-  }
-  return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : null;
+  return raw && KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : null;
 }
 
 /** Rows Accounting stores, a closed set. */
@@ -50,9 +47,11 @@ function rowOf(raw: string | null | undefined): BackendEquipmentRow | null {
  * @returns each unexpected scope once, in the order they appear
  */
 export function unknownScopes(items: readonly BackendEquipSummaryItem[]): string[] {
+  // A missing scope breaks the contract too, so it is reported (as `null`) like any other.
   const unknown = items
     .map((item): string | null | undefined => item.applicableChallengeScope)
-    .filter((raw): raw is string => typeof raw === 'string' && scopeOf(raw) === null);
+    .filter(raw => scopeOf(raw) === null)
+    .map(raw => String(raw ?? null));
   return [...new Set(unknown)];
 }
 
