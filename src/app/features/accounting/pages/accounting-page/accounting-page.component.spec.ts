@@ -908,7 +908,9 @@ describe('AccountingPageComponent', () => {
         `/accounting/inventory?course=${first.courseId}&returnTo=${back}`,
       );
 
-      const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+      const link = host.querySelector<HTMLAnchorElement>(
+        '[data-testid="inventory-return-to-challenge"]',
+      );
       expect(link?.textContent).toContain('Volver al desafío');
       expect(link?.getAttribute('href')).toBe('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
 

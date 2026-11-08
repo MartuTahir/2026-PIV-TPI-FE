@@ -212,23 +212,28 @@ describe('ChallengeIntroPageComponent', () => {
       expect((fixture.nativeElement as HTMLElement).hasAttribute('data-focus-task')).toBe(true);
     });
 
-    it('shows lives and coins of the student beside the statement', () => {
+    it('shows the student lives beside the statement', () => {
       const status = root().querySelector('[data-testid="intro-status"]')!;
       expect(status.querySelector('[data-fact="status-lives"]')?.textContent).toContain('2/3');
-      expect(status.querySelector('[data-fact="status-coins"] dd')?.textContent).toMatch(/1\D?250/);
     });
 
-    it('leaves lives and coins out until the economy answers', () => {
+    it('leaves the student status out until the economy answers', () => {
       accounting.set({ courses: [] });
       fixture.detectChanges();
       const status = root().querySelector('[data-testid="intro-status"]')!;
       expect(status.querySelector('[data-fact]')).toBeNull();
     });
 
-    it('links the backpack and the adventure mode of the course', () => {
-      const backpack = root().querySelector<HTMLAnchorElement>('[data-testid="intro-backpack"]')!;
+    it('opens the backpack and links the adventure mode of the course', () => {
+      const backpack = root().querySelector<HTMLButtonElement>('[data-testid="intro-backpack"]')!;
       const roadmap = root().querySelector<HTMLAnchorElement>('[data-testid="intro-roadmap"]')!;
-      expect(backpack.getAttribute('href')).toBe('/accounting/inventory?course=course-1');
+      expect(backpack.getAttribute('aria-expanded')).toBe('false');
+      const backpackView = root().querySelector('#intro-backpack-view')!;
+      expect(backpackView.getAttribute('aria-hidden')).toBe('true');
+      backpack.click();
+      fixture.detectChanges();
+      expect(backpack.getAttribute('aria-expanded')).toBe('true');
+      expect(backpackView.getAttribute('aria-hidden')).toBeNull();
       expect(roadmap.getAttribute('href')).toBe('/roadmap/play/course-1');
     });
 
