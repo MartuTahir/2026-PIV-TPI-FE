@@ -24644,6 +24644,7 @@
     "towerPassed": "Torre superada ✅",
     "recoverLife": "Recuperar vida",
     "recoveryAvailability": "É habilitado quando você fica sem vidas. Ao passar, você recupera uma.",
+    "livesLoading": "Carregando suas vidas…",
     "repeat": "Repetir",
     "failedScore": "Reprovado · nota {{ score }}",
     "nextAttemptRisksLife": "Sua próxima tentativa arrisca uma vida",
@@ -24875,6 +24876,7 @@
     "missingXp": "Faltam {{ xp }} XP.",
     "goTo": "Ir para {{ name }}",
     "goToInUnit": "Ir para {{ name }} ({{ unit }})",
+    "recoveryWaiting": "Somente sem vidas",
     "availability": {
       "availableFrom": "Será habilitado em {{ dateTime }}.",
       "availableUntil": "Disponível até {{ dateTime }}.",

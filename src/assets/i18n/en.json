@@ -24644,6 +24644,7 @@
     "towerPassed": "Tower passed ✅",
     "recoverLife": "Recover a life",
     "recoveryAvailability": "It becomes available when you run out of lives. Pass it to recover one.",
+    "livesLoading": "Loading your lives…",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
     "nextAttemptRisksLife": "Your next attempt risks a life",
@@ -24875,6 +24876,7 @@
     "missingXp": "You need {{ xp }} more XP.",
     "goTo": "Go to {{ name }}",
     "goToInUnit": "Go to {{ name }} ({{ unit }})",
+    "recoveryWaiting": "Only without lives",
     "availability": {
       "availableFrom": "Available from {{ dateTime }}.",
       "availableUntil": "Available until {{ dateTime }}.",
