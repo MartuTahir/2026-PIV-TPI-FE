@@ -3133,7 +3133,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(element().querySelector('generic-input.search label')?.textContent?.trim()).toBe(
         'Buscar alumno',
       );
-      expect(searchField().placeholder).toBe('Nombre o apellido');
+      expect(searchField().placeholder).toBe('Nombre, apellido, correo o legajo');
       expect(searchField().getAttribute('autocomplete')).toBe('off');
       expect(searchNote()).toBe('');
     });
