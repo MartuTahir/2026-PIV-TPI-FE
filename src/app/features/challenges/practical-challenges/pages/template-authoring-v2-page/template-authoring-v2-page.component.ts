@@ -860,7 +860,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             <section
               class="editor-layout"
               #editorLayout
-              [class.explorer-collapsed]="explorerCollapsed()"
+              [class.explorer-collapsed]="explorerHidden()"
               [class.copilot-open]="copilotOpen()"
               [style.--explorer-width.px]="explorerWidth()"
               [style.--copilot-width.px]="copilotWidth()"
@@ -870,7 +870,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                 id="authoring-explorer"
                 class="explorer"
                 #explorer
-                [style.display]="explorerCollapsed() ? 'none' : null"
+                [style.display]="explorerHidden() ? 'none' : null"
                 tabindex="0"
                 (contextmenu)="openContextMenu($event)"
                 (keydown)="onExplorerKeydown($event)"
@@ -1026,7 +1026,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                 [attr.aria-valuemin]="224"
                 [attr.aria-valuemax]="explorerMaximumWidth()"
                 [attr.aria-valuenow]="explorerWidth()"
-                [style.display]="explorerCollapsed() ? 'none' : null"
+                [style.display]="explorerHidden() ? 'none' : null"
                 (pointerdown)="startExplorerResize($event, editorLayout)"
                 (keydown)="resizeExplorerWithKeyboard($event)"
               ></div>
@@ -1036,7 +1036,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     [files]="openFiles()"
                     [selectedPath]="selectedPath()"
                     [modifiedPaths]="dirtyPaths()"
-                    [explorerCollapsed]="explorerCollapsed()"
+                    [explorerCollapsed]="explorerCollapsed() && !editorWait()"
                     (selected)="selectFile($event)"
                     (closed)="closeFile($event)"
                     (explorerToggled)="toggleExplorer()"
@@ -2254,6 +2254,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly creationDirectory = signal('');
   readonly explorerWidth = signal(288);
   readonly explorerCollapsed = signal(false);
+  /**
+   * Whether the file explorer is off screen: collapsed by the professor, or held back with the
+   * code editor while the repository is not ready. The professor's choice is kept for later.
+   */
+  readonly explorerHidden = computed(() => this.explorerCollapsed() || this.editorWait() !== null);
   readonly copilotWidth = signal(416);
   readonly worktree = computed(() => buildAuthoringTree(this.worktreeFiles()));
   readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
@@ -6607,7 +6612,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const rootFontSize = this.rootFontSizePx();
     const minimum = 18 * rootFontSize;
     const editorMinimum = 20 * rootFontSize;
-    const explorer = this.explorerCollapsed() ? 0 : this.explorerWidth() + 12;
+    const explorer = this.explorerHidden() ? 0 : this.explorerWidth() + 12;
     const available = layout
       ? layout.clientWidth - explorer - editorMinimum - 12
       : Number.POSITIVE_INFINITY;

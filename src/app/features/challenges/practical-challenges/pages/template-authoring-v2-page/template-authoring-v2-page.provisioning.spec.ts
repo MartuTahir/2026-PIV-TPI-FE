@@ -641,17 +641,40 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     const editorWait = (): HTMLElement | null =>
       host().querySelector('[data-testid="editor-repository-wait"]');
     const monaco = (): HTMLElement | null => host().querySelector('app-monaco-editor');
+    const explorerShown = (): boolean =>
+      host().querySelector<HTMLElement>('#authoring-explorer')?.style.display !== 'none';
+    const expandExplorer = (): HTMLElement | null =>
+      host().querySelector('app-authoring-open-files button.explorer-toggle');
 
-    it('shows a repository loading notice instead of Monaco and keeps the rest of the page', () => {
+    it('shows a repository loading notice instead of Monaco and the explorer', () => {
       api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
       render({ source: 'SNAPSHOT' });
 
       expect(monaco()).toBeNull();
       expect(editorWait()?.textContent).toContain('Cargando repositorio');
-      // The explorer, the open files bar and the banner stay on screen.
-      expect(host().querySelector('app-authoring-worktree')).not.toBeNull();
+      // The file explorer waits with the editor, and cannot be opened meanwhile.
+      expect(explorerShown()).toBe(false);
+      expect(host().querySelector('.editor-layout')?.classList).toContain('explorer-collapsed');
+      expect(expandExplorer()).toBeNull();
+      // The open files bar and the banner stay on screen.
       expect(host().querySelector('app-authoring-open-files')).not.toBeNull();
       expect(banner()).not.toBeNull();
+    });
+
+    it('keeps the explorer collapsed by the professor once the repository is ready', () => {
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
+      render({ source: 'SNAPSHOT' });
+      fixture.componentInstance.explorerCollapsed.set(true);
+      fixture.detectChanges();
+      expect(expandExplorer()).toBeNull();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(monaco()).not.toBeNull();
+      expect(explorerShown()).toBe(false);
+      expect(expandExplorer()).not.toBeNull();
     });
 
     it('waits for the challenge detail status before opening Monaco', () => {
@@ -672,6 +695,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(editorWait()).toBeNull();
       expect(monaco()).not.toBeNull();
+      expect(explorerShown()).toBe(true);
     });
 
     it('keeps Monaco closed while the READY content is still being compared', () => {
@@ -701,6 +725,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(editorWait()).toBeNull();
       expect(monaco()).not.toBeNull();
+      expect(explorerShown()).toBe(true);
     });
 
     it('closes Monaco when a save finds the repository being created', () => {
@@ -725,6 +750,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.detectChanges();
 
       expect(monaco()).toBeNull();
+      expect(explorerShown()).toBe(false);
       expect(editorWait()?.textContent).toContain('Cargando repositorio');
       expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
         'class Main { int a; }',
