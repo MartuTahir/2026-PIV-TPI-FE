@@ -174,3 +174,14 @@
     align-items: stretch;
   }
 }
+
+/* Compact form (a tab asked for it through its route data): the title row stays as it is, at its
+   h1 size; the description, the details and the actions step aside, and the card takes one line. */
+:host(.compact) {
+  padding: var(--space-3) var(--space-5);
+}
+
+:host(.compact) .header-main,
+:host(.compact) .top-nav-bar {
+  display: none;
+}

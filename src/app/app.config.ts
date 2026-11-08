@@ -5,7 +5,13 @@ import {
   provideAppInitializer,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
+import {
+  TitleStrategy,
+  provideRouter,
+  withComponentInputBinding,
+  withPreloading,
+  withViewTransitions,
+} from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
@@ -27,6 +33,7 @@ import { caseConverterInterceptor } from './core/interceptors/case-converter.int
 import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
+import { ShellPreloadStrategy } from './core/routing/shell-preload.strategy';
 import { LocalizedTitleStrategy } from './core/i18n/localized-title.strategy';
 import { provideI18n } from './core/i18n';
 import { provideSystemLanguage } from './core/config/system-settings';
@@ -40,7 +47,14 @@ import { SoberAccentService } from './core/accent/sober-accent.service';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      // The destinations of the sidebar load in the background right after the app does.
+      withPreloading(ShellPreloadStrategy),
+      // Each page change zooms the content out and the next one in (see `styles.css`).
+      withViewTransitions({ skipInitialTransition: true }),
+    ),
     provideHttpClient(
       withFetch(),
       withInterceptors([

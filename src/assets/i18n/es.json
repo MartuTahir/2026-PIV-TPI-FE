@@ -4341,8 +4341,20 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Inventario",
-      "wallet": "Inventario"
+      "economy": "Economía",
+      "wallet": "Inventario",
+      "resources": "Recursos",
+      "progress": "Mi progreso",
+      "community": "Comunidad",
+      "grades": "Calificaciones",
+      "ai": "IA",
+      "movements": "Movimientos"
+    },
+    "sidebar": {
+      "collapse": "Contraer el menú",
+      "expand": "Expandir el menú",
+      "terms": "Términos y condiciones",
+      "termsPlaceholder": "Aquí irían los términos y condiciones."
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -12853,7 +12865,8 @@
             "amountAmbiguous": "Usá 2 o 4 decimales: con 3 se confunden con miles.",
             "maxLength": "Usá un motivo de hasta 500 caracteres."
           },
-          "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes."
+          "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes.",
+          "revision": "Versión {{ version }} · actualizada: {{ date }}"
         }
       }
     },
@@ -18400,6 +18413,7 @@
         "originRequired": "Tenés que seleccionar un curso de origen para clonar.",
         "subjectRequired": "Tenés que seleccionar una materia.",
         "subjectUnavailable": "La materia elegida no está disponible. Elegí otra.",
+        "invalidGitHubOrganization": "Usá un nombre de organización válido: letras, números y guiones; no puede empezar ni terminar con guion.",
         "startBeforeToday": "La fecha de inicio no puede ser anterior a hoy.",
         "startRequired": "La fecha de inicio es obligatoria.",
         "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
@@ -18423,6 +18437,10 @@
     "layout": {
       "loading": "Cargando datos del curso...",
       "errorTitle": "Error al cargar el curso",
+      "membershipErrorTitle": "No pudimos comprobar tu acceso",
+      "membershipError": "No pudimos verificar el acceso al curso. Revisá tu conexión o reintentá en unos instantes; no hace falta volver a iniciar sesión.",
+      "retryMembership": "Reintentar consulta",
+      "retryingMembership": "Reintentando...",
       "backToCourses": "Volver a Mis Cursos",
       "archivedTitle": "Curso archivado",
       "archivedBody": "Este curso está archivado: podés consultar su información, pero ya no se puede modificar.",
@@ -18887,6 +18905,8 @@
       "gitLinked": "Vinculada",
       "gitNotLinked": "Todavía no vinculaste una organización de GitHub. Usá el botón para elegirla e instalar la app del curso.",
       "gitLink": "Vincular organización",
+      "gitChangeOrganization": "Cambiar organización",
+      "gitChangeOrganizationHint": "Se abrirá GitHub para que elijas la organización donde querés instalar la app del curso.",
       "gitLinking": "Redirigiendo a GitHub…",
       "gitLinkHint": "Vas a GitHub para elegir e instalar la app del curso y volvés a esta pantalla al terminar.",
       "gitUnsaved": "Guardá o descartá los cambios antes de vincular la organización.",
@@ -18959,6 +18979,7 @@
       "newTitle": "Nuevo enlace",
       "name": "Nombre *",
       "namePlaceholder": "Ej. Servidor de Discord / Carpeta de Drive",
+      "characterCount": "{{ used }} de {{ max }} caracteres",
       "description": "Descripción (opcional)",
       "descriptionPlaceholder": "Ej. Canal oficial de consultas y avisos",
       "url": "Enlace / URL *",
@@ -18975,6 +18996,7 @@
       "deleteConfirmBody": "Se borra «{{ name }}» de los links del curso.",
       "deleteConfirmAction": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
+      "nameTooLong": "El nombre no puede superar los {{ max }} caracteres.",
       "urlRequired": "Ingresá una dirección URL.",
       "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres."
     },
@@ -19073,6 +19095,8 @@
     "sectionCard": {
       "expandSubsection": "Desplegar {{ title }}",
       "collapseSubsection": "Plegar {{ title }}",
+      "showMore": "Mostrar más descripción",
+      "showLess": "Mostrar menos descripción",
       "outOfIndex": "Fuera del índice",
       "noDescription": "Sin descripción.",
       "restrictionsAria": "Restricciones de {{ title }}",
@@ -25190,6 +25214,8 @@
     "description": "Descripción",
     "descriptionOptional": "Descripción (opcional)",
     "descriptionPlaceholder": "Descripción u objetivos...",
+    "descriptionCount": "{used} de {max} caracteres",
+    "descriptionTooLong": "La descripción supera el máximo de {{ max }} caracteres.",
     "color": "Color",
     "biome": "Bioma (Mundo 3D)",
     "biomes": {
@@ -33905,6 +33931,9 @@
       "confirmAllocation": "Se fijará en {{ credits }} créditos el total asignado de {{ count }} alumno(s). Reemplaza su asignación anterior.",
       "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
+      "successTitle": "Créditos cargados",
+      "successOne": "{{ name }} recibió +{{ credits }} créditos. Ahora tiene {{ total }} asignados.",
+      "successMany": "Cada uno de los {{ count }} alumnos recibió +{{ credits }} créditos ({{ total }} en total).",
       "saving": "Aplicando créditos…",
       "invalidCredits": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores.",
       "reasonRequired": "En una recarga, escribí un comentario.",
@@ -33960,6 +33989,7 @@
       "PENDING_COURSE_POOL": "Mientras el curso no tenga presupuesto, la asistencia con IA no va a responder tus consultas. Avisale a tu equipo docente. Podés seguir resolviendo y entregar normalmente."
     },
     "updated": "Actualizado: {{ date }}",
+    "settling": "Tenés usos de la asistencia con IA que todavía se están confirmando: tu saldo puede cambiar.",
     "history": {
       "title": "Tus movimientos",
       "reserved": "Tenés {{ amount }} créditos reservados mientras se responden tus solicitudes de IA. No son un consumo: al terminar cada solicitud se descuenta solo lo usado.",

@@ -4341,8 +4341,20 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Inventory",
-      "wallet": "Inventory"
+      "economy": "Economy",
+      "wallet": "Inventory",
+      "resources": "Resources",
+      "progress": "My progress",
+      "community": "Community",
+      "grades": "Grades",
+      "ai": "AI",
+      "movements": "Movements"
+    },
+    "sidebar": {
+      "collapse": "Collapse the menu",
+      "expand": "Expand the menu",
+      "terms": "Terms and conditions",
+      "termsPlaceholder": "The terms and conditions would go here."
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -12853,7 +12865,8 @@
             "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
             "maxLength": "Use a reason of up to 500 characters."
           },
-          "distributableHint": "What teachers can distribute among students now."
+          "distributableHint": "What teachers can distribute among students now.",
+          "revision": "Version {{ version }} · updated: {{ date }}"
         }
       }
     },
@@ -18400,6 +18413,7 @@
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
         "subjectUnavailable": "The chosen subject is not available. Pick another one.",
+        "invalidGitHubOrganization": "Enter a valid organization name using letters, numbers, and hyphens; it can't start or end with a hyphen.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -18423,6 +18437,10 @@
     "layout": {
       "loading": "Loading course data...",
       "errorTitle": "Couldn't load the course",
+      "membershipErrorTitle": "We couldn't check your course access",
+      "membershipError": "We couldn't verify access to this course. Check your connection or try again shortly; you don't need to sign in again.",
+      "retryMembership": "Retry access check",
+      "retryingMembership": "Retrying...",
       "backToCourses": "Back to My Courses",
       "archivedTitle": "Archived course",
       "archivedBody": "This course is archived: you can view its information, but it can no longer be changed.",
@@ -18887,6 +18905,8 @@
       "gitLinked": "Linked",
       "gitNotLinked": "You haven't linked a GitHub organization yet. Use the button to choose one and install the course app.",
       "gitLink": "Link organization",
+      "gitChangeOrganization": "Change organization",
+      "gitChangeOrganizationHint": "GitHub will open so you can choose the organization where the course app should be installed.",
       "gitLinking": "Redirecting to GitHub…",
       "gitLinkHint": "You'll go to GitHub to choose and install the course app, then come back to this screen.",
       "gitUnsaved": "Save or discard your changes before linking the organization.",
@@ -18959,6 +18979,7 @@
       "newTitle": "New link",
       "name": "Name *",
       "namePlaceholder": "E.g. Discord server / Drive folder",
+      "characterCount": "{{ used }} of {{ max }} characters",
       "description": "Description (optional)",
       "descriptionPlaceholder": "E.g. Official channel for questions and announcements",
       "url": "Link / URL *",
@@ -18975,6 +18996,7 @@
       "deleteConfirmBody": "«{{ name }}» is removed from the course links.",
       "deleteConfirmAction": "Delete",
       "nameRequired": "Enter a name for the link.",
+      "nameTooLong": "The name cannot exceed {{ max }} characters.",
       "urlRequired": "Enter a URL.",
       "descriptionTooLong": "Description cannot exceed {{ max }} characters."
     },
@@ -19073,6 +19095,8 @@
     "sectionCard": {
       "expandSubsection": "Expand {{ title }}",
       "collapseSubsection": "Collapse {{ title }}",
+      "showMore": "Show more description",
+      "showLess": "Show less description",
       "outOfIndex": "Not in the index",
       "noDescription": "No description.",
       "restrictionsAria": "Restrictions of {{ title }}",
@@ -25190,6 +25214,8 @@
     "description": "Description",
     "descriptionOptional": "Description (optional)",
     "descriptionPlaceholder": "Description or goals...",
+    "descriptionCount": "{used} of {max} characters",
+    "descriptionTooLong": "The description exceeds the {{ max }} character limit.",
     "color": "Color",
     "biome": "Biome (3D World)",
     "biomes": {
@@ -33905,6 +33931,9 @@
       "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
+      "successTitle": "Credits added",
+      "successOne": "{{ name }} received +{{ credits }} credits. They now have {{ total }} allocated.",
+      "successMany": "Each of the {{ count }} students received +{{ credits }} credits ({{ total }} in total).",
       "saving": "Applying credits…",
       "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
       "reasonRequired": "Write a comment for a top-up.",
@@ -33960,6 +33989,7 @@
       "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
     },
     "updated": "Updated: {{ date }}",
+    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
       "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
