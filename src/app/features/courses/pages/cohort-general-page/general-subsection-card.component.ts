@@ -14,9 +14,9 @@ import {
 
 import {
   GenericBadge,
+  GenericDisclosure,
   GenericDropdown,
   GenericIcon,
-  GenericIconButton,
   GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
@@ -49,9 +49,9 @@ import { sectionBodyContent } from './section-body-content';
   standalone: true,
   imports: [
     GenericBadge,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
-    GenericIconButton,
     RichContentComponent,
     SectionMarkdownComponent,
     SectionResourcesContainerComponent,
@@ -106,9 +106,11 @@ export class GeneralSubsectionCardComponent {
   readonly expanded = linkedSignal(() => this.expandedByDefault());
 
   toggleExpanded(): void {
-    if (this.presentation().collapsible) {
-      this.expanded.update(open => !open);
-    }
+    this.expanded.update(open => !open);
+  }
+
+  setExpanded(open: boolean): void {
+    this.expanded.set(open);
   }
 
   readonly childSubsections = computed(() => this.subsectionsByParent()(this.subsection().id));

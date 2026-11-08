@@ -3,10 +3,10 @@ import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   afterNextRender,
   computed,
   effect,
-  ElementRef,
   inject,
   Injector,
   input,
@@ -20,10 +20,10 @@ import {
 import {
   GenericBadge,
   GenericDisclosure,
-  GenericStatusLabel,
   GenericDropdown,
   GenericIcon,
   GenericMenuItem,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -135,19 +135,13 @@ export class GeneralSectionCardComponent {
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
   /** Kit disclosure of the student view: it keeps its own open state. */
   private readonly studentDisclosure = viewChild(GenericDisclosure);
-
   constructor() {
     effect(() => {
       const state = this.bulkExpanded();
       if (state === null || state === undefined) return;
-      if (!this.section().settings.presentation.collapsible && state === false) return;
       untracked(() => {
         this.userOverrides.update(map => ({ ...map, [this.section().id]: state }));
         this.sectionExpanded.set(state);
-        const el = this.disclosureRef()?.nativeElement;
-        if (el && el.open !== state) {
-          el.open = state;
-        }
       });
     });
   }
@@ -192,13 +186,6 @@ export class GeneralSectionCardComponent {
       }
       return source.defaultExpanded;
     },
-  });
-
-  private readonly applyBulkExpansion = effect(() => {
-    const expanded = this.bulkExpanded();
-    if (expanded === null) return;
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
-    this.sectionExpanded.set(expanded);
   });
 
   isLocked(section: SectionResponse): boolean {
@@ -353,43 +340,19 @@ export class GeneralSectionCardComponent {
   }
 
   onSummaryClick(event: MouseEvent): void {
-    if (!this.section().settings.presentation.collapsible) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
-
-    if (moved || dragging) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (!moved && !dragging) this.setSectionExpanded(!this.sectionExpanded());
   }
 
-  setStudentExpanded(open: boolean): void {
-    if (!this.section().settings.presentation.collapsible) {
-      this.studentDisclosure()?.open.set(true);
-      return;
-    }
-    this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
-    this.sectionExpanded.set(open);
-  }
-
-  setSectionExpanded(event: Event): void {
-    if (!this.section().settings.presentation.collapsible) {
-      const target = event.currentTarget as HTMLDetailsElement;
-      if (!target.open) {
-        target.open = true;
-      }
-      this.sectionExpanded.set(true);
-      return;
-    }
-    const open = (event.currentTarget as HTMLDetailsElement).open;
+  setSectionExpanded(value: boolean | Event): void {
+    const open =
+      typeof value === 'boolean' ? value : (value.currentTarget as HTMLDetailsElement).open;
     this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
     this.sectionExpanded.set(open);
   }
