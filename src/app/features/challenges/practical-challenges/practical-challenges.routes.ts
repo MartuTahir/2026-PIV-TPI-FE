@@ -8,7 +8,6 @@ import { I18nPort } from '../../../core/i18n';
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
 import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/attempt-preparing-page.component';
 
-
 /**
  * Routes for the practical challenges (G05) slice, mounted by the challenges
  * hub under `/challenges/practical`.
@@ -132,33 +131,33 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       import('./pages/challenge-content-page/challenge-content-page.component').then(
         m => m.ChallengeContentPageComponent,
       ),
-    },
-    {
-      path: 'attempts/:attemptId/review-challenge',
-      title: () => inject(I18nPort).t('reviewAttempt.title'),
-      canMatch: [permissionGuard('viewAttemptEvidence')],
-      loadComponent: () =>
-        import('./pages/review-attempt-page/review-attempt-page.component').then(
-          m => m.ReviewAttemptPageComponent,
-        ),
-    },
-    {
-      path: 'attempts/:attemptId/review-submission',
-      title: () => inject(I18nPort).t('reviewAttempt.title'),
-      canMatch: [permissionGuard('viewAttemptEvidence')],
-      loadComponent: () =>
-        import('./pages/review-attempt-page/review-attempt-page.component').then(
-          m => m.ReviewAttemptPageComponent,
-        ),
-    },
-    {
-      path: 'challenges/:challengeId/review-content',
-      title: () => inject(I18nPort).t('reviewAuthoring.routeTitle'),
-      canMatch: [permissionGuard('authorChallenges')],
-      canDeactivate: [unsavedChangesGuard],
-      loadComponent: () =>
-        import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
-          m => m.ReviewChallengeAuthoringPageComponent,
-        ),
-    },
-  ];
+  },
+  {
+    path: 'attempts/:attemptId/review-challenge',
+    title: () => inject(I18nPort).t('reviewAttempt.title'),
+    canMatch: [permissionGuard('viewAttemptEvidence')],
+    loadComponent: () =>
+      import('./pages/review-attempt-page/review-attempt-page.component').then(
+        m => m.ReviewAttemptPageComponent,
+      ),
+  },
+  {
+    path: 'attempts/:attemptId/review-submission',
+    title: () => inject(I18nPort).t('reviewAttempt.title'),
+    canMatch: [permissionGuard('viewAttemptEvidence')],
+    loadComponent: () =>
+      import('./pages/review-attempt-page/review-attempt-page.component').then(
+        m => m.ReviewAttemptPageComponent,
+      ),
+  },
+  {
+    path: 'challenges/:challengeId/review-content',
+    title: () => inject(I18nPort).t('reviewAuthoring.routeTitle'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
+        m => m.ReviewChallengeAuthoringPageComponent,
+      ),
+  },
+];
