@@ -393,7 +393,11 @@ export class UnitNodeListComponent {
     // its challenge and is offered again every time the student runs out of lives.
     const done = !isRecovery && isDone(node);
     const status = this.statusOf(node);
-    const recoveryAvailable = (this.freeLives() ?? 0) <= 0;
+    const freeLives = this.freeLives();
+    // Null means the lives are still unknown: the row must not claim the recovery is available
+    // (or unavailable) until progress confirms it.
+    const recoveryKnown = freeLives !== null;
+    const recoveryAvailable = freeLives !== null && freeLives <= 0;
     const fogged = done ? undefined : this.fogged().get(node.id);
     const blockerTarget =
       fogged?.blockerId && fogged.blockerName
@@ -426,7 +430,9 @@ export class UnitNodeListComponent {
       typeIcon: isRecovery ? 'heart' : TYPE_ICON[node.type],
       isExam: node.type === 'boss',
       statusLabel: isRecovery
-        ? this.i18n.t(recoveryAvailable ? 'hexWorld.recoverLife' : 'unitNodeList.recoveryWaiting')
+        ? recoveryKnown
+          ? this.i18n.t(recoveryAvailable ? 'hexWorld.recoverLife' : 'unitNodeList.recoveryWaiting')
+          : this.i18n.t('roadmapLabels.livesPolicy.RECOVERY')
         : fogged
           ? this.i18n.t('unitNodeList.locked')
           : status.label,

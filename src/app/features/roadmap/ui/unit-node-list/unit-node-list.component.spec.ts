@@ -324,6 +324,11 @@ describe('UnitNodeListComponent', () => {
     };
     const el = render([recovery]);
     const fixture = fixtures.get(el)!;
+    // Unknown lives (still loading, or a preview without lives) do not claim availability.
+    expect(el.textContent).not.toContain('Recuperar vida');
+    expect(el.textContent).not.toContain('Solo sin vidas');
+    expect(el.textContent).toContain('Recuperación');
+
     fixture.componentRef.setInput('freeLives', 0);
     fixture.detectChanges();
 
