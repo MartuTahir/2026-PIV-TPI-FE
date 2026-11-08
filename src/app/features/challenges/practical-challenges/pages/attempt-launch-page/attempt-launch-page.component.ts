@@ -75,7 +75,6 @@ import {
   knownWorkspaceStatus,
   sessionPollIntervalMs,
 } from '../../data-access/workspace-status';
-import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 import {
   LaunchOs,
   detectLaunchOs,
@@ -133,7 +132,6 @@ interface IssuedCode {
     GenericButton,
     GenericCallout,
     GenericStatusLabel,
-    GradeReviewNoticeComponent,
     LaunchWizardComponent,
     NgTemplateOutlet,
     TPipe,
@@ -141,7 +139,6 @@ interface IssuedCode {
   ],
   template: `
     <section class="page launch">
-      <tpi-grade-review-notice [attemptId]="attemptId()" />
       @if (!isDesktop()) {
         <app-desktop-only-notice />
       } @else if (!validAttempt() && !starting()) {
