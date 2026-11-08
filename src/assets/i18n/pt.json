@@ -28608,7 +28608,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Criando o repositório no GitHub…",
-    "creatingBody": "Agora você pode editar o template. Salvamos suas alterações neste navegador e você poderá salvá-las no repositório assim que terminar.",
+    "creatingBody": "O editor de código abre assim que terminar. As alterações que você já fez continuam salvas neste navegador e você poderá salvá-las no repositório.",
     "ready": "O repositório está pronto. Agora você pode salvar.",
     "failedTitle": "Não foi possível criar o repositório",
     "failedBody": "Suas alterações continuam salvas neste navegador. Tente criar de novo para poder salvar.",
@@ -29216,6 +29216,11 @@
     "loadingTitle": "Carregando desafio…",
     "untitledChallenge": "Desafio sem título",
     "tabFocusHint": "Tab move o foco · Ctrl+M para voltar a indentar",
+    "editorWait": {
+      "loadingTitle": "Carregando repositório",
+      "loadingBody": "O editor abre quando o repositório do desafio estiver pronto. Enquanto isso, você pode revisar o restante da página.",
+      "unavailable": "O editor abre quando o repositório estiver disponível. Confira o aviso acima para tentar novamente."
+    },
     "statementPreviewTab": "Visualização",
     "statementPreviewEmpty": "Escreva o enunciado em Conteúdo para ver a prévia.",
     "exitCourse": "Voltar ao curso",
