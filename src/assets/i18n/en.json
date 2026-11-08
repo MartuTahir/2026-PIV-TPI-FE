@@ -628,6 +628,7 @@
       "attempt-ownership-forbidden": "That attempt does not belong to you.",
       "attempts-exhausted": "You have no attempts left for this challenge.",
       "attempt-cooldown-active": "You cannot open another attempt yet. Wait a few minutes.",
+      "accounting-reservation-rejected": "We could not reserve what this attempt needs. Check your lives and items and try again.",
       "attempt-type-not-allowed": "This challenge does not allow that type of attempt.",
       "active-attempt-exists": "You already have an attempt pending correction for this challenge.",
       "service-unavailable": "The service is not available right now. Try again in a few minutes.",
@@ -6506,8 +6507,7 @@
       "applicability": {
         "ALL": "Works in every challenge",
         "THEORETICAL_ONLY": "Works only in theoretical quizzes",
-        "PRACTICAL_ONLY": "Works only in practical programming exercises",
-        "NO_EXAMS": "Works in theoretical and practical exercises, but not in exams"
+        "PRACTICAL_ONLY": "Works only in practical programming exercises"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Used up on every attempt, whether you pass or not",
@@ -6521,6 +6521,8 @@
       "protectionOne": "{{ n }} protection",
       "protectionMany": "{{ n }} protections",
       "whereItWorks": "Where it works",
+      "examEligibility": "Exam eligibility",
+      "usableInExams": { "yes": "Also allowed in exams", "no": "Not allowed in exams" },
       "effect": "Effect",
       "targetXp": "the XP",
       "targetCoins": "the coins",
@@ -6613,8 +6615,7 @@
       "applicable": {
         "ALL": "All challenges",
         "THEORETICAL_ONLY": "Theoretical only",
-        "PRACTICAL_ONLY": "Practical only",
-        "NO_EXAMS": "No exams"
+        "PRACTICAL_ONLY": "Practical only"
       },
       "boostMode": {
         "TTL": "By time (duration)",
@@ -6678,6 +6679,8 @@
       "lockedBody": "The mechanics were set when publishing and cannot be changed, to keep purchases consistent.",
       "chargesTerm": "Failures it absorbs",
       "whereTerm": "Where it applies",
+      "usableInExamsTerm": "Can it be used in exams?",
+      "usableInExamsHint": "When enabled, this item can also be used in graded challenges.",
       "xpMultiplierTerm": "XP multiplier",
       "coinsMultiplierTerm": "Coin multiplier",
       "modeTerm": "Mode and duration",
@@ -8166,8 +8169,7 @@
           "applies": {
             "ALL": "All challenges",
             "THEORETICAL_ONLY": "Theory only",
-            "PRACTICAL_ONLY": "Practice only",
-            "NO_EXAMS": "No exams"
+            "PRACTICAL_ONLY": "Practice only"
           },
           "unnamed": "Unnamed lot"
         },
@@ -16761,12 +16763,15 @@
       "levelMax": "Level {{ level }} · top level"
     },
     "inventory": {
-      "uses": "{{ left }} of {{ max }} uses",
+      "uses": "{{ left }} of {{ max }} uses left",
       "backpackOf": "{{ course }} backpack",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
+      "inUseBadge": "In use",
+      "inUseNotice": "This item is in use in a challenge: it goes back to its row when it ends.",
+      "overflow": "You have more equipped items than fit: remove some.",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
       "scopeHints": {
@@ -16789,7 +16794,8 @@
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed.",
-        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row."
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row.",
+        "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "That row already has an item with that effect. Use another row."
       },
       "filters": {
         "title": "Available items",
@@ -16839,7 +16845,8 @@
       "examMark": "E",
       "usableInExams": "Also works in exams",
       "units": "units",
-      "uses": "{{ charges }} uses"
+      "inUse": "in use in a challenge",
+      "uses": "{{ charges }} uses left"
     },
     "backpack": {
       "label": "Course backpack"
@@ -16877,7 +16884,8 @@
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
         "usesLeft": "Uses left",
-        "note": "Reason"
+        "note": "Reason",
+        "balance": "Total balance"
       },
       "resource": "Resource",
       "resources": {
@@ -16904,7 +16912,20 @@
         "future": "The \"to\" date cannot be after today."
       },
       "inPeriod": "In this period:",
-      "coinsUnit": "coins",
+      "directionLabel": "Operation type",
+      "direction": {
+        "all": "All",
+        "credit": "Credits",
+        "debit": "Uses"
+      },
+      "stats": {
+        "credited": "Credited",
+        "spent": "Spent",
+        "reserved": "Reserved",
+        "periodHint": "in the selected period",
+        "nowHint": "today"
+      },
+      "balanceAfter": "Total balance {{ balance }}",
       "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",
@@ -26660,6 +26681,7 @@
       "validation": "We could not prepare the attempt with these values. Return to the course node and open it from there.",
       "missing": "This challenge is no longer available. Return to the course and refresh the roadmap.",
       "exhausted": "You have no attempts left for this challenge.",
+      "insufficientLives": "This attempt stakes a life and you have none free. You can try again once you have a free life.",
       "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",

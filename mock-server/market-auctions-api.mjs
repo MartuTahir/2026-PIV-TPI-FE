@@ -31,7 +31,8 @@ export function registerMarketAuctionsMock(app) {
         description: 'Absorbe 2 intentos fallidos en desafíos prácticos.',
         configuration: {
           charges: 2,
-          applicable_challenges: 'NO_EXAMS',
+          applicable_challenges: 'ALL',
+          usable_in_exams: false,
         },
       },
     },

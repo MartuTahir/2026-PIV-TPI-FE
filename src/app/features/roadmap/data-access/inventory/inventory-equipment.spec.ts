@@ -8,6 +8,7 @@ import {
   equippedIds,
   equippedStrays,
   fitsFilter,
+  heldScopes,
   isBackpackFull,
   onTopOfEquipped,
   pickedUnits,
@@ -234,6 +235,91 @@ describe('inventory equipment', () => {
 
       expect(result.items).toHaveLength(10);
       expect(result.fits).toBe(true);
+    });
+
+    it('always sends a unit in use in its own row, so the save never erases it', () => {
+      const result = onTopOfEquipped(
+        [
+          fresh('r', 'RESERVED', { equippedRow: 'THEORETICAL' }),
+          // The old NO_EXAMS scope and its row: Accounting no longer stores them, the wire may.
+          fresh('n', 'RESERVED', {
+            applicableChallengeScope:
+              'NO_EXAMS' as BackendEquipSummaryItem['applicableChallengeScope'],
+            equippedRow: 'EXERCISES_ONLY' as BackendEquipSummaryItem['equippedRow'],
+          }),
+          fresh('b', 'AVAILABLE'),
+        ],
+        ids(),
+        ids('b'),
+      );
+
+      expect(result.fits).toBe(true);
+      expect(result.items).toContainEqual({ itemInstanceId: 'r', row: 'THEORETICAL' });
+      expect(result.items).toContainEqual({ itemInstanceId: 'n', row: 'EXERCISES_ONLY' });
+    });
+
+    it('does not send a unit in use without a row: Accounting has nowhere to keep it', () => {
+      const result = onTopOfEquipped([fresh('r', 'RESERVED')], ids(), ids());
+
+      expect(result.items).toEqual([]);
+    });
+
+    it('counts a unit in use against its row when it places the new ones', () => {
+      const general = [
+        fresh('a0', 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+        fresh('a1', 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+        fresh('r', 'RESERVED', { equippedRow: 'ALL_CHALLENGES' }),
+      ];
+      const result = onTopOfEquipped([...general, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+
+      // Todos los desafíos holds the unit in use: the general one goes to the next row, Prácticos.
+      expect(result.items.find(item => item.itemInstanceId === 'b')).toEqual({
+        itemInstanceId: 'b',
+        row: 'PRACTICAL',
+      });
+    });
+
+    it('does not fit a new unit whose only row is held by units in use', () => {
+      const practical = [
+        fresh('p0', 'EQUIPPED', { applicableChallengeScope: 'PRACTICAL_ONLY' }),
+        fresh('p1', 'EQUIPPED', { applicableChallengeScope: 'PRACTICAL_ONLY' }),
+        fresh('r', 'RESERVED', {
+          applicableChallengeScope: 'PRACTICAL_ONLY',
+          equippedRow: 'PRACTICAL',
+        }),
+      ];
+      const result = onTopOfEquipped(
+        [...practical, fresh('b', 'AVAILABLE', { applicableChallengeScope: 'PRACTICAL_ONLY' })],
+        ids(),
+        ids('b'),
+      );
+
+      expect(result.fits).toBe(false);
+    });
+  });
+
+  describe('units in use in a challenge', () => {
+    it('count against the nine: their slot is held until the challenge ends', () => {
+      const items = [
+        unit('r1', { status: 'RESERVED', applicableChallengeScope: 'PRACTICAL_ONLY' }),
+        unit('r2', { status: 'RESERVED', applicableChallengeScope: 'PRACTICAL_ONLY' }),
+        unit('r3', { status: 'RESERVED', applicableChallengeScope: 'PRACTICAL_ONLY' }),
+        ...units('p', 1, { applicableChallengeScope: 'PRACTICAL_ONLY' }),
+      ];
+      const stacks = equippableStacks(items);
+      const held = heldScopes(items);
+
+      expect(held).toEqual(['PRACTICAL_ONLY', 'PRACTICAL_ONLY', 'PRACTICAL_ONLY']);
+      expect(canPickMore(stacks[0], ids(), stacks)).toBe(true);
+      expect(canPickMore(stacks[0], ids(), stacks, held)).toBe(false);
+      expect(isBackpackFull(ids(), stacks, held)).toBe(true);
+      expect(pressStack(stacks[0], ids(), stacks, held).blocked).toBe(true);
+    });
+
+    it('leave out a unit in use whose scope has no row', () => {
+      const odd = unit('o', { status: 'RESERVED', applicableChallengeScope: 'SOMETHING_NEW' });
+
+      expect(heldScopes([odd])).toEqual([]);
     });
   });
 

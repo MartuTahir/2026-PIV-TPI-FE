@@ -781,6 +781,13 @@ describe('AccountingPageComponent', () => {
       ]);
     });
 
+    it('gives the list of movements the coins the course holds', async () => {
+      const { host } = await open(`/accounting/movements?course=${first.courseId}`);
+      const list = host.querySelector('app-wallet-movements')?.textContent ?? '';
+
+      expect(list.replace(/\s+/g, ' ')).toContain(`Reservados ${first.reservedCoins} hoy`);
+    });
+
     describe('the coins card of the wallet', () => {
       const title = (host: HTMLElement): string =>
         (host.querySelector('generic-title')?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -1107,7 +1114,7 @@ describe('AccountingPageComponent', () => {
       expect(alert?.textContent).toContain(expectedSnippet);
       expect(rejected.accounting.applyEquipped).toHaveBeenCalledWith([]);
       expect(rejected.accounting.reload).not.toHaveBeenCalled();
-      expect(rejected.accounting.reloadItems).not.toHaveBeenCalled();
+      expect(rejected.accounting.reloadItems).toHaveBeenCalledTimes(1);
     };
 
     it('says which items could not be equipped when reserved for a challenge', async () => {

@@ -30,14 +30,17 @@ function pendingPlay(): {
 
 describe('PodiumScore playback ownership', () => {
   let created: AudioDouble[];
+  let initialPlay: Promise<void> | undefined;
 
   beforeEach(() => {
     created = [];
+    initialPlay = undefined;
     vi.stubGlobal(
       'Audio',
       class extends AudioDouble {
         constructor() {
           super();
+          if (initialPlay) this.play.mockReturnValueOnce(initialPlay);
           created.push(this);
         }
       },
@@ -61,6 +64,40 @@ describe('PodiumScore playback ownership', () => {
     expect(created[0].pause).toHaveBeenCalledTimes(1);
   });
 
+  it('pauses the initial pending play and resumes without resetting the position', async () => {
+    const score = new PodiumScore();
+    const waiting = pendingPlay();
+    initialPlay = waiting.promise;
+    const enabled = score.enable();
+    const audio = created[0];
+    audio.currentTime = 2;
+
+    score.pause(true);
+    expect(audio.pause).toHaveBeenCalledTimes(1);
+    score.pause(false);
+    expect(audio.play).toHaveBeenCalledTimes(2);
+    waiting.reject(new DOMException('Paused by visibility', 'AbortError'));
+
+    expect(await enabled).toBe(true);
+    expect(audio.currentTime).toBe(2);
+    score.cue({ tier: 'gold', progress: 0 });
+    expect(audio.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not resume on visibility after a pending enable was stopped', async () => {
+    const score = new PodiumScore();
+    const waiting = pendingPlay();
+    initialPlay = waiting.promise;
+    const enabled = score.enable();
+    score.pause(true);
+    score.stop();
+    waiting.reject(new DOMException('Playback stopped', 'AbortError'));
+
+    expect(await enabled).toBeUndefined();
+    score.pause(false);
+    expect(created[0].play).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a rejected playback without throwing', async () => {
     const score = new PodiumScore();
     const first = score.enable();
@@ -78,7 +115,7 @@ describe('PodiumScore playback ownership', () => {
     expect(await score.enable()).toBe(true);
 
     waiting.resolve();
-    expect(await older).toBe(false);
+    expect(await older).toBeUndefined();
     expect(created[0].pause).not.toHaveBeenCalled();
   });
 
@@ -92,7 +129,7 @@ describe('PodiumScore playback ownership', () => {
     expect(await score.enable()).toBe(true);
 
     waiting.resolve();
-    expect(await older).toBe(false);
+    expect(await older).toBeUndefined();
     expect(created).toHaveLength(2);
     expect(created[1].pause).not.toHaveBeenCalled();
   });
@@ -107,7 +144,7 @@ describe('PodiumScore playback ownership', () => {
     expect(await score.enable()).toBe(true);
 
     waiting.reject(new Error('old playback failed'));
-    expect(await older).toBe(false);
+    expect(await older).toBeUndefined();
     score.pause(true);
     expect(created[1].pause).toHaveBeenCalledTimes(1);
   });
@@ -121,7 +158,7 @@ describe('PodiumScore playback ownership', () => {
     score.stop();
 
     waiting.resolve();
-    expect(await older).toBe(false);
+    expect(await older).toBeUndefined();
     expect(created[0].pause).toHaveBeenCalledTimes(1);
   });
 
@@ -146,6 +183,7 @@ describe('PodiumScore playback ownership', () => {
     await score.enable();
     const waiting = pendingPlay();
     created[0].play.mockReturnValueOnce(waiting.promise);
+    score.pause(true);
     score.pause(false);
     score.dispose();
     expect(await score.enable()).toBe(true);

@@ -14,6 +14,7 @@ import {
   type PodiumSceneFactory,
   type PodiumSceneHandle,
 } from './podium-scene.loader';
+import { PodiumScore } from './podium-score';
 import type { PodiumAvatar } from './podium-scene/podium-avatar';
 import { RankingPodium3dComponent } from './ranking-podium-3d.component';
 import type { RankingPodiumStageStep } from './ranking-podium-3d.models';
@@ -171,6 +172,37 @@ describe('RankingPodium3dComponent', () => {
   });
 
   describe('scene', () => {
+    it('keeps the music toggle enabled when a superseded request settles last', async () => {
+      let finishOlder!: (result: undefined) => void;
+      const older = new Promise<undefined>(resolve => {
+        finishOlder = resolve;
+      });
+      const enable = vi
+        .spyOn(PodiumScore.prototype, 'enable')
+        .mockReturnValueOnce(older)
+        .mockResolvedValueOnce(true);
+      try {
+        render(STEPS);
+        await fixture.whenStable();
+        const notify = vi.mocked(scene.setPresentationListener).mock.calls[0][0]!;
+        notify({ tier: 'gold', progress: 0 });
+        fixture.detectChanges();
+        const sound = el.querySelector<HTMLButtonElement>('.podium-cinema-sound')!;
+        sound.click();
+        sound.click();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(sound.getAttribute('aria-pressed')).toBe('true');
+
+        finishOlder(undefined);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(sound.getAttribute('aria-pressed')).toBe('true');
+      } finally {
+        enable.mockRestore();
+      }
+    });
+
     it('ends a presentation when the full ranking panel opens', async () => {
       render(STEPS);
       await fixture.whenStable();
