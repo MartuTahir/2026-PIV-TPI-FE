@@ -1540,6 +1540,7 @@
         "passedOver": "You scored more than {{ value }} points and met every condition.",
         "failed": "You did not pass the challenge.",
         "failedUnder": "Your result did not reach {{ value }} points.",
+        "failedAtThreshold": "Your result reached {{ value }} points, but passing requires exceeding them.",
         "failedMinimum": "Your result is over {{ value }} points, but {{ names }} stayed below its minimum.",
         "failedMinimumOnly": "{{ names }} stayed below its minimum.",
         "pending": "The correction has not finished yet."
@@ -15199,7 +15200,7 @@
         "noStudentsBody": "There are no students with recorded activity in this course yet.",
         "orderNote": "Sorted by urgency: highest risk first and, within each level, whoever has been inactive the longest.",
         "searchLabel": "Search student",
-        "searchPlaceholder": "First or last name",
+        "searchPlaceholder": "First name, last name, email or legajo",
         "filterRisk": "Risk",
         "filterTrend": "Trend",
         "searchTooShort": "Type at least 2 letters to search.",
@@ -16711,20 +16712,27 @@
     },
     "scopes": {
       "ALL": {
-        "label": "All challenges",
-        "description": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them."
+        "label": "All challenges"
       },
       "PRACTICAL_ONLY": {
-        "label": "Practical",
-        "description": "Practical challenges, even in exams."
+        "label": "Practical"
       },
       "THEORETICAL_ONLY": {
-        "label": "Theoretical",
-        "description": "Theoretical challenges, even in exams."
+        "label": "Theoretical"
+      }
+    },
+    "rows": {
+      "PRACTICAL": {
+        "label": "Practical",
+        "hint": "Items for practical challenges."
       },
-      "NO_EXAMS": {
-        "label": "Exercises only",
-        "description": "Practical and theoretical exercises, but NOT in exams."
+      "THEORETICAL": {
+        "label": "Theoretical",
+        "hint": "Items for theoretical challenges."
+      },
+      "ALL_CHALLENGES": {
+        "label": "All challenges",
+        "hint": "Items for practical and theoretical challenges."
       }
     },
     "itemStatus": {
@@ -16765,10 +16773,9 @@
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
       "scopeHints": {
-        "ALL": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them.",
-        "PRACTICAL_ONLY": "Even in exams.",
-        "THEORETICAL_ONLY": "Even in exams.",
-        "NO_EXAMS": "Practical and theoretical, but NOT in exams."
+        "ALL": "They work in both practical and theoretical challenges.",
+        "PRACTICAL_ONLY": "Practical challenges.",
+        "THEORETICAL_ONLY": "Theoretical challenges."
       },
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
@@ -16825,9 +16832,16 @@
       "chosenSlot": "Chosen {{ scope }} slot",
       "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
       "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
-      "equippedTitle": "Equipped items"
+      "equippedTitle": "Equipped items",
+      "exams": {
+        "badge": "Exams",
+        "usable": "The E means it also works in exams.",
+        "notUsable": "Not used in exams: in an exam it stays in the backpack."
+      }
     },
     "slot": {
+      "examMark": "E",
+      "usableInExams": "Also works in exams",
       "units": "units",
       "inUse": "in use in a challenge",
       "uses": "{{ charges }} uses left"
@@ -17025,8 +17039,8 @@
       },
       "itemUse": {
         "title": "Which items does a challenge use?",
-        "step1": "Only equipped items enter your challenges. You can equip or remove one unless it is in use in a challenge; items a challenge does not spend stay equipped in their row.",
-        "step2": "The row where you equip an item decides which challenges use it: a general one in Practical only goes into practical challenges.",
+        "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
+        "step2": "The row decides which challenges use the item: Practical, Theoretical or both in All challenges. Only items with an E go into an exam.",
         "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }
     },
@@ -32467,7 +32481,7 @@
       "challengeSelectPlaceholder": "Choose the corresponding challenge",
       "tagsLabel": "Tags",
       "tagsPlaceholder": "java, spring, algorithms",
-      "tagsHint": "Between 1 and 5, separated by commas.",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
       "submitQuestion": "Publish question",
       "submitResolution": "Publish resolution",
       "retryAttachments": "Retry attachments",
@@ -32499,8 +32513,8 @@
       "titleHint": "Between 10 and 255 characters. Describe what you need to solve.",
       "bodyLabel": "Question (required)",
       "bodyHint": "Use Markdown to explain the problem, what you tried and the expected result. Up to 30,000 characters.",
-      "tagsLabel": "Tags (required)",
-      "tagsHint": "Between 1 and 5, separated by commas.",
+      "tagsLabel": "Tags (optional)",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
       "selectedTags": "Question tags",
       "write": "Write",
       "preview": "Preview",
@@ -32526,7 +32540,7 @@
         "summary": "Review the marked fields before publishing.",
         "title": "Enter a title between 10 and 255 characters, without null characters.",
         "body": "Enter a question up to 30,000 characters, without null characters.",
-        "tags": "Enter between 1 and 5 tags. Each must contain between 1 and 50 valid characters.",
+        "tags": "You can enter up to 5 tags. Each must contain between 1 and 50 valid characters.",
         "serverField": "The server did not accept this field. Review it and publish again."
       },
       "errors": {

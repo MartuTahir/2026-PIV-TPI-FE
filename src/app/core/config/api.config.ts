@@ -113,6 +113,12 @@ export const API = {
   bannerUploadUrl: `${API_BASE}/api/users/me/banner/upload-url`,
   banner: `${API_BASE}/api/users/me/banner`,
   profile: (id: string) => `${API_BASE}/api/users/profile/${id}`,
+  /**
+   * Profile of a student of a cohort the caller teaches: name, e-mail and legajo. users-service
+   * asks Courses for the teaching assignment and the enrollment on every read; any other pair is 403.
+   */
+  profileInCohort: (id: string, cohortId: string) =>
+    `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/cohorts/${encodeURIComponent(cohortId)}`,
   // Profile card of another account; any signed-in role may read it, a STUDENT included.
   /** Extended profile of another account (read only, scoped by the caller's role). */
   otherProfileDetails: (id: string) =>

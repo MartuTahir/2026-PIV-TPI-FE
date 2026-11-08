@@ -35,7 +35,7 @@
           <generic-badge [tone]="row.section.tone" [appearance]="row.section.appearance" size="sm">
             {{ row.section.labelKey | t }}
           </generic-badge>
-          <small>{{ 'accounting.inventory.scopeHints.' + row.section.scope | t }}</small>
+          <small>{{ row.section.hintKey | t }}</small>
         </div>
         <div class="slots">
           @for (cell of row.cells; track $index) {
@@ -61,10 +61,15 @@
                     class="drag"
                     [appPickTile]="'slot:' + cell.id"
                     cdkDrag
-                    [cdkDragData]="{ from: 'slot', instanceId: cell.id, scope: cell.item.scope }"
+                    [cdkDragData]="{
+                      from: 'slot',
+                      instanceId: cell.id,
+                      scope: cell.item.scope,
+                      usableInExams: cell.item.usableInExams,
+                    }"
                     [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
                     [cdkDragDisabled]="saving() || cell.locked"
-                    (cdkDragStarted)="dragStarted.emit(cell.item.scope)"
+                    (cdkDragStarted)="dragStarted.emit(cell.item)"
                     (cdkDragEnded)="dragEnded.emit()"
                   >
                     <app-accounting-item-slot
