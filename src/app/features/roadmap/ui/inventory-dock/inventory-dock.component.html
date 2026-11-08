@@ -6,6 +6,7 @@
       <app-lives
         [current]="view().currentLives"
         [max]="max < view().currentLives ? view().currentLives : max"
+        [reserved]="view().reservedLives"
         [size]="18"
       />
       <span class="lives-label ui-font">
@@ -15,7 +16,12 @@
         }}
       </span>
     } @else {
-      <app-lives [current]="view().currentLives" [max]="view().currentLives" [size]="18" />
+      <app-lives
+        [current]="view().currentLives"
+        [max]="view().currentLives"
+        [reserved]="view().reservedLives"
+        [size]="18"
+      />
       <span class="lives-label ui-font">
         {{ 'inventoryRm.livesCurrent' | t: { current: view().currentLives } }}
       </span>
@@ -32,6 +38,14 @@
             }
     }}
   </p>
+  @if (view().reservedLives > 0) {
+    <p class="tally ui-font reserved-in">
+      {{
+        (reservedIn().length > 0 ? 'inventoryRm.reservedIn' : 'inventoryRm.reservedUnknown')
+          | t: { titles: reservedIn().join(' · ') }
+      }}
+    </p>
+  }
 </section>
 
 <section class="sec">

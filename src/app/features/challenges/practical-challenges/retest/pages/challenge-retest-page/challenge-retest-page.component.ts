@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Subscription, switchMap, takeWhile, tap, timer } from 'rxjs';
 
@@ -41,6 +42,9 @@ import { RetestCandidatesComponent } from '../../ui/retest-candidates/retest-can
 /** Time between two reads of a batch that is still running. */
 const POLL_INTERVAL_MS = 3000;
 
+/** Query parameter that keeps the open batch in the URL, so a reload does not lose it. */
+const BATCH_QUERY_PARAM = 'batch';
+
 /** Longest reason the backend accepts. */
 const MAX_REASON_LENGTH = 2000;
 
@@ -51,6 +55,7 @@ type FailureKey =
   | 'challengeRetest.request.conflict'
   | 'challengeRetest.request.notFound'
   | 'challengeRetest.batch.loadFailed'
+  | 'challengeRetest.batch.retryFailed'
   | 'challengeRetest.ai.failed'
   | 'challengeRetest.confirm.failed';
 
@@ -96,13 +101,34 @@ type FailureKey =
         <generic-callout tone="danger">{{ key | t }}</generic-callout>
       }
 
-      @if (loading()) {
-        <generic-spinner [label]="'challengeRetest.candidates.heading' | t" />
+      @if (batch(); as current) {
+        <section [attr.aria-label]="'challengeRetest.batch.heading' | t">
+          <h2>{{ 'challengeRetest.batch.heading' | t }}</h2>
+          @if (current.confirmedAt) {
+            <generic-callout tone="success">
+              {{ 'challengeRetest.confirm.done' | t }}
+            </generic-callout>
+          }
+          <tpi-retest-batch
+            [batch]="current"
+            [students]="students()"
+            [excludedIds]="excluded()"
+            [authorizing]="authorizing()"
+            [confirming]="confirming()"
+            [retryingId]="retryingId()"
+            (excludedChange)="excluded.set($event)"
+            (authorize)="authorizeAi()"
+            (retry)="retryItem($event)"
+            (confirm)="confirmOpen.set(true)"
+          />
+        </section>
+      } @else if (loading()) {
+        <generic-spinner size="sm" [label]="'challengeRetest.candidates.heading' | t" />
       } @else if (loadFailed()) {
         <generic-button variant="secondary" (click)="loadCandidates()">
           {{ 'challengeRetest.candidates.retry' | t }}
         </generic-button>
-      } @else if (batch() === null) {
+      } @else {
         <section [attr.aria-label]="'challengeRetest.candidates.heading' | t">
           <h2>{{ 'challengeRetest.candidates.heading' | t }}</h2>
           <div class="retest-page__bar">
@@ -159,27 +185,6 @@ type FailureKey =
             }}
           </generic-button>
         </section>
-      } @else {
-        <section [attr.aria-label]="'challengeRetest.batch.heading' | t">
-          <h2>{{ 'challengeRetest.batch.heading' | t }}</h2>
-          @if (batch(); as current) {
-            @if (current.confirmedAt) {
-              <generic-callout tone="success">
-                {{ 'challengeRetest.confirm.done' | t }}
-              </generic-callout>
-            }
-            <tpi-retest-batch
-              [batch]="current"
-              [students]="students()"
-              [excludedIds]="excluded()"
-              [authorizing]="authorizing()"
-              [confirming]="confirming()"
-              (excludedChange)="excluded.set($event)"
-              (authorize)="authorizeAi()"
-              (confirm)="confirmOpen.set(true)"
-            />
-          }
-        </section>
       }
     </app-page>
 
@@ -207,6 +212,8 @@ export class ChallengeRetestPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   /** The challenge, from the route. */
   readonly challengeId = input.required<string>();
@@ -225,6 +232,7 @@ export class ChallengeRetestPageComponent {
   protected readonly requesting = signal(false);
   protected readonly authorizing = signal(false);
   protected readonly confirming = signal(false);
+  protected readonly retryingId = signal<string | null>(null);
   protected readonly confirmOpen = signal(false);
   protected readonly failure = signal<FailureKey | null>(null);
   protected readonly reasonError = signal('');
@@ -252,17 +260,150 @@ export class ChallengeRetestPageComponent {
 
   private polling: Subscription | undefined;
   private pendingKey: { readonly body: string; readonly key: string } | undefined;
+  /** Batch whose read is in flight, so two sources of the same id do not open it twice. */
+  private openingBatchId: string | null = null;
+  /** Whether the challenge input is already available, so the first query emission is not read too early. */
+  private ready = false;
 
   constructor() {
     effect(() => {
       const id = this.challengeId();
       untracked(() => {
         if (id) {
-          this.loadCandidates();
+          this.initialize();
         }
       });
     });
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      if (!this.ready) {
+        return;
+      }
+      const id = this.challengeId();
+      if (!id) {
+        return;
+      }
+      const batchId = params.get(BATCH_QUERY_PARAM);
+      if (batchId === null) {
+        if (this.batch() !== null) {
+          this.clearBatch();
+          this.loadCandidates();
+        }
+        return;
+      }
+      if (batchId === this.batch()?.batchId || batchId === this.openingBatchId) {
+        return;
+      }
+      this.openBatch(batchId);
+    });
     this.destroyRef.onDestroy(() => this.polling?.unsubscribe());
+  }
+
+  /**
+   * Starts the screen for a challenge: reads the attempts and resumes the batch named in the URL, or the newest
+   * open batch when the URL names none. A reload therefore lands on the batch the professor was working on.
+   */
+  private initialize(): void {
+    this.ready = false;
+    this.polling?.unsubscribe();
+    this.batch.set(null);
+    this.excluded.set(new Set());
+    this.selected.set(new Set());
+    this.failure.set(null);
+    this.reasonError.set('');
+    this.loadCandidates();
+    const batchId = this.route.snapshot.queryParamMap.get(BATCH_QUERY_PARAM);
+    if (batchId !== null && batchId !== '') {
+      this.openBatch(batchId);
+    } else {
+      this.recoverOpenBatch();
+    }
+    this.ready = true;
+  }
+
+  /**
+   * Reads the newest batch of the challenge that is still open and resumes it. The list is only a recovery aid:
+   * when it fails, the professor still sees the attempts and can ask for a new batch.
+   */
+  private recoverOpenBatch(): void {
+    // error-toast-exempt: the list is a recovery aid; the candidates still load and a new batch can be asked for.
+    this.service
+      .batches(this.challengeId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          const open = response.batches.find(candidate => candidate.confirmedAt === null);
+          if (open !== undefined) {
+            this.openBatch(open.batchId);
+          }
+        },
+        error: () => {
+          // The attempts stay usable; recovery is best effort.
+        },
+      });
+  }
+
+  /**
+   * Reads a batch and keeps watching it. A batch the backend no longer answers for is dropped from the URL, so
+   * the professor lands on the attempts instead of a dead link.
+   * @param batchId the batch to open
+   */
+  private openBatch(batchId: string): void {
+    this.openingBatchId = batchId;
+    this.failure.set(null);
+    this.service
+      .batch(this.challengeId(), batchId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: batch => {
+          this.openingBatchId = null;
+          this.loading.set(false);
+          this.batch.set(batch);
+          this.rememberBatch(batch.batchId);
+          this.watch(batch.batchId);
+        },
+        error: () => {
+          this.openingBatchId = null;
+          this.loading.set(false);
+          this.clearBatch();
+          this.forgetBatch();
+          this.failure.set('challengeRetest.batch.loadFailed');
+          this.loadCandidates();
+        },
+      });
+  }
+
+  /**
+   * Puts the open batch in the URL, so a reload or the back button returns to it.
+   * @param batchId the batch to remember
+   */
+  private rememberBatch(batchId: string): void {
+    void this.router
+      .navigate([], {
+        relativeTo: this.route,
+        queryParams: { [BATCH_QUERY_PARAM]: batchId },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      })
+      .catch(() => undefined);
+  }
+
+  /** Removes the batch from the URL after the backend stopped answering for it. */
+  private forgetBatch(): void {
+    void this.router
+      .navigate([], {
+        relativeTo: this.route,
+        queryParams: { [BATCH_QUERY_PARAM]: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      })
+      .catch(() => undefined);
+  }
+
+  /** Stops watching the batch and forgets its selection. */
+  private clearBatch(): void {
+    this.polling?.unsubscribe();
+    this.batch.set(null);
+    this.excluded.set(new Set());
   }
 
   /** Reads the attempts of the challenge. */
@@ -329,6 +470,7 @@ export class ChallengeRetestPageComponent {
         next: created => {
           this.requesting.set(false);
           this.batch.set(created);
+          this.rememberBatch(created.batchId);
           this.watch(created.batchId);
         },
         error: (error: unknown) => {
@@ -358,6 +500,33 @@ export class ChallengeRetestPageComponent {
         error: () => {
           this.authorizing.set(false);
           this.failure.set('challengeRetest.ai.failed');
+        },
+      });
+  }
+
+  /**
+   * Sends a failed attempt back to the queue, for a failure a retry can change, and keeps watching the batch.
+   * @param attemptId the attempt of the failed item
+   */
+  protected retryItem(attemptId: string): void {
+    const current = this.batch();
+    if (current === null || this.retryingId() !== null) {
+      return;
+    }
+    this.retryingId.set(attemptId);
+    this.failure.set(null);
+    this.service
+      .retry(this.challengeId(), current.batchId, attemptId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          this.retryingId.set(null);
+          this.batch.set(updated);
+          this.watch(updated.batchId);
+        },
+        error: () => {
+          this.retryingId.set(null);
+          this.failure.set('challengeRetest.batch.retryFailed');
         },
       });
   }

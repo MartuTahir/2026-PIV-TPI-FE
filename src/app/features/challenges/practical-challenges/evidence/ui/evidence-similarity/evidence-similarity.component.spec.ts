@@ -79,12 +79,55 @@ describe('EvidenceSimilarityComponent', () => {
         },
       ],
     });
-    expect(root.textContent).toContain('Alumno ana');
+    expect(root.textContent).toContain('Otro alumno del curso');
+    expect(root.textContent).not.toContain('ana');
     expect(root.textContent).toContain('83 % de similitud');
     expect(root.textContent).toContain('1 fragmentos coincidentes');
     expect(root.textContent).toContain('Este intento');
     expect(root.textContent).toContain('El otro intento');
     expect(root.textContent).toContain('El texto de este fragmento no está disponible.');
+  });
+
+  it('names the other student from the roster of the course, never by id', async () => {
+    fixture.componentRef.setInput('cohortId', 'c1');
+    fixture.detectChanges();
+    TestBed.tick();
+    http.expectOne(url).flush({
+      attemptId: 'a1',
+      status: 'DONE',
+      algorithmVersion: 'winnow-v1',
+      pairs: [
+        {
+          otherAttemptId: 'a2',
+          otherStudentId: 'u-ana',
+          score: 0.5,
+          computedAt: '2026-10-30T12:00:00Z',
+          fragments: [],
+        },
+      ],
+    });
+    http
+      .expectOne(request => request.url.includes('/course-cohorts/c1/participants'))
+      .flush({
+        page: 0,
+        totalPages: 1,
+        content: [{ userId: 'u-ana', fullName: 'Ana Pérez' }],
+      });
+    await settle();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Ana Pérez');
+    expect(text).not.toContain('u-ana');
+  });
+
+  it('explains what the comparison really looks at', async () => {
+    const root = await answer({
+      attemptId: 'a1',
+      status: 'DONE',
+      algorithmVersion: 'winnow-v1',
+      pairs: [],
+    });
+    expect(root.textContent).toContain('Qué compara realmente');
+    expect(root.textContent).toContain('la estructura');
   });
 
   it("says an empty result does not prove the work is the student's own", async () => {

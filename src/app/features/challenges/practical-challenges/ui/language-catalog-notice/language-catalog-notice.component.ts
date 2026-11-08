@@ -20,7 +20,7 @@ import {
   template: `
     @switch (state()) {
       @case ('loading') {
-        <generic-spinner [label]="'languageCatalog.loading' | t" />
+        <generic-spinner size="sm" [label]="'languageCatalog.loading' | t" />
       }
       @case ('error') {
         <generic-callout tone="danger" [title]="'languageCatalog.failed' | t">

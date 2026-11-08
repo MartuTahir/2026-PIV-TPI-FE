@@ -1,5 +1,4 @@
 .page {
   display: flex;
   flex-direction: column;
-  padding: var(--space-4) 0 var(--space-6);
 }

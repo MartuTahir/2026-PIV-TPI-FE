@@ -129,6 +129,17 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href="/platform/profile"]')).not.toBeNull();
   });
 
+  describe('brand in topbar', () => {
+    it('renders the organization brand with route prefix', () => {
+      fixture.componentRef.setInput('routePrefix', '/o/tup');
+      fixture.componentRef.setInput('brandName', 'Tecnicatura Universitaria en Programación');
+      fixture.detectChanges();
+
+      const brand = host().querySelector('app-organization-brand.brand');
+      expect(brand).not.toBeNull();
+    });
+  });
+
   describe('profile photo', () => {
     const URL_A = 'https://files.example/fabio-a.png';
     const withPhoto = (url: string | null): void => {
@@ -233,17 +244,15 @@ describe('TopbarComponent', () => {
     expect(menu()!.querySelector('generic-switch')).toBeNull();
   });
 
-  it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {
+  it('puts the chat panel trigger next to the notifications for students and professors only', () => {
     const chatLink = (): Element | null => host().querySelector('.actions > generic-popover');
     expect(chatLink()).not.toBeNull();
 
-    fixture.componentRef.setInput('user', {
-      firstName: 'Ada',
-      lastName: 'Lovelace',
-      role: 'GESTOR',
-    });
-    fixture.detectChanges();
-    expect(chatLink()).toBeNull();
+    for (const role of ['GESTOR', 'ADMIN'] as const) {
+      fixture.componentRef.setInput('user', { firstName: 'Ada', lastName: 'Lovelace', role });
+      fixture.detectChanges();
+      expect(chatLink()).toBeNull();
+    }
   });
 
   describe('chat panel wiring', () => {
@@ -271,6 +280,21 @@ describe('TopbarComponent', () => {
 
       expect(polling.start).not.toHaveBeenCalled();
       expect(polling.stop).toHaveBeenCalled();
+    });
+
+    it('admins have no chat: no unread polling and no panel', () => {
+      const state = TestBed.inject(ChatPanelStateService);
+      polling.stop.mockClear();
+
+      fixture.componentRef.setInput('user', {
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        role: 'ADMIN',
+      });
+      fixture.detectChanges();
+
+      expect(polling.stop).toHaveBeenCalled();
+      expect(state.available()).toBe(false);
     });
 
     it('stops the unread polling when the signed-in role has no chat', () => {

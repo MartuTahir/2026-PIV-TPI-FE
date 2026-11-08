@@ -16,21 +16,30 @@ const COURSES: readonly StudentCourse[] = [
   {
     id: 'c-1',
     name: 'Metodología de Sistemas II',
+    subject: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   },
   {
     id: 'c-2',
     name: 'Programación IV',
+    subject: 'Programación IV',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   },
   {
     id: 'c-3',
     name: 'Legislación',
+    subject: 'Legislación',
     period: '1/3/2025 – 30/6/2025',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: false,
     status: 'ARCHIVED',
   },
@@ -45,7 +54,7 @@ describe('StudentCoursesComponent', () => {
   }
 
   function visibleCount(): number {
-    return element().querySelectorAll('app-student-course-card').length;
+    return element().querySelectorAll('generic-content-card').length;
   }
 
   beforeEach(async () => {
@@ -141,7 +150,7 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
+    element().querySelector<HTMLElement>('generic-content-card a')!.click();
 
     expect(opened).toEqual(['c-1']);
   });
@@ -173,6 +182,8 @@ describe('StudentCoursesComponent', () => {
     const roadmap: string[] = [];
     fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
+    fixture.componentInstance.view.set('list');
+    fixture.detectChanges();
     const card = fixture.debugElement.query(By.directive(StudentCourseCardComponent));
     const instance = card.componentInstance as { openRoadmap: { emit(id: string): void } };
     instance.openRoadmap.emit('c-1');
@@ -182,7 +193,6 @@ describe('StudentCoursesComponent', () => {
 
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
-    fixture.componentInstance.onSortChange('unknown');
     fixture.detectChanges();
 
     expect(visibleCount()).toBe(2);

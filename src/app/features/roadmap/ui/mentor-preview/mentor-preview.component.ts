@@ -13,6 +13,7 @@ import {
 import * as THREE from 'three';
 
 import { TPipe } from '../../../../core/i18n';
+import { releaseRenderer } from '../../../../core/three/release-renderer';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { mentorAvatarConfig } from '../../domain/npc/mentor-look';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
@@ -537,7 +538,7 @@ export class MentorPreviewComponent {
     this.pet = null;
     this.releaseAvatar();
     this.clearShadows();
-    this.renderer?.dispose();
+    releaseRenderer(this.renderer);
     this.renderer = null;
   }
 

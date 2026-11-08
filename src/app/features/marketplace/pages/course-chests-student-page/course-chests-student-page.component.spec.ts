@@ -147,9 +147,11 @@ describe('CourseChestsStudentPageComponent', () => {
     };
 
     const mockHeaderData = {
+      accountErrorOf: vi.fn().mockReturnValue(false),
       walletOf: vi.fn().mockImplementation(() => mockWallet()),
       accountOf: vi.fn().mockImplementation(() => mockLives),
       reloadAccount: reloadAccountSpy,
+      refreshOpenAccount: vi.fn(),
       openAccount: vi.fn(),
       assigned: { isLoading: signal(false) },
       courses: signal([]),

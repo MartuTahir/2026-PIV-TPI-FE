@@ -20,6 +20,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { resetFormOnOpenChange } from '../modal-form-reset/modal-form-reset';
 import {
   MAX_REPORT_DESCRIPTION_LENGTH,
   type ReportReason,
@@ -147,6 +148,10 @@ export class ReportModalComponent {
 
   /** Set on the first submit; from then on the errors follow the values in the form. */
   private readonly attempted = signal(false);
+
+  constructor() {
+    resetFormOnOpenChange(this.open, () => this.reset(), this.submitting);
+  }
 
   protected readonly reasonOptions = computed<GenericRadioOption[]>(() =>
     REPORT_REASONS.map(value => ({ value, label: this.message(reasonLabelKey(value)) })),

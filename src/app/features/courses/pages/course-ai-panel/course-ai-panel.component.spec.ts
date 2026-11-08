@@ -24,6 +24,7 @@ import {
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseAiPanelComponent } from './course-ai-panel.component';
 
 const MY_KEY: ProviderCard = {
@@ -628,8 +629,13 @@ describe('CourseAiPanelComponent', () => {
     );
     openKeyDrawers();
     // Each drawer holds its own use: the agent one talks about @agente, the evaluator about calibration.
-    expect(host.textContent).toContain('Responde cuando alguien escribe @agente');
-    expect(host.textContent).toContain('mismo modelo que ya calibró la administración');
+    const hints = fixture.debugElement
+      .queryAll(By.directive(HelpHintComponent))
+      .flatMap(hint => (hint.componentInstance as HelpHintComponent).steps());
+    expect(hints.some(step => step.includes('Responde cuando alguien escribe @agente'))).toBe(true);
+    expect(hints.some(step => step.includes('mismo modelo que ya calibró la administración'))).toBe(
+      true,
+    );
     expect(host.querySelectorAll('app-personal-key-use').length).toBe(8);
   });
 

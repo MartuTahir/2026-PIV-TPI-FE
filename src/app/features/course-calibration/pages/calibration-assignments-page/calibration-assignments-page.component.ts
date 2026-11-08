@@ -1,4 +1,3 @@
-import { formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,6 +21,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CourseEvaluationStatusService } from '../../data-access/course-calibration-api';
@@ -59,6 +59,7 @@ export class CalibrationAssignmentsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly status = inject(CourseEvaluationStatusService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   /** The clock the waits count from; it ticks every minute so an open page does not go stale. */
   private readonly now = signal(Date.now());
 
@@ -175,6 +176,6 @@ export class CalibrationAssignmentsPageComponent {
   }
 
   private date(value: string): string {
-    return formatDate(value, 'short', this.i18n.locale());
+    return this.regionalFormat.dateTime(value);
   }
 }

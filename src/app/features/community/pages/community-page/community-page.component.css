@@ -162,16 +162,12 @@
   min-width: 0;
 }
 
-/* The name block is centred on the hero; the forum menu sits at the right edge. */
+/* The name block is centred on the hero. */
 .hero-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   justify-items: center;
-}
-
-.hero-actions {
-  justify-self: end;
 }
 
 .hero-text {
@@ -214,14 +210,6 @@
 [data-layout='md'] .hero-text,
 [data-layout='lg'] .hero-text {
   grid-column: 2;
-}
-
-[data-layout='sm'] .hero-actions,
-[data-layout='md'] .hero-actions,
-[data-layout='lg'] .hero-actions {
-  grid-column: 3;
-  grid-row: 1;
-  align-self: start;
 }
 
 /*

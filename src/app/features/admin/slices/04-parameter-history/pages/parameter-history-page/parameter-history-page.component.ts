@@ -7,6 +7,7 @@ import {
   GenericEmptyState,
   GenericSkeleton,
   GenericTitle,
+  GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -29,6 +30,7 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
+    GenericSubtitle,
     GenericBadge,
     GenericButton,
     GenericCallout,

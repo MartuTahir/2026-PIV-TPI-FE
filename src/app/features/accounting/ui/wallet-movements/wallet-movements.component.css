@@ -256,13 +256,15 @@
   white-space: nowrap;
 }
 
+/* A transaction that moved several resources stacks one line per resource, right-aligned. */
+.amount .part {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* While the detail is open the amount is shown there, so the line only keeps its place. */
 .row.open .amount {
   visibility: hidden;
-}
-
-.num {
-  font-variant-numeric: tabular-nums;
 }
 
 .amount-field {
@@ -272,19 +274,10 @@
   text-align: right;
 }
 
-/*
- * A negative amount takes a soft red, mixed with the text color so it is lighter than the
- * urgent red and stays readable in both themes. The sign still says debit, not only the color.
- */
-.loss {
-  color: color-mix(in srgb, var(--urgent) 65%, var(--text-primary));
-}
-
-.amount small {
-  margin-left: var(--space-1);
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-  font-weight: 600;
+/* One line per resource, each with the symbol of what moved. */
+.amount-field dd {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .more {

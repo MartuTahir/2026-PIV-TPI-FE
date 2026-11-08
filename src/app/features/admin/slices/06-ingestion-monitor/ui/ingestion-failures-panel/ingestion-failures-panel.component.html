@@ -33,6 +33,31 @@
     [value]="stage()"
     (valueChange)="setStage($event)"
   />
+  <generic-date-field
+    class="toolbar-filter date"
+    [label]="'admin.backoffice.ingestion.monitor.filters.dateFrom' | t"
+    [placeholder]="'common.dateField.placeholder' | t"
+    [pickerLabel]="'common.dateField.picker' | t"
+    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+    [invalidLabel]="'common.dateField.invalid' | t"
+    [locale]="i18n.locale()"
+    [value]="dateFrom()"
+    (valueChange)="setDateFrom($event)"
+  />
+  <generic-date-field
+    class="toolbar-filter date"
+    [label]="'admin.backoffice.ingestion.monitor.filters.dateTo' | t"
+    [placeholder]="'common.dateField.placeholder' | t"
+    [pickerLabel]="'common.dateField.picker' | t"
+    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+    [invalidLabel]="'common.dateField.invalid' | t"
+    [locale]="i18n.locale()"
+    [error]="dateToError()"
+    [value]="dateTo()"
+    (valueChange)="setDateTo($event)"
+  />
   <!-- Always rendered, so the row does not shift when the button appears. -->
   <div class="toolbar-clear">
     @if (hasFilters()) {
@@ -42,6 +67,12 @@
     }
   </div>
 </div>
+
+@if (hasCustomDates() && dateRangeProblem() === null) {
+  <p class="custom-period-note">
+    {{ 'admin.backoffice.ingestion.monitor.filters.customRangeReplacesPeriod' | t }}
+  </p>
+}
 
 <!-- Errors counted before V57 exist only as a number: said, never shown as rows. -->
 @if (withoutDetail() > 0) {

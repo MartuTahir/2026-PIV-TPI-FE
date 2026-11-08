@@ -30,6 +30,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionEditorComponent } from '../../ui/section-restriction-editor/section-restriction-editor.component';
+import { SectionSettingsEditorComponent } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { SectionSettingsPageComponent } from './section-settings-page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -249,6 +250,44 @@ describe('SectionSettingsPageComponent', () => {
     expect(compiled.querySelector('.restrictions-footer')?.textContent).toContain(
       'Añadir restricción',
     );
+  });
+
+  describe('leaving with changes not saved', () => {
+    function editor(): SectionSettingsEditorComponent {
+      return fixture.debugElement.query(By.directive(SectionSettingsEditorComponent))
+        .componentInstance as SectionSettingsEditorComponent;
+    }
+
+    it('leaves at once while the form is as saved', () => {
+      expect(fixture.componentInstance.canLeave()).toBe(true);
+    });
+
+    it('asks first, stays when the professor keeps editing and leaves when they confirm', async () => {
+      editor().title.set('Unidad editada');
+      fixture.detectChanges();
+
+      const stay = fixture.componentInstance.canLeave();
+      expect(fixture.componentInstance.confirmingLeave()).toBe(true);
+      fixture.componentInstance.answerLeave(false);
+      expect(await stay).toBe(false);
+      expect(editor().title()).toBe('Unidad editada');
+
+      const leave = fixture.componentInstance.canLeave();
+      fixture.componentInstance.answerLeave(true);
+      expect(await leave).toBe(true);
+    });
+
+    it('does not ask again for the redirect that follows a confirmed leave', () => {
+      editor().title.set('Unidad editada');
+      fixture.detectChanges();
+
+      void fixture.componentInstance.canLeave();
+      fixture.componentInstance.answerLeave(true);
+
+      // `/courses/…` is redirected to the organization URL: a second navigation out.
+      expect(fixture.componentInstance.canLeave()).toBe(true);
+      expect(fixture.componentInstance.confirmingLeave()).toBe(false);
+    });
   });
 
   describe('deleting a section resource', () => {

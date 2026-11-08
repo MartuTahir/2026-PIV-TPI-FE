@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { AppearanceService } from '@2026-p4-fe/ui';
 
 import { onSessionReset } from '../auth/session-reset';
@@ -15,13 +15,13 @@ export function isChatSound(kind: NotificationSoundKind): boolean {
 
 /** Mapping from sound kind to static asset path for Arcade mode. */
 export const SOUND_ASSET_PATHS: Readonly<Record<NotificationSoundKind, string>> = {
-  CHAT_INDIVIDUAL: '/assets/sounds/chat-individual.wav',
-  CHAT_GROUP: '/assets/sounds/chat-group.wav',
-  CHALLENGES: '/assets/sounds/challenges.wav',
-  COURSES: '/assets/sounds/courses.wav',
-  MARKET: '/assets/sounds/market.wav',
-  ACCOUNT: '/assets/sounds/account.wav',
-  SYSTEM: '/assets/sounds/system.wav',
+  CHAT_INDIVIDUAL: '/assets/sounds/chat-individual.mp3',
+  CHAT_GROUP: '/assets/sounds/chat-group.mp3',
+  CHALLENGES: '/assets/sounds/challenges.mp3',
+  COURSES: '/assets/sounds/courses.mp3',
+  MARKET: '/assets/sounds/market.mp3',
+  ACCOUNT: '/assets/sounds/account.mp3',
+  SYSTEM: '/assets/sounds/system.mp3',
 };
 
 /**
@@ -267,16 +267,18 @@ export function playSoberChime(ctx: AudioContext, kind: NotificationSoundKind): 
  * Central engine for playing notification and chat audio effects across microservices.
  *
  * Highlights:
- * - Appearance-Aware: Plays subtle synthesized tones in Sober mode, custom WAVs in Arcade mode.
+ * - Appearance-Aware: Plays subtle synthesized tones in Sober mode, custom sound files in Arcade mode.
  * - Feature Flag controlled: `customNotificationSoundsEnabled` in environment.
  * - Anti-Burst Protection: Cooldown of 400ms prevents sound storm when multiple messages arrive.
  * - Idempotency: Dedupes by message/notification ID to avoid double-play.
- * - Audio Preloading: Preloads and caches decoded AudioBuffers for zero-latency playback.
+ * - Audio Preloading: Fetches and decodes the sounds after the first user gesture, so they stay
+ *   off the initial page load and the AudioContext is not created before the browser allows it.
  * - Monophonic Voice: Stops or interrupts preceding sound to avoid overlapping audio cacophony.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationSoundEngineService {
   private readonly appearanceService = inject(AppearanceService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
   private readonly customSoundsEnabledState = signal<boolean>(this.loadFeatureFlagInitial());
   private readonly userSoundEnabledState = signal<boolean>(true);
 
@@ -302,7 +304,7 @@ export class NotificationSoundEngineService {
   private audioContext: AudioContext | null = null;
 
   constructor() {
-    this.preloadAllBuffers();
+    this.preloadOnFirstGesture();
     onSessionReset(() => this.resetSession());
   }
 
@@ -358,7 +360,7 @@ export class NotificationSoundEngineService {
 
     // 4. Mode-based sound playback:
     // SOBER mode -> Plays subtle, professional synthesized chimes per category.
-    // ARCADE mode -> Plays the custom WAV sound effects (Discord/arcade).
+    // ARCADE mode -> Plays the custom sound effects (Discord/arcade).
     this.lastPlayedTimestamp = now;
     if (this.isSoberMode()) {
       return this.playSoberAudio(kind);
@@ -390,7 +392,7 @@ export class NotificationSoundEngineService {
   }
 
   /**
-   * Preloads all custom WAV files into memory.
+   * Preloads all custom sound files into memory.
    */
   preloadAllBuffers(): void {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') {
@@ -399,6 +401,29 @@ export class NotificationSoundEngineService {
     const kinds = Object.keys(SOUND_ASSET_PATHS) as NotificationSoundKind[];
     for (const kind of kinds) {
       this.loadBuffer(kind).catch(() => undefined);
+    }
+  }
+
+  /**
+   * Waits for the first pointer or key press before preloading: browsers only let an
+   * AudioContext start after a gesture, and nothing can play before one anyway.
+   */
+  private preloadOnFirstGesture(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const listeners = new AbortController();
+    this.destroyRef.onDestroy(() => listeners.abort());
+    const preload = (): void => {
+      listeners.abort();
+      this.preloadAllBuffers();
+    };
+    for (const gesture of ['pointerdown', 'keydown']) {
+      window.addEventListener(gesture, preload, {
+        capture: true,
+        passive: true,
+        signal: listeners.signal,
+      });
     }
   }
 

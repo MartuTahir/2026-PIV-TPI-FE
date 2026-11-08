@@ -14,24 +14,32 @@
   @if (editing()) {
     <form class="form" novalidate [formGroup]="form" (ngSubmit)="submit()">
       <!--
-        Country and time zone are the kit's select, which draws its own label, listbox and focus
-        ring. The text fields stay native because the kit's inputs don't link label, field and
-        error (task #4196). Do not add a native dropdown here: use the kit's select.
+        Country (249) and time zone are long lists: the kit's searchable combobox, which filters
+        while typing. Its own label is a prefix inside the field, so the visible label sits above
+        it, like the other fields, and names the field through `ariaLabel`. The province list is
+        short and stays the kit's select. The text fields stay native because the kit's inputs
+        don't link label, field and error (task #4196). Do not add a native dropdown here.
       -->
       <fieldset class="fields" [disabled]="saving()">
         <div class="pair-grid">
-          <generic-select
-            #countrySelect
-            class="kit-select"
-            variant="listbox"
-            [label]="'profile.details.country' | t"
-            [placeholder]="'profile.details.countryPlaceholder' | t"
-            [options]="countries()"
-            [value]="selectValue('country')"
-            [disabled]="saving()"
-            (valueChange)="setSelect('country', $event)"
-            (focusout)="touchSelectOnLeave('country', $event)"
-          />
+          <div class="field">
+            <span class="label" aria-hidden="true">{{ 'profile.details.country' | t }}</span>
+            <generic-combobox
+              #countrySelect
+              class="kit-combobox"
+              searchable
+              fullWidth
+              label=""
+              [ariaLabel]="'profile.details.country' | t"
+              [searchPlaceholder]="'profile.details.countryPlaceholder' | t"
+              [emptyLabel]="'profile.details.countryNoMatch' | t"
+              [options]="countries()"
+              [value]="selectValue('country')"
+              [disabled]="saving()"
+              (valueChange)="setSelect('country', $event)"
+              (focusout)="touchSelectOnLeave('country', $event)"
+            />
+          </div>
 
           @if (regions(); as regionList) {
             <generic-select
@@ -63,17 +71,23 @@
             </div>
           }
 
-          <generic-select
-            class="kit-select"
-            variant="listbox"
-            [label]="'profile.details.timeZone' | t"
-            [placeholder]="'profile.details.timeZonePlaceholder' | t"
-            [options]="timeZones()"
-            [value]="selectValue('timeZone')"
-            [disabled]="saving()"
-            (valueChange)="setSelect('timeZone', $event)"
-            (focusout)="touchSelectOnLeave('timeZone', $event)"
-          />
+          <div class="field">
+            <span class="label" aria-hidden="true">{{ 'profile.details.timeZone' | t }}</span>
+            <generic-combobox
+              class="kit-combobox"
+              searchable
+              fullWidth
+              label=""
+              [ariaLabel]="'profile.details.timeZone' | t"
+              [searchPlaceholder]="'profile.details.timeZonePlaceholder' | t"
+              [emptyLabel]="'profile.details.timeZoneNoMatch' | t"
+              [options]="timeZones()"
+              [value]="selectValue('timeZone')"
+              [disabled]="saving()"
+              (valueChange)="setSelect('timeZone', $event)"
+              (focusout)="touchSelectOnLeave('timeZone', $event)"
+            />
+          </div>
 
           <div class="field">
             <label class="label" for="profile-workplace">

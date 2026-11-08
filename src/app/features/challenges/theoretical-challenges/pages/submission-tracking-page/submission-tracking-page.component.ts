@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericModal,
   GenericSkeleton,
   GenericStat,
@@ -22,12 +24,14 @@ import { EvidenceEntryLinkComponent } from '../../../practical-challenges/eviden
 import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingRow, isDelivered } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingPageComponent } from '../../../pages/submission-tracking-page/submission-tracking-page.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 
 /** Own view: keeps the reads and actions of the shared tracking and adds the theoretical metrics. */
@@ -39,9 +43,12 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
     TPipe,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericModal,
+    RouterLink,
     GenericSkeleton,
     GenericStat,
     GenericTable,
@@ -61,6 +68,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly appealsService = inject(AppealsCountService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly studentNames = inject(MiniProfileService);
+  private readonly correctionService = inject(ManualCorrectionService);
+  private readonly sessionPermissions = inject(PermissionsService);
 
   /**
    * The roster only names the students it matches by legajo, and attempts are tied to the account,
@@ -156,6 +165,29 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     return cohortId
       ? this.rectificationRouter.createUrlTree(['/courses', cohortId, 'grades'])
       : this.backTree();
+  });
+
+  /**
+   * The grading of this challenge in this course, for who may correct. It is offered only once the
+   * pending answers of the challenge are known and there is at least one: the grading page needs its
+   * content, and without it the page would send the professor back to the gradebook.
+   */
+  readonly correctionsTarget = computed(() => {
+    const cohortId = this.context()?.cohortId;
+    const challengeId = this.challengeId();
+    if (!cohortId || !challengeId || !this.sessionPermissions.can('correctTheoreticalAnswers')) {
+      return null;
+    }
+    const groups = this.correctionService.pendingByContent;
+    const group = groups.hasValue()
+      ? (groups.value() ?? []).find(item => item.challengeId === challengeId && item.pending > 0)
+      : undefined;
+    return group
+      ? {
+          commands: ['/courses', cohortId, 'grades', 'corrections'],
+          queryParams: { content: group.contentId },
+        }
+      : null;
   });
 
   /** Only a delivered attempt has a view to open: the others answer 404. */

@@ -6,16 +6,23 @@ import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { LangCode } from './i18n.models';
 import { I18nPort } from './i18n.port';
+import { BROWSER_LANG } from './lang-preference';
 import { provideI18n } from './provide-i18n';
 
 const DICTIONARIES: Record<string, Translation> = { es: { hi: 'Hola' }, en: { hi: 'Hello' } };
 
-async function setup(failing: readonly string[] = []): Promise<I18nPort> {
+/** `browserLang` is the supported language the browser reports; `null` means none is supported. */
+async function setup(
+  failing: readonly string[] = [],
+  browserLang: LangCode | null = null,
+): Promise<I18nPort> {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
       provideI18n(),
+      { provide: BROWSER_LANG, useValue: (): LangCode | null => browserLang },
       {
         provide: TRANSLOCO_LOADER,
         useValue: {
@@ -45,6 +52,23 @@ describe('provideI18n initializer', () => {
     expect(i18n.lang()).toBe('es');
     expect(document.documentElement.lang).toBe('es-AR');
     expect(localStorage.getItem('tpi.lang')).toBeNull();
+  });
+
+  it('starts in the supported language of the browser when nothing was saved', async () => {
+    const i18n = await setup([], 'en');
+    TestBed.tick();
+
+    expect(i18n.lang()).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+    expect(localStorage.getItem('tpi.lang')).toBeNull();
+  });
+
+  it('prefers the saved language over the one of the browser', async () => {
+    localStorage.setItem('tpi.lang', 'es');
+    const i18n = await setup([], 'en');
+    TestBed.tick();
+
+    expect(i18n.lang()).toBe('es');
   });
 
   it('restores the saved language', async () => {

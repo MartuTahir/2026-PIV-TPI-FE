@@ -146,6 +146,12 @@ describe('ModerationTableComponent', () => {
     expect(host.textContent).toContain('Ofensivo');
   });
 
+  it('names the kind of a reported comment', () => {
+    show([report({ targetType: 'COMMENT', targetId: 'comment-1', targetPostId: 'post-1' })]);
+
+    expect(host.textContent).toContain('Comentario');
+  });
+
   it('paints the status badge with the tone of each status, green for resolved', () => {
     show(
       [

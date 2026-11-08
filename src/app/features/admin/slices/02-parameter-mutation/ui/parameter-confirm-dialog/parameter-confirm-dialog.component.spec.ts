@@ -46,6 +46,13 @@ describe('ParameterConfirmDialogComponent', () => {
     expect(host.querySelector('.body-text')?.textContent).toBe('Cuerpo del aviso');
   });
 
+  it('confirms with the primary look, not the gold one reserved to the economy', () => {
+    const confirm = buttonWithText('Sí, aplicar');
+
+    expect(confirm.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(confirm.classList.contains('tpi-btn-gold')).toBe(false);
+  });
+
   it('emits confirmed when the admin accepts', () => {
     buttonWithText('Sí, aplicar').click();
 

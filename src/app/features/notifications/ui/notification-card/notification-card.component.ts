@@ -18,6 +18,7 @@ import {
   type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   resolveNotificationBody,
@@ -105,7 +106,7 @@ const MENU_OPEN = 'open';
 
         @if (isUrgent() && isMobile() && item().targetUrl) {
           <div class="mobile-warning-wrapper">
-            <generic-callout tone="gold" [title]="'notifications.card.desktopTitle' | t">
+            <generic-callout tone="warning" [title]="'notifications.card.desktopTitle' | t">
               <p>{{ 'notifications.card.desktopBody' | t }}</p>
             </generic-callout>
           </div>
@@ -298,6 +299,7 @@ const MENU_OPEN = 'open';
 })
 export class NotificationCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly notificationsService = inject(NotificationsService);
 
   /** Notification data item to render. */
@@ -342,11 +344,11 @@ export class NotificationCardComponent {
 
   /** How long ago it arrived: "Hace 4 minutos". */
   readonly relativeTime = computed(() =>
-    relativeTime(this.item().createdAt, this.now(), this.i18n.locale()),
+    relativeTime(this.item().createdAt, this.now(), this.i18n.locale(), this.format),
   );
 
   /** Full date and time, read after the relative one by screen readers. */
-  readonly absoluteTime = computed(() => absoluteTime(this.item().createdAt, this.i18n.locale()));
+  readonly absoluteTime = computed(() => absoluteTime(this.item().createdAt, this.format));
 
   /** Entries of the card menu: mark as read while unread, and open when it has a target. */
   readonly menuItems = computed<GenericMenuItem[]>(() => {

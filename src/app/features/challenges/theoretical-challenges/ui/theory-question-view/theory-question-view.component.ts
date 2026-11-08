@@ -94,10 +94,15 @@ import {
           />
         }
         @case ('SHORT_ANSWER') {
-          <generic-input [placeholder]="'theoryQuestion.viewShort' | t" [disabled]="true" />
+          <generic-input
+            [ariaLabel]="'theoryQuestion.viewShort' | t"
+            [placeholder]="'theoryQuestion.viewShort' | t"
+            [disabled]="true"
+          />
         }
         @case ('NUMERIC') {
           <generic-input
+            [ariaLabel]="'theoryQuestion.viewNumeric' | t"
             type="number"
             [placeholder]="'theoryQuestion.viewNumeric' | t"
             [disabled]="true"
@@ -108,6 +113,7 @@ import {
             <p class="open-answer-instructions">{{ openInstructions() }}</p>
           }
           <generic-textarea
+            [label]="'theoryQuestion.viewOpen' | t"
             [placeholder]="'theoryQuestion.viewOpen' | t"
             [rows]="4"
             [disabled]="true"
@@ -187,7 +193,7 @@ import {
                   @case ('SHORT_ANSWER') {
                     <generic-input
                       class="cloze-blank"
-                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       [placeholder]="'theoryQuestion.viewShort' | t"
                       [disabled]="true"
                     />
@@ -195,7 +201,7 @@ import {
                   @case ('NUMERIC') {
                     <generic-input
                       class="cloze-blank cloze-number"
-                      [attr.aria-label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                      [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
                       type="number"
                       [placeholder]="'theoryQuestion.number' | t"
                       [disabled]="true"
@@ -241,6 +247,7 @@ import {
           />
         } @else {
           <generic-input
+            [ariaLabel]="'theoryQuestion.viewNumeric' | t"
             type="number"
             [placeholder]="'theoryQuestion.viewNumeric' | t"
             [disabled]="true"
@@ -249,112 +256,7 @@ import {
       }
     </generic-card>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .question-header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 0.75rem;
-        margin-bottom: 1rem;
-      }
-
-      .question-statement {
-        margin: 0;
-        font-weight: 600;
-      }
-
-      /* The statement only names the group for assistive technology: the header shows it. */
-      .named-choice ::ng-deep .question,
-      .named-choice ::ng-deep legend {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .question-meta {
-        display: flex;
-        gap: 0.5rem;
-        flex-shrink: 0;
-      }
-
-      .ordering-list {
-        display: grid;
-        gap: 0.5rem;
-        margin: 0;
-        padding-left: 1.25rem;
-      }
-
-      .matching-columns {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-      }
-
-      .matching-column {
-        display: grid;
-        gap: 0.5rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .matching-column li {
-        padding: 0.5rem 0.75rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-      }
-
-      .missing-word-text {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-      }
-
-      .open-answer-instructions {
-        margin: 0 0 0.75rem;
-        white-space: pre-line;
-      }
-
-      /* The blank reads as one sentence: text and controls share the line, and each control is narrow. */
-      .cloze-text {
-        line-height: 2.2;
-      }
-
-      /* The kit's select and input are full-width blocks; here they sit in the text, at their own width. */
-      .cloze-text .cloze-blank {
-        display: inline-block;
-        width: 14ch;
-        max-width: 100%;
-        vertical-align: middle;
-      }
-
-      .cloze-text .cloze-blank.cloze-number {
-        width: 11ch;
-      }
-
-      .cloze-unavailable {
-        color: var(--tpi-muted, #6b7280);
-        font-style: italic;
-      }
-
-      .calculated-values {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-bottom: 0.75rem;
-      }
-    `,
-  ],
+  styleUrls: ['./theory-question-view.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionViewComponent {

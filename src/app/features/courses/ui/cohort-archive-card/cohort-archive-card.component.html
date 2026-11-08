@@ -46,21 +46,23 @@
   </div>
 </article>
 
-<generic-modal
+<!-- Archiving cannot be undone: destructive, so the focus starts on cancel. It waits for the
+     server, so it stays open and cannot be cancelled until the archive answers. -->
+<generic-confirm-modal
+  destructive
   [(open)]="confirmationOpen"
   [title]="'courses.archive.title' | t"
-  [subtitle]="trimmedName()"
-  tone="danger"
-  size="md"
-  [dismissable]="!archiving()"
-  [closeLabel]="'courses.archive.closeConfirmation' | t"
+  [message]="confirmationQuestion() + ' ' + ('courses.archive.readOnlyAfter' | t)"
+  [confirmLabel]="(archiving() ? 'courses.archive.archiving' : 'courses.archive.confirm') | t"
+  [cancelLabel]="'courses.common.cancel' | t"
+  [closeOnConfirm]="false"
+  [confirmDisabled]="confirmDisabled()"
+  [cancelDisabled]="archiving()"
+  (confirmed)="archive.emit()"
+  (cancelled)="closeConfirmation()"
 >
   @if (archiveError()) {
-    <generic-callout
-      class="modal-callout"
-      tone="danger"
-      [title]="'courses.settings.archiveErrorTitle' | t"
-    >
+    <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
       <p>{{ archiveError() }}</p>
     </generic-callout>
   }
@@ -70,35 +72,9 @@
       <p>{{ earlyArchiveWarning() }}</p>
     </generic-callout>
     <generic-checkbox
-      class="early-ack"
       [label]="'courses.archive.earlyAck' | t"
       [(checked)]="earlyArchiveAcknowledged"
       [disabled]="archiving()"
     />
   }
-
-  <p class="modal-message">
-    {{ confirmationQuestion() }} {{ 'courses.archive.readOnlyAfter' | t }}
-  </p>
-
-  <div footer class="modal-actions">
-    <generic-button variant="ghost" [disabled]="archiving()" (click)="closeConfirmation()">
-      {{ 'courses.common.cancel' | t }}
-    </generic-button>
-    <generic-button
-      variant="danger"
-      [disabled]="confirmDisabled()"
-      [attr.aria-label]="'courses.archive.confirmAria' | t"
-      (click)="archive.emit()"
-    >
-      @if (archiving()) {
-        <span class="loading-label">
-          <generic-spinner size="sm" [label]="'courses.archive.archivingAria' | t" />
-          {{ 'courses.archive.archiving' | t }}
-        </span>
-      } @else {
-        {{ 'courses.archive.confirm' | t }}
-      }
-    </generic-button>
-  </div>
-</generic-modal>
+</generic-confirm-modal>

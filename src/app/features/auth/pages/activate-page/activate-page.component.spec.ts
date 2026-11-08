@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
-import { throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -55,6 +55,32 @@ describe('ActivatePageComponent', () => {
     const alerts = (fixture.nativeElement as HTMLElement).querySelectorAll('[role="alert"]');
     expect(alerts.length).toBe(1);
     expect(alerts[0].textContent?.trim()).toBe('No pudimos activar la cuenta. Probá de nuevo.');
+  });
+
+  it('shows a spinner after a successful activation and opens the login by itself', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = await create('abc', vi.fn().mockReturnValue(of(undefined)));
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const host = fixture.nativeElement as HTMLElement;
+
+      host.querySelector<HTMLElement>('generic-button')?.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.textContent).toContain('Te llevamos al inicio de sesión');
+      expect(host.querySelector('generic-button')).toBeNull();
+      // A link stays as a way out in case the automatic redirect does not happen.
+      expect(host.querySelector('a[href$="/login"]')?.textContent?.trim()).toBe('Iniciar sesión');
+      expect(navigate).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(2000);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/\/login$/));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

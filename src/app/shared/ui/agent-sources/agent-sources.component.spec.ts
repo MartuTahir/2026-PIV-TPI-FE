@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { expect, vi } from 'vitest';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { tooltipOf } from '../../../testing/tooltip.testing';
@@ -7,6 +7,9 @@ import { AgentCitation } from '../../agent/agent.models';
 import { AgentSourcesComponent } from './agent-sources.component';
 
 describe('AgentSourcesComponent', () => {
+  beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })));
+  afterEach(() => vi.unstubAllGlobals());
+
   let fixture: ComponentFixture<AgentSourcesComponent>;
   let component: AgentSourcesComponent;
 

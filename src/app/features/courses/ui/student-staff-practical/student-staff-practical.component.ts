@@ -10,6 +10,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { EvidenceEntryLinkComponent } from '../../../challenges/practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
@@ -47,6 +48,7 @@ type BadgeTone = 'success' | 'danger' | 'gold' | 'neutral';
 })
 export class StudentStaffPracticalComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Practical challenges with the attempts of the student; `null` while there is no breakdown. */
   readonly challenges = input.required<readonly PracticalChallengeAttempts[] | null>();
@@ -109,13 +111,6 @@ export class StudentStaffPracticalComponent {
 
   /** The instant of a delivery, short date and time in the active language. */
   protected formatDate(iso: string): string {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime())
-      ? ''
-      : new Intl.DateTimeFormat(this.i18n.locale(), {
-          dateStyle: 'short',
-          timeStyle: 'short',
-          hourCycle: 'h23',
-        }).format(date);
+    return Number.isNaN(Date.parse(iso)) ? '' : this.regionalFormat.dateTime(iso);
   }
 }

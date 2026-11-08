@@ -1,0 +1,1050 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  concat,
+  concatMap,
+  defer,
+  from,
+  map,
+  mergeMap,
+  of,
+  retry,
+  scan,
+  startWith,
+  switchMap,
+  tap,
+  throwError,
+  timer,
+} from 'rxjs';
+
+import { errorCode, errorDetail, errorStatus } from '../../../../core/http';
+import type {
+  BackendRoadmapResponse,
+  BackendSectionResponse,
+} from '../../../roadmap/data-access/roadmap-http/backend-roadmap.dto';
+import type { CreateCourseContentRequest } from '../course-content.models';
+
+import { CourseImportApi, missingStepsOf } from './course-import.api';
+import type {
+  CourseImportCreateRequest,
+  CourseImportElementKind,
+  CourseImportResponse,
+  CourseImportStepRecord,
+  CourseImportStepService,
+  CourseImportStepStatus,
+} from './course-import.api.models';
+import {
+  COURSE_IMPORT_SERVICE,
+  ROADMAP_SYNC_STEP_KEY,
+  idempotencyKey,
+  stepKeys,
+} from './course-import.api.models';
+import {
+  buildCourseImportPlan,
+  documentOfPayload,
+  isExpectedStep,
+  mapChallengeToMotor,
+  mapPracticalRequest,
+  mapRoadmapNode,
+  mapTheoryContent,
+  mapTheoryQuestion,
+  type CourseImportPlanStep,
+} from './course-import.mapper';
+import { CourseImportStepsClient } from './course-import.steps.client';
+import type {
+  CourseImportDocument,
+  ImportChallenge,
+  ImportMaterial,
+  ImportPracticalChallenge,
+  ImportTheoryQuestion,
+} from './course-import.schema';
+
+export type { CourseImportElementKind } from './course-import.api.models';
+
+/**
+ * Where an element of the run stands. `waiting` before its turn, `running` while its call is in
+ * flight, `done` once recorded in Courses, `pending` when it can be retried later without changing
+ * anything else (the run goes on), `blocked` when something it needs failed, `failed` when Courses or
+ * the Motor refused it.
+ */
+export type CourseImportElementStatus =
+  'waiting' | 'running' | 'done' | 'pending' | 'blocked' | 'failed';
+
+/** One element the run reports: the course, or one remote step of the plan. */
+export interface CourseImportElementState {
+  readonly stepKey: string;
+  /** The document ref the element is about (the material, challenge or question); empty for singletons. */
+  readonly ref: string;
+  readonly kind: CourseImportElementKind;
+  readonly status: CourseImportElementStatus;
+  /** Id of what the element created, once done. */
+  readonly resourceId?: string;
+  /** `COURSE_IMPORT_*` code of a pending or failed element. */
+  readonly errorCode?: string;
+  /** Untranslated detail the backend gave for the refusal, shown as plain text. */
+  readonly errorDetail?: string;
+}
+
+/**
+ * Phase of the run. `interrupted` means it stopped on a network failure or a refusal it cannot
+ * continue after: call `resume` with the same import id to finish it.
+ */
+export type CourseImportRunPhase = 'idle' | 'running' | 'completed' | 'incomplete' | 'interrupted';
+
+/** Why an interrupted run stopped. */
+export interface CourseImportFatalError {
+  readonly code: string;
+  readonly status?: number;
+}
+
+/** What the run reports after every change. */
+export interface CourseImportRunState {
+  readonly importId: string;
+  readonly cohortId?: string;
+  readonly phase: CourseImportRunPhase;
+  readonly elements: readonly CourseImportElementState[];
+  readonly fatalError?: CourseImportFatalError;
+  /** Step keys Courses still misses after a refused `complete` (its 409 `missing` param). */
+  readonly missingSteps?: readonly string[];
+}
+
+/** One change of the run; the reducer turns it into the next state. */
+export type CourseImportChange =
+  | {
+      readonly kind: 'load';
+      readonly cohortId: string;
+      readonly elements: readonly CourseImportElementState[];
+    }
+  | {
+      readonly kind: 'element';
+      readonly stepKey: string;
+      readonly status: CourseImportElementStatus;
+      readonly resourceId?: string;
+      readonly errorCode?: string;
+      readonly errorDetail?: string;
+    }
+  | {
+      readonly kind: 'phase';
+      readonly phase: CourseImportRunPhase;
+      readonly missingSteps?: readonly string[];
+    }
+  | { readonly kind: 'fatal'; readonly code: string; readonly status?: number };
+
+/** Key of the element of the course itself: created by the atomic call, never retried. */
+export const COURSE_IMPORT_COURSE_STEP_KEY = 'course';
+
+/** Maximum GitHub materials published at the same time. */
+export const COURSE_IMPORT_GITHUB_CONCURRENCY = 2;
+
+/** Attempts of one remote call before it is treated as failed (network, 5xx, or 429). */
+const MAX_ATTEMPTS = 3;
+
+/** Wait before a retry of a 429 without a usable `Retry-After`, multiplied by the retry number. */
+const RETRY_AFTER_FALLBACK_MS = 1000;
+
+/**
+ * Thrown when a remote call cannot be completed for now (no answer, or 5xx after its retries). It
+ * stops the run; the steps recorded so far keep, and `resume` continues from them.
+ */
+export class CourseImportInterruption extends Error {
+  readonly code: string;
+  readonly status: number | undefined;
+
+  constructor(code: string, status?: number) {
+    super(code);
+    this.name = 'CourseImportInterruption';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/** The element list of a run: the course, then each planned step, with the steps already done. */
+export function courseImportElements(
+  plan: readonly CourseImportPlanStep[],
+  records: readonly CourseImportStepRecord[],
+  cohortId: string,
+): CourseImportElementState[] {
+  const done = new Map(
+    records.filter(record => record.status === 'COMPLETED').map(record => [record.stepKey, record]),
+  );
+  return [
+    {
+      stepKey: COURSE_IMPORT_COURSE_STEP_KEY,
+      ref: '',
+      kind: 'course',
+      status: 'done',
+      resourceId: cohortId,
+    },
+    ...plan.map((step): CourseImportElementState => {
+      const record = done.get(step.stepKey);
+      if (!record)
+        return { stepKey: step.stepKey, ref: step.ref, kind: step.kind, status: 'waiting' };
+      return {
+        stepKey: step.stepKey,
+        ref: step.ref,
+        kind: step.kind,
+        status: 'done',
+        ...(record.resourceId ? { resourceId: record.resourceId } : {}),
+      };
+    }),
+  ];
+}
+
+/**
+ * Next state of a run after one change. Pure: the orchestrator folds every change through it.
+ * An interruption turns the elements that were running back to waiting, so none of them looks busy.
+ * @param state the state so far
+ * @param change the change to apply
+ * @returns the new state
+ */
+export function reduceCourseImportState(
+  state: CourseImportRunState,
+  change: CourseImportChange,
+): CourseImportRunState {
+  switch (change.kind) {
+    case 'load':
+      return {
+        ...state,
+        phase: 'running',
+        cohortId: change.cohortId,
+        elements: [...change.elements],
+      };
+    case 'element':
+      return {
+        ...state,
+        elements: state.elements.map(element =>
+          element.stepKey === change.stepKey ? applyElementChange(element, change) : element,
+        ),
+      };
+    case 'phase':
+      return {
+        ...state,
+        phase: change.phase,
+        ...(change.missingSteps !== undefined ? { missingSteps: change.missingSteps } : {}),
+      };
+    case 'fatal':
+      return {
+        ...state,
+        phase: 'interrupted',
+        fatalError: {
+          code: change.code,
+          ...(change.status !== undefined ? { status: change.status } : {}),
+        },
+        elements: state.elements.map(element =>
+          element.status === 'running' ? { ...element, status: 'waiting' } : element,
+        ),
+      };
+  }
+}
+
+function applyElementChange(
+  element: CourseImportElementState,
+  change: Extract<CourseImportChange, { kind: 'element' }>,
+): CourseImportElementState {
+  const resourceId = change.resourceId ?? element.resourceId;
+  return {
+    stepKey: element.stepKey,
+    ref: element.ref,
+    kind: element.kind,
+    status: change.status,
+    ...(resourceId !== undefined ? { resourceId } : {}),
+    ...(change.errorCode !== undefined ? { errorCode: change.errorCode } : {}),
+    ...(change.errorDetail !== undefined ? { errorDetail: change.errorDetail } : {}),
+  };
+}
+
+function elementChange(
+  stepKey: string,
+  status: CourseImportElementStatus,
+  resourceId?: string,
+  errorCode?: string,
+  errorDetail?: string,
+): CourseImportChange {
+  return {
+    kind: 'element',
+    stepKey,
+    status,
+    ...(resourceId !== undefined ? { resourceId } : {}),
+    ...(errorCode !== undefined ? { errorCode } : {}),
+    ...(errorDetail !== undefined ? { errorDetail } : {}),
+  };
+}
+
+/**
+ * Service that runs a step kind, which Courses records. Undefined for the steps Courses resolves
+ * itself (GitHub repositories, materials, quizzes) and for the roadmap sync, which is not a step.
+ */
+function serviceOf(kind: CourseImportElementKind): CourseImportStepService | undefined {
+  switch (kind) {
+    case 'challenge':
+      return COURSE_IMPORT_SERVICE.engine;
+    case 'theory-item':
+    case 'theory-content':
+      return COURSE_IMPORT_SERVICE.theoretical;
+    case 'practical':
+      return COURSE_IMPORT_SERVICE.practical;
+    case 'roadmap-node':
+      return COURSE_IMPORT_SERVICE.roadmap;
+    default:
+      return undefined;
+  }
+}
+
+/** A 503 Practical answers while its workspace is not configured: no retry can succeed. */
+const PRACTICAL_WORKSPACE_NOT_CONFIGURED = 'PRACTICAL_WORKSPACE_NOT_CONFIGURED';
+
+/**
+ * Network failures and 5xx answers are worth another attempt; anything else is the answer. A 503
+ * of an unconfigured Practical workspace is an answer too, as it stays so until an admin acts.
+ */
+function isTransient(error: unknown): boolean {
+  const status = errorStatus(error);
+  if (status === 503 && errorCode(error) === PRACTICAL_WORKSPACE_NOT_CONFIGURED) return false;
+  return status === 0 || status >= 500;
+}
+
+/**
+ * Seconds a 429 asks to wait: its `Retry-After` header, or else the body's
+ * `params.retry_after_seconds` (`retryAfterSeconds` once the case converter read it). Undefined
+ * when neither is a usable number.
+ */
+function retryAfterSeconds(error: unknown): number | undefined {
+  if (!(error instanceof HttpErrorResponse)) return undefined;
+  const usable = (value: unknown): number | undefined => {
+    if (value === null || value === undefined || value === '') return undefined;
+    const seconds = Number(value);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
+  };
+  const fromHeader = usable(error.headers.get('Retry-After'));
+  if (fromHeader !== undefined) return fromHeader;
+  const body: unknown = error.error;
+  const params =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)['params']
+      : undefined;
+  if (typeof params !== 'object' || params === null) return undefined;
+  const record = params as Record<string, unknown>;
+  return usable(record['retry_after_seconds'] ?? record['retryAfterSeconds']);
+}
+
+/** Wait before the next attempt of a 429: the seconds it asks for, or a growing fallback. */
+function retryDelayMs(error: unknown, retryNumber: number): number {
+  if (errorStatus(error) !== 429) return 0;
+  const seconds = retryAfterSeconds(error);
+  return seconds !== undefined ? seconds * 1000 : RETRY_AFTER_FALLBACK_MS * retryNumber;
+}
+
+/**
+ * Runs a remote call again on a transient failure or a 429, up to {@link MAX_ATTEMPTS} attempts. Each
+ * call carries its Idempotency-Key, so a repeated call that succeeded before is a replay.
+ */
+function withRetries<T>(request: () => Observable<T>): Observable<T> {
+  return defer(request).pipe(
+    retry({
+      count: MAX_ATTEMPTS - 1,
+      delay: (error: unknown, retryNumber: number) => {
+        if (!isTransient(error) && errorStatus(error) !== 429) return throwError(() => error);
+        const delay = retryDelayMs(error, retryNumber);
+        return delay > 0 ? timer(delay) : of(0);
+      },
+    }),
+  );
+}
+
+/** Answer of one remote call: its value, or the refusal Courses or the Motor gave. */
+type Attempt<T> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
+
+/**
+ * Makes a remote call that may be refused. A refusal (4xx) is an answer; a network failure or a 5xx
+ * after the retries interrupts the run.
+ */
+function attempt<T>(request: () => Observable<T>): Observable<Attempt<T>> {
+  return withRetries(request).pipe(
+    map((value): Attempt<T> => ({ ok: true, value })),
+    catchError((error: unknown): Observable<Attempt<T>> => {
+      if (!isTransient(error)) return of({ ok: false, error });
+      return throwError(
+        () => new CourseImportInterruption('COURSE_IMPORT_UNREACHABLE', errorStatus(error)),
+      );
+    }),
+  );
+}
+
+/** Reads a ref from a map keyed by ref, verbatim: the case converter keeps those keys as sent. */
+function refValue(
+  record: Readonly<Partial<Record<string, string>>>,
+  ref: string | undefined,
+): string | undefined {
+  if (ref === undefined) return undefined;
+  return record[ref];
+}
+
+function flattenRoadmapSections(
+  sections: readonly BackendSectionResponse[],
+): BackendSectionResponse[] {
+  return sections.flatMap(section => [
+    section,
+    ...flattenRoadmapSections(section.subsections ?? []),
+  ]);
+}
+
+function fatalChange(error: unknown): CourseImportChange {
+  if (error instanceof CourseImportInterruption) {
+    return { kind: 'fatal', code: error.code, ...(error.status ? { status: error.status } : {}) };
+  }
+  const status = errorStatus(error);
+  return {
+    kind: 'fatal',
+    code: errorCode(error) ?? 'COURSE_IMPORT_UNEXPECTED',
+    ...(status ? { status } : {}),
+  };
+}
+
+/** A challenge of the document with the unit it is placed in and its roadmap position. */
+interface PlannedChallenge {
+  readonly challenge: ImportChallenge;
+  readonly unitRef: string;
+  /** 1-based position among the challenges of its unit. */
+  readonly sortOrder: number;
+}
+
+/** Everything one run needs: the document, the plan, what is already done and the ids so far. */
+interface RunContext {
+  readonly importId: string;
+  readonly cohortId: string;
+  readonly courseId?: string;
+  readonly doc: CourseImportDocument;
+  readonly plan: readonly CourseImportPlanStep[];
+  readonly sectionIds: Readonly<Partial<Record<string, string>>>;
+  readonly materials: ReadonlyMap<string, ImportMaterial>;
+  readonly challenges: readonly PlannedChallenge[];
+  /** Step keys recorded as done, in this run or an earlier one. */
+  readonly done: Set<string>;
+  /**
+   * Step keys an earlier run already sent: recorded FAILED, or PENDING with a code. Courses creates
+   * every step PENDING without a code, so PENDING without one was never attempted.
+   */
+  readonly attempted: Set<string>;
+  /** Challenge ref -> Motor challenge id. */
+  readonly challengeIds: Map<string, string>;
+  /** Question ref -> item version id, as the composition needs it. */
+  readonly itemVersionIds: Map<string, number>;
+  /** Course section id -> roadmap section id, read from the roadmap. */
+  readonly roadmapSections: Map<string, string>;
+  /** True once the roadmap sections are known; nodes wait for it. */
+  roadmapReady: boolean;
+}
+
+/**
+ * Creates a course from one import document, and runs the remote steps that complete it. Every step
+ * is recorded in Courses as soon as its outcome is known, so `resume` can finish an interrupted run
+ * without repeating a step that is done. The state is reported after every change.
+ */
+@Injectable({ providedIn: 'root' })
+export class CourseImportOrchestrator {
+  private readonly api = inject(CourseImportApi);
+  private readonly client = inject(CourseImportStepsClient);
+
+  /**
+   * Creates the course and runs every remote step of its plan.
+   * @param request the import body built from the document and the reviewed form
+   * @returns the state after every change; the last one is completed, incomplete or interrupted
+   */
+  start(request: CourseImportCreateRequest): Observable<CourseImportRunState> {
+    const doc = documentOfPayload(request.payload);
+    const changes = this.createCourse(request).pipe(
+      switchMap(response => this.runFrom(response, doc)),
+    );
+    return this.statesOf(request.importId, changes);
+  }
+
+  /**
+   * Continues an import from what Courses recorded: done steps are skipped and their ids reused.
+   * @param importId the import UUID
+   * @returns the state after every change
+   */
+  resume(importId: string): Observable<CourseImportRunState> {
+    const changes = withRetries(() => this.api.get(importId)).pipe(
+      switchMap(response => {
+        if (!response.payload) {
+          return throwError(() => new CourseImportInterruption('COURSE_IMPORT_DOCUMENT_MISSING'));
+        }
+        return this.runFrom(response, documentOfPayload(response.payload));
+      }),
+    );
+    return this.statesOf(importId, changes);
+  }
+
+  private statesOf(
+    importId: string,
+    changes: Observable<CourseImportChange>,
+  ): Observable<CourseImportRunState> {
+    const initial: CourseImportRunState = { importId, phase: 'running', elements: [] };
+    return changes.pipe(
+      catchError(error => of(fatalChange(error))),
+      scan(reduceCourseImportState, initial),
+      startWith(initial),
+    );
+  }
+
+  /** Creates the course. A lost answer is recovered with one read of the import. */
+  private createCourse(request: CourseImportCreateRequest): Observable<CourseImportResponse> {
+    return withRetries(() => this.api.create(request)).pipe(
+      catchError((error: unknown) => {
+        if (!isTransient(error)) return throwError(() => error);
+        return this.api
+          .get(request.importId)
+          .pipe(
+            catchError(() =>
+              throwError(
+                () =>
+                  new CourseImportInterruption(
+                    'COURSE_IMPORT_CREATE_INTERRUPTED',
+                    errorStatus(error),
+                  ),
+              ),
+            ),
+          );
+      }),
+    );
+  }
+
+  /** The changes of a run, from an import as Courses holds it, over the plan of its document. */
+  private runFrom(
+    response: CourseImportResponse,
+    doc: CourseImportDocument,
+  ): Observable<CourseImportChange> {
+    const plan = buildCourseImportPlan(doc);
+    const ctx = contextOf(response, doc, plan);
+    return concat(
+      of<CourseImportChange>({
+        kind: 'load',
+        cohortId: response.cohortId,
+        elements: courseImportElements(plan, response.steps, response.cohortId),
+      }),
+      this.githubChanges(ctx),
+      this.roadmapChanges(ctx),
+      this.challengeChanges(ctx),
+      this.completeChange(ctx),
+    );
+  }
+
+  /* ---------------------------------------------------------------- GitHub materials */
+
+  private githubChanges(ctx: RunContext): Observable<CourseImportChange> {
+    const steps = ctx.plan.filter(step => step.kind === 'github');
+    return from(steps).pipe(
+      mergeMap(step => this.githubChange(ctx, step), COURSE_IMPORT_GITHUB_CONCURRENCY),
+    );
+  }
+
+  private githubChange(
+    ctx: RunContext,
+    step: CourseImportPlanStep,
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      if (ctx.done.has(step.stepKey)) return EMPTY;
+      const material = ctx.materials.get(step.ref);
+      const sectionId = refValue(ctx.sectionIds, step.sectionRef);
+      if (!material || sectionId === undefined) {
+        return this.settle(ctx, step, 'pending', 'COURSE_IMPORT_GITHUB_UNRESOLVED');
+      }
+      const body: CreateCourseContentRequest = {
+        type: 'GITHUB_REPO',
+        title: material.title,
+        externalUrl: material.url,
+        courseSectionId: sectionId,
+      };
+      return this.runStep(ctx, {
+        stepKey: step.stepKey,
+        kind: 'github',
+        failure: { status: 'pending', code: 'COURSE_IMPORT_GITHUB_UNRESOLVED' },
+        request: () =>
+          this.client.createGithubContent(ctx.cohortId, body, ctx.importId, material.ref),
+        resourceOf: created => created.content.id,
+      });
+    });
+  }
+
+  /* ---------------------------------------------------------------- Roadmap */
+
+  /**
+   * The roadmap sync runs on every run, not only the first: it is idempotent by its key, and it is
+   * the only way to find the roadmap sections again on resume. It is not a Courses step, so it is
+   * never recorded.
+   */
+  private roadmapChanges(ctx: RunContext): Observable<CourseImportChange> {
+    const sync = this.runStep(ctx, {
+      stepKey: ROADMAP_SYNC_STEP_KEY,
+      kind: 'roadmap-sync',
+      failure: { status: 'pending', code: 'COURSE_IMPORT_ROADMAP_UNPLACED' },
+      request: () =>
+        this.client
+          .syncRoadmap(ctx.cohortId, idempotencyKey(ctx.importId, ROADMAP_SYNC_STEP_KEY))
+          .pipe(tap(envelope => indexRoadmap(ctx, envelope.data))),
+      resourceOf: envelope => envelope.data.id,
+    });
+    return concat(
+      sync,
+      defer(() => (ctx.roadmapReady ? EMPTY : this.unplacedNodes(ctx))),
+    );
+  }
+
+  /** Without the roadmap sections no node can be placed: every node waits, the run goes on. */
+  private unplacedNodes(ctx: RunContext): Observable<CourseImportChange> {
+    const nodes = ctx.plan.filter(
+      step => step.kind === 'roadmap-node' && !ctx.done.has(step.stepKey),
+    );
+    return from(nodes).pipe(
+      concatMap(step => this.settle(ctx, step, 'pending', 'COURSE_IMPORT_ROADMAP_UNPLACED')),
+    );
+  }
+
+  /* ---------------------------------------------------------------- Challenges */
+
+  private challengeChanges(ctx: RunContext): Observable<CourseImportChange> {
+    return from(ctx.challenges).pipe(concatMap(entry => this.challengeChain(ctx, entry)));
+  }
+
+  /** A challenge, then what depends on it: in order, so a failure is known before its dependents. */
+  private challengeChain(ctx: RunContext, entry: PlannedChallenge): Observable<CourseImportChange> {
+    const { challenge } = entry;
+    const motorKey = stepKeys.challenge(challenge.ref);
+    const motor = ctx.done.has(motorKey)
+      ? EMPTY
+      : this.runStep(ctx, {
+          stepKey: motorKey,
+          kind: 'challenge',
+          failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
+          request: () =>
+            this.client
+              .createChallenge(
+                mapChallengeToMotor(challenge, ctx.cohortId),
+                idempotencyKey(ctx.importId, challenge.ref),
+              )
+              .pipe(tap(created => ctx.challengeIds.set(challenge.ref, created.id))),
+          resourceOf: created => created.id,
+        });
+    return concat(
+      motor,
+      defer(() => {
+        const challengeId = ctx.challengeIds.get(challenge.ref);
+        if (challengeId === undefined) return this.blockDependents(ctx, challenge.ref);
+        return challenge.type === 'THEORETICAL'
+          ? this.theoryChain(ctx, entry, challengeId)
+          : this.practicalChain(ctx, entry, challengeId, challenge);
+      }),
+    );
+  }
+
+  /** Items in order, then the composition, then the node (blocked if the composition is missing). */
+  private theoryChain(
+    ctx: RunContext,
+    entry: PlannedChallenge,
+    challengeId: string,
+  ): Observable<CourseImportChange> {
+    const { challenge } = entry;
+    if (challenge.type !== 'THEORETICAL') return EMPTY;
+    const questions = challenge.questions;
+    return concat(
+      from(questions).pipe(concatMap(question => this.theoryItem(ctx, question))),
+      this.theoryContent(ctx, challenge.ref, challengeId, questions),
+      defer(() =>
+        this.roadmapNode(
+          ctx,
+          entry,
+          challengeId,
+          ctx.done.has(stepKeys.theoryContent(challenge.ref)),
+        ),
+      ),
+    );
+  }
+
+  private theoryItem(
+    ctx: RunContext,
+    question: ImportTheoryQuestion,
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const key = stepKeys.theoryItem(question.ref);
+      if (ctx.done.has(key)) return EMPTY;
+      const body = mapTheoryQuestion(question, { aiCorrection: ctx.doc.cohort.aiEnabled });
+      return this.runStep(ctx, {
+        stepKey: key,
+        kind: 'theory-item',
+        failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
+        request: () =>
+          this.client
+            .createTheoryItem(ctx.cohortId, body, idempotencyKey(ctx.importId, question.ref))
+            .pipe(tap(item => ctx.itemVersionIds.set(question.ref, item.itemVersionId))),
+        resourceOf: item => String(item.itemVersionId),
+      });
+    });
+  }
+
+  private theoryContent(
+    ctx: RunContext,
+    challengeRef: string,
+    challengeId: string,
+    questions: readonly ImportTheoryQuestion[],
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const key = stepKeys.theoryContent(challengeRef);
+      if (ctx.done.has(key)) return EMPTY;
+      const versions = questions.map(question => ctx.itemVersionIds.get(question.ref));
+      if (versions.some(version => version === undefined)) {
+        return this.settle(ctx, { stepKey: key, kind: 'theory-content' }, 'blocked', BLOCKED_CODE);
+      }
+      const body = mapTheoryContent({
+        challengeId,
+        courseCohortId: ctx.cohortId,
+        itemVersionIds: versions.filter((version): version is number => version !== undefined),
+      });
+      return this.runStep(ctx, {
+        stepKey: key,
+        kind: 'theory-content',
+        failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
+        request: () =>
+          this.client.composeTheoryContent(body, idempotencyKey(ctx.importId, `${challengeRef}-c`)),
+        resourceOf: composed => composed.contentId,
+      });
+    });
+  }
+
+  /** A practical challenge is provisioned; its node is still attempted when that is pending. */
+  private practicalChain(
+    ctx: RunContext,
+    entry: PlannedChallenge,
+    challengeId: string,
+    challenge: ImportChallenge,
+  ): Observable<CourseImportChange> {
+    return concat(
+      challenge.type === 'PRACTICAL' ? this.practical(ctx, challengeId, challenge) : EMPTY,
+      defer(() => this.roadmapNode(ctx, entry, challengeId, true)),
+    );
+  }
+
+  private practical(
+    ctx: RunContext,
+    challengeId: string,
+    challenge: ImportPracticalChallenge,
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const key = stepKeys.practical(challenge.ref);
+      if (ctx.done.has(key)) return EMPTY;
+      if (!ctx.courseId) {
+        return this.settle(
+          ctx,
+          { stepKey: key, kind: 'practical' },
+          'pending',
+          'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+        );
+      }
+      const body = mapPracticalRequest(challenge, {
+        challengeId,
+        courseId: ctx.courseId,
+        courseCohortId: ctx.cohortId,
+      });
+      return this.runStep(ctx, {
+        stepKey: key,
+        kind: 'practical',
+        failure: { status: 'pending', code: 'COURSE_IMPORT_PRACTICAL_PROVISIONING' },
+        request: () => this.client.createPracticalChallenge(body),
+        resourceOf: () => challengeId,
+      });
+    });
+  }
+
+  /**
+   * The node of a challenge in its unit's roadmap section. `prerequisitesDone` is false when the
+   * composition it needs failed, and then the node stays blocked.
+   */
+  private roadmapNode(
+    ctx: RunContext,
+    entry: PlannedChallenge,
+    challengeId: string,
+    prerequisitesDone: boolean,
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const key = stepKeys.roadmapNode(entry.challenge.ref);
+      if (ctx.done.has(key) || !ctx.roadmapReady) return EMPTY;
+      if (!prerequisitesDone) {
+        return this.settle(ctx, { stepKey: key, kind: 'roadmap-node' }, 'blocked', BLOCKED_CODE);
+      }
+      const sectionId = roadmapSectionOf(ctx, entry.unitRef);
+      if (sectionId === undefined) {
+        return this.settle(
+          ctx,
+          { stepKey: key, kind: 'roadmap-node' },
+          'pending',
+          'COURSE_IMPORT_ROADMAP_UNPLACED',
+        );
+      }
+      const body = mapRoadmapNode(entry.challenge, challengeId, entry.sortOrder);
+      return this.runStep(ctx, {
+        stepKey: key,
+        kind: 'roadmap-node',
+        failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
+        request: () =>
+          this.client.createRoadmapNode(
+            sectionId,
+            body,
+            idempotencyKey(ctx.importId, `${entry.challenge.ref}-n`),
+          ),
+        resourceOf: node => node.data.id,
+      });
+    });
+  }
+
+  /** The challenge did not reach Courses or the Motor: everything that depends on it is blocked. */
+  private blockDependents(ctx: RunContext, challengeRef: string): Observable<CourseImportChange> {
+    const dependents = ctx.plan.filter(
+      step =>
+        step.challengeRef === challengeRef &&
+        step.kind !== 'challenge' &&
+        !ctx.done.has(step.stepKey),
+    );
+    return from(dependents).pipe(
+      concatMap(step => this.settle(ctx, step, 'blocked', BLOCKED_CODE)),
+    );
+  }
+
+  /* ---------------------------------------------------------------- Closing */
+
+  /**
+   * Closes the import. A refusal (409, steps still open) keeps the import incomplete and carries the
+   * steps Courses misses, from the `missing` param of the problem.
+   */
+  private completeChange(ctx: RunContext): Observable<CourseImportChange> {
+    return attempt(() => this.api.complete(ctx.importId)).pipe(
+      map((result): CourseImportChange => {
+        if (result.ok) {
+          return { kind: 'phase', phase: allDone(ctx) ? 'completed' : 'incomplete' };
+        }
+        return {
+          kind: 'phase',
+          phase: 'incomplete',
+          missingSteps: missingStepsOf(result.error),
+        };
+      }),
+    );
+  }
+
+  /* ---------------------------------------------------------------- Shared step mechanics */
+
+  /**
+   * Runs one remote step: marks it running, makes the call, records the outcome in Courses (for the
+   * steps Courses records), and reports the element. A refusal is recorded as PENDING or FAILED with
+   * its code, and the backend detail is kept for the report. A 409 is always FAILED, and its code
+   * depends on whether an earlier run already sent the step: on a replay it is a body that does not
+   * match what was stored (COURSE_IMPORT_IDEMPOTENCY_CONFLICT); on a first attempt it is a validation
+   * refusal, as Practical answers an invalid composition (COURSE_IMPORT_PRACTICAL_INVALID for a
+   * practical, COURSE_IMPORT_STEP_FAILED for any other step).
+   */
+  private runStep<T>(ctx: RunContext, spec: StepSpec<T>): Observable<CourseImportChange> {
+    const { stepKey } = spec;
+    return concat(
+      of(elementChange(stepKey, 'running')),
+      attempt(spec.request).pipe(
+        concatMap(result => {
+          if (result.ok) {
+            const resourceId = spec.resourceOf?.(result.value);
+            return this.record(
+              ctx,
+              spec,
+              {
+                status: 'COMPLETED',
+                ...(resourceId !== undefined ? { resourceId } : {}),
+              },
+              elementChange(stepKey, 'done', resourceId),
+            );
+          }
+          const status = errorStatus(result.error);
+          const conflict = status === 409;
+          // GitHub still limiting after the retries is worth another run, not a missing material.
+          if (status === 429 && spec.kind === 'github') {
+            return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_GITHUB_RATE_LIMITED');
+          }
+          const failed = conflict || spec.failure.status === 'failed';
+          const code = conflict ? conflictCode(ctx, spec) : spec.failure.code;
+          const detail = errorDetail(result.error) ?? undefined;
+          return this.settle(ctx, spec, failed ? 'failed' : 'pending', code, detail);
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Records a refusal, a blocked element or a missing dependency as the step's outcome, without
+   * calling anything. A blocked element is FAILED in Courses (SKIPPED would count as resolved).
+   */
+  private settle(
+    ctx: RunContext,
+    step: StepRef,
+    status: 'pending' | 'failed' | 'blocked',
+    errorCode: string,
+    errorDetail?: string,
+  ): Observable<CourseImportChange> {
+    const wire: CourseImportStepStatus = status === 'pending' ? 'PENDING' : 'FAILED';
+    // A blocked element says why in the report through its own text, not through the code.
+    const shownCode = status === 'blocked' ? undefined : errorCode;
+    return this.record(
+      ctx,
+      step,
+      { status: wire, errorCode },
+      elementChange(step.stepKey, status, undefined, shownCode, errorDetail),
+    );
+  }
+
+  /**
+   * Writes the outcome of a step to Courses (when Courses records the step), then reports it. A step
+   * that cannot be recorded interrupts the run: the next run repeats it with the same key, which
+   * Courses answers as a replay.
+   */
+  private record(
+    ctx: RunContext,
+    step: StepRef,
+    outcome: StepOutcome,
+    change: CourseImportChange,
+  ): Observable<CourseImportChange> {
+    const service = serviceOf(step.kind);
+    const persist: Observable<unknown> =
+      service === undefined
+        ? of(undefined)
+        : withRetries(() =>
+            this.api.putStep(ctx.importId, step.stepKey, {
+              service,
+              status: outcome.status,
+              ...(outcome.resourceId !== undefined ? { resourceId: outcome.resourceId } : {}),
+              ...(outcome.errorCode !== undefined ? { errorCode: outcome.errorCode } : {}),
+            }),
+          ).pipe(
+            catchError((error: unknown) => {
+              if (error instanceof CourseImportInterruption) return throwError(() => error);
+              return throwError(
+                () =>
+                  new CourseImportInterruption(
+                    'COURSE_IMPORT_STEP_RECORD_FAILED',
+                    errorStatus(error) || undefined,
+                  ),
+              );
+            }),
+          );
+    return persist.pipe(
+      map(() => {
+        if (outcome.status === 'COMPLETED') ctx.done.add(step.stepKey);
+        return change;
+      }),
+    );
+  }
+}
+
+/** Code of an element that did not run because something it depends on failed. */
+const BLOCKED_CODE = 'COURSE_IMPORT_BLOCKED';
+
+/** The step an outcome is about: its key, and its kind (which tells the service that records it). */
+type StepRef = Pick<CourseImportPlanStep, 'stepKey' | 'kind'>;
+
+/** What Courses is told about a step: its status, and what it created or why it failed. */
+interface StepOutcome {
+  readonly status: CourseImportStepStatus;
+  readonly resourceId?: string;
+  readonly errorCode?: string;
+}
+
+/** What {@link CourseImportOrchestrator} needs to make one remote call and record its outcome. */
+interface StepSpec<T> extends StepRef {
+  readonly failure: { readonly status: 'pending' | 'failed'; readonly code: string };
+  readonly request: () => Observable<T>;
+  /** Id of what the call created, recorded and reported as the resource of the step. */
+  readonly resourceOf?: (value: T) => string | undefined;
+}
+
+/**
+ * Code of a 409. Practical answers COMPOSITION_CONFLICT both to a replay with a different body and
+ * to an invalid composition, so only a step an earlier run already sent is an idempotency conflict.
+ */
+function conflictCode(ctx: RunContext, step: StepRef): string {
+  if (ctx.attempted.has(step.stepKey)) return 'COURSE_IMPORT_IDEMPOTENCY_CONFLICT';
+  return step.kind === 'practical'
+    ? 'COURSE_IMPORT_PRACTICAL_INVALID'
+    : 'COURSE_IMPORT_STEP_FAILED';
+}
+
+/** Whether every step Courses expects is done in this run or in an earlier one. */
+function allDone(ctx: RunContext): boolean {
+  return ctx.plan.filter(isExpectedStep).every(step => ctx.done.has(step.stepKey));
+}
+
+function indexRoadmap(ctx: RunContext, roadmap: BackendRoadmapResponse): void {
+  for (const section of flattenRoadmapSections(roadmap.sections)) {
+    if (section.courseSectionId) ctx.roadmapSections.set(section.courseSectionId, section.id);
+  }
+  ctx.roadmapReady = true;
+}
+
+function roadmapSectionOf(ctx: RunContext, unitRef: string): string | undefined {
+  const courseSectionId = refValue(ctx.sectionIds, unitRef);
+  return courseSectionId === undefined ? undefined : ctx.roadmapSections.get(courseSectionId);
+}
+
+/**
+ * Builds the context of a run from the import as Courses holds it: the steps already done, and the
+ * ids they created, so a dependent step can use them without the step running again.
+ */
+function contextOf(
+  response: CourseImportResponse,
+  doc: CourseImportDocument,
+  plan: readonly CourseImportPlanStep[],
+): RunContext {
+  const done = new Set(
+    response.steps.filter(record => record.status === 'COMPLETED').map(record => record.stepKey),
+  );
+  const attempted = new Set(
+    response.steps
+      .filter(
+        record => record.status === 'FAILED' || (record.status === 'PENDING' && !!record.errorCode),
+      )
+      .map(record => record.stepKey),
+  );
+  const challengeIds = new Map<string, string>();
+  const itemVersionIds = new Map<string, number>();
+  for (const step of plan) {
+    if (!done.has(step.stepKey)) continue;
+    const resourceId = response.steps.find(record => record.stepKey === step.stepKey)?.resourceId;
+    if (!resourceId) continue;
+    if (step.kind === 'challenge') challengeIds.set(step.ref, resourceId);
+    if (step.kind === 'theory-item') itemVersionIds.set(step.ref, Number(resourceId));
+  }
+  const materials = new Map<string, ImportMaterial>();
+  const challenges: PlannedChallenge[] = [];
+  for (const unit of doc.units) {
+    for (const section of unit.sections) {
+      for (const material of section.materials) {
+        if (material.type === 'GITHUB_REPO') materials.set(material.ref, material);
+      }
+    }
+    unit.challenges.forEach((challenge, index) =>
+      challenges.push({ challenge, unitRef: unit.ref, sortOrder: index + 1 }),
+    );
+  }
+  return {
+    importId: response.importId,
+    cohortId: response.cohortId,
+    ...(response.courseBaseId ? { courseId: response.courseBaseId } : {}),
+    doc,
+    plan,
+    sectionIds: response.sectionIds,
+    materials,
+    challenges,
+    done,
+    attempted,
+    challengeIds,
+    itemVersionIds,
+    roadmapSections: new Map<string, string>(),
+    roadmapReady: false,
+  };
+}

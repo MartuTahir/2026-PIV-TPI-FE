@@ -250,6 +250,59 @@ describe('LlmFunctionCardComponent', () => {
     ]);
   });
 
+  it('tutorChain_reordersByDragOrArrowKeys_andTheTopOneBecomesThePrincipal', () => {
+    const host = render('TUTOR', {
+      saved: { principal: 'a', backups: ['b', 'c'] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    const handles = (): HTMLButtonElement[] =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.drag-handle'));
+    expect(handles().length).toBe(3);
+    expect(handles()[0].getAttribute('aria-label')).toContain('Mover Principal');
+
+    // The titles stay put: they are not inside the boxes that travel when dragged.
+    const boxes = Array.from(document.querySelectorAll('.tier-card'));
+    expect(boxes.length).toBe(3);
+    expect(boxes.every(box => box.querySelector('.tier-label') === null)).toBe(true);
+    expect(document.querySelectorAll('.tier-title .tier-label').length).toBe(3);
+
+    // "Quitar" sits with the other actions of the box, and only the backups have it.
+    expect(boxes[0].querySelector('.slot-actions .tier-remove-btn')).toBeNull();
+    expect(boxes[1].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
+    expect(boxes[2].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
+
+    // Dropping the second backup on top makes it the principal; the rest keep their order.
+    card.dropSlot({ previousIndex: 2, currentIndex: 0 } as never);
+    expect(card.draft()).toEqual({ principal: 'c', backups: ['a', 'b'] });
+    expect(card.dirty()).toBe(true);
+
+    // Arrow down on the principal swaps it with the first backup; the ends do not move.
+    handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
+    handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
+
+    // Two quick arrows, before any render, keep moving the same model: the focus follows it.
+    handles()[0].focus();
+    for (let press = 0; press < 2; press++) {
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    }
+    expect(card.draft()).toEqual({ principal: 'c', backups: ['b', 'a'] });
+    expect(document.activeElement).toBe(handles()[2]);
+    expect(host).toBeTruthy();
+  });
+
+  it('tutorChain_withASingleModelHasNothingToReorder', () => {
+    render('TUTOR', { saved: { principal: 'a', backups: [] } });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.canReorder()).toBe(false);
+    expect(document.querySelectorAll('.drag-handle').length).toBe(0);
+  });
+
   it('discardGoesBackToWhatIsSaved', () => {
     render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
     card.pick(0, 'p2|claude-haiku-5-5');
@@ -324,7 +377,8 @@ describe('LlmFunctionCardComponent', () => {
     const dropped: string[] = [];
     card.dropCandidate.subscribe(id => dropped.push(id));
 
-    expect(text(host)).toContain('En uso: claude-sonnet-5-5 · Anthropic');
+    expect(text(host)).toContain('En uso');
+    expect(text(host)).toContain('claude-sonnet-5-5 · Anthropic');
     expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
     expect(card.showSelectors()).toBe(false);
     expect(card.status().text).toBe('Candidato pendiente');
@@ -361,7 +415,8 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso: ninguno');
+    expect(text(host)).toContain('En uso');
+    expect(text(host)).toContain('ninguno');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -493,7 +548,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('OK · 210 ms');
   });
 
-  it('aSavedModelHasASingleProbar_andThePickedOneGetsItsOwnOnlyWhenItChanges', () => {
+  it('aSingleModelFunctionLooksLikeTheTutorChain_withOneBoxAndItsProbarInside', () => {
     const probar = (host: HTMLElement): number =>
       Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
         button.textContent?.includes('Probar'),
@@ -504,12 +559,19 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
+    // The title stays outside the box; the box holds the selector and its tests.
+    const boxes = Array.from(document.querySelectorAll('.tier-card'));
+    expect(boxes.length).toBe(1);
+    expect(boxes[0].querySelector('.tier-label')).toBeNull();
+    expect(document.querySelector('.tier-title .tier-label')?.textContent).toContain('Modelo');
+    expect(document.querySelector('.active-card')).toBeNull();
     expect(probar(host)).toBe(1);
 
+    // Picking another model keeps one set of tests, now for the one being picked.
     card.pick(0, 'p2|claude-haiku-5-5');
     fixture.detectChanges();
 
-    expect(probar(host)).toBe(2);
+    expect(probar(host)).toBe(1);
   });
 
   describe('recommended models', () => {
@@ -626,20 +688,42 @@ describe('LlmFunctionCardComponent', () => {
       fixture.componentRef.setInput('drawerExtra', hostFixture.componentInstance.extra());
       fixture.detectChanges();
 
-      expect(text(host)).toContain('Usar mi key');
+      // The card is the button: its foot says who answers, not a second "Usar mi key" link.
+      expect(text(host)).toContain('Plataforma');
+      expect(text(host)).not.toContain('Usar mi key');
       expect(text(host)).not.toContain('Controles de tu key');
       card.drawerOpen.set(true);
       fixture.detectChanges();
 
       expect(text(host)).toContain('Controles de tu key');
-      expect(text(host)).toContain('podés usar tu propia key en este curso');
+      expect(text(host)).not.toContain('podés usar tu propia key en este curso');
       expect(text(host)).not.toContain('Por ahora no se puede cambiar desde el curso');
+    });
+
+    it('theFootSaysWhoseKeyAnswers', () => {
+      const host = render('TUTOR', {
+        scopeKind: 'course',
+        readOnly: true,
+        course: { ...COURSE, keyOwner: 'mine', assignedLabel: 'Con tu key personal' },
+      });
+      const hostFixture = TestBed.createComponent(ExtraHostComponent);
+      hostFixture.detectChanges();
+      fixture.componentRef.setInput('drawerExtra', hostFixture.componentInstance.extra());
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Tu key');
+      expect(text(host)).not.toContain('Con tu key personal');
+
+      fixture.componentRef.setInput('course', { ...COURSE, keyOwner: 'other' });
+      fixture.detectChanges();
+      expect(text(host)).toContain('Key de otro docente');
     });
 
     it('aCardWithoutTheKeyControlsHasNoKeyLink', () => {
       const host = render('EVALUATOR', { scopeKind: 'course', readOnly: true, course: COURSE });
 
       expect(text(host)).not.toContain('Usar mi key');
+      expect(text(host)).not.toContain('›');
     });
 
     it('theTutorShowsItsModelToo_notThePipelineOfSelectors', () => {

@@ -30,6 +30,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -69,7 +70,10 @@ import {
   ActivationModalComponent,
   ActivationPhase,
 } from '../../ui/activation-modal/activation-modal.component';
-import { NewCasesModalComponent } from '../../ui/new-cases-modal/new-cases-modal.component';
+import {
+  CasesAuthor,
+  NewCasesModalComponent,
+} from '../../ui/new-cases-modal/new-cases-modal.component';
 import {
   RunDetail,
   RunDetailDrawerComponent,
@@ -108,7 +112,7 @@ function averageProgress(group: StabilityGroup): number | null {
 }
 
 /** Rows of the history per page: the teachers dislike scrolling. */
-const PAGE_SIZE = 5;
+const PAGE_SIZES = [5, 10, 20];
 /** While a run is going, the history asks again this often. */
 const REFRESH_MS = 10_000;
 /** How many refreshes a just launched run may take to show up in the history. */
@@ -150,6 +154,7 @@ export class LaunchCalibrationPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly runs = inject(CourseCalibrationRunsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -157,7 +162,8 @@ export class LaunchCalibrationPageComponent {
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSizes = PAGE_SIZES;
+  readonly pageSize = signal(PAGE_SIZES[0]);
   protected readonly newCasesAvailable = AUTHORING_SERVER_SUPPORT.newCases;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canLaunch = computed(
@@ -168,7 +174,6 @@ export class LaunchCalibrationPageComponent {
   private readonly sets = inject(CourseGoldenSetsService).goldenSetsResource(this.courseId);
   private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);
 
-  readonly page = signal(1);
   /** Every start runs 3 times: the history shows one row per start, with its 3 runs inside. */
   readonly groups = this.runs.groupsResource(this.courseId, QUIET_WIRE);
 
@@ -239,7 +244,7 @@ export class LaunchCalibrationPageComponent {
       .subscribe({
         next: run => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
-          this.page.set(1);
+          this.page.set(0);
           this.groups.reload();
           this.waitForRun(run.id);
         },
@@ -256,11 +261,11 @@ export class LaunchCalibrationPageComponent {
       });
   }
 
-  /** P3: the new test cases of the chosen rubric are written by hand in their own screen. */
-  writeCases(count: number): void {
+  /** P3: the new test cases of the chosen rubric are written (or asked for) in their own screen. */
+  writeCases(count: number, who: CasesAuthor): void {
     void this.router.navigate(['..', 'cases'], {
       relativeTo: this.route,
-      queryParams: { rubric: this.rubricId(), count },
+      queryParams: { rubric: this.rubricId(), count, who },
     });
   }
 
@@ -289,6 +294,17 @@ export class LaunchCalibrationPageComponent {
     [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   );
   readonly total = computed(() => this.allGroups().length);
+  /** Zero-based, pulled back to the last page when the history shrinks, and reset when the page size changes. */
+  readonly page = linkedSignal<{ lastPage: number; size: number }, number>({
+    source: () => ({
+      lastPage: Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),
+      size: this.pageSize(),
+    }),
+    computation: (source, previous) =>
+      previous && previous.source.size !== source.size
+        ? 0
+        : Math.min(previous?.value ?? 0, source.lastPage),
+  });
   readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -308,7 +324,10 @@ export class LaunchCalibrationPageComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const page = this.allGroups().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE);
+    const page = this.allGroups().slice(
+      this.page() * this.pageSize(),
+      (this.page() + 1) * this.pageSize(),
+    );
     return page.map(group => {
       const lead = leadRun(group);
       const difference = averageDifference(group);
@@ -386,7 +405,9 @@ export class LaunchCalibrationPageComponent {
     if (!group || !lead) return null;
     const pack = this.packs.value()?.items.find(item => item.id === lead.rubric_version_id);
     const labels = new Map((pack?.dimensions ?? []).map(item => [item.key, item.label]));
-    const named = (metrics: RunMetric[]) =>
+    const named = (
+      metrics: RunMetric[],
+    ): (ReturnType<typeof differenceByCriterion>[number] & { name: string })[] =>
       differenceByCriterion(metrics).map(item => ({
         ...item,
         name: labels.get(item.key) ?? item.key,
@@ -662,12 +683,7 @@ export class LaunchCalibrationPageComponent {
 
   private date(value: string | undefined): string {
     if (!value) return '—';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(value));
+    return this.regionalFormat.dateTime(value);
   }
 
   /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */

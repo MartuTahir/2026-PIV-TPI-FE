@@ -8,7 +8,7 @@ import type {
  * Accounting settles a closure within seconds, so a few growing retries cover it without a button.
  * The first ones come soon: most closures are settled in a second or two.
  */
-export const SETTLE_RETRY_MS: readonly number[] = [1000, 2000, 4000, 8000, 15000];
+export const SETTLE_RETRY_MS: readonly number[] = [500, 1000, 1500, 2000, 3000];
 
 /**
  * Lives entries an attempt leaves, and the ones that correct its loss, all kept with the attempt:

@@ -28,6 +28,19 @@ describe('DungeonShop3dService vendor key', () => {
     shop.lastNearCounter = true;
   });
 
+  it('releases the WebGL context of the shop on destroy', () => {
+    const renderer = {
+      forceContextLoss: vi.fn(),
+      dispose: vi.fn(),
+    } as unknown as import('three').WebGLRenderer;
+    (shop as unknown as { renderer: unknown }).renderer = renderer;
+
+    TestBed.inject(DungeonShop3dService).destroy();
+
+    expect(renderer.forceContextLoss).toHaveBeenCalledOnce();
+    expect(renderer.dispose).toHaveBeenCalledOnce();
+  });
+
   it('ignores E when the event target is nested inside a button', () => {
     const button = document.createElement('button');
     const icon = document.createElement('span');

@@ -25,7 +25,16 @@ import { TPipe } from '../../i18n';
       "
     >
       @if (logoUrl(); as logo) {
-        <img class="brand-logo" [src]="logo" alt="" (error)="onLogoError()" />
+        <!-- width/height only give a provisional ratio, so the box is reserved before it loads. -->
+        <img
+          class="brand-logo"
+          [src]="logo"
+          alt=""
+          width="40"
+          height="40"
+          decoding="async"
+          (error)="onLogoError()"
+        />
       }
       @if (showText()) {
         <span class="brand-text" [class.has-logo]="logoUrl()">

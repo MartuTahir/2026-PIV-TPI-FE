@@ -15,8 +15,17 @@
     </generic-callout>
   }
 
+  <p class="tpi-sr-only" role="status">
+    @if ((totals.isLoading() && !totals.value()) || (points.isLoading() && !points.value())) {
+      {{ 'recalculationConflicts.loading' | t }}
+    }
+  </p>
   @if ((totals.isLoading() && !totals.value()) || (points.isLoading() && !points.value())) {
-    <generic-spinner [label]="'recalculationConflicts.loading' | t" />
+    <div class="conflict-list" aria-busy="true">
+      @for (placeholder of [0, 1, 2]; track placeholder) {
+        <generic-skeleton variant="card" />
+      }
+    </div>
   } @else if (totals.error() && points.error()) {
     <app-error-state
       [title]="'recalculationConflicts.loadErrorTitle' | t"

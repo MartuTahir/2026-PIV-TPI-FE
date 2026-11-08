@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import { GenericAvatar, GenericBadge, GenericTitle } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -168,6 +169,7 @@ const SESSION_FAMILIES: Readonly<Record<string, StatusFamily>> = {
 })
 export class EvidenceSummaryHeaderComponent {
   protected readonly help = EVIDENCE_HELP_TOPICS;
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   readonly summary = input.required<EvidenceSummary>();
   readonly timeRange = input<EvidenceTelemetryRange | null>(null);
@@ -203,15 +205,14 @@ export class EvidenceSummaryHeaderComponent {
     const starts = sessions.map(session => Date.parse(session.startedAt)).filter(Number.isFinite);
     if (!starts.length) return '';
     const start = Math.min(...starts);
-    const format = new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+    const startLabel = this.regionalFormat.dateTime(start);
     if (sessions.some(session => session.state === 'ACTIVE')) {
-      return `${format.format(start)} · ${this.i18n.t('evidencePanel.summary.ongoing')}`;
+      return `${startLabel} · ${this.i18n.t('evidencePanel.summary.ongoing')}`;
     }
     const ends = sessions.map(session => Date.parse(session.endedAt ?? '')).filter(Number.isFinite);
-    return ends.length ? format.formatRange(start, Math.max(start, ...ends)) : format.format(start);
+    return ends.length
+      ? `${startLabel} – ${this.regionalFormat.dateTime(Math.max(start, ...ends))}`
+      : startLabel;
   });
 
   sessionNumber(id: string): number {

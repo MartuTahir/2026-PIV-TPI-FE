@@ -7,6 +7,7 @@ import {
   percentChange,
   percentOf,
   sameUsdAmount,
+  subtractUsd,
   sumUsd,
 } from './decimal-usd';
 
@@ -116,6 +117,19 @@ describe('decimal-usd', () => {
       expect(sameUsdAmount('', '')).toBe(false);
       expect(sameUsdAmount('abc', 'abc')).toBe(false);
       expect(sameUsdAmount('500', '')).toBe(false);
+    });
+  });
+
+  describe('subtractUsd', () => {
+    it('subtractsExactAmounts_signedWhenTheSecondIsLarger', () => {
+      expect(subtractUsd('20', '18.75')).toBe('1.2500');
+      expect(subtractUsd('14', '15.5')).toBe('-1.5000');
+      expect(subtractUsd('0.3', '0.1')).toBe('0.2000');
+    });
+
+    it('returnsNullWhenAnAmountCannotBeRead', () => {
+      expect(subtractUsd('abc', '1')).toBeNull();
+      expect(subtractUsd('1', '')).toBeNull();
     });
   });
 

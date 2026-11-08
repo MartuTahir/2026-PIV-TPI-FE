@@ -1,10 +1,9 @@
+import { formatPlatformNumber } from '../../../../core/format';
+
 /**
  * Writes a percentage with the separators of the active language ("63,64" in Spanish), up to two
  * decimals.
- * @param locale locale of the active language
- * @returns the formatter
  */
-export function percentFormatter(locale: string): (value: number) => string {
-  const numbers = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  return value => numbers.format(value);
+export function percentFormatter(locale?: string | null): (value: number) => string {
+  return value => formatPlatformNumber(value, '1.0-2', locale);
 }

@@ -17,7 +17,7 @@ const OWNER = 'defined by Jeronimo Guemberena, 2026-10-21';
  * belongs to another team, so the type asks for an entry only for the topics listed here.
  */
 export const COMMUNITY_HELP_SOURCES: Readonly<
-  Record<'reports' | 'audit' | 'moderators', HelpSources>
+  Record<'reports' | 'audit' | 'moderators' | 'firstResponse', HelpSources>
 > = {
   reports: [
     `${MODERATION}/services/ReportModerationService.java (resolves a pending report as RESOLVED or DISMISSED)`,
@@ -38,4 +38,5 @@ export const COMMUNITY_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE@21d20dc78:src/app/features/community/data-access/cohort-moderators.store.ts (L227-231, statusOf: revoked, expired, active)',
     OWNER,
   ],
+  firstResponse: ['defined by Jeronimo Guemberena, 2026-11-04'],
 };

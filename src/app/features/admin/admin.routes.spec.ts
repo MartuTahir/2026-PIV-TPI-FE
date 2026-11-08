@@ -18,7 +18,6 @@ import {
   SUB_SCREENS,
   matchScreen,
 } from '../../core/layout/navigation/backoffice-catalog';
-import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
 import { Role } from '../../core/models/auth.model';
 import { Capability } from '../../core/services/permissions.service';
@@ -36,8 +35,6 @@ import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts
 import { InstitutionalCalibrationHubPageComponent } from './slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component';
 import { InstitutionalLaunchPageComponent } from './slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component';
 import { AcademicSummaryPageComponent } from './slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component';
-import { RubricTemplateEditorPageComponent } from './slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component';
-import { RubricTemplatesPageComponent } from './slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component';
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { AiConsumptionUsersPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component';
@@ -68,11 +65,6 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'llm/golden-set',
   'llm/golden-set/launch',
-  'llm/golden-set/cases',
-  'llm/golden-set/cases/:versionId',
-  'llm/golden-set/cases/:versionId/cases/:caseId',
-  'llm/golden-set/rubric-templates',
-  'llm/golden-set/rubric-templates/:id',
   'ai-consumption/timeseries',
   'ingestion',
   'ingestion/:team',
@@ -185,8 +177,6 @@ describe('ADMIN_ROUTES', () => {
     ['alerts', AlertsPageComponent],
     ['llm/golden-set', InstitutionalCalibrationHubPageComponent],
     ['llm/golden-set/launch', InstitutionalLaunchPageComponent],
-    ['llm/golden-set/rubric-templates', RubricTemplatesPageComponent],
-    ['llm/golden-set/rubric-templates/:id', RubricTemplateEditorPageComponent],
     ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
     ['reports/academic-summary', AcademicSummaryPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
@@ -257,22 +247,6 @@ describe('ADMIN_ROUTES', () => {
     expect(historyIndex).toBeLessThan(parametersIndex);
   });
 
-  it('asks before leaving a golden set case with unsaved changes', () => {
-    const caseRoute = BACKOFFICE_ROUTES.find(
-      route => route.path === 'llm/golden-set/cases/:versionId/cases/:caseId',
-    );
-
-    expect(caseRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
-  });
-
-  it('asks before leaving a rubric template with unsaved changes', () => {
-    const editorRoute = BACKOFFICE_ROUTES.find(
-      route => route.path === 'llm/golden-set/rubric-templates/:id',
-    );
-
-    expect(editorRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
-  });
-
   it('redirects unknown sub-routes to the root admin path', () => {
     const wildcardRoute = BACKOFFICE_ROUTES.find(route => route.path === '**');
     expect(wildcardRoute).toBeDefined();
@@ -293,13 +267,8 @@ describe('ADMIN_ROUTES', () => {
       'parameters/:key/history',
       'llm/providers',
       'llm/models',
-      'llm/golden-set/cases',
-      'llm/golden-set/cases/:versionId',
-      'llm/golden-set/cases/:versionId/cases/:caseId',
       'llm/golden-set',
       'llm/golden-set/launch',
-      'llm/golden-set/rubric-templates',
-      'llm/golden-set/rubric-templates/:id',
       'reports/kpis',
       // Thresholds need backoffice.alerts.write, which the GESTOR pack lacks (develop: editGlobalConfig).
       'alerts',
@@ -370,21 +339,6 @@ describe('ADMIN_ROUTES', () => {
 
     afterEach(() => TestBed.resetTestingModule());
 
-    for (const path of [
-      'llm/golden-set/cases',
-      'llm/golden-set/cases/:versionId',
-      'llm/golden-set/cases/:versionId/cases/:caseId',
-    ]) {
-      it(`opens ${path} with GoldenSet read permission, independently of calibration`, () => {
-        signInWithPermissions(['ADMIN'], ['llm.golden-set.read']);
-        expect(runCanMatch(path)).toEqual([true]);
-      });
-      it(`rejects ${path} with calibration access alone`, () => {
-        signInWithPermissions(['ADMIN'], ['llm.calibrations.read']);
-        expect(runCanMatch(path)[0]).toBeInstanceOf(UrlTree);
-      });
-    }
-
     for (const path of ADMIN_ONLY_PATHS) {
       it(`lets an ADMIN into "${path}"`, () => {
         signIn(['ADMIN']);
@@ -431,18 +385,6 @@ describe('ADMIN_ROUTES', () => {
 
       it(`sends an organization ADMIN without the audit code away from "${path}"`, () => {
         signInWithPermissions(['ADMIN'], []);
-
-        const [result] = runCanMatch(path);
-
-        expect(result).toBeInstanceOf(UrlTree);
-        expect((result as UrlTree).toString()).toBe('/dashboard');
-      });
-    }
-
-    // llm-service asks the human ADMIN role on templates, whatever the pack holds.
-    for (const path of ['llm/golden-set/rubric-templates']) {
-      it(`sends a GESTOR holding the calibration codes away from "${path}"`, () => {
-        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric-template.read']);
 
         const [result] = runCanMatch(path);
 

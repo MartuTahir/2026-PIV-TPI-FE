@@ -17,6 +17,8 @@ import {
   GenericCallout,
   GenericDisclosure,
   GenericDropdown,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericMenuItem,
   GenericSelect,
@@ -28,9 +30,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import {
+  DEFAULT_SECTION_SETTINGS,
   SectionContentFormat,
   SectionDisplayStyle,
+  SectionPresentationSettings,
   SectionResponse,
   SectionSettingsRequest,
 } from '../../data-access/section.models';
@@ -92,6 +97,8 @@ export interface TinyMceEditorConfig {
     GenericCallout,
     GenericDisclosure,
     GenericDropdown,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     GenericSegmented,
     GenericSelect,
@@ -135,6 +142,8 @@ export interface TinyMceEditorConfig {
             <generic-input
               [label]="'courses.sectionForm.title' | t"
               [value]="title()"
+              [maxlength]="titleMaxLength"
+              [hint]="titleHint()"
               [error]="titleError()"
               [disabled]="saving()"
               (valueChange)="title.set($event)"
@@ -254,20 +263,27 @@ export interface TinyMceEditorConfig {
                 [disabled]="saving()"
                 (valueChange)="setDisplayStyle($event)"
               />
-              <generic-input
-                [label]="'courses.sectionEditor.accentColor' | t"
-                type="color"
-                [value]="accentColor()"
-                [disabled]="saving()"
-                (valueChange)="accentColor.set($event)"
-              />
-              <generic-input
-                [label]="'courses.sectionEditor.icon' | t"
-                placeholder="book"
-                [value]="icon()"
-                [disabled]="saving()"
-                (valueChange)="icon.set($event)"
-              />
+              <div class="color-field">
+                <generic-input
+                  class="color-input"
+                  [class.is-unset]="isDefaultAccent()"
+                  [label]="'courses.sectionEditor.accentColor' | t"
+                  type="color"
+                  [value]="accentColor()"
+                  [disabled]="saving()"
+                  (valueChange)="accentColor.set($event)"
+                />
+                <button
+                  genericIconButton
+                  type="button"
+                  [attr.aria-label]="'courses.sectionEditor.accentColorReset' | t"
+                  [title]="'courses.sectionEditor.accentColorReset' | t"
+                  [disabled]="saving() || isDefaultAccent()"
+                  (click)="resetAccentColor()"
+                >
+                  <generic-icon name="close" [size]="16" />
+                </button>
+              </div>
             </div>
             <div class="switch-grid">
               <generic-switch
@@ -294,6 +310,29 @@ export interface TinyMceEditorConfig {
                 [checked]="showActivityCount()"
                 (checkedChange)="showActivityCount.set($event)"
               />
+            </div>
+            <div class="inherit-row">
+              <generic-button
+                type="button"
+                variant="secondary"
+                size="sm"
+                [disabled]="saving() || inheriting() || subsectionCount() === 0"
+                (click)="inheritPresentation.emit(currentSettings().presentation)"
+              >
+                {{ 'courses.sectionEditor.inheritPresentation' | t }}
+              </generic-button>
+              <p class="field-help" aria-live="polite">
+                @if (inheritFeedback(); as feedback) {
+                  <span [class.inherit-error]="feedback.error">{{ feedback.text }}</span>
+                } @else {
+                  {{
+                    (subsectionCount() === 0
+                      ? 'courses.sectionEditor.inheritPresentationNoChildren'
+                      : 'courses.sectionEditor.inheritPresentationHint'
+                    ) | t
+                  }}
+                }
+              </p>
             </div>
           </div>
         </generic-disclosure>
@@ -377,6 +416,27 @@ export interface TinyMceEditorConfig {
     .settings-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+    .color-field {
+      display: flex;
+      align-items: flex-end;
+      gap: 0.5rem;
+    }
+    .color-input {
+      flex: 1;
+      min-width: 0;
+    }
+    /* No color of its own: the picker still shows the default, but dimmed, and it stays usable. */
+    .color-input.is-unset {
+      opacity: 0.55;
+    }
+    .inherit-row {
+      display: grid;
+      justify-items: start;
+      gap: 0.35rem;
+    }
+    .inherit-error {
+      color: var(--tpi-danger);
+    }
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -398,6 +458,14 @@ export class SectionSettingsEditorComponent {
   readonly requestError = input('');
   /** Inside a drawer: it keeps the form only, and the host draws the single save/cancel footer. */
   readonly embedded = input(false);
+  /** Subsections inside this one, at any depth: the presentation button needs at least one. */
+  readonly subsectionCount = input(0);
+  /** While the host copies the presentation to the subsections. */
+  readonly inheriting = input(false);
+  /** Result of the last copy, shown under its button in place of the hint. */
+  readonly inheritFeedback = input<{ text: string; error: boolean } | null>(null);
+  /** The presentation as the form has it now, for the host to copy to every subsection. */
+  readonly inheritPresentation = output<SectionPresentationSettings>();
   readonly saved = output<SectionEditorValue>();
   readonly cancelled = output<void>();
   readonly addContent = output<GenericMenuItem>();
@@ -406,10 +474,13 @@ export class SectionSettingsEditorComponent {
 
   readonly title = linkedSignal(() => this.section().title);
   readonly description = linkedSignal(() => toPlainSummary(this.section().description ?? ''));
-  /** Rich HTML body; falls back to the legacy HTML description so nothing is lost on first save. */
-  readonly contentHtml = linkedSignal(
-    () => this.section().settings.content.html || this.section().description || '',
-  );
+  /** Rich HTML body, including content migrated from legacy HTML descriptions. */
+  readonly contentHtml = linkedSignal(() => {
+    const savedHtml = this.section().settings.content.html || '';
+    if (savedHtml) return savedHtml;
+    const description = this.section().description ?? '';
+    return /<[a-z!/]/i.test(description) ? description : '';
+  });
   readonly contentFormat = linkedSignal<SectionContentFormat>(
     () => this.section().settings.content.format ?? 'HTML',
   );
@@ -427,6 +498,8 @@ export class SectionSettingsEditorComponent {
     }
   }
   readonly isVisible = linkedSignal(() => this.section().isVisible);
+  readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
   readonly titleError = signal('');
   readonly descriptionError = signal('');
   readonly descriptionMaxLength = SECTION_DESCRIPTION_MAX_LENGTH;
@@ -434,7 +507,16 @@ export class SectionSettingsEditorComponent {
     () => this.section().settings.presentation.displayStyle,
   );
   readonly accentColor = linkedSignal(() => this.section().settings.presentation.accentColor);
-  readonly icon = linkedSignal(() => this.section().settings.presentation.icon);
+  readonly isDefaultAccent = computed(
+    () =>
+      this.accentColor().toLowerCase() ===
+      DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase(),
+  );
+
+  /** Puts the accent of the section back to the default color. */
+  resetAccentColor(): void {
+    this.accentColor.set(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
+  }
   readonly collapsedByDefault = linkedSignal(
     () => this.section().settings.presentation.collapsedByDefault,
   );
@@ -480,7 +562,7 @@ export class SectionSettingsEditorComponent {
   });
   readonly displayOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['CARD', 'BANNER', 'COMPACT'] as const).map(value => ({
+    return (['CARD', 'BANNER', 'COMPACT', 'PAINTED'] as const).map(value => ({
       value,
       label: this.i18n.t(`courses.sectionEditor.displayOptions.${value}`),
     }));
@@ -578,7 +660,7 @@ export class SectionSettingsEditorComponent {
   }
 
   setDisplayStyle(value: string): void {
-    if (value === 'CARD' || value === 'BANNER' || value === 'COMPACT') {
+    if (value === 'CARD' || value === 'BANNER' || value === 'COMPACT' || value === 'PAINTED') {
       this.displayStyle.set(value);
     }
   }
@@ -594,6 +676,31 @@ export class SectionSettingsEditorComponent {
     if (!value) this.collapsedByDefault.set(false);
   }
 
+  /**
+   * Whether the form differs from the saved section, so leaving would lose work. The rich body is
+   * compared without the whitespace between tags, which the editor may reformat on load.
+   */
+  readonly hasChanges = computed(() => {
+    const saved = this.section();
+    const presentation = saved.settings.presentation;
+    const savedHtml = saved.settings.content.html || '';
+    const savedBody =
+      savedHtml || (/<[a-z!/]/i.test(saved.description ?? '') ? (saved.description ?? '') : '');
+    return (
+      this.title() !== saved.title ||
+      this.description() !== toPlainSummary(saved.description ?? '') ||
+      comparableHtml(this.contentHtml()) !== comparableHtml(savedBody) ||
+      this.contentFormat() !== (saved.settings.content.format ?? 'HTML') ||
+      this.isVisible() !== saved.isVisible ||
+      this.displayStyle() !== presentation.displayStyle ||
+      this.accentColor() !== presentation.accentColor ||
+      this.collapsedByDefault() !== presentation.collapsedByDefault ||
+      this.collapsible() !== presentation.collapsible ||
+      this.showDescription() !== presentation.showDescription ||
+      this.showActivityCount() !== presentation.showActivityCount
+    );
+  });
+
   submit(event: SubmitEvent): void {
     event.preventDefault();
     const value = this.collect();
@@ -608,6 +715,12 @@ export class SectionSettingsEditorComponent {
     const title = this.title().trim();
     if (!title) {
       this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
+      return null;
+    }
+    if (title.length > this.titleMaxLength) {
+      this.titleError.set(
+        this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength }),
+      );
       return null;
     }
     this.titleError.set('');
@@ -629,7 +742,7 @@ export class SectionSettingsEditorComponent {
     };
   }
 
-  private currentSettings(): SectionSettingsRequest {
+  protected currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
       content: {
@@ -640,7 +753,8 @@ export class SectionSettingsEditorComponent {
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),
-        icon: this.icon().trim() || 'book',
+        // Not editable: no screen shows it, but the request still requires it.
+        icon: this.section().settings.presentation.icon || 'book',
         collapsedByDefault: this.collapsedByDefault(),
         collapsible: this.collapsible(),
         showDescription: this.showDescription(),
@@ -650,4 +764,9 @@ export class SectionSettingsEditorComponent {
       studentExperience: this.section().settings.studentExperience,
     };
   }
+}
+
+/** HTML without the whitespace around and between tags, to compare two bodies by their content. */
+function comparableHtml(html: string): string {
+  return html.replace(/>\s+</g, '><').trim();
 }

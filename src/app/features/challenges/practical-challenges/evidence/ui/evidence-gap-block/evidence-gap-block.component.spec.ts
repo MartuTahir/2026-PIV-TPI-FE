@@ -1,9 +1,8 @@
-import { formatDate } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceGap } from '../../evidence-panel.models';
-import { EVIDENCE_TIMESTAMP_FORMAT } from '../../evidence-timestamps';
 import { EvidenceGapBlockComponent } from './evidence-gap-block.component';
 
 /**
@@ -71,8 +70,9 @@ describe('EvidenceGapBlockComponent', () => {
       status: 'UNEXPLAINED',
     });
 
-    const from = formatDate('2026-01-01T10:00:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
-    const to = formatDate('2026-01-01T10:05:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR');
+    const formatter = TestBed.inject(RegionalFormatService);
+    const from = formatter.dateTime('2026-01-01T10:00:00Z');
+    const to = formatter.dateTime('2026-01-01T10:05:00Z');
     expect(text).toContain(from);
     expect(text).toContain(to);
     expect(text).not.toContain('2026-01-01T10:00:00Z');

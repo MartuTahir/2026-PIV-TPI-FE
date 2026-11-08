@@ -23,6 +23,7 @@ describe('postEditErrorKey', () => {
     [failure(409, 'https://x/errors/conflict'), 'community.thread.errors.locked'],
     [failure(403), 'community.thread.errors.accessDenied'],
     [failure(403, 'https://x/errors/access-denied'), 'community.thread.errors.accessDenied'],
+    [failure(404), 'community.thread.errors.unavailable'],
     [failure(500), 'community.thread.edit.error'],
     [new Error('boom'), 'community.thread.edit.error'],
     [null, 'community.thread.edit.error'],

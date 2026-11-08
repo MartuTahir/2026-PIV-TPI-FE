@@ -70,16 +70,16 @@ describe('CourseBaseFormModalComponent', () => {
     expect(drawer).not.toContain('Crear curso');
   });
 
-  it('rejects a short name longer than 50 characters', () => {
+  it('rejects a short name longer than 10 characters', () => {
     let emitted = false;
     component.submitted.subscribe(() => (emitted = true));
     component.name.set('Programación IV');
-    component.shortName.set('a'.repeat(51));
+    component.shortName.set('a'.repeat(11));
 
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(emitted).toBe(false);
-    expect(component.shortNameError()).toBe('El nombre corto puede tener hasta 50 caracteres.');
+    expect(component.shortNameError()).toBe('El nombre corto puede tener hasta 10 caracteres.');
   });
 
   describe('editing a subject', () => {
@@ -171,12 +171,12 @@ describe('CourseBaseFormModalComponent', () => {
   });
 
   it('shows error when name exceeds max length or shortName exceeds max length', () => {
-    component.name.set('a'.repeat(101));
+    component.name.set('a'.repeat(46));
     component.submit(new Event('submit') as SubmitEvent);
     expect(component.nameError()).toBeTruthy();
 
     component.name.set('Programación IV');
-    component.shortName.set('a'.repeat(51));
+    component.shortName.set('a'.repeat(11));
     component.submit(new Event('submit') as SubmitEvent);
     expect(component.shortNameError()).toBeTruthy();
   });

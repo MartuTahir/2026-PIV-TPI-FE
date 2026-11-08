@@ -71,60 +71,19 @@ describe('ChallengeSidePanelComponent', () => {
     fixture = TestBed.createComponent(ChallengeSidePanelComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('challenge', mockChallenge);
-    fixture.componentRef.setInput('currentUserId', 'user-1');
     await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
   });
 
   it('renders challenge details by default', () => {
-    expect(element.textContent).toContain('Desafío de Algoritmos');
+    // The catalog drawer owns the title chrome; the panel body carries the content.
     expect(element.textContent).toContain('Descripción detallada del desafío.');
-    expect(element.textContent).toContain('Publicar');
-    expect(element.textContent).toContain('Cargar contenido');
-    expect(element.textContent).toContain('Editar');
     expect(element.textContent).toContain('Sin material');
     expect(element.textContent).not.toContain('70 / 100');
   });
 
-  it('disables the publish button while the catalog request is pending', async () => {
-    fixture.componentRef.setInput('publishing', true);
-    await fixture.whenStable();
-
-    const publish = Array.from(element.querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Publicando'),
-    );
-    expect(publish?.querySelector('button')?.disabled).toBe(true);
-  });
-
-  it('emits close event when close button is clicked', () => {
-    let closed = false;
-    component.closed.subscribe(() => {
-      closed = true;
-    });
-
-    const closeBtn = element.querySelector<HTMLButtonElement>(
-      'button[aria-label="Cerrar detalles"]',
-    )!;
-    closeBtn.click();
-
-    expect(closed).toBe(true);
-  });
-
-  it('exposes a focus target for the catalog reveal and focus return', () => {
+  it('exposes a focus target for the catalog reveal', () => {
     expect(element.querySelector('.side-panel')?.getAttribute('tabindex')).toBe('-1');
-    expect(element.querySelector('[data-panel-close]')).not.toBeNull();
-  });
-
-  it('emits openFull to reach the full challenge page', () => {
-    let opened: string | undefined;
-    component.openFull.subscribe(item => (opened = item.id));
-
-    const button = [...element.querySelectorAll('generic-button')].find(
-      el => el.textContent?.trim() === 'Agrandar',
-    )!;
-    button.querySelector('button')!.click();
-
-    expect(opened).toBe(mockChallenge.id);
   });
 
   describe('pool badge', () => {
@@ -171,9 +130,8 @@ describe('ChallengeSidePanelComponent', () => {
       expect(asked).toBe(theoretical.id);
     });
 
-    it('also shows it in the read-only drawer, disabled and with the reason, when it is closed', async () => {
+    it('also shows it disabled, with the reason, when the challenge is archived', async () => {
       fixture.componentRef.setInput('challenge', theoretical);
-      fixture.componentRef.setInput('readOnlyView', true);
       fixture.componentRef.setInput('quizEdit', 'archived');
       await fixture.whenStable();
 
@@ -194,14 +152,6 @@ describe('ChallengeSidePanelComponent', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
     expect(closed).toBe(true);
-  });
-
-  it('offers the full page to users who cannot manage the challenge', async () => {
-    fixture.componentRef.setInput('currentUserId', 'someone-else');
-    await fixture.whenStable();
-
-    expect(element.textContent).toContain('Agrandar');
-    expect(element.textContent).not.toContain('Editar');
   });
 
   it('does not close on Escape while the quick edit is open', () => {
@@ -389,11 +339,17 @@ describe('ChallengeSidePanelComponent', () => {
     expect(payload?.baseVersion).toBe(mockChallenge.currentVersion);
   });
 
-  it('blocks a description longer than 500 characters', () => {
+  it('accepts a 600 character description, like the create form', () => {
+    component.startEdit();
+    component.description.set('x'.repeat(600));
+    expect(component.descriptionError()).toBe('');
+  });
+
+  it('blocks a description longer than the create form accepts', () => {
     let emitted = false;
     component.save.subscribe(() => (emitted = true));
     component.startEdit();
-    component.description.set('x'.repeat(501));
+    component.description.set('x'.repeat(20001));
     component.submitEdit();
     expect(emitted).toBe(false);
     expect(component.descriptionError()).not.toBe('');

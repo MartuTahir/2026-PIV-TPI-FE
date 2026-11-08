@@ -179,6 +179,10 @@ describe('WorldsComponent (island map)', () => {
   it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {
     const fixture = await create();
     const root = fixture.nativeElement as HTMLElement;
+    const rankingLink = root.querySelector<HTMLAnchorElement>('.worlds-hud-right a.worlds-action');
+    expect(rankingLink).not.toBeNull();
+    expect(rankingLink?.getAttribute('aria-label')).toBe('Ranking');
+    expect(rankingLink?.querySelector('svg')).not.toBeNull();
     const button = root.querySelector<HTMLButtonElement>(
       '.worlds-hud-right button[aria-label="Menú"]',
     );
@@ -403,6 +407,38 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.updateSections.mock.calls[0][0]).not.toEqual(initial);
   });
 
+  it('reconciles the latest canvas size after initialization and follows later resizes', async () => {
+    let finishInitialization!: () => void;
+    mock3d.init.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        finishInitialization = resolve;
+      }),
+    );
+    const fixture = await create();
+    const canvas = fixture.debugElement.query(By.css('canvas')).nativeElement as HTMLCanvasElement;
+    let width = 1200;
+    let height = 800;
+    vi.spyOn(canvas, 'clientWidth', 'get').mockImplementation(() => width);
+    vi.spyOn(canvas, 'clientHeight', 'get').mockImplementation(() => height);
+    window.dispatchEvent(new Event('resize'));
+    width = 800;
+    window.dispatchEvent(new Event('resize'));
+    expect(mock3d.resize).not.toHaveBeenCalled();
+
+    width = 900;
+    height = 700;
+    finishInitialization();
+    await Promise.resolve();
+    TestBed.tick();
+    expect(mock3d.resize).toHaveBeenCalledTimes(1);
+    expect(mock3d.resize).toHaveBeenLastCalledWith(900, 700);
+
+    width = 640;
+    height = 480;
+    window.dispatchEvent(new Event('resize'));
+    expect(mock3d.resize).toHaveBeenLastCalledWith(640, 480);
+  });
+
   it('stops music and ignores initialization finishing after the page is destroyed', async () => {
     let finishInitialization!: () => void;
     mock3d.init.mockReturnValueOnce(
@@ -418,12 +454,14 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.destroy).toHaveBeenCalled();
     mock3d.setSelectedSection.mockClear();
     mock3d.updateSections.mockClear();
+    mock3d.resize.mockClear();
 
     finishInitialization();
     await Promise.resolve();
 
     expect(mock3d.setSelectedSection).not.toHaveBeenCalled();
     expect(mock3d.updateSections).not.toHaveBeenCalled();
+    expect(mock3d.resize).not.toHaveBeenCalled();
   });
 
   it('draws the islands of a course created in the node model (not in the legacy model)', async () => {
@@ -562,10 +600,10 @@ describe('WorldsComponent (island map)', () => {
       };
     }
 
-    it('says it is loading, with the kit page loading, while the course is on its way', async () => {
+    it('says it is loading, with the shared 3D loader, while the course is on its way', async () => {
       const fixture = await create({ port: portAnswering(NEVER) });
 
-      expect(fixture.debugElement.query(By.css('generic-page-loading'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('app-avatar-run-loader'))).toBeTruthy();
       expect(text(fixture)).toContain('Cargando…');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });

@@ -38,10 +38,23 @@ describe('PersonalKeyUseComponent', () => {
       button => button.textContent?.trim() ?? '',
     );
 
-  it('onThePlatformItOffersToTurnTheKeyOn_butOnlyOncePickedAModel', () => {
+  /** The cards that carry the "En uso" tag, by their title: only the real answer has it. */
+  const inUse = (host: HTMLElement): string[] =>
+    Array.from(host.querySelectorAll('.opt'))
+      .filter(card => card.querySelector('generic-badge'))
+      .map(card => card.querySelector('.opt-title')?.textContent?.trim() ?? '');
+
+  const click = (host: HTMLElement, label: string): void =>
+    (
+      Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === label,
+      ) as HTMLButtonElement
+    ).click();
+
+  it('onThePlatform_theTagIsOnThePlatform_andMyKeyOffersToTurnOnOnlyOncePickedAModel', () => {
     const host = render({ options: OPTIONS, hasKeys: true });
 
-    expect(host.textContent).toContain('Usa la IA de la plataforma.');
+    expect(inUse(host)).toEqual(['IA de la plataforma']);
     expect(host.querySelector('generic-select')).not.toBeNull();
     expect(buttons(host)).toEqual(['Usar mi key']);
     expect(host.querySelector('generic-button button')?.hasAttribute('disabled')).toBe(true);
@@ -51,20 +64,68 @@ describe('PersonalKeyUseComponent', () => {
     expect(host.querySelector('generic-button button')?.hasAttribute('disabled')).toBe(false);
   });
 
-  it('tellsWhatWasPickedAndTurnedOnOrOff', () => {
+  it('theTagFollowsWhatTheUseRunsWith_notWhatIsPicked', () => {
+    const host = render({ options: OPTIONS, hasKeys: true, picked: 'k1|llama' });
+
+    // A model is picked but nothing was applied yet: the platform still answers.
+    expect(inUse(host)).toEqual(['IA de la plataforma']);
+
+    fixture.componentRef.setInput('row', row({ state: 'mine', summary: 'Usa tu key: Mi Groq' }));
+    fixture.componentRef.setInput('current', 'k1|llama');
+    fixture.detectChanges();
+    expect(inUse(host)).toEqual(['Mi key']);
+  });
+
+  it('tellsWhatWasTurnedOnAndOff', () => {
     const host = render({ options: OPTIONS, hasKeys: true, picked: 'k1|llama' });
     const events: string[] = [];
-    fixture.componentInstance.pick.subscribe(value => events.push(`pick:${value}`));
     fixture.componentInstance.activate.subscribe(() => events.push('activate'));
     fixture.componentInstance.deactivate.subscribe(() => events.push('deactivate'));
 
-    host.querySelector<HTMLButtonElement>('generic-button button')!.click();
+    click(host, 'Usar mi key');
     fixture.componentRef.setInput('row', row({ state: 'mine', summary: 'Usa tu key: Mi Groq' }));
+    fixture.componentRef.setInput('current', 'k1|llama');
+    fixture.componentRef.setInput('picked', 'k2|other');
     fixture.detectChanges();
 
-    expect(buttons(host)).toEqual(['Usar mi key', 'Dejar de usar mi key']);
-    host.querySelectorAll<HTMLButtonElement>('generic-button button')[1].click();
+    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma', 'Cambiar modelo']);
+    click(host, 'Volver a la IA de la plataforma');
     expect(events).toEqual(['activate', 'deactivate']);
+  });
+
+  it('whenMyKeyAlreadyRunsWithThePickedModel_thereIsNothingToApply', () => {
+    const host = render({
+      options: OPTIONS,
+      hasKeys: true,
+      picked: 'k1|llama',
+      current: 'k1|llama',
+      row: row({ state: 'mine', summary: 'Usa tu key: Mi Groq' }),
+    });
+
+    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma']);
+
+    fixture.componentRef.setInput('picked', 'k2|other');
+    fixture.detectChanges();
+    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma', 'Cambiar modelo']);
+  });
+
+  it('showsTheModelThePlatformRuns_orSaysTheAdministrationSetsIt', () => {
+    const host = render({ platformModel: 'Groq · llama-3.3-70b-versatile' });
+    expect(host.textContent).toContain('Groq · llama-3.3-70b-versatile');
+
+    fixture.componentRef.setInput('platformModel', '');
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Definido por la administración');
+  });
+
+  it('dropsThePlaceholderOnceAModelIsPicked', () => {
+    const host = render({ options: OPTIONS, hasKeys: true });
+    const select = (): Element | null => host.querySelector('generic-select');
+
+    expect(select()?.textContent).toContain('Elegí un modelo');
+    fixture.componentRef.setInput('picked', 'k1|llama');
+    fixture.detectChanges();
+    expect(select()?.textContent).not.toContain('Elegí un modelo');
   });
 
   it('withoutKeysSendsToTheKeysBelow_andOffersNoSelector', () => {
@@ -95,15 +156,18 @@ describe('PersonalKeyUseComponent', () => {
     });
 
     expect(host.textContent).toContain('Tu key falló el');
+    expect(host.textContent).toContain('Usa la key personal de otro docente del curso.');
+    expect(inUse(host)).toEqual([]);
     expect(buttons(host)).toContain('Volver a la IA de la plataforma');
   });
 
   it('listsTheModelsTheCourseRunsWhenTheKeyFails_inOrder', () => {
-    const host = render({ fallback: ['Groq A · gpt-oss-120b', 'Claude · haiku'] });
+    const host = render({
+      row: row({ state: 'mine' }),
+      fallback: ['Groq A · gpt-oss-120b', 'Claude · haiku'],
+    });
 
-    expect(host.textContent).toContain(
-      'Si tu key falla sin llegar a responder, el curso sigue con:',
-    );
+    expect(host.textContent).toContain('Si tu key falla, se usan las de la administración');
     expect(Array.from(host.querySelectorAll('.chain li')).map(item => item.textContent)).toEqual([
       'Groq A · gpt-oss-120b',
       'Claude · haiku',
@@ -141,11 +205,10 @@ describe('PersonalKeyUseComponent', () => {
     let probed = 0;
     fixture.componentInstance.probe.subscribe(() => probed++);
 
+    expect(inUse(host)).toEqual([]);
+    expect(host.querySelector('.state')?.classList.contains('visually-hidden')).toBe(false);
     expect(buttons(host)).toContain('Probar');
-    const probe = Array.from(host.querySelectorAll('generic-button')).find(
-      button => button.textContent?.trim() === 'Probar',
-    ) as HTMLElement;
-    probe.click();
+    click(host, 'Probar');
     expect(probed).toBe(1);
   });
 
@@ -164,5 +227,28 @@ describe('PersonalKeyUseComponent', () => {
     const host = render({ row: row({ state: 'mine' }) });
 
     expect(buttons(host)).not.toContain('Probar');
+  });
+  it('goingBackToThePlatformStaysQuietWhileAnotherButtonAsksForAChange', () => {
+    const host = render({
+      options: OPTIONS,
+      hasKeys: true,
+      picked: 'k2|other',
+      current: 'k1|llama',
+      row: row({ state: 'mine', summary: 'Usa tu key: Mi Groq' }),
+    });
+    const variants = (): (string | undefined)[] =>
+      Array.from(host.querySelectorAll('generic-button')).map(
+        button => button.getAttribute('ng-reflect-variant') ?? undefined,
+      );
+
+    // Cambiar modelo is the call to action: the way back is not a second one.
+    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma', 'Cambiar modelo']);
+    expect(fixture.componentInstance.showApply()).toBe(true);
+    expect(variants().length).toBe(2);
+
+    fixture.componentRef.setInput('picked', 'k1|llama');
+    fixture.componentRef.setInput('current', 'k1|llama');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showApply()).toBe(false);
   });
 });

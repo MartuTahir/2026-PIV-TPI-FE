@@ -1,10 +1,14 @@
 import { inject } from '@angular/core';
-import type { Routes } from '@angular/router';
+import { Router, type Routes, type UrlTree } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 import { DesktopOnlyOutletComponent } from '../../core/ui/desktop-gate/desktop-only-outlet.component';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../core/organization/organization-route.util';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
@@ -23,6 +27,27 @@ function homeOfCurrentRole(): string {
  * the entry points is UX; this keeps a typed URL from opening the editing controls.
  */
 const TEACHER_ONLY = [permissionGuard('editRoadmap')];
+
+/** Economy's backpack, where the old Roadmap inventory now leads. */
+const ECONOMY_INVENTORY_PATH = '/accounting/inventory';
+
+/**
+ * Sends a saved link to the old Roadmap inventory to Economy's backpack, in the same organization
+ * (`/o/:slug`) it was opened in, and with its query (`?course=`) and fragment.
+ */
+function toEconomyInventory({
+  queryParams,
+  fragment,
+}: {
+  queryParams: UrlTree['queryParams'];
+  fragment: string | null;
+}): UrlTree {
+  const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const from = navigation ? router.serializeUrl(navigation.extractedUrl) : router.url;
+  const target = scopeOrganizationPath(organizationPathPrefix(from), ECONOMY_INVENTORY_PATH);
+  return router.createUrlTree([target], { queryParams, fragment: fragment ?? undefined });
+}
 
 /**
  * Routes of the roadmap feature, mounted by the app under `/roadmap`.
@@ -165,15 +190,9 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.BadgesCatalogPageComponent,
           ),
       },
-      // Student inventory and equip (HU-35, T-35.4).
-      {
-        path: 'student/inventory',
-        title: () => inject(I18nPort).t('navbar.account.inventory'),
-        loadComponent: () =>
-          import('./pages/my-inventory-page/my-inventory-page.component').then(
-            m => m.MyInventoryPageComponent,
-          ),
-      },
+      // The student's backpack lives in Economy, with its rows (practical, theory, exercises
+      // only). A saved link to the old Roadmap inventory lands there; `?course=` is kept.
+      { path: 'student/inventory', redirectTo: toEconomyInventory },
       { path: '**', redirectTo: homeOfCurrentRole },
     ],
   },

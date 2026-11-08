@@ -19,13 +19,18 @@ export class AppDateTimePipe implements PipeTransform {
   }
 }
 
-/** Day with the date part of SYS-03: `{{ course.startsAt | appDate }}`. */
+/**
+ * Day with the date part of SYS-03: `{{ course.startsAt | appDate }}`.
+ * A date stored as midnight UTC is read with `{{ at | appDate: 'UTC' }}`, so the SYS-02 zone does not
+ * move it to the day before.
+ */
 @Pipe({ name: 'appDate', standalone: true, pure: false })
 export class AppDatePipe implements PipeTransform {
   private readonly format = inject(RegionalFormatService);
 
-  transform(value: DateInput): string {
-    return this.format.date(value);
+  /** @param timeZone IANA zone to read the day in instead of SYS-02 (`'UTC'` for a stored day). */
+  transform(value: DateInput, timeZone?: string): string {
+    return this.format.date(value, timeZone);
   }
 }
 

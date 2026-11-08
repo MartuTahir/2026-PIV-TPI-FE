@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { MeResponse } from '../../../../core/models/auth.model';
 
 /** One fact of the identity strip (legajo, member since, ...). */
@@ -174,6 +175,7 @@ export class ProfileIdentityComponent {
   });
 
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly picker = viewChild.required<ElementRef<HTMLElement>>('picker');
 
   private readonly addLabel = this.i18n.translate('profile.photo.add');
@@ -225,7 +227,7 @@ export class ProfileIdentityComponent {
     if (me.createdAt) {
       facts.push({
         labelKey: 'profile.identity.memberSince',
-        value: new Date(me.createdAt).toLocaleDateString(this.i18n.locale()),
+        value: this.format.date(me.createdAt),
       });
     }
     return facts;

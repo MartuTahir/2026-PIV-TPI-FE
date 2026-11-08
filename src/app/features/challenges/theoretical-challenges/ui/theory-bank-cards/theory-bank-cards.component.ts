@@ -9,6 +9,7 @@ import {
   GenericTableAction,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
 import { TheoryItemSummary, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
@@ -94,152 +95,17 @@ interface BankCard {
       }
     </ul>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      /* As many columns as the page measured fit; one until it says. */
-      .cards {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-4);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .cards > li {
-        display: grid;
-        min-width: 0;
-        border-radius: var(--tpi-radius-md);
-      }
-
-      /* The open question, or the one just saved: outlined, besides being announced by the page. */
-      .cards > li.is-marked {
-        outline: 2px solid var(--tpi-primary);
-        outline-offset: 2px;
-      }
-
-      /* A grid host stretches the kit's card to the height of the row, so a row lines up. */
-      generic-card {
-        display: grid;
-      }
-
-      .card {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-3);
-        height: 100%;
-        min-width: 0;
-      }
-
-      .card-top {
-        display: flex;
-        align-items: center;
-        gap: var(--space-2);
-      }
-
-      .card-badges {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2);
-        min-width: 0;
-      }
-
-      .card-version {
-        margin-left: auto;
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
-      }
-
-      .card-menu {
-        position: relative;
-        z-index: 2;
-        flex: 0 0 auto;
-      }
-
-      .card-title {
-        margin: 0;
-        font-size: var(--fs-body);
-        font-weight: 600;
-      }
-
-      /*
-       * The statement is the button that opens the question: it reads like a title, in the text
-       * colour, and shows it is clickable with the underline on hover and the focus ring.
-       */
-      .card-title .card-open {
-        height: auto;
-        padding: 0;
-        color: var(--tpi-text);
-        font-weight: 600;
-        text-align: start;
-        text-decoration: none;
-        white-space: normal;
-        overflow-wrap: anywhere;
-        /* Two lines at most, so every card has the height the page measures. */
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        line-clamp: 2;
-        overflow: hidden;
-      }
-
-      .card-title .card-open:hover {
-        text-decoration: underline;
-      }
-
-      /* The existing title button owns the full card hit area; the action menu stays above it. */
-      .card-title .card-open::after {
-        position: absolute;
-        z-index: 1;
-        inset: 0;
-        content: '';
-      }
-
-      .card-title .card-open:focus-visible {
-        outline: none;
-      }
-
-      .card-title .card-open:focus-visible::after {
-        border-radius: var(--tpi-radius-md);
-        outline: 2px solid var(--tpi-primary);
-        outline-offset: 2px;
-      }
-
-      .card-categories {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
-      }
-
-      .card-foot {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-end;
-        gap: var(--space-2);
-        margin-top: auto;
-      }
-
-      .card-date {
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
-      }
-    `,
-  ],
+  styleUrls: ['./theory-bank-cards.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryBankCardsComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Questions of the current page, in the order the backend sent them. */
   readonly items = input.required<readonly TheoryItemSummary[]>();
+  /** The name of the parent of each subcategory, by its id: a card lists categories only. */
+  readonly parentNames = input<ReadonlyMap<number, string>>(new Map());
 
   /** Actions of the menu of each card, the same as the rows of the table. */
   readonly actions = input<GenericTableAction[]>([]);
@@ -271,11 +137,11 @@ export class TheoryBankCardsComponent {
       statement: statementText(item.statement),
       type: theoryItemTypeLabel(this.i18n, item.type),
       version: formatVersion(this.i18n, item),
-      categories: formatCategories(this.i18n, item),
+      categories: formatCategories(this.i18n, item, this.parentNames()),
       usage: formatUsage(this.i18n, item.usedInContents),
       used: item.usedInContents > 0,
       edited: this.i18n.t('theoryBankUi.cards.edited', {
-        date: formatBankDate(item.createdAt, this.i18n.locale()),
+        date: formatBankDate(item.createdAt, this.regionalFormat),
       }),
     }));
   });

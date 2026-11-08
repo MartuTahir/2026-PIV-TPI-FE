@@ -1,14 +1,26 @@
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
+  linkedSignal,
   output,
+  signal,
   TemplateRef,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -26,6 +38,26 @@ import {
   CourseFunctionState,
   LlmFunctionCardComponent,
 } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
+
+const VIEW_KEY = 'tpi.view.courses.aiModels';
+const ORDER_KEY = 'tpi.order.courses.aiModels';
+
+function savedView(): ViewMode {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
+function savedOrder(): readonly string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(ORDER_KEY) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 /** The personal-key use each function runs: every card carries the controls of one. */
 const PERSONAL_USE_OF = Object.fromEntries(
@@ -54,9 +86,12 @@ export interface CourseModelCard {
 @Component({
   selector: 'app-course-ai-models',
   imports: [
+    CdkDrag,
+    CdkDropList,
     GenericButton,
     GenericCallout,
     GenericSkeleton,
+    GenericViewToggle,
     HelpHintComponent,
     LlmFunctionCardComponent,
     TPipe,
@@ -67,6 +102,8 @@ export interface CourseModelCard {
 })
 export class CourseAiModelsComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   readonly assignments = input.required<readonly CourseAssignment[]>();
   readonly deployments = input<readonly CourseDeployment[]>([]);
@@ -80,14 +117,77 @@ export class CourseAiModelsComponent {
   readonly deploymentsFailed = input(false);
   readonly retry = output<void>();
 
+  /** Cards or list, kept in this browser like the platform screen. */
+  readonly view = signal<ViewMode>(savedView());
+  /** The functions in the order the person left them, kept in this browser. */
+  private readonly order = linkedSignal<readonly string[]>(() => savedOrder());
+
   readonly cards = computed<CourseModelCard[]>(() => {
     this.i18n.lang();
     // The same functions as the ADMIN screen; Embeddings is infrastructure, not a choice to show.
-    return FUNCTIONS.filter(spec => spec.key !== 'EMBEDDING' && this.shown(spec.key)).map(spec => ({
-      spec,
-      state: this.stateOf(spec.key),
-    }));
+    const cards = FUNCTIONS.filter(spec => spec.key !== 'EMBEDDING' && this.shown(spec.key)).map(
+      spec => ({ spec, state: this.stateOf(spec.key) }),
+    );
+    // What has no saved place yet keeps its default one, after the ones that have.
+    const order = this.order();
+    const rank = (card: CourseModelCard): number => {
+      const index = order.indexOf(card.spec.key);
+      return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    return cards.sort((a, b) => rank(a) - rank(b));
   });
+
+  /** @param mode cards or list */
+  setView(mode: ViewMode): void {
+    this.view.set(mode);
+    try {
+      localStorage.setItem(VIEW_KEY, mode);
+    } catch {
+      // The view is only a convenience: without storage it lasts until the page is reloaded.
+    }
+  }
+
+  /** @param event a card dropped in its new place */
+  drop(event: CdkDragDrop<unknown>): void {
+    this.reorder(event.previousIndex, event.currentIndex);
+  }
+
+  /**
+   * Keyboard alternative to dragging: the handle of a card moves it one place and keeps the focus.
+   *
+   * @param index the place of the card now
+   * @param offset -1 to move it earlier, 1 later
+   */
+  moveCard(index: number, offset: -1 | 1): void {
+    const key = this.cards()[index]?.spec.key;
+    if (!key) {
+      return;
+    }
+    this.reorder(index, index + offset);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-item="${key}"] .card-handle`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private reorder(from: number, to: number): void {
+    const ids: string[] = this.cards().map(card => card.spec.key);
+    if (from === to || to < 0 || to >= ids.length) {
+      return;
+    }
+    moveItemInArray(ids, from, to);
+    // Cards that are hidden right now keep the place they had, after the visible ones.
+    const next = [...ids, ...this.order().filter(id => !ids.includes(id))];
+    this.order.set(next);
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(next));
+    } catch {
+      // The order is only a convenience: without storage it lasts until the page is reloaded.
+    }
+  }
 
   /** The optional functions only show when the course has an assignment for them, as for ADMIN. */
   private shown(fn: LlmFunction): boolean {
@@ -111,6 +211,7 @@ export class CourseAiModelsComponent {
         currentLabel: personal.model
           ? `${personal.model.credentialName} · ${personal.model.modelId}`
           : '',
+        keyOwner: personal.mine ? 'mine' : 'other',
         assignedLabel: this.i18n.t(
           personal.mine
             ? 'courses.aiSettings.functions.personalMine'

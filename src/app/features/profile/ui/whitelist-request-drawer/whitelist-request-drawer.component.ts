@@ -22,6 +22,9 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { TPipe } from '../../../../core/i18n';
 import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-users.model';
 
+/** Mirrors the backend column (`whitelist_requests.reason` is VARCHAR(500)). */
+const REASON_MAX_LENGTH = 500;
+
 /**
  * Form that asks for a teacher's email to be enabled, hosted in a side drawer. It only
  * validates and emits; the host sends the request, shows the failure and closes it.
@@ -69,6 +72,7 @@ import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-us
         <generic-input
           [label]="'profile.whitelistRequest.emailLabel' | t"
           type="email"
+          [required]="true"
           [disabled]="saving()"
           [value]="form.controls.email.value"
           (valueChange)="form.controls.email.setValue($event)"
@@ -81,17 +85,17 @@ import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-us
         />
         <generic-textarea
           [label]="'profile.whitelistRequest.reasonLabel' | t"
-          [rows]="3"
+          [rows]="4"
+          [required]="true"
+          [maxLength]="reasonMaxLength"
+          [showCount]="true"
+          [countLabel]="'profile.whitelistRequest.reasonCount' | t"
           [placeholder]="'profile.whitelistRequest.reasonPlaceholder' | t"
           [disabled]="saving()"
           [value]="form.controls.reason.value"
           (valueChange)="form.controls.reason.setValue($event)"
           (focusout)="form.controls.reason.markAsTouched()"
-          [error]="
-            form.controls.reason.invalid && form.controls.reason.touched
-              ? ('profile.whitelistRequest.errors.reasonRequired' | t)
-              : ''
-          "
+          [error]="reasonError() | t"
         />
       </form>
 
@@ -124,6 +128,8 @@ import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-us
 export class WhitelistRequestDrawerComponent {
   private readonly fb = inject(FormBuilder);
 
+  protected readonly reasonMaxLength = REASON_MAX_LENGTH;
+
   /** Whether the drawer is on screen. */
   readonly open = model(false);
 
@@ -138,7 +144,7 @@ export class WhitelistRequestDrawerComponent {
 
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
-    reason: ['', Validators.required],
+    reason: ['', [Validators.required, Validators.maxLength(REASON_MAX_LENGTH)]],
   });
 
   constructor() {
@@ -146,6 +152,14 @@ export class WhitelistRequestDrawerComponent {
     effect(() => {
       if (!this.open()) untracked(() => this.form.reset());
     });
+  }
+
+  /** Translation key of the reason's error once touched, or `''` while it is valid. */
+  protected reasonError(): string {
+    const control = this.form.controls.reason;
+    if (!control.touched) return '';
+    if (control.hasError('maxlength')) return 'profile.whitelistRequest.errors.reasonTooLong';
+    return control.invalid ? 'profile.whitelistRequest.errors.reasonRequired' : '';
   }
 
   /** Closes the drawer unless the request is in flight: its answer would land on a closed form. */

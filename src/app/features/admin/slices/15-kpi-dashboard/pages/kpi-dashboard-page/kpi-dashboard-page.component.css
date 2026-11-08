@@ -90,7 +90,8 @@
   gap: var(--space-3);
 }
 
-.kpi-distribution {
+.kpi-distribution,
+.kpi-nps {
   display: grid;
   gap: var(--space-2);
 }

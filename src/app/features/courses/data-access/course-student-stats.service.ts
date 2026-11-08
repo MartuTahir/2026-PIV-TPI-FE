@@ -57,6 +57,19 @@ export class CourseStudentStatsService {
     },
   });
 
+  /**
+   * Reads the lives and coins again: they change while the student plays, and the shared
+   * Accounting resource only refetches when the signed-in user changes.
+   */
+  refresh(): void {
+    this.accounting.refresh();
+  }
+
+  /** True while the XP or the lives and coins are still on their way. */
+  readonly isLoading = computed(
+    () => this.studentXpResource.isLoading() || this.accounting.userAccounting.isLoading(),
+  );
+
   /** Map of combined stats (lives, coins, XP, level) keyed by cohortId. */
   readonly statsByCourse = computed(() => {
     const accountingData = this.accounting.userAccounting.value();
@@ -69,6 +82,7 @@ export class CourseStudentStatsService {
       mapResult.set(course.courseId, {
         lives: course.lives,
         maxLives: course.maxLives,
+        ...(course.reservedLives === undefined ? {} : { reservedLives: course.reservedLives }),
         coins: course.coins,
         xp: xpMetrics?.totalXp ?? null,
         ...(xpMetrics

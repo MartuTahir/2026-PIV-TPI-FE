@@ -46,12 +46,14 @@ describe('readGradeDraft', () => {
     });
   });
 
-  it('demands the reason as soon as a grade is typed', () => {
-    const draft = readGradeDraft('80', '');
-
-    expect(draft.change).toBeNull();
-    expect(draft.reasonProblem).toBe('required');
-    expect(draft.qualityProblem).toBeNull();
+  it('accepts a grade without reason, sending it empty for the back to fill in', () => {
+    expect(readGradeDraft('80', '')).toEqual({
+      touched: true,
+      change: { quality: 80, reason: '' },
+      qualityProblem: null,
+      reasonProblem: null,
+    });
+    expect(readGradeDraft('80', '  \n ').change).toEqual({ quality: 80, reason: '' });
   });
 
   it('demands the grade when only the reason is typed', () => {
@@ -81,6 +83,13 @@ describe('readGradeDraft', () => {
       minimumsWaived: true,
     });
     expect(readGradeDraft('80', 'Motivo', false).change).toEqual({ quality: 80, reason: 'Motivo' });
-    expect(readGradeDraft('80', '', true).change).toBeNull();
+  });
+
+  it('waives the minimums without reason too', () => {
+    expect(readGradeDraft('80', '', true).change).toEqual({
+      quality: 80,
+      reason: '',
+      minimumsWaived: true,
+    });
   });
 });

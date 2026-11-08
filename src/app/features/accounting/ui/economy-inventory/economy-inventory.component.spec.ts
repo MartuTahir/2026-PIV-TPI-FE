@@ -32,9 +32,10 @@ describe('EconomyInventoryComponent', () => {
   const popupText = (): string => (popup()?.textContent ?? '').replace(/\s+/g, ' ');
   /** What the screen shows, the popup included. */
   const text = (): string => `${(host.textContent ?? '').replace(/\s+/g, ' ')} ${popupText()}`;
+  /** Names of the tiles, without the exam line every item that goes into exams adds. */
   const titles = (selector: string): string[] =>
-    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(
-      tile => tile.getAttribute('title') ?? '',
+    Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(tile =>
+      (tile.getAttribute('title') ?? '').replace(' · También sirve en exámenes', ''),
     );
   const rows = (): Element[] => Array.from(host.querySelectorAll('.compartment'));
   const poolTile = (name: string): HTMLButtonElement | null =>
@@ -350,7 +351,8 @@ describe('EconomyInventoryComponent', () => {
 
     doubleClick(poolTile('General'));
 
-    expect(titles('.compartment:nth-child(1)')).toEqual(['General']);
+    // A general item goes to Todos los desafíos first, where it enters every challenge.
+    expect(titles('.compartment:nth-child(3)')).toEqual(['General']);
   });
 
   it('takes an equipped item back to the list with a double click, but not while saving', () => {

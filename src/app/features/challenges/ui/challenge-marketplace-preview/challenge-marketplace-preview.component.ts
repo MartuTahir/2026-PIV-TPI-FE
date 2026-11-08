@@ -9,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
@@ -57,6 +58,7 @@ export class ChallengeMarketplacePreviewComponent {
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Current shared challenge descriptor returned by the engine. */
   readonly preview = input.required<MarketplacePreview>();
@@ -93,9 +95,7 @@ export class ChallengeMarketplacePreviewComponent {
     if (points === null || !Number.isFinite(points)) {
       return this.i18n.t('challengeMarketplace.unavailable');
     }
-    const locale =
-      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-GB';
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(points);
+    return this.regionalFormat.number(points, '1.0-2');
   }
 
   /** Localizes a contract enum and degrades safely if the engine adds a value later. */

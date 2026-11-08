@@ -110,6 +110,17 @@ describe('SectionResourcesEditorComponent', () => {
     expect(requested).toBe(1);
   });
 
+  it('does not offer a repository where nobody opens its board', () => {
+    const component = fixture.componentInstance;
+    const values = (): unknown[] => component.resourceTypeOptions().map(option => option.value);
+    expect(values()).toContain('GITHUB_REPO');
+
+    fixture.componentRef.setInput('allowRepository', false);
+
+    expect(values()).not.toContain('GITHUB_REPO');
+    expect(values()).toContain('FILE');
+  });
+
   it('names a published HTML page as such, not as a file', () => {
     fixture.componentRef.setInput('contents', [
       {

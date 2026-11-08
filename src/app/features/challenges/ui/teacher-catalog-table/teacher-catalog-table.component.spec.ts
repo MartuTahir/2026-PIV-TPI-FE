@@ -3,6 +3,8 @@ import { provideRouter } from '@angular/router';
 
 import { GenericMenuItem } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -32,7 +34,11 @@ describe('TeacherCatalogTableComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherCatalogTableComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TeacherCatalogTableComponent);
@@ -175,10 +181,8 @@ describe('TeacherCatalogTableComponent', () => {
 
     const items = component.rowActionsFor(draft);
     expect(items.map(i => i.id)).toEqual([
-      'details',
       'preview',
       'studentAttempts',
-      'edit',
       'content',
       'publish',
       'history',
@@ -221,7 +225,7 @@ describe('TeacherCatalogTableComponent', () => {
       {
         ...draft,
         approvalThreshold: 7,
-        dueDate: '2026-10-20T18:30:00',
+        dueDate: '2026-10-20T21:30:00Z',
         settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xp: 0 },
       },
     ]);
@@ -229,8 +233,8 @@ describe('TeacherCatalogTableComponent', () => {
 
     expect(element.textContent).toContain('7 / 10');
     expect(element.textContent).toContain('0 XP');
-    expect(element.querySelector('time[datetime="2026-10-20T18:30:00"]')?.textContent).toContain(
-      '20/10/2026, 18:30',
+    expect(element.querySelector('time[datetime="2026-10-20T21:30:00Z"]')?.textContent).toContain(
+      '20/10/2026 18:30',
     );
   });
 
@@ -239,18 +243,14 @@ describe('TeacherCatalogTableComponent', () => {
     await fixture.whenStable();
 
     const nonAuthorActions = component.rowActionsFor(draft);
-    expect(nonAuthorActions.map(i => i.id)).toEqual([
-      'details',
-      'preview',
-      'studentAttempts',
-      'history',
-    ]);
+    expect(nonAuthorActions.map(i => i.id)).toEqual(['preview', 'studentAttempts', 'history']);
+    expect(component.canEdit(draft)).toBe(false);
 
     fixture.componentRef.setInput('isAdmin', true);
     await fixture.whenStable();
 
-    const adminActions = component.rowActionsFor(draft);
-    expect(adminActions.map(i => i.id)).toContain('edit');
+    expect(component.canEdit(draft)).toBe(true);
+    expect(component.rowActionsFor(draft).some(i => i.id === 'content')).toBe(true);
   });
 
   it('omits history action from row actions when canViewHistory is false', async () => {
@@ -259,6 +259,98 @@ describe('TeacherCatalogTableComponent', () => {
 
     const actions = component.rowActionsFor(draft);
     expect(actions.some(a => a.id === 'history')).toBe(false);
+  });
+
+  describe('visible edit action', () => {
+    it('offers a row Edit button, outside the menu, that asks the page to edit', () => {
+      const button = element.querySelector<HTMLButtonElement>('.table-actions generic-button')!;
+      expect(button.textContent).toContain('Editar');
+
+      let edited: Challenge | null = null;
+      component.edit.subscribe(item => (edited = item));
+      button.click();
+
+      expect(edited as Challenge | null).toEqual(draft);
+      expect(component.rowActionsFor(draft).some(a => a.id === 'edit')).toBe(false);
+    });
+
+    it('offers the same Edit button in the cards view', async () => {
+      fixture.componentRef.setInput('viewMode', 'cards');
+      await fixture.whenStable();
+
+      const button = element.querySelector<HTMLButtonElement>(
+        '.cards .table-actions generic-button',
+      )!;
+      expect(button.textContent).toContain('Editar');
+    });
+
+    it('hides the Edit button for an archived challenge and for a non-author', async () => {
+      fixture.componentRef.setInput('challenges', [{ ...draft, status: 'ARCHIVED' }]);
+      await fixture.whenStable();
+      expect(element.querySelector('.table-actions generic-button')).toBeNull();
+
+      fixture.componentRef.setInput('challenges', [draft]);
+      fixture.componentRef.setInput('currentUserId', 'other-teacher');
+      await fixture.whenStable();
+      expect(element.querySelector('.table-actions generic-button')).toBeNull();
+    });
+  });
+
+  it('names each row menu with its challenge title', () => {
+    const kebab = element.querySelector<HTMLButtonElement>('generic-dropdown button');
+    expect(kebab?.getAttribute('aria-label')).toBe('Acciones de Ordenamiento');
+  });
+
+  describe('a row whose status request is running', () => {
+    it('disables the whole row: title, menu and every action', async () => {
+      fixture.componentRef.setInput('archivingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      expect(element.querySelector<HTMLButtonElement>('.title-toggle')?.disabled).toBe(true);
+      // The kit's trigger is disabled through aria-disabled; its menu items get the real disabled.
+      expect(element.querySelector('generic-dropdown button')?.getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      const actions = component.rowActionsFor(draft);
+      expect(actions.length).toBeGreaterThan(0);
+      expect(actions.every(action => action.disabled)).toBe(true);
+    });
+
+    it('holds the row the same way while its publish request runs', async () => {
+      fixture.componentRef.setInput('publishingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      expect(element.querySelector<HTMLButtonElement>('.title-toggle')?.disabled).toBe(true);
+      expect(element.querySelector('generic-dropdown button')?.getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      // Its publish item keeps the visible-but-disabled contract of the menu.
+      const publish = component.rowActionsFor(draft).find(action => action.id === 'publish');
+      expect(publish?.disabled).toBe(true);
+    });
+
+    it('leaves the other rows of the catalog alone', async () => {
+      const other: Challenge = { ...draft, id: 'draft-2', title: 'Otro' };
+      fixture.componentRef.setInput('challenges', [draft, other]);
+      fixture.componentRef.setInput('archivingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      const titles = element.querySelectorAll<HTMLButtonElement>('.title-toggle');
+      expect(titles[0]?.disabled).toBe(true);
+      expect(titles[1]?.disabled).toBe(false);
+      expect(component.rowActionsFor(other).some(action => action.disabled)).toBe(false);
+    });
+
+    it('applies the same disable in the cards view', async () => {
+      fixture.componentRef.setInput('viewMode', 'cards');
+      fixture.componentRef.setInput('archivingChallengeId', draft.id);
+      await fixture.whenStable();
+
+      expect(element.querySelector<HTMLButtonElement>('.cards .title-toggle')?.disabled).toBe(true);
+      expect(
+        element.querySelector('.cards generic-dropdown button')?.getAttribute('aria-disabled'),
+      ).toBe('true');
+    });
   });
 
   describe('pool badge', () => {
@@ -297,6 +389,8 @@ describe('TeacherCatalogTableComponent', () => {
 
       const actions = component.rowActionsFor(published);
       expect(actions.some(a => a.id === 'tracking')).toBe(true);
+      // A single attempts entry: tracking replaces the plain attempts page here.
+      expect(actions.filter(a => a.id === 'tracking' || a.id === 'studentAttempts').length).toBe(1);
 
       let tracked: Challenge | null = null;
       component.tracking.subscribe(item => {
@@ -310,14 +404,18 @@ describe('TeacherCatalogTableComponent', () => {
       fixture.componentRef.setInput('canViewTracking', true);
       await fixture.whenStable();
 
-      expect(component.rowActionsFor(draft).some(a => a.id === 'tracking')).toBe(false);
+      const actions = component.rowActionsFor(draft);
+      expect(actions.some(a => a.id === 'tracking')).toBe(false);
+      expect(actions.some(a => a.id === 'studentAttempts')).toBe(true);
     });
 
     it('omits tracking when the viewer has no own cohorts', async () => {
       fixture.componentRef.setInput('canViewTracking', false);
       await fixture.whenStable();
 
-      expect(component.rowActionsFor(published).some(a => a.id === 'tracking')).toBe(false);
+      const actions = component.rowActionsFor(published);
+      expect(actions.some(a => a.id === 'tracking')).toBe(false);
+      expect(actions.some(a => a.id === 'studentAttempts')).toBe(true);
     });
   });
 

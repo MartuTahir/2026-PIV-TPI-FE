@@ -11,12 +11,14 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   Challenge,
+  ChallengeLookup,
   ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeVersion,
@@ -54,9 +56,121 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     service
       .updateChallengeStatus('c1', 'PUBLISHED', undefined, { context })
       .subscribe({ error: () => undefined });
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/c1/publication/freeze')
+      .flush({ status: 'CONFIRMED' });
     const request = httpTesting.expectOne('/api/engine-challenge/challenges/c1/estado');
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({}, { status: 403, statusText: 'Forbidden' });
+  });
+
+  describe('publishing freezes the publication first', () => {
+    const FREEZE = '/api/engine-challenge/challenges/c1/publication/freeze';
+    const STATUS = '/api/engine-challenge/challenges/c1/estado';
+
+    it('publishes after a confirmed freeze and sends the operation id in snake_case', () => {
+      let published = false;
+      service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+      const freeze = httpTesting.expectOne(FREEZE);
+      expect(freeze.request.method).toBe('POST');
+      expect((freeze.request.body as { operation_id: string }).operation_id).toMatch(
+        /^[0-9a-f-]{36}$/,
+      );
+      expect(freeze.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      httpTesting.expectNone(STATUS);
+      freeze.flush({ status: 'CONFIRMED', publication_id: 'p1' });
+
+      httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+      expect(published).toBe(true);
+    });
+
+    for (const code of [
+      'ENGINE_PUBLICATION_FREEZE_DISABLED',
+      'ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL',
+    ]) {
+      it(`publishes as before when the engine says there is nothing to freeze (${code})`, () => {
+        let published = false;
+        service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+        httpTesting
+          .expectOne(FREEZE)
+          .flush({ code, status: 409 }, { status: 409, statusText: 'Conflict' });
+
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      });
+    }
+
+    it('does not publish when the engine refuses the freeze for another reason', () => {
+      let failure: unknown;
+      service
+        .updateChallengeStatus('c1', 'PUBLISHED')
+        .subscribe({ error: (error: unknown) => (failure = error) });
+
+      httpTesting
+        .expectOne(FREEZE)
+        .flush(
+          { code: 'ENGINE_PUBLICATION_FREEZE_IDENTITY_CONFLICT', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      httpTesting.expectNone(STATUS);
+      expect(failure).toBeDefined();
+    });
+
+    it('asks again with the same operation id while the freeze is pending', () => {
+      vi.useFakeTimers();
+      try {
+        let published = false;
+        service.updateChallengeStatus('c1', 'PUBLISHED').subscribe(() => (published = true));
+
+        const first = httpTesting.expectOne(FREEZE);
+        const operationId = (first.request.body as { operation_id: string }).operation_id;
+        first.flush({ status: 'FROZEN_PENDING' }, { status: 202, statusText: 'Accepted' });
+        httpTesting.expectNone(STATUS);
+
+        vi.advanceTimersByTime(1500);
+        const retry = httpTesting.expectOne(FREEZE);
+        expect((retry.request.body as { operation_id: string }).operation_id).toBe(operationId);
+        retry.flush({ status: 'CONFIRMED' });
+
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('gives up after the pending freeze is asked a bounded number of times', () => {
+      vi.useFakeTimers();
+      try {
+        let failure: unknown;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED')
+          .subscribe({ error: (error: unknown) => (failure = error) });
+
+        for (let ask = 0; ask < 6; ask++) {
+          httpTesting
+            .expectOne(FREEZE)
+            .flush({ status: 'FROZEN_PENDING' }, { status: 202, statusText: 'Accepted' });
+          vi.advanceTimersByTime(1500);
+        }
+
+        httpTesting.expectNone(FREEZE);
+        httpTesting.expectNone(STATUS);
+        expect(failure).toBeInstanceOf(Error);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not freeze anything when the status is not PUBLISHED', () => {
+      service.updateChallengeStatus('c1', 'ARCHIVED').subscribe();
+
+      httpTesting.expectNone(FREEZE);
+      httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'ARCHIVED' });
+    });
   });
 
   it('passes the page error context to a library query', () => {
@@ -687,5 +801,153 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         },
       ],
     });
+  });
+});
+
+describe('ChallengesService · findChallenge', () => {
+  let service: ChallengesService;
+  let httpTesting: HttpTestingController;
+  const LIST = '/api/engine-challenge/challenges';
+
+  const expectList = (): TestRequest =>
+    httpTesting.expectOne(request => request.url === LIST && request.params.get('size') === '100');
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        ChallengesService,
+      ],
+    });
+    service = TestBed.inject(ChallengesService);
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  const page = (content: object[]): object => ({
+    content,
+    page: 0,
+    size: 100,
+    total_elements: content.length,
+    total_pages: 1,
+  });
+
+  it('takes the challenge from the list when it is on its page, with no further request', () => {
+    let found: ChallengeLookup | undefined;
+    service.findChallenge('c1').subscribe(result => (found = result));
+
+    expectList().flush(
+      page([
+        { id: 'c1', type: 'THEORETICAL', status: 'PUBLISHED', title: 'Listed', difficulty: 'EASY' },
+      ]),
+    );
+
+    expect(found?.id).toBe('c1');
+    expect(found?.title).toBe('Listed');
+    expect(found?.status).toBe('PUBLISHED');
+  });
+
+  it('reads an older challenge by its id and versions when it is not on the page', () => {
+    let found: ChallengeLookup | undefined;
+    service.findChallenge('old').subscribe(result => (found = result));
+
+    expectList().flush(page([{ id: 'other', type: 'PRACTICAL', status: 'PUBLISHED', title: 'x' }]));
+    httpTesting
+      .expectOne(`${LIST}/old`)
+      .flush({ id: 'old', status: 'PUBLISHED', current_version: 2, type: 'THEORETICAL' });
+    httpTesting.expectOne(`${LIST}/old/versiones`).flush([
+      { id: 'v1', version_number: 1, title: 'First name', difficulty: 'EASY' },
+      { id: 'v2', version_number: 2, title: 'Current name', difficulty: 'MEDIUM' },
+    ]);
+
+    // the title and the difficulty are those of the current version, not of the first one
+    expect(found).toEqual({
+      id: 'old',
+      type: 'THEORETICAL',
+      status: 'PUBLISHED',
+      title: 'Current name',
+      difficulty: 'MEDIUM',
+    });
+  });
+
+  it('reads by id without a toast of its own: a failure is reported by whoever asked', () => {
+    service.findChallenge('old').subscribe();
+
+    expectList().flush(page([]));
+    const identity = httpTesting.expectOne(`${LIST}/old`);
+    const versions = httpTesting.expectOne(`${LIST}/old/versiones`);
+    expect(identity.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(versions.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    identity.flush({}, { status: 404, statusText: 'Not Found' });
+  });
+
+  it('falls back to the newest version, not the first, when the identity points to none', () => {
+    let found: ChallengeLookup | undefined;
+    service.findChallenge('old').subscribe(result => (found = result));
+
+    expectList().flush(page([]));
+    httpTesting
+      .expectOne(`${LIST}/old`)
+      .flush({ id: 'old', status: 'PUBLISHED', current_version: 9, type: 'THEORETICAL' });
+    httpTesting.expectOne(`${LIST}/old/versiones`).flush([
+      { id: 'v1', version_number: 1, title: 'First name', difficulty: 'EASY' },
+      { id: 'v3', version_number: 3, title: 'Newest name', difficulty: 'ADVANCED' },
+      { id: 'v2', version_number: 2, title: 'Middle name', difficulty: 'MEDIUM' },
+    ]);
+
+    expect(found?.title).toBe('Newest name');
+    expect(found?.difficulty).toBe('ADVANCED');
+  });
+
+  it('lets a server failure through: it is not "the challenge does not exist"', () => {
+    let found: ChallengeLookup | undefined | 'pending' = 'pending';
+    let failure: unknown;
+    service.findChallenge('old').subscribe({
+      next: result => (found = result),
+      error: (error: unknown) => (failure = error),
+    });
+
+    expectList().flush(page([]));
+    httpTesting
+      .expectOne(`${LIST}/old`)
+      .flush({}, { status: 503, statusText: 'Service Unavailable' });
+    httpTesting.match(`${LIST}/old/versiones`);
+
+    expect(found).toBe('pending');
+    expect((failure as { status?: number }).status).toBe(503);
+  });
+
+  it('keeps the archived state, so the caller can tell it is gone', () => {
+    let found: ChallengeLookup | undefined;
+    service.findChallenge('gone').subscribe(result => (found = result));
+
+    expectList().flush(page([]));
+    httpTesting
+      .expectOne(`${LIST}/gone`)
+      .flush({ id: 'gone', status: 'ARCHIVED', current_version: 1, type: 'PRACTICAL' });
+    httpTesting
+      .expectOne(`${LIST}/gone/versiones`)
+      .flush([{ id: 'v1', version_number: 1, title: 'Old', difficulty: 'HARD' }]);
+
+    expect(found?.status).toBe('ARCHIVED');
+  });
+
+  it('answers undefined when the challenge does not exist', () => {
+    let found: ChallengeLookup | undefined | 'pending' = 'pending';
+    service.findChallenge('nope').subscribe(result => (found = result));
+
+    expectList().flush(page([]));
+    const identity = httpTesting.expectOne(`${LIST}/nope`);
+    const versions = httpTesting.expectOne(`${LIST}/nope/versiones`);
+    identity.flush({}, { status: 404, statusText: 'Not Found' });
+
+    // the first failure ends the pair: the versions request is dropped, not left waiting
+    expect(versions.cancelled).toBe(true);
+    expect(found).toBeUndefined();
   });
 });

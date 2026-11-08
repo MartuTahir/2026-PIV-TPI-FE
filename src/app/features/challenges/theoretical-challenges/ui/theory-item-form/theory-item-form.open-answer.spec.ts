@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,6 +12,7 @@ import {
   TheoryItem,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
+import { SavedLibraryService } from '../../data-access/saved-library.service';
 import { OpenAnswerCriteriaEditorComponent } from '../open-answer-criteria-editor/open-answer-criteria-editor.component';
 import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from './theory-item-form.component';
@@ -62,6 +64,8 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
 
     it('hides the criterion and its library when the professor turns the AI correction off', () => {
       const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
       expect(criterionOf(fixture)).not.toBeNull();
 
       fixture.componentInstance.aiCorrection.set(false);
@@ -96,6 +100,8 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     it('shows the statement as the only prompt: no folded corrector section, and the criterion stays', () => {
       const fixture = render('OPEN_ANSWER');
       fixture.componentInstance.statement.set('Explain dependency inversion');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
 
       expect(element(fixture).querySelector('.corrector-section')).toBeNull();
       expect(element(fixture).querySelector('app-open-answer-criterion')).not.toBeNull();
@@ -134,6 +140,66 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
+  describe('model answer', () => {
+    const MODEL_ANSWER_LABEL = 'Respuesta modelo (opcional)';
+
+    const hasModelAnswer = (fixture: ComponentFixture<TheoryItemFormComponent>): boolean =>
+      (element(fixture).textContent ?? '').includes(MODEL_ANSWER_LABEL);
+
+    it('is asked on a question made by hand, outside the folded corrector section', () => {
+      const fixture = render('OPEN_ANSWER');
+
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+    });
+
+    it('is asked with the AI correction on and off, and in a course without AI', () => {
+      const fixture = render('OPEN_ANSWER');
+      expect(fixture.componentInstance.aiCorrection()).toBe(false);
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      expect(hasModelAnswer(fixture)).toBe(true);
+
+      expect(hasModelAnswer(render('OPEN_ANSWER', null, false))).toBe(true);
+    });
+
+    it('sends the text trimmed as the rubric of the criterion', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+      form.openRubric.set('  High-level modules depend on abstractions.  ');
+
+      expect(form.buildRequest().criterion).toEqual(
+        expect.objectContaining({ rubric: 'High-level modules depend on abstractions.' }),
+      );
+    });
+
+    it('sends no criterion when it is left empty or blank', () => {
+      const form = render('OPEN_ANSWER').componentInstance;
+      form.statement.set('Explain dependency inversion');
+
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+
+      form.openRubric.set('   ');
+      expect(form.buildRequest()).not.toHaveProperty('criterion');
+    });
+
+    it('does not fold a question that only has a model answer into the corrector section', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        payload: {},
+        criterion: { rubric: 'Look at the example' },
+      });
+
+      expect(fixture.componentInstance.hasCorrectorData()).toBe(false);
+      expect(element(fixture).querySelector('.corrector-section')).toBeNull();
+      expect(element(fixture).querySelector('.open-hint')).not.toBeNull();
+      expect(hasModelAnswer(fixture)).toBe(true);
+      expect(fixture.componentInstance.openRubric()).toBe('Look at the example');
+    });
+  });
+
   describe('made by AI or by an import', () => {
     it('shows the folded corrector section with the saved texts', () => {
       const fixture = render('OPEN_ANSWER', aiOpenAnswer());
@@ -168,6 +234,62 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       form.openInstructions.set('   ');
 
       expect(form.buildRequest().payload).toEqual({});
+    });
+  });
+
+  describe('structure of the criterion block', () => {
+    const aiForm = (): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it('tells what the AI looks at, and sums the criteria once there are some', () => {
+      const fixture = aiForm();
+      const state = (): string =>
+        element(fixture).querySelector('app-open-answer-criterion .state')?.textContent ?? '';
+      expect(state()).toContain('Sin criterio de corrección');
+
+      fixture.componentInstance.openCriteria.set([
+        { key: 'a', name: 'A', description: 'a', weight: 40 },
+        { key: 'b', name: 'B', description: 'b', weight: 40 },
+      ]);
+      fixture.detectChanges();
+
+      expect(state()).toContain('2 criterios · 80 %');
+    });
+
+    it('opens "Más opciones" with the rubric reference problem of the back', () => {
+      const fixture = aiForm();
+      fixture.componentRef.setInput('fieldErrors', {
+        'criterion.rubric_ref': 'La rúbrica no existe',
+      });
+      fixture.detectChanges();
+
+      const more = element(fixture).querySelector('app-open-answer-criterion generic-disclosure');
+      expect(more?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
+        'true',
+      );
+      expect(more?.textContent).toContain('La rúbrica no existe');
+    });
+
+    it('has no "Cargar una rúbrica guardada" outside a course', () => {
+      expect(element(aiForm()).querySelector('app-open-answer-criterion .load-rubric')).toBeNull();
+    });
+
+    it('puts "Cargar una rúbrica guardada" in "Más opciones" inside a course', () => {
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId: 'course-1' })) }] },
+      });
+      TestBed.overrideProvider(SavedLibraryService, {
+        useValue: { searchRubrics: () => of({ content: [], totalElements: 0 }) },
+      });
+      const load = element(aiForm()).querySelector(
+        'app-open-answer-criterion generic-disclosure .load-rubric',
+      );
+
+      expect(load?.textContent).toContain('Cargar una rúbrica guardada');
     });
   });
 
@@ -323,7 +445,12 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       const answer = element(fixture).querySelector('.answer-section');
 
       expect(statement?.querySelector(':scope > legend.section-legend')).not.toBeNull();
-      expect(answer?.querySelector(':scope > legend.section-legend')).not.toBeNull();
+      // A choice editor shares its row with the way of grading: the heading sits in `.answers-head`.
+      expect(
+        answer?.querySelector(
+          ':scope > legend.section-legend, :scope > .answers-head .section-legend',
+        ),
+      ).not.toBeNull();
       expect(
         statement!.compareDocumentPosition(answer!) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();

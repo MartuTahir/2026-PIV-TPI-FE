@@ -1,5 +1,6 @@
 /**
- * Platform-wide system settings (HU19, SYS-01..05), owned by the Backoffice.
+ * System settings (HU19, SYS-01..08), owned by the Backoffice. Values are per organization: the
+ * gateway sends the organization of the token and the Backoffice answers that organization's values.
  *
  * Wire contract (snake_case, the case converter maps it to camelCase):
  * - `GET /api/backoffice/system-settings` → `SystemSetting[]`, any signed-in user.
@@ -50,7 +51,7 @@ export const MAX_ORGANIZATION_FAVICON_BYTES = 512 * 1024;
 export const ORGANIZATION_FAVICON_ACCEPT = `${ORGANIZATION_FAVICON_TYPES.join(',')},.ico,.svg,.png,.webp`;
 
 /** Languages the platform ships dictionaries for (SYS-01). */
-export const SUPPORTED_LANGUAGES = ['es', 'en'] as const;
+export const SUPPORTED_LANGUAGES = ['es', 'en', 'pt'] as const;
 
 export type SystemLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 

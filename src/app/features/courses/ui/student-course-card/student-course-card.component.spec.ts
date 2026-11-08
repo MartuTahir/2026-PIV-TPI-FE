@@ -17,7 +17,10 @@ describe('StudentCourseCardComponent', () => {
   const course: StudentCourse = {
     id: 'cohort-1',
     name: 'Metodología de Sistemas II',
+    subject: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
+    startDate: '2026-03-01',
+    endDate: '2026-07-01',
     active: true,
     status: 'ACTIVE',
   };
@@ -68,7 +71,7 @@ describe('StudentCourseCardComponent', () => {
     expect(gridLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
     );
-    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+    expect(gridLink?.querySelector('svg.ranking-icon')).not.toBeNull();
 
     // List view
     fixture.componentRef.setInput('view', 'list');
@@ -80,7 +83,7 @@ describe('StudentCourseCardComponent', () => {
     expect(rowLink?.getAttribute('aria-label')).toBe(
       'Ver el ranking de Metodología de Sistemas II',
     );
-    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
+    expect(rowLink?.querySelector('svg.ranking-icon')).not.toBeNull();
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
@@ -97,7 +100,7 @@ describe('StudentCourseCardComponent', () => {
         const card = element().querySelector<HTMLElement>('.grid-card');
         expect(card?.classList).toContain('tile-card');
         expect(card?.classList).toContain('tpi-card');
-        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3b82f6');
+        expect(card?.style.getPropertyValue('--cohort-color')).toContain('var(--category-1)');
 
         fixture.componentRef.setInput('view', 'list');
         fixture.detectChanges();
@@ -106,7 +109,7 @@ describe('StudentCourseCardComponent', () => {
         expect(row?.classList).toContain('tpi-card');
         fixture.componentRef.setInput('opensAdventure', true);
         fixture.detectChanges();
-        expect(element().querySelector('.row-action generic-icon')).not.toBeNull();
+        expect(element().querySelector('.row-action svg.ranking-icon')).not.toBeNull();
       });
     });
   }
@@ -179,12 +182,15 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).not.toContain('Chat');
   });
 
-  it('renders gamification HUD and description when available', () => {
+  it('renders the gamification HUD but not the description in the card view', () => {
     const richCourse: StudentCourse = {
       id: 'cohort-2',
       name: 'Programación IV',
+      subject: 'Programación IV',
       description: 'Materia avanzada de desarrollo',
       period: '1/3/2026 – 30/6/2026',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
       active: true,
       status: 'ACTIVE',
       modality: 'VIRTUAL',
@@ -203,7 +209,7 @@ describe('StudentCourseCardComponent', () => {
     fixture.componentRef.setInput('course', richCourse);
     fixture.detectChanges();
 
-    expect(element().textContent).toContain('Materia avanzada de desarrollo');
+    expect(element().textContent).not.toContain('Materia avanzada de desarrollo');
     expect(element().textContent).toContain('Virtual');
     expect(element().querySelector('.gamification-hud')).not.toBeNull();
     expect(element().textContent).toContain('3/5');

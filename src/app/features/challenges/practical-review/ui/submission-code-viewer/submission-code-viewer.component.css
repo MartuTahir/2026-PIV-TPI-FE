@@ -217,8 +217,10 @@
   transform: rotate(90deg);
 }
 
+/* A big file scrolls inside its box instead of stretching the page; the head stays visible above it. */
 .box-body {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: 70vh;
   font-family: var(--font-mono);
   font-size: var(--fs-small);
 }
@@ -382,6 +384,7 @@
 }
 
 .thread,
+.round-summary,
 .composer {
   display: grid;
   gap: var(--space-2);
@@ -394,6 +397,22 @@
   color: var(--tpi-text);
   font-size: var(--fs-small);
   line-height: 1.5;
+}
+
+.round-summaries {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.round-summaries-title {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.round-summary {
+  margin: 0;
 }
 
 .thread-head {

@@ -11,6 +11,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject } from 'rxjs';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
@@ -37,6 +38,7 @@ describe('AiCreditsCoursePageComponent', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideFakeI18n(),
+        provideSystemSettingsTesting(),
         provideRouter([]),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {

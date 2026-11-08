@@ -38,6 +38,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+import { registerCsatKpiMock } from './csat-kpi-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerCourseCohortMock } from './course-cohort-mock-api.mjs';
@@ -52,6 +53,7 @@ import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
 import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
+import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -200,6 +202,13 @@ const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
 const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
 app.use((req, res, next) => {
+  if (
+    process.env.PRACTICAL_REVIEW_MOCK === '1' &&
+    /^\/api\/practical-challenge\/attempts\/attempt-review-demo(?:-[^/]+)?\/inline(?:\/result)?$/.test(
+      req.path,
+    )
+  )
+    return next();
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();
@@ -455,6 +464,7 @@ const PROFESSOR_PERMISSIONS = [
   'market.goal-contributors.read',
   'notifications.ia-governance.read',
   'community.audit.read',
+  'backoffice.alerts.write',
   'backoffice.reports.read',
   'backoffice.csat.read',
   'llm.budget.read',
@@ -466,6 +476,17 @@ const PROFESSOR_PERMISSIONS = [
   'course.cohort.configure',
   'course.cohort.read',
   'accounting.cohort-economy.read',
+];
+
+/**
+ * Permission codes of a STUDENT, only the ones the theoretical attempt routes ask for
+ * (`answerTheoreticalAttempts` and `reviewOwnTheoreticalAttempts` in permissions.service.ts). Without
+ * them the route guard sends the student home, so a test attempt could not be opened.
+ */
+const STUDENT_PERMISSIONS = [
+  'theoretical-challenge.attempt.write',
+  'theoretical-challenge.attempt.read',
+  'engine-challenge.my-attempt.read',
 ];
 
 // GET /me/capabilities: the snapshot of the organization session. A platform or legacy session
@@ -490,7 +511,12 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
       user_id: user.id,
       organization_id: organization.id,
       version: 1,
-      permissions: user.role === 'PROFESSOR' ? PROFESSOR_PERMISSIONS : [],
+      permissions:
+        user.role === 'PROFESSOR'
+          ? PROFESSOR_PERMISSIONS
+          : user.role === 'STUDENT'
+            ? STUDENT_PERMISSIONS
+            : [],
     });
   });
 }
@@ -1015,10 +1041,63 @@ app.get('/api/course/course-cohorts/:cohortId/membership', (req, res, next) => {
   });
 });
 
+// A roster of 25 students in two groups, so the gradebook has several pages to walk.
+const MOCK_ROSTER = Array.from({ length: 25 }, (_, index) => {
+  const n = index + 1;
+  const pad = String(n).padStart(2, '0');
+  const firstName = `Alumno ${pad}`;
+  const lastName = `Apellido ${pad}`;
+  return {
+    id: `participant-${pad}`,
+    user_id: `00000000-0000-4000-8000-0000000030${pad}`,
+    first_name: firstName,
+    last_name: lastName,
+    full_name: `${firstName} ${lastName}`,
+    email: `alumno${pad}@frc.utn.edu.ar`,
+    role: 'STUDENT',
+    status: n % 5 === 0 ? 'PENDING' : 'VALIDATED',
+    group_id: n % 2 === 0 ? 'group-b' : 'group-a',
+    group_name: n % 2 === 0 ? 'Grupo B' : 'Grupo A',
+    student_number: String(412000 + n),
+  };
+});
+
+// Courses pages and filters the roster: status, group_id and search narrow it, and focus_user_id
+// answers on which page and position a student landed (it ignores page).
 app.get('/api/course/course-cohorts/:cohortId/participants', (req, res, next) => {
   if (!sessionOrganization(req)) return next();
   if (!requireSession(req, res)) return;
-  res.status(200).json({ content: [], page: 0, size: 50, total_elements: 0, total_pages: 0 });
+  const { status, group_id: groupId, search, focus_user_id: focusUserId } = req.query;
+  const size = Math.max(1, Number(req.query.size) || 10);
+  const needle = typeof search === 'string' ? search.trim().toLowerCase() : '';
+  const rows = MOCK_ROSTER.filter(
+    row =>
+      (!status || row.status === status) &&
+      (!groupId || row.group_id === groupId) &&
+      (!needle ||
+        row.full_name.toLowerCase().includes(needle) ||
+        row.student_number.includes(needle)),
+  ).sort(
+    (a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name),
+  );
+  const index = focusUserId ? rows.findIndex(row => row.user_id === focusUserId) : -1;
+  const page = focusUserId
+    ? Math.max(0, Math.floor(index / size))
+    : Math.max(0, Number(req.query.page) || 0);
+  const body = {
+    content: rows.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    total_elements: rows.length,
+    total_pages: Math.ceil(rows.length / size),
+  };
+  if (focusUserId) {
+    body.focus =
+      index >= 0
+        ? { found: true, page, index: index % size }
+        : { found: false, page: null, index: null };
+  }
+  res.status(200).json(body);
 });
 
 // The bell's history, empty: the unread badge is answered by the authoring mock.
@@ -1038,12 +1117,21 @@ if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
   registerCreateChallengePreview(app, { requireSession });
 }
 
+// --- Result of a theoretical attempt (test attempts), for the student's summary ------
+
+// Test attempts of the result summary (ids 00000000-0000-4000-8000-0000000000NN): before the other
+// modules, because Express keeps the first route and these paths (accounts/me, lives-movements,
+// items, attempts/me, the attempt summary, theoretical attempts) are also mocked by them. Any other
+// id falls through.
+registerTheoryAttemptResultMock(app, { requireSession });
+
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 // The calibration demo cohort goes first: the community mock answers any cohort id as a student.
 if (CALIBRATION_MOCK) registerCourseCohortMock(app, { requireSession });
 registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
+registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
 registerMarketAuctionsMock(app);

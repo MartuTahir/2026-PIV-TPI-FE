@@ -157,14 +157,14 @@ describe('CoursePickerComponent', () => {
     create();
     setInputs({ allowAll: true });
 
-    expect(listed()).toEqual(['Toda la plataforma', 'Bases de Datos', 'Programación IV', 'Redes']);
+    expect(listed()).toEqual(['Todos los cursos', 'Bases de Datos', 'Programación IV', 'Redes']);
   });
 
   it('allowAll_showsTheWholePlatformWhileNothingIsPicked', () => {
     create();
     setInputs({ allowAll: true, value: '' });
 
-    expect(input().value).toBe('Toda la plataforma');
+    expect(input().value).toBe('Todos los cursos');
   });
 
   it('allowAll_pickingTheWholePlatformEmitsAnEmptyValue', () => {
@@ -179,15 +179,15 @@ describe('CoursePickerComponent', () => {
 
   it('allowAll_labelCanBeReplacedByTheHost', () => {
     create();
-    setInputs({ allowAll: true, allLabel: 'Todos los cursos' });
+    setInputs({ allowAll: true, allLabel: 'Toda la plataforma' });
 
-    expect(listed()[0]).toBe('Todos los cursos');
+    expect(listed()[0]).toBe('Toda la plataforma');
   });
 
   it('withoutAllowAll_thereIsNoWholePlatformOption', () => {
     create();
 
-    expect(listed()).not.toContain('Toda la plataforma');
+    expect(listed()).not.toContain('Todos los cursos');
   });
 
   it('restrictTo_offersOnlyThoseCourses', () => {

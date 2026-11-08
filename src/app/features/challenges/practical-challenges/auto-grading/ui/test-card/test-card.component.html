@@ -36,17 +36,21 @@
             </span>
           </generic-title>
           <span class="test-card-class" data-testid="class-name">{{ classNameText() }}</span>
-        </div>
-        <p class="test-card-meta">
-          @if (card().collapsed && errorCount() > 0) {
-            <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
+          @if (componentText(); as component) {
+            <span class="test-card-component" data-testid="component-name">{{ component }}</span>
           }
-          <span>{{ pointsText() }}</span>
-          @if (card().collapsed) {
+        </div>
+        <!-- Expanded, the weight and its percentage live in the field, so the summary line is only for the collapsed card. -->
+        @if (card().collapsed) {
+          <p class="test-card-meta">
+            @if (errorCount() > 0) {
+              <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
+            }
+            <span>{{ pointsText() }}</span>
             <span>{{ scoringText() }}</span>
             <span data-testid="visibility-summary">{{ visibilityText() }}</span>
-          }
-        </p>
+          </p>
+        }
       </div>
 
       <div class="test-card-actions">
@@ -73,35 +77,35 @@
           </div>
         }
 
-        <div class="test-card-groups">
-          <fieldset class="test-group">
-            <legend>{{ 'autoGrading.cardUi.groupIdentity' | t }}</legend>
+        <div class="test-card-fields">
+          <generic-input
+            class="field-name"
+            [label]="'autoGrading.cards.fields.name' | t"
+            [value]="card().name"
+            [error]="nameError()"
+            [required]="true"
+            autocomplete="off"
+            (valueChange)="onNameChange($event)"
+            (focusout)="markTouched('name')"
+          />
+          <app-class-methods-selector
+            class="field-class"
+            mode="class-only"
+            [showManualNotice]="false"
+            [treeStatus]="treeStatus()"
+            [classes]="classes()"
+            [selectorKind]="selectorKind()"
+            [selectsMethods]="selectsMethods()"
+            [className]="card().className"
+            [classServerError]="classServerError()"
+            [allTouched]="allTouched()"
+            (classNameChange)="onClassChange($event)"
+          />
+          <div class="field-weight">
             <generic-input
-              [label]="'autoGrading.cards.fields.name' | t"
-              [value]="card().name"
-              [error]="nameError()"
-              [required]="true"
-              autocomplete="off"
-              (valueChange)="onNameChange($event)"
-              (focusout)="markTouched('name')"
-            />
-            <app-class-methods-selector
-              mode="class-only"
-              [treeStatus]="treeStatus()"
-              [classes]="classes()"
-              [selectsMethods]="selectsMethods()"
-              [className]="card().className"
-              [classServerError]="classServerError()"
-              [allTouched]="allTouched()"
-              (classNameChange)="onClassChange($event)"
-            />
-          </fieldset>
-
-          <fieldset class="test-group">
-            <legend>{{ 'autoGrading.cardUi.groupScoring' | t }}</legend>
-            <generic-input
+              class="field-weight-input"
               type="number"
-              inputmode="numeric"
+              inputmode="decimal"
               [label]="'autoGrading.cards.fields.points' | t"
               [value]="pointsValue()"
               [error]="pointsError()"
@@ -111,21 +115,23 @@
               (valueChange)="onPointsChange($event)"
               (focusout)="markTouched('points')"
             />
-            <div class="field-with-help">
-              <generic-select
-                [label]="'autoGrading.cards.fields.scoring' | t"
-                [options]="scoringOptions()"
-                [value]="card().scoring"
-                [error]="scoringError()"
-                [required]="true"
-                (valueChange)="onScoringChange($event)"
-                (focusout)="markTouched('scoring')"
-              />
-              <app-help-hint class="field-help-slot" [topic]="help.scoring" />
-            </div>
-          </fieldset>
-
-          <fieldset class="test-group">
+            @if (percentageText(); as percentage) {
+              <p class="points-percentage" data-testid="points-percentage">{{ percentage }}</p>
+            }
+          </div>
+          <div class="field-with-help field-scoring">
+            <generic-select
+              [label]="'autoGrading.cards.fields.scoring' | t"
+              [options]="scoringOptions()"
+              [value]="card().scoring"
+              [error]="scoringError()"
+              [required]="true"
+              (valueChange)="onScoringChange($event)"
+              (focusout)="markTouched('scoring')"
+            />
+            <app-help-hint class="field-help-slot" [topic]="help.scoring" />
+          </div>
+          <fieldset class="field-visibility">
             <legend>{{ 'autoGrading.cardUi.groupVisibility' | t }}</legend>
             <app-visibility-selector
               [cardUid]="card().uid"
@@ -141,6 +147,7 @@
             mode="methods-only"
             [treeStatus]="treeStatus()"
             [classes]="classes()"
+            [selectorKind]="selectorKind()"
             [selectsMethods]="selectsMethods()"
             [className]="card().className"
             [methods]="card().methods"

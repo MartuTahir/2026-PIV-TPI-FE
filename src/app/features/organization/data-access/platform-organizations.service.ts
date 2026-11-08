@@ -90,6 +90,29 @@ export class PlatformOrganizationsService {
     );
   }
 
+  /** Whether students of the organization must link a Git provider to finish onboarding. */
+  gitLinkRequired(
+    id: () => string | undefined,
+  ): HttpResourceRef<{ gitLinkRequired: boolean } | undefined> {
+    return this.http.resource<{ gitLinkRequired: boolean }>(() => {
+      const value = id();
+      return value
+        ? { url: API.platformOrganizationGitLinkSettings(value), ...quiet() }
+        : undefined;
+    });
+  }
+
+  /** Changes the Git link requirement of an organization; users-service answers with the new value. */
+  updateGitLinkRequired(id: string, gitLinkRequired: boolean): Observable<void> {
+    return this.http
+      .put<{ gitLinkRequired: boolean }, { gitLinkRequired: boolean }>(
+        API.platformOrganizationGitLinkSettings(id),
+        { gitLinkRequired },
+        quiet(),
+      )
+      .pipe(map(() => undefined));
+  }
+
   /** Replaces the login name and accent color shown for an organization; the logo has its own endpoints. */
   updateBranding(id: string, body: UpdatePlatformOrganizationBrandingRequest): Observable<void> {
     return this.http.put<void, UpdatePlatformOrganizationBrandingRequest>(

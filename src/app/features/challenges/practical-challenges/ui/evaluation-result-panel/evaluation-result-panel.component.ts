@@ -19,24 +19,44 @@ import { EvaluationStatus, EvaluationVerdict } from '../../data-access/practical
   template: `
     @switch (state()) {
       @case ('evaluating') {
-        <section class="result-panel result-panel--evaluating" aria-live="polite">
-          <generic-spinner size="md" [label]="evaluatingMessage()" />
-          <p class="result-panel__status">{{ evaluatingMessage() }}</p>
+        <section class="result-panel result-panel-evaluating" aria-live="polite">
+          <div class="result-panel-head">
+            <generic-spinner size="md" [label]="evaluatingMessage()" />
+            <div>
+              <h3 class="result-panel-title">{{ evaluatingMessage() }}</h3>
+              <p class="result-panel-status">
+                {{ 'practicalUi.evaluation.waitingBody' | t }}
+              </p>
+            </div>
+          </div>
+          <ol class="result-panel-stages">
+            <li class="is-done">{{ 'practicalUi.evaluation.stageReceived' | t }}</li>
+            <li class="is-current">{{ 'practicalUi.evaluation.stageRunning' | t }}</li>
+            <li>{{ 'practicalUi.evaluation.stageResult' | t }}</li>
+          </ol>
+          <p class="result-panel-hint">
+            {{ 'practicalUi.evaluation.waitingHint' | t }}
+          </p>
         </section>
       }
       @case ('evaluated') {
-        <generic-callout [tone]="verdictTone()" [title]="verdictTitle()">
+        <generic-callout
+          class="result-panel-revealed"
+          [tone]="verdictTone()"
+          [title]="verdictTitle()"
+        >
           @if (qualityLabel(); as grade) {
-            <p class="result-panel__grade">{{ 'practicalUi.evaluation.grade' | t: { grade } }}</p>
+            <p class="result-panel-grade">{{ 'practicalUi.evaluation.grade' | t: { grade } }}</p>
           }
           <p>{{ verdictMessage() }}</p>
           @if (feedback()?.length) {
-            <ul class="result-panel__feedback">
+            <ul class="result-panel-feedback">
               @for (item of feedback() ?? []; track $index) {
                 <li>{{ item }}</li>
               }
             </ul>
           }
+          <p class="result-panel-hint">{{ 'practicalUi.evaluation.reviewHint' | t }}</p>
         </generic-callout>
       }
       @case ('unavailable') {
@@ -46,39 +66,7 @@ import { EvaluationStatus, EvaluationVerdict } from '../../data-access/practical
       }
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .result-panel {
-        display: flex;
-        justify-content: center;
-        padding: 1rem 0;
-      }
-
-      .result-panel--evaluating {
-        flex-direction: column;
-        align-items: center;
-        gap: 0.5rem;
-      }
-
-      .result-panel__status {
-        margin: 0;
-      }
-
-      .result-panel__grade {
-        margin: 0 0 0.25rem;
-        font-weight: 600;
-      }
-
-      .result-panel__feedback {
-        margin: 0.5rem 0 0;
-        padding-left: 1.25rem;
-      }
-    `,
-  ],
+  styleUrls: ['./evaluation-result-panel.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvaluationResultPanelComponent {

@@ -1,24 +1,30 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -30,10 +36,19 @@ import {
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import { CourseAgentChatComponent } from '../../ui/course-agent-chat/course-agent-chat.component';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
+
+/** Candidate role of a directory user; the backend sends it in upper case (`GESTOR`). */
+function candidateRole(role: string | undefined): ProfessorCandidate['role'] {
+  const normalized = role?.toLowerCase();
+  if (normalized === 'student') return 'student';
+  if (normalized === 'gestor' || normalized === 'manager') return 'manager';
+  return 'teacher';
+}
 
 /**
  * Message for a failed professor assignment: the text of the backend `code` when it has one,
@@ -70,6 +85,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     GenericCallout,
     GenericPageLoading,
     ErrorStateComponent,
+    CourseAgentChatComponent,
     TPipe,
   ],
   template: `
@@ -98,9 +114,10 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [studentStats]="studentStats()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
-          [isGestor]="isGestor()"
+          [isGestor]="canAssignProfessors()"
           [isArchived]="isArchived()"
           [hasGitOrganization]="hasGitOrganization()"
+          [questionBankOpen]="questionBankOpen()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -117,16 +134,30 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
+          [canViewTeacherPanel]="canViewTeacherPanel()"
         />
 
-        <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
+        <main
+          class="cohort-main-body"
+          id="cohort-main-content"
+          tabindex="-1"
+          [class.has-agent-chat]="showAgentChat()"
+        >
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout
+                class="cohort-banner"
+                tone="info"
+                [title]="'courses.layout.archivedTitle' | t"
+              >
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
-            } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
+            } @else if (lacksWriteRole() && !isStudent()) {
+              <generic-callout
+                class="cohort-banner"
+                tone="info"
+                [title]="'courses.layout.readOnlyTitle' | t"
+              >
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
@@ -135,9 +166,14 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           </div>
         </main>
 
+        @if (showAgentChat()) {
+          <app-course-agent-chat [cohortId]="currentCohort.id" />
+        }
+
         @if (isAssignModalOpen()) {
           <app-professor-assignment-modal
             [candidates]="candidates()"
+            [canGrantManager]="canAssignProfessors()"
             [assignedIds]="assignedIds()"
             [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
@@ -209,10 +245,59 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 1.25rem;
     }
 
+    /* Room for the floating agent chat launcher, so it never covers the end of the material. */
+    .cohort-main-body.has-agent-chat {
+      padding-block-end: 4.5rem;
+    }
+
+    /* Room between the notice and the title/controls of the tab below it. */
+    .cohort-banner {
+      display: block;
+      margin-bottom: 1.5rem;
+    }
+
+    /* Focused mode, or a task page that hides the header and the tabs (a new node), has no tabs
+       above the content, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body,
+    :host:has([data-hide-course-header][data-hide-course-nav]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+
     .cohort-inner-content {
       width: 100%;
       max-width: 100%;
       margin: 0;
+    }
+
+    /* A tab that is a full-window scene (the ranking's 3D podium) takes all the height under the
+       course tabs: the shell is fullbleed, so each level passes its height down. */
+    :host:has([data-shell-fullbleed]) {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-layout-wrapper,
+    :host:has([data-shell-fullbleed]) .cohort-main-body,
+    :host:has([data-shell-fullbleed]) .cohort-inner-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+    /* The shell drops its padding for the scene; the course header and tabs keep theirs, so the
+       course looks the same on every tab and only the scene goes edge to edge. */
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header,
+    :host:has([data-shell-fullbleed]) app-cohort-professor-nav {
+      box-sizing: border-box;
+      width: min(100% - 2 * var(--shell-pad-inline), 1600px - 2 * var(--shell-pad-inline));
+      margin-inline: auto;
+    }
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header {
+      margin-block-start: var(--shell-pad-top);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -227,6 +312,7 @@ export class CohortLayoutPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly capabilities = inject(UserCapabilitiesService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -237,9 +323,32 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
+  /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
-  readonly isReadOnly = this.facade.isReadOnly;
+  /**
+   * The read-only notice follows the role, not `canWrite()`: that one is also false while the
+   * cohort reloads, and a reload is not a lack of access (same rule as `cohortReadOnlyReasonKey`).
+   */
+  readonly lacksWriteRole = computed(() => !this.facade.hasWriteRole());
   readonly isArchived = this.facade.isArchived;
+
+  /** Current router URL, kept in step with every finished navigation. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
+  readonly questionBankOpen = computed(() =>
+    /^\/courses\/[^/]+\/question-bank\/?$/.test(
+      withoutOrganizationPrefix(this.url().split(/[?#]/, 1)[0]),
+    ),
+  );
+  /** The student's agent chat, only on the course material pages. */
+  readonly showAgentChat = computed(() => this.isStudent() && agentChatVisibleAt(this.url()));
 
   /**
    * Whether the course works with GitHub. Without an organization no practical challenge can
@@ -284,9 +393,25 @@ export class CohortLayoutPageComponent {
     return this.cohort()?.professorRole === 'GESTOR';
   });
 
+  /**
+   * Assigning staff and listing who is assigned are decided by the permission the backend asks for
+   * (`course.professor-invitation.write`, `course.cohort-professors.read`), not by the role. Until
+   * the snapshot arrives the manager of the course keeps both, as before.
+   */
+  readonly canAssignProfessors = computed(() =>
+    this.capabilities.state() === 'ready'
+      ? this.capabilities.has('course.professor-invitation.write')
+      : this.isGestor(),
+  );
+  readonly canReadProfessors = computed(() =>
+    this.capabilities.state() === 'ready'
+      ? this.capabilities.has('course.cohort-professors.read')
+      : this.isGestor(),
+  );
+
   readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => {
     this.facade.participantsRefreshTrigger();
-    return this.isGestor() ? this.cohort()?.id : undefined;
+    return this.canReadProfessors() ? this.cohort()?.id : undefined;
   });
 
   // `value()` throws while the resource is in error: no assigned ids are known then.
@@ -298,12 +423,28 @@ export class CohortLayoutPageComponent {
       .map(professor => professor.professorId),
   );
 
-  readonly candidates = signal<ProfessorCandidate[]>([]);
+  /** The staff directory is only read while the assignment modal is open; each opening re-reads it. */
+  private readonly professorsResource = rxResource({
+    params: () => (this.isAssignModalOpen() ? true : undefined),
+    stream: () => this.coursesService.getProfessors(),
+  });
+
+  readonly candidates = linkedSignal<ProfessorCandidate[]>(() => {
+    const directory =
+      this.professorsResource.status() === 'resolved' ? this.professorsResource.value() : [];
+    return (directory ?? []).map(p => ({
+      id: p.id,
+      fullName: p.name,
+      role: candidateRole(p.role),
+    }));
+  });
   readonly selectedCandidateIds = signal<string[]>([]);
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
-  readonly professorsLoadError = signal('');
+  readonly professorsLoadError = computed(() =>
+    this.professorsResource.error() ? this.i18n.t('courses.layout.professorsLoadError') : '',
+  );
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
@@ -318,12 +459,15 @@ export class CohortLayoutPageComponent {
     return {
       lives: balance.lives,
       maxLives: balance.maxLives,
+      ...(balance.reservedLives === undefined ? {} : { reservedLives: balance.reservedLives }),
       coins: balance.coins,
       xp: null,
     };
   });
 
   constructor() {
+    // The panel of this page shows the lives: returning from the world must not show the old ones.
+    afterNextRender(() => this.accounting.refresh());
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const cohort = this.cohort();
       return cohort
@@ -369,25 +513,9 @@ export class CohortLayoutPageComponent {
   }
 
   openAssignModal(): void {
-    if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
+    if (!this.canAssignProfessors() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
-    this.professorsLoadError.set('');
     this.selectedCandidateIds.set([]);
-    this.coursesService.getProfessors().subscribe({
-      next: profs => {
-        this.candidates.set(
-          profs.map(p => ({
-            id: p.id,
-            fullName: p.name,
-            role: p.role === 'student' ? 'student' : 'teacher',
-          })),
-        );
-      },
-      error: () => {
-        this.candidates.set([]);
-        this.professorsLoadError.set(this.i18n.t('courses.layout.professorsLoadError'));
-      },
-    });
     this.isAssignModalOpen.set(true);
   }
 
@@ -400,7 +528,12 @@ export class CohortLayoutPageComponent {
 
   assignProfessor(payload: MultiInviteProfessorRequest): void {
     const cohortId = this.cohort()?.id;
-    if (!this.isGestor() || this.isArchived() || !cohortId || payload.professorIds.length === 0)
+    if (
+      !this.canAssignProfessors() ||
+      this.isArchived() ||
+      !cohortId ||
+      payload.professorIds.length === 0
+    )
       return;
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');

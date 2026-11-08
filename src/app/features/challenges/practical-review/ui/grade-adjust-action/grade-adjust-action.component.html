@@ -1,0 +1,53 @@
+<div class="bar">
+  @if (gradeLine(); as line) {
+    <generic-text>{{ line }}</generic-text>
+  }
+  <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="open()">
+    {{ 'practicalReview.code.review.grade.adjustAction' | t }}
+  </generic-button>
+</div>
+@if (barNotice(); as key) {
+  <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
+}
+
+<generic-modal
+  [closeLabel]="'common.actions.close' | t"
+  size="md"
+  [title]="'practicalReview.code.review.grade.adjustTitle' | t"
+  [open]="opened()"
+  [dismissable]="!busy()"
+  (closed)="cancel()"
+>
+  <app-grade-adjustment-form
+    [(quality)]="quality"
+    [(reason)]="reason"
+    [(minimumsWaived)]="minimumsWaived"
+    [currentQuality]="currentQuality()"
+    [requiredMinimumsMet]="requiredMinimumsMet()"
+    [disabled]="busy()"
+  />
+  @if (modalNotice(); as key) {
+    <generic-callout tone="danger" density="compact">{{ key | t }}</generic-callout>
+  }
+  @if (waiverConfirming()) {
+    <div role="alert">
+      <generic-callout tone="warning" density="compact">
+        <strong>{{ 'practicalReview.code.review.grade.minimums.confirmTitle' | t }}</strong>
+        {{ 'practicalReview.code.review.grade.minimums.confirmMessage' | t }}
+      </generic-callout>
+    </div>
+  }
+  <div footer class="modal-actions">
+    <generic-button variant="ghost" [disabled]="busy()" (click)="cancel()">
+      {{ 'practicalReview.code.review.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" [disabled]="!canConfirm()" (click)="confirm()">
+      {{
+        (waiverConfirming()
+          ? 'practicalReview.code.review.grade.minimums.confirmAction'
+          : 'practicalReview.code.review.grade.confirm'
+        ) | t
+      }}
+    </generic-button>
+  </div>
+</generic-modal>

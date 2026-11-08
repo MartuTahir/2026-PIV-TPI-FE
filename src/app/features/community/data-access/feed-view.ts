@@ -68,6 +68,8 @@ export interface FeedCard {
   postType: PostType;
   /** A locked post takes no votes. */
   isLocked: boolean;
+  /** A teacher validated the post (a challenge resolution). */
+  isTeacherValidated?: boolean;
   /** Images shown complete in the card gallery, in upload order. */
   images: FeedCardImage[];
   /** Every other attachment, shown as a chip. */
@@ -211,6 +213,7 @@ export function toFeedCard(
     authorUserId: post.author.userId,
     postType: post.postType,
     isLocked: post.status === 'LOCKED',
+    isTeacherValidated: post.isTeacherValidated ?? false,
     ...splitAttachments(post.attachments ?? []),
   };
 }

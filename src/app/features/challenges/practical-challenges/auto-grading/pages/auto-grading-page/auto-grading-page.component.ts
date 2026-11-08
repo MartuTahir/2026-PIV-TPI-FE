@@ -32,6 +32,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { languageDefinition } from '../../../data-access/language-registry';
+import { COMPOSITION_PATH } from '../../../data-access/component-add.wire';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
@@ -47,7 +48,6 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
-import { computeTotals } from '../../data-access/totals/grading-totals';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -121,6 +121,17 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly javaTestSelectors = computed(
     () => languageDefinition(this.languageCode()).javaTestSelectors,
   );
+  /** Language whose rules the card selectors validate: Java names, or the Vitest paths and titles. */
+  readonly selectorLanguage = computed(() => languageDefinition(this.languageCode()));
+  /**
+   * Whether the draft carries a composition. Its components bring their own tests, in their own
+   * dialect, so the cards are offered even when the challenge language authors tests as files.
+   */
+  readonly hasComposition = computed(() =>
+    this.testFiles().some(file => file.path === COMPOSITION_PATH),
+  );
+  /** The cards are offered for the Java selectors or for the components of a composition. */
+  readonly showsTestCards = computed(() => this.javaTestSelectors() || this.hasComposition());
   readonly gradingYaml = input<string | null>(null);
   /**
    * `tests/grading.yml` as the branch already has it committed, or null when the challenge
@@ -140,6 +151,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * screen read "Guardado".
    */
   readonly saveRequested = output<(saved: boolean) => void>();
+  /** Embedded in a screen that owns the save bar: the bottom bar would duplicate its actions. */
+  readonly showSaveBar = input(true);
 
   /** Parse error the last limits patch hit, or `null` when it applied. */
   readonly patchError = signal<GradingYamlParseError | null>(null);
@@ -348,9 +361,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return result;
   });
 
-  /** Total points across cards. */
-  readonly pointsTotal = computed(() => computeTotals(this.store.cards()).points);
-
   /** Execution target diff notice for YAML panel. */
   readonly targetChange = computed<TargetChangeSummary | null>(() => {
     this.i18n.lang();
@@ -406,7 +416,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
-    key: 's1' | 'errors' | 'empty' | 'points' | 'unsupported' | 'profile' | 'store';
+    key: 's1' | 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
     text: string;
   } | null>(() => {
     this.i18n.lang();
@@ -444,15 +454,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       return {
         key: 'empty',
         text: this.i18n.t('autoGrading.saveBar.blockedEmpty'),
-      };
-    }
-    const points = this.pointsTotal();
-    if (points !== 100) {
-      return {
-        key: 'points',
-        text: this.i18n.t('autoGrading.saveBar.blockedPoints', {
-          total: points,
-        }),
       };
     }
     // The store refuses the save on rules the checks above do not see (a test without its class
@@ -702,7 +703,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         const editView = document.querySelector<HTMLElement>('generic-edit-view');
         editView?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    } else if (blocker.key === 'points' || blocker.key === 'empty') {
+    } else if (blocker.key === 'empty') {
       if (typeof document !== 'undefined') {
         const section = document.querySelector<HTMLElement>('app-test-cards-section');
         section?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -758,6 +759,18 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       if (saved) onSettled();
       else onFailed();
     });
+  }
+
+  /**
+   * Header save path of this tab when the challenge editor owns the single action bar: settles
+   * the CI choice first and tells the caller whether the rest of the save may go out.
+   * @param settled true when nothing else was pending or the choice was saved, false when it failed
+   */
+  applyPendingTarget(settled: (saved: boolean) => void): void {
+    this.applyTarget(
+      () => settled(true),
+      () => settled(false),
+    );
   }
 
   onProfileChange(profileId: string): void {

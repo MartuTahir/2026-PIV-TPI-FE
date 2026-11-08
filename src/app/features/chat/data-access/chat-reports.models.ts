@@ -35,15 +35,30 @@ export interface ChatReportCreatedResponse {
 }
 
 /**
- * WebSocket broadcast event pushed to /topic/channels/{channelId} when a message
- * is blocked or removed by moderation (LLM or professor verdict).
+ * WebSocket broadcast event pushed to /topic/channels/{channelId} when moderation changes a
+ * published message:
+ * - `PENDING`: a report put it in review; `displayMessage` is the in-review copy.
+ * - `BLOCKED`: the verdict took it down; `displayMessage` is the removal copy.
+ * - `ALLOWED`: the verdict cleared it; `displayMessage` is the original text again.
  */
 export interface ChatMessageModeratedEvent {
   readonly eventType: 'MESSAGE_MODERATED';
   readonly messageId: string;
   readonly channelId: string;
-  readonly deliveryStatus: 'BLOCKED';
-  readonly moderationStatus: 'BLOCKED';
+  readonly deliveryStatus: 'BLOCKED' | 'PENDING' | 'DELIVERED';
+  readonly moderationStatus: 'BLOCKED' | 'PENDING' | 'ALLOWED';
   readonly displayMessage: string;
   readonly timestamp: string;
+}
+
+/** Room kinds where a member can report a message; the backend refuses the report anywhere else. */
+const REPORTABLE_ROOM_KINDS: ReadonlySet<string> = new Set(['GROUP', 'STUDENT_TEACHER']);
+
+/**
+ * Whether messages of a room kind can be reported: the course group and the student-teacher room,
+ * both bound to a course. Student pairs, requested directs, social groups, staff and support rooms
+ * cannot. An unknown kind (the access is still loading) is not reportable yet.
+ */
+export function isReportableRoomKind(kind: string | null | undefined): boolean {
+  return kind != null && REPORTABLE_ROOM_KINDS.has(kind);
 }

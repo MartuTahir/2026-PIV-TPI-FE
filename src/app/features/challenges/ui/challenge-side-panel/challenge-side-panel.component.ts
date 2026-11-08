@@ -12,10 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
@@ -41,12 +41,9 @@ import { poolBadgeOf } from '../../practical-challenges/data-access/challenge-po
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
-  CHALLENGE_DESCRIPTION_MAX,
-  canManageChallenge,
   challengeStatusTone,
   dueDateProblem,
   dueDateToSend,
-  formatChallengeDate,
   toDateTimeLocal,
   baseXpFor,
   settingsContext,
@@ -68,7 +65,6 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
     LocalDateTimePipe,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     ChallengeSettingsFormComponent,
     GenericDisclosure,
@@ -95,11 +91,7 @@ export class ChallengeSidePanelComponent {
   /** Pool rows of the challenge, base included; undefined when the list has no row for it. */
   readonly variantCount = input<number | undefined>(undefined);
   readonly drawerMode = input(false);
-  readonly readOnlyView = input(false);
   readonly activeTab = model<'details' | 'history'>('details');
-  readonly currentUserId = input<string | null>(null);
-  readonly isAdmin = input(false);
-  readonly publishing = input(false);
 
   /** Whether the attempt tracking entry is offered; the page owns the capability check. */
   readonly canViewTracking = input(false);
@@ -119,10 +111,6 @@ export class ChallengeSidePanelComponent {
 
   readonly closed = output<void>();
   readonly retryVersions = output<void>();
-  readonly publish = output<Challenge>();
-  readonly content = output<Challenge>();
-  readonly openFull = output<Challenge>();
-  readonly remove = output<Challenge>();
 
   /**
    * State of the "Editar preguntas" action of a theoretical challenge, computed by the page; `null`
@@ -135,14 +123,10 @@ export class ChallengeSidePanelComponent {
   /** Quick edit of the basic definition; the page saves it and closes the mode on success. */
   readonly editing = model(false);
   readonly saving = input(false);
-  /** The base XP could not be loaded: the settings form says so and offers a retry. */
-  readonly xpUnavailable = input(false);
-  /** Asks the page to read the XP values again. */
-  readonly xpRetry = output<void>();
   readonly saveError = input<string | null>(null);
   readonly save = output<UpdateChallengeRequest>();
 
-  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
+  readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly title = signal('');
   readonly description = signal('');
   /** Backoffice experience by difficulty (PAR-01), so the settings can show experience in points. */
@@ -209,8 +193,8 @@ export class ChallengeSidePanelComponent {
   });
 
   readonly descriptionError = computed(() =>
-    this.description().trim().length > CHALLENGE_DESCRIPTION_MAX
-      ? this.i18n.t('challengeForm.validation.descriptionTooLong')
+    this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH
+      ? this.i18n.t('challengeCreate.ui.validation.descriptionHtmlTooLong')
       : '',
   );
 
@@ -323,10 +307,6 @@ export class ChallengeSidePanelComponent {
     this.closed.emit();
   }
 
-  canManage(item: Challenge): boolean {
-    return canManageChallenge(item, this.currentUserId(), this.isAdmin());
-  }
-
   /** Label of the chosen cohort; the confirmation names what will be opened. */
   readonly trackingLabel = computed(
     () =>
@@ -374,15 +354,6 @@ export class ChallengeSidePanelComponent {
     }
     return this.i18n.t(
       version.versionNumber === 1 ? 'challengeHistory.initial' : 'challengeHistory.noChanges',
-    );
-  }
-
-  formatDate(value: string | null | undefined): string {
-    return formatChallengeDate(
-      value,
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.lang(),
     );
   }
 }

@@ -38,7 +38,7 @@ export class NumberStepperComponent {
         : 'challengeCreate.ui.numberStepper.number';
   }
   protected get minimum(): number {
-    return this.currentKind === 'number' ? this.min() : 1;
+    return this.currentKind === 'time' ? 1 : this.min();
   }
   protected get maximum(): number {
     return this.currentKind === 'attempts' ? 99 : this.currentKind === 'time' ? 10080 : this.max();
@@ -87,15 +87,15 @@ export class NumberStepperComponent {
   }
 
   protected get attemptsHint(): string {
-    const count = this.displayValue ?? 1;
-    return count === 1
-      ? 'challengeCreate.ui.numberStepper.singleAttempt'
-      : count === 2
-        ? 'challengeCreate.ui.numberStepper.oneRetry'
-        : 'challengeCreate.ui.numberStepper.manyRetries';
+    const count = this.displayValue ?? 0;
+    return count === 0
+      ? 'challengeCreate.ui.numberStepper.zeroAttempts'
+      : count === 1
+        ? 'challengeCreate.ui.numberStepper.singleAttempt'
+        : 'challengeCreate.ui.numberStepper.manyAttempts';
   }
   protected get attemptsHintParams(): Record<string, number> {
-    return { count: this.displayValue ?? 1, retries: Math.max(0, (this.displayValue ?? 1) - 1) };
+    return { count: this.displayValue ?? 0 };
   }
   protected get timeHintKey(): string {
     const minutes = this.value();

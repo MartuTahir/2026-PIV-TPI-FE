@@ -32,10 +32,13 @@
       </h3>
       <generic-card>
         <div class="stats">
-          <generic-stat [label]="'dashboards.course.summary.ai.calls' | t" [value]="calls()" />
+          <generic-stat
+            [label]="'dashboards.course.summary.ai.calls' | t"
+            [value]="calls() | appNumber"
+          />
           <generic-stat
             [label]="'dashboards.course.summary.ai.tokens' | t"
-            [value]="totalTokens()"
+            [value]="totalTokens() | appNumber"
             [hint]="'dashboards.course.summary.ai.tokensHint' | t"
           />
           <generic-stat

@@ -145,7 +145,7 @@ describe('inventory equipment', () => {
     it('asks for what the student added even when Accounting does not list it as equipped', () => {
       const result = onTopOfEquipped([fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
-      expect(result.items).toEqual([{ itemInstanceId: 'b', row: 'PRACTICAL' }]);
+      expect(result.items).toEqual([{ itemInstanceId: 'b', row: 'ALL_CHALLENGES' }]);
     });
 
     it('does not send an added unit Accounting no longer lists as pickable, and counts it', () => {
@@ -176,8 +176,11 @@ describe('inventory equipment', () => {
       const theoretical = Array.from({ length: 3 }, (_, i) =>
         fresh(`t${i}`, 'EQUIPPED', { equippedRow: 'THEORETICAL' }),
       );
+      const everywhere = Array.from({ length: 3 }, (_, i) =>
+        fresh(`a${i}`, 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+      );
       const result = onTopOfEquipped(
-        [...practical, ...theoretical, fresh('b', 'AVAILABLE')],
+        [...practical, ...theoretical, ...everywhere, fresh('b', 'AVAILABLE')],
         ids(),
         ids('b'),
       );
@@ -186,13 +189,15 @@ describe('inventory equipment', () => {
       expect(result.fits).toBe(false);
     });
 
-    it('puts an added general unit in Teóricos when Prácticos is full, never in the third row', () => {
-      const practical = Array.from({ length: 3 }, (_, i) => fresh(`p${i}`, 'EQUIPPED'));
-      const result = onTopOfEquipped([...practical, fresh('b', 'AVAILABLE')], ids(), ids('b'));
+    it('puts an added general unit in Prácticos once Todos los desafíos is full', () => {
+      const everywhere = Array.from({ length: 3 }, (_, i) =>
+        fresh(`a${i}`, 'EQUIPPED', { equippedRow: 'ALL_CHALLENGES' }),
+      );
+      const result = onTopOfEquipped([...everywhere, fresh('b', 'AVAILABLE')], ids(), ids('b'));
 
       expect(result.items.find(item => item.itemInstanceId === 'b')).toEqual({
         itemInstanceId: 'b',
-        row: 'THEORETICAL',
+        row: 'PRACTICAL',
       });
     });
 
@@ -205,7 +210,7 @@ describe('inventory equipment', () => {
 
       expect(result.items).toEqual([
         { itemInstanceId: 't', row: 'THEORETICAL' },
-        { itemInstanceId: 'b', row: 'PRACTICAL' },
+        { itemInstanceId: 'b', row: 'ALL_CHALLENGES' },
       ]);
     });
 

@@ -1,4 +1,5 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -32,6 +33,17 @@ class HttpGenericServiceStub {
     this.putBody = body;
     return of({ id: 'p-1', groupId: 'g-1' } as unknown as T);
   }
+
+  /** The pages of participants the stub answers, by page index. */
+  pages: { content: { id: string }[]; page: number; totalPages: number; totalElements: number }[] =
+    [];
+  readonly getEndpoints: string[] = [];
+
+  get<T>(endpoint: string): import('rxjs').Observable<T> {
+    this.getEndpoints.push(endpoint);
+    const page = Number(new URLSearchParams(endpoint.split('?')[1]).get('page'));
+    return of(this.pages[page] as unknown as T);
+  }
 }
 
 describe('CohortParticipantsService', () => {
@@ -48,6 +60,61 @@ describe('CohortParticipantsService', () => {
       ],
     });
     service = TestBed.inject(CohortParticipantsService);
+  });
+
+  describe('getAllCohortParticipantsResource', () => {
+    it('reads every page, so the participants past the first 100 are listed too', async () => {
+      const rows = (from: number, count: number): { id: string }[] =>
+        Array.from({ length: count }, (_, index) => ({ id: `p-${from + index}` }));
+      httpStub.pages = [
+        { content: rows(0, 100), page: 0, totalPages: 3, totalElements: 230 },
+        { content: rows(100, 100), page: 1, totalPages: 3, totalElements: 230 },
+        { content: rows(200, 30), page: 2, totalPages: 3, totalElements: 230 },
+      ];
+
+      const resource = TestBed.runInInjectionContext(() =>
+        service.getAllCohortParticipantsResource(() => 'cohort-9'),
+      );
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(httpStub.getEndpoints).toEqual([
+        '/course/course-cohorts/cohort-9/participants?page=0&size=100',
+        '/course/course-cohorts/cohort-9/participants?page=1&size=100',
+        '/course/course-cohorts/cohort-9/participants?page=2&size=100',
+      ]);
+      expect(resource.value()?.content.length).toBe(230);
+      expect(resource.value()?.totalElements).toBe(230);
+    });
+
+    it('reads the roster again when the refresh signal changes, with the same cohort', async () => {
+      httpStub.pages = [{ content: [{ id: 'p-0' }], page: 0, totalPages: 1, totalElements: 1 }];
+      const refresh = signal(0);
+
+      TestBed.runInInjectionContext(() =>
+        service.getAllCohortParticipantsResource(
+          () => 'cohort-9',
+          () => refresh(),
+        ),
+      );
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      refresh.update(count => count + 1);
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(httpStub.getEndpoints).toEqual([
+        '/course/course-cohorts/cohort-9/participants?page=0&size=100',
+        '/course/course-cohorts/cohort-9/participants?page=0&size=100',
+      ]);
+    });
+
+    it('asks nothing without a cohort', () => {
+      TestBed.runInInjectionContext(() => service.getAllCohortParticipantsResource(() => null));
+      TestBed.tick();
+
+      expect(httpStub.getEndpoints).toEqual([]);
+    });
   });
 
   describe('getCohortParticipantsResource', () => {

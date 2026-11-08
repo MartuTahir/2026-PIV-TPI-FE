@@ -4,18 +4,23 @@
 
 .student-hud-panel {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 0.75rem 1.15rem;
+  flex-wrap: nowrap;
+
+  /* Top-aligned: the lives note is a row of its own, and a reservation must not move the other
+     stats up or down. */
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
   background: color-mix(in srgb, var(--tpi-text) 4%, var(--tpi-surface));
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--tpi-overlay) 10%, transparent);
+  overflow-x: auto;
 }
 
 .hud-item {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 0.25rem;
 }
@@ -87,14 +92,54 @@
   gap: 0.4rem;
 }
 
+/* Backpack and badges are one control group: one row that scrolls with the stats, and wraps
+   with the panel on a narrow width. */
+.hud-actions {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
+.hud-actions > * {
+  flex: 0 0 auto;
+}
+
 /* The kit button draws the look; this only keeps the controls the same width and on one line. */
 .hud-inventory-link {
   justify-content: center;
   white-space: nowrap;
 }
 
+/* Keep both buttons compact so the actions share the stats row. */
+.hud-actions .hud-inventory-link {
+  padding-inline: 0.65rem;
+}
+
 @media (width <= 64rem) {
   .student-hud-panel {
     justify-content: space-between;
+  }
+}
+
+/* Lives held by an open attempt: the lock and the text say it, never the colour alone. */
+.hud-reserved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
+/* On a narrow phone or at 200% zoom the row wraps instead of forcing a sideways scroll
+   (WCAG 1.4.10); the panel stays reachable with the keyboard either way. */
+@media (width <= 40rem) {
+  .student-hud-panel {
+    flex-wrap: wrap;
+  }
+
+  .hud-actions {
+    flex-wrap: wrap;
   }
 }

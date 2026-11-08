@@ -35,6 +35,7 @@ import {
   ProblemFieldError,
   fieldErrorMessageKey,
 } from '../../../../../core/models/problem-details.model';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   BreadcrumbService,
@@ -65,7 +66,7 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
-import { typedCents } from '../../data-access/grade-input';
+import { hasTooManyDecimals, typedCents } from '../../data-access/grade-input';
 
 /** A field error the page shows next to the field it names (`points`, `grade` or `reason`). */
 export interface FieldError {
@@ -721,6 +722,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
 })
 export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reviews = inject(TeacherAttemptReviewService);
@@ -1003,6 +1005,13 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         };
         continue;
       }
+      if (hasTooManyDecimals(text)) {
+        errors[question.itemVersionId] = {
+          field: 'points',
+          message: this.i18n.t('manualCorrection.validation.gradeDecimals'),
+        };
+        continue;
+      }
       const points = toStoredCents(cents, scale) / 100;
       edits[String(question.itemVersionId)] = points;
       const before = question.pointsObtained === null ? null : centsOn100(question.pointsObtained);
@@ -1029,6 +1038,13 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
         error: this.i18n.t('teacherAttempt.errors.totalRange', {
           max: formatCents(maxCents, this.i18n.locale()),
         }),
+      };
+    }
+    if (hasTooManyDecimals(text)) {
+      return {
+        value: null,
+        scaleValue: null,
+        error: this.i18n.t('manualCorrection.validation.gradeDecimals'),
       };
     }
     return {
@@ -1259,12 +1275,9 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     return (KNOWN_RECTIFICATION_ORIGINS as readonly string[]).includes(origin) ? origin : 'OTHER';
   }
 
-  /** Writes a date in the language of the interface; an unreadable one is left out. */
+  /** Writes a date with the system settings pattern and zone; an unreadable one is left out. */
   protected formatDate(iso: string): string {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime())
-      ? ''
-      : date.toLocaleString(this.i18n.locale(), { dateStyle: 'short', timeStyle: 'short' });
+    return Number.isNaN(new Date(iso).getTime()) ? '' : this.regionalFormat.dateTime(iso);
   }
 
   /**

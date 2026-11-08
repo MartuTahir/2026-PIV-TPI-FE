@@ -283,8 +283,8 @@ describe('AttendanceHistoryPageComponent', () => {
       'section[aria-labelledby="matrix-title"]',
     )!;
 
-    expect(matrix.textContent).toContain('13/10');
-    expect(matrix.textContent).toContain('14/10 · Tarde');
+    expect(matrix.textContent).toContain('13/10/2026');
+    expect(matrix.textContent).toContain('14/10/2026 · Tarde');
     const cells = matrix.querySelectorAll('tbody button');
     expect(cells.length).toBe(4);
     expect(cells[0].textContent).toContain('P');
@@ -406,8 +406,8 @@ describe('AttendanceHistoryPageComponent', () => {
 
     expect(host.querySelector('.filter')).toBeNull();
     expect(host.querySelector('input[type="date"]')).toBeNull();
-    expect(text()).toContain('13/10');
-    expect(text()).toContain('14/10 · Tarde');
+    expect(text()).toContain('13/10/2026');
+    expect(text()).toContain('14/10/2026 · Tarde');
   });
 
   it('toggles a tag with its letter and stays on the cell', () => {

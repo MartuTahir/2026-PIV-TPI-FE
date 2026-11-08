@@ -1,10 +1,11 @@
 import '@angular/compiler';
 import { Injector } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   BroadcastCreated,
+  BroadcastPageOf,
   BroadcastMessageResult,
   BroadcastMessageSummary,
   BroadcastSummary,
@@ -123,6 +124,21 @@ describe('ChatDifusionHistoryService', () => {
     service.showPage(1);
     expect(service.thread()?.page).toBe(1);
     expect(chat['broadcastMessages']).toHaveBeenLastCalledWith('b2', 1);
+  });
+
+  it('drops the read of another page when the person goes back to the one on screen', () => {
+    service.open('b2');
+    const pending = new Subject<BroadcastPageOf<BroadcastMessageSummary>>();
+    chat['broadcastMessages'].mockReturnValueOnce(pending);
+    service.showPage(1);
+    expect(service.threadLoading()).toBe(true);
+
+    service.showPage(0);
+    expect(service.threadLoading()).toBe(false);
+    pending.next({ content: [summary('p1-a')], page: 1, size: 5, totalElements: 7, totalPages: 2 });
+
+    expect(service.thread()?.page).toBe(0);
+    expect(service.thread()?.messages.map(message => message.messageId)).toEqual(['p0-a', 'p0-b']);
   });
 
   it('reads again the campaign that failed to open', () => {

@@ -37,6 +37,7 @@ import {
 import { ChallengeLookupService } from '../../../../data-access/challenge-lookup.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/pages/report-export-section/report-export-section.component';
+import { ReportDownloadSectionComponent } from '../report-download-section/report-download-section.component';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -343,6 +344,25 @@ describe('ReportBuilderPageComponent', () => {
       expect(exportedReport()).toBeNull();
     });
 
+    it('displayedConfig_reRunInFlightWithPreviousResult_isNullUntilItFinishes', async () => {
+      // GIVEN a report already on screen
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+      expect(component.displayedConfig()).toEqual(CONFIG);
+
+      // WHEN a new run starts while the previous result is still in value()
+      const other: ReportConfig = { ...CONFIG, courseId: null, metrics: ['ACTIVE_STUDENTS'] };
+      component.onConfigSubmitted(other);
+      service.run.isLoading.set(true);
+      fixture.detectChanges();
+
+      // THEN displayedConfig is null while running so it does not pair the new config with old rows
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
+
     it('displayedConfig_successfulRun_isTheConfigOfThatRun', async () => {
       // GIVEN
       await render(true);
@@ -354,21 +374,6 @@ describe('ReportBuilderPageComponent', () => {
 
       // THEN
       expect(component.displayedConfig()).toEqual(CONFIG);
-      expect(exportedReport()).toEqual(CONFIG);
-    });
-
-    it('displayedConfig_anotherPageOfTheSameRun_keepsTheConfig', async () => {
-      // GIVEN
-      await render(true);
-      component.onConfigSubmitted(CONFIG);
-      service.run.value.set(RESPONSE);
-
-      // WHEN
-      component.onPageRequested(1);
-      service.run.value.set({ ...RESPONSE, page: 1 });
-      fixture.detectChanges();
-
-      // THEN
       expect(exportedReport()).toEqual(CONFIG);
     });
 
@@ -403,6 +408,77 @@ describe('ReportBuilderPageComponent', () => {
       // THEN
       expect(component.displayedConfig()).toBeNull();
       expect(exportedReport()).toBeNull();
+    });
+  });
+
+  describe('download of the report on screen', () => {
+    const downloadSection = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-download-section');
+
+    it('beforeAnyRun_isNotOffered', async () => {
+      await render(true);
+
+      expect(downloadSection()).toBeNull();
+    });
+
+    it('reportWithRows_admin_isOfferedAboveTheResultsWithTheReportOnDisplay', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      // WHEN
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+
+      // THEN
+      expect(downloadSection()).not.toBeNull();
+      expect(
+        (
+          fixture.debugElement.query(By.directive(ReportDownloadSectionComponent))
+            .componentInstance as ReportDownloadSectionComponent
+        ).definition(),
+      ).toEqual(CONFIG);
+      const host = fixture.nativeElement as HTMLElement;
+      const section = downloadSection()!;
+      // inside the results, under their heading and above the table
+      expect(host.querySelector('app-report-results')?.contains(section)).toBe(true);
+      expect(host.querySelector('#report-results-title')?.compareDocumentPosition(section)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(section.compareDocumentPosition(host.querySelector('generic-table')!)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('reportWithoutRows_isNotOffered', async () => {
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      service.run.value.set({ ...RESPONSE, rows: [], totalElements: 0 });
+      fixture.detectChanges();
+
+      expect(downloadSection()).toBeNull();
+    });
+
+    it('nonAdmin_isNotOffered', async () => {
+      await render(false);
+      component.onConfigSubmitted(CONFIG);
+
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+
+      expect(downloadSection()).toBeNull();
+    });
+
+    it('runInFlight_isNotOffered', async () => {
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+
+      service.run.isLoading.set(true);
+      fixture.detectChanges();
+
+      expect(downloadSection()).toBeNull();
     });
   });
 
@@ -585,34 +661,6 @@ describe('ReportBuilderPageComponent', () => {
       page: 0,
       size: 20,
     });
-  });
-
-  it('onPageRequested_afterARun_keepsTheConfigAndChangesThePage', async () => {
-    // GIVEN
-    await render(true);
-    component.onConfigSubmitted(CONFIG);
-
-    // WHEN
-    component.onPageRequested(3);
-
-    // THEN
-    expect(service.runRequestFn?.()).toEqual({
-      templateId: null,
-      config: CONFIG,
-      page: 3,
-      size: 20,
-    });
-  });
-
-  it('onPageRequested_beforeAnyRun_runsNothing', async () => {
-    // GIVEN
-    await render(true);
-
-    // WHEN
-    component.onPageRequested(1);
-
-    // THEN
-    expect(service.runRequestFn?.()).toBeUndefined();
   });
 
   it('render_runResult_showsTheResults', async () => {
@@ -1348,7 +1396,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN
     const run = http.expectOne(RUN_URL);
     expect(run.request.method).toBe('POST');
-    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 20 });
+    expect(run.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 100 });
     run.flush(RESPONSE);
     await settle();
     expect(element().querySelector('app-report-results')).not.toBeNull();
@@ -1375,24 +1423,30 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(element().querySelector('app-report-results')).toBeNull();
   });
 
-  it('onPageRequested_realHttp_keepsTheDefinitionAndAsksTheNextPage', async () => {
-    // GIVEN: a run with more than one page
+  it('run_realHttp_aReportOfSeveralBackendPages_asksTheRestAndPagesItHere', async () => {
+    // GIVEN: a report of 120 rows, which the backend sends 100 at a time
     await render();
     component.onConfigSubmitted(CONFIG);
     await settle();
-    http.expectOne(RUN_URL).flush({ ...RESPONSE, totalElements: 120 });
+    const rowsOf = (from: number, count: number): typeof RESPONSE.rows =>
+      Array.from({ length: count }, (_, index) => ({
+        dimensions: { WEEK: `2026-W${from + index}` },
+        values: { APPROVAL_RATE: from + index },
+      }));
+    const first = http.expectOne(RUN_URL);
+    expect(first.request.body).toEqual({ templateId: null, config: CONFIG, page: 0, size: 100 });
+    first.flush({ ...RESPONSE, rows: rowsOf(1, 100), size: 100, totalElements: 120 });
     await settle();
 
-    // WHEN
-    component.onPageRequested(1);
+    // WHEN the second backend page arrives
+    const second = http.expectOne(RUN_URL);
+    expect(second.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 100 });
+    second.flush({ ...RESPONSE, rows: rowsOf(101, 20), page: 1, size: 100, totalElements: 120 });
     await settle();
 
-    // THEN
-    const nextPage = http.expectOne(RUN_URL);
-    expect(nextPage.request.body).toEqual({ templateId: null, config: CONFIG, page: 1, size: 20 });
-    nextPage.flush({ ...RESPONSE, page: 1, totalElements: 120 });
-    await settle();
-    expect(text()).toContain('Mostrando 51–100 de 120 filas');
+    // THEN the table pages the whole report by itself: ten rows, under the table
+    expect(text()).toContain('Mostrando 1–10 de 120 filas');
+    expect(element().querySelector('generic-table')!.querySelectorAll('tbody tr').length).toBe(10);
   });
 
   it('run_withCaseConverterInterceptor_sendsSnakeCaseKeys', async () => {

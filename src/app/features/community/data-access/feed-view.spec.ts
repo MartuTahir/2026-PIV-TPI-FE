@@ -195,6 +195,13 @@ describe('toFeedCard', () => {
     });
   });
 
+  it('carries the teacher validation of the post and reads a missing flag as false', () => {
+    expect(toFeedCard(post({ isTeacherValidated: true }), now, 'es-AR').isTeacherValidated).toBe(
+      true,
+    );
+    expect(toFeedCard(post(), now, 'es-AR').isTeacherValidated).toBe(false);
+  });
+
   it('defaults the vote to none and the excerpt to null while the backend does not send them', () => {
     const card = toFeedCard(post(), now, 'es-AR');
 

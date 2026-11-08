@@ -23,8 +23,9 @@
         <p class="hint">{{ 'theoretical.draftReview.categories.empty' | t }}</p>
       } @else {
         <ul class="options">
-          @for (category of categories(); track category.id) {
-            <li>
+          @for (row of rows(); track row.category.id) {
+            @let category = row.category;
+            <li [class.sub]="row.depth === 1">
               <generic-checkbox
                 [label]="category.name"
                 [checked]="isChosen(category.id)"

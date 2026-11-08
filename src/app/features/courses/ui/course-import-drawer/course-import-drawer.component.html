@@ -1,0 +1,152 @@
+<!-- Non-modal: it opens over the cohort form, which stays in place until the teacher applies the import. -->
+<generic-drawer
+  side="right"
+  size="lg"
+  [modal]="false"
+  [open]="open()"
+  (openChange)="openChange.emit($event)"
+  [title]="'courses.import.ui.drawer.title' | t"
+  [subtitle]="'courses.import.ui.drawer.subtitle' | t"
+  [closeLabel]="'common.actions.close' | t"
+>
+  <generic-tabs
+    #importTabs
+    idPrefix="course-import"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($any($event))"
+  />
+
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    [id]="importTabs.panelId('load')"
+    [attr.aria-labelledby]="importTabs.tabId('load')"
+    [hidden]="activeTab() !== 'load'"
+  >
+    <p class="lead">{{ 'courses.import.ui.load.description' | t }}</p>
+
+    <div class="drop" (dragover)="$event.preventDefault()" (drop)="onDrop($event)">
+      <b>{{ 'courses.import.ui.load.dropTitle' | t }}</b>
+      <span class="drop-sub">
+        {{ 'courses.import.ui.load.dropOr' | t }}
+        <generic-import-button
+          accept=".json,application/json"
+          variant="link"
+          size="sm"
+          [label]="'courses.import.ui.load.chooseFile' | t"
+          (filesSelected)="onFilesSelected($event)"
+        />
+      </span>
+    </div>
+
+    <!-- Always visible: after a review with errors the teacher fixes the text here and reviews again. -->
+    <generic-textarea
+      id="importJson"
+      [label]="'courses.import.ui.load.pasteLabel' | t"
+      [placeholder]="'courses.import.ui.load.pastePlaceholder' | t"
+      [rows]="10"
+      [value]="rawJson()"
+      (valueChange)="onJsonChange($event)"
+    />
+    <div class="row">
+      <generic-button
+        id="reviewImport"
+        variant="secondary"
+        size="md"
+        [disabled]="!rawJson().trim()"
+        (click)="review()"
+      >
+        {{ 'courses.import.ui.load.review' | t }}
+      </generic-button>
+    </div>
+
+    @if (readError()) {
+      <generic-callout tone="danger" [title]="'courses.import.ui.load.unreadableTitle' | t">
+        <p>{{ readError() }}</p>
+      </generic-callout>
+    }
+
+    @if (result()) {
+      <div class="report">
+        <p class="file-name">{{ fileName() }}</p>
+
+        @if (canApply()) {
+          <generic-callout tone="success" [title]="'courses.import.ui.report.valid' | t">
+            <p>{{ 'courses.import.ui.report.applyHint' | t }}</p>
+          </generic-callout>
+          @if (warningRows().length > 0) {
+            <generic-callout tone="warning" [title]="'courses.import.ui.report.warnings' | t">
+              <ul class="issues" [attr.aria-label]="'courses.import.ui.report.warnings' | t">
+                @for (warning of warningRows(); track $index) {
+                  <li>{{ warning }}</li>
+                }
+              </ul>
+            </generic-callout>
+          }
+        } @else {
+          <generic-callout tone="danger" [title]="'courses.import.ui.report.invalid' | t">
+            <ul class="issues" [attr.aria-label]="'courses.import.ui.report.errorsList' | t">
+              @for (row of errorRows(); track $index) {
+                <li class="issue">
+                  <code class="issue-path">{{ row.path }}</code>
+                  <span class="issue-message">{{ row.message }}</span>
+                </li>
+              }
+              @if (hiddenErrorCount() > 0) {
+                <!-- A plain list item, not an issue: no issue class, so no issue layout or path -->
+                <li class="issue-more">
+                  {{ 'courses.import.ui.report.moreIssues' | t: { count: hiddenErrorCount() } }}
+                </li>
+              }
+            </ul>
+          </generic-callout>
+        }
+      </div>
+    }
+  </section>
+
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    [id]="importTabs.panelId('ai')"
+    [attr.aria-labelledby]="importTabs.tabId('ai')"
+    [hidden]="activeTab() !== 'ai'"
+  >
+    <p class="lead">{{ 'courses.import.ui.ai.description' | t }}</p>
+    <ol class="ai-steps">
+      <li>{{ 'courses.import.ui.ai.stepOne' | t }}</li>
+      <li>{{ 'courses.import.ui.ai.stepTwo' | t }}</li>
+      <li>{{ 'courses.import.ui.ai.stepThree' | t }}</li>
+    </ol>
+    <div class="row">
+      <generic-button id="copyPrompt" variant="secondary" size="sm" (click)="copyPrompt()">
+        {{ 'courses.import.ui.ai.copyPrompt' | t }}
+      </generic-button>
+      <generic-button
+        id="downloadTemplate"
+        variant="secondary"
+        size="sm"
+        (click)="downloadTemplate()"
+      >
+        {{ 'courses.import.ui.ai.downloadTemplate' | t }}
+      </generic-button>
+      <generic-button id="copyTemplate" variant="secondary" size="sm" (click)="copyTemplate()">
+        {{ 'courses.import.ui.ai.copyTemplate' | t }}
+      </generic-button>
+    </div>
+    <p class="hint">{{ 'courses.import.ui.ai.fallbackHint' | t }}</p>
+    <p class="feedback" role="status">{{ feedback() }}</p>
+  </section>
+
+  <div footer class="drawer-footer">
+    <generic-button variant="ghost" size="sm" (click)="close()">
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    @if (activeTab() === 'load' && canApply()) {
+      <generic-button variant="primary" size="sm" id="applyImport" (click)="applyImport()">
+        {{ 'courses.import.ui.load.apply' | t }}
+      </generic-button>
+    }
+  </div>
+</generic-drawer>

@@ -1,22 +1,10 @@
+/* Tighter than the other tabs: the AI tabs hold short lists that should fit under the course nav. */
 .page {
+  --page-gap: var(--space-3);
+
   display: flex;
   flex-direction: column;
   gap: var(--page-gap);
-}
-
-.header {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.header h2 {
-  margin: 0;
-}
-
-.intro {
-  max-width: 62ch;
-  margin: 0;
-  color: var(--tpi-text-secondary);
 }
 
 .loading {

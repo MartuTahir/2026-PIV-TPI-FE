@@ -14,6 +14,7 @@ const choice = (patch: Partial<ModelChoice> = {}): ModelChoice => ({
   modelId: 'm1',
   kind: 'chat',
   deploymentId: null,
+  deploymentIds: [],
   origin: 'course',
   recommendedFor: [],
   ...patch,

@@ -5,30 +5,25 @@
 .preview {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
+  padding-block: var(--space-5);
 }
 
 p {
   margin: 0;
 }
 
-.caption,
-.logo-failed {
-  color: var(--tpi-text-secondary);
-}
-
 .logo-failed {
   color: var(--tpi-warning);
+  text-align: center;
 }
 
 .organization-brand {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  font-size: var(--fs-h3);
   font-weight: 700;
 }
 
@@ -38,7 +33,7 @@ p {
 }
 
 .organization-logo {
-  max-width: 8rem;
-  max-height: 2rem;
+  max-width: 14rem;
+  max-height: 4.5rem;
   object-fit: contain;
 }

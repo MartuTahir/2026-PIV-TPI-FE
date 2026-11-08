@@ -14,6 +14,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { combineLatest, map } from 'rxjs';
 
+import { todayDateValue } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -33,6 +34,7 @@ import type {
   CourseCreditCosts,
   ProfessorCreditStudent,
 } from './course-ai-credit.models';
+import { foldText } from '../../../core/utils/fold-text';
 
 /** How often the credit pages read their summaries again while visible. */
 const REFRESH_MS = 30_000;
@@ -134,8 +136,12 @@ export interface CourseCreditContext {
   readonly studentId: Signal<string | null>;
   readonly aiEnabled: Signal<boolean>;
   readonly query: Signal<CourseCreditQuery | undefined>;
+  /** Since, as typed; it starts empty. */
   readonly from: WritableSignal<string>;
+  /** Until, as typed; it starts on today, which still asks for the whole history. */
   readonly to: WritableSignal<string>;
+  /** Only one of the two days typed: a range that can neither be applied nor cleared yet. */
+  readonly halfRange: Signal<boolean>;
   readonly range: WritableSignal<{ from?: string; to?: string }>;
   readonly rangeError: WritableSignal<boolean>;
   readonly granularity: WritableSignal<CreditGranularity>;
@@ -165,8 +171,18 @@ export function createCourseCreditContext(): CourseCreditContext {
       },
     },
   );
+  /** The day Until opens on, fixed for the life of the page like the rest of its range. */
+  const today = todayDateValue();
   const from = signal('');
-  const to = signal('');
+  const to = signal(today);
+  /**
+   * The days as typed. No Since and Until still on today, as the fields open, is the whole history
+   * up to now, so it asks for no range at all, the same as two empty days.
+   */
+  const typed = computed(() =>
+    !from() && to() === today ? { from: '', to: '' } : { from: from(), to: to() },
+  );
+  const halfRange = computed(() => !typed().from !== !typed().to);
   const range = signal<{ from?: string; to?: string }>({});
   const rangeError = signal(false);
   const granularity = signal<CreditGranularity>('day');
@@ -189,19 +205,21 @@ export function createCourseCreditContext(): CourseCreditContext {
     query,
     from,
     to,
+    halfRange,
     range,
     rangeError,
     granularity,
     canWrite: facade.canWrite,
     applyRange(): boolean {
-      const valid = creditRangeIsValid(from(), to());
+      const days = typed();
+      const valid = creditRangeIsValid(days.from, days.to);
       rangeError.set(!valid);
-      if (valid) range.set(from() && to() ? { from: from(), to: to() } : {});
+      if (valid) range.set(days.from && days.to ? { from: days.from, to: days.to } : {});
       return valid;
     },
     clearRange(): void {
       from.set('');
-      to.set('');
+      to.set(today);
       rangeError.set(false);
       range.set({});
     },
@@ -274,11 +292,7 @@ export function courseCreditStudentAlert(student: ProfessorCreditStudent, i18n: 
 
 /** Accent-insensitive name matching shared by professor student lists. */
 export function searchableCreditName(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
+  return foldText(value);
 }
 /** Keep a list on a valid page after search changes or refresh removes rows. */
 export function maintainCourseCreditPage(

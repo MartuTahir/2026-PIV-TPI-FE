@@ -10,6 +10,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
@@ -268,6 +269,7 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
 })
 export class EvidenceChallengeInfoComponent {
   private readonly info = inject(EvidenceAttemptInfoService);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   readonly attemptId = input.required<string>();
   readonly summaryOnly = input(false);
@@ -308,7 +310,7 @@ export class EvidenceChallengeInfoComponent {
     return data ? dimensionRows(data) : [];
   });
   timestamp(value: string | null | undefined): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
+    return formatEvidenceTimestamp(value, this.regionalFormat);
   }
   constructor() {
     effect(() => this.info.select(this.attemptId()));

@@ -13,7 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { TPipe } from '../../../../../../core/i18n';
 import { GradeReview } from '../../data-access/challenge-retest.models';
 import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 
@@ -44,7 +45,7 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
 })
 export class GradeReviewNoticeComponent {
   private readonly service = inject(ChallengeRetestService);
-  private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   /** The attempt whose grade may have been revised. */
@@ -60,12 +61,10 @@ export class GradeReviewNoticeComponent {
       : 'challengeRetest.gradeReview.testsChanged',
   );
 
-  /** The day of the latest revision, in the language the student chose. */
+  /** The day of the latest revision, with the date pattern and zone of the system settings. */
   protected readonly date = computed(() => {
     const at = this.review()?.reviewedAt;
-    return at
-      ? new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'long' }).format(new Date(at))
-      : '';
+    return at ? this.regionalFormat.date(at) : '';
   });
 
   constructor() {

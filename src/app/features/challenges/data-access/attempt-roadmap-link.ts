@@ -1,30 +1,44 @@
 import { ParamMap, Router, UrlTree } from '@angular/router';
 
-import { roadmapReturnTarget } from './roadmap-return-context';
+import { ReturnKind, roadmapReturnTarget } from './roadmap-return-context';
+
+/** Where a screen goes back to, and what to call that place («Volver al roadmap» / «al curso»). */
+export interface AttemptReturnLink {
+  readonly target: readonly string[] | UrlTree;
+  readonly kind: ReturnKind;
+}
 
 /**
- * Where an attempt goes back to in the roadmap, from what its entry point left in the query. A
- * theoretical attempt is not only opened from the world: "Continuar" in the attempts lists resumes
- * it too, and the student needs the same way back from there.
+ * Where an attempt goes back to, from what its entry point left in the query. A theoretical
+ * attempt is not only opened from the world: the course list and the attempts list resume it too,
+ * and each needs its own way back.
  *
- * In order: the unit the roadmap opened it from, the world the attempts list keeps as `returnUrl`
- * (a tree, so its `?roadmap=` survives) and, knowing only the course, the worlds of that course.
+ * In order: the origin the entry point named in `returnUrl` (a world or a course page of this
+ * organisation), the unit the roadmap opened it from, and, knowing only the course, the worlds of
+ * that course. `null` when nothing of it is usable.
  *
  * @param router parses and validates `returnUrl`, which arrives from the address bar
  * @param currentUrl URL of the attempt, whose organization `returnUrl` has to match
  * @param query query params of the attempt
- * @returns router commands or a tree for the way back, or `null` when the origin is unknown or the
- *   `returnUrl` is not a world of the current organization
+ * @returns the router commands or tree and the kind of place they point at, or `null`
  */
-export function attemptRoadmapLink(
+export function attemptReturnLink(
   router: Router,
   currentUrl: string,
   query: ParamMap,
-): readonly string[] | UrlTree | null {
+): AttemptReturnLink | null {
+  const origin = roadmapReturnTarget(router, currentUrl, query.get('returnUrl'));
+  if (origin) return { target: origin.tree, kind: origin.kind };
   const courseId = query.get('courseId');
   const sectionId = query.get('sectionId');
-  if (courseId && sectionId) return ['/roadmap/play', courseId, sectionId];
-  const target = roadmapReturnTarget(router, currentUrl, query.get('returnUrl'));
-  if (target) return target.tree;
-  return courseId ? ['/roadmap/play', courseId] : null;
+  if (courseId && sectionId) {
+    return { target: ['/roadmap/play', courseId, sectionId], kind: 'world' };
+  }
+  return courseId ? { target: ['/roadmap/play', courseId], kind: 'world' } : null;
+}
+
+/** Navigates to a way back, whichever shape it has: router commands or an already-parsed tree. */
+export function goToReturnLink(router: Router, target: readonly string[] | UrlTree): void {
+  if (target instanceof UrlTree) void router.navigateByUrl(target);
+  else void router.navigate(target);
 }

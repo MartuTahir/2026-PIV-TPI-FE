@@ -131,9 +131,9 @@ describe('AttendanceStudentPageComponent', () => {
     const rows = host().querySelectorAll('tbody tr');
 
     expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('14/10 · Tarde');
+    expect(rows[0].textContent).toContain('14/10/2026 · Tarde');
     expect(rows[0].textContent).toContain('Manual');
-    expect(rows[1].textContent).toContain('13/10');
+    expect(rows[1].textContent).toContain('13/10/2026');
     const cells = host().querySelectorAll('tbody .cell');
     // A class without a saved mark is absent, never "unmarked".
     expect(cells[0].textContent).toContain('A');
@@ -161,7 +161,7 @@ describe('AttendanceStudentPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(host().querySelector('tbody tr')?.textContent).toContain('13/10 · Tarde');
+    expect(host().querySelector('tbody tr')?.textContent).toContain('13/10/2026 · Tarde');
   });
 
   it('pages the classes ten at a time', () => {

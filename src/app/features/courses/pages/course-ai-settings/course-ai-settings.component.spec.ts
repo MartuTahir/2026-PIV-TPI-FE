@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CoursesService } from '../../data-access/courses.service';
+import { CourseAiSettingsFormComponent } from '../../ui/course-ai-settings-form/course-ai-settings-form.component';
 import { CourseAiSettingsComponent } from './course-ai-settings.component';
 
 describe('CourseAiSettingsComponent', () => {
@@ -51,6 +53,7 @@ describe('CourseAiSettingsComponent', () => {
           useValue: {
             cohort,
             canWrite: signal(canWrite),
+            hasWriteRole: signal(canWrite),
             isLoading,
             reload: vi.fn(),
             refresh: refreshContext,
@@ -73,6 +76,30 @@ describe('CourseAiSettingsComponent', () => {
       isLoading,
     };
   }
+  it('saves a switch the moment it changes, with no Save button', () => {
+    const { fixture, update } = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const form = fixture.debugElement.query(By.directive(CourseAiSettingsFormComponent))
+      .componentInstance as CourseAiSettingsFormComponent;
+
+    form.setAi(true);
+    fixture.detectChanges();
+
+    expect(update).toHaveBeenCalledWith('c1', { aiEnabled: true });
+    expect(host.querySelector('.actions')).toBeNull();
+  });
+  it('offers Discard and Save again only after a switch failed to save', () => {
+    const { fixture, update } = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const form = fixture.debugElement.query(By.directive(CourseAiSettingsFormComponent))
+      .componentInstance as CourseAiSettingsFormComponent;
+    update.mockReturnValue(throwError(() => new Error('failure')));
+
+    form.setAi(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.actions')?.querySelectorAll('generic-button').length).toBe(2);
+  });
   it('saves changed switches and updates the shared cohort', () => {
     const { component, update, cohort, reload } = render();
     component.aiSwitch.set(true);
@@ -82,6 +109,21 @@ describe('CourseAiSettingsComponent', () => {
     expect(component.success()).toBe(true);
     expect(component.dirty()).toBe(false);
     expect(reload).toHaveBeenCalled();
+  });
+  it('hides the saved confirmation after a moment so the next change can announce itself', () => {
+    vi.useFakeTimers();
+    try {
+      const { component } = render();
+      component.aiSwitch.set(true);
+      component.save();
+      expect(component.success()).toBe(true);
+
+      vi.advanceTimersByTime(2500);
+
+      expect(component.success()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('keeps edits and reports a failed save', () => {
     const { component, update } = render();
@@ -197,7 +239,13 @@ describe('CourseAiSettingsComponent', () => {
         },
         {
           provide: CohortContextFacade,
-          useValue: { cohort, refresh, canWrite: signal(true), isLoading: signal(false) },
+          useValue: {
+            cohort,
+            refresh,
+            canWrite: signal(true),
+            hasWriteRole: signal(true),
+            isLoading: signal(false),
+          },
         },
         { provide: CohortFacade, useValue: { reload: vi.fn() } },
         { provide: CoursesService, useValue: {} },

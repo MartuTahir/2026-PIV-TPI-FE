@@ -77,8 +77,10 @@ describe('EvidenceWorkProfileComponent', () => {
     expect(page.points().length).toBe(1);
     expect(page.absences().length).toBe(1);
     expect(page.insertions().length).toBe(1);
-    expect(text()).toContain('1 min 0 s fuera de la app');
-    expect(text()).toContain('pegado en Main.java');
+    expect(text()).toContain('1 min 0 s');
+    expect(text()).toContain('Fuera de la app');
+    expect(text()).toContain('Pegado');
+    expect(text()).toContain('Main.java');
     expect(text()).toContain('Fuera de la app en total: 1 min 0 s en 1 salidas');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-evidence-info-hint button'),
@@ -104,9 +106,8 @@ describe('EvidenceWorkProfileComponent', () => {
     page.onPoint({ seriesId: 'work-profile-code', dataIndex: 0, data: { eventId: 'file-1' } });
     page.onPoint({ seriesId: 'work-profile-code', dataIndex: 1, data: { eventId: null } });
     page.onPoint({ seriesId: 'work-profile-code', dataIndex: 2, data: null });
-    (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.work__list generic-button button')
-      ?.click();
+    const tables = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-table');
+    tables[tables.length - 1].querySelector<HTMLElement>('tbody tr')?.click();
 
     expect(chosen).toEqual(['file-1', 'paste-1']);
   });

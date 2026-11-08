@@ -17,6 +17,8 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
+  GenericFilterChipOption,
+  GenericFilterChips,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTable,
@@ -36,6 +38,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
+const MANAGER_ROLE = 'GESTOR' as const;
 
 /**
  * Presentational modal to assign one or multiple users (teachers or students) as professors
@@ -54,6 +57,7 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
+    GenericFilterChips,
     GenericRadioGroup,
     GenericTable,
     GenericTableCell,
@@ -75,12 +79,23 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
             <p>{{ loadError() }}</p>
           </generic-callout>
         }
+        <!-- The role filter sits over the table (page bar), not as a column filter of the table. -->
+        @if (candidateRoleOptions().length > 1) {
+          <generic-filter-chips
+            [label]="'courses.professorAssignment.columns.rol' | t"
+            [multiple]="true"
+            [options]="candidateRoleOptions()"
+            [value]="roleFilter()"
+            (valueChange)="roleFilter.set($event)"
+          />
+        }
         <generic-table
+          [caption]="'courses.professorAssignment.title' | t"
           [columns]="candidateColumns()"
           [rows]="candidateRows()"
           [searchable]="true"
           [searchPlaceholder]="'courses.professorAssignment.searchPlaceholder' | t"
-          [pageSize]="6"
+          [pageSize]="10"
           [emptyMessage]="'courses.professorAssignment.empty' | t"
           (rowClick)="onCandidateRowClick($event)"
         >
@@ -225,9 +240,13 @@ export class ProfessorAssignmentModalComponent {
   readonly submitted = output<MultiInviteProfessorRequest>();
   readonly cancelled = output<void>();
 
+  /** Whether the manager role is offered: only who may grant it, a professor assigns professors. */
+  readonly canGrantManager = input(false);
+
   readonly roleOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
-    return ROLE_VALUES.map(value => ({
+    const values = this.canGrantManager() ? [MANAGER_ROLE, ...ROLE_VALUES] : ROLE_VALUES;
+    return values.map(value => ({
       value,
       label: this.i18n.t(`courses.professorAssignment.roles.${value}`),
       description: this.i18n.t(`courses.professorAssignment.roles.${value}_DESC`),
@@ -240,11 +259,22 @@ export class ProfessorAssignmentModalComponent {
     return [
       { key: 'select', header: '', width: '48px' },
       { key: 'nombre', header: header('nombre'), sortable: true },
-      { key: 'rol', header: header('rol'), sortable: true, filterable: true },
+      { key: 'rol', header: header('rol'), sortable: true },
       { key: 'estado', header: header('estado'), sortable: true },
     ];
   });
   readonly selectedUserIds = signal<Set<string>>(new Set());
+  /** Candidate roles the list is narrowed to; empty lists every candidate. */
+  readonly roleFilter = signal<string[]>([]);
+  /** The roles present among the candidates, as filter chips over the table. */
+  readonly candidateRoleOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    const roles = [...new Set(this.candidates().map(candidate => candidate.role))];
+    return roles.map(role => ({
+      value: role,
+      label: this.i18n.t(`courses.professorAssignment.candidateRoles.${role}`),
+    }));
+  });
 
   constructor() {
     // The drawer may not fit the table and the buttons: bring a failed assignment into view.
@@ -267,7 +297,9 @@ export class ProfessorAssignmentModalComponent {
   readonly candidateRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const assigned = new Set(this.assignedIds());
+    const roles = this.roleFilter();
     return this.candidates()
+      .filter(candidate => !roles.length || roles.includes(candidate.role))
       .map(candidate => ({
         id: candidate.id,
         nombre: candidate.fullName,
@@ -350,7 +382,11 @@ export class ProfessorAssignmentModalComponent {
   }
 
   onRolChange(value: string | undefined): void {
-    if (value === 'PROFESSOR' || value === 'PROFESSOR_READ_ONLY') {
+    if (
+      value === 'PROFESSOR' ||
+      value === 'PROFESSOR_READ_ONLY' ||
+      (value === MANAGER_ROLE && this.canGrantManager())
+    ) {
       this.selectedRol.set(value);
     }
   }

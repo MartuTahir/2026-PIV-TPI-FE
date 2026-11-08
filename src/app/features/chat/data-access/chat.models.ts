@@ -4,7 +4,7 @@
  * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
 
-import { AgentCitation, AgentUnavailableReason } from '../../../shared/agent/agent.models';
+import { AgentCitation } from '../../../shared/agent/agent.models';
 
 /** Maximum character length allowed for a chat message payload. */
 export const CHAT_MESSAGE_MAX_LENGTH = 2000;
@@ -18,6 +18,21 @@ export interface ChatRoom {
   readonly id: string;
   /** Human-readable display name of the room. */
   readonly name: string;
+}
+
+/** The largest page of `GET /api/notifications/chat/channels` the backend serves. */
+export const CHAT_ROOMS_PAGE_SIZE = 100;
+
+/**
+ * The rooms of a `GET /api/notifications/chat/channels` answer. The backend answers one page
+ * (`content` plus its counters, 20 rooms unless `size` asks for more, 100 at most); before
+ * tpi-notifications#388 it answered the bare list. Both are read, so the panel keeps naming the
+ * rooms whichever version is deployed. Anything else names no room.
+ */
+export function chatRoomsOf(body: unknown): ChatRoom[] {
+  if (Array.isArray(body)) return body as ChatRoom[];
+  const content = (body as { content?: unknown } | null | undefined)?.content;
+  return Array.isArray(content) ? (content as ChatRoom[]) : [];
 }
 
 /**
@@ -117,6 +132,8 @@ export interface GlobalDirectoryPerson {
   readonly conversationId: string | null;
   /** State of the request the caller sent this person; null when the caller sent none. */
   readonly requestStatus: MessageRequestStatus | null;
+  /** Folder of the request this person sent the caller; null when none waits for an answer. */
+  readonly incomingRequestFolder: MessageRequestFolder | null;
 }
 
 /** One page of the global chat directory. */
@@ -484,6 +501,37 @@ export interface Conversation {
   readonly members?: readonly ConversationMember[];
   /** Whether the signed-in person silenced the notices of this room (HU3/17). */
   readonly muted: boolean;
+  /**
+   * When the newest message every member can read was written, or null while the room has none.
+   * Absent on older payloads. The list puts the most recent room first.
+   */
+  readonly lastMessageAt?: string | null;
+}
+
+/**
+ * The largest page of `GET /api/notifications/chat/conversations` the backend serves.
+ */
+export const CHAT_CONVERSATIONS_PAGE_SIZE = 100;
+
+/**
+ * The conversations of a `GET /api/notifications/chat/conversations` answer. The backend answers
+ * one page (`content` plus its counters, 20 conversations unless `size` asks for more, 100 at most);
+ * before tpi-notifications#385 it answered the bare list. Both are read, so the panel keeps
+ * listing conversations whichever version is deployed. Anything else lists no conversation.
+ */
+export function conversationsOf(body: unknown): Conversation[] {
+  if (Array.isArray(body)) return body as Conversation[];
+  const content = (body as { content?: unknown } | null | undefined)?.content;
+  return Array.isArray(content) ? (content as Conversation[]) : [];
+}
+
+/** One page of conversations returned by `GET /api/notifications/chat/conversations`. */
+export interface ConversationPage {
+  readonly content: readonly Conversation[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
 }
 
 /**
@@ -551,6 +599,13 @@ export interface ChatReplyReference {
 /** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
+  /**
+   * State of a published line: `PENDING` while a report is in review, `BLOCKED` once it was taken
+   * down. Absent or null for a line that stands; `content` already carries the matching copy.
+   */
+  readonly moderation?: 'PENDING' | 'BLOCKED' | null;
+  /** True when the caller reported this line, so a reload keeps it marked. */
+  readonly reported?: boolean;
   readonly authorId: string;
   readonly authorRole: string;
   readonly content: string;
@@ -601,34 +656,6 @@ export interface ChatLiveMessage {
   readonly citations?: readonly AgentCitation[];
   /** A teacher broadcast delivered the line; absent on older backends. */
   readonly broadcast?: boolean;
-}
-
-/** The course @agente is preparing an answer to a message of the viewer (private feedback). */
-export interface AgentPendingFeedback {
-  readonly eventType: 'AGENT_PENDING';
-  readonly requestId: string;
-  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
-  readonly channelId?: string;
-  /** Message of the viewer that mentioned the agent. */
-  readonly messageId: string;
-}
-
-/** The course @agente will not answer a message of the viewer (private feedback). */
-export interface AgentUnavailableFeedback {
-  readonly eventType: 'AGENT_UNAVAILABLE';
-  readonly requestId: string;
-  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
-  readonly channelId?: string;
-  readonly messageId?: string;
-  /** BLOCKED, DISCARDED, QUOTA_EXCEEDED, LOOP_SUSPECTED, FAILED or TIMEOUT. */
-  readonly reason: string;
-  readonly retryAfterSeconds?: number | null;
-}
-
-/** Why the agent did not answer, for the notice above the composer. */
-export interface AgentNotice {
-  readonly reason: AgentUnavailableReason;
-  readonly retryAfterSeconds: number | null;
 }
 
 /** Lifecycle of a channel, as the backend reports it for a course group. */

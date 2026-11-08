@@ -37,6 +37,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -167,6 +168,7 @@ export class ChallengeMarketplacePageComponent {
 
   private readonly service = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,
@@ -329,16 +331,7 @@ export class ChallengeMarketplacePageComponent {
   /** Publication date in the active language; an unparsable value shows a dash. */
   sharedAtText(value: string): string {
     const date = new Date(value);
-    return Number.isNaN(date.getTime())
-      ? '—'
-      : new Intl.DateTimeFormat(
-          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-GB',
-          {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          },
-        ).format(date);
+    return Number.isNaN(date.getTime()) ? '—' : this.regionalFormat.date(value);
   }
 
   /** Debounces the title search and restarts from the first page once it is applied. */

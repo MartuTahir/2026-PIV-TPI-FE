@@ -1,0 +1,133 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericCard,
+  GenericIcon,
+  GenericIconName,
+  GenericItemIcon,
+  ItemIconVariant,
+  ItemKind,
+  Tone,
+} from '@2026-p4-fe/ui';
+
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
+
+/**
+ * Visual shell of a marketplace item card: category chip and optional status, a compact icon
+ * module tinted with the category colour, name, effect and a transactional footer. It composes
+ * the kit card and holds no logic: the professor's catalog, the student's shop and the editor
+ * preview feed it their own facts, notes and actions through content projection.
+ *
+ * Slots: `[badges]` (extra chips such as a deal), `[heading]` (replaces the plain name, e.g.
+ * with a pending placeholder), `[overlay]` (a control that stretches over the whole card, placed first so it comes
+ * first in keyboard order), `[notes]`, `[facts]` (price and stock) and `[actions]`.
+ *
+ * TODO(ui-kit#378): replace with the GenericOfferCard art-less variant once it ships.
+ */
+@Component({
+  selector: 'app-market-item-card',
+  imports: [GenericBadge, GenericCard, GenericIcon, GenericItemIcon, ItemIcon3dComponent],
+  template: `
+    <generic-card padding="none" [fill]="true" [stack]="true">
+      <div [class]="itemClass()">
+        <ng-content select="[overlay]" />
+        <div class="item-top">
+          <div class="item-icon">
+            @if (art3d()) {
+              <app-item-icon-3d
+                [kind]="kind()"
+                [tier]="tier() ?? 1"
+                [variant]="variant()"
+                [size]="iconSize()"
+              />
+            } @else {
+              <generic-item-icon
+                [kind]="kind()"
+                [tier]="tier()"
+                [variant]="variant()"
+                [size]="iconSize()"
+              />
+            }
+          </div>
+          <div class="item-badges">
+            <generic-badge size="sm" appearance="soft" [tone]="tone()">
+              {{ typeLabel() }}
+            </generic-badge>
+            @if (statusLabel(); as status) {
+              <generic-badge
+                class="item-status"
+                size="sm"
+                appearance="outline"
+                [tone]="statusTone()"
+              >
+                @if (statusIcon(); as icon) {
+                  <generic-icon [name]="icon" [size]="14" />
+                }
+                {{ status }}
+              </generic-badge>
+            }
+            <ng-content select="[badges]" />
+          </div>
+          <h3 class="item-name" [title]="name()">
+            <ng-content select="[heading]">{{ name() }}</ng-content>
+          </h3>
+        </div>
+
+        @if (effect()) {
+          <p class="item-effect" [title]="effect()">{{ effect() }}</p>
+        }
+
+        <div class="item-notes"><ng-content select="[notes]" /></div>
+
+        <div class="item-foot">
+          <div class="item-facts"><ng-content select="[facts]" /></div>
+          <div class="item-actions"><ng-content select="[actions]" /></div>
+        </div>
+      </div>
+    </generic-card>
+  `,
+  styleUrl: './market-item-card.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.is-static]': '!interactive()' },
+})
+export class MarketItemCardComponent {
+  /** Whole name of the offer: the heading's text unless `[heading]` replaces it, and its tooltip. */
+  readonly name = input.required<string>();
+  /** Label of the category chip. */
+  readonly typeLabel = input.required<string>();
+  /** Category colour of the chip and of the icon module. */
+  readonly tone = input<Tone>('primary');
+  readonly kind = input.required<ItemKind>();
+  readonly tier = input<number | undefined>(undefined);
+  readonly variant = input<ItemIconVariant>('default');
+  /** Draws the icon as the 3D item on trial (`app-item-icon-3d`) instead of the kit's flat sprite. */
+  readonly art3d = input(false);
+  readonly effect = input('');
+  /** `compact` is the dense tile of the storefront; `full` has room for more text. */
+  readonly density = input<'full' | 'compact'>('full');
+  /** Not on sale (paused, expired, or not going live): the icon loses its colour. */
+  readonly paused = input(false);
+  /** Publication status as text; the professor's cards only. */
+  readonly statusLabel = input<string | null>(null);
+  readonly statusTone = input<Tone>('neutral');
+  /** Shape next to the status text, so it is not told by colour alone. */
+  readonly statusIcon = input<GenericIconName | null>(null);
+  /** Cuts the name at two lines with an ellipsis (the full name stays in its title). */
+  readonly clampName = input(true);
+  /** Whether the card answers the pointer with a hover lift; off when nothing on it can be clicked. */
+  readonly interactive = input(true);
+
+  protected readonly iconSize = computed(() => (this.density() === 'compact' ? 42 : 52));
+  protected readonly itemClass = computed(() =>
+    [
+      'item',
+      `density-${this.density()}`,
+      `tone-${this.tone()}`,
+      this.paused() ? 'is-paused' : '',
+      this.clampName() ? 'clamp-name' : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+}

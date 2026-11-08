@@ -289,13 +289,20 @@ export class TheoryBankService {
    * @param cohortId the course the question belongs to
    * @returns observable with the created question
    */
-  createItem(request: TheoryItemRequest, cohortId: string): Observable<TheoryItem> {
-    return this.httpService
-      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request, {
+  createItem(
+    request: TheoryItemRequest,
+    cohortId: string,
+    reloadAfterCreate = true,
+  ): Observable<TheoryItem> {
+    const created = this.httpService.post<TheoryItem>(
+      `${THEORETICAL_CHALLENGE_API_PATH}/items`,
+      request,
+      {
         params: { [COHORT_PARAM]: cohortId },
         context: inlineErrors(),
-      })
-      .pipe(tap(() => this.reload()));
+      },
+    );
+    return reloadAfterCreate ? created.pipe(tap(() => this.reload())) : created;
   }
 
   /**

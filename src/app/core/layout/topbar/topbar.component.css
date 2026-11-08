@@ -50,13 +50,23 @@
 }
 
 .brand {
+  --brand-logo-max-height: 2rem;
+  --brand-align: flex-start;
+
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  min-height: 2rem;
+  max-height: 2.5rem;
   min-width: 0;
-  max-width: min(18rem, 28vw);
+  max-width: min(34rem, 28vw);
   color: var(--text-primary);
   text-decoration: none;
+}
+
+/* With a logo the bar shows only the logo: the name stays as the link's label. */
+.brand ::ng-deep .brand-text.has-logo {
+  display: none;
 }
 
 /* The desktop rail owns the identity; the top bar brand returns when that rail is hidden. */

@@ -5,17 +5,17 @@ import {
   DestroyRef,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericSegmented,
@@ -37,6 +37,8 @@ import {
   criterionKeys,
   toDimensionInputs,
 } from '../../data-access/authoring-criteria';
+import { casesFromGoldenSet, goldenSetPreparedFor } from '../../data-access/base-draft';
+import { CourseGoldenSetsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 import {
   AUTHORING_STEPS,
   AuthoringFlowStore,
@@ -48,6 +50,7 @@ import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
+import { modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
@@ -62,8 +65,15 @@ import {
   RubricBundleConfirmation,
   RubricBundleConfirmationInput,
 } from '../../data-access/rubric-authoring.models';
+import {
+  InstitutionalOffer,
+  InstitutionalOfferService,
+  isStaleOffer,
+  OfferDecision,
+} from '../../data-access/institutional-offer-api';
 import { rubricStartOf } from '../../data-access/rubric-start';
 import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
+import { CalibrationModelSelectComponent } from '../../ui/calibration-model-select/calibration-model-select.component';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
 import {
   CriteriaEditorComponent,
@@ -95,6 +105,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
   EVALUATION_AUTHORING_BLOCKED: 'calibrationFlow.confirm.blocked',
   LLM_RUBRIC_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
   LLM_RUBRIC_DUPLICATE_CONTENT: 'calibrationFlow.confirm.duplicate',
+  LLM_RUBRIC_VERSION_UNCHANGED: 'calibrationFlow.confirm.unchanged',
   LLM_GOLDEN_SET_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
 };
 
@@ -107,13 +118,13 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
 @Component({
   selector: 'app-authoring-flow-page',
   imports: [
+    CalibrationModelSelectComponent,
     CasesEditorComponent,
     CriteriaEditorComponent,
     ExternalAiPanelComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericSegmented,
@@ -124,7 +135,6 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
     LevelsEditorComponent,
     PageComponent,
     PromptDialogComponent,
-    RouterLink,
     RubricNameFieldComponent,
     TPipe,
   ],
@@ -139,6 +149,7 @@ export class AuthoringFlowPageComponent {
   readonly store = inject(AuthoringFlowStore);
   readonly request = inject(PlatformAiRequest);
   private readonly api = inject(RubricAuthoringService);
+  private readonly offers = inject(InstitutionalOfferService);
   /** The course, or the platform for the admin: same screens, other endpoints. */
   readonly scope = inject(AUTHORING_SCOPE);
   private readonly router = inject(Router);
@@ -158,10 +169,31 @@ export class AuthoringFlowPageComponent {
   });
 
   private readonly packs = this.scope.rubrics;
+  private readonly goldenSetsApi = inject(CourseGoldenSetsService);
+  /** Golden Sets of the course, read only when a next version starts from a base (`from`). */
+  private readonly goldenSets = this.scope.platform
+    ? null
+    : this.goldenSetsApi.goldenSetsResource(
+        () => (this.query().get('from') ? this.courseId() : undefined),
+        QUIET_WIRE,
+      );
+  /** The cases of the base could not be read: the next version starts with blank ones. */
+  readonly baseCasesMissing = signal(false);
+  private beginning = false;
   /** Platform templates a new course rubric may start from; the admin has none. */
   private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
     (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
+  );
+
+  /** The flow starts from a published rubric and waits for the Golden Sets to find its cases. */
+  private readonly waitingForGoldenSets = computed(
+    () =>
+      AUTHORING_SERVER_SUPPORT.nextVersion &&
+      !!this.query().get('from') &&
+      !!this.goldenSets &&
+      !this.goldenSets.value() &&
+      !this.goldenSets.error(),
   );
 
   readonly catalogError = computed(() => !!this.packs.error() || !!this.templates?.error());
@@ -193,6 +225,25 @@ export class AuthoringFlowPageComponent {
   readonly confirmUncertain = signal(false);
   readonly confirmationLocked = computed(() => this.confirming() || this.confirmUncertain());
   private pendingConfirmation: RubricBundleConfirmationInput | null = null;
+  /**
+   * The model of the last attempt. A retry after a lost answer sends it again: the server refuses a
+   * repeated key with another model.
+   */
+  private lastModelSent: string | null = null;
+
+  /** The model the calibration runs with: the scope's default until the teacher picks another. */
+  readonly models = this.scope.models;
+  readonly modelId = linkedSignal(() => this.models.defaultId());
+  readonly modelReady = computed(() =>
+    this.models.options().some(item => item.id === this.modelId()),
+  );
+  /** There are models, but none is chosen: the reason the start is disabled. */
+  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  /**
+   * No model can be sent. A read that failed does not block: without `deployment_id` the server uses
+   * its default model, so the teacher is not stopped by a transient failure of an optional list.
+   */
+  readonly modelBlocked = computed(() => !this.modelReady() && !this.models.failed());
 
   /** Ticks every second while the prompt dialog is open (elapsed time and countdown). */
   readonly now = signal(Date.now());
@@ -205,7 +256,9 @@ export class AuthoringFlowPageComponent {
         !this.packs.value() ||
         (this.templates && !this.templates.value()) ||
         this.catalogError() ||
-        untracked(this.ready)
+        this.waitingForGoldenSets() ||
+        untracked(this.ready) ||
+        this.beginning
       ) {
         return;
       }
@@ -234,27 +287,146 @@ export class AuthoringFlowPageComponent {
     const pending =
       this.query().get('resume') && this.mode() === 'ai' ? this.request.resume(courseId) : null;
     if (pending) this.store.restore(pending);
+    if (base && !pending) {
+      this.beginning = true;
+      this.loadBase(courseId, base.id);
+      return;
+    }
+    this.finishBegin(!base && !pending);
+  }
+
+  private finishBegin(offerProposal: boolean): void {
     this.initialSignature = this.snapshot();
     this.ready.set(true);
-    if (!base && !pending && this.proposal()) this.proposalOpen.set(true);
+    // Only a new rubric from scratch is offered the institutional template, and only once.
+    const courseId = this.courseId();
+    if (offerProposal && courseId && !this.scope.platform) this.loadOffer(courseId);
+  }
+
+  /**
+   * A next version starts with the levels and test cases of its base, to change them: the levels
+   * come with the rubric, the cases from the Golden Set it was calibrated with. Without that
+   * Golden Set (or if it cannot be read) the levels are kept and the cases start blank.
+   */
+  private loadBase(courseId: string, baseId: string): void {
+    const start = this.store.base();
+    const levels = start?.levels ?? [];
+    const keys = start?.keys?.every(Boolean)
+      ? start.keys
+      : criterionKeys((start?.criteria ?? []).map(item => item.name));
+    const golden = goldenSetPreparedFor(this.goldenSets?.value()?.items ?? [], baseId);
+    const done = (cases: ReturnType<typeof casesFromGoldenSet> | null): void => {
+      this.store.loadBaseDraft(levels, cases);
+      this.baseCasesMissing.set(!cases?.length);
+      this.beginning = false;
+      this.finishBegin(false);
+    };
+    if (!golden) {
+      done(null);
+      return;
+    }
+    // error-toast-exempt: the base cases are a convenience; without them the levels are kept and the screen says the cases start blank.
+    this.goldenSetsApi
+      .detail(courseId, golden.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: detail => done(casesFromGoldenSet(detail.cases, keys)),
+        error: () => done(null),
+      });
   }
 
   // ---- Platform template proposal --------------------------------------------------------
 
-  /** The latest published platform template: the admin proposes it to every new rubric. */
-  readonly proposal = computed(
-    () =>
-      [...(this.templates?.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
-  );
-  readonly proposalOpen = signal(false);
+  /** What the server says the course decided about the current template; null until read. */
+  readonly offer = signal<InstitutionalOffer | null>(null);
 
-  /** Loads the proposed template, to use it as it is or to change it; it is not a change yet. */
+  /**
+   * The template the admin offers and the teacher has not answered yet. It is the one the offer
+   * names, which may not be the latest of the catalog; without it in the catalog there is nothing
+   * to load, so nothing is asked.
+   */
+  readonly proposal = computed(() => {
+    const offer = this.offer();
+    if (offer?.status !== 'PENDING' || !offer.rubric_version_id) return null;
+    return (
+      (this.templates?.value()?.items ?? []).find(item => item.id === offer.rubric_version_id) ??
+      null
+    );
+  });
+  readonly proposalOpen = signal(false);
+  /** A decision on its way: a second click must not send it twice. */
+  readonly deciding = signal(false);
+
+  /** Reads the offer and asks the teacher only when it is pending; a failed read asks nothing. */
+  private loadOffer(courseId: string): void {
+    // error-toast-exempt: a background read; if it fails nothing is proposed and the flow starts as usual.
+    this.offers.offer(courseId).subscribe({
+      next: offer => {
+        this.offer.set(offer);
+        if (this.proposal()) this.proposalOpen.set(true);
+      },
+      error: () => this.offer.set(null),
+    });
+  }
+
+  /** Saves that the course uses the proposal, then loads it to use as it is or to change it. */
   acceptProposal(): void {
     const proposal = this.proposal();
+    // The dialog stays open, its buttons disabled, until the decision is saved.
+    if (!proposal) {
+      this.proposalOpen.set(false);
+      return;
+    }
+    this.decide('ACCEPTED', proposal.id, () => {
+      this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
+      this.initialSignature = this.snapshot();
+    });
+  }
+
+  /** Saves that the course declines the proposal: the flow starts blank and it is not asked again. */
+  declineProposal(): void {
+    // A decision on its way is not overridden: the dialog closes when it is saved.
+    if (this.deciding()) return;
+    const proposal = this.proposal();
     this.proposalOpen.set(false);
-    if (!proposal) return;
-    this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
-    this.initialSignature = this.snapshot();
+    if (proposal) this.decide('REJECTED', proposal.id, () => undefined);
+  }
+
+  /**
+   * One decision at a time. A stale answer means the admin published another template meanwhile:
+   * the offer is read again and asked anew. Any other failure keeps what the teacher chose for
+   * this session and says it was not saved, so it will be asked again next time.
+   */
+  private decide(decision: OfferDecision, versionId: string, apply: () => void): void {
+    const courseId = this.courseId();
+    if (this.deciding()) return;
+    if (!courseId) {
+      // Nothing can be saved without the course: the dialog is not left open with no effect.
+      this.proposalOpen.set(false);
+      return;
+    }
+    this.deciding.set(true);
+    this.offers
+      .decide(courseId, decision, versionId)
+      .pipe(finalize(() => this.deciding.set(false)))
+      .subscribe({
+        next: offer => {
+          this.proposalOpen.set(false);
+          this.offer.set(offer);
+          apply();
+        },
+        error: (failure: unknown) => {
+          // Closed first: a stale offer is read again and may ask about the new template.
+          this.proposalOpen.set(false);
+          if (isStaleOffer(failure)) {
+            this.toast.info(this.i18n.t('calibrationFlow.proposal.stale'));
+            this.loadOffer(courseId);
+            return;
+          }
+          apply();
+          this.toast.warning(this.i18n.t('calibrationFlow.proposal.notSaved'));
+        },
+      });
   }
 
   private snapshot(): string {
@@ -613,7 +785,8 @@ export class AuthoringFlowPageComponent {
     const courseId = this.courseId();
     const draft = this.store.draft();
     if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
-    if (this.confirming()) return;
+    if (this.modelBlocked()) return;
+    if (this.confirming() || this.store.unchangedFromBase()) return;
     this.confirming.set(true);
     this.confirmError.set('');
     const base = this.store.base();
@@ -629,7 +802,21 @@ export class AuthoringFlowPageComponent {
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
     this.pendingConfirmation = body;
-    this.confirmRequest(courseId, body, this.store.confirmKey())
+    // After a lost answer the run may exist: repeat the same key with the same model (none if the
+    // first try had none), so the server replays it instead of refusing or starting a second one.
+    // A definite failure already rotated the key, so a new model needs nothing else here.
+    const model =
+      this.confirmUncertain() && this.lastModelSent !== null
+        ? this.lastModelSent
+        : this.modelReady()
+          ? this.modelId()
+          : '';
+    this.lastModelSent = model;
+    this.confirmRequest(
+      courseId,
+      { ...body, ...(model ? { deployment_id: model } : {}) },
+      this.store.confirmKey(),
+    )
       .pipe(finalize(() => this.confirming.set(false)))
       .subscribe({
         next: confirmation => {
@@ -679,6 +866,14 @@ export class AuthoringFlowPageComponent {
     this.confirmUncertain.set(false);
     this.store.confirmKey.set(crypto.randomUUID());
     const code = authoringErrorCode(failure);
+    const modelKey = modelFailureKey(failure);
+    if (modelKey) {
+      this.models.reload();
+      this.confirmError.set(
+        this.i18n.t(modelKey) + ' ' + this.i18n.t('calibrationFlow.confirm.nothingSaved'),
+      );
+      return;
+    }
     const errors = bundleErrorsOf(failure);
     if (errors.length) {
       const criteria = this.store.criteria();
@@ -709,13 +904,13 @@ export class AuthoringFlowPageComponent {
   // ---- Leaving ---------------------------------------------------------------------------
 
   private dirty(): boolean {
-    return !!this.store.draft() || this.snapshot() !== this.initialSignature;
+    return this.store.draftEdited() || this.snapshot() !== this.initialSignature;
   }
 
   /** Leaving in the middle asks first, unless all that is on screen can be resumed from the hub. */
   private losesWork(): boolean {
     if (this.finished || !this.dirty()) return false;
-    return !!this.store.draft() || !!this.pasted() || !this.request.canResumeLater();
+    return this.store.draftEdited() || !!this.pasted() || !this.request.canResumeLater();
   }
 
   canLeave(): boolean | Promise<boolean> {

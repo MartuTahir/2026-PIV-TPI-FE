@@ -1,10 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+
+import { vi } from 'vitest';
+
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { argentinaDay } from '../../data-access/staff-economy';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -57,6 +63,8 @@ describe('StaffEconomyPageComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const cards = (): string =>
     host().querySelector('app-staff-economy-summary')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const totals = (): HTMLElement | null => host().querySelector('app-staff-economy-totals');
+  const totalsText = (): string => totals()?.textContent?.replace(/\s+/g, ' ') ?? '';
 
   /** Lets the page render and ask. Not `whenStable`: these specs leave requests open on purpose. */
   async function settle(): Promise<void> {
@@ -110,7 +118,7 @@ describe('StaffEconomyPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideFakeI18n(),
+        provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     }).compileComponents();
@@ -123,6 +131,8 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
     expect(cards()).not.toMatch(/\d/);
     expect(cards()).toContain('—');
+    expect(totalsText()).not.toMatch(/\d/);
+    expect(totalsText()).toContain('—');
     expect(host().querySelector('app-staff-movements-table')).toBeNull();
   });
 
@@ -196,8 +206,9 @@ describe('StaffEconomyPageComponent', () => {
 
     const buttons = (): HTMLButtonElement[] =>
       Array.from(host().querySelectorAll<HTMLButtonElement>('button.more'));
-    expect(buttons().length).toBe(3);
-    for (let index = 0; index < 3; index++) {
+    // The item shares the order of the purchase, so the two are one row; its name is checked there.
+    expect(buttons().length).toBe(2);
+    for (let index = 0; index < 2; index++) {
       buttons()[index].click();
       await settle();
       const text = host().textContent ?? '';
@@ -249,6 +260,29 @@ describe('StaffEconomyPageComponent', () => {
     });
   });
 
+  it('shows the totals of the period from the summary, and the transactions listed', async () => {
+    await answer(backend);
+    const figures = Array.from(totals()?.querySelectorAll('li') ?? []).map(li =>
+      li.textContent?.replace(/\s+/g, ' ').trim().split(' ').pop(),
+    );
+    // One transaction; 112 credited, 113 used: a net of −1.
+    expect(figures).toEqual(['1', '+112', '−113', '−1']);
+  });
+
+  it('tells a failed summary in the totals bar and retries it', async () => {
+    await settle();
+    for (const request of http.match(r => r.url.endsWith('/economy/summary'))) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(totals()?.querySelector('generic-callout')).not.toBeNull();
+    expect(totals()?.querySelector('.totals')).toBeNull();
+
+    totals()?.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    await settle();
+    expect(http.match(r => r.url.endsWith('/economy/summary')).length).toBe(1);
+  });
+
   it('takes the coins of the catalog from the sales of Mercado, never from units by price', async () => {
     await answer(backend);
     expect(cards()).toContain('141');
@@ -265,13 +299,95 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     const table = host().querySelector('app-staff-movements-table');
     expect(table?.textContent).toContain('Ana Real');
-    expect(table?.textContent).toContain('45678');
+    expect(table?.textContent).toContain('Legajo 45678');
     expect(table?.textContent).toContain('151');
 
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
     expect(table?.textContent).toContain('Escudo de prueba');
     expect(table?.textContent).toContain('152');
+  });
+
+  it('opens every movement of the student of a row in a panel, for the whole course', async () => {
+    await answer(backend);
+    host().querySelector<HTMLButtonElement>('button.more')?.click();
+    await settle();
+    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    await settle();
+
+    const asked = http.match(
+      request =>
+        request.url.endsWith('/economy/movements') && request.params.get('student_id') === 's1',
+    );
+    expect(asked.length).toBe(1);
+    // Whatever the period of the page: the panel tells the whole course of the student.
+    expect(asked[0].request.params.has('from')).toBe(false);
+    expect(asked[0].request.params.has('to')).toBe(false);
+
+    asked[0].flush(MOVEMENTS);
+    await answer(backend);
+    const drawer = host().querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Ana Real');
+    expect(drawer?.textContent).toContain('accounting.staffEconomy.history.subtitleWithNumber');
+    const list = drawer?.querySelector('app-staff-movements-table');
+    expect(list?.textContent).toContain('151');
+    expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+
+    // The close button of the panel takes it away, and the table behind it stays.
+    drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();
+    await settle();
+    expect(drawer?.querySelector('app-staff-movements-table')).toBeNull();
+    expect(host().querySelector('app-staff-movements-table')).not.toBeNull();
+  });
+
+  it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {
+    // Twelve purchases, each a coins debit and the item it gave: 24 entries, 12 rows.
+    const at = (index: number): string =>
+      new Date(Date.UTC(2026, 9, 1, 0, 30 - index)).toISOString();
+    const purchases = Array.from({ length: 12 }, (_, index) => [
+      {
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: `c${index}`,
+          sourceReferenceId: `order-${index}`,
+          createdDatetime: at(index),
+        },
+      },
+      {
+        resource: 'ITEMS',
+        studentId: 's1',
+        coins: null,
+        lives: null,
+        item: {
+          id: `i${index}`,
+          itemInstanceId: `inst-${index}`,
+          itemName: 'Escudo',
+          itemType: 'SHIELD',
+          movementType: 'ACQUIRED',
+          remainingUsesAfter: 1,
+          maxCharges: 1,
+          challengeId: null,
+          orderId: `ORDER-${index}`,
+          createdDatetime: at(index),
+        },
+        requestedByRole: null,
+      },
+    ]).flat();
+    await answer(url =>
+      url.endsWith('/economy/movements')
+        ? { content: purchases, page: 0, size: 100, totalElements: 24, totalPages: 1 }
+        : backend(url),
+    );
+    const rows = (): number => host().querySelectorAll('button.more').length;
+    expect(rows()).toBe(10);
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.total()).toBe(12);
+
+    pager.page.set(1);
+    await settle();
+    expect(rows()).toBe(2);
   });
 
   it('does not cancel and repeat its first reads when the debounce applies unchanged filters', async () => {
@@ -295,9 +411,59 @@ describe('StaffEconomyPageComponent', () => {
     const summary = urls.find(request => request.url.endsWith('/economy/summary'));
     expect(movements?.url).toContain('/courses/c1/');
     // The whole course by default: a screen that opens on this month looks empty when it starts.
+    // It reaches the end of today, the "to" day the bar shows.
+    const tomorrow = new Date(`${argentinaDay(new Date())}T00:00:00Z`);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
     for (const request of [movements, summary]) {
       expect(request?.params.has('from')).toBe(false);
-      expect(request?.params.has('to')).toBe(false);
+      expect(request?.params.get('to')).toBe(
+        `${tomorrow.toISOString().slice(0, 10)}T00:00:00-03:00`,
+      );
     }
+  });
+
+  describe('default dates', () => {
+    const dateInputs = (): HTMLInputElement[] =>
+      Array.from(host().querySelectorAll<HTMLInputElement>('generic-input input[type="date"]'));
+    const clearButton = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('generic-empty-state generic-button button');
+    const noMovements = (url: string): object | undefined =>
+      url.endsWith('/economy/movements')
+        ? { ...MOVEMENTS, content: [], totalElements: 0 }
+        : backend(url);
+
+    afterEach(() => vi.useRealTimers());
+
+    it('starts "to" on today in Argentina and leaves "from" empty', async () => {
+      // 22:30 of November 3 in Argentina is already November 4 in UTC.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-04T01:30:00Z'));
+      fixture.destroy();
+      fixture = TestBed.createComponent(StaffEconomyPageComponent);
+      fixture.componentRef.setInput('courseId', 'c1');
+      await settle();
+
+      expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
+      const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
+      expect(movements.request.params.has('from')).toBe(false);
+      expect(movements.request.params.get('to')).toBe('2026-11-04T00:00:00-03:00');
+    });
+
+    it('does not count the default days as a filter, and clears back to them', async () => {
+      await answer(noMovements);
+      expect(host().querySelector('generic-empty-state')).not.toBeNull();
+      expect(clearButton()).toBeNull();
+
+      const to = dateInputs()[1];
+      to.value = '2026-10-01';
+      to.dispatchEvent(new Event('input'));
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await answer(noMovements);
+      clearButton()?.click();
+      await settle();
+
+      expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
+      expect(clearButton()).toBeNull();
+    });
   });
 });

@@ -232,7 +232,7 @@ describe('CommunityService', () => {
 
   it('creates a forum with POST on the cohort forums collection', () => {
     httpMock.post.mockReturnValue(of(mockForums[0]));
-    const request = { title: 'General', description: 'Dudas', displayOrder: 2 };
+    const request = { title: 'General', description: 'Dudas' };
     let created: Forum | undefined;
 
     service.createForum(mockCohortId, request).subscribe(forum => (created = forum));
@@ -243,6 +243,22 @@ describe('CommunityService', () => {
     expect(url).toBe(`/community/cohorts/${mockCohortId}/forums`);
     expect(body).toEqual(request);
     // The form shows the error inline, so the global toast must not fire as well
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('saves the forum order with PUT on the order sub-resource and returns the new list', () => {
+    const reordered: Forum[] = [{ ...mockForums[0], displayOrder: 0 }];
+    httpMock.put.mockReturnValue(of(reordered));
+    let result: Forum[] | undefined;
+
+    service.reorderForums(mockCohortId, ['f-2', 'f-1']).subscribe(forums => (result = forums));
+
+    expect(result).toEqual(reordered);
+    expect(httpMock.put).toHaveBeenCalledTimes(1);
+    const [url, body, options] = httpMock.put.mock.calls[0] as MutationCall;
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/forums/order`);
+    expect(body).toEqual({ forumIds: ['f-2', 'f-1'] });
+    // The page restores the order and tells the failure, so the global toast must not fire as well
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
@@ -1006,6 +1022,25 @@ describe('CommunityService', () => {
     });
   });
 
+  describe('forums resource', () => {
+    type Request = { url: string; context: HttpContext } | undefined;
+
+    it('stays idle until a cohort is given, then reads its forums without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.forums(cohortId);
+      const request = httpMock.resource.mock.calls[0][0] as () => Request;
+
+      expect(request()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      expect(request()?.url).toBe(`/community/cohorts/${mockCohortId}/forums`);
+      expect(request()?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+      cohortId.set('c-200');
+      expect(request()?.url).toBe('/community/cohorts/c-200/forums');
+    });
+  });
+
   describe('moderation audit resource', () => {
     type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
 
@@ -1080,7 +1115,9 @@ describe('CommunityService', () => {
       getCommunity: () => service.getCommunity(mockCohortId),
       getMe: () => service.getMe(mockCohortId),
       getForums: () => service.getForums(mockCohortId),
+      forums: () => service.forums(cohort),
       createForum: () => service.createForum(mockCohortId, BODY),
+      reorderForums: () => service.reorderForums(mockCohortId, ['f-1']),
       updateForum: () => service.updateForum('f-1', BODY),
       deleteForum: () => service.deleteForum('f-1'),
       reportPage: () => service.reportPage(pageQuery),

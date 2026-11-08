@@ -19,6 +19,7 @@ function person(overrides: Partial<GlobalDirectoryPerson> = {}): GlobalDirectory
     sharesCourse: false,
     conversationId: null,
     requestStatus: null,
+    incomingRequestFolder: null,
     ...overrides,
   };
 }
@@ -45,6 +46,17 @@ describe('ChatDirectorySearchService', () => {
   afterEach(() => {
     vi.useRealTimers();
     TestBed.resetTestingModule();
+  });
+
+  it('keeps the folder of the request a person sent the caller', () => {
+    handler = (): Observable<GlobalDirectoryPage> =>
+      of(page(person({ incomingRequestFolder: 'SPAM' }), person({ userId: 'luis' })));
+
+    service.setQuery('a');
+    vi.advanceTimersByTime(DIRECTORY_SEARCH_DEBOUNCE_MS);
+
+    expect(service.results()[0].incomingRequestFolder).toBe('SPAM');
+    expect(service.results()[1].incomingRequestFolder).toBeNull();
   });
 
   it('asks the directory once, after the person stops typing', () => {

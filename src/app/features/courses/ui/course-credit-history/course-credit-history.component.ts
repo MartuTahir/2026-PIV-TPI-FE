@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
 import {
@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { creditLabelKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
@@ -28,8 +29,8 @@ import type { ProfessorCreditMovement } from '../../data-access/course-ai-credit
 @Component({
   selector: 'app-course-credit-history',
   imports: [
-    DatePipe,
     NgTemplateOutlet,
+    LocalDateTimePipe,
     TPipe,
     GenericBadge,
     GenericButton,

@@ -31,6 +31,10 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
 }
 
 /** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
@@ -39,7 +43,6 @@ class GradingYamlPanelStubComponent {
   readonly compiledYaml = input.required<string>();
   readonly publishedYaml = input<string | null>(null);
   readonly cardsCount = input<number>(0);
-  readonly pointsTotal = input<number>(100);
   readonly cardErrors = input<readonly unknown[]>([]);
   readonly targetChange = input<unknown>(null);
   readonly retiredIds = input<readonly string[]>([]);
@@ -195,8 +198,6 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.saveBar.blockedErrorsOne': 'Hay 1 prueba con errores.',
           'autoGrading.saveBar.blockedErrorsMany': 'Hay {{ count }} pruebas con errores.',
           'autoGrading.saveBar.blockedEmpty': 'Agregá al menos una prueba.',
-          'autoGrading.saveBar.blockedPoints':
-            'Los puntos suman {{ total }}: tienen que sumar 100.',
           'autoGrading.yamlPanel.open': 'Ver YAML y cambios',
           'autoGrading.yamlPanel.title': 'YAML y cambios',
           'autoGrading.yamlPanel.subtitle':
@@ -1256,7 +1257,7 @@ suites: []
     });
   });
 
-  it('renders the test cards section with the template files', () => {
+  it('renders the test cards section with the template files and the language of the challenge', () => {
     const files: WorkspaceFileDto[] = [
       { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
     ];
@@ -1268,7 +1269,46 @@ suites: []
     const section = fixture.debugElement.query(
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
-    expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
+    const stub = section.componentInstance as TestCardsSectionStubComponent;
+    expect(stub.testFiles()).toEqual(files);
+    expect(stub.language()?.javaTestSelectors).toBe(true);
+    expect(stub.language()?.gradingProfile).toBe('java21-junit');
+  });
+
+  it('offers the test cards of a composition even when the challenge language authors tests as files', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
+    fixture.componentRef.setInput('testFiles', [
+      { path: '.tpi/composition.json', content: '{}' },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: "it('adds, but slowly', () => {});",
+      },
+    ]);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect(section).not.toBeNull();
+  });
+
+  it('keeps the file-tests note of a challenge without a composition', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
+    fixture.componentRef.setInput('testFiles', [
+      { path: 'tests/hidden/index.spec.js', content: "it('adds numbers', () => {});" },
+    ]);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect(section).toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('autoGrading.languageFileTests');
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
@@ -1416,6 +1456,15 @@ suites: []
 
       expect(component.isDirty()).toBe(true);
       expect(component.canLeave()).toBe(false);
+      expect(component.saveBlocker()).toBeNull();
+      expect(component.saveBarStatus()).toBe('ready');
+    });
+
+    it('is not blocked by weights that do not add up to 100', () => {
+      editSoItIsReadyToSave();
+      cardsSignal.set([{ ...validCard(), points: 3 }]);
+      fixture.detectChanges();
+
       expect(component.saveBlocker()).toBeNull();
       expect(component.saveBarStatus()).toBe('ready');
     });

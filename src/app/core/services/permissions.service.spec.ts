@@ -3,6 +3,7 @@ import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
+import { fakeTokenStore } from '../../testing/route-guard.testing';
 import { ALL_CAPABILITIES, Capability, PermissionsService } from './permissions.service';
 import { TokenStoreService } from './token-store.service';
 import { CapabilityLoadState, UserCapabilitiesService } from './user-capabilities.service';
@@ -50,6 +51,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewOwnInventory',
     'viewOwnWallet',
     'respondSurveys',
+    'markContentRead',
     'viewOwnAttempts',
     'answerTheoreticalAttempts',
     'reviewOwnTheoreticalAttempts',
@@ -59,6 +61,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   PROFESSOR: [
     'editRoadmap',
+    'sendStudentNotices',
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
@@ -77,6 +80,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readChallengePool',
     'previewChallenges',
     'correctAttempts',
+    'annulAttempts',
     'readTheoreticalChallenges',
     'writeTheoreticalQuizzes',
     'correctTheoreticalAnswers',
@@ -90,6 +94,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCourseAttempts',
     'configureAutoGrading',
     'viewTeacherPanel',
+    'viewCourseTeacherPanel',
     'openTeacherPanel',
     'pickTeacherPanelCourse',
     'readCohortById',
@@ -99,6 +104,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
@@ -133,23 +139,27 @@ const EXPECTED: Record<Role, Capability[]> = {
     'createSubject',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
+    'viewCourseTeacherPanel',
     'readCohortById',
     'viewAlerts',
     'viewUserStats',
     'viewCohortEconomy',
     'viewCourseStats',
     'readCohortCommunityStats',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
   ],
   ADMIN: [
     'editRoadmap',
+    'sendStudentNotices',
     'readUsers',
     'manageUsers',
     'openBackoffice',
     'createStaffInvitations',
     'previewChallenges',
+    'annulAttempts',
     'readTheoreticalChallenges',
     'createUsers',
     'inviteUsers',
@@ -195,6 +205,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
+    'readCohortSurveyComments',
     'readCohortAiConsumption',
     'readCohortGradesSummary',
     'readCohortPracticalSummary',
@@ -566,10 +577,13 @@ describe('PermissionsService · resource-level rules', () => {
     ).toBe(true);
     TestBed.resetTestingModule();
     expect(permissionsFor('ADMIN', 'ready').can('viewTeacherPanel')).toBe(false);
-    TestBed.resetTestingModule();
-    expect(
-      permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('viewTeacherPanel'),
-    ).toBe(true);
+  });
+
+  it('opens the teacher panel to a GESTOR pack holding the reports code (BO-006)', () => {
+    const gestor = permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']);
+
+    expect(gestor.can('viewTeacherPanel')).toBe(true);
+    expect(gestor.can('viewCourseTeacherPanel')).toBe(true);
   });
 
   it('uses the ready snapshot for AI-governance access, even when the role fallback allows it', () => {
@@ -842,6 +856,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageParameters', 'backoffice.parameters.write'],
     ['manageSystemSettings', 'backoffice.settings.write'],
     ['manageAlertThresholds', 'backoffice.alerts.write'],
+    ['sendStudentNotices', 'backoffice.alerts.write'],
     ['useReportBuilder', 'backoffice.reports.read'],
     ['saveReportTemplates', 'backoffice.reports.write'],
     ['manageNotificationTriggers', 'notifications.triggers.write'],
@@ -856,6 +871,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
+    ['markContentRead', 'roadmap.student-progress.write'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
     ['viewAttemptEvidence', 'practical-challenge.assessment-evidence.read'],
     ['configureAutoGrading', 'sandbox.grading-profile.read'],
@@ -881,6 +897,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortCommunityStats', 'community.audit.read'],
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortSurveyComments', 'course.surveys.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
     ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
     ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
@@ -1203,6 +1220,99 @@ function permissionsOverSnapshot(
   return { permissions: TestBed.inject(PermissionsService), state, granted };
 }
 
+describe('PermissionsService · teacher panel tab of the course', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const COURSE_CODE = 'backoffice.reports.read';
+
+  it('opens the tab to the PROFESSOR and the GESTOR that hold the course report code', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', [COURSE_CODE]).can('viewCourseTeacherPanel')).toBe(
+      true,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('GESTOR', 'ready', [COURSE_CODE]).can('viewCourseTeacherPanel')).toBe(
+      true,
+    );
+  });
+
+  it('keeps the tab away from an ADMIN with the code, who keeps the panel in the Backoffice', () => {
+    const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE]);
+
+    expect(admin.can('viewCourseTeacherPanel')).toBe(false);
+    expect(admin.can('viewTeacherPanel')).toBe(true);
+  });
+
+  it('keeps the tab closed to a ready snapshot without the code, as the Backoffice answers 403', () => {
+    for (const role of ['PROFESSOR', 'GESTOR'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['backoffice.alerts.read']).can('viewCourseTeacherPanel'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps the tab closed to a STUDENT pack, which never holds the course report code', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['course.surveys.read']).can('viewCourseTeacherPanel'),
+    ).toBe(false);
+  });
+
+  it('falls back to the course staff roles while the snapshot is loading or failed', () => {
+    for (const state of ['loading', 'error'] as const) {
+      for (const [role, expected] of [
+        ['PROFESSOR', true],
+        ['GESTOR', true],
+        ['ADMIN', false],
+        ['STUDENT', false],
+      ] as const) {
+        expect(permissionsFor(role, state).can('viewCourseTeacherPanel')).toBe(expected);
+        TestBed.resetTestingModule();
+      }
+    }
+  });
+
+  it('keeps the course tab for a GESTOR while the snapshot loads, unlike the Backoffice panel', () => {
+    // Deliberate: the course tab follows the course staff role until the snapshot says otherwise,
+    // while the Backoffice panel (`viewTeacherPanel`) waits for the snapshot.
+    for (const state of ['loading', 'error'] as const) {
+      const gestor = permissionsFor('GESTOR', state);
+      expect(gestor.can('viewCourseTeacherPanel')).toBe(true);
+      expect(gestor.can('viewTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('decides a role-less account by the snapshot alone, like the rest of the policy', () => {
+    const tokenStore = fakeTokenStore();
+    tokenStore.authenticated.set(true);
+    const grants = new Set<string>([COURSE_CODE]);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: TokenStoreService, useValue: tokenStore },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: signal<CapabilityLoadState>('ready'),
+            has: (permission: string): boolean => grants.has(permission),
+          },
+        },
+      ],
+    });
+    const permissions = TestBed.inject(PermissionsService);
+
+    expect(permissions.can('viewCourseTeacherPanel')).toBe(true);
+    grants.clear();
+    expect(permissions.can('viewCourseTeacherPanel')).toBe(false);
+  });
+
+  it('keeps the tab closed to a platform session, which has no organization to report on', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', [COURSE_CODE], null).can('viewCourseTeacherPanel'),
+    ).toBe(false);
+  });
+});
+
 describe('PermissionsService · teacher panel entry', () => {
   afterEach(() => TestBed.resetTestingModule());
 
@@ -1299,6 +1409,7 @@ describe('PermissionsService · cohort summary blocks', () => {
     ['readCohortCommunityStats', 'community.audit.read'],
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortSurveyComments', 'course.surveys.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
     ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
     ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
@@ -1335,6 +1446,30 @@ describe('PermissionsService · cohort summary blocks', () => {
       expect(permissionsFor('PROFESSOR', 'error').can(capability)).toBe(true);
       TestBed.resetTestingModule();
     }
+  });
+
+  it('offers the survey comments to the roles Courses answers by legacy role while the snapshot is not ready', () => {
+    // `legacyRoles = {"ADMIN", "GESTOR", "PROFESSOR"}` on `/survey/analytics/comments`.
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'error').can('readCohortSurveyComments')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('STUDENT', 'error').can('readCohortSurveyComments')).toBe(false);
+  });
+
+  it('decides the survey comments by the surveys read code once the snapshot is ready', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['course.surveys.read']).can('readCohortSurveyComments'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', []).can('readCohortSurveyComments')).toBe(false);
+    TestBed.resetTestingModule();
+    // The answering code of a student never opens the staff reading.
+    expect(
+      permissionsFor('STUDENT', 'ready', ['course.surveys.respond']).can(
+        'readCohortSurveyComments',
+      ),
+    ).toBe(false);
   });
 
   it('opens the risk block to a GESTOR whose pack holds the reports code', () => {

@@ -52,7 +52,12 @@
             [disabled]="actionInFlight()"
           >
             <generic-icon name="trash" [size]="16" />
-            {{ 'marketplace.chests.manage.detail.deleteAction' | t }}
+            {{
+              (isRunning('discard')
+                ? 'marketplace.chests.manage.detail.discardingAction'
+                : 'marketplace.chests.manage.detail.deleteAction'
+              ) | t
+            }}
           </generic-button>
         }
       }
@@ -106,7 +111,7 @@
             <div>
               <dt class="tpi-k">{{ 'marketplace.chests.manage.form.priceLabel' | t }}</dt>
               <dd class="tpi-v tpi-num price-val">
-                <generic-icon name="coin" [size]="16" />
+                <generic-item-icon kind="coin" [size]="16" />
                 {{ priceValue() }}
               </dd>
             </div>
@@ -121,7 +126,7 @@
               <dd class="tpi-v average-val">
                 @if (averageView(); as avg) {
                   <span class="tpi-num average-coins">
-                    <generic-icon name="coin" [size]="16" />
+                    <generic-item-icon kind="coin" [size]="16" />
                     {{ avg.value }}
                   </span>
                   <span class="stat-hint">{{ avg.ofPrice }}</span>
@@ -186,10 +191,14 @@
           <ng-template genericTableSeparator let-row>
             @if (groupOf(row); as group) {
               <span class="group-head">
-                <generic-badge size="sm" [tone]="rarityTone(group.rarity)">
+                <generic-badge
+                  size="sm"
+                  [tone]="rarityTone(group.rarity)"
+                  [style]="rarityBadgeStyle(group.rarity)"
+                >
                   {{ rarityLabel(group.rarity) }}
                 </generic-badge>
-                <span>{{ groupShareText(group) }}</span>
+                <span class="group-share">{{ groupShareText(group) }}</span>
               </span>
             }
           </ng-template>
@@ -197,7 +206,14 @@
           <ng-template genericTableCell="name" let-row>
             @if (prizeOf(row); as prize) {
               <span class="prize-info">
-                <generic-item-icon [kind]="prizeKind(prize)" [size]="28" />
+                @if (prizeIcon(prize); as icon) {
+                  <generic-item-icon
+                    [kind]="prizeKind(prize)"
+                    [tier]="icon.shape"
+                    [variant]="icon.variant"
+                    [size]="28"
+                  />
+                }
                 <span class="prize-texts">
                   <span class="prize-name">
                     <!-- ui-kit#297: drop once the group separator is a th scope="rowgroup". -->
@@ -230,7 +246,7 @@
 
           <ng-template genericTableCell="value" let-row>
             <span class="item-value tpi-num">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" />
               {{ row['value'] }}
             </span>
           </ng-template>
@@ -276,7 +292,7 @@
     [title]="'marketplace.chests.manage.detail.deleteConfirmTitle' | t"
     [message]="'marketplace.chests.manage.detail.deleteConfirmMessage' | t"
     [confirmLabel]="'marketplace.chests.manage.detail.confirmDelete' | t"
-    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
+    [cancelLabel]="'marketplace.chests.manage.detail.keepDraft' | t"
     (confirmed)="onDelete()"
     (cancelled)="deleteModalOpen.set(false)"
   />

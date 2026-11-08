@@ -30,7 +30,8 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
   `narrow` 64rem and `form` 32rem widths are gone; plan lines that still say "ancho `narrow`"
   (CC-06, PR-08) predate this decision. A standalone form may cap the form element (not the page)
   at 32rem.
-- One page root: `<app-page>` from `core/layout/page` (T-06) with
+- Page root: `<app-page>` from `core/layout/page` (T-06) on detail and inner screens, optional on a
+  section's main screens (see `docs/design/navigation.md`), with
   `display: grid; gap: var(--page-gap)` (1.25rem, declared by the shell). Maps, the IDE and 3D views
   go edge to edge with `data-shell-mode="fullbleed"`.
 - Header: handled by `<app-page>`: automatic back link to parent crumb (or explicit `[backLink]`),
@@ -206,9 +207,13 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
 ## 10. Overlays
 
 - Confirm: `GenericConfirmModal` (`destructive` when it deletes, revokes or discards; `confirmLabel`
-  is a verb). Exception: it asks for a value or waits for the server: `GenericModal size="sm"` with
-  `[dismissable]="!busy()"`, buttons in `<div footer>` (not `slot="footer"`), always `(closed)` or
-  `[(open)]` (never `(close)`).
+  is a verb). When it waits for the server it stays a `GenericConfirmModal` with
+  `[closeOnConfirm]="false"`, `[confirmDisabled]="busy()"` and `[cancelDisabled]="busy()"` (both,
+  so Esc and Cancelar cannot drop the request) and `[(open)]`; the host closes it when the request
+  answers. Exception: it asks for a value: `GenericModal size="sm"` with `[dismissable]="!busy()"`,
+  buttons in `<div footer>` (not `slot="footer"`), always `(closed)` or `[(open)]` (never `(close)`).
+  Still missing in the kit (K11): a live status while busy, so the "…ing" label of a disabled confirm
+  button is not announced to screen readers.
 - Create or edit: routed page, or `GenericEditView` for a record of a list. No new `GenericDrawer`
   (deprecated in 0.10.0). Row detail: `GenericTableRowDetail` or a page. Backoffice lists keep the
   `GenericDrawer` for add-flows and row details until T-01 (see section 13).
@@ -271,8 +276,9 @@ T-01. On every other screen, decisions 2 and 3 apply.
    component.
 2. Items per page: 10 in lists, 12 in cards (not 6/8, not 20 by default).
 3. Drawer: no new `GenericDrawer`; page, `GenericEditView` or `GenericTableRowDetail`.
-4. `GenericConfirmModal` exists and is the standard. Exception: asks for a value or waits for the
-   server: `GenericModal size="sm"` until the kit adds `busy` (K11).
+4. `GenericConfirmModal` exists and is the standard, also when it waits for the server
+   (`closeOnConfirm` off, `confirmDisabled` and `cancelDisabled` while busy). Exception: it asks for
+   a value: `GenericModal size="sm"`. K11 still owes a live busy status.
 5. Cancel is `ghost`.
 6. Submit button stays enabled while the form is invalid; disabled only while sending.
 7. Boolean filter: `GenericCheckbox`. `GenericSwitch` only for saved settings or form toggles.

@@ -94,9 +94,6 @@
         />
 
         <footer class="actions">
-          <a genericButton variant="ghost" [routerLink]="hubLink()">
-            {{ 'calibrationFlow.common.back' | t }}
-          </a>
           <span class="actions-end">
             @if (store.block(); as reason) {
               <span class="blocked" role="status">
@@ -178,6 +175,11 @@
           <header class="head-text">
             <p class="intro">{{ 'calibrationFlow.cases.intro' | t }}</p>
           </header>
+          @if (baseCasesMissing() && store.base()) {
+            <generic-callout tone="warning">
+              <p>{{ 'calibrationFlow.cases.baseMissing' | t }}</p>
+            </generic-callout>
+          }
           <div [attr.inert]="confirmationLocked() ? '' : null">
             <app-cases-editor
               [criteria]="store.criteria()"
@@ -192,6 +194,22 @@
               <p>{{ confirmError() }}</p>
             </generic-callout>
           }
+          @if (store.unchangedFromBase()) {
+            <generic-callout tone="warning">
+              <p>{{ 'calibrationFlow.cases.unchangedFromBase' | t }}</p>
+            </generic-callout>
+          }
+          <app-calibration-model-select
+            class="model-pick"
+            [options]="models.options()"
+            [value]="modelId()"
+            [defaultId]="models.defaultId()"
+            [loading]="models.loading()"
+            [error]="models.failed()"
+            [disabled]="confirmationLocked()"
+            (valueChange)="modelId.set($event)"
+            (retry)="models.reload()"
+          />
           <footer class="actions">
             <generic-button
               variant="ghost"
@@ -223,9 +241,17 @@
                   {{ 'calibrationFlow.cases.allSet' | t }}
                 </generic-badge>
               }
+              @if (modelPending()) {
+                <span class="more">{{ 'calibrationFlow.model.needChoice' | t }}</span>
+              }
               <generic-button
                 variant="primary"
-                [disabled]="problemTexts().length > 0 || confirming()"
+                [disabled]="
+                  problemTexts().length > 0 ||
+                  confirming() ||
+                  store.unchangedFromBase() ||
+                  modelBlocked()
+                "
                 (click)="start()"
               >
                 {{
@@ -244,7 +270,9 @@
 
   <app-prompt-dialog
     [phase]="request.phase()"
-    [prompt]="request.prompt()"
+    [promptHead]="request.parts().head"
+    [criteriaBlock]="request.parts().block"
+    [promptTail]="request.parts().tail"
     [attemptsUsed]="request.attemptsUsed()"
     [missing]="missingNamed()"
     [blockedUntil]="request.blockedUntil()"
@@ -252,7 +280,8 @@
     [sentAt]="request.sentAt()"
     [failure]="request.failure()"
     [caseCount]="store.caseCount()"
-    (promptChange)="request.setPrompt($event)"
+    (headChange)="request.setHead($event)"
+    (tailChange)="request.setTail($event)"
     (send)="request.send()"
     (closed)="request.close()"
     (backToEdit)="request.backToEdit()"
@@ -291,7 +320,10 @@
     "
     [confirmLabel]="'calibrationFlow.proposal.accept' | t"
     [cancelLabel]="'calibrationFlow.proposal.decline' | t"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="deciding()"
+    [cancelDisabled]="deciding()"
     (confirmed)="acceptProposal()"
-    (cancelled)="proposalOpen.set(false)"
+    (cancelled)="declineProposal()"
   />
 </app-page>

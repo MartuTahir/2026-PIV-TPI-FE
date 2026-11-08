@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CourseChestConfigService } from '../../data-access/chest-game/course-chest-config.service';
+import type { CourseChestConfig } from '../../domain/chest-game';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from '../../data-access/roadmap/roadmap-selection';
@@ -32,6 +34,20 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       providers: [
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
+        {
+          provide: CourseChestConfigService,
+          useValue: {
+            fetch: (): Observable<CourseChestConfig> =>
+              of({
+                enabled: true,
+                rewardCoins: 2,
+                cooldownHours: 6,
+                jitterPercent: 25,
+                expirationHours: null,
+              }),
+            save: vi.fn(),
+          },
+        },
         // The roadmap only carries the course id: its name comes from Courses.
         {
           provide: CoursesService,
@@ -105,6 +121,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       'Mapa de aprendizaje',
       'Mapas del curso',
       'Insignias',
+      'Cofre del tesoro',
     ]);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(page.textContent).toContain('map view');
@@ -214,7 +231,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(TestBed.inject(RoadmapSelection).selected()).toBeNull();
   });
 
-  // The map, roadmaps and badges tabs each keep their own route or query state.
+  // The map, roadmaps, badges and chest tabs each keep their own route or query state.
   describe('the tabs', () => {
     beforeEach(() => {
       // The shared routes have no badges child; these mirror roadmap.routes.ts with all three.
@@ -251,13 +268,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       harness.detectChanges();
     }
 
-    // Rule: the shell lists «Mapa de aprendizaje», «Mapas del curso» and «Insignias» in that
-    // order, as the tabs nodes, roadmaps and badges
-    // (CourseEditorPageComponent.tabs; courseEditor.tab* in es.json).
-    // Given the editor opened on its default route
-    // When the tab list is read
-    // Then each label sits on the tab id it opens, in that order
-    it('labels the three tabs in order and ties each label to its tab id', async () => {
+    it('labels the four tabs in order and ties each label to its tab id', async () => {
       const page = await open(COURSE_SEED_ID);
       const tabs = [...page.querySelectorAll<HTMLElement>('[role="tab"]')];
 
@@ -267,15 +278,10 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
         ['nodes', 'Mapa de aprendizaje'],
         ['roadmaps', 'Mapas del curso'],
         ['badges', 'Insignias'],
+        ['chest', 'Cofre del tesoro'],
       ]);
     });
 
-    // Rule: the active tab follows the child route in the outlet: `map` (and the empty path that
-    // redirects to it) is the nodes tab, `roadmaps` and `badges` are their own (activeTab
-    // JSDoc); «Editar los nodos en la materia» belongs to the nodes tab only.
-    // Given the editor opened on each child route
-    // When the page settles
-    // Then activeTab, the one selected tab, the outlet panel id and the nodes-only link agree
     it.each<[string, string, string]>([
       ['', 'nodes', 'map view'],
       ['/map', 'nodes', 'map view'],
@@ -292,12 +298,45 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       expect(page.textContent?.includes('Editar los nodos en la materia')).toBe(id === 'nodes');
     });
 
-    // Rule: ?roadmap= travels only between the nodes and learning map tabs, which edit the same
-    // roadmap (REPO-03, selectTab inline comment); the badges tab drops it, so coming back from
-    // there opens the primary roadmap.
-    // Given the map of the non-primary roadmap r2
-    // When «Insignias» is chosen, then «Mapa de aprendizaje»
-    // Then neither address has ?roadmap=, no callout shows and the store holds the primary one
+    it('opens the chest settings from ?tab=cofre on any route, and only for that value', async () => {
+      const page = await open(COURSE_SEED_ID, '/graph?tab=cofre');
+
+      expect(editor().activeTab()).toBe('chest');
+      expect(tab(page, 'chest').getAttribute('aria-selected')).toBe('true');
+      expect(page.querySelector('#course-editor-panel-chest')).not.toBeNull();
+
+      await harness.navigateByUrl(at('/map?tab=otra'));
+      harness.detectChanges();
+
+      expect(editor().activeTab()).toBe('nodes');
+      expect(page.querySelector('#course-editor-panel-chest')).toBeNull();
+    });
+
+    it.each<[string, string]>([
+      ['nodes', '/map'],
+      ['roadmaps', '/roadmaps'],
+      ['badges', '/badges'],
+    ])('choosing the %s tab from the chest settings opens %s', async (id, suffix) => {
+      const page = await open(COURSE_SEED_ID, '/map?tab=cofre');
+
+      await choose(page, id);
+
+      expect(TestBed.inject(Router).url).toBe(at(suffix));
+      expect(editor().activeTab()).toBe(id);
+    });
+
+    it.each(['/map', '/badges'])(
+      'choosing the chest tab on %s keeps the route and adds ?tab=cofre',
+      async suffix => {
+        const page = await open(COURSE_SEED_ID, suffix);
+
+        await choose(page, 'chest');
+
+        expect(TestBed.inject(Router).url).toBe(at(`${suffix}?tab=cofre`));
+        expect(editor().activeTab()).toBe('chest');
+      },
+    );
+
     it('drops ?roadmap= on the badges tab and comes back to the primary roadmap', async () => {
       const page = await open(COURSE_SEED_ID, '/map?roadmap=r2');
       const router = TestBed.inject(Router);
@@ -311,11 +350,6 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       expect(TestBed.inject(RoadmapStore).roadmapId()).toBeNull();
     });
 
-    // Rule: the «not the primary roadmap» callout shows only while ?roadmap= is set and the active
-    // tab edits that roadmap, nodes or learning map (showOtherRoadmap JSDoc, isRoadmapTab).
-    // Given each route with ?roadmap=r2, and the learning map without it
-    // When the page settles
-    // Then showOtherRoadmap and the callout are on for the map and the learning map only
     it.each<[string, boolean]>([
       ['/map?roadmap=r2', true],
       ['/graph?roadmap=r2', true],
@@ -329,11 +363,6 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       expect(page.querySelector('.other-roadmap') !== null).toBe(shown);
     });
 
-    // Rule: the shell tightens its spacing only on the learning map tab, which needs the height
-    // (learning-map-editor.md, «Screen structure»: `is-compact` in course-editor-page).
-    // Given the editor on each routed tab
-    // When the page settles
-    // Then the page root is compact on the learning map tab alone
     it.each<[string, boolean]>([
       ['/graph', true],
       ['/map', true],
@@ -345,11 +374,6 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
       expect(page.querySelector('.rm-page')?.classList.contains('is-compact')).toBe(compact);
     });
 
-    // Rule: the compact header follows the tab live, without a reload (the class is bound to
-    // activeTab).
-    // Given the editor on the map
-    // When «Insignias» is chosen
-    // Then the page root turns compact and back
     it('turns the compact header off when leaving the map', async () => {
       const page = await open(COURSE_SEED_ID, '/map');
       const compact = (): boolean | undefined =>

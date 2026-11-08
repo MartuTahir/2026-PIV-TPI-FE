@@ -73,6 +73,23 @@ describe('ProfessorAssignmentModalComponent', () => {
     expect(emitted).toBeUndefined();
   });
 
+  it('filters the candidates by role from chips over the table, not from a column filter', () => {
+    expect(component.candidateColumns().some(column => column.filterable)).toBe(false);
+    expect(component.candidateRoleOptions()).toEqual([
+      { value: 'teacher', label: 'Docente' },
+      { value: 'student', label: 'Estudiante' },
+    ]);
+
+    component.roleFilter.set(['student']);
+
+    expect(component.candidateRows().map(row => row['id'])).toEqual(['stu-001']);
+  });
+
+  it('names the candidates table for screen readers', () => {
+    const caption = (fixture.nativeElement as HTMLElement).querySelector('generic-table caption');
+    expect(caption?.textContent?.trim()).toBe('Asignar profesor');
+  });
+
   it('renders a name search box inside the generic table', () => {
     const search = fixture.debugElement.query(By.css('generic-table input[type="search"]'));
     expect(search).toBeTruthy();

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -69,6 +69,58 @@ describe('professor credit query context', () => {
     isStudent.set(false);
     subject.set(null);
     expect(context.query()).toBeUndefined();
+  });
+  it('opens Until on today, which asks for no range until Since is typed, and clears back to it', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 3, 22, 30));
+    try {
+      const part = {
+        paramMap: of(convertToParamMap({ cohortId: 'c1' })),
+        snapshot: { paramMap: convertToParamMap({ cohortId: 'c1' }) },
+      };
+      TestBed.configureTestingModule({
+        providers: [
+          provideSpanishI18n(),
+          { provide: ActivatedRoute, useValue: { ...part, pathFromRoot: [part] } },
+          {
+            provide: CohortContextFacade,
+            useValue: {
+              cohort: signal({ id: 'c1', aiEnabled: true }),
+              isStudent: signal(false),
+              canWrite: signal(false),
+            },
+          },
+          { provide: TokenStoreService, useValue: { userId: signal('teacher') } },
+        ],
+      });
+      const context = TestBed.runInInjectionContext(createCourseCreditContext);
+      TestBed.inject(ApplicationRef).tick();
+      expect(context.from()).toBe('');
+      expect(context.to()).toBe('2026-11-03');
+      expect(context.halfRange()).toBe(false);
+      // Untouched, the two days still mean the whole history: no error and no range sent.
+      expect(context.applyRange()).toBe(true);
+      expect(context.rangeError()).toBe(false);
+      expect(context.query()?.from).toBeUndefined();
+      expect(context.query()?.to).toBeUndefined();
+      // Since alone is enough to ask for a range up to today.
+      context.from.set('2026-10-01');
+      expect(context.applyRange()).toBe(true);
+      expect(context.query()?.from).toBe('2026-10-01');
+      expect(context.query()?.to).toBe('2026-11-03');
+      // Another Until without Since is half a range, as before.
+      context.from.set('');
+      context.to.set('2026-10-20');
+      expect(context.halfRange()).toBe(true);
+      expect(context.applyRange()).toBe(false);
+      context.clearRange();
+      expect(context.from()).toBe('');
+      expect(context.to()).toBe('2026-11-03');
+      expect(context.rangeError()).toBe(false);
+      expect(context.query()?.from).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('formats exact USD without rounding and handles unknown domains and denied access safely', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });

@@ -20,6 +20,8 @@ export interface SectionResource {
   readonly url: string | null;
   /** Source format a teacher can edit in the node drawer. */
   readonly richContentFormat?: 'html' | 'markdown';
+  /** This Courses content is a GitHub repository, edited through its published file selection. */
+  readonly repository?: boolean;
   /**
    * Its title opens and closes what the embedding page draws under the row (`resourceDetail`),
    * instead of asking the page to open it, e.g. the folders of a repository.

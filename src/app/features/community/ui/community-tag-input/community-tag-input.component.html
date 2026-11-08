@@ -1,4 +1,4 @@
-<div class="field-container" [class.disabled]="disabled()" [class.has-error]="!!error()">
+<div class="field-container" [class.disabled]="disabled()" [class.has-error]="!!displayedError()">
   @if (label()) {
     <div class="label-row">
       <label [id]="labelId" [for]="inputId" class="field-label">
@@ -13,7 +13,7 @@
     </div>
   }
 
-  <div class="tag-input-box" [class.focused]="isFocused()" [class.error]="!!error()">
+  <div class="tag-input-box" [class.focused]="isFocused()" [class.error]="!!displayedError()">
     @if (tags().length > 0) {
       <div class="chips-list" role="list" [attr.aria-label]="label() || 'Etiquetas'">
         @for (tag of tags(); track tag; let i = $index) {
@@ -55,7 +55,8 @@
         [attr.aria-controls]="dropdownId"
         [attr.aria-activedescendant]="activeDescendantId()"
         [attr.aria-labelledby]="labelId"
-        [attr.aria-invalid]="!!error()"
+        [attr.aria-invalid]="!!displayedError()"
+        [attr.aria-describedby]="displayedError() ? errorId : null"
       />
     } @else {
       <span class="max-reached-notice">{{ 'community.postEditor.maxTagsReached' | t }}</span>
@@ -106,8 +107,8 @@
     </ul>
   }
 
-  @if (error()) {
-    <p class="field-error" role="alert">{{ error() }}</p>
+  @if (displayedError()) {
+    <p class="field-error" role="alert" [id]="errorId">{{ displayedError() }}</p>
   } @else if (hint()) {
     <p class="field-hint">{{ hint() }}</p>
   }

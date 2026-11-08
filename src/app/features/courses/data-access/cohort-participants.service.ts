@@ -1,9 +1,11 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
+import { readAllPages } from '../../accounting/data-access/read-all-pages';
 
 import {
   AssignParticipantGroupRequest,
@@ -16,6 +18,9 @@ import {
   CohortParticipantPageResponse,
   UpdateCohortProfessorStatusRequest,
 } from './cohort-participant.models';
+
+/** The largest page the participants endpoint serves; the whole roster is read in pages of it. */
+const ALL_PARTICIPANTS_PAGE_SIZE = 100;
 
 /**
  * Reactive data-access service for managing and querying cohort participants.
@@ -64,6 +69,44 @@ export class CohortParticipantsService {
         url: `${endpoint}?${params.toString()}`,
         ...(options.quiet ? { context: skipErrorToast() } : {}),
       };
+    });
+  }
+
+  /**
+   * Every participant of a cohort, read page by page (100 per request, up to
+   * `MAX_PAGES_PER_READ` pages). The participants screen filters by group and status, sorts and
+   * exports on the client, so it needs the whole roster: reading only the first page left
+   * everyone past the 100th out of the list, the export and the withdrawals.
+   * The answer is one page envelope whose `content` holds every page, with the totals untouched.
+   * Skips the global toast: the screen shows the load error itself.
+   *
+   * `refresh` is read with the cohort: every change of it reads the roster again, so a signal
+   * bumped elsewhere (the professors assigned from the cohort layout) refreshes the list.
+   */
+  getAllCohortParticipantsResource(
+    cohortId: () => string | null | undefined,
+    refresh: () => unknown = () => undefined,
+  ): ResourceRef<CohortParticipantPageResponse | undefined> {
+    return rxResource({
+      // No cohort yet (null or empty): nothing is asked. A new object per read, so a change of
+      // `refresh` alone asks again even though the id is the same string.
+      params: () => {
+        const id = cohortId()?.trim() ?? '';
+        return id ? { id, refresh: refresh() } : undefined;
+      },
+      stream: ({ params: { id } }) => {
+        const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace('{cohortId}', encodeURIComponent(id));
+        return readAllPages(
+          page =>
+            this.httpService.get<CohortParticipantPageResponse>(
+              `${endpoint}?page=${page}&size=${ALL_PARTICIPANTS_PAGE_SIZE}`,
+              { context: skipErrorToast() },
+            ),
+          participant => participant.id,
+          first => first.totalPages,
+          (first, content) => ({ ...first, content }),
+        );
+      },
     });
   }
 

@@ -1,4 +1,4 @@
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
 import { Observable } from 'rxjs';
@@ -40,11 +40,15 @@ export interface TrustedDevicesList {
 export class TrustedDevicesApi {
   private readonly http = inject(HttpGenericService);
 
-  /** Carries `SKIP_ERROR_TOAST`: the card explains a failed read itself (retry, or a stale-list warning). */
-  list(): Observable<TrustedDevicesList> {
-    return this.http.get<TrustedDevicesList>(API.trustedDevices, {
+  /**
+   * The person's trusted devices as a resource: `reload()` re-reads them. It carries
+   * `SKIP_ERROR_TOAST`: the card explains a failed read itself (retry, or a stale-list warning).
+   */
+  listResource(): HttpResourceRef<TrustedDevicesList | undefined> {
+    return this.http.resource<TrustedDevicesList>(() => ({
+      url: API.trustedDevices,
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-    });
+    }));
   }
 
   /** Sends the name unchanged; the server trims it, clears null/empty/blank names and returns the updated item. */

@@ -1,4 +1,10 @@
-import { RelativeTimeUnit, relativeTimeParts } from '../../../../../core/format';
+import {
+  FALLBACK_DATE_TIME_PATTERN,
+  formatInstant,
+  RegionalFormatService,
+  RelativeTimeUnit,
+  relativeTimeParts,
+} from '../../../../../core/format';
 import { I18nPort } from '../../../../../core/i18n';
 
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
@@ -35,6 +41,12 @@ const ELAPSED_UNITS: Readonly<Partial<Record<RelativeTimeUnit, ElapsedUnit>>> = 
   day: 'days',
 };
 
+/** Default zone used by pure helpers when no page formatter is supplied. */
+const DEFAULT_TIME_ZONE = 'America/Argentina/Cordoba';
+
+/** Date-time formatter supplied by the screen so the pure notice builder follows SYS-02..04. */
+type RegionalFormatter = Pick<RegionalFormatService, 'dateTime'>;
+
 /** Spanish sentence for a source that never published. */
 export const NEVER_PUBLISHED_TEXT = 'sin eventos';
 
@@ -54,6 +66,7 @@ export interface FreshnessNotice {
 export const STALE_TITLE = 'Datos posiblemente desactualizados';
 
 /** Title of the callout when only some metrics cannot be computed yet. */
+// i18n-exempt: Spanish fallback; the dictionaries hold the translation
 export const METRICS_PENDING_TITLE = 'Métricas sin datos todavía';
 
 /**
@@ -109,33 +122,33 @@ export function humanDuration(minutes: number | null, i18n?: I18nPort): string {
   return translatedOr(
     i18n,
     `admin.reportBuilder.freshness.${parts.value === 1 ? 'oneDayAgo' : 'daysAgo'}`,
+    // i18n-exempt: Spanish fallback; the dictionaries hold the translation
     parts.value === 1 ? 'hace 1 día' : `hace ${parts.value} días`,
     { count: parts.value },
   );
 }
 
 /**
- * The cut-off instant as the admin reads it: `dd/MM/yyyy HH:mm` in the local timezone.
+ * The cut-off instant as the admin reads it, using the active regional settings.
  *
- * The old template formatted it with `DatePipe`, which every screen configured with its own
- * mask; this module is the single place that decides the shape, so the builder and any future
- * consumer agree.
+ * The page supplies the regional formatter; the default keeps this pure helper safe for callers
+ * and tests that do not have Angular injection available.
  *
  * @param asOf ISO instant of the last event covered by the report, or null
  * @returns the formatted instant, or null when it is absent or not parseable
  */
-export function formatCutoff(asOf: string | null): string | null {
+export function formatCutoff(asOf: string | null, formatter?: RegionalFormatter): string | null {
   if (asOf === null) {
     return null;
   }
-  const date = new Date(asOf);
-  if (Number.isNaN(date.getTime())) {
+  const instant = new Date(asOf);
+  if (Number.isNaN(instant.getTime())) {
     return null;
   }
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
+  return (
+    formatter?.dateTime(asOf) ??
+    formatInstant(asOf, FALLBACK_DATE_TIME_PATTERN, 'es-AR', DEFAULT_TIME_ZONE)
+  );
 }
 
 /**
@@ -184,23 +197,27 @@ export function delayedSourcesSentence(
  *
  * @param freshness freshness of the run as the backend sent it, or null when not reported
  * @param unavailableLabels UI labels of the metrics the reporting engine cannot compute yet
+ * @param i18n active translation port, when the caller has one
+ * @param formatter active regional date-time formatter, when the caller has one
  * @returns the notice to render, or null when there is nothing to say (fresh and complete)
  */
 export function buildFreshnessNotice(
   freshness: DataFreshness | null,
   unavailableLabels: readonly string[],
   i18n?: I18nPort,
+  formatter?: RegionalFormatter,
 ): FreshnessNotice | null {
   const paragraphs: string[] = [];
 
   // A run without freshness says nothing about it: there is no "not reported" notice.
   if (freshness?.stale) {
-    const cutoff = formatCutoff(freshness.asOf);
+    const cutoff = formatCutoff(freshness.asOf, formatter);
     paragraphs.push(
       cutoff === null
         ? translatedOr(
             i18n,
             'admin.reportBuilder.freshness.noEvents',
+            // i18n-exempt: Spanish fallback; the dictionaries hold the translation
             'Ninguna de las fuentes publicó eventos todavía.',
           )
         : translatedOr(
@@ -214,6 +231,7 @@ export function buildFreshnessNotice(
       translatedOr(
         i18n,
         'admin.reportBuilder.freshness.threshold',
+        // i18n-exempt: Spanish fallback; the dictionaries hold the translation
         `Alguna fuente superó los ${freshness.thresholdMinutes} minutos sin novedades.`,
         { minutes: freshness.thresholdMinutes },
       ),
@@ -229,6 +247,7 @@ export function buildFreshnessNotice(
       translatedOr(
         i18n,
         'admin.reportBuilder.freshness.unavailable',
+        // i18n-exempt: Spanish fallback; the dictionaries hold the translation
         `Las siguientes métricas aún no se encuentran disponibles para este período o integración: ${unavailableLabels.join(', ')}.`,
         { metrics: unavailableLabels.join(', ') },
       ),

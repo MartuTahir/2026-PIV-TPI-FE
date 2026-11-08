@@ -4,13 +4,19 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericInput,
+  GenericPagination,
   GenericSearchField,
   GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../../core/organization/organization-route.util';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 
@@ -25,6 +31,7 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { domainLabel } from '../../data-access/ai-domain-labels';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainsRankingCardsComponent } from '../../ui/domains-ranking-cards/domains-ranking-cards.component';
 import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/domains-ranking-table.component';
@@ -40,63 +47,65 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
   selector: 'app-domains-ranking-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     GenericInput,
+    GenericPagination,
     GenericSearchField,
     GenericTitle,
     GenericViewToggle,
     HelpHintComponent,
     TPipe,
+    ConsumptionPageHeadComponent,
     ConsumptionStateComponent,
     DomainsRankingCardsComponent,
     DomainsRankingTableComponent,
   ],
   template: `
     <section class="domains-ranking-page" aria-labelledby="domains-page-title">
-      <header class="page-header">
-        <div>
-          <div class="title-row">
-            <generic-title id="domains-page-title" [level]="1">
-              {{ 'admin.aiConsumption.domainsRanking.title' | t }}
-            </generic-title>
-            <app-help-hint [topic]="help.domainUsage" />
-          </div>
-        </div>
-      </header>
-
-      <div
-        class="toolbar-row"
-        role="search"
-        [attr.aria-label]="'admin.aiConsumption.domainsRanking.filtersAria' | t"
-      >
-        <generic-input
-          class="filter-from"
-          type="date"
-          [label]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
-          [value]="from() ?? ''"
-          [max]="to() ?? ''"
-          (valueChange)="onFromChange($event)"
-        />
-
-        <generic-input
-          class="filter-to"
-          type="date"
-          [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
-          [value]="to() ?? ''"
-          [min]="from() ?? ''"
-          [max]="today"
-          (valueChange)="onToChange($event)"
-        />
-
-        <div class="search-field">
-          <generic-search-field
-            class="domain-search"
-            [label]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
-            [placeholder]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
-            [(value)]="searchTerm"
+      <app-consumption-page-head>
+        <generic-title id="domains-page-title" [level]="1">
+          {{ 'admin.aiConsumption.domainsRanking.title' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help.domainUsage" />
+        <div
+          filters
+          class="toolbar-row"
+          role="search"
+          [attr.aria-label]="'admin.aiConsumption.domainsRanking.filtersAria' | t"
+        >
+          <generic-input
+            class="filter-from"
+            type="date"
+            [label]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
+            labelHidden
+            [prefix]="'admin.aiConsumption.domainsRanking.filterFrom' | t"
+            [value]="from()"
+            [max]="to()"
+            (valueChange)="onFromChange($event)"
           />
-        </div>
 
-        <div class="view-toggle">
+          <generic-input
+            class="filter-to"
+            type="date"
+            [label]="'admin.aiConsumption.domainsRanking.filterTo' | t"
+            labelHidden
+            [prefix]="'admin.aiConsumption.domainsRanking.filterTo' | t"
+            [value]="to()"
+            [min]="from()"
+            [max]="today"
+            (valueChange)="onToChange($event)"
+          />
+
+          <div class="search-field">
+            <generic-search-field
+              class="domain-search"
+              [label]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
+              [placeholder]="'admin.aiConsumption.domainsRanking.searchPlaceholder' | t"
+              [value]="searchTerm()"
+              (valueChange)="onSearchChange($event)"
+            />
+          </div>
+
           <generic-view-toggle
             [mode]="viewMode()"
             (modeChange)="onViewModeChange($event)"
@@ -105,7 +114,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
             [listLabel]="'admin.aiConsumption.domainsRanking.viewList' | t"
           />
         </div>
-      </div>
+      </app-consumption-page-head>
 
       <app-consumption-state
         [loading]="query.isLoading()"
@@ -117,18 +126,38 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
       >
         @if (viewMode() === 'list') {
           <app-domains-ranking-table
-            [items]="filteredItems()"
+            [items]="paginatedItems()"
             [filters]="filters()"
             [viewMode]="viewMode()"
             (detailRequested)="openDetail($event)"
           />
         } @else {
           <app-domains-ranking-cards
-            [items]="filteredItems()"
+            [items]="paginatedItems()"
             [filters]="filters()"
             [viewMode]="viewMode()"
             (detailRequested)="openDetail($event)"
           />
+        }
+
+        @if (filteredItems().length > pageSize()) {
+          <div class="pagination-row">
+            <generic-pagination
+              appAnnouncePagination
+              [noun]="'admin.aiConsumption.domainsRanking.pagination.noun' | t"
+              [page]="page()"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="[10, 12, 20]"
+              [total]="filteredItems().length"
+              [navLabel]="'admin.aiConsumption.domainsRanking.pagination.nav' | t"
+              [previousLabel]="'admin.aiConsumption.domainsRanking.pagination.previous' | t"
+              [nextLabel]="'admin.aiConsumption.domainsRanking.pagination.next' | t"
+              [showingLabel]="'admin.aiConsumption.domainsRanking.pagination.showing' | t"
+              [ofLabel]="'admin.aiConsumption.domainsRanking.pagination.of' | t"
+              (pageChange)="onPageChange($event)"
+              (pageSizeChange)="onPageSizeChange($event)"
+            />
+          </div>
         }
       </app-consumption-state>
     </section>
@@ -188,6 +217,21 @@ export class DomainsRankingPageComponent {
     });
   });
 
+  /** Page size */
+  readonly pageSize = signal(10);
+
+  /** Current zero-based page (`page` in the URL), kept inside the pages the search still leaves. */
+  readonly page = computed(() => {
+    const requested = Math.max(0, parseInt(this.queryParamMap().get('page') ?? '0', 10) || 0);
+    const lastPage = Math.max(0, Math.ceil(this.filteredItems().length / this.pageSize()) - 1);
+    return Math.min(requested, lastPage);
+  });
+
+  readonly paginatedItems = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.filteredItems().slice(start, start + this.pageSize());
+  });
+
   readonly problem = computed(() => {
     const error = this.query.error();
     return error ? toConsumptionProblem(error) : null;
@@ -200,15 +244,37 @@ export class DomainsRankingPageComponent {
   openDetail(domain: string): void {
     if (isAiDomain(domain)) {
       // The search box does not write to the URL, so the current term is merged in here.
-      void this.router.navigate(['/admin/ai-consumption/domains', domain], {
+      const base = scopeOrganizationPath(
+        organizationPathPrefix(this.router.url),
+        '/admin/ai-consumption/domains',
+      );
+      void this.router.navigate([base, domain], {
         queryParams: { q: this.searchTerm().trim() || null },
         queryParamsHandling: 'merge',
       });
     }
   }
 
+  /** A new search starts again from the first page. */
   onSearchChange(term: string): void {
     this.searchTerm.set(term);
+    if (this.queryParamMap().has('page')) {
+      this.onPageChange(0);
+    }
+  }
+
+  onPageChange(page: number): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: page > 0 ? String(page) : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.onPageChange(0);
   }
 
   onViewModeChange(mode: ViewMode): void {

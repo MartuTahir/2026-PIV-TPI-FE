@@ -104,4 +104,50 @@ describe('EvidenceProvenanceComponent', () => {
     });
     expect(root.querySelector('generic-callout')?.textContent).toContain('no marcó esta cifra');
   });
+
+  it('stays quiet while most of the code appeared typed, and warns from half of it', async () => {
+    const root = await answer({
+      attemptId: 'a1',
+      estimated: true,
+      typedChars: 900,
+      pastedChars: 100,
+      aiSimilarChars: 0,
+      unexplainedChars: 0,
+      totalChars: 1000,
+    });
+    expect(fixture.componentInstance.level()).toBeNull();
+    expect(root.querySelector('generic-callout')).toBeNull();
+  });
+
+  it('warns when half of the code did not appear typed', async () => {
+    await answer({
+      attemptId: 'a1',
+      estimated: true,
+      typedChars: 500,
+      pastedChars: 500,
+      aiSimilarChars: 0,
+      unexplainedChars: 0,
+      totalChars: 1000,
+    });
+    expect(fixture.componentInstance.level()).toBe('warning');
+  });
+
+  it('turns the notice into a danger when almost nothing appeared typed', async () => {
+    const root = await answer({
+      attemptId: 'a1',
+      estimated: true,
+      typedChars: 34,
+      pastedChars: 56836,
+      aiSimilarChars: 0,
+      unexplainedChars: 0,
+      totalChars: 56870,
+    });
+    expect(fixture.componentInstance.level()).toBe('danger');
+    expect(root.querySelector('generic-callout')?.textContent).toContain('100 %');
+    const rowTone = fixture.componentInstance.rowTone;
+    expect(rowTone({ id: 'pasted', share: 100 })).toBe('danger');
+    expect(rowTone({ id: 'pasted', share: 60 })).toBe('gold');
+    expect(rowTone({ id: 'pasted', share: 20 })).toBeNull();
+    expect(rowTone({ id: 'typed', share: 100 })).toBeNull();
+  });
 });

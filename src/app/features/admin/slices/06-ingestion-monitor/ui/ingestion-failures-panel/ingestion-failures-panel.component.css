@@ -28,6 +28,12 @@
   align-items: center;
 }
 
+.custom-period-note {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 /* Full width: the kit lays the summary left, the pages centred and the rows per page right. */
 .pager-row {
   display: block;

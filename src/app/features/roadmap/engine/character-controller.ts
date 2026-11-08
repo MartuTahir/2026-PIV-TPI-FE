@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
 import { isAssetLoadCancelled } from './asset-load-cancelled';
+import { AvatarDancePlayback } from '../../harbor/data-access/avatar-dance-playback';
 import type { AvatarBuild } from './avatar-modular.service';
 import type { View } from './camera-controller';
 import type { Avatar } from '../domain/world-gen/world-gen';
@@ -23,6 +24,7 @@ const SPEED_BASE = 1.92;
 const MULT_RUN = 1.75;
 // Third-person turn (rad/s): A/D turn, W/S advance (tank controls).
 const VEL_TURN = 2.6;
+const MOVE_KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
 
 export class CharacterController {
   public char: THREE.Group | null = null;
@@ -32,6 +34,8 @@ export class CharacterController {
   private runClip: THREE.AnimationClip | null = null;
   private idleClip: THREE.AnimationClip | null = null;
   private curAction: THREE.AnimationAction | null = null;
+  /** The emote on the student's character; it ends on its own, or when they move. */
+  private emote: AvatarDancePlayback | null = null;
   private keys = new Set<string>();
   private disposers: (() => void)[] = [];
   private wallToastAt = 0;
@@ -148,6 +152,7 @@ export class CharacterController {
 
     if (this.char) {
       scene.remove(this.char);
+      this.stopEmote(true);
       this.mixer?.stopAllAction();
       this.mixer = null;
       this.curAction = null;
@@ -215,6 +220,32 @@ export class CharacterController {
     this.curAction?.fadeOut(0.15);
     next.reset().fadeIn(0.15).play();
     this.curAction = next;
+  }
+
+  /**
+   * Plays an emote clip once from the standing pose and goes back to idle when it ends.
+   * Refused while the character walks; moving or a click destination cuts it short.
+   */
+  playEmote(clip: THREE.AnimationClip): boolean {
+    if (!this.mixer || !this.char || this.inputBlocked || this.isMoving()) return false;
+    this.play(this.idleClip);
+    this.emote ??= new AvatarDancePlayback(this.mixer, this.curAction);
+    this.emote.play(clip);
+    return true;
+  }
+
+  isEmoting(): boolean {
+    return this.emote?.playing ?? false;
+  }
+
+  /** Back to the idle pose; `immediate` skips the blend (rebuilt or leaving avatar). */
+  stopEmote(immediate = false): void {
+    this.emote?.stop(immediate);
+    if (immediate) this.emote = null;
+  }
+
+  private isMoving(): boolean {
+    return this.target !== null || [...this.keys].some(k => MOVE_KEYS.includes(k));
   }
 
   hexAt(x: number, z: number): string {
@@ -287,6 +318,9 @@ export class CharacterController {
     }
 
     const moving = mv.lengthSq() > 0;
+    // Walking, or a blocked overlay, ends the emote: the character must not slide while dancing.
+    if (this.emote && (moving || isLocked)) this.stopEmote(true);
+    const emoting = this.isEmoting();
     const px0 = char.position.x;
     const pz0 = char.position.z;
     // Run with Shift: 75% faster than walking (which is already 20% more than before).
@@ -303,7 +337,7 @@ export class CharacterController {
       if (view !== 'third' || seekingTarget) char.rotation.y = Math.atan2(mv.x, mv.y);
       this.play(running ? this.runClip : this.walkClip);
       if (!this.mixer) char.position.y = Math.abs(Math.sin(t * (running ? 14 : 10))) * 0.08;
-    } else {
+    } else if (!emoting) {
       this.play(this.idleClip);
       if (!this.mixer) char.position.y = 0;
     }
@@ -373,7 +407,8 @@ export class CharacterController {
     } else {
       this.stepElapsed = 0;
     }
-    this.mixer?.update(dt);
+    if (emoting && this.emote) this.emote.update(dt);
+    else this.mixer?.update(dt);
   }
 
   /** Advances RGB and pets of the modular avatar (no-op with a legacy body). */
@@ -389,6 +424,7 @@ export class CharacterController {
   dispose(): void {
     this.disposers.forEach(d => d());
     this.disposers = [];
+    this.stopEmote(true);
     this.mixer?.stopAllAction();
     this.mixer = null;
     this.curAction = null;

@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalBenefitType,
@@ -220,6 +221,7 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
 })
 export class GoalRowComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   protected readonly link = injectManageMarketLink();
 
@@ -271,7 +273,7 @@ export class GoalRowComponent {
     const goal = this.goal();
     const remaining = goalRemainingTimeText(goal, this.now());
     return {
-      date: goalClosingDate(this.i18n, goal.closesAt),
+      date: goalClosingDate(this.i18n, this.format, goal.closesAt),
       remaining: remaining ? this.i18n.t(remaining.key, remaining.params) : null,
     };
   });

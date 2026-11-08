@@ -1,5 +1,5 @@
 import { HttpContext } from '@angular/common/http';
-import { computed, effect, inject, Injectable, Injector, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
 
 import { Observable, of } from 'rxjs';
 
@@ -49,6 +49,17 @@ export class OrganizationContextService {
   readonly organization = this.currentOrganization.asReadonly();
   readonly slug = computed(() => this.currentOrganization()?.slug ?? null);
   readonly revision = this.revisionState.asReadonly();
+
+  constructor() {
+    // Resetting the personal accent, or discarding an unsaved preview, leaves nothing on screen:
+    // the organization colour comes back instead of the theme's own.
+    effect(() => {
+      const color = this.currentOrganization()?.primaryColor;
+      if (color && this.accent.accent() === null && this.accent.active() === null) {
+        untracked(() => this.accent.preview(color));
+      }
+    });
+  }
 
   /** Loads one organization and shares its resource with concurrent route activations. */
   load(slug: string): Observable<PublicOrganization> {
@@ -108,8 +119,12 @@ export class OrganizationContextService {
     } else {
       this.currentOrganization.set(organization);
     }
-    if (organization.primaryColor) this.accent.preview(organization.primaryColor);
-    else this.accent.discardPreview();
+    // A personal accent wins over the organization colour, which only fills in when there is none.
+    if (organization.primaryColor && this.accent.accent() === null) {
+      this.accent.preview(organization.primaryColor);
+    } else {
+      this.accent.discardPreview();
+    }
   }
 
   private parseOrganization(value: unknown): PublicOrganization {

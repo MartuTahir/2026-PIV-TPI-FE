@@ -1,9 +1,9 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericBadge, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { AppDateTimePipe } from '../../../../../../core/format';
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { HistoryVersionView } from '../../data-access/parameter-history.model';
@@ -27,7 +27,7 @@ interface VersionItem {
 @Component({
   selector: 'app-parameter-history-list',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericTooltip, ParameterValueComponent, TPipe],
+  imports: [AppDateTimePipe, GenericBadge, GenericTooltip, ParameterValueComponent, TPipe],
   templateUrl: './parameter-history-list.component.html',
   styleUrl: './parameter-history-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

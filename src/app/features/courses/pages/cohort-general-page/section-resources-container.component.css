@@ -32,6 +32,15 @@
   color: var(--tpi-text-secondary);
 }
 
+/* A row whose state is not known yet: it is not an action, so it reads muted and not clickable. */
+.node-loading {
+  opacity: 0.72;
+}
+
+.node-loading .node-icon {
+  color: var(--tpi-text-secondary);
+}
+
 .node-copy {
   display: grid;
   min-width: 0;
@@ -98,6 +107,12 @@
 .node-actions {
   display: flex;
   gap: var(--space-2);
+}
+
+.node-repeat-reason {
+  align-self: center;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
 }
 
 .challenge-status {

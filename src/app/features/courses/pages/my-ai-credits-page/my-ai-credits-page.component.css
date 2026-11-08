@@ -1,0 +1,208 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.balance {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The help sits beside the title, never inside the heading. */
+.title-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.title-help > h2 {
+  margin: 0;
+}
+
+/* What is left to use comes first and alone; what was received and used follows. */
+.main {
+  max-inline-size: 24rem;
+}
+
+.secondary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+  max-inline-size: 36rem;
+}
+
+.debt {
+  margin: 0;
+  color: var(--tpi-danger);
+  font-weight: 600;
+}
+
+.blocked {
+  margin: 0;
+  font-weight: 600;
+}
+
+.updated {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* The ledger follows the coin movements of Accounting, so both histories look alike. */
+.ledger {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.head {
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+}
+
+.title generic-icon {
+  color: var(--accent-primary-fill);
+}
+
+.notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  border-block: 1px solid var(--border-subtle);
+}
+
+.state {
+  padding: var(--space-4);
+}
+
+.day {
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+.day-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
+}
+
+/* The first movement "Ver más" brings takes the focus by code; keyboard users must see it. */
+.row:focus-visible,
+.title:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary-fill) 16%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--accent-primary-fill) 45%, transparent);
+  border-radius: var(--radius-control);
+}
+
+.row-main {
+  min-width: 0;
+}
+
+.name,
+.meta {
+  margin: 0;
+}
+
+.name {
+  color: var(--text-primary);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sign says the direction; the color only helps. The unit goes under the number, so a narrow
+   screen keeps its width for the name. */
+.amount {
+  display: grid;
+  justify-items: end;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.amount.up {
+  color: var(--good);
+}
+
+.amount small {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.foot {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* The filter row sits under the title, as in the Accounting movements. */
+.filters {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}

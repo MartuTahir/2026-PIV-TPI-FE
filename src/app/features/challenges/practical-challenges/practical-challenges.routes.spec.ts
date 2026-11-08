@@ -159,6 +159,22 @@ describe('practical challenge authorization', () => {
     expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
   });
 
+  it('restricts the challenge rubric page to the professors who author challenges and loads it lazily', () => {
+    const rubricRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'rubric/:challengeId',
+    );
+    const guards = rubricRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+    expect(rubricRoute?.loadComponent).toBeDefined();
+    expect(rubricRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    role.set('STUDENT');
+    expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
+  });
+
   it('asks the setup page before leaving it with unsaved work', () => {
     const setupRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'setup/:challengeId',

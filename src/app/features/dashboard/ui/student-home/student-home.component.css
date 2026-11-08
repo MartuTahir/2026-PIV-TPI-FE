@@ -1,62 +1,396 @@
 :host {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
-.details {
+.hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: stretch;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-6);
 }
 
-.details > generic-card {
-  display: contents;
+.hero.first {
+  grid-template-columns: 21rem minmax(0, 1fr);
 }
 
-.details > generic-card section {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+/* Softer than on the sign-in screen: here the message has to lead, not the robot. */
+.robot {
+  width: 100%;
+  filter: saturate(0.55);
+  opacity: 0.8;
 }
 
-.panel-head {
+.bubble {
+  position: relative;
+  padding: var(--space-5);
+  background: var(--tpi-surface);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+/* The tail that makes it read as the robot speaking. */
+.bubble::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -0.5625rem;
+  width: 1rem;
+  height: 1rem;
+  background: var(--tpi-surface);
+  border-bottom: var(--border-width) solid var(--tpi-border);
+  border-left: var(--border-width) solid var(--tpi-border);
+  rotate: 45deg;
+  translate: 0 -50%;
+}
+
+/* Two lines at most: a long challenge name cannot push the page down. */
+.bubble h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-display);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.bubble p {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--tpi-text-secondary);
+}
+
+.bubble .step {
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-primary);
+}
+
+.actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.actions.spread {
   justify-content: space-between;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
 }
 
-.rows {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.details .rows {
+.xp {
   flex: 1;
+  min-width: 0;
 }
 
-.caption {
-  margin: var(--space-2) 0 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-6);
 }
 
-@media (width <= 900px) {
-  .details {
-    grid-template-columns: 1fr;
+.sheet:not(:has(aside)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Both columns share the sheet's rows, so the headings of each pair line up across them. */
+.main,
+aside {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+aside {
+  padding-left: var(--space-6);
+  border-left: var(--border-width) solid var(--tpi-border);
+}
+
+/* Small laptops: the side column would squeeze the bars, so it goes below, side by side. */
+@media (width <= 1200px) {
+  .sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .main {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  aside {
+    grid-row: auto;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    grid-template-rows: none;
+    padding-top: var(--space-6);
+    padding-left: 0;
+    border-top: var(--border-width) solid var(--tpi-border);
+    border-left: 0;
   }
 }
 
-.courses {
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 2.5rem;
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--tpi-border);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--fs-h2);
+}
+
+.levels,
+.rows,
+.facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.levels {
   display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.levels li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--space-3);
 }
 
-.courses-grid {
+.course {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  min-width: 0;
+}
+
+.course small,
+.facts small {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.left {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.near-text {
+  font-weight: 600;
+  color: var(--tpi-success);
+}
+
+.left strong {
+  font-size: var(--fs-lead);
+}
+
+.left.near {
+  font-weight: 600;
+  color: var(--tpi-success);
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: var(--border-width) solid var(--tpi-border);
+}
+
+.score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.verdict.passed {
+  color: var(--tpi-success);
+}
+
+.verdict.failed {
+  color: var(--tpi-danger);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.facts li {
+  display: grid;
+}
+
+.facts a,
+.rows a {
+  color: var(--tpi-text);
+  text-decoration: none;
+}
+
+.facts a:hover,
+.rows a:hover {
+  color: var(--tpi-primary);
+}
+
+.facts a:focus-visible,
+.rows a:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+.shelf {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.medal {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+}
+
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Accent link without underline: the client does not want underlined links. */
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 1.5rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-primary);
+  text-decoration: none;
+}
+
+.more:hover {
+  color: var(--tpi-text);
+}
+
+.more:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+/* Arcade: a stepped shine over the filled part, on the course closest to the next level. */
+.bar {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+/* TODO(ui-kit): GenericProgress has no segments that stretch; its bar needs 80px at least. */
+.blocks {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.block {
+  height: 0.875rem;
+  background: var(--bg-surface-alt);
+  border: var(--border-width) solid var(--tpi-border);
+}
+
+.block.on {
+  background: var(--accent-primary-fill);
+  border-color: transparent;
+}
+
+.near .block.on {
+  background: var(--accent-success-fill);
+}
+
+.bar.shine::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--filled);
+  pointer-events: none;
+  backdrop-filter: brightness(1.7);
+  mask-image: linear-gradient(90deg, transparent 42%, currentcolor 50%, transparent 58%);
+  mask-size: 300% 100%;
+  animation: shine 4s steps(28) 1s infinite;
+}
+
+@keyframes shine {
+  0% {
+    mask-position: 130% 0;
+  }
+
+  45%,
+  100% {
+    mask-position: -30% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar.shine::after {
+    animation: none;
+  }
+}
+
+.rows li:last-child {
+  border-bottom: 0;
+}
+
+/* Short screens drop the last item of each list instead of scrolling. */
+@media (height <= 820px) {
+  .levels li:nth-child(3),
+  .rows li:nth-child(3),
+  .facts li:nth-child(4),
+  .shelf li:nth-child(4) {
+    display: none;
+  }
+
+  .rows li:nth-child(2) {
+    border-bottom: 0;
+  }
+}
+
+.loading {
+  display: grid;
   gap: var(--space-4);
 }

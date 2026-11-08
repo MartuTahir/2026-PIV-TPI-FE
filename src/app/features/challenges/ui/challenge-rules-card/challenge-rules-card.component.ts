@@ -4,7 +4,6 @@ import {
   computed,
   effect,
   inject,
-  signal,
   input,
   model,
   output,
@@ -23,7 +22,6 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
-import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
@@ -33,21 +31,13 @@ import {
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
-  EMPTY_SETTINGS_CONTEXT,
-  SettingsContext,
-  XpRange,
-  parseXpInput,
-  trackLoadedXpRange,
-  xpValidationBounds,
-  withXp,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
-type IntegerField = 'timeLimitMinutes' | 'coins';
+type IntegerField = 'timeLimitMinutes';
 
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
-  coins: { min: 0, max: 100000 },
 };
 const isOneOf = <Value extends string>(value: string, options: readonly Value[]): value is Value =>
   options.some(option => option === value);
@@ -76,15 +66,13 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
 export class ChallengeRulesCardComponent {
   private readonly i18n = inject(I18nPort);
 
-  private readonly xpEdited = signal(false);
-  private readonly loadedXpRange = signal<XpRange | null>(null);
-  private readonly xpDraft = signal<string | null>(null);
-
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly approvalThreshold = model('60');
-  /** `retries` is stored by the page as a string; the stepper displays attempts. */
+  /**
+   * `retries` is stored by the page as a string: the number of attempts that do not consume a
+   * life. The stepper and the select both show that number, never the paid attempts.
+   */
   readonly retries = model('0');
-  readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
   readonly type = input<ChallengeType>('PRACTICAL');
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
@@ -103,45 +91,21 @@ export class ChallengeRulesCardComponent {
   readonly retryChoices = input<readonly number[] | null>(null);
   /**
    * Most minutes per attempt. A page that sets it shows the time as a switch (off: no limit) and,
-   * on, hours and minutes to combine up to this; without it the minutes stepper stays.
+   * on, hours and minutes typed up to this; without it the minutes stepper stays.
    */
   readonly timeLimitMax = input<number | null>(null);
   /** Minutes the switch gives back when it is turned on again. */
   private lastTimeLimit = 30;
   readonly timeHours = computed(() => Math.floor((this.timeLimit() ?? 0) / 60));
   readonly timeMinutes = computed(() => (this.timeLimit() ?? 0) % 60);
-  readonly timeHourOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const hours = Math.floor((this.timeLimitMax() ?? 0) / 60);
-    return Array.from({ length: hours + 1 }, (_, count) => ({
-      value: String(count),
-      label: this.i18n.t('challengeCreate.rules.timeHoursOption', { count }),
-    }));
-  });
-  readonly timeMinuteOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return Array.from({ length: 60 }, (_, count) => ({
-      value: String(count),
-      label: this.i18n.t('challengeCreate.rules.timeMinutesOption', { count }),
-    }));
-  });
-  /** The cap in hours and minutes, for the note under the time. */
-  readonly timeMaxParams = computed(() => {
-    const max = this.timeLimitMax() ?? 0;
-    return { hours: Math.floor(max / 60), minutes: max % 60 };
-  });
+  /** Most hours the hours box takes: the whole hours of the maximum. */
+  readonly timeHoursMax = computed(() => Math.floor((this.timeLimitMax() ?? 0) / 60));
   /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
   readonly aiSwitches = input(false);
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
 
-  /** The base XP could not be loaded: the field stays blocked, so the card says so. */
-  readonly xpUnavailable = input(false);
-  /** Asks the page to read the XP values again. */
-  readonly xpRetry = output<void>();
-
   constructor() {
-    trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
     let wasSingle: boolean | null = null;
     effect(() => {
       const single = Number(this.retries()) <= 0;
@@ -162,35 +126,21 @@ export class ChallengeRulesCardComponent {
 
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
-  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
-  readonly xpLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
-        ? 'challengeCreate.rules.xpLabel'
-        : 'challengeCreate.rules.xpFlatLabel',
-    );
-  });
-  readonly attempts = computed(() => {
+  readonly retriesNumber = computed(() => {
     const retries = Number(this.retries());
-    return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
+    return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  readonly xpHint = computed(() => {
+  /** How the threshold approves, worded like the grades breakdown (sheet row71). */
+  readonly thresholdHint = computed(() => {
     this.i18n.lang();
-    const baseXp = this.context().baseXp;
-    if (baseXp === null) return '';
-    const settings = this.settings();
-    const xp = settings.xp;
-    const { min, max } = this.xpRange();
-    if (xp !== null && settings.xpSemantics !== 'MAX_PROPORTIONAL')
-      return this.i18n.t('challengeCreate.rules.xpFlatHint', { value: xp, min, max });
-    return this.i18n.t(
-      xp === null ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
-      { baseXp, min, max },
-    );
+    const value = this.approvalThreshold();
+    return this.settings().thresholdInclusive
+      ? this.i18n.t('challengeCreate.rules.thresholdAtLeast', { value })
+      : this.i18n.t('challengeCreate.rules.thresholdOver', { value });
   });
+  /** Id of the hint, unique per instance so two cards on one screen never collide. */
+  readonly thresholdHintId = `threshold-hint-${crypto.randomUUID()}`;
   readonly options = computed(() => {
     this.i18n.lang();
     return {
@@ -208,22 +158,6 @@ export class ChallengeRulesCardComponent {
       ),
     };
   });
-  /** Experience typed; empty while the challenge keeps the base of its difficulty. */
-  readonly xpPoints = computed(() => {
-    const draft = this.xpDraft();
-    if (draft !== null) return draft;
-    const xp = this.settings().xp;
-    return xp === null ? '' : String(xp);
-  });
-  /** The base of the difficulty, shown while the field is empty because that is what it gives. */
-  readonly xpPlaceholder = computed(() => {
-    const baseXp = this.context().baseXp;
-    return baseXp === null ? '' : String(baseXp);
-  });
-  readonly coinsValue = computed(() => {
-    const coins = this.settings().coins;
-    return coins === null ? '' : String(coins);
-  });
   /** Mirrors the engine settings validation formerly owned by ChallengeSettingsFormComponent. */
   readonly errors = computed<Record<string, string>>(() => {
     this.i18n.lang();
@@ -239,23 +173,6 @@ export class ChallengeRulesCardComponent {
         errors[field] = t('challengeSettings.validation.range', { min, max });
       }
     }
-
-    const draft = this.xpDraft();
-    const invalidDraft = draft !== null && parseXpInput(draft) === undefined;
-    const xpBounds = invalidDraft
-      ? this.xpRange()
-      : xpValidationBounds(
-          settings.xp,
-          this.context().xpRange,
-          this.loadedXpRange(),
-          this.xpEdited(),
-          xpRangeOrProductDefault(null),
-        );
-    if (invalidDraft || xpBounds !== null)
-      errors['xp'] = t('challengeSettings.validation.xpPoints', {
-        min: xpBounds?.min ?? this.xpRange().min,
-        maximum: xpBounds?.max ?? this.xpRange().max,
-      });
 
     // The engine refuses items without any allowed effect.
     if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
@@ -281,29 +198,9 @@ export class ChallengeRulesCardComponent {
     this.approvalThreshold.set(value);
   }
 
-  updateCoins(value: string): void {
-    const parsed = value.trim() === '' ? null : Number(value);
-    if (parsed === null || Number.isFinite(parsed)) this.updateSettings({ coins: parsed });
-  }
-
-  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
-  updateXp(value: unknown): void {
-    const text =
-      value === null
-        ? ''
-        : typeof value === 'string' || typeof value === 'number'
-          ? String(value)
-          : null;
-    if (text === null) return;
-    this.xpDraft.set(text);
-    const xp = parseXpInput(value);
-    this.xpEdited.set(true);
-    if (xp === undefined) return;
-    this.settings.update(current => withXp(current, xp));
-  }
-
-  updateAttempts(value: number | null): void {
-    if (value !== null) this.retries.set(String(Math.max(0, Math.trunc(value) - 1)));
+  updateRetries(value: number | null): void {
+    if (value === null) return;
+    this.retries.set(String(Math.max(0, Math.trunc(value))));
   }
 
   /** The retry choices, plus the value already held when it is not one of them (an edit). */
@@ -331,17 +228,22 @@ export class ChallengeRulesCardComponent {
     this.updateTimeLimit(Math.min(this.lastTimeLimit, this.timeLimitMax() ?? Infinity));
   }
 
+  /** Typed hours: an empty box is zero, and more than the maximum is the maximum. */
   setTimeHours(value: string): void {
-    this.setTimeParts(Number(value), this.timeMinutes());
+    const hours = Number(value);
+    if (!Number.isInteger(hours)) return;
+    this.setTimeParts(Math.min(Math.max(hours, 0), this.timeHoursMax()), this.timeMinutes());
   }
 
+  /** Typed minutes: an empty box is zero, and an hour or more is 59. */
   setTimeMinutes(value: string): void {
-    this.setTimeParts(this.timeHours(), Number(value));
+    const minutes = Number(value);
+    if (!Number.isInteger(minutes)) return;
+    this.setTimeParts(this.timeHours(), Math.min(Math.max(minutes, 0), 59));
   }
 
   /** Hours and minutes back into minutes, within the maximum. Zero stays, flagged as an error. */
   private setTimeParts(hours: number, minutes: number): void {
-    if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return;
     this.updateTimeLimit(Math.min(hours * 60 + minutes, this.timeLimitMax() ?? Infinity));
   }
 

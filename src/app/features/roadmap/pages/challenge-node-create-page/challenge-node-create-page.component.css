@@ -37,7 +37,7 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .card > .
 
 /*
  * The order of the rules here, three per row. The first column, top to bottom: the passing grade,
- * the time per attempt and the retries; beside them the rounding and the grading, the coins and
+ * the retries and the time per attempt; beside them the rounding and the grading, the coins and
  * the XP, then what happens when the time runs out and the AI.
  */
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-threshold {
@@ -53,7 +53,7 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > 
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time {
-  order: 4;
+  order: 7;
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-coins {
@@ -65,7 +65,7 @@ app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > 
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-retries {
-  order: 7;
+  order: 4;
 }
 
 app-challenge-node-create-page .cn-grid-items app-challenge-rules-card .grid2 > .field-time-action {
@@ -252,29 +252,12 @@ app-challenge-node-create-page .cn-preview {
   border: 1px dashed var(--tpi-border);
   border-radius: var(--radius-control);
   text-align: center;
-  perspective: 20rem;
 }
 
-/* The preview icon turns slowly like a coin, so the node reads as an object of the 3D map. */
+/* The preview icon turns on its arcade stage (app-icon-3d `animated`), so the node reads as a
+   pickup of the 3D map. The component itself stands still under reduced motion. */
 app-challenge-node-create-page .cn-preview-icon {
   display: inline-block;
-  animation: cn-icon-turn 6s linear infinite;
-}
-
-@keyframes cn-icon-turn {
-  from {
-    transform: rotateY(0deg);
-  }
-
-  to {
-    transform: rotateY(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  app-challenge-node-create-page .cn-preview-icon {
-    animation: none;
-  }
 }
 
 app-challenge-node-create-page .cn-preview-name {
@@ -538,7 +521,6 @@ app-challenge-node-create-page .cn-hero {
   align-items: center;
   gap: var(--space-2);
   text-align: center;
-  perspective: 30rem;
 }
 
 app-challenge-node-create-page .cn-hero-icon {
@@ -806,6 +788,30 @@ app-challenge-node-create-page .cn-rule-title {
   margin-bottom: var(--space-2);
 }
 
+/* An exam without time per attempt: why the step cannot go on, with the way back to «Reglas». */
+app-challenge-node-create-page .cn-rule-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
+/* The «all / any» choice and the exam switch share one row under the rule. */
+app-challenge-node-create-page .cn-prereq-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+app-challenge-node-create-page .cn-prereq-foot .cn-exam-switch {
+  width: auto;
+}
+
 app-challenge-node-create-page .cn-rule-list {
   display: grid;
   gap: var(--space-1);
@@ -873,32 +879,6 @@ app-challenge-node-create-page .cn-field-label {
   color: var(--tpi-text);
   font-size: var(--fs-small);
   font-weight: 600;
-}
-
-/* What a failed attempt does to the lives, and how many, side by side. */
-app-challenge-node-create-page .cn-lives {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-/* The field's label with, on its right, the lives warning when there is one. */
-app-challenge-node-create-page .cn-field-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-2);
-}
-
-/* More lives than a student holds: a warning in the warning colour, with its icon. */
-app-challenge-node-create-page .cn-lives-warn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  color: var(--tpi-warning);
-  font-size: var(--fs-small);
 }
 
 /* Eight compact choices: two rows beside the definition, instead of a column of large tiles. */
@@ -979,5 +959,20 @@ app-challenge-node-create-page .cn-actions .cn-back {
     .grid2
     > .practical-only {
     grid-column: 1 / -1;
+  }
+}
+
+/* Steps centered in the header: the title stays at the left, the strip sits in the middle. */
+@media (width >= 64rem) {
+  app-challenge-node-create-page .title-row {
+    position: relative;
+  }
+
+  app-challenge-node-create-page .title-row > .actions {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    transform: translate(-50%, -50%);
+    justify-content: center;
   }
 }

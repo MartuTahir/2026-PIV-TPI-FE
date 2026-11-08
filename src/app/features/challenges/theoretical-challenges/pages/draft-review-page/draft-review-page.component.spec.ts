@@ -93,11 +93,12 @@ const openReview = (fixture: ComponentFixture<DraftReviewPageComponent>): void =
 };
 
 const categoryService = {
+  useCourse: vi.fn(),
   categories: {
     hasValue: (): boolean => true,
-    value: (): { id: number; name: string; itemCount: number }[] => [
-      { id: 1, name: 'Angular', itemCount: 2 },
-      { id: 2, name: 'Scrum', itemCount: 0 },
+    value: (): { id: number; name: string; itemCount: number; parentId: null }[] => [
+      { id: 1, name: 'Angular', itemCount: 2, parentId: null },
+      { id: 2, name: 'Scrum', itemCount: 0, parentId: null },
     ],
     isLoading: (): boolean => false,
     error: (): undefined => undefined,
@@ -731,7 +732,9 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
 
     it('creates a category from a row and leaves it chosen in that row', () => {
-      categoryService.create.mockReturnValue(of({ id: 3, name: 'Testing', itemCount: 0 }));
+      categoryService.create.mockReturnValue(
+        of({ id: 3, name: 'Testing', itemCount: 0, parentId: null }),
+      );
       const fixture = render(approvedDraft());
 
       menus(fixture)[1].create.emit('Testing');
@@ -743,7 +746,9 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
 
     it('creates a category from the menu for all and leaves it chosen in every row', () => {
-      categoryService.create.mockReturnValue(of({ id: 3, name: 'Testing', itemCount: 0 }));
+      categoryService.create.mockReturnValue(
+        of({ id: 3, name: 'Testing', itemCount: 0, parentId: null }),
+      );
       const fixture = render(approvedDraft());
 
       menus(fixture)[0].create.emit('Testing');

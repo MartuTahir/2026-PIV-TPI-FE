@@ -14,8 +14,11 @@ const progress = (overrides: Partial<RoadmapCohortProgress> = {}): RoadmapCohort
   activeLast7Days: 29,
   xp: { total: 31160, average: 820.5, median: 790, p10: 200, p90: 1500 },
   nodes: { completedPctAverage: 46.3, byStatus: { completed: 120, enabled: null, blocked: null } },
+  period: null,
   ...overrides,
 });
+
+const PERIOD = { from: '2026-08-03', to: '2026-10-25' };
 
 describe('CohortProgressSummaryComponent', () => {
   let fixture: ComponentFixture<CohortProgressSummaryComponent>;
@@ -183,6 +186,44 @@ describe('CohortProgressSummaryComponent', () => {
     expect(statNamed('Avance promedio')).toContain('No disponible');
     expect(statNamed('Avance promedio')).toContain('El servicio no informó este dato.');
     expect(statNamed('XP promedio')).toContain('820,5');
+  });
+
+  it('ready_withPeriod_saysWhichNumbersAreOfThePeriodAndWhichAreCurrent', () => {
+    // GIVEN / WHEN: Roadmap answered with the period it applied
+    show({ state: 'ready', progress: progress({ period: PERIOD }) });
+
+    // THEN
+    expect(text()).toContain(
+      'XP promedio del 03/08/2026 al 25/10/2026. ' +
+        'Avance promedio y activos en 7 días son del momento.',
+    );
+    expect(statNamed('XP promedio')).toContain('XP neta ganada en el período');
+    expect(statNamed('Avance promedio')).not.toContain('período');
+  });
+
+  it('ready_withPeriod_negativeNetXpIsDrawnAsItCame', () => {
+    // GIVEN: a correction of a challenge passed before the period falls inside it
+    const corrected = progress({
+      period: PERIOD,
+      xp: { total: -120, average: -4, median: 0, p10: -10, p90: 0 },
+    });
+
+    // WHEN
+    show({ state: 'ready', progress: corrected });
+
+    // THEN
+    expect(statNamed('XP promedio')).toMatch(/-4\b/);
+  });
+
+  it('ready_withoutPeriod_saysTheXpIsCumulative', () => {
+    // GIVEN / WHEN: Roadmap answered without a period
+    show({ state: 'ready', progress: progress({ period: null }) });
+
+    // THEN: the screen tells what Roadmap applied, not what was asked
+    expect(text()).toContain(
+      'XP promedio acumulada. Avance promedio y activos en 7 días son del momento.',
+    );
+    expect(statNamed('XP promedio')).not.toContain('período');
   });
 
   it('error_offersARetryThatAsksThePageToReadAgain', () => {

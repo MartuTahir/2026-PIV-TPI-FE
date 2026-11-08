@@ -43,7 +43,6 @@ import type {
   BackendNodeResponse,
   BackendRoadmapResponse,
   BackendRuleTreeRequest,
-  BackendRulesRequest,
   BackendRulesResponse,
   BackendSectionRulesRequest,
 } from './backend-roadmap.dto';
@@ -205,20 +204,21 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
    */
   describe('PATCH /nodes/{nodeId}/rules (node rules)', () => {
     /*
-     * Contract: flat rules use `BackendRulesRequest`, `{ mode, prerequisite_node_ids }` on the wire,
-     * and the answer is `BackendRulesResponse` in the `ApiResponse` envelope (audit row 1).
+     * Contract: a flat rule travels as a one-level tree, `{ rule }` with leaves as `{ element_id }`,
+     * and the answer is `BackendRulesResponse` in the `ApiResponse` envelope. The live backend
+     * rejects the flat `{ mode, prerequisite_node_ids }` body with `ROADMAP_RULE_REQUEST_INCOMPLETE`
+     * and accepts the same rule as a tree.
      * Given the teacher saves n-3 as "n-1 OR n-2"
      * When the adapter sends the flat rule and the backend answers the saved rule
-     * Then the body is exactly the flat one and the answer maps to `NodeRules` of n-3.
+     * Then the body is a one-level tree and the answer maps to `NodeRules` of n-3.
      */
-    it('sends a flat rule as { mode, prerequisite_node_ids } and maps the saved rule back', () => {
+    it('sends a flat rule as a one-level tree and maps the saved rule back', () => {
       let saved: NodeRules | undefined;
       adapter.updateRules('c-1', 'n-3', 'OR', ['n-1', 'n-2']).subscribe(rules => (saved = rules));
 
       const request = expectRequest('PATCH', '/nodes/n-3/rules');
-      const expected: Wire<BackendRulesRequest> = {
-        mode: 'OR',
-        prerequisite_node_ids: ['n-1', 'n-2'],
+      const expected: Wire<BackendRuleTreeRequest> = {
+        rule: { op: 'OR', operands: [{ element_id: 'n-1' }, { element_id: 'n-2' }] },
       };
       expect(sentJson(request)).toEqual(expected);
       const answer: Wire<BackendRulesResponse> = {
@@ -1028,6 +1028,51 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
       };
       expect(edit.replaceBoundaries).toBe(true);
       expect(sentJson(request)).toEqual(expected);
+      request.flush(envelope(WIRE_ROADMAP.sections[0].nodes[1]));
+    });
+
+    /*
+     * Contract: every value of the node's Configuración tab travels as a node override, never as a
+     * challenge update: the retry budget, the time limit, the window, the difficulty and the AI
+     * assistants go on the node's full PUT. The challenge catalog is not contacted at all.
+     * Given the teacher sets 0 attempts, 45 minutes, a window, hard difficulty and the TUTOR
+     * When the adapter saves the node
+     * Then the PUT carries those node fields and no other request is made.
+     */
+    it('sends the whole Configuración tab as node overrides on the full PUT', () => {
+      const current = editableNode(readRoadmap(), 'n-2');
+      const edit = editedNodeFromEditor(
+        {
+          title: current.name,
+          description: current.description ?? '',
+          nodeType: current.type,
+          url: '',
+          challengeId: current.challengeId,
+          iconKey: current.iconKey,
+          isMandatory: current.isMandatory,
+          difficulty: 'hard',
+          livesPolicy: current.livesPolicy,
+          available: current.available,
+          availableFrom: '2026-11-10T10:00:00.000Z',
+          availableUntil: '2026-11-20T10:00:00.000Z',
+          allowedRetries: 0,
+          timeLimitMinutes: 45,
+          aiRoles: ['TUTOR'],
+        },
+        current,
+      );
+      adapter.updateActivity('c-1', 's-1', 'n-2', edit).subscribe();
+      flushRoadmapRead();
+
+      const request = expectRequest('PUT', '/nodes/n-2');
+      expect(sentJson(request)).toMatchObject({
+        allowed_retries: 0,
+        time_limit_minutes: 45,
+        available_from: '2026-11-10T10:00:00.000Z',
+        available_until: '2026-11-20T10:00:00.000Z',
+        difficulty: 'hard',
+        ai_roles: ['TUTOR'],
+      });
       request.flush(envelope(WIRE_ROADMAP.sections[0].nodes[1]));
     });
 

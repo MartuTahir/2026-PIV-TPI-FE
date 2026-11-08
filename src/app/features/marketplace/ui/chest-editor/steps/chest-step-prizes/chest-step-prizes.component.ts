@@ -14,29 +14,35 @@ import {
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericFilterChipOption,
-  GenericFilterChips,
   GenericInput,
   GenericItemIcon,
   GenericOfferCard,
   GenericOfferFact,
   GenericPagination,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSearchField,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
+import { ViewToggleKeysDirective } from '../../../../../../core/ui/view-toggle-keys/view-toggle-keys.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
 import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
 import {
   ChestEditorFormValue,
-  ChestPrizeValues,
   MAX_CHEST_PRIZES,
   parseChestCoinAmount,
   validateChestPrizesStep,
@@ -49,6 +55,9 @@ import { suggestRarity } from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
+import { ManageMarketFrameComponent } from '../../../manage-market-frame/manage-market-frame.component';
+import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
+import { foldText } from '../../../../../../core/utils/fold-text';
 
 /** One course offer of the prize grid: the prize rule and the catalog card. */
 export interface ChestPickerOffer {
@@ -72,17 +81,12 @@ interface ChestPickerCard {
 /** Offers per page: six fit the grid without page scroll at 1366×768 (US-14145 CA3). */
 export const CHEST_PRIZE_PAGE_SIZE = 6;
 
+/** Cards or list, remembered per browser like the other lists of the market. */
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chestPrizes';
+
 const ITEM_TYPES: readonly ItemType[] = ['LIFE', 'SHIELD', 'BOOST_XP', 'BOOST_COINS'];
 
-/** Lower case and without accents, so "Escúdo" finds "escudo". */
-function normalized(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
-
+let nextKeysHintId = 0;
 /**
  * Step 2 (Premios) of the chest editor wizard (Taiga #14154).
  * A grid of the course offers, filtered by type and name and paginated on the client: a click adds
@@ -94,20 +98,23 @@ function normalized(text: string): string {
   standalone: true,
   imports: [
     CodeFieldDirective,
-    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericFilterChips,
     GenericInput,
     GenericItemIcon,
     GenericOfferCard,
     GenericPagination,
+    GenericRadioGroup,
     GenericSearchField,
+    GenericViewToggle,
+    HelpHintComponent,
+    ManageMarketFrameComponent,
     RouterLink,
     TPipe,
+    ViewToggleKeysDirective,
   ],
   templateUrl: './chest-step-prizes.component.html',
   styleUrl: './chest-step-prizes.component.css',
@@ -123,11 +130,12 @@ export class ChestStepPrizesComponent {
   protected readonly coinPrizesEnabled = inject(CHEST_COIN_PRIZES_ENABLED);
   protected readonly coinAmountLength = MARKET_FIELD_LENGTH.chestCoinPrize;
   protected readonly digitChar = DIGIT_CHAR;
+  protected readonly help = CHEST_EDITOR_HELP_TOPICS;
+  /** The line that tells a keyboard how to go through the grid, read with each button. */
+  protected readonly keysHintId = `chest-prize-keys-${nextKeysHintId++}`;
 
   readonly form = input.required<ChestEditorFormValue>();
   readonly offers = input<readonly ChestPickerOffer[]>([]);
-  /** Value each offer is judged by, to show the rarity it would get (DEC-031). */
-  readonly prizeValues = input<ChestPrizeValues>(new Map());
   /** Names of the saved prizes that cannot stay in the chest. */
   readonly blockedPrizeNames = input<readonly string[]>([]);
   /**
@@ -170,8 +178,10 @@ export class ChestStepPrizesComponent {
   });
 
   readonly search = signal('');
-  readonly typeFilter = signal<string[]>(['']);
+  /** Item type the grid shows, or `''` for every type. */
+  readonly typeFilter = signal('');
   readonly page = signal(0);
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
 
   protected readonly error = computed<string>(() =>
     this.touched()
@@ -185,7 +195,7 @@ export class ChestStepPrizesComponent {
     this.offers().some(offer => offer.option.blockedReason == null),
   );
 
-  protected readonly typeOptions = computed<GenericFilterChipOption[]>(() => [
+  protected readonly typeOptions = computed<GenericRadioOption[]>(() => [
     { value: '', label: this.i18n.t('marketplace.chests.editor.prizes.typeAll') },
     ...ITEM_TYPES.map(type => ({
       value: type,
@@ -194,12 +204,12 @@ export class ChestStepPrizesComponent {
   ]);
 
   private readonly filtered = computed<readonly ChestPickerOffer[]>(() => {
-    const type = this.typeFilter()[0] ?? '';
-    const query = normalized(this.search());
+    const type = this.typeFilter();
+    const query = foldText(this.search());
     return this.offers().filter(
       offer =>
         (!type || offer.option.itemType === type) &&
-        (!query || normalized(offer.option.name).includes(query)),
+        (!query || foldText(offer.option.name).includes(query)),
     );
   });
 
@@ -222,6 +232,23 @@ export class ChestStepPrizesComponent {
       .map(offer => this.cardOf(offer));
   });
 
+  /** Offer whose button the keyboard was last on in the grid. */
+  protected readonly activeOfferId = signal<number | null>(null);
+
+  /**
+   * The one button of the grid that Tab reaches: the last one the keyboard was on while it is on
+   * the page and enabled, else the first enabled one.
+   */
+  protected readonly tabStopId = computed<number | null>(() => {
+    const enabled = this.cards().filter(card => !card.locked);
+    const active = this.activeOfferId();
+    return (
+      enabled.find(card => card.offer.option.id === active)?.offer.option.id ??
+      enabled[0]?.offer.option.id ??
+      null
+    );
+  });
+
   constructor() {
     // A search or a filter that leaves fewer pages brings the grid back to the last one.
     effect(() => {
@@ -235,15 +262,15 @@ export class ChestStepPrizesComponent {
     this.page.set(0);
   }
 
-  onTypeFilter(value: string[]): void {
-    this.typeFilter.set(value.length ? value : ['']);
+  onTypeFilter(value: string | null | undefined): void {
+    this.typeFilter.set(value ?? '');
     this.page.set(0);
   }
 
   /** Clears the search and the type, and moves the focus to the search: the button goes away. */
   clearFilters(): void {
     this.search.set('');
-    this.typeFilter.set(['']);
+    this.typeFilter.set('');
     this.page.set(0);
     afterNextRender(
       () =>
@@ -284,20 +311,49 @@ export class ChestStepPrizesComponent {
     );
   }
 
+  /**
+   * Arrow keys in the grid (#14228): ← and → go to the offer before or after, ↑ and ↓ to the one in
+   * the row above or below, Home and End to the first and the last. A disabled offer is skipped,
+   * and at an end the focus stays. Enter and Space are the button's own.
+   */
+  protected gridKeydown(event: KeyboardEvent): void {
+    const from = event.currentTarget as HTMLButtonElement;
+    const buttons = Array.from(
+      from.closest('ul')?.querySelectorAll<HTMLButtonElement>('button[data-offer]') ?? [],
+    );
+    const index = buttons.indexOf(from);
+    const columns = this.viewMode() === 'list' ? 1 : gridColumns(buttons);
+    const moves: Readonly<Record<string, number>> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -columns,
+      ArrowDown: columns,
+    };
+    let target: HTMLButtonElement | undefined;
+    if (event.key === 'Home') target = buttons.find(button => !button.disabled);
+    else if (event.key === 'End') target = [...buttons].reverse().find(button => !button.disabled);
+    else if (moves[event.key] !== undefined) {
+      const step = moves[event.key];
+      for (let next = index + step; next >= 0 && next < buttons.length; next += step) {
+        if (!buttons[next].disabled) {
+          target = buttons[next];
+          break;
+        }
+      }
+    } else return;
+    event.preventDefault();
+    target?.focus();
+  }
+
+  protected onViewModeChange(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    persistViewMode(VIEW_STORAGE_KEY, mode);
+  }
+
   private cardOf(offer: ChestPickerOffer): ChestPickerCard {
     const count = this.counts().get(offer.option.id) ?? 0;
     const blocked = offer.option.blockedReason;
     const facts: GenericOfferFact[] = [offer.view.stock];
-    const price = Number(this.form().coinPrice);
-    const value = this.prizeValues().get(offer.option.id) ?? offer.option.coinPrice;
-    if (!blocked && Number.isInteger(price) && price > 0) {
-      facts.push({
-        text: this.i18n.t('marketplace.chests.editor.prizes.suggested', {
-          rarity: this.i18n.t(chestRarityLabelKey(suggestRarity(value, price))),
-        }),
-        urgent: false,
-      });
-    }
     const kept = blocked != null && count > 0 && this.keptOfferIds().has(offer.option.id);
     const hint = kept
       ? this.i18n.t('marketplace.chests.editor.prizes.keptCopy')
@@ -312,4 +368,12 @@ export class ChestStepPrizesComponent {
     const locked = count === 0 && (blocked != null || this.full());
     return { offer, count, hint, facts, locked, blocked: blocked != null && !kept };
   }
+}
+
+/** How many offers sit in each row of the grid: those on the same line as the first one. */
+function gridColumns(buttons: readonly HTMLElement[]): number {
+  const cells = buttons.map(button => button.closest('li') ?? button);
+  const top = cells[0]?.getBoundingClientRect().top;
+  const sameRow = cells.filter(cell => cell.getBoundingClientRect().top === top).length;
+  return Math.max(1, sameRow);
 }

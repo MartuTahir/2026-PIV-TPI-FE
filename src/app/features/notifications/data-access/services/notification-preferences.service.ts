@@ -28,6 +28,7 @@ const DEFAULT_CATEGORIES: Record<NotificationPreferenceCategoryCode, boolean> = 
   DESAFIOS: true,
   NOTAS: true,
   SUBASTAS: true,
+  COMUNIDAD: true,
   SISTEMA: true,
 };
 
@@ -89,18 +90,20 @@ export class NotificationPreferencesService {
     if (key === 'CHALLENGES') return map['DESAFIOS'] ?? true;
     if (key === 'COURSES' || key === 'GRADES' || key === 'ALERTS') return map['NOTAS'] ?? true;
     if (key === 'MARKET' || key === 'AUCTIONS') return map['SUBASTAS'] ?? true;
+    if (key === 'COMMUNITY') return map['COMUNIDAD'] ?? true;
     if (key === 'SYSTEM' || key === 'ACCOUNT' || key === 'OTHER') return map['SISTEMA'] ?? true;
     return true;
   }
 
   /**
-   * Loads current preferences from the backend API.
+   * Loads current preferences from the backend API. Quiet: the channels screen says the failure
+   * itself (`webPreferencesFailed`), so the global toast would tell it twice.
    */
   loadPreferences(): Observable<NotificationPreferencesResponse> {
     this.isLoadingState.set(true);
     return this.http
       .get<NotificationPreferencesResponse>('/notifications/preferences', {
-        context: preferencesContext(),
+        context: preferencesContext(true),
       })
       .pipe(
         tap({

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
+import es from '../../../../../assets/i18n/es.json';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FeedCard } from '../../data-access/feed-view';
@@ -99,6 +100,75 @@ describe('CommunityPostCardComponent', () => {
 
     expect(host.querySelectorAll('generic-badge')).toHaveLength(1);
     expect(text(host, 'generic-badge')).toBe(key);
+  });
+
+  describe('challenge resolution', () => {
+    const badgeTexts = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('.detail generic-badge')).map(
+        badge => badge.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+    it.each(['unanswered', 'answered', 'resolved'] as const)(
+      'shows the resolution badge and no state badge (%s)',
+      status => {
+        const host = render(card({ postType: 'CHALLENGE_RESOLUTION', status }));
+
+        expect(badgeTexts(host)).toEqual(['community.feed.card.resolution']);
+      },
+    );
+
+    it('gives the resolution badge a gold tone, a small size and an icon hidden from readers', () => {
+      render(card({ postType: 'CHALLENGE_RESOLUTION' }));
+      const badge = fixture.debugElement.query(By.css('generic-badge.resolution-badge'));
+      const icon = (badge.nativeElement as HTMLElement).querySelector('generic-icon');
+
+      expect((badge.componentInstance as GenericBadge).tone()).toBe('gold');
+      expect((badge.componentInstance as GenericBadge).size()).toBe('sm');
+      expect(icon?.getAttribute('aria-hidden')).toBe('true');
+      expect(text(fixture.nativeElement as HTMLElement, 'generic-badge.resolution-badge')).toBe(
+        'community.feed.card.resolution',
+      );
+    });
+
+    it('says «Resolución» in the real Spanish dictionary', () => {
+      expect(
+        (es as { community: { feed: { card: Record<string, string> } } }).community.feed.card[
+          'resolution'
+        ],
+      ).toBe('Resolución');
+    });
+
+    it('adds the teacher validation badge only when a teacher validated it', () => {
+      const validated = render(
+        card({ postType: 'CHALLENGE_RESOLUTION', isTeacherValidated: true }),
+      );
+      expect(badgeTexts(validated)).toEqual([
+        'community.feed.card.resolution',
+        'community.feed.card.teacherValidated',
+      ]);
+
+      const plain = render(card({ postType: 'CHALLENGE_RESOLUTION', isTeacherValidated: false }));
+      expect(badgeTexts(plain)).toEqual(['community.feed.card.resolution']);
+    });
+
+    it('keeps the lifecycle badge of a locked resolution', () => {
+      const host = render(card({ postType: 'CHALLENGE_RESOLUTION', lifecycleStatus: 'LOCKED' }));
+
+      expect(badgeTexts(host)).toEqual([
+        'community.feed.card.resolution',
+        'community.thread.status.LOCKED',
+      ]);
+    });
+
+    it.each(['unanswered', 'answered', 'resolved'] as const)(
+      'leaves a question exactly as before (%s): its state badge, no resolution badge',
+      status => {
+        const host = render(card({ postType: 'QUESTION', status, isTeacherValidated: true }));
+
+        expect(badgeTexts(host)).toEqual([`community.feed.status.${status}`]);
+        expect(host.querySelector('.resolution-badge')).toBeNull();
+      },
+    );
   });
 
   it.each([
@@ -243,6 +313,55 @@ describe('CommunityPostCardComponent', () => {
       expect(requests).toHaveLength(1);
     });
 
+    /** The kit tooltip that wraps the icon-only button with the given accessible name. */
+    const tooltipOf = (label: string): GenericTooltip | undefined =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .filter(
+          tooltip =>
+            (tooltip.nativeElement as HTMLElement)
+              .querySelector(':scope > button')
+              ?.getAttribute('aria-label') === label,
+        )
+        .map(tooltip => tooltip.componentInstance as GenericTooltip)[0];
+
+    it('shows a tooltip on the star with the same text as its accessible name', () => {
+      fixture.componentRef.setInput('canFeature', true);
+
+      render(card({ isFeatured: false }));
+      expect(tooltipOf('community.feed.card.feature')?.text()).toBe('community.feed.card.feature');
+      expect(tooltipOf('community.feed.card.feature')?.position()).toBe('top');
+
+      render(card({ isFeatured: true }));
+      expect(tooltipOf('community.feed.card.unfeature')?.text()).toBe(
+        'community.feed.card.unfeature',
+      );
+    });
+
+    it('shows a tooltip on the link button with the same text as its accessible name', () => {
+      render(card());
+
+      expect(tooltipOf('community.feed.card.share')?.text()).toBe('community.feed.card.share');
+      expect(tooltipOf('community.feed.card.share')?.position()).toBe('top');
+    });
+
+    it('keeps the star pressed state and hides it when featuring is not allowed', () => {
+      const host = render(card());
+      expect(host.querySelector('.icon-actions button[aria-pressed]')).toBeNull();
+
+      fixture.componentRef.setInput('canFeature', true);
+      expect(
+        action(render(card({ isFeatured: false })), 'community.feed.card.feature')?.getAttribute(
+          'aria-pressed',
+        ),
+      ).toBe('false');
+      expect(
+        action(render(card({ isFeatured: true })), 'community.feed.card.unfeature')?.getAttribute(
+          'aria-pressed',
+        ),
+      ).toBe('true');
+    });
+
     it('copies the absolute link of the thread and says so', async () => {
       const writeText = vi.fn().mockResolvedValue(undefined);
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
@@ -273,7 +392,7 @@ describe('CommunityPostCardComponent', () => {
     const painted = render(card()).querySelector('article')!;
 
     expect(painted.classList).toContain('has-color');
-    expect(painted.getAttribute('style')?.toLowerCase()).toContain('#3a86ff');
+    expect(painted.getAttribute('style')?.toLowerCase()).toContain('var(--category-1)');
 
     fixture.componentRef.setInput('accentColor', null);
     fixture.detectChanges();

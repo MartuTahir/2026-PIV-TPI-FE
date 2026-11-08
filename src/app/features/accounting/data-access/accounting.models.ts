@@ -3,8 +3,8 @@ import type { ArcadeTone, GenericIconName } from '@2026-p4-fe/ui';
 import type { BackendEquipmentRow } from './accounting-http/backend-accounting.dto';
 import type { ItemArt } from './item-art';
 
-/** Appearances supported by `generic-badge`. */
-export type BadgeAppearance = 'solid' | 'outline';
+/** Appearances supported by `generic-badge` (the kit does not export its own type). */
+export type BadgeAppearance = 'soft' | 'solid' | 'outline';
 
 /**
  * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
@@ -27,11 +27,10 @@ export interface ItemScopeSection {
 }
 
 /**
- * Item scopes in display order. Prácticos takes the red of the kit item tile marker for
- * practical items (`scope-practice`, `--accent-danger-fill`), so its badge and the marker on
- * each tile match. No other category is red. Teóricos is green (`success`): `primary` and
- * `secondary` change hue with the palette and carry white text in the dark theme, while the
- * success fill stays green with dark text like the red and gold ones. Every `outline` badge is grey.
+ * Item scopes in display order. A scope is a kind of item, not a state, so no scope uses the
+ * state tones `danger` (reads as an error) or `success` (reads as passed). Teóricos is `primary`,
+ * the colour of the kit tile marker for theory items (`scope-theory`); Prácticos is `secondary`.
+ * TODO(ui-kit): the kit tile marker for practical items is still `--accent-danger-fill`.
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -44,14 +43,14 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'PRACTICAL_ONLY',
     labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
-    tone: 'danger',
+    tone: 'secondary',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
   },
   {
     scope: 'THEORETICAL_ONLY',
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
-    tone: 'success',
+    tone: 'primary',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
@@ -79,20 +78,20 @@ export interface BagRowSection {
 }
 
 /**
- * Rows of the backpack in display order. Each keeps the colour of the scope it holds: Prácticos
- * red, Teóricos green and Todos los desafíos the gold of the general items.
+ * Rows of the backpack in display order. Each is drawn like the scope it holds, so a row and the
+ * badge of its items match: Prácticos, Teóricos and the general items for Todos los desafíos.
  */
 export const BAG_ROW_SECTIONS: readonly BagRowSection[] = (
   [
-    ['PRACTICAL', 'danger'],
-    ['THEORETICAL', 'success'],
-    ['ALL_CHALLENGES', 'gold'],
+    ['PRACTICAL', 'PRACTICAL_ONLY'],
+    ['THEORETICAL', 'THEORETICAL_ONLY'],
+    ['ALL_CHALLENGES', 'ALL'],
   ] as const
-).map(([row, tone]) => ({
+).map(([row, scope]) => ({
   row,
   labelKey: `accounting.rows.${row}.label`,
-  tone,
-  appearance: 'solid',
+  tone: sectionOfScope(scope).tone,
+  appearance: sectionOfScope(scope).appearance,
   hintKey: `accounting.rows.${row}.hint`,
 }));
 
@@ -230,13 +229,17 @@ export interface CourseBalance {
   coins: number;
   lives: number;
   maxLives: number;
+  /** Lives held by open attempts: they are the student's, but they cannot be played. */
+  reservedLives?: number;
 }
 
 /**
  * Balances of the signed-in student across their courses. A course whose account could
- * not be read is left out, so a reader never sees an invented balance.
+ * not be read is left out of `courses`, so a reader never sees an invented balance, and its id
+ * is listed in `failedCourseIds` so a screen can say the balance is not available.
  */
 export interface UserAccounting {
   userId: string;
   courses: CourseBalance[];
+  failedCourseIds: string[];
 }

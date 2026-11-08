@@ -61,27 +61,27 @@ const basename = (path: string): string => {
   imports: [MonacoEditorComponent, GenericButton, TPipe],
   template: `
     <section class="explorer">
-      <p class="explorer__active-path">{{ activePath() ?? ('templateEditor.noFile' | t) }}</p>
+      <p class="explorer-active-path">{{ activePath() ?? ('templateEditor.noFile' | t) }}</p>
 
-      <div class="explorer__columns">
-        <aside class="explorer__tree" [attr.aria-label]="'templateEditor.filesAria' | t">
+      <div class="explorer-columns">
+        <aside class="explorer-tree" [attr.aria-label]="'templateEditor.filesAria' | t">
           @for (folder of folders(); track folder.dir) {
-            <div class="explorer__folder">
-              <p class="explorer__folder-name">{{ folder.dir }}/</p>
-              <ul class="explorer__files">
+            <div class="explorer-folder">
+              <p class="explorer-folder-name">{{ folder.dir }}/</p>
+              <ul class="explorer-files">
                 @for (file of folder.files; track file.path) {
-                  <li class="explorer__file">
+                  <li class="explorer-file">
                     <button
                       type="button"
-                      class="explorer__file-button"
-                      [class.explorer__file-button--active]="file.path === activePath()"
+                      class="explorer-file-button"
+                      [class.explorer-file-button-active]="file.path === activePath()"
                       [title]="file.path"
                       (click)="selectFile(file.path)"
                     >
-                      <span class="explorer__file-name">{{ basename(file.path) }}</span>
+                      <span class="explorer-file-name">{{ basename(file.path) }}</span>
                       @if (isModified(file.path)) {
                         <span
-                          class="explorer__dot"
+                          class="explorer-dot"
                           [title]="'templateEditor.modified' | t"
                           [attr.aria-label]="'templateEditor.modified' | t"
                         ></span>
@@ -97,12 +97,12 @@ const basename = (path: string): string => {
           }
         </aside>
 
-        <div class="explorer__editor-area">
+        <div class="explorer-editor-area">
           @if (!activePath()) {
-            <p class="explorer__empty">{{ 'templateEditor.empty' | t }}</p>
+            <p class="explorer-empty">{{ 'templateEditor.empty' | t }}</p>
           }
           <app-monaco-editor
-            class="explorer__editor"
+            class="explorer-editor"
             [value]="activeContent()"
             (valueChange)="onEditorChange($event)"
             [language]="activeLanguage()"
@@ -112,164 +112,7 @@ const basename = (path: string): string => {
       </div>
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .explorer {
-        display: grid;
-        gap: 0.375rem;
-      }
-
-      .explorer__columns {
-        display: grid;
-        grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
-        gap: 0.75rem;
-        align-items: start;
-      }
-
-      .explorer__active-path {
-        margin: 0;
-        font-family: monospace;
-        font-size: 0.75rem;
-        color: var(--tpi-text-secondary, #6b7280);
-      }
-
-      .explorer__tree {
-        display: grid;
-        gap: 0.75rem;
-        align-content: start;
-        height: 15rem;
-        overflow: auto;
-        padding: 0.625rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: 0.5rem;
-        background: var(--tpi-bg, #ffffff);
-      }
-
-      .explorer__folder {
-        display: grid;
-        gap: 0.25rem;
-      }
-
-      .explorer__folder-name {
-        margin: 0;
-        font-family: monospace;
-        font-size: 0.75rem;
-        letter-spacing: 0.02em;
-        color: var(--tpi-text-secondary, #6b7280);
-      }
-
-      .explorer__files {
-        display: grid;
-        gap: 0.125rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .explorer__file {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.25rem;
-      }
-
-      .explorer__file-button {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        gap: 0.375rem;
-        min-width: 0;
-        padding: 0.25rem 0.5rem;
-        border: 0;
-        border-radius: 0.375rem;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        font-size: 0.8125rem;
-        text-align: left;
-        cursor: pointer;
-        transition: background-color 0.15s ease;
-      }
-
-      .explorer__file-name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .explorer__dot {
-        flex: none;
-        width: 0.375rem;
-        height: 0.375rem;
-        border-radius: 50%;
-        background: var(--tpi-warning, #c4921a);
-      }
-
-      .explorer__file-button:hover {
-        background: color-mix(in srgb, var(--tpi-border, #e5e7eb) 35%, transparent);
-      }
-
-      .explorer__file-button:focus-visible {
-        outline: none;
-        box-shadow: 0 0 0 2px var(--tpi-warning, #c4921a);
-      }
-
-      .explorer__file-button--active {
-        background: color-mix(in srgb, var(--tpi-warning, #c4921a) 22%, transparent);
-        font-weight: 600;
-      }
-
-      .explorer__editor-area {
-        display: grid;
-        gap: 0.375rem;
-        min-width: 0;
-      }
-
-      .explorer__editor {
-        display: block;
-        height: 15rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: 0.375rem;
-        overflow: hidden;
-      }
-
-      .explorer__editor-loading {
-        display: grid;
-        place-items: center;
-        height: 15rem;
-        border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: 0.375rem;
-        color: var(--tpi-text-secondary, #6b7280);
-        font-size: 0.875rem;
-      }
-
-      .explorer__empty {
-        display: grid;
-        place-items: center;
-        height: 15rem;
-        margin: 0;
-        border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: 0.375rem;
-        color: var(--tpi-text-secondary, #6b7280);
-      }
-
-      @media (max-width: 48rem) {
-        .explorer__columns {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .explorer__file-button {
-          transition: none;
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./template-file-editor.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateFileEditorComponent {

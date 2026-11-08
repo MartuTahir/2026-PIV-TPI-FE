@@ -51,6 +51,67 @@ describe('ChannelMessageItemComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  describe('sent time', () => {
+    const sent: CourseChannelMessage = {
+      id: '1',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+      createdAt: '2026-11-06T17:05:00Z',
+    };
+
+    it('gives the time in the system zone and keeps the instant in the markup', () => {
+      const time = render(sent).querySelector('time.message__time');
+
+      expect(time?.textContent?.trim()).toBe('14:05');
+      expect(time?.getAttribute('datetime')).toBe('2026-11-06T17:05:00Z');
+    });
+
+    it('uses 24 hours at midnight and at night', () => {
+      expect(
+        render({ ...sent, createdAt: '2026-11-07T03:00:00Z' })
+          .querySelector('.message__time')
+          ?.textContent?.trim(),
+      ).toBe('00:00');
+      expect(
+        render({ ...sent, createdAt: '2026-11-06T23:59:00Z' })
+          .querySelector('.message__time')
+          ?.textContent?.trim(),
+      ).toBe('20:59');
+    });
+
+    it('has no time when the message carries no readable date', () => {
+      expect(render({ ...sent, createdAt: undefined }).querySelector('.message__time')).toBeNull();
+      expect(
+        render({ ...sent, createdAt: 'not a date' }).querySelector('.message__time'),
+      ).toBeNull();
+    });
+
+    it('shows the time when the bubble is tapped and hides it on a second tap', () => {
+      const bubble = render(sent).querySelector<HTMLElement>('.message');
+
+      bubble?.click();
+      fixture.detectChanges();
+      expect(bubble?.classList).toContain('message--time-shown');
+
+      bubble?.click();
+      fixture.detectChanges();
+      expect(bubble?.classList).not.toContain('message--time-shown');
+    });
+
+    it('leaves the time alone when the tap is on a control of the bubble', () => {
+      const element = render(sent);
+      const control = element.querySelector<HTMLElement>('.message__actions button');
+
+      expect(control).not.toBeNull();
+      control?.click();
+      fixture.detectChanges();
+
+      expect(element.querySelector('.message')?.classList).not.toContain('message--time-shown');
+    });
+  });
+
   it('keeps the regular size unless the host asks for the compact layout', () => {
     const element = render({
       id: '1',
@@ -298,6 +359,19 @@ describe('ChannelMessageItemComponent', () => {
 
     fixture.componentRef.setInput('reportable', false);
     fixture.detectChanges();
+
+    expect(fixture.componentInstance.canReport()).toBe(false);
+  });
+
+  it('offers no report action on a line already in review', () => {
+    render({
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      text: 'Mensaje en revisión',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+      review: 'pending',
+    });
 
     expect(fixture.componentInstance.canReport()).toBe(false);
   });

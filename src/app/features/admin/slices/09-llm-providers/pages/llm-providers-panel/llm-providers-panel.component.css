@@ -12,7 +12,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
 }
 
@@ -20,11 +20,6 @@
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.title {
-  margin: 0;
-  font-size: var(--fs-h2);
 }
 
 .note {
@@ -39,6 +34,34 @@
   gap: var(--space-1);
   align-items: center;
   min-width: 0;
+}
+
+/* A plain grey lock beside the status, whatever the status is: it only opens the explanation. */
+.secure-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tpi-text-secondary);
+  cursor: pointer;
+}
+
+.secure-trigger:hover {
+  color: var(--tpi-text);
+}
+
+.secure-help {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.secure-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-small);
+  line-height: 1.6;
 }
 
 .strip {
@@ -141,4 +164,22 @@
 .pagination {
   display: block;
   padding-block: var(--space-4);
+}
+
+.cdk-drag-preview {
+  box-shadow: var(--shadow-card);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
 }

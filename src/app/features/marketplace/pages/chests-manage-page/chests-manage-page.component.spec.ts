@@ -393,6 +393,13 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     fixture.detectChanges();
     expect(page().page()).toBe(0);
   });
+
+  it('points createLink to /chests/new (#14152)', () => {
+    expect(page().createLink()).toEqual(['/courses', 'C1', 'market', 'chests', 'new']);
+    const createBtn = host().querySelector('a[genericButton][variant="primary"]');
+    expect(createBtn).not.toBeNull();
+    expect(createBtn?.textContent).toContain('Nuevo cofre');
+  });
 });
 
 describe('ChestsManagePageComponent search (Taiga #14158)', () => {

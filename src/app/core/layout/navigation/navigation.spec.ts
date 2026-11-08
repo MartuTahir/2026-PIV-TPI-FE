@@ -11,9 +11,14 @@ import {
   NavItem,
   primaryRole,
   platformNavigation,
+  ROLES_WITH_CHAT,
 } from './navigation';
 
 describe('shell navigation', () => {
+  it('gives the chat to students and professors only: admins and gestores have none', () => {
+    expect(ROLES_WITH_CHAT).toEqual(['STUDENT', 'PROFESSOR']);
+  });
+
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
     NAVIGATION_BY_ROLE[role].primary.map(item => item.path);
 
@@ -176,17 +181,6 @@ describe('shell navigation', () => {
     expect(entries.length).toBe(1);
   });
 
-  it('hides the AI-governance Backoffice entry when its permission is denied', () => {
-    const professor = navigationForRole(
-      'PROFESSOR',
-      capability => capability === 'openBackoffice' || capability === 'openTeacherPanel',
-    );
-
-    expect(professor.secondary.flatMap(item => item.match ?? [item.path])).not.toContain(
-      '/admin/ia-governance/alerts',
-    );
-  });
-
   it('leads a Git-only Backoffice person to settings and offers no Git tab', () => {
     const gitOnly = navigationForRole('ADMIN', capability =>
       ['manageOrganizationGit', 'openSystemSettings'].includes(capability),
@@ -299,26 +293,5 @@ describe('isNavItemActive', () => {
         expect(active.map(item => item.path)).toEqual([path]);
       }
     }
-  });
-
-  it('lights Monitoreo on the AI governance console, only for who can open it', () => {
-    const monitoring = (can: (capability: string) => boolean): NavItem | undefined =>
-      backofficeNavigation(can as never).primary.find(
-        item => item.labelKey === 'admin.backoffice.groups.monitoring',
-      );
-    const url = '/admin/ia-governance/calibration/c1';
-
-    expect(
-      isNavItemActive(
-        monitoring(() => true)!,
-        url,
-      ),
-    ).toBe(true);
-    expect(
-      isNavItemActive(
-        monitoring(capability => capability !== 'viewIaGovernanceAlerts')!,
-        url,
-      ),
-    ).toBe(false);
   });
 });

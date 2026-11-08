@@ -73,25 +73,9 @@
         {{ 'graphEditor.footer.save' | t }}
       </generic-button>
     </div>
-  } @else if (inDraft()) {
+  } @else {
     <p class="hint">{{ 'graphEditor.edge.belongsOrigin' | t }}</p>
     <div class="actions">
-      <generic-button variant="ghost" size="sm" (click)="removeFromRule.emit()">
-        {{ 'graphEditor.edge.removeRelation' | t }}
-      </generic-button>
-      <generic-button variant="primary" size="sm" (click)="editRule.emit()">
-        {{ 'graphEditor.edge.editRuleShort' | t }}
-      </generic-button>
-    </div>
-  } @else {
-    <div class="pending-removal" role="status">
-      <p class="pending-title">{{ 'graphEditor.edge.pendingTitle' | t }}</p>
-      <p class="hint">{{ 'graphEditor.edge.pendingBody' | t }}</p>
-    </div>
-    <div class="actions">
-      <generic-button variant="ghost" size="sm" (click)="undo.emit()">
-        {{ 'graphEditor.edge.undo' | t }}
-      </generic-button>
       <generic-button variant="primary" size="sm" (click)="editRule.emit()">
         {{ 'graphEditor.edge.editRuleShort' | t }}
       </generic-button>

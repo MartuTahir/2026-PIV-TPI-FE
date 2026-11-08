@@ -26,6 +26,7 @@ export class ChatMessageRequestsService {
   private readonly spamState = signal<FolderState>(EMPTY_FOLDER);
   private readonly pendingState = signal<ReadonlySet<string>>(new Set());
   private readonly sentState = signal<readonly SentMessageRequest[]>([]);
+  private readonly failedState = signal(false);
 
   /** Requests from people who share a course with the caller. */
   readonly inbox = this.inboxState.asReadonly();
@@ -36,8 +37,15 @@ export class ChatMessageRequestsService {
   /** Requests the caller sent that nobody has answered yet, one per room. */
   readonly sent = this.sentState.asReadonly();
 
-  /** Reads both folders and the sent requests again. A failed read keeps what is on screen. */
+  /** A folder could not be read, so an empty list may not mean there are no requests. */
+  readonly failed = this.failedState.asReadonly();
+
+  /**
+   * Reads both folders and the sent requests again. A failed read keeps what is on screen and says
+   * it failed.
+   */
   load(): void {
+    this.failedState.set(false);
     this.loadFolder('INBOX');
     this.loadFolder('SPAM');
     this.loadSent();
@@ -86,7 +94,7 @@ export class ChatMessageRequestsService {
     const state = folder === 'INBOX' ? this.inboxState : this.spamState;
     this.chat.messageRequests(folder).subscribe({
       next: page => state.set({ requests: page.content, total: page.totalElements }),
-      error: () => undefined,
+      error: () => this.failedState.set(true),
     });
   }
 

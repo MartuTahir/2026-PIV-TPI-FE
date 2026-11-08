@@ -10,6 +10,13 @@ export interface SettledCorrectionAnswer extends CorrectionAnswer {
   readonly suggestion: CorrectionSuggestion | null;
 }
 
+/** A version of the quiz of a challenge with attempts in the course, newest first. */
+export interface SettledVersion {
+  readonly contentId: string;
+  readonly versionNumber: number;
+  readonly attempts: number;
+}
+
 // The suggestion is the same one the correction queue shows (HU91, HU123): a single type.
 export type { CorrectionSuggestion };
 

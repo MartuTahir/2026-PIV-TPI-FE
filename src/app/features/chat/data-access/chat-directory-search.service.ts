@@ -27,6 +27,7 @@ function toResult(person: GlobalDirectoryPerson): PanelSearchResult {
     access: 'OPEN',
     existingConversationId: person.conversationId ?? null,
     requestStatus: person.requestStatus ?? null,
+    incomingRequestFolder: person.incomingRequestFolder ?? null,
     courseId: null,
     courseTag: null,
   };

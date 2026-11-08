@@ -6,6 +6,9 @@ import { Router, provideRouter } from '@angular/router';
 
 import { it, vi } from 'vitest';
 
+import { RegionalFormatService } from '../../../../core/format';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -44,6 +47,7 @@ describe('GoalDetailManagePageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
@@ -245,13 +249,7 @@ describe('GoalDetailManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.formattedDeadline()).toBe(
-      new Date(Date.UTC(2026, 10, 20, 12, 0, 0)).toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
+      TestBed.inject(RegionalFormatService).dateTime('2026-11-20T12:00:00Z'),
     );
   });
 
@@ -836,11 +834,21 @@ describe('GoalDetailManagePageComponent', () => {
       },
     );
 
-    it('says the goal closed on its date once that date has passed', async () => {
+    it('says a funded goal closed on its date once that date has passed', async () => {
+      vi.setSystemTime(AFTER_CLOSING);
+      await showGoal({ status: 'FUNDED', remainingSeconds: 0 });
+
+      expect(root().querySelector('.closes-at')?.textContent).toContain('Cerró el');
+    });
+
+    it('keeps a cancelled goal as cancelled once its scheduled date has passed', async () => {
       vi.setSystemTime(AFTER_CLOSING);
       await showGoal({ status: 'CANCELLED', remainingSeconds: 0 });
 
-      expect(root().querySelector('.closes-at')?.textContent).toContain('Cerró el');
+      const closes = root().querySelector('.closes-at')?.textContent;
+      expect(closes).toContain('Se canceló');
+      expect(closes).not.toContain('Cerró el');
+      expect(closes).not.toContain('antes del cierre');
     });
   });
 });

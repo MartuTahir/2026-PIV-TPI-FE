@@ -4,6 +4,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { PetSpec } from './help-mascot.catalog';
 import { resolveClipRoles } from './help-mascot.clips';
 import { MaterialFade } from './help-mascot.fade';
+import { releaseRenderer } from '../../../three/release-renderer';
 import type { ClipRequest, ClipRole, MascotPose } from './help-mascot.pose';
 import { createFlyingOwl, enhancePetMaterial, ProceduralAnimTick } from './help-mascot.scene';
 
@@ -310,7 +311,7 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
       token++;
       clearStage();
       cache.clear();
-      renderer.dispose();
+      releaseRenderer(renderer);
     },
   };
 }

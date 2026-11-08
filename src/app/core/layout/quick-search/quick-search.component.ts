@@ -25,6 +25,7 @@ import {
   PROFESSOR_COURSE_TABS,
   STUDENT_COURSE_TABS,
 } from '../../../features/courses/ui/cohort-professor-nav/cohort-professor-nav.component';
+import { RegionalFormatService } from '../../format';
 import { I18nPort, TPipe } from '../../i18n';
 import {
   scopeOrganizationPath,
@@ -33,6 +34,7 @@ import {
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { injectCurrentUrl, NavItem, primaryRole } from '../navigation/navigation';
+import { foldText } from '../../utils/fold-text';
 
 interface QuickSearchEntry {
   readonly path: string;
@@ -52,11 +54,6 @@ function readRecents(key: string): QuickSearchEntry[] {
   } catch {
     return [];
   }
-}
-
-/** Case and accents do not count: "programacion" finds "Programación". */
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 /**
@@ -84,6 +81,7 @@ export class QuickSearchComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly url = injectCurrentUrl();
   private readonly permissions = inject(PermissionsService);
@@ -109,6 +107,7 @@ export class QuickSearchComponent {
     );
     const names = courseSwitcherNames(
       this.i18n,
+      this.regionalFormat,
       cohorts.map(cohort => ({
         courseId: cohort.id,
         courseName: cohortDisplayName(cohort),
@@ -154,6 +153,7 @@ export class QuickSearchComponent {
     const canWrite = hasCohortWriteRole(null, cohort, role);
     const allowed: Partial<Record<string, boolean>> = {
       dashboard: canWrite || canViewCohortDashboard(null, role),
+      'teacher-panel': this.permissions.can('viewCourseTeacherPanel'),
       attendance: this.permissions.can('readCourseAttendance'),
       integrity: this.permissions.can('viewAttemptEvidence'),
       market: canWrite,
@@ -162,9 +162,9 @@ export class QuickSearchComponent {
   }
 
   protected readonly results = computed(() => {
-    const query = fold(this.query().trim());
+    const query = foldText(this.query().trim());
     return this.entries()
-      .filter(({ label, description }) => fold(`${label} ${description ?? ''}`).includes(query))
+      .filter(({ label, description }) => foldText(`${label} ${description ?? ''}`).includes(query))
       .slice(0, MAX_RESULTS);
   });
 

@@ -38,6 +38,12 @@
   margin-left: var(--space-1);
 }
 
+.threshold-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 /* The two AI uses side by side, each a switch as tall as the other controls of the row. */
 .ai-switches {
   display: flex;
@@ -65,13 +71,9 @@
   opacity: 0.5;
 }
 
-/* The cap as a warning, or the error when the time adds up to zero. */
+/* The error when the time adds up to zero; empty, it takes no room. */
 .time-note {
   margin: 0;
-  color: var(--tpi-warning);
-  font-size: var(--fs-small);
-}
-
-.time-note.is-error {
   color: var(--tpi-danger);
+  font-size: var(--fs-small);
 }

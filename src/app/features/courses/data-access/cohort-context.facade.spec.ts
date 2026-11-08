@@ -7,10 +7,10 @@ import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import { User } from '../../auth/data-access/auth.models';
 
-import { CohortContextFacade } from './cohort-context.facade';
+import { CohortContextFacade, isCohortStudent } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
-import { CourseCohortResponse } from './course-cohort.models';
+import { CohortRole, CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
 
 const es = spanishI18n();
@@ -36,6 +36,10 @@ class CoursesServiceStub {
     this.lastRequestedId = id;
     this.callCount++;
     return this.cohortByIdResponse;
+  }
+
+  getCohortByIdProgressively(id: string): Observable<CourseCohortDetail> {
+    return this.getCohortById(id);
   }
 
   regenerateCalls = 0;
@@ -119,6 +123,24 @@ describe('CohortContextFacade', () => {
     expect(facade.isLoaded()).toBe(true);
     expect(facade.isLoading()).toBe(false);
     expect(facade.error()).toBeNull();
+  });
+
+  it('publishes the base cohort before enrichment and ignores stale enrichment', () => {
+    const first = new Subject<CourseCohortDetail>();
+    const second = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = first;
+    facade.loadCohort('cohort-100');
+    first.next(mockCohort);
+    expect(facade.cohort()).toEqual(mockCohort);
+    expect(facade.isLoading()).toBe(false);
+
+    coursesService.cohortByIdResponse = second;
+    facade.loadCohort('cohort-200');
+    first.next({ ...mockCohort, courseBaseName: 'Stale' });
+    const next = { ...mockCohort, id: 'cohort-200' };
+    second.next(next);
+    second.next({ ...next, courseBaseName: 'Enriched' });
+    expect(facade.cohort()?.courseBaseName).toBe('Enriched');
   });
 
   it('does not re-request cohort if already loaded with same ID', () => {
@@ -816,5 +838,19 @@ describe('CohortContextFacade', () => {
       expect(facade.cohort()?.aiEnabled).toBe(true);
       expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
     });
+  });
+});
+
+// Guards the precedence of the caller's teaching assignment over the account role, which this
+// branch once inverted: an assistant (a student account that teaches the course) lost the staff tabs.
+describe('isCohortStudent without a resolved membership', () => {
+  it('treats a student account as a student', () => {
+    expect(isCohortStudent(null, { status: 'ACTIVE' }, 'student')).toBe(true);
+  });
+
+  it('keeps the staff view for a student account that teaches the course', () => {
+    const assisted = { status: 'ACTIVE', professorRole: CohortRole.Professor } as const;
+
+    expect(isCohortStudent(null, assisted, 'student')).toBe(false);
   });
 });

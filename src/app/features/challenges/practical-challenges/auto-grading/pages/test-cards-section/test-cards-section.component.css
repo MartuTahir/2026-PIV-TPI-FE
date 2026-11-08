@@ -8,6 +8,23 @@
   margin-top: var(--space-2, 0.5rem);
 }
 
+/* One tight line, shared by every card: a warning icon and small text, no box. */
+.test-cards-section-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin: 0;
+  padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
+  background: color-mix(in srgb, var(--tpi-warning) 12%, var(--bg-surface));
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
+}
+
+.test-cards-section-notice generic-icon {
+  flex: none;
+  color: var(--tpi-warning);
+}
+
 .test-cards-section-list {
   display: flex;
   flex-direction: column;

@@ -19,6 +19,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
 import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
 import { CohortPracticalSummaryService } from '../../data-access/cohort-practical-summary.service';
+import { COHORT_SURVEY_COMMENTS_ENABLED } from '../../data-access/cohort-survey-comments.flag';
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 import type { CourseAiQuery } from '../../data-access/course-ai-consumption.models';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -33,9 +34,11 @@ import { CohortDashboardFiltersComponent } from '../../ui/cohort-dashboard-filte
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
 import { CohortStudentAttendanceComponent } from '../../ui/cohort-student-attendance/cohort-student-attendance.component';
 import { CohortRiskSummaryComponent } from '../../ui/cohort-risk-summary/cohort-risk-summary.component';
+import { CohortSurveyCommentsComponent } from '../../ui/cohort-survey-comments/cohort-survey-comments.component';
 import { CohortSurveySummaryComponent } from '../../ui/cohort-survey-summary/cohort-survey-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 import { createCohortDashboardFilters } from './cohort-dashboard-filters.state';
+import { createCohortSurveyComments } from './cohort-survey-comments.state';
 
 /** Status Courses and Roadmap answer to someone who may not read the summary of the cohort. */
 const FORBIDDEN = 403;
@@ -74,6 +77,7 @@ export interface DashboardBlock<T> {
     CohortProgressSummaryComponent,
     CohortStudentAttendanceComponent,
     CohortRiskSummaryComponent,
+    CohortSurveyCommentsComponent,
     CohortSurveySummaryComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
@@ -122,20 +126,29 @@ export class CohortDashboardPageComponent {
   }
 
   /**
-   * Student and period of the tab, kept in the URL; they apply to the weekly XP and attendance, and
-   * the period also to the AI usage.
+   * Student and period of the tab, kept in the URL. The student applies to the weekly XP and to
+   * the attendance of that student. The period, always a valid one, also reaches the cohort
+   * attendance (Courses), the average XP (Roadmap) and the AI usage; the toolbar always shows one
+   * (by default the course of the cohort, see `defaultPeriod`), so it is always sent and every
+   * "of the period" on screen is the period the toolbar shows.
    */
-  protected readonly filters = createCohortDashboardFilters(this.cohortId);
+  protected readonly filters = createCohortDashboardFilters(
+    this.cohortId,
+    computed(() => (this.cohortId() ? this.facade.cohort() : null)),
+  );
 
-  /** Enrollments, attendance, groups and team: Courses. */
+  /** Enrollments, groups and team (current) and the attendance of the period: Courses. */
   protected readonly courses = this.blockOf(
-    this.dashboard.summaryResource(this.cohortId),
+    this.dashboard.summaryResource(this.cohortId, this.filters.period),
     summary => summary.cohortId,
   );
 
-  /** Progress, XP and active students: Roadmap, whose `courseId` is the id of the cohort. */
+  /**
+   * Progress and active students (current) and the XP of the period: Roadmap, whose `courseId` is
+   * the id of the cohort. Still the whole cohort when a student is chosen.
+   */
   protected readonly progress = this.blockOf(
-    this.dashboard.progressResource(this.cohortId),
+    this.dashboard.progressResource(this.cohortId, this.filters.period),
     progress => progress.courseId,
   );
 
@@ -206,6 +219,20 @@ export class CohortDashboardPageComponent {
     survey => survey.courseId,
     this.surveyCohort,
   );
+
+  /**
+   * Free-text comments of the survey, anonymous: Courses, `course.surveys.read`. Courses names no
+   * cohort in the answer, so the pages are kept per cohort and start again when it changes. Behind
+   * {@link COHORT_SURVEY_COMMENTS_ENABLED}: off, the block is not drawn and nothing is asked.
+   */
+  private readonly surveyCommentsEnabled = inject(COHORT_SURVEY_COMMENTS_ENABLED);
+  protected readonly canReadSurveyComments = computed(
+    () => this.surveyCommentsEnabled && this.permissions.can('readCohortSurveyComments'),
+  );
+  private readonly surveyCommentsCohort = computed(() =>
+    this.canReadSurveyComments() ? this.cohortId() : undefined,
+  );
+  protected readonly surveyComments = createCohortSurveyComments(this.surveyCommentsCohort);
 
   /**
    * Approval, scores and difficulty of the challenges: the gradebook of Motor (`grade-roster.read`),

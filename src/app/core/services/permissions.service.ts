@@ -71,6 +71,8 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /** Cancelling an open attempt is a compensating action of the professor or an administrator. */
+  annulAttempts: ['PROFESSOR', 'ADMIN'],
   /**
    * Theoretical quizzes and their queues are of the course: `content.read`, `correction.read` and
    * `integrity.read` are held by PROFESSOR, GESTOR and ADMIN (tpi-theoristcal-challenge#149); the
@@ -155,6 +157,12 @@ const RULES = {
    * `backoffice.alerts.read` for the notices of the courses they teach and gets 403 here.
    */
   viewAlerts: ['ADMIN', 'GESTOR'],
+  /**
+   * Sending a manual notice to students (`POST /reports/alerts/manual`, `backoffice.alerts.write`).
+   * The backend lets ADMIN and PROFESSOR through (`legacyRoles`) and checks that the teacher
+   * teaches the course, so the button only shows to the accounts that can use it.
+   */
+  sendStudentNotices: ['ADMIN', 'PROFESSOR'],
   /**
    * The administrative audit history (Backoffice `GET /backoffice/audit`, `backoffice.audit.read`,
    * organization scope, ADMIN pack). It used to ride on the platform access capability, which never
@@ -260,13 +268,22 @@ const RULES = {
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /**
-   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
-   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
-   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
-   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
-   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
+   * The teacher panel of one course in the Backoffice paths (`/admin/reports/teacher`): Backoffice
+   * `GET /reports/courses/{id}/teacher` is `@RequirePermission(backoffice.reports.read,
+   * legacyRoles = {ADMIN, PROFESSOR, GESTOR})`. The front only opens the door: the Backoffice asks
+   * T02 whether the caller is staff of that course (403 when not) and its row-level security keeps
+   * the rest out. The role table keeps develop's ADMIN and PROFESSOR; with the snapshot ready, any
+   * pack holding the code reads it.
    */
   viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
+  /**
+   * The teacher panel as a tab of the course (`courses/:cohortId/teacher-panel`): the same endpoint
+   * and code as `viewTeacherPanel`, offered to the staff of the course. The route also asks the
+   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN
+   * keeps the panel inside the Backoffice and is left out of the tab (`NOT_FOR_ADMIN_ROLE`): it
+   * enters any course of its organization as a read-only professor and holds the code too.
+   */
+  viewCourseTeacherPanel: ['PROFESSOR', 'GESTOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
@@ -311,13 +328,19 @@ const RULES = {
    */
   readCohortSurveyKpis: ['PROFESSOR', 'ADMIN'],
   /**
+   * Free-text comments of the cohort survey in the summary tab (Courses
+   * `GET /course-cohorts/{id}/survey/analytics/comments`, `course.surveys.read`, legacy roles ADMIN,
+   * GESTOR and PROFESSOR). Courses also asks a staff membership of the cohort, except to an ADMIN.
+   */
+  readCohortSurveyComments: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
    * AI tutor usage of the cohort summary tab (LLM `GET /courses/{cohort}/ai-consumption`,
    * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
    */
   readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * Approval, score distribution and challenge difficulty of the cohort summary tab. Computed from
-   * Motor's `GET /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
+   * Motor's `POST /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
    * PROFESSOR, ADMIN and GESTOR), plus the Roadmap graph and the Courses roster the gradebook
    * already reads. Re-check it when the block moves to `grades/summary` (E1).
    */
@@ -337,6 +360,8 @@ const RULES = {
   viewOwnWallet: ['STUDENT'],
   /** The surveys a student answers after a course closes (`course.surveys.respond`). */
   respondSurveys: ['STUDENT'],
+  /** Roadmap POST /nodes/{nodeId}/read requires roadmap.student-progress.write; ADMIN has no own progress. */
+  markContentRead: ['STUDENT'],
   /** Own attempt history, matching the engine's student-only endpoint. */
   viewOwnAttempts: ['STUDENT'],
   /**
@@ -462,6 +487,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
+  // The annulment endpoint also asks for the PROFESSOR/ADMIN legacy role in code.
+  'annulAttempts',
   // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
   'generateQuestions',
 ];
@@ -482,6 +509,13 @@ const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
   'viewInstitutionalGoldenSet',
   'manageInstitutionalGoldenSet',
 ];
+
+/**
+ * Capabilities closed to an account carrying the ADMIN role, whatever its codes: the screen is for
+ * the staff of a course, and an ADMIN reaches the same data from the Backoffice. A role-less account
+ * is decided by the permission snapshot, as everywhere else.
+ */
+const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel'];
 
 /** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
 const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
@@ -533,10 +567,12 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageOrganizationEmailDomains: ['backoffice.settings.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
+  viewCourseTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
   readCohortCommunityStats: ['community.audit.read'],
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
+  readCohortSurveyComments: ['course.surveys.read'],
   readCohortAiConsumption: ['llm.budget.read'],
   readCohortGradesSummary: ['engine-challenge.grade-roster.read'],
   readCohortPracticalSummary: ['practical-challenge.course-attempt-summary.read'],
@@ -556,6 +592,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  annulAttempts: ['engine-challenge.attempt.annul'],
   readTheoreticalChallenges: [
     'theoretical-challenge.content.read',
     'theoretical-challenge.correction.read',
@@ -570,6 +607,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],
   respondSurveys: ['course.surveys.respond'],
+  markContentRead: ['roadmap.student-progress.write'],
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
@@ -592,6 +630,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
+  sendStudentNotices: ['backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   viewPlatformOverview: ['backoffice.overview.read'],
@@ -664,6 +703,9 @@ export class PermissionsService {
       this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
       !this.tokenStore.hasAnyRole(['ADMIN'])
     ) {
+      return false;
+    }
+    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
       return false;
     }
     // Writes fail closed: until the snapshot is ready the role table would offer them to a

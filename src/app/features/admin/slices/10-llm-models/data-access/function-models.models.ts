@@ -107,6 +107,12 @@ export interface ModelChoice {
   readonly kind: ModelKind | null;
   /** Null while the model is only discovered; registering it happens on save. */
   readonly deploymentId: string | null;
+  /**
+   * Every registered row of this model. Proposing an evaluator candidate registers the model once
+   * more, so one model can be held by several rows: the screen lists it once and any of them
+   * stands for it. `deploymentId` is the first.
+   */
+  readonly deploymentIds: readonly string[];
   readonly origin: 'platform' | 'course';
   /** Functions llm-service suggests this model for; only a visual hint. */
   readonly recommendedFor: readonly RecommendedFor[];
@@ -183,6 +189,15 @@ function recommendationsOf(
  * @param origin where these providers live
  * @returns one choice per model
  */
+/**
+ * @param choice a model of the selectors
+ * @param deploymentId a registered row
+ * @returns whether that row is one of the ones this model stands for
+ */
+export function holds(choice: ModelChoice, deploymentId: string | null): boolean {
+  return deploymentId !== null && choice.deploymentIds.includes(deploymentId);
+}
+
 export function choicesOf(
   cards: readonly ProviderCard[],
   discovered: Readonly<Record<string, readonly Discovered[]>>,
@@ -190,13 +205,19 @@ export function choicesOf(
 ): ModelChoice[] {
   const recommended = recommendationsOf(discovered);
   return cards.flatMap(card => {
-    const registered = card.models.map(model => ({
+    // A model registered twice (a candidate of the evaluator is one more row) is listed once.
+    const rows = new Map<string, (typeof card.models)[number][]>();
+    for (const model of card.models) {
+      rows.set(model.modelId, [...(rows.get(model.modelId) ?? []), model]);
+    }
+    const registered = [...rows.values()].map(([model, ...others]) => ({
       ref: choiceRef(card.id, model.modelId),
       credentialId: card.id,
       providerName: card.displayName,
       modelId: model.modelId,
       kind: model.kind,
       deploymentId: model.id,
+      deploymentIds: [model.id, ...others.map(other => other.id)],
       origin,
       recommendedFor: recommended.get(model.modelId) ?? [],
     }));
@@ -210,6 +231,7 @@ export function choicesOf(
         modelId: model.modelId,
         kind: model.kind,
         deploymentId: null,
+        deploymentIds: [],
         origin,
         recommendedFor: recommended.get(model.modelId) ?? [],
       }));
@@ -444,21 +466,31 @@ export function courseChoicesOf(
 ): ModelChoice[] {
   const own = choicesOf(courseCards, discovered, 'course');
   const recommended = recommendationsOf(discovered);
-  const ownIds = new Set(own.map(choice => choice.deploymentId).filter(Boolean));
+  const ownIds = new Set(own.flatMap(choice => choice.deploymentIds));
   // The course functions never use a personal key (decision of 2026-10-21).
-  const platform = deployments
-    .filter(deployment => !ownIds.has(deployment.id) && deployment.credentialScope !== 'USER')
-    .map(deployment => ({
-      ref: `platform|${deployment.id}`,
-      // Grouped by key, not by protocol: Groq A and OpenAI are both `openai-compatible`.
-      credentialId: `platform:${deployment.credentialId ?? deployment.credentialName ?? deployment.provider}`,
-      providerName: deployment.credentialName ?? deployment.provider,
-      modelId: deployment.modelId,
-      kind: deployment.kind ?? null,
-      deploymentId: deployment.id,
-      origin: 'platform' as const,
-      recommendedFor: recommended.get(deployment.modelId) ?? [],
-    }));
+  const visible = deployments.filter(
+    deployment => !ownIds.has(deployment.id) && deployment.credentialScope !== 'USER',
+  );
+  // Grouped by key, not by protocol: Groq A and OpenAI are both `openai-compatible`. A model that
+  // the platform registered twice (an evaluator candidate is one more row) is listed once.
+  const keyOf = (deployment: CourseDeployment): string =>
+    `platform:${deployment.credentialId ?? deployment.credentialName ?? deployment.provider}`;
+  const groups = new Map<string, CourseDeployment[]>();
+  for (const deployment of visible) {
+    const key = `${keyOf(deployment)}|${deployment.modelId}`;
+    groups.set(key, [...(groups.get(key) ?? []), deployment]);
+  }
+  const platform = [...groups.values()].map(([deployment, ...others]) => ({
+    ref: `platform|${deployment.id}`,
+    credentialId: keyOf(deployment),
+    providerName: deployment.credentialName ?? deployment.provider,
+    modelId: deployment.modelId,
+    kind: deployment.kind ?? null,
+    deploymentId: deployment.id,
+    deploymentIds: [deployment.id, ...others.map(other => other.id)],
+    origin: 'platform' as const,
+    recommendedFor: recommended.get(deployment.modelId) ?? [],
+  }));
   return [...own, ...platform];
 }
 

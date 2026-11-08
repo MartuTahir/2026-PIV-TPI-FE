@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
+import { englishI18n, portugueseI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { snakeToCamel, transformKeys } from '../../../core/utils/case-converter.util';
 import { MODERATION_AUDIT_ACTIONS } from './community.models';
 import {
   moderationAuditActionLabel,
+  moderationAuditActionTone,
   moderationAuditRoleLabel,
   toModerationAuditPage,
 } from './moderation-audit';
@@ -23,8 +24,8 @@ describe('moderation audit mapping', () => {
   it('maps the platform role and the delegation flag of a real backend page', () => {
     const page = toModerationAuditPage(wirePage());
 
-    expect(page.total).toBe(11);
-    expect(page.items).toHaveLength(11);
+    expect(page.total).toBe(12);
+    expect(page.items).toHaveLength(12);
     expect(page.items[0]).toMatchObject({
       id: '0b4f6a8e-0000-4000-8000-000000000000',
       moderatorUserId: '5d1c7b52-3a8e-4c1f-9d2a-7f0e6b4c9a11',
@@ -50,6 +51,32 @@ describe('moderation audit mapping', () => {
     expect(moderationAuditActionLabel(spanishI18n(), 'CLOSE_POST')).toBe('Cerrar publicación');
     expect(moderationAuditActionLabel(englishI18n(), 'CLOSE_POST')).toBe('Close post');
     expect(moderationAuditRoleLabel(spanishI18n(), 'PROFESSOR')).toBe('Docente');
+  });
+
+  it('labels the dismissal of a report in every language, not as a humanized code', () => {
+    expect(moderationAuditActionLabel(spanishI18n(), 'DISMISS_REPORT')).toBe('Rechazar reporte');
+    expect(moderationAuditActionLabel(englishI18n(), 'DISMISS_REPORT')).toBe('Dismiss report');
+    expect(moderationAuditActionLabel(portugueseI18n(), 'DISMISS_REPORT')).toBe(
+      'Dispensar denúncia',
+    );
+  });
+
+  it('gives the dismissal of a report the neutral tone, as it applies no sanction', () => {
+    expect(moderationAuditActionTone('DISMISS_REPORT')).toBe('neutral');
+    expect(moderationAuditActionTone('HIDE_CONTENT')).toBe('danger');
+    expect(moderationAuditActionTone('RESTORE_CONTENT')).toBe('success');
+  });
+
+  it('maps the dismissal row of a real backend page with its target and delegation', () => {
+    const page = toModerationAuditPage(wirePage());
+    const dismissal = page.items.find(entry => entry.action === 'DISMISS_REPORT');
+
+    expect(dismissal).toMatchObject({
+      targetType: 'ANSWER',
+      moderatorRole: 'STUDENT',
+      isDelegated: true,
+      reason: 'The answer follows the community rules',
+    });
   });
 
   it('shows a readable label for an action or role the frontend does not know', () => {

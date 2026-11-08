@@ -2,7 +2,7 @@
   <ul class="cards">
     @for (row of rows(); track row.id) {
       <li>
-        <generic-card padding="md">
+        <generic-card padding="md" fill stack>
           <article class="card" [class.selected]="row.id === selectedChallengeId()">
             <header class="card-header">
               <h3 class="name">
@@ -39,9 +39,6 @@
                   }
                 </dd>
               </div>
-            </dl>
-
-            <dl class="facts rewards">
               <div class="fact">
                 <dt>{{ 'courses.attempts.table.xp' | t }}</dt>
                 <dd class="reward">{{ row.xp ?? '—' }}</dd>
@@ -52,24 +49,25 @@
               </div>
             </dl>
 
-            <p class="attempts">
-              {{ 'courses.attempts.table.attemptsFact' | t: { attempts: row.attemptsLabel } }}
-            </p>
-
-            <button
-              type="button"
-              genericButton
-              variant="secondary"
-              size="sm"
-              class="card-detail"
-              aria-haspopup="dialog"
-              [attr.data-challenge]="row.id"
-              [attr.aria-label]="'courses.attempts.table.viewAttempts' | t: { title: row.title }"
-              (click)="select(row)"
-            >
-              <generic-icon name="eye" [size]="16" label="" />
-              {{ 'courses.attempts.table.view' | t }}
-            </button>
+            <footer class="card-foot">
+              <p class="attempts">
+                {{ 'courses.attempts.table.attemptsFact' | t: { attempts: row.attemptsLabel } }}
+              </p>
+              <button
+                type="button"
+                genericButton
+                variant="secondary"
+                size="sm"
+                class="card-detail"
+                aria-haspopup="dialog"
+                [attr.data-challenge]="row.id"
+                [attr.aria-label]="'courses.attempts.table.viewAttempts' | t: { title: row.title }"
+                (click)="select(row)"
+              >
+                <generic-icon name="eye" [size]="16" label="" />
+                {{ 'courses.attempts.table.view' | t }}
+              </button>
+            </footer>
           </article>
         </generic-card>
       </li>

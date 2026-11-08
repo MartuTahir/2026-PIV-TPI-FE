@@ -10,7 +10,6 @@ import {
   signal,
 } from '@angular/core';
 import {
-  GenericButton,
   GenericItemIcon,
   GenericEmptyState,
   GenericIcon,
@@ -29,15 +28,16 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import {
-  AuctionBidRequest,
-  StudentAuctionItem,
-} from '../../data-access/course-auctions-student.models';
+import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 type ScopeFilter = 'ALL' | 'MINE';
 type ModeFilter = 'ALL' | 'VISIBLE' | 'BLIND';
@@ -49,15 +49,20 @@ const PARTICIPATING_STATUSES: ReadonlySet<string> = new Set([
   'HOLD_REQUESTED',
 ]);
 
-const CONFIRMED_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'OUTBID', 'WINNING']);
+/**
+ * Bids whose coins Accounting still holds: an outbid one keeps its hold until closing. WINNING is
+ * left out: tpi-market sets it at settlement, together with the charge, so those coins are spent.
+ */
+const HELD_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'OUTBID']);
 
 /**
  * Determines whether an auction is already closed.
  */
 export function isAuctionClosed(auction: StudentAuctionItem, now: number = Date.now()): boolean {
   if (auction.status && auction.status !== 'OPEN') return true;
-  if (!auction.endsAt) return true;
-  return new Date(auction.endsAt).getTime() <= now;
+  // tpi-market sends zoneless UTC: `new Date` would read it in the browser's zone.
+  const endsAt = parseMarketDateTime(auction.endsAt)?.getTime();
+  return endsAt === undefined || endsAt <= now;
 }
 
 function lotNameOf(auction: StudentAuctionItem): string {
@@ -85,9 +90,12 @@ function writeViewPref(view: ViewMode): void {
   }
 }
 
+/** The stages of an auction, in order, as the legend above the results names them. */
+const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
+
 /**
- * Course auctions page for students: browse open auctions, filter by scope/mode,
- * switch between cards and list presentation, and submit/raise bids with real-time hold validation.
+ * Course auctions page for students: browse open auctions, filter by scope/mode and switch between
+ * cards and list presentation. Each auction opens its own detail page, where the bidding is.
  */
 @Component({
   selector: 'app-course-auctions-student-page',
@@ -98,7 +106,6 @@ function writeViewPref(view: ViewMode): void {
     ManageMarketFrameComponent,
     ErrorStateComponent,
     FitToWindowDirective,
-    GenericButton,
     GenericEmptyState,
     GenericIcon,
     GenericSearchField,
@@ -107,6 +114,7 @@ function writeViewPref(view: ViewMode): void {
     GenericSkeleton,
     GenericViewToggle,
     MarketHeaderComponent,
+    HelpHintComponent,
     StudentAuctionCardComponent,
     TPipe,
   ],
@@ -125,16 +133,21 @@ function writeViewPref(view: ViewMode): void {
     >
       <div class="page-head">
         <div class="head-text">
-          <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
-          <p class="subtitle">{{ 'marketplace.studentAuctions.subtitle' | t }}</p>
+          <div class="title-with-hint">
+            <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
+            <app-help-hint [topic]="helpTopics.auctions" />
+          </div>
         </div>
 
         <div class="head-actions">
           <div class="head-stats">
-            <div class="stat-chip" [class.active]="myBidsCount() > 0">
+            <div class="stat-chip" [class.active]="reservedInBids() > 0">
               <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <span>
-                {{ 'marketplace.studentAuctions.stats.myBids' | t: { count: myBidsCount() } }}
+                {{
+                  'marketplace.studentAuctions.stats.reservedInBids'
+                    | t: { amount: reservedInBidsText() }
+                }}
               </span>
             </div>
             <div class="stat-chip">
@@ -219,56 +232,48 @@ function writeViewPref(view: ViewMode): void {
               (retry)="retry()"
             />
           } @else {
+            <ul class="legend" [attr.aria-label]="'marketplace.studentAuctions.legend.label' | t">
+              @for (stage of stageLegend; track stage) {
+                <li class="legend-item" [attr.data-stage]="stage">
+                  {{ 'marketplace.studentAuctions.legend.' + stage | t }}
+                </li>
+              }
+            </ul>
+
             @if (viewMode() === 'cards') {
               <div class="cards" role="list">
                 @for (auction of pageAuctions(); track auction.id) {
                   <app-student-auction-card
                     role="listitem"
                     [auction]="auction"
-                    [balance]="balance()"
+                    [courseId]="courseId()"
+                    [now]="now()"
                     [myBid]="ownBids()[auction.id]"
-                    [isSubmitting]="submittingId() === auction.id"
-                    (bid)="placeBid(auction, $event)"
-                    (withdraw)="withdrawBid(auction)"
                   />
                 } @empty {
                   <generic-empty-state
                     class="empty"
-                    [title]="'marketplace.studentAuctions.noResults' | t"
-                    [description]="'marketplace.studentAuctions.noResultsHint' | t"
+                    [title]="emptyState().title | t"
+                    [description]="emptyState().description | t"
                   />
                 }
               </div>
             } @else {
               <div class="list-rows" role="list">
-                <!-- Visual only: each row carries these labels for screen readers. -->
-                @if (pageAuctions().length) {
-                  <div class="list-head" aria-hidden="true">
-                    <span>{{ 'marketplace.studentAuctions.listColumns.item' | t }}</span>
-                    <span>{{ 'marketplace.studentAuctions.headline.VISIBLE' | t }}</span>
-                    <span>{{ 'marketplace.studentAuctions.closesLabel' | t }}</span>
-                    <span>{{ 'marketplace.studentAuctions.listColumns.status' | t }}</span>
-                    <span class="list-head-bid">
-                      {{ 'marketplace.studentAuctions.newBidLabel' | t }}
-                    </span>
-                  </div>
-                }
                 @for (auction of pageAuctions(); track auction.id) {
                   <app-student-auction-card
                     role="listitem"
                     layout="row"
                     [auction]="auction"
-                    [balance]="balance()"
+                    [courseId]="courseId()"
+                    [now]="now()"
                     [myBid]="ownBids()[auction.id]"
-                    [isSubmitting]="submittingId() === auction.id"
-                    (bid)="placeBid(auction, $event)"
-                    (withdraw)="withdrawBid(auction)"
                   />
                 } @empty {
                   <generic-empty-state
                     class="empty"
-                    [title]="'marketplace.studentAuctions.noResults' | t"
-                    [description]="'marketplace.studentAuctions.noResultsHint' | t"
+                    [title]="emptyState().title | t"
+                    [description]="emptyState().description | t"
                   />
                 }
               </div>
@@ -301,17 +306,20 @@ function writeViewPref(view: ViewMode): void {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseAuctionsStudentPageComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
   private readonly headerData = inject(MarketHeaderDataService);
   private readonly auctionService = inject(CourseAuctionsStudentService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
 
   protected readonly pageSize = PAGE_SIZE;
+  protected readonly stageLegend = STAGE_LEGEND;
   protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, i) => i);
 
   protected readonly scope = signal<ScopeFilter>('ALL');
@@ -337,30 +345,34 @@ export class CourseAuctionsStudentPageComponent {
       .join('|'),
   );
 
-  protected readonly submittingId = signal<string | null>(null);
   protected readonly ownBids = signal<Record<string, number | undefined>>({});
-  private readonly bidKeys = new Map<string, string>();
+  /** Own bids whose coins Accounting holds: an outbid bid keeps its hold until the auction closes. */
+  private readonly heldBids = signal<Record<string, number>>({});
 
   protected readonly auctionsResource = this.auctionService.openAuctions(() => this.courseId());
-
-  /** Coins available in the course, or `null` while the wallet loads or is unavailable (never 0). */
-  protected readonly balance = computed(
-    () => this.headerData.walletOf(this.courseId())?.available ?? null,
-  );
 
   protected readonly auctions = computed<StudentAuctionItem[]>(
     () => valueOr(this.auctionsResource, undefined) ?? [],
   );
 
-  private readonly now = signal(Date.now());
+  /** The single clock of the page: the cards' countdowns tick from it, once a second. */
+  protected readonly now = signal(Date.now());
 
   protected readonly myBidsCount = computed(() => Object.keys(this.ownBids()).length);
+
+  /** Coins still held by the student's bids across the listed auctions. */
+  protected readonly reservedInBids = computed(() =>
+    Object.values(this.heldBids()).reduce((sum, amount) => sum + amount, 0),
+  );
+  protected readonly reservedInBidsText = computed(() =>
+    formatCoinAmount(this.i18n, this.reservedInBids()),
+  );
 
   protected readonly closingSoonCount = computed(() => {
     const now = this.now();
     return this.auctions().filter(a => {
       if (isAuctionClosed(a, now)) return false;
-      const diff = new Date(a.endsAt!).getTime() - now;
+      const diff = (parseMarketDateTime(a.endsAt)?.getTime() ?? Number.NaN) - now;
       return diff > 0 && diff < 86_400_000;
     }).length;
   });
@@ -409,8 +421,8 @@ export class CourseAuctionsStudentPageComponent {
       const cmp = lotNameOf(a).localeCompare(lotNameOf(b), undefined, { sensitivity: 'base' });
       if (cmp !== 0) return cmp;
 
-      const aEnds = a.endsAt ? new Date(a.endsAt).getTime() : 0;
-      const bEnds = b.endsAt ? new Date(b.endsAt).getTime() : 0;
+      const aEnds = parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
+      const bEnds = parseMarketDateTime(b.endsAt)?.getTime() ?? 0;
       return aEnds - bEnds;
     });
   });
@@ -425,6 +437,19 @@ export class CourseAuctionsStudentPageComponent {
     const start = this.currentPage() * this.pageSize;
     return this.shown().slice(start, start + this.pageSize);
   });
+
+  /** Empty copy: the course has no auctions at all, or the filters hide the ones it has. */
+  protected readonly emptyState = computed(() =>
+    this.auctions().length === 0
+      ? {
+          title: 'marketplace.studentAuctions.emptyTitle',
+          description: 'marketplace.studentAuctions.emptyHint',
+        }
+      : {
+          title: 'marketplace.studentAuctions.noResults',
+          description: 'marketplace.studentAuctions.noResultsHint',
+        },
+  );
 
   protected readonly scopeOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
@@ -471,8 +496,8 @@ export class CourseAuctionsStudentPageComponent {
       10_000,
     );
 
-    const timer = setInterval(() => this.now.set(Date.now()), 5000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
 
     // A reload (after each bid) keeps the bids on screen until their new answer arrives, so the
     // "my bids" count does not drop to 0 in between; no auctions (another course loading) clears them.
@@ -481,6 +506,7 @@ export class CourseAuctionsStudentPageComponent {
       const cid = this.courseId();
       if (!cid || items.length === 0) {
         this.ownBids.set({});
+        this.heldBids.set({});
         return;
       }
 
@@ -488,12 +514,17 @@ export class CourseAuctionsStudentPageComponent {
       const sub = this.auctionService.fetchOwnBids(cid, ids).subscribe({
         next: ({ bids, hasErrors }) => {
           const mapped: Record<string, number | undefined> = {};
+          const held: Record<string, number> = {};
           for (const [id, bidRes] of Object.entries(bids)) {
             if (bidRes && PARTICIPATING_STATUSES.has(bidRes.status)) {
               mapped[id] = bidRes.amount;
             }
+            if (bidRes && HELD_STATUSES.has(bidRes.status)) {
+              held[id] = bidRes.amount;
+            }
           }
           this.ownBids.set(mapped);
+          this.heldBids.set(held);
           if (hasErrors) {
             this.toast.error(
               this.i18n.t('marketplace.studentAuctions.loadBidsPartialTitle'),
@@ -543,140 +574,5 @@ export class CourseAuctionsStudentPageComponent {
   protected retry(): void {
     this.auctionsResource.reload();
     this.headerData.reloadAccount();
-  }
-
-  protected placeBid(auction: StudentAuctionItem, amount: number): void {
-    const cid = this.courseId();
-    if (!cid || this.submittingId()) return;
-
-    this.submittingId.set(auction.id);
-    const idempotencyKey = this.bidKeys.get(auction.id) ?? crypto.randomUUID();
-    this.bidKeys.set(auction.id, idempotencyKey);
-    const request: AuctionBidRequest = {
-      amount,
-      idempotencyKey,
-    };
-
-    this.auctionService.placeBid(cid, auction.id, request).subscribe({
-      next: res => {
-        if (res.status === 'CONFIRMED') {
-          this.toast.success(
-            this.i18n.t('marketplace.studentAuctions.bidSuccessTitle'),
-            this.i18n.t('marketplace.studentAuctions.bidSuccessDetail', { amount }),
-          );
-          this.ownBids.update(current => ({ ...current, [auction.id]: amount }));
-          this.bidKeys.delete(auction.id);
-          this.submittingId.set(null);
-          this.headerData.reloadAccount();
-          this.auctionsResource.reload();
-          return;
-        }
-
-        if (res.status === 'REJECTED') {
-          this.toast.error(
-            this.i18n.t('marketplace.studentAuctions.bidErrorTitle'),
-            this.i18n.t('marketplace.studentAuctions.bidErrorDetail'),
-          );
-          this.bidKeys.delete(auction.id);
-          this.submittingId.set(null);
-          return;
-        }
-
-        // PENDING: notify that hold is processing and poll for confirmation
-        this.toast.info(
-          this.i18n.t('marketplace.studentAuctions.bidPendingTitle'),
-          this.i18n.t('marketplace.studentAuctions.bidPendingDetail', { amount }),
-        );
-
-        let attemptsLeft = 5;
-        const poll = (): void => {
-          this.auctionService.getOwnBid(cid, auction.id).subscribe({
-            next: bid => {
-              if (bid && bid.amount >= amount && CONFIRMED_STATUSES.has(bid.status)) {
-                this.toast.success(
-                  this.i18n.t('marketplace.studentAuctions.bidSuccessTitle'),
-                  this.i18n.t('marketplace.studentAuctions.bidSuccessDetail', {
-                    amount: bid.amount,
-                  }),
-                );
-                this.ownBids.update(current => ({ ...current, [auction.id]: bid.amount }));
-                this.bidKeys.delete(auction.id);
-                this.submittingId.set(null);
-                this.headerData.reloadAccount();
-                this.auctionsResource.reload();
-              } else if (bid?.status === 'REJECTED') {
-                this.toast.error(
-                  this.i18n.t('marketplace.studentAuctions.bidErrorTitle'),
-                  this.i18n.t('marketplace.studentAuctions.bidErrorDetail'),
-                );
-                this.bidKeys.delete(auction.id);
-                this.submittingId.set(null);
-                this.headerData.reloadAccount();
-                this.auctionsResource.reload();
-              } else if (attemptsLeft > 0) {
-                attemptsLeft--;
-                setTimeout(poll, 1000);
-              } else {
-                this.toast.info(
-                  this.i18n.t('marketplace.studentAuctions.bidPendingHoldTitle'),
-                  this.i18n.t('marketplace.studentAuctions.bidPendingHoldDetail'),
-                );
-                this.submittingId.set(null);
-                this.headerData.reloadAccount();
-                this.auctionsResource.reload();
-              }
-            },
-            error: () => {
-              this.toast.info(
-                this.i18n.t('marketplace.studentAuctions.bidPendingHoldTitle'),
-                this.i18n.t('marketplace.studentAuctions.bidPendingHoldDetail'),
-              );
-              this.submittingId.set(null);
-              this.headerData.reloadAccount();
-              this.auctionsResource.reload();
-            },
-          });
-        };
-
-        setTimeout(poll, 800);
-      },
-      error: () => {
-        this.toast.error(
-          this.i18n.t('marketplace.studentAuctions.bidErrorTitle'),
-          this.i18n.t('marketplace.studentAuctions.bidErrorDetail'),
-        );
-        this.submittingId.set(null);
-      },
-    });
-  }
-
-  protected withdrawBid(auction: StudentAuctionItem): void {
-    const cid = this.courseId();
-    if (!cid || this.submittingId()) return;
-
-    this.submittingId.set(auction.id);
-    this.auctionService.withdrawBid(cid, auction.id).subscribe({
-      next: () => {
-        this.toast.success(
-          this.i18n.t('marketplace.studentAuctions.withdrawSuccessTitle'),
-          this.i18n.t('marketplace.studentAuctions.withdrawSuccessDetail'),
-        );
-        this.ownBids.update(current => {
-          const updated = { ...current };
-          delete updated[auction.id];
-          return updated;
-        });
-        this.submittingId.set(null);
-        this.headerData.reloadAccount();
-        this.auctionsResource.reload();
-      },
-      error: () => {
-        this.toast.error(
-          this.i18n.t('marketplace.studentAuctions.withdrawErrorTitle'),
-          this.i18n.t('marketplace.studentAuctions.withdrawErrorDetail'),
-        );
-        this.submittingId.set(null);
-      },
-    });
   }
 }

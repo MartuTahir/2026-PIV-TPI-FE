@@ -26,6 +26,31 @@
     [value]="eventType()"
     (valueChange)="setType($event)"
   />
+  <generic-date-field
+    class="toolbar-filter date"
+    [label]="'admin.backoffice.ingestion.monitor.filters.dateFrom' | t"
+    [placeholder]="'common.dateField.placeholder' | t"
+    [pickerLabel]="'common.dateField.picker' | t"
+    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+    [invalidLabel]="'common.dateField.invalid' | t"
+    [locale]="i18n.locale()"
+    [value]="dateFrom()"
+    (valueChange)="setDateFrom($event)"
+  />
+  <generic-date-field
+    class="toolbar-filter date"
+    [label]="'admin.backoffice.ingestion.monitor.filters.dateTo' | t"
+    [placeholder]="'common.dateField.placeholder' | t"
+    [pickerLabel]="'common.dateField.picker' | t"
+    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+    [invalidLabel]="'common.dateField.invalid' | t"
+    [locale]="i18n.locale()"
+    [error]="dateToError()"
+    [value]="dateTo()"
+    (valueChange)="setDateTo($event)"
+  />
   <div class="toolbar-clear">
     @if (hasFilters()) {
       <generic-button variant="ghost" size="md" (click)="clearFilters()">
@@ -34,6 +59,12 @@
     }
   </div>
 </div>
+
+@if (hasCustomDates() && dateRangeProblem() === null) {
+  <p class="custom-period-note">
+    {{ 'admin.backoffice.ingestion.monitor.filters.customRangeReplacesPeriod' | t }}
+  </p>
+}
 
 @if (reloadFailed()) {
   <generic-callout tone="warning" [title]="'admin.backoffice.ingestion.notUpdatedTitle' | t">
@@ -139,6 +170,12 @@
         <dd>{{ current.eventType }}</dd>
         <dt>{{ 'admin.backoffice.ingestion.monitor.history.colScope' | t }}</dt>
         <dd>{{ current.scope }}</dd>
+        @if (current.challengeId !== '') {
+          <dt>{{ 'admin.backoffice.ingestion.monitor.history.fieldChallenge' | t }}</dt>
+          <dd>
+            <code>{{ current.challengeId }}</code>
+          </dd>
+        }
         <dt>{{ 'admin.backoffice.ingestion.monitor.history.fieldOccurredAt' | t }}</dt>
         <dd>{{ current.occurredAt }}</dd>
         <dt>{{ 'admin.backoffice.ingestion.monitor.history.fieldReceivedAt' | t }}</dt>

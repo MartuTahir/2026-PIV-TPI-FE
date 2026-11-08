@@ -105,10 +105,10 @@
 }
 
 /*
- * The kit's select (country, time zone) drawn like the native fields next to it: the same
- * label, the same control height and font, so a row of fields lines up. The kit sets a fixed
- * 38px height and a smaller label, and keeps room under the field for an error or a hint
- * that these two never show.
+ * The kit's select (province) drawn like the native fields next to it: the same label, the
+ * same control height and font, so a row of fields lines up. The kit sets a fixed 38px height
+ * and a smaller label, and keeps room under the field for an error or a hint that it never
+ * shows. Country and time zone are the kit's searchable combobox, kept as the kit draws it.
  *
  * TODO(ui-kit#194): this reaches into the kit's internal classes (.tpi-field, .tpi-control,
  * .tpi-messages), so a kit upgrade that renames them breaks it silently. Drop the whole block

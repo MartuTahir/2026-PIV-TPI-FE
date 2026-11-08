@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { environment } from '../../../../../environments/environment';
+import { AppNumberPipe, RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -34,6 +35,7 @@ const KEYS = 'dashboards.course.summary.survey';
     GenericCard,
     GenericSkeleton,
     GenericStat,
+    AppNumberPipe,
     TPipe,
   ],
   templateUrl: './cohort-survey-summary.component.html',
@@ -42,6 +44,7 @@ const KEYS = 'dashboards.course.summary.survey';
 })
 export class CohortSurveySummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly state = input.required<BlockState>();
   readonly survey = input<CohortSurveyKpi | undefined>();
@@ -53,7 +56,7 @@ export class CohortSurveySummaryComponent {
 
   protected readonly abstentionsText = computed<string>(() => {
     const a = this.survey()?.abstentions;
-    return a !== null && a !== undefined ? String(a) : '-';
+    return a !== null && a !== undefined ? this.regionalFormat.number(a) : '-';
   });
 
   protected readonly insufficientSample = computed<boolean>(
@@ -67,13 +70,13 @@ export class CohortSurveySummaryComponent {
   protected readonly satisfiedText = computed<string>(() => {
     const s = this.survey()?.satisfiedPct;
     if (s === null || s === undefined) return '-';
-    return formatPercent(Number(s), this.i18n.locale());
+    return formatPercent(Number(s), this.regionalFormat.numberLocale());
   });
 
   protected readonly detractorText = computed<string>(() => {
     const d = this.survey()?.detractorPct;
     if (d === null || d === undefined) return '-';
-    return formatPercent(Number(d), this.i18n.locale());
+    return formatPercent(Number(d), this.regionalFormat.numberLocale());
   });
 
   protected readonly canShowDistribution = computed<boolean>(() => {

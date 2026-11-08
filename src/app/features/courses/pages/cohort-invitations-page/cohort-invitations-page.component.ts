@@ -35,6 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
@@ -152,15 +153,23 @@ export class CohortInvitationsPageComponent {
     this.effectiveCohortId(),
   );
 
+  // `value()` throws while a resource is in error: every read goes through `valueOr`.
   readonly entries = computed<InvitationRosterEntry[]>(
-    () => this.rosterResource.value()?.content ?? [],
+    () => valueOr(this.rosterResource, undefined)?.content ?? [],
   );
-  readonly totalElements = computed(() => this.rosterResource.value()?.totalElements ?? 0);
-  readonly totalPages = computed(() => this.rosterResource.value()?.totalPages ?? 0);
+  readonly totalElements = computed(
+    () => valueOr(this.rosterResource, undefined)?.totalElements ?? 0,
+  );
+  readonly totalPages = computed(() => valueOr(this.rosterResource, undefined)?.totalPages ?? 0);
   readonly isLoading = computed(
     () => this.rosterResource.isLoading() || this.summaryResource.isLoading(),
   );
-  readonly error = computed(() => this.rosterResource.error() ?? this.summaryResource.error());
+  /** The list failed: the region shows the error. A failed summary alone keeps the list. */
+  readonly error = computed(() => this.rosterResource.error());
+  /** Only the summary line failed: a callout in its place, with the list still visible. */
+  readonly summaryFailed = computed(
+    () => !this.summaryResource.isLoading() && this.summaryResource.error() !== undefined,
+  );
   readonly hasActiveSearch = computed(
     () => this.search().trim().length > 0 || this.statusFilter() !== 'ALL',
   );
@@ -168,7 +177,7 @@ export class CohortInvitationsPageComponent {
     () => !this.isLoading() && !this.error() && this.entries().length === 0,
   );
 
-  readonly summary = computed(() => this.summaryResource.value());
+  readonly summary = computed(() => valueOr(this.summaryResource, undefined));
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
@@ -275,6 +284,8 @@ export class CohortInvitationsPageComponent {
   );
 
   readonly isLoadingActions = signal(false);
+  /** A single-entry resend is in flight: the row menu says so instead of looking idle. */
+  readonly isResending = signal(false);
 
   /** "Más acciones" of the header: refresh and the export of the mails that did not arrive. */
   readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
@@ -297,8 +308,10 @@ export class CohortInvitationsPageComponent {
     return [
       {
         id: 'resend',
-        label: this.i18n.t('cohort.invitations.resend'),
-        disabled: this.isLoadingActions(),
+        label: this.i18n.t(
+          this.isResending() ? 'cohort.invitations.resending' : 'cohort.invitations.resend',
+        ),
+        disabled: this.isLoadingActions() || this.isResending(),
       },
     ];
   });
@@ -347,7 +360,7 @@ export class CohortInvitationsPageComponent {
   }
 
   openSendConfirmation(): void {
-    if (!this.canWrite() || this.isLoadingActions()) return;
+    if (!this.canWrite() || this.isLoadingActions() || this.isResending()) return;
     this.confirmSendOpen.set(true);
   }
 
@@ -361,7 +374,7 @@ export class CohortInvitationsPageComponent {
    */
   sendPending(): void {
     const cohortId = this.effectiveCohortId();
-    if (!cohortId || !this.canWrite() || this.isLoadingActions()) return;
+    if (!cohortId || !this.canWrite() || this.isLoadingActions() || this.isResending()) return;
 
     this.confirmSendOpen.set(false);
     this.isLoadingActions.set(true);
@@ -387,12 +400,20 @@ export class CohortInvitationsPageComponent {
     const entryId = typeof row['id'] === 'string' ? row['id'] : String(row['id'] ?? '');
     const email = typeof row['email'] === 'string' ? row['email'] : String(row['email'] ?? '');
     const canResend = Boolean(row['canResend']);
-    if (!cohortId || !this.canWrite() || !canResend || this.isLoadingActions()) return;
+    if (!cohortId || !this.canWrite() || !canResend) return;
+    if (this.isLoadingActions() || this.isResending()) {
+      // A bulk send or another resend is running: say so instead of ignoring the pick.
+      this.toast.warning(
+        this.i18n.t('cohort.invitations.actions.busyTitle'),
+        this.i18n.t('cohort.invitations.actions.busy'),
+      );
+      return;
+    }
 
-    this.isLoadingActions.set(true);
+    this.isResending.set(true);
     this.service
       .resendInvitations(cohortId, [entryId])
-      .pipe(finalize(() => this.isLoadingActions.set(false)))
+      .pipe(finalize(() => this.isResending.set(false)))
       .subscribe({
         next: response => {
           if (response.resent > 0) {

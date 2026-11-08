@@ -1,11 +1,33 @@
+<div class="panel-actions">
+  <generic-button variant="primary" size="sm" (click)="create.emit()">
+    {{ 'myQuiz.bank.createQuestion' | t }}
+  </generic-button>
+  <generic-button variant="secondary" size="sm" (click)="manageCategories.emit()">
+    {{ 'myQuiz.bank.createCategory' | t }}
+  </generic-button>
+</div>
+
+@if (creating() > 0) {
+  <p class="creating" role="status">
+    {{ 'myQuiz.bank.creatingQuestions' | t: { count: creating() } }}
+  </p>
+}
+@if (createError()) {
+  <generic-callout tone="danger" [title]="createError()" />
+}
+
 <div class="panel-tools">
-  <generic-search-field
-    [label]="'myQuiz.bank.searchLabel' | t"
-    [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
-    [clearLabel]="'myQuiz.bank.clearSearch' | t"
-    [value]="searchInput()"
-    (valueChange)="searchChange.emit($event)"
-  />
+  <div class="panel-search-row">
+    <generic-search-field
+      class="panel-search"
+      [label]="'myQuiz.bank.searchLabel' | t"
+      [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
+      [clearLabel]="'myQuiz.bank.clearSearch' | t"
+      [value]="searchInput()"
+      (valueChange)="searchChange.emit($event)"
+    />
+    <app-help-hint [topic]="helpTopics.quizBankPicker" />
+  </div>
   <generic-select
     [label]="'myQuiz.bank.typeLabel' | t"
     [options]="typeOptions()"
@@ -18,6 +40,14 @@
     [value]="categoryValue()"
     (valueChange)="categoryChange.emit($event)"
   />
+  @if (subcategoryOptions().length > 0) {
+    <generic-select
+      [label]="'theoryBankUi.categories.subFilterLabel' | t"
+      [options]="subcategoryOptions()"
+      [value]="subcategoryValue()"
+      (valueChange)="subcategoryChange.emit($event)"
+    />
+  }
 </div>
 
 <div
@@ -107,7 +137,7 @@
           @if (row.previewOpen) {
             <div class="row-preview" [id]="'bank-preview-' + row.summary.itemVersionId">
               @if (row.previewLoading) {
-                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                <generic-spinner size="sm" [label]="'myQuiz.preview.loading' | t" />
               } @else if (row.previewError) {
                 <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
               } @else if (row.preview; as item) {

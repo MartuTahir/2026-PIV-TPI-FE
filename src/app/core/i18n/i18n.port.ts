@@ -12,6 +12,9 @@ export abstract class I18nPort {
   /** Active language. */
   abstract readonly lang: Signal<LangCode>;
 
+  /** Default language of the platform (SYS-01) used as fallback for missing translations. */
+  abstract readonly defaultLang: Signal<LangCode>;
+
   /** Languages that can be selected. */
   abstract readonly availableLangs: readonly LangCode[];
 
@@ -28,6 +31,12 @@ export abstract class I18nPort {
    * the system language (SYS-01) or the admin's preview on the settings screen.
    */
   abstract setLang(lang: LangCode): Promise<void>;
+
+  /**
+   * Updates the platform's default language (SYS-01). This also sets the fallback language
+   * used when a key is missing in the active dictionary.
+   */
+  abstract setDefaultLang(lang: LangCode): Promise<void>;
 
   /** Language the person picked whose dictionary is still downloading, null otherwise. */
   private readonly pendingChoice = signal<LangCode | null>(null);

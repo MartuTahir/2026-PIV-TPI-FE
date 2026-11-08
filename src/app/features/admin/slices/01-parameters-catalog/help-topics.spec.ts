@@ -32,7 +32,7 @@ describe('PARAMETER_CATALOG_HELP_TOPICS', () => {
     const topicKeys = Object.keys(PARAMETER_CATALOG_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['catalog', 'validationRules']);
+    expect(topicKeys).toEqual(['catalog', 'systemCatalog', 'validationRules']);
   });
 
   for (const topic of topics) {

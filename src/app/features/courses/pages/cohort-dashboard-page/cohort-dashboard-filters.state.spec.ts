@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CohortDates } from '../../data-access/cohort-dashboard-filters';
 import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
 import { createCohortDashboardFilters } from './cohort-dashboard-filters.state';
@@ -79,6 +80,34 @@ describe('createCohortDashboardFilters', () => {
       expect(state.period().from).toBe('2026-03-01');
       expect(state.period().to).toBe('2026-07-01');
       expect(typeof state.change).toBe('function');
+    });
+  });
+
+  it('upcomingStart_cohortStartingAfterToday_isItsFirstDay', () => {
+    TestBed.runInInjectionContext(() => {
+      // GIVEN
+      const dates = signal<CohortDates | null>({ startDate: '2999-03-01', endDate: '2999-07-01' });
+
+      // WHEN
+      const state = createCohortDashboardFilters(signal('cohort-1'), dates);
+
+      // THEN
+      expect(state.upcomingStart()).toBe('2999-03-01');
+    });
+  });
+
+  it('upcomingStart_cohortStartedOrWithoutDates_isNull', () => {
+    TestBed.runInInjectionContext(() => {
+      // GIVEN
+      const dates = signal<CohortDates | null>(null);
+      const state = createCohortDashboardFilters(signal('cohort-1'), dates);
+      expect(state.upcomingStart()).toBeNull();
+
+      // WHEN
+      dates.set({ startDate: '2000-03-01', endDate: null });
+
+      // THEN
+      expect(state.upcomingStart()).toBeNull();
     });
   });
 

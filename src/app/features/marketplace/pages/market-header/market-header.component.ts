@@ -1,15 +1,27 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  untracked,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
 import { filter, map } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { COURSE_MARKET_SECTIONS } from '../../ui/course-market-header/course-market-header.component';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { MarketReturnService } from '../../data-access/market-return.service';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
+
+/** Milliseconds between silent wallet balance polls for students in the market. */
+export const MARKET_BALANCE_POLL_MS = 15_000;
 
 /** One data boundary for the header of every course market tab. */
 @Component({
@@ -56,6 +68,8 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
         [balance]="balance()"
         [reservedBalance]="reserved()"
         [returnTo]="returnTo()"
+        [walletFailed]="data.accountErrorOf(courseId())"
+        (retryWallet)="data.reloadAccount()"
       >
         <ng-container [ngTemplateOutlet]="purchaseTracking" />
       </app-course-market-header>
@@ -126,6 +140,24 @@ export class MarketHeaderComponent {
   protected readonly returnTo = computed(() => this.marketReturn.returnUrlFor(this.courseId()));
 
   constructor() {
-    effect(() => this.data.openAccount(this.showInventory() ? this.courseId() : undefined));
+    effect(() => {
+      const courseId = this.showInventory() ? this.courseId() : undefined;
+      if (courseId !== undefined && untracked(() => this.data.accountOf(courseId) !== undefined)) {
+        this.data.refreshOpenAccount();
+      }
+      this.data.openAccount(courseId);
+    });
+
+    pollEvery(
+      () => {
+        if (this.showInventory()) {
+          this.data.refreshOpenAccount();
+        }
+      },
+      {
+        intervalMs: MARKET_BALANCE_POLL_MS,
+        isBusy: () => this.data.accountLoadingOf(this.courseId()),
+      },
+    );
   }
 }

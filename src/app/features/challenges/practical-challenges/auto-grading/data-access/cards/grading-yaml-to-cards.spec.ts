@@ -149,6 +149,17 @@ describe('readGradingSuites', () => {
     });
   });
 
+  it('readsWeightsThatDoNotAddUpTo100AndKeepsTheirDecimals', () => {
+    const suite = (points: string): string =>
+      `  - scoring: proportional\n    points: ${points}\n    select:\n      classes: []\n`;
+    const text = withSuites(suite('1') + suite('2.5') + suite('0.01'));
+
+    const result = readGradingSuites(text);
+
+    expect(result.unsupported).toBe(false);
+    expect(result.cards.map(c => c.points)).toEqual([1, 2.5, 0.01]);
+  });
+
   it('readsLeadingDotDecimalPoints', () => {
     const text = withSuites(
       '  - scoring: proportional\n    points: .5\n    select:\n      classes: []\n',
@@ -307,5 +318,32 @@ describe('readGradingSuites', () => {
       unsupported: false,
       cards: [],
     });
+  });
+
+  it('reads the suites of a file whose suite_to_component map the server wrote', () => {
+    const text = `${HEADER}suites:
+  - id: web-tests
+    points: 30
+    scoring: proportional
+    select:
+      classes:
+        - src/sum.spec.ts
+      methods:
+        - sums two numbers
+suite_to_component:
+  web-tests: web
+`;
+    const read = readGradingSuites(text);
+
+    expect(read.unsupported).toBe(false);
+    expect(read.cards).toEqual([
+      draft({
+        typeId: 'methods',
+        id: 'web-tests',
+        points: 30,
+        className: 'src/sum.spec.ts',
+        methods: ['sums two numbers'],
+      }),
+    ]);
   });
 });

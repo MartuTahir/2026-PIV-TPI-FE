@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../../../testing/dom.testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   TermsAuditEntry,
@@ -56,6 +57,7 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
     imports: [TermsAuditComponent],
     providers: [
       provideFakeI18n(),
+      provideSystemSettingsTesting(),
       {
         provide: AdminTermsService,
         useValue: {
@@ -312,6 +314,28 @@ describe('TermsAuditComponent', () => {
       to: '',
     });
     expect(elementOf(fixture).querySelector('.clear')).toBeNull();
+  });
+
+  it('opens with "Hasta" on today, which asks for the whole log and is not a filter', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 3, 10, 0));
+    const { fixture, asked } = await create();
+    open(fixture);
+    const dates = (): HTMLInputElement[] =>
+      Array.from(elementOf(fixture).querySelectorAll<HTMLInputElement>('input[type="date"]'));
+
+    expect(dates().map(input => input.value)).toEqual(['', '2026-11-03']);
+    expect(asked()?.filters.to).toBe('');
+    expect(elementOf(fixture).querySelector('.clear')).toBeNull();
+
+    page(fixture).setDate('to', '2026-11-01');
+    fixture.detectChanges();
+    expect(asked()?.filters.to).toBe('2026-11-01');
+
+    page(fixture).clearFilters();
+    fixture.detectChanges();
+    expect(dates()[1].value).toBe('2026-11-03');
+    expect(asked()?.filters.to).toBe('');
   });
 
   it('shows the pager only once there is more than a page', async () => {

@@ -16,6 +16,7 @@ export type NpcKind = 'alien' | 'astronaut' | 'mech' | 'adventurer';
 export interface NpcCharacter {
   /** Dictionary key of its name. */
   name: string;
+  displayName?: string;
   kind: NpcKind;
   /** File in the space decoration folder (gltf/decoration/space/); empty for an adventurer. */
   file: string;
@@ -39,7 +40,7 @@ export const NPC_CAST: readonly NpcCharacter[] = [
     kind: 'alien',
     file: 'alien_npc.glb',
     emoji: '👽',
-    greeting: '¡Bzzt bzzt!',
+    greeting: 'npc.greeting.zorg',
   },
   {
     name: 'npc.name.nova',
@@ -53,7 +54,7 @@ export const NPC_CAST: readonly NpcCharacter[] = [
     kind: 'mech',
     file: 'mech_1.glb',
     emoji: '🤖',
-    greeting: 'BIP-BOP. Saludos.',
+    greeting: 'npc.greeting.r0b1',
   },
   {
     name: 'npc.name.blip',

@@ -1,219 +1,419 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
+import { catchError, forkJoin, map, of } from 'rxjs';
+
 import {
-  GenericBadge,
-  GenericButton,
+  AppearanceService,
   GenericButtonStyle,
-  GenericCard,
-  GenericEmptyState,
-  GenericListItem,
+  GenericIcon,
+  GenericInsigniaIcon,
+  GenericProgress,
   GenericSkeleton,
-  GenericTitle,
+  GenericXpBar,
 } from '@2026-p4-fe/ui';
 
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
-import { TPipe } from '../../../../core/i18n';
-import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
+import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { toStudentCourse } from '../../../courses/data-access/student-courses.models';
-import { StudentCourseCardComponent } from '../../../courses/ui/student-course-card/student-course-card.component';
-import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendance-row.component';
+import {
+  StudentCourse,
+  hasXpMetrics,
+  toStudentCourse,
+  xpPercent,
+} from '../../../courses/data-access/student-courses.models';
+import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
+import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { CourseAuctionsStudentService } from '../../../marketplace/data-access/course-auctions-student.service';
+import { CourseGoalsStudentService } from '../../../marketplace/data-access/course-goals-student.service';
+import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port';
+import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
+import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { insignia3dImageOf } from '../../../roadmap/ui/badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../../../roadmap/ui/badge-icons/insignia-theme-key';
+import { SeenLevels, parseSeenLevels, risenCourse } from '../../data-access/level-memory';
+import { studentReminders } from '../../data-access/student-reminders';
+import { StudentProgressService } from '../../data-access/student-progress.service';
 
-/** Student preview composed from the existing course carousel, attendance and attempt history. */
+const TUTORIAL_STEPS = 4;
+const LEVELS_FEATURE = 'student-home';
+const LEVELS_KEY = 'seen-levels';
+const FILL_MS = 900;
+const PROGRESS_BLOCKS = 10;
+/** From this share of the level on, the course counts as about to level up. */
+const NEAR_LEVEL_PERCENT = 80;
+
+/** XP still missing to leave the current level, or `null` when the course does not report it. */
+function xpLeft(course: StudentCourse): number | null {
+  const stats = course.stats;
+  return stats && hasXpMetrics(stats) ? (stats.levelXp ?? 0) - (stats.currentXp ?? 0) : null;
+}
+
+/** Longest the home waits for its data before it shows what it has. */
+const MAX_WAIT_MS = 4000;
+
+/** Student home: the robot says what comes next, and the page grows with what the student does. */
+
 @Component({
   selector: 'app-student-home',
   standalone: true,
   imports: [
-    RouterLink,
-    GenericBadge,
-    GenericButton,
-    GenericButtonStyle,
-    GenericCard,
-    GenericEmptyState,
-    GenericListItem,
     GenericSkeleton,
-    GenericTitle,
-    HomeAttendanceRowComponent,
-    StudentCourseCardComponent,
+    RouterLink,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericInsigniaIcon,
+    GenericProgress,
+    GenericXpBar,
+    MascotComponent,
     TPipe,
+    VisionColorPipe,
   ],
-  template: `
-    <section class="courses" aria-labelledby="recent-courses-heading">
-      <generic-title [level]="2" id="recent-courses-heading">
-        {{ 'dashboard.recentCourses.title' | t }}
-      </generic-title>
-      @if (courseCards().length === 0) {
-        <generic-empty-state
-          [title]="'dashboard.recentCourses.emptyTitle' | t"
-          [description]="'dashboard.recentCourses.emptyDescription' | t"
-        />
-      } @else {
-        <div class="courses-grid">
-          @for (course of courseCards(); track course.id) {
-            <app-student-course-card
-              [course]="course"
-              view="summary"
-              [enterLabel]="'courses.list.student.enterFormal' | t"
-              (opened)="openCourse($event)"
-              (openRoadmap)="openRoadmap($event)"
-            />
-          }
-        </div>
-      }
-    </section>
-    <div class="details">
-      <generic-card padding="md">
-        <section aria-labelledby="my-attendance-heading">
-          <div class="panel-head">
-            <generic-title [level]="2" id="my-attendance-heading">
-              {{ 'homeSummary.student.attendanceTitle' | t }}
-            </generic-title>
-            <a genericButton variant="ghost" size="sm" routerLink="/courses">
-              {{ 'dashboard.viewCourses' | t }}
-            </a>
-          </div>
-          @if (visibleCourses().length === 0) {
-            <generic-empty-state [description]="'homeSummary.student.noCourses' | t" />
-          } @else {
-            <ul class="rows">
-              @for (course of visibleCourses(); track course.id) {
-                <li>
-                  <app-home-attendance-row
-                    [cohortId]="course.id"
-                    [name]="course.courseBaseName"
-                    [isStudent]="true"
-                  />
-                </li>
-              }
-            </ul>
-          }
-        </section>
-      </generic-card>
-
-      <generic-card padding="md">
-        <section aria-labelledby="my-results-heading" [attr.aria-busy]="attempts.isLoading()">
-          <div class="panel-head">
-            <generic-title [level]="2" id="my-results-heading">
-              {{ 'homeSummary.student.resultsTitle' | t }}
-            </generic-title>
-            <a genericButton variant="ghost" size="sm" routerLink="/attempts">
-              {{ 'homeSummary.student.viewAttempts' | t }}
-            </a>
-          </div>
-          @if (attempts.isLoading()) {
-            <generic-skeleton variant="text" [lines]="3" />
-          } @else if (attempts.error()) {
-            <generic-empty-state [description]="'homeSummary.loadError' | t" />
-            <generic-button variant="ghost" size="sm" (click)="attempts.reload()">
-              {{ 'homeSummary.retry' | t }}
-            </generic-button>
-          } @else if (completed().length === 0 && inProgress().length === 0) {
-            <generic-empty-state [description]="'homeSummary.student.noAttempts' | t" />
-          } @else {
-            <ul class="rows">
-              @for (attempt of completed().slice(0, 2); track attempt.detail.attemptId) {
-                <li>
-                  <generic-list-item
-                    [title]="attempt.title ?? ('homeSummary.student.untitled' | t)"
-                    [meta]="'homeSummary.student.completed' | t"
-                    [link]="attemptRoute(attempt)"
-                    [clickable]="attemptNeedsNavigation(attempt)"
-                    (itemClick)="openAttempt(attempt)"
-                  >
-                    <generic-badge trailing tone="primary" size="sm">
-                      {{ attempt.detail.effectiveScore ?? attempt.detail.score }} / 100
-                    </generic-badge>
-                  </generic-list-item>
-                </li>
-              }
-              @if (inProgress()[0]; as attempt) {
-                <li>
-                  <generic-list-item
-                    [title]="attempt.title ?? ('homeSummary.student.untitled' | t)"
-                    [meta]="'homeSummary.student.continue' | t"
-                    [link]="attemptRoute(attempt)"
-                    [clickable]="attemptNeedsNavigation(attempt)"
-                    (itemClick)="openAttempt(attempt)"
-                  >
-                    <generic-badge trailing tone="gold" size="sm">
-                      {{ 'homeSummary.student.inProgress' | t }}
-                    </generic-badge>
-                  </generic-list-item>
-                </li>
-              }
-            </ul>
-          }
-          <p class="caption">{{ 'homeSummary.student.scoreNote' | t }}</p>
-        </section>
-      </generic-card>
-    </div>
-  `,
+  templateUrl: './student-home.component.html',
   styleUrl: './student-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentHomeComponent {
   private readonly router = inject(Router);
-  private readonly stats = inject(CourseStudentStatsService).statsByCourse;
+  private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
+  private readonly auth = inject(AuthService);
+  private readonly statsService = inject(CourseStudentStatsService);
+  private readonly stats = this.statsService.statsByCourse;
+  private readonly attemptsService = inject(MyAttemptsService);
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
+
+  private readonly storage = inject(OrganizationScopedStorageService);
+  private readonly appearance = inject(AppearanceService);
+
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
-  protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
+  readonly firstName = input('');
+
+  /** Blocks on the progress bars: part of the game look, the sober appearance keeps them plain. */
+  protected readonly arcade = computed(() => this.appearance.appearance() === 'arcade');
+
   protected readonly courseCards = computed(() =>
     this.cohorts().map(cohort => toStudentCourse(cohort, this.stats().get(cohort.id))),
   );
 
-  // Quiet: the results card shows its own error with a retry.
-  protected readonly attempts = inject(MyAttemptsService).resource(
-    () => ({
-      page: 0,
-      size: 10,
-      search: '',
-      status: '',
-      type: '',
-    }),
+  // Quiet: a failure only hides the blocks that need the attempts.
+  protected readonly attempts = this.attemptsService.resource(
+    () => ({ page: 0, size: 10, search: '', status: '', type: '' }),
     skipErrorToast,
   );
-  protected readonly completed = computed(() =>
+  private readonly openAttempts = this.attemptsService.resource(
+    () => ({ page: 0, size: 1, search: '', status: 'STARTED', type: '' }),
+    skipErrorToast,
+  );
+  // An attempt still provisioning is open too: the student resumes it like a started one.
+  private readonly provisioningAttempts = this.attemptsService.resource(
+    () => ({ page: 0, size: 1, search: '', status: 'PROVISIONING', type: '' }),
+    skipErrorToast,
+  );
+
+  protected readonly openAttempt = computed(
+    () =>
+      [this.openAttempts, this.provisioningAttempts]
+        .map(source => (source.hasValue() ? source.value().data[0] : undefined))
+        .find(Boolean) ?? null,
+  );
+  private readonly resultCandidates = computed(() =>
     (this.attempts.hasValue() ? this.attempts.value().data : []).filter(
       attempt => attempt.detail.status === 'COMPLETED' && attempt.detail.score !== null,
     ),
   );
-  protected readonly inProgress = computed(() =>
-    (this.attempts.hasValue() ? this.attempts.value().data : []).filter(attempt =>
-      ['STARTED', 'PROVISIONING'].includes(attempt.detail.status),
-    ),
+  private readonly confirmedResults = rxResource({
+    params: () => this.resultCandidates(),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(attempt =>
+              this.lifeOutcomes
+                .resolve(attempt.detail.attemptId, LIST_LIFE_OUTCOME_OPTIONS)
+                .pipe(
+                  map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
+                ),
+            ),
+          )
+        : of([]),
+  });
+  protected readonly results = computed(() => {
+    const confirmed = this.confirmedResults.isLoading()
+      ? []
+      : this.confirmedResults.hasValue()
+        ? this.confirmedResults.value()
+        : [];
+    return this.resultCandidates()
+      .filter(attempt => confirmed.includes(attempt.detail.attemptId))
+      .slice(0, 3);
+  });
+  /** Where each result opens: its own review, so a row never lands in another course. */
+  protected readonly actionOf = myAttemptAction;
+
+  private readonly hasAttempts = computed(
+    () => this.attempts.hasValue() && this.attempts.value().data.length > 0,
   );
 
-  protected attemptRoute(attempt: MyAttempt): string | undefined {
-    const action = myAttemptAction(attempt);
-    return action?.queryParams ? undefined : (action?.url ?? '/attempts');
+  /** Courses that report XP, closest to the next level first. */
+  protected readonly progress = computed(() =>
+    this.courseCards()
+      .filter(course => xpLeft(course) !== null)
+      .sort((a, b) => (xpLeft(a) ?? 0) - (xpLeft(b) ?? 0)),
+  );
+
+  /** Course the robot talks about: the one with the open attempt, or the closest to level up. */
+  protected readonly focusCourse = computed(() => {
+    const attempt = this.openAttempt();
+    const open = attempt && this.courseCards().find(course => course.id === attempt.courseId);
+    return open ?? this.progress()[0] ?? this.courseCards()[0] ?? null;
+  });
+
+  protected readonly state = computed(() => {
+    if (this.courseCards().length === 0) return 'noCourses';
+    if (this.levelUp()) return 'levelUp';
+    if (this.openAttempt()) return 'attempt';
+    // A failed read is not an empty history: it never sends a student back to the first challenge.
+    if (this.attempts.isLoading() || this.attempts.error() || this.hasAttempts()) return 'upToDate';
+    return 'firstCourse';
+  });
+
+  /** Levels of the last visit, read once: the celebration stays for this whole visit. */
+  private readonly seenLevels: SeenLevels = parseSeenLevels(
+    this.storage.getItem(LEVELS_FEATURE, LEVELS_KEY),
+  );
+  private readonly currentLevels = computed(() =>
+    this.progress().map(course => ({ id: course.id, level: course.stats?.level ?? 0 })),
+  );
+  private readonly risen = computed(() => risenCourse(this.seenLevels, this.currentLevels()));
+  protected readonly levelUp = computed(() => {
+    const risen = this.risen();
+    const course = risen && this.courseCards().find(card => card.id === risen.id);
+    return risen && course ? { level: risen.level, course: course.subject, id: risen.id } : null;
+  });
+
+  protected readonly sheetVisible = computed(
+    () => !['noCourses', 'firstCourse'].includes(this.state()),
+  );
+
+  protected readonly mood = computed<MascotMood>(() =>
+    this.tutorialStep() === null && this.state() === 'attempt' ? 'idle' : 'happy',
+  );
+
+  protected readonly tutorialStep = signal<number | null>(null);
+  protected readonly tutorialLast = computed(() => this.tutorialStep() === TUTORIAL_STEPS);
+  protected readonly tutorialSteps = TUTORIAL_STEPS;
+
+  private readonly focusId = computed(() => this.focusCourse()?.id);
+  private readonly focusRef = computed(() => {
+    const courseId = this.focusId();
+    const studentId = this.auth.currentUser()?.id;
+    return courseId && studentId ? { courseId, studentId } : undefined;
+  });
+
+  private readonly focusProgress = inject(StudentProgressService).progressResource(this.focusRef);
+  protected readonly streak = computed(() =>
+    this.focusProgress.hasValue() ? (this.focusProgress.value()?.currentStreak ?? 0) : 0,
+  );
+
+  private readonly surveys = inject(SurveysService).pendingSurveysResource();
+  private readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.focusId);
+  private readonly goals = inject(CourseGoalsStudentService).list(this.focusId);
+  private readonly attendance = inject(AttendanceService).myHistory(this.focusId);
+  private readonly rankingPort = inject(RankingDataPort);
+  private readonly ranking = rxResource({
+    params: () => this.focusId(),
+    stream: ({ params }) => this.rankingPort.getRanking(params).pipe(catchError(() => of(null))),
+  });
+
+  /** Reads the value of a block that failed as "nothing to say", never as an error. */
+  protected readonly reminders = computed(() => {
+    const ranking = this.ranking.hasValue() ? this.ranking.value() : null;
+    return studentReminders(
+      {
+        courseId: this.focusId(),
+        courseName: this.focusCourse()?.subject ?? '',
+        survey: this.surveys.hasValue() ? this.surveys.value()?.[0] : null,
+        auction: this.auctions.hasValue() ? this.auctions.value()?.[0] : null,
+        goals: this.goals.hasValue() ? this.goals.value()?.content : [],
+        attendanceFlagged: this.attendance.hasValue() && !!this.attendance.value()?.flagged,
+        position: ranking?.role === 'STUDENT' ? ranking.me?.position : null,
+      },
+      Date.now(),
+    );
+  });
+
+  private readonly badgesPort = inject(BadgesDataPort);
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
+  private readonly badges = rxResource({
+    params: () => this.focusRef(),
+    stream: ({ params }) =>
+      this.badgesPort
+        .getStudentBadges(params.courseId, params.studentId)
+        .pipe(catchError(() => of({ earned: [], pending: [] }))),
+  });
+  protected readonly latestBadges = computed(() =>
+    [...(this.badges.hasValue() ? (this.badges.value()?.earned ?? []) : [])]
+      .sort((a, b) => (b.grantedIn ?? '').localeCompare(a.grantedIn ?? ''))
+      .slice(0, 4)
+      .map(badge =>
+        badgeShowcaseItem(
+          this.i18n,
+          this.format,
+          badge,
+          true,
+          insignia3dImageOf(badge.code, this.insigniaThemeKey(), badge.iconTier),
+        ),
+      ),
+  );
+
+  protected readonly showStreak = computed(() => this.streak() > 0 && this.reminders().length < 4);
+  protected readonly hasReminders = computed(
+    () => this.reminders().length > 0 || this.showStreak(),
+  );
+
+  /** Share of each bar drawn so far: animates once on arrival in the arcade appearance. */
+  private readonly fill = signal(1);
+  private fillStarted = false;
+  private fillFrame = 0;
+
+  /**
+   * The home shows at once when what it reads has arrived, instead of block by block. A slow
+   * service does not hold it forever: after MAX_WAIT_MS it shows what it has. Once shown it stays:
+   * a later reload (another focus course) never swaps the page back to skeletons.
+   */
+  private readonly released = signal(false);
+  private readonly settled = computed(
+    () =>
+      !this.statsService.isLoading() &&
+      ![
+        this.attempts,
+        this.openAttempts,
+        this.provisioningAttempts,
+        this.focusProgress,
+        this.surveys,
+        this.auctions,
+        this.goals,
+        this.attendance,
+        this.ranking,
+        this.badges,
+      ].some(source => source.isLoading()),
+  );
+  protected readonly ready = this.released.asReadonly();
+
+  constructor() {
+    const wait = setTimeout(() => this.released.set(true), MAX_WAIT_MS);
+    effect(() => {
+      if (this.settled()) this.released.set(true);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(wait);
+      cancelAnimationFrame(this.fillFrame);
+    });
+    effect(() => {
+      if (this.fillStarted || !this.arcade() || this.progress().length === 0) return;
+      this.fillStarted = true;
+      if (
+        typeof matchMedia === 'function' &&
+        matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        return;
+      }
+      this.fill.set(0);
+      const start = performance.now();
+      const step = (now: number): void => {
+        const done = Math.min(1, (now - start) / FILL_MS);
+        // Ease out: fast at first, settling on the real value.
+        this.fill.set(1 - (1 - done) ** 3);
+        if (done < 1) this.fillFrame = requestAnimationFrame(step);
+      };
+      this.fillFrame = requestAnimationFrame(step);
+    });
+    // Saved after every change of the levels, so the same level is celebrated only once.
+    effect(() => {
+      const current = this.currentLevels();
+      if (current.length === 0) return;
+      const levels = Object.fromEntries(current.map(course => [course.id, course.level]));
+      this.storage.setItem(
+        LEVELS_FEATURE,
+        LEVELS_KEY,
+        JSON.stringify({ ...this.seenLevels, ...levels }),
+      );
+    });
   }
 
-  protected attemptNeedsNavigation(attempt: MyAttempt): boolean {
-    return myAttemptAction(attempt)?.queryParams !== undefined;
+  protected readonly blocks = PROGRESS_BLOCKS;
+  protected readonly blockSlots = Array.from({ length: PROGRESS_BLOCKS }, (_, slot) => slot);
+
+  /** Blocks lit out of ten; 93% lights nine, and a course that just started lights none. */
+  protected blocksOf(course: StudentCourse): number {
+    return Math.round((this.xpPercentOf(course) / 100) * PROGRESS_BLOCKS);
   }
 
-  protected openAttempt(attempt: MyAttempt): void {
+  protected drawn(value: number | undefined): number {
+    return Math.round((value ?? 0) * this.fill());
+  }
+
+  protected isNear(course: StudentCourse): boolean {
+    return this.xpPercentOf(course) >= NEAR_LEVEL_PERCENT;
+  }
+
+  protected xpLeftOf(course: StudentCourse): number {
+    return xpLeft(course) ?? 0;
+  }
+
+  protected xpPercentOf(course: StudentCourse): number {
+    return course.stats ? xpPercent(course.stats) : 0;
+  }
+
+  protected courseName(courseId: string): string {
+    return this.courseCards().find(course => course.id === courseId)?.name ?? '';
+  }
+
+  protected startTutorial(): void {
+    this.tutorialStep.set(1);
+  }
+
+  protected nextTutorialStep(): void {
+    const step = this.tutorialStep() ?? 0;
+    this.tutorialStep.set(step >= TUTORIAL_STEPS ? null : step + 1);
+  }
+
+  protected closeTutorial(): void {
+    this.tutorialStep.set(null);
+  }
+
+  protected openAttemptNow(attempt: MyAttempt): void {
     const action = myAttemptAction(attempt);
     if (!action) return;
-
-    if (!action.queryParams) {
-      void this.router.navigateByUrl(action.url);
-      return;
-    }
-
-    const urlTree = this.router.createUrlTree(['/', ...action.url.split('/').filter(Boolean)], {
-      queryParams: action.queryParams,
-    });
-    void this.router.navigateByUrl(urlTree);
-  }
-
-  protected openCourse(cohortId: string): void {
-    void this.router.navigate(['/courses', cohortId, 'general']);
-  }
-
-  protected openRoadmap(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    // A resumed theoretical attempt carries its course, so it can offer the way back to it.
+    void this.router.navigateByUrl(
+      action.queryParams
+        ? this.router.createUrlTree(['/', ...action.url.split('/').filter(Boolean)], {
+            queryParams: action.queryParams,
+          })
+        : action.url,
+    );
   }
 }

@@ -51,7 +51,7 @@
       {{ dirtyText() }}
     </span>
     <span class="save-actions">
-      <generic-button variant="ghost" [disabled]="saving()" (click)="discard.emit()">
+      <generic-button variant="ghost" destructive [disabled]="saving()" (click)="discard.emit()">
         {{ 'courses.settingsForm.discard' | t }}
       </generic-button>
       <generic-button variant="primary" [disabled]="locked()" (click)="save.emit()">

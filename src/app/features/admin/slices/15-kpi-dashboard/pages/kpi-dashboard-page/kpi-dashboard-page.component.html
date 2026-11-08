@@ -6,6 +6,7 @@
         <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
         <app-help-hint [topic]="help.satisfactionKpis" />
       </div>
+      <generic-subtitle>{{ 'admin.kpiDashboard.subtitle' | t }}</generic-subtitle>
     </div>
   </header>
 
@@ -135,27 +136,34 @@
             [label]="'admin.kpiDashboard.kpi.satisfaction.label' | t"
             [value]="formatPercent(kpi.satisfiedPct)"
             [hint]="'admin.kpiDashboard.kpi.satisfaction.hint' | t"
+            [tone]="kpi.satisfiedPct === null ? 'neutral' : 'success'"
           />
           <app-kpi-stat-card
             [label]="'admin.kpiDashboard.kpi.detractors.label' | t"
             [value]="formatPercent(kpi.detractorPct)"
             [hint]="'admin.kpiDashboard.kpi.detractors.hint' | t"
+            [tone]="
+              kpi.detractorPct === null ? 'neutral' : kpi.detractorPct > 0 ? 'danger' : 'success'
+            "
           />
           <app-kpi-stat-card
             [label]="'admin.kpiDashboard.kpi.responses.label' | t"
             [value]="kpi.responses.toString()"
             [hint]="'admin.kpiDashboard.kpi.responses.hint' | t"
+            tone="primary"
           />
           <app-kpi-stat-card
             [label]="'admin.kpiDashboard.kpi.abstentions.label' | t"
             [value]="formatCount(kpi.abstentions)"
             [hint]="'admin.kpiDashboard.kpi.abstentions.hint' | t"
+            [tone]="kpi.abstentions === null ? 'neutral' : 'gold'"
           />
           @if (kpi.nps) {
             <app-kpi-stat-card
               [label]="'admin.kpiDashboard.kpi.nps.label' | t"
               [value]="formatNps(kpi.nps.score)"
               [hint]="'admin.kpiDashboard.kpi.nps.hint' | t"
+              [tone]="kpi.nps.score === null ? 'neutral' : kpi.nps.score < 0 ? 'danger' : 'success'"
             />
           }
           @if (kpi.participation) {
@@ -163,6 +171,7 @@
               [label]="'admin.kpiDashboard.kpi.participation.label' | t"
               [value]="formatPercent(kpi.participation.ratePct)"
               [hint]="'admin.kpiDashboard.kpi.participation.hint' | t"
+              [tone]="kpi.participation.ratePct === null ? 'neutral' : 'primary'"
             />
           }
         </div>
@@ -175,6 +184,13 @@
               </generic-title>
               <app-help-hint [topic]="help.starDistribution" />
             </div>
+            <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
+            <app-dashboard-accessible-chart
+              chartType="bar"
+              [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"
+              [chartData]="starChartPoints()"
+              [height]="chartHeight"
+            />
             <dl class="star-distribution">
               @for (star of stars; track star) {
                 <div class="star-row">
@@ -191,6 +207,24 @@
               }
             </dl>
           </div>
+
+          @if (npsChartPoints().length > 0) {
+            <div class="kpi-nps">
+              <generic-title [level]="2">
+                {{ 'admin.kpiDashboard.npsChart.title' | t }}
+              </generic-title>
+              <app-dashboard-accessible-chart
+                chartType="donut"
+                [caption]="'admin.kpiDashboard.npsChart.caption' | t"
+                [chartData]="npsChartPoints()"
+                [height]="chartHeight"
+              />
+            </div>
+          }
+
+          @if (commentsCohortId(); as cohortId) {
+            <app-survey-comments-block [cohortId]="cohortId" />
+          }
         }
       } @else {
         <generic-empty-state

@@ -139,8 +139,8 @@ describe('CohortArchiveCardComponent', () => {
     component.openConfirmation();
     fixture.detectChanges();
 
-    document.body
-      .querySelector<HTMLButtonElement>('generic-button[aria-label="Confirmar archivado"] button')
+    [...document.body.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+      .find(button => button.textContent?.trim() === 'Confirmar archivado')
       ?.click();
     expect(emitted.length).toBe(1);
 

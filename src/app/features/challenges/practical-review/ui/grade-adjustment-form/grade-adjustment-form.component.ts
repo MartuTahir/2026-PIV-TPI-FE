@@ -16,10 +16,10 @@ const KEY = 'practicalReview.code.review.grade';
 
 /**
  * The optional "adjust the grade" section of the teacher's review: the grade in force, the one
- * the re-correction gave, and the final grade with its reason.
+ * the re-correction gave, and the final grade with its optional reason.
  *
  * <p>It only edits two strings. The parent reads them with `readGradeDraft`, so the section stays
- * out of the way when both are empty and demands the reason as soon as a grade is typed.
+ * out of the way when both are empty and demands the grade as soon as a reason is typed.
  *
  * <p>When the attempt failed a required minimum of its grading plan, a new grade alone keeps it
  * failed: the section says so and offers to waive the minimums, explaining what that does.

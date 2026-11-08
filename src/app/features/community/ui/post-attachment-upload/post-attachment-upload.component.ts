@@ -1,7 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -48,6 +52,12 @@ import { AttachmentUploadItem } from '../../data-access/community.models';
 export class PostAttachmentUploadComponent {
   private readonly i18n = inject(I18nPort);
   private readonly objectUrls = new Map<string, string>();
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** Set when the user removes a file: the item to refocus once the host drops the removed one. */
+  private pendingFocus: { removedId: string; neighborId: string | null } | null = null;
 
   /** Current selected upload queue, including per-file validation and transfer state. */
   readonly items = input<readonly AttachmentUploadItem[]>([]);
@@ -98,7 +108,25 @@ export class PostAttachmentUploadComponent {
 
   constructor() {
     effect(() => this.syncPreviews(this.items()));
+    effect(() => this.restoreFocusAfterRemoval(this.items()));
     inject(DestroyRef).onDestroy(() => this.revokeAll());
+  }
+
+  /**
+   * Emits the removal of a queued file and remembers which control should take the focus once the
+   * host updates the list: the next remove button, else the previous one, else the file picker.
+   */
+  requestRemove(id: string): void {
+    const ids = Array.from(
+      this.host.nativeElement.querySelectorAll<HTMLElement>('[data-remove-id]'),
+      element => element.dataset['removeId'] ?? '',
+    );
+    const position = ids.indexOf(id);
+    this.pendingFocus = {
+      removedId: id,
+      neighborId: ids[position + 1] ?? (position > 0 ? ids[position - 1] : null) ?? null,
+    };
+    this.removeRequested.emit(id);
   }
 
   /** Emits the confirmed picker selection and resets modal state for the next use. */
@@ -137,6 +165,29 @@ export class PostAttachmentUploadComponent {
   /** Converts the queue status into its translated textual representation. */
   statusKey(item: AttachmentUploadItem): string {
     return `community.attachments.status.${item.status}`;
+  }
+
+  /** Once the removed item leaves the list, moves the focus to its neighbor (or the file picker). */
+  private restoreFocusAfterRemoval(items: readonly AttachmentUploadItem[]): void {
+    const pending = this.pendingFocus;
+    if (!pending || items.some(item => item.id === pending.removedId)) {
+      return;
+    }
+    this.pendingFocus = null;
+    afterNextRender(
+      () => {
+        const active = this.document.activeElement;
+        const element = this.host.nativeElement;
+        if (active && active !== this.document.body && !element.contains(active)) {
+          return;
+        }
+        const neighbor = pending.neighborId
+          ? element.querySelector<HTMLElement>(`[data-remove-id="${pending.neighborId}"] button`)
+          : null;
+        (neighbor ?? element.querySelector<HTMLElement>('[data-queue-picker] button'))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Creates an object URL for each new image file and revokes the ones whose item left the queue. */

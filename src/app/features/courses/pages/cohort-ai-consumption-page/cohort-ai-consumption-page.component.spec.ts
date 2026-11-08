@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type {
@@ -30,8 +30,8 @@ class ActivityStub {
   readonly rosterStudents = input<unknown>();
 }
 
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {}
 
 describe('CohortAiConsumptionPageComponent read-only spending', () => {
   let fixture: ComponentFixture<CohortAiConsumptionPageComponent>;
@@ -91,8 +91,8 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
       ],
     })
       .overrideComponent(CohortAiConsumptionPageComponent, {
-        remove: { imports: [CourseAiSettingsComponent] },
-        add: { imports: [SettingsStub] },
+        remove: { imports: [CourseAiHeaderComponent] },
+        add: { imports: [HeaderStub] },
       })
       .overrideComponent(CohortAiConsumptionPageComponent, {
         remove: { imports: [CourseAiActivityComponent] },
@@ -130,7 +130,7 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(5);
-    expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
+    expect(host.querySelector('app-course-ai-header')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(service.summaryResource.mock.calls[0][0]()).toBeUndefined();
     expect(service.domainsResource.mock.calls[0][0]()).toBeUndefined();
@@ -221,8 +221,8 @@ describe('CohortAiConsumptionPageComponent with disabled AI', () => {
       ],
     })
       .overrideComponent(CohortAiConsumptionPageComponent, {
-        remove: { imports: [CourseAiSettingsComponent] },
-        add: { imports: [SettingsStub] },
+        remove: { imports: [CourseAiHeaderComponent] },
+        add: { imports: [HeaderStub] },
       })
       .compileComponents();
     const fixture = TestBed.createComponent(CohortAiConsumptionPageComponent);

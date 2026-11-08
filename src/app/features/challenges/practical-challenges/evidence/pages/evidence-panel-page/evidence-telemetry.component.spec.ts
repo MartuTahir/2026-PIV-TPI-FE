@@ -1,4 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -7,6 +9,7 @@ import { vi } from 'vitest';
 
 import { GenericTimeChart } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/http';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
@@ -67,6 +70,7 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideSpanishI18n(),
         {
           provide: TokenStoreService,
@@ -89,9 +93,9 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
   it('formats the range locally and round-trips local calendar input as a UTC instant', () => {
     create(false);
     const component = fixture.componentInstance;
-    const format = new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+    const format = TestBed.inject(RegionalFormatService);
     expect(component.rangeLabel()).toBe(
-      format.formatRange(new Date('2026-10-01T10:00:00Z'), new Date('2026-10-01T12:00:00Z')),
+      `${format.dateTime('2026-10-01T10:00:00Z')} – ${format.dateTime('2026-10-01T12:00:00Z')}`,
     );
     component.setCalendar('from', '2026-10-01T09:15');
     expect(component.draftFrom()).toBe(new Date(2026, 9, 1, 9, 15).toISOString());
@@ -138,8 +142,9 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
     expect(summary).toContain('todo el intento');
     fixture.componentInstance.rangeOpen.set(true);
     fixture.detectChanges();
-    expect(root().querySelectorAll('generic-input input[type="time"]').length).toBe(2);
-    expect(root().querySelector('generic-time-field')).toBeNull();
+    // The time is always 24-hour, whatever the browser language: never the native AM/PM control.
+    expect(root().querySelectorAll('generic-time-field').length).toBe(2);
+    expect(root().querySelector('input[type="time"]')).toBeNull();
     expect(fixture.componentInstance.reviewSignalTone()).toBe('info');
     expect(root().querySelector('input[type="number"]')).toBeNull();
     actor.set('professor-b');

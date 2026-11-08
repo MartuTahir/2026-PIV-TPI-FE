@@ -1,13 +1,16 @@
 <section class="settings-page" aria-labelledby="h-system-settings">
   <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
   <header class="page-head">
-    <div class="head-title-wrap">
-      <generic-title id="h-system-settings" [level]="1">
-        {{ 'admin.settings.title' | t }}
-      </generic-title>
-      @if (canManageSystemSettings()) {
-        <app-help-hint [topic]="help.overview" />
-      }
+    <div class="page-title">
+      <div class="head-title-wrap">
+        <generic-title id="h-system-settings" [level]="1">
+          {{ 'admin.settings.title' | t }}
+        </generic-title>
+        @if (canManageSystemSettings()) {
+          <app-help-hint [topic]="help.overview" />
+        }
+      </div>
+      <generic-subtitle>{{ 'admin.settings.subtitle' | t }}</generic-subtitle>
     </div>
     @if (!isReadOnly()) {
       <div class="head-actions">

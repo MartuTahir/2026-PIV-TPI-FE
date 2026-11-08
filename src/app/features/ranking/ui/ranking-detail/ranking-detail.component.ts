@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ElementRef,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
@@ -76,12 +85,27 @@ function isIdentified(f: DetailRow): f is RankingRow {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ranking-detail.component.html',
-  styleUrl: './ranking-detail.component.css',
+  styleUrls: ['../scene-palette.css', './ranking-detail.component.css'],
 })
 export class RankingDetailComponent {
   readonly row = input.required<DetailRow>();
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef);
+    afterNextRender(() => {
+      if (this.cinematic())
+        host.nativeElement
+          .closest('.character-inspection')
+          ?.querySelector<HTMLElement>('button')
+          ?.focus({ preventScroll: true });
+    });
+  }
 
   readonly total = input<number>(0);
+  readonly cinematic = input(false);
+  protected readonly selectedBadgeId = signal<string | null>(null);
+  protected readonly selectedBadge = computed(
+    () => this.earnedShowcase().find(b => b.id === this.selectedBadgeId()) ?? null,
+  );
 
   /** Ranking order mode: 'XP' or 'SCORE' (T-45.11). */
   readonly order = input<RankingOrder>('XP');
@@ -111,6 +135,7 @@ export class RankingDetailComponent {
 
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   /** What the drawn badge images depend on; shared by every screen that draws them. */
   private readonly insigniaThemeKey = injectInsigniaThemeKey();

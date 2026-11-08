@@ -87,7 +87,7 @@
                 }
               </div>
               <time class="when" [attr.datetime]="entry.occurredAt">
-                {{ entry.occurredAt | date: 'dd/MM/yyyy HH:mm' }}
+                {{ entry.occurredAt | appDateTime }}
               </time>
             </li>
           }

@@ -42,9 +42,18 @@ describe('NewCasesModalComponent', () => {
     expect(count.value()).toBe('3');
     const who = fixture.debugElement.query(By.directive(GenericRadioGroup))
       .componentInstance as GenericRadioGroup;
+    expect(who.options().map(option => option.label)).toEqual(['Yo, a mano']);
+  });
+
+  it('offers the platform AI and another AI for a course rubric only', () => {
+    fixture.componentRef.setInput('withAi', true);
+    fixture.detectChanges();
+    const who = fixture.debugElement.query(By.directive(GenericRadioGroup))
+      .componentInstance as GenericRadioGroup;
     expect(who.options().map(option => option.label)).toEqual([
       'Yo, a mano',
       'IA de la plataforma',
+      'Con IA externa',
     ]);
   });
 
@@ -56,15 +65,13 @@ describe('NewCasesModalComponent', () => {
     expect(button('Empezar').disabled()).toBe(false);
   });
 
-  it('starts only with cases written by hand and says how many', () => {
+  it('starts with who writes the cases and how many', () => {
     const begin = vi.fn();
     fixture.componentInstance.begin.subscribe(begin);
     fixture.componentRef.setInput('available', true);
+    fixture.componentRef.setInput('withAi', true);
     fixture.detectChanges();
-    choice().who.set('ai');
-    fixture.detectChanges();
-    expect(button('Empezar').disabled()).toBe(true);
-    choice().who.set('manual');
+    choice().who.set('external');
     choice().count.set('4');
     fixture.detectChanges();
     (
@@ -75,7 +82,7 @@ describe('NewCasesModalComponent', () => {
     )
       .querySelector('button')!
       .click();
-    expect(begin).toHaveBeenCalledWith({ count: 4, who: 'manual' });
+    expect(begin).toHaveBeenCalledWith({ count: 4, who: 'external' });
     expect(fixture.componentInstance.open()).toBe(false);
   });
 

@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
@@ -159,6 +159,30 @@ describe('TheoryBankService', () => {
     expect(service.pageSize()).toBe(50);
     service.setPageSize(0);
     expect(service.pageSize()).toBe(1);
+  });
+
+  it('loads every page of one source course for the clone selector', async () => {
+    httpStub.get
+      .mockReturnValueOnce(
+        of({ content: [{ itemId: 1 }], page: 0, size: 50, totalElements: 2, totalPages: 2 }),
+      )
+      .mockReturnValueOnce(
+        of({ content: [{ itemId: 2 }], page: 1, size: 50, totalElements: 2, totalPages: 2 }),
+      );
+    const service = TestBed.inject(TheoryBankService);
+
+    const questions = await firstValueFrom(service.fetchAll({ cohortId: 'source-course' }));
+
+    expect(questions.map(question => question.itemId)).toEqual([1, 2]);
+    const requests = httpStub.get.mock.calls as unknown as [
+      string,
+      { params: Record<string, string | number>; context: HttpContext },
+    ][];
+    expect(requests.map(([, options]) => options.params)).toEqual([
+      { page: 0, size: 50, cohortId: 'source-course' },
+      { page: 1, size: 50, cohortId: 'source-course' },
+    ]);
+    expect(requests.every(([, options]) => options.context.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
   it('ignores a negative page', () => {

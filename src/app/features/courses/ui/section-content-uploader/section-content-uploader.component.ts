@@ -22,6 +22,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
+  CONTENT_TITLE_MAX_LENGTH,
   CONTENT_URL_MAX_LENGTH,
   MAX_CONTENT_FILE_BYTES,
   contentTypeLabel,
@@ -68,6 +69,8 @@ export class SectionContentUploaderComponent {
   readonly isDragging = signal(false);
   readonly selectedFiles = signal<File[]>([]);
   readonly title = signal('');
+  readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
   readonly externalUrl = signal('');
   /** A file the browser already knows it cannot publish (type or size); no field to put it on. */
   readonly validationError = signal('');
@@ -184,11 +187,19 @@ export class SectionContentUploaderComponent {
 
     const title = this.title().trim();
     const urlErrorKey = validateExternalUrl(this.externalUrl());
-    this.titleError.set(title ? '' : this.i18n.t('courses.sectionForm.errors.titleRequired'));
+    if (!title) {
+      this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
+    } else if (title.length > this.titleMaxLength) {
+      this.titleError.set(
+        this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength }),
+      );
+    } else {
+      this.titleError.set('');
+    }
     this.urlError.set(
       urlErrorKey ? this.i18n.t(urlErrorKey, { maxLength: CONTENT_URL_MAX_LENGTH }) : '',
     );
-    if (!title || urlErrorKey) return;
+    if (!title || title.length > this.titleMaxLength || urlErrorKey) return;
 
     const draft: CourseContentDraft = {
       type: type,

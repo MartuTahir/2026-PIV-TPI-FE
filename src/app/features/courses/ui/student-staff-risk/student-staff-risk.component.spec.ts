@@ -2,8 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { I18nPort } from '../../../../core/i18n';
 import { provideEnglishI18n, provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { RegionalFormatService } from '../../../../core/format';
 
 import { ProgressBlockState, RiskProgress } from '../../data-access/student-progress.view';
 import { StudentStaffRiskComponent } from './student-staff-risk.component';
@@ -103,11 +103,7 @@ describe('StudentStaffRiskComponent', () => {
   });
 
   it('shows the instant the risk was computed in the format of the active language', () => {
-    const expected = new Intl.DateTimeFormat(TestBed.inject(I18nPort).locale(), {
-      dateStyle: 'short',
-      timeStyle: 'short',
-      hourCycle: 'h23',
-    }).format(new Date('2026-10-21T08:30:00'));
+    const expected = TestBed.inject(RegionalFormatService).dateTime('2026-10-21T08:30:00');
 
     expect(render('ready', risk()).textContent).toContain(expected);
   });
@@ -127,13 +123,7 @@ describe('StudentStaffRiskComponent', () => {
     const text = render('ready', risk()).textContent ?? '';
 
     expect(text).toContain('Computed on ');
-    expect(text).toContain(
-      new Intl.DateTimeFormat('en-US', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-        hourCycle: 'h23',
-      }).format(new Date('2026-10-21T08:30:00')),
-    );
+    expect(text).toContain(TestBed.inject(RegionalFormatService).dateTime('2026-10-21T08:30:00'));
   });
 
   it('shows the empty state when Backoffice has no risk for the student', () => {

@@ -16,7 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { Observable, concatMap, finalize, map, of } from 'rxjs';
+import { Observable, concatMap, finalize, from, last, map, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -33,7 +33,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { courseErrorMessage } from '../../data-access/http-error.utils';
-import { SectionResponse } from '../../data-access/section.models';
+import { SectionPresentationSettings, SectionResponse } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -87,7 +87,7 @@ import {
   ruleOperandRowId,
   type RequirementsRuleOperand,
 } from '../../../roadmap/ui/requirements-rule-panel/requirements-rule-panel.component';
-import { BIOME_LABEL } from '../../../roadmap/ui/labels';
+import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
 /** Tabs of the section drawer. */
 type SectionTab = 'identity' | 'rules';
@@ -127,6 +127,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly section = input.required<SectionResponse>();
+  /** Every subsection inside the section, at any depth, as the page listed them. */
+  readonly subsections = input<readonly SectionResponse[]>([]);
   readonly closed = output<void>();
   readonly saved = output<void>();
 
@@ -158,6 +160,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');
+  readonly inheriting = signal(false);
+  readonly inheritFeedback = signal<{ text: string; error: boolean } | null>(null);
 
   /** Roadmap unit of the Courses section, absent until the section is synced. */
   readonly unit = computed<Section | undefined>(() =>
@@ -167,7 +171,7 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly biome = linkedSignal<Biome>(() => this.unit()?.biome ?? 'Forest');
   readonly biomeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(value => ({
+    return SELECTABLE_BIOMES.map(value => ({
       value,
       label: this.i18n.t(BIOME_LABEL[value].label),
     }));
@@ -502,6 +506,42 @@ export class SectionEditorDrawerComponent implements OnInit {
     ];
   });
 
+  // --- Presentation of the subsections ------------------------------------------------------
+
+  /**
+   * Copies the presentation the form holds to every subsection, one after another, each with the
+   * revision the page listed. Only the presentation is patched; the rest of each subsection stays.
+   */
+  inheritPresentation(presentation: SectionPresentationSettings): void {
+    const targets = this.subsections();
+    if (!targets.length || this.inheriting()) return;
+    this.inheriting.set(true);
+    this.inheritFeedback.set(null);
+    from(targets)
+      .pipe(
+        concatMap(target =>
+          this.sections.patchSectionSettings(target.id, target.settings.revision, { presentation }),
+        ),
+        last(),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.inheriting.set(false);
+          // Even a partial copy changed some subsections: the page reads them again.
+          this.sections.invalidateListingCache();
+          this.saved.emit();
+        }),
+      )
+      .subscribe({
+        next: () =>
+          this.inheritFeedback.set({
+            text: this.i18n.t('courses.sectionEditor.inheritPresentationDone'),
+            error: false,
+          }),
+        error: (error: unknown) =>
+          this.inheritFeedback.set({ text: this.errorText(error), error: true }),
+      });
+  }
+
   // --- Save ----------------------------------------------------------------------------------
 
   save(): void {
@@ -527,6 +567,9 @@ export class SectionEditorDrawerComponent implements OnInit {
       value.description !== (current.description ?? '') ||
       value.isVisible !== current.isVisible;
 
+    // Title, description and visibility live on the same row as the settings revision (its
+    // @Version), so updating them bumps it. The settings go first, with the revision this drawer
+    // read; the section update carries no precondition, so it can follow with the stale one.
     const section$ = coreChanged
       ? this.sections.updateSection(current.id, {
           title: value.title,
@@ -535,17 +578,15 @@ export class SectionEditorDrawerComponent implements OnInit {
         })
       : of(current);
 
-    section$
+    this.sections
+      .replaceSectionSettings(current.id, this.revision(), value.settings)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        concatMap(() =>
-          this.sections.replaceSectionSettings(current.id, this.revision(), value.settings).pipe(
-            map(settings => {
-              this.revision.set(settings.revision);
-              return settings;
-            }),
-          ),
-        ),
+        map(settings => {
+          this.revision.set(settings.revision);
+          return settings;
+        }),
+        concatMap(() => section$),
         concatMap(() => this.saveBiome()),
         concatMap(() => this.saveRules()),
         concatMap(() => this.saveVisibility()),
@@ -559,7 +600,12 @@ export class SectionEditorDrawerComponent implements OnInit {
           this.saved.emit();
           this.closed.emit();
         },
-        error: (error: unknown) => this.saveError.set(this.errorText(error)),
+        error: (error: unknown) => {
+          // A step after the settings may have bumped the revision: re-read it so a retry does
+          // not hit a false conflict.
+          this.settingsResource.reload();
+          this.saveError.set(this.errorText(error));
+        },
       });
   }
 

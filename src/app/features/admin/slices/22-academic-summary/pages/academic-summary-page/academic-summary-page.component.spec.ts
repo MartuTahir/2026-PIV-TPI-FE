@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { AcademicCourseRow } from '../../data-access/academic-summary.models';
@@ -71,6 +72,7 @@ describe('AcademicSummaryPageComponent', () => {
       imports: [AcademicSummaryPageComponent],
       providers: [
         provideFakeI18n(spanishSubset('admin')),
+        provideSystemSettingsTesting({ timeZone: 'America/Argentina/Buenos_Aires' }),
         {
           provide: AdminCourseCatalogService,
           useValue: { entries: signal([]), ensureLoaded: vi.fn() },
@@ -103,6 +105,10 @@ describe('AcademicSummaryPageComponent', () => {
 
     const cards = host.querySelectorAll('app-academic-course-card');
     expect(cards.length).toBe(2);
+  });
+
+  it('shows the generation time in the system time zone and pattern (24h by default)', () => {
+    expect(component.generatedAt()).toBe('01/11/2026 17:00');
   });
 
   it('switches between cards and table view modes', () => {

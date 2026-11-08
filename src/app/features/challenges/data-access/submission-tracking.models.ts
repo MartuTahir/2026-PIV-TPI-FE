@@ -169,7 +169,7 @@ export function isDelivered(attempt: {
   );
 }
 
-export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {
+export function canAnnulAttempt(attempt: { status: string } | null): boolean {
   return (
     !!attempt &&
     ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(

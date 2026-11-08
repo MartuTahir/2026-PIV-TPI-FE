@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericBadge,
@@ -8,6 +8,7 @@ import {
   GenericIcon,
   GenericIconName,
   GenericSkeleton,
+  GenericSubtitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -70,8 +71,8 @@ interface HubOption {
     GenericViewToggle,
     AuthoringStartModalComponent,
     HelpHintComponent,
-    RouterLink,
     TPipe,
+    GenericSubtitle,
   ],
   templateUrl: './institutional-calibration-hub-page.component.html',
   // The teacher's hub styles, so both screens look the same.
@@ -85,17 +86,7 @@ export class InstitutionalCalibrationHubPageComponent {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
 
-  /** The template and the test cases live in their own screens, under this tab. */
-  protected readonly canManageTemplates = computed(() =>
-    this.permissions.can('viewAiRubricTemplates'),
-  );
-  protected readonly canReadGoldenSet = computed(() =>
-    this.permissions.can('viewInstitutionalGoldenSet'),
-  );
-
   protected readonly help = CALIBRATION_HELP;
-  protected readonly templatesPath = `${INSTITUTIONAL_CALIBRATION_PATH}/rubric-templates`;
-  protected readonly casesPath = `${INSTITUTIONAL_CALIBRATION_PATH}/cases`;
   private readonly profile = inject(CalibrationProfileService).profileResource();
   private readonly templates = inject(RubricTemplatesService).templatesResource();
   private readonly goldenSets = inject(InstitutionalGoldenSetsService).goldenSetsResource();

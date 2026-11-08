@@ -125,6 +125,33 @@ describe('RankingDetailComponent', () => {
     fixture.detectChanges();
   });
 
+  it('shows a cinematic character sheet without initials or unknown resource boxes', () => {
+    fixture.componentRef.setInput('cinematic', true);
+    fixture.componentRef.setInput('row', { ...MOCK_ROW, lives: null });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.champion-sheet')).not.toBeNull();
+    expect(el.querySelector('generic-avatar')).toBeNull();
+    expect(el.querySelector('.rk-detail-grid')).toBeNull();
+    expect(el.querySelector('.champion-resources')).toBeNull();
+    expect(el.textContent).toContain('Ana García');
+    expect(el.querySelector('generic-badge-showcase')).not.toBeNull();
+  });
+
+  it('never fetches another student badge collection in the cinematic sheet', () => {
+    badgesDataMock.getStudentBadges.mockClear();
+    const { studentId, name, lastName, fileNumber, ...stats } = MOCK_ROW;
+    void [studentId, name, lastName, fileNumber];
+    fixture.componentRef.setInput('row', { ...stats, pseudonym: 'Alias público', lives: null });
+    fixture.componentRef.setInput('cinematic', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Alias público');
+    expect(el.querySelector('.champion-private')).not.toBeNull();
+    expect(el.querySelector('generic-badge-showcase')).toBeNull();
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+  });
+
   it('renders student detail HUD and fetches badges for the logged-in student using courseCohortId and real studentId', () => {
     expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-1');
 

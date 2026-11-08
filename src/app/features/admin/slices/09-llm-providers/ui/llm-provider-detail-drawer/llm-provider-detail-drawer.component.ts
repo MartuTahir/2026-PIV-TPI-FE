@@ -1,18 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericDataItem,
   GenericDataList,
   GenericDataValue,
   GenericDrawer,
+  GenericProgress,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { formatUsd } from '../../../17-ai-consumption/data-access/decimal-usd';
 import {
   keyDateText,
+  keyFundsMeter,
   modelKindLabel,
   ProviderCard,
   ProviderTestState,
@@ -30,10 +35,13 @@ import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-
 @Component({
   selector: 'app-llm-provider-detail-drawer',
   imports: [
+    GenericAvatar,
     GenericBadge,
     GenericDataList,
     GenericDataValue,
     GenericDrawer,
+    GenericProgress,
+    HelpHintComponent,
     LlmProviderStatusComponent,
     OverlayFocusDirective,
     TPipe,
@@ -54,8 +62,32 @@ export class LlmProviderDetailDrawerComponent {
   /** Whether the protocol takes a key; built-in providers (ONNX local) do not. */
   readonly needsKey = input.required<boolean>();
   readonly test = input<ProviderTestState | null>(null);
+  /** What the key spent this month, already formatted; only a teacher's own keys have it. */
+  readonly spent = input<string | null>(null);
 
   readonly closed = output<void>();
+
+  /** The bar of the balance: only a key with a loaded balance has one. */
+  readonly meter = computed(() => keyFundsMeter(this.card().funds));
+
+  /** The approximate balance, or the note that none was loaded yet. */
+  readonly remainingText = computed(() => {
+    const funds = this.card().funds;
+    if (!funds?.lastMovement) {
+      return this.i18n.t('admin.llm.providers.card.balanceNotLoaded');
+    }
+    return formatUsd(funds.remainingUsd, this.i18n.locale());
+  });
+
+  /** "de US$ 20,00": how much was loaded, under the bar. */
+  readonly fundedText = computed(() => {
+    const funds = this.card().funds;
+    return funds
+      ? this.i18n.t('admin.llm.providers.detail.ofFunded', {
+          funded: formatUsd(funds.fundedUsd, this.i18n.locale()),
+        })
+      : '';
+  });
 
   /** Protocol, destination, base URL and key of the provider. */
   readonly facts = computed<GenericDataItem[]>(() => {

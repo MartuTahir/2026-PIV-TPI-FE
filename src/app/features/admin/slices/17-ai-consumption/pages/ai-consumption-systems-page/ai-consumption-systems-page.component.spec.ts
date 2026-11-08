@@ -129,7 +129,9 @@ describe('AiConsumptionSystemsPageComponent', () => {
     const host = await open();
 
     // THEN
-    expect(host.querySelector('app-estimated-amounts-note')).not.toBeNull();
+    // Each block explains itself with its own info button, so no line of notes is left on the page.
+    expect(host.querySelector('app-estimated-amounts-note')).toBeNull();
+    expect(host.querySelectorAll('.blocks app-help-hint').length).toBe(3);
     expect(host.querySelector('app-provider-tokens')?.textContent).toContain(
       'Tokens por proveedor',
     );

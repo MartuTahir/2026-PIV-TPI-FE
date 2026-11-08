@@ -48,7 +48,7 @@ const FUNCTIONS: readonly ExecutionFunction[] = ['BACKEND', 'FRONTEND'];
             <p class="muted">{{ 'technologySelector.summary.idle' | t }}</p>
           }
           @case ('loading') {
-            <generic-spinner [label]="'technologySelector.summary.loading' | t" />
+            <generic-spinner size="sm" [label]="'technologySelector.summary.loading' | t" />
           }
           @case ('error') {
             <generic-callout tone="danger" [title]="'technologySelector.summary.failed' | t">

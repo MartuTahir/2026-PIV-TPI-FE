@@ -1,0 +1,68 @@
+<section class="survey-comments" aria-labelledby="survey-comments-title" tabindex="-1">
+  <generic-title id="survey-comments-title" [level]="2">
+    {{ 'admin.kpiDashboard.comments.title' | t }}
+  </generic-title>
+
+  <generic-callout tone="info">
+    {{ 'admin.kpiDashboard.comments.notice' | t }}
+  </generic-callout>
+
+  @if (!loaded() && !hasError()) {
+    <div aria-busy="true">
+      <generic-skeleton variant="text" [lines]="3" />
+    </div>
+    <span class="tpi-sr-only" role="status">{{ 'admin.kpiDashboard.comments.loading' | t }}</span>
+  } @else if (hasError() && comments().length === 0) {
+    <app-error-state
+      appearance="plain"
+      [description]="'admin.kpiDashboard.comments.error' | t"
+      [retryLabel]="'common.actions.retry' | t"
+      (retry)="ask(retry)"
+    />
+  } @else if (comments().length === 0) {
+    <generic-empty-state
+      [title]="'admin.kpiDashboard.comments.empty.title' | t"
+      [description]="'admin.kpiDashboard.comments.empty.description' | t"
+    />
+  } @else {
+    @if (truncated()) {
+      <generic-callout tone="warning">
+        {{ 'admin.kpiDashboard.comments.truncated' | t }}
+      </generic-callout>
+    }
+
+    @if (question()) {
+      <p class="question">{{ question() }}</p>
+    }
+
+    <ul class="comment-list">
+      @for (comment of comments(); track $index) {
+        <li tabindex="-1">
+          <generic-card>{{ comment.text }}</generic-card>
+        </li>
+      }
+    </ul>
+    <span class="tpi-sr-only" role="status">
+      @if (announced(); as news) {
+        {{ 'admin.kpiDashboard.comments.loadedMore' | t: { count: news.count, total: news.total } }}
+      }
+    </span>
+
+    @if (hasError()) {
+      <generic-callout tone="danger" [live]="true">
+        {{ 'admin.kpiDashboard.comments.moreError' | t }}
+      </generic-callout>
+      <div class="more">
+        <generic-button variant="secondary" (click)="ask(retry)">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </div>
+    } @else if (hasMore()) {
+      <div class="more">
+        <generic-button variant="secondary" [disabled]="loading()" (click)="ask(loadMore)">
+          {{ 'admin.kpiDashboard.comments.loadMore' | t }}
+        </generic-button>
+      </div>
+    }
+  }
+</section>

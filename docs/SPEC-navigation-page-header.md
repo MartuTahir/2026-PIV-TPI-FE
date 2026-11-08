@@ -1,5 +1,11 @@
 # SPEC — One page header and one tab bar for the whole app
 
+> **Superseded in part.** `docs/design/navigation.md` is the current standard. This plan stays for its reasoning; where they differ, that file wins.
+>
+> - **No longer applies:** decision 1 (`<app-page>` on every screen) and decision 7 (the breadcrumb is now on its own line under the top bar) in §2; the screen-by-screen migration of §5, §6 and §10; the first line of §9. Do not migrate a screen only to adopt `<app-page>`.
+> - **Done:** §3 and §4 (phase 0): `<app-page>`, `<app-route-tabs>` and `scripts/check-back-links.mjs` exist.
+> - **Still applies:** decisions 2 to 6 in §2, and the allow-list of `check-back-links.mjs`, which may only shrink.
+
 Plan for an agent (Antigravity or any other) to unify how every screen says where the user is and how
 to get out of it. Self-contained: read this file, `AGENTS.md`, `docs/design/navigation.md` and
 `docs/skills/ui-standardization/SKILL.md` before starting.
@@ -238,9 +244,6 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `admin/slices/09-llm-providers/pages/llm-providers-page/llm-providers-page.component.ts`
 - `admin/slices/10-llm-models/pages/llm-models-page/llm-models-page.component.ts`
 - `admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component.ts`
-- `admin/slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component.ts` · back-link
-- `admin/slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component.ts`
-- `admin/slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component.ts` · back-link
 - `admin/slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component.ts`
 - `admin/slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component.ts`
 - `admin/slices/14-alerts/pages/alerts-page/alerts-page.component.ts` · tabs
@@ -257,8 +260,6 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `admin/slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component.ts`
 - `admin/slices/18-system-settings/pages/system-settings-page/system-settings-page.component.ts`
 - `admin/slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component.ts` · tabs
-- `admin/slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component.ts` · back-link
-- `admin/slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component.ts`
 
 ### B — courses (31)
 
@@ -365,16 +366,12 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `course-calibration/pages/course-calibration-page/course-calibration-page.component.ts` · tabs
 - `course-calibration/pages/golden-set-case-page/golden-set-case-page.component.ts`
 - `course-calibration/pages/golden-set-editor-page/golden-set-editor-page.component.ts` · back-link
-- `course-calibration/pages/presets-page/presets-page.component.ts` · back-link
 - `course-calibration/pages/rubric-editor-page/rubric-editor-page.component.ts` · back-link
-- `course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component.ts`
-- `course-calibration/pages/rubric-packs-page/rubric-packs-page.component.ts` · back-link
 - `course-calibration/pages/shadow-runs-page/shadow-runs-page.component.ts`
 - `course-calibration/pages/skill-catalog-page/skill-catalog-page.component.ts`
 - `dashboard/pages/dashboard-page/dashboard-page.component.ts`
 - `harbor/pages/harbor-page/harbor-page.component.ts` · back-link
 - `ia-governance/pages/course-calibration-page/course-calibration-page.component.ts`
-- `ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts`
 - `notifications/pages/notifications-page/notifications-page.component.ts` · tabs
 - `onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts`
 - `onboarding/pages/git-link-callback-page/git-link-callback-page.component.ts`

@@ -1,6 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, shareReplay, tap } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
@@ -15,6 +15,7 @@ const PENDING_SURVEYS_URL = '/course/students/me/pending-surveys';
 @Injectable({ providedIn: 'root' })
 export class SurveysService {
   private readonly httpService = inject(HttpGenericService);
+  private pendingNavigation: { id: number; request: Observable<PendingSurvey[]> } | null = null;
 
   /** Active list of pending surveys for the current student. */
   readonly pendingSurveys = signal<PendingSurvey[]>([]);
@@ -57,8 +58,16 @@ export class SurveysService {
    * Refreshes the cached pending surveys signal from the backend.
    * Preserves errors and does NOT fail open when the backend request fails.
    */
-  refreshPendingSurveys(): Observable<PendingSurvey[]> {
-    return this.getPendingSurveys().pipe(tap(surveys => this.pendingSurveys.set(surveys ?? [])));
+  refreshPendingSurveys(navigationId?: number): Observable<PendingSurvey[]> {
+    if (navigationId !== undefined && this.pendingNavigation?.id === navigationId) {
+      return this.pendingNavigation.request;
+    }
+    const request = this.getPendingSurveys().pipe(
+      tap(surveys => this.pendingSurveys.set(surveys ?? [])),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.pendingNavigation = navigationId === undefined ? null : { id: navigationId, request };
+    return request;
   }
 
   /**

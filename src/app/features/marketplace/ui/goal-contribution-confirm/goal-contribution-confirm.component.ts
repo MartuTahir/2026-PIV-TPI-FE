@@ -11,6 +11,7 @@ import {
 import { GenericItemIcon, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { formatGoalDate } from '../../data-access/goal-student-display';
@@ -58,6 +59,7 @@ import { formatGoalDate } from '../../data-access/goal-student-display';
 })
 export class GoalContributionConfirmComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly open = model(false);
   readonly goal = input.required<GoalStudentView>();
@@ -76,6 +78,6 @@ export class GoalContributionConfirmComponent {
 
   readonly closesAt = computed(() => {
     this.i18n.lang();
-    return formatGoalDate(this.goal().closesAt, this.i18n.locale());
+    return formatGoalDate(this.goal().closesAt, this.format);
   });
 }

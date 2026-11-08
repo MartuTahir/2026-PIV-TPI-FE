@@ -1075,7 +1075,7 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toBeNull();
     });
 
-    it('still blocks points that do not add up to 100 when the profiles cannot be loaded', () => {
+    it('does not block weights that do not add up to 100 when the profiles cannot be loaded', () => {
       store.reset();
       store.addCard('methods', 'Prueba 1');
       store.updateCard(store.cards()[0].uid, {
@@ -1085,10 +1085,8 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       });
       fakeHttp.setResponse(throwError(() => new Error('Sandbox down')));
       store.loadProfiles();
-      expect(store.canSaveGradingConfig()).toBe(false);
-      expect(store.saveDisabledReason()).toBe(
-        'Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
-      );
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
     });
 
     it('judges a card type the profile does not offer only once the profiles are loaded', () => {
@@ -1135,7 +1133,7 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toContain('YAML');
     });
 
-    it('is false with actionable reason when points sum 90, 99, 101 and true at 100', () => {
+    it('allows saving whatever the weights add up to (they are relative, not out of 100)', () => {
       fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
       store.loadProfiles();
       store.selectProfile('java21-junit');
@@ -1143,27 +1141,40 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       store.addCard('methods', 'Prueba 1');
       const uid1 = store.cards()[0].uid;
       store.updateCard(uid1, { points: 90, className: 'ar.edu.utn.FooTest', methods: ['testA'] });
-      expect(store.canSaveGradingConfig()).toBe(false);
-      expect(store.saveDisabledReason()).toBe(
-        'Las pruebas suman 90 puntos. Sumá 10 puntos para poder guardar.',
-      );
+      for (const weight of [1, 2.5, 90, 99, 101, 100]) {
+        store.updateCard(uid1, { points: weight });
+        expect(store.canSaveGradingConfig()).toBe(true);
+        expect(store.saveDisabledReason()).toBeNull();
+      }
+    });
 
-      store.updateCard(uid1, { points: 99 });
-      expect(store.canSaveGradingConfig()).toBe(false);
-      expect(store.saveDisabledReason()).toBe(
-        'Las pruebas suman 99 puntos. Sumá 1 punto para poder guardar.',
-      );
+    it('blocks the save with a reason when the file has more than 100 suites', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+      const suite = (index: number): string =>
+        `  - id: s${index}
+    name: S${index}
+    points: 1
+    scoring: proportional
+    select:
+      classes:
+        - a.BTest
+      methods:
+        - testOne
+`;
+      const yamlWith = (count: number): string =>
+        'schemaVersion: 1\nprofile: java21-junit\nsuites:\n' +
+        Array.from({ length: count }, (_, index) => suite(index)).join('');
 
-      store.updateCard(uid1, { points: 101 });
-      expect(store.canSaveGradingConfig()).toBe(false);
-      expect(store.saveDisabledReason()).toBe(
-        'Las pruebas suman 101 puntos. Reducí 1 punto para poder guardar.',
-      );
-
-      store.updateCard(uid1, { points: 100 });
+      store.applyGradingYaml(yamlWith(100));
+      expect(store.cards().length).toBe(100);
       expect(store.canSaveGradingConfig()).toBe(true);
 
-      expect(store.saveDisabledReason()).toBeNull();
+      store.applyGradingYaml(yamlWith(101));
+      expect(store.cards().length).toBe(101);
+      expect(store.canSaveGradingConfig()).toBe(false);
+      expect(store.saveDisabledReason()).toBe('Hay errores en las pruebas configuradas.');
     });
 
     it('is false when cards have local errors (missing class or methods)', () => {

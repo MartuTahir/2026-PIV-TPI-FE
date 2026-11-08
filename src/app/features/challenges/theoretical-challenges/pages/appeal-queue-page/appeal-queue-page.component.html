@@ -25,8 +25,17 @@
     </generic-callout>
   }
 
+  <p class="tpi-sr-only" role="status">
+    @if (!pending.hasValue() && !pending.error()) {
+      {{ 'teacherAppeals.searching' | t }}
+    }
+  </p>
   @if (!pending.hasValue() && !pending.error()) {
-    <generic-spinner [label]="'teacherAppeals.searching' | t" />
+    <div class="queue" aria-busy="true">
+      @for (placeholder of [0, 1, 2]; track placeholder) {
+        <generic-skeleton variant="card" />
+      }
+    </div>
   } @else if (pending.error()) {
     <generic-empty-state
       role="status"

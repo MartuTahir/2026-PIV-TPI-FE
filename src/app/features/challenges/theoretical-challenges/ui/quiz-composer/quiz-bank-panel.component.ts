@@ -24,6 +24,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 import { GradeScale } from '../../data-access/grade-scale';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
@@ -63,12 +65,14 @@ const MAX_FIT_ROWS = 50;
     StatementTextPipe,
     TheoryQuestionViewComponent,
     TPipe,
+    HelpHintComponent,
   ],
   templateUrl: './quiz-bank-panel.component.html',
   styleUrl: './quiz-bank-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizBankPanelComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   private readonly resultsRef = viewChild<ElementRef<HTMLElement>>('results');
   private lastFit = 0;
   private readonly destroyRef = inject(DestroyRef);
@@ -80,6 +84,9 @@ export class QuizBankPanelComponent {
   /** HU110: every question, the ones without a category, and each category of the professor. */
   readonly categoryOptions = input.required<GenericSelectOption[]>();
   readonly categoryValue = input.required<string>();
+  /** HU110: the subcategories of the category chosen, «Todas» first; empty when it has none. */
+  readonly subcategoryOptions = input<GenericSelectOption[]>([]);
+  readonly subcategoryValue = input('');
   /** HU110: a category filter is applied, so its questions can be added all at once. */
   readonly canAddAll = input(false);
   /** True while every question of the filter is being fetched. */
@@ -98,10 +105,15 @@ export class QuizBankPanelComponent {
   readonly total = input(0);
   readonly checkedCount = input(0);
   readonly gradeScale = input.required<GradeScale>();
+  /** Questions being created in the background from the drawer. */
+  readonly creating = input(0);
+  /** The last question that could not be created, in words; empty when none. */
+  readonly createError = input('');
 
   readonly searchChange = output<string>();
   readonly typeChange = output<string>();
   readonly categoryChange = output<string>();
+  readonly subcategoryChange = output<string>();
   /** HU110: adds the questions of the active filter that are not in the quiz yet. */
   readonly addAll = output<void>();
   readonly add = output<TheoryItemSummary>();
@@ -114,6 +126,8 @@ export class QuizBankPanelComponent {
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
   readonly create = output<void>();
+  /** The professor asked to create or manage the categories: the page opens their panel. */
+  readonly manageCategories = output<void>();
   /** Closes the bank and goes back to the quiz. */
   readonly back = output<void>();
 

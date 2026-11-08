@@ -42,7 +42,7 @@ describe('DomainModelsTableComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const rows = host.querySelectorAll('tbody tr');
+    const rows = host.querySelectorAll('.row:not(.head)');
     expect(rows.length).toBe(2);
 
     expect(rows[0].textContent).toContain('openai');
@@ -59,7 +59,7 @@ describe('DomainModelsTableComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('table')).toBeNull();
+    expect(host.querySelector('.card')).toBeNull();
     expect(host.textContent).toContain('No hay modelos registrados');
   });
 });

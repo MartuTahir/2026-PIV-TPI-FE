@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
@@ -18,13 +18,22 @@ import {
   EconomyWindow,
   MOVEMENT_FILTERS,
   MovementFilter,
-  PurchaseLookup,
+  SalesWindow,
   StaffEconomySummary,
   StaffStudent,
   withoutIds,
 } from './staff-economy';
 
 const ROSTER_PAGE_SIZE = 100;
+/** Largest page the movements endpoint takes. */
+const MOVEMENTS_PAGE_SIZE = 100;
+/**
+ * Most pages read for one list: 2000 movements. The table joins the movements of a transaction
+ * into one row, so it needs all of them to cut pages of the same size; a longer period is cut.
+ */
+export const MAX_MOVEMENT_PAGES = 20;
+/** Pages in flight at once while reading them all: the list waits a little, the server is spared. */
+export const READ_CONCURRENCY = 4;
 const SALES_PAGE_SIZE = 100;
 
 /** What the movements table is asking for. */
@@ -34,14 +43,19 @@ export interface StaffMovementsQuery {
   filter: MovementFilter;
   /** Students found by the search; unset does not filter. */
   studentIds?: readonly string[];
-  page: number;
-  size: number;
 }
 
 /** Page of Mercado's sales: its counters sit under `page`. */
 interface SalesPage {
   content: BackendSale[];
-  page?: { totalPages: number };
+  page?: { totalPages: number; totalElements?: number };
+}
+
+/** The sales of a window, by order reference in lower case, and whether the read was cut. */
+export interface SalesRead {
+  byOrder: ReadonlyMap<string, BackendSale>;
+  /** More sales than a read takes: the chests among the rest read as purchases. */
+  cut: boolean;
 }
 
 const economy = (courseId: string): string =>
@@ -55,24 +69,38 @@ const economy = (courseId: string): string =>
 export class StaffEconomyService {
   private readonly http = inject(HttpGenericService);
 
-  /** Movements of the course, newest first, one server page at a time. */
+  /**
+   * Every movement of the query, newest first, as one page: the server pages by ledger entry and
+   * the table by transaction. Reads up to {@link MAX_MOVEMENT_PAGES}; `content.length` below
+   * `totalElements` means the list was cut.
+   */
   movementsResource(
     query: () => StaffMovementsQuery | undefined,
-  ): HttpResourceRef<BackendHistoryPage<BackendStaffMovement> | undefined> {
-    return this.http.resource<BackendHistoryPage<BackendStaffMovement>>(() => {
-      const q = query();
-      if (!q) return undefined;
-      return {
-        url: `${economy(q.courseId)}/movements`,
-        params: {
-          page: q.page,
-          size: q.size,
-          ...q.window,
-          ...MOVEMENT_FILTERS[q.filter],
-          ...(q.studentIds ? { student_id: q.studentIds } : {}),
-        },
-        context: skipErrorToast(),
-      };
+  ): ResourceRef<BackendHistoryPage<BackendStaffMovement> | undefined> {
+    return rxResource({
+      params: query,
+      stream: ({ params: q }) =>
+        readAllPages(
+          page =>
+            this.http.get<BackendHistoryPage<BackendStaffMovement>>(
+              `${economy(q.courseId)}/movements`,
+              {
+                params: {
+                  page,
+                  size: MOVEMENTS_PAGE_SIZE,
+                  ...q.window,
+                  ...MOVEMENT_FILTERS[q.filter],
+                  ...(q.studentIds ? { student_id: q.studentIds } : {}),
+                },
+                context: skipErrorToast(),
+              },
+            ),
+          row => `${row.resource}-${(row.coins ?? row.lives ?? row.item)?.id ?? ''}`,
+          first => first.totalPages,
+          (first, content) => ({ ...first, content, size: content.length, totalPages: 1 }),
+          MAX_MOVEMENT_PAGES,
+          READ_CONCURRENCY,
+        ),
     });
   }
 
@@ -136,49 +164,39 @@ export class StaffEconomyService {
   }
 
   /**
-   * What each direct purchase bought, by order reference in lower case. A student whose sales
-   * could not be read is left out: those rows keep the plain title, with no error to act on.
+   * The sales of the course in a window, by order reference in lower case: what each direct
+   * purchase bought and whether it was a chest. A failure is an error of the read: the rows keep
+   * the plain title, and the screen says the purchases and chests may be mixed up.
    */
-  purchases(
-    courseId: string,
-    lookups: readonly PurchaseLookup[],
-  ): Observable<ReadonlyMap<string, BackendSale>> {
-    if (!lookups.length) return of(new Map<string, BackendSale>());
+  sales(courseId: string, window: SalesWindow): Observable<SalesRead> {
     const url = `/market/courses/${encodeURIComponent(courseId)}/sales/history`;
-    return forkJoin(
-      lookups.map(({ studentId, from, to }) =>
-        readAllPages(
-          page =>
-            this.http.get<SalesPage>(url, {
-              params: { student_id: studentId, from, to, page, size: SALES_PAGE_SIZE },
-              context: skipErrorToast(),
-            }),
-          sale => sale.orderRef ?? '',
-          first => first.page?.totalPages,
-          (first, content) => ({ ...first, content }),
-        ).pipe(
-          map(page => page.content),
-          catchError(() => of<BackendSale[]>([])),
-        ),
-      ),
+    return readAllPages(
+      page =>
+        this.http.get<SalesPage>(url, {
+          params: { ...window, page, size: SALES_PAGE_SIZE },
+          context: skipErrorToast(),
+        }),
+      sale => sale.orderRef ?? '',
+      first => first.page?.totalPages,
+      (first, content) => ({ ...first, content }),
+      MAX_MOVEMENT_PAGES,
+      READ_CONCURRENCY,
     ).pipe(
-      map(
-        pages =>
-          new Map(
-            pages
-              .flat()
-              .flatMap(sale =>
-                sale.orderRef
-                  ? [
-                      [
-                        sale.orderRef.toLowerCase(),
-                        { ...sale, itemName: withoutIds(sale.itemName) },
-                      ] as const,
-                    ]
-                  : [],
-              ),
+      map((page): SalesRead => ({
+        byOrder: new Map(
+          page.content.flatMap(sale =>
+            sale.orderRef
+              ? [
+                  [
+                    sale.orderRef.toLowerCase(),
+                    { ...sale, itemName: withoutIds(sale.itemName) },
+                  ] as const,
+                ]
+              : [],
           ),
-      ),
+        ),
+        cut: page.content.length < (page.page?.totalElements ?? 0),
+      })),
     );
   }
 }

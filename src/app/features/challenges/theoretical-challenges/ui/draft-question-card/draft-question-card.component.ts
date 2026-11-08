@@ -9,6 +9,7 @@ import {
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -253,7 +254,7 @@ export type DraftQuestionAction =
               </ul>
             }
             <div class="actions">
-              <generic-button variant="ghost" size="sm" (click)="cancelEdit()">
+              <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelEdit()">
                 {{ 'theoretical.draftQuestion.cancel' | t }}
               </generic-button>
               <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="saveEdit()">
@@ -471,286 +472,7 @@ export type DraftQuestionAction =
       (confirmed)="action.emit({ kind: 'review', status: 'DISCARDED' })"
     />
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        height: 100%;
-      }
-
-      /* A word without spaces wraps inside the card, instead of pushing the whole list wider. */
-      .question {
-        display: flex;
-        flex-direction: column;
-        box-sizing: border-box;
-        min-width: 0;
-        overflow-wrap: anywhere;
-        height: 100%;
-        gap: var(--space-3);
-        padding: var(--space-4);
-        border: 1px solid var(--tpi-border);
-        border-radius: var(--radius-control);
-        background: var(--tpi-surface);
-      }
-
-      .question.highlighted {
-        border-color: var(--tpi-warning);
-        border-width: 2px;
-      }
-
-      .header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem 0.75rem;
-      }
-
-      /*
-       * Only the box: the kit has no hidden label, and the text stays as the name of the control.
-       * Clipped with room for the focus ring, which the gap of the kit keeps clear of the text.
-       */
-      .select {
-        flex: none;
-        width: 20px;
-        height: 22px;
-        margin-inline-start: auto;
-        overflow: clip;
-        overflow-clip-margin: 6px;
-      }
-
-      .title {
-        margin: 0;
-        font-size: var(--fs-body);
-        color: var(--tpi-text);
-      }
-
-      .meta,
-      .hint {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-      }
-
-      .flag {
-        font-weight: 600;
-        color: var(--tpi-warning);
-      }
-
-      .statement {
-        margin: 0;
-        white-space: pre-wrap;
-        font-size: var(--fs-lead);
-        color: var(--tpi-text);
-      }
-
-      .options {
-        display: grid;
-        gap: var(--space-2);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      /* A row per option: its letter, its text and, in the correct one, the badge at the right. */
-      .option {
-        display: flex;
-        align-items: center;
-        gap: var(--space-3);
-        padding: var(--space-2) var(--space-3);
-        border: 1px solid var(--tpi-border);
-        border-radius: var(--radius-control);
-        background: var(--tpi-bg);
-        color: var(--tpi-text);
-      }
-
-      .correct-options {
-        display: grid;
-        gap: var(--space-2);
-        margin: 0;
-        padding: 0;
-        border: 0;
-      }
-
-      .option.correct {
-        border-color: var(--tpi-success);
-        background: color-mix(in srgb, var(--tpi-success) 12%, transparent);
-      }
-
-      .letter {
-        flex: none;
-        font-weight: 600;
-        color: var(--tpi-text-secondary);
-      }
-
-      .option-text {
-        flex: 1;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-
-      .true-false {
-        margin: 0;
-      }
-
-      .guide {
-        display: grid;
-        gap: var(--space-1);
-        padding: var(--space-3);
-        border: 1px solid var(--tpi-border);
-        border-radius: var(--radius-control);
-        background: var(--tpi-bg);
-        color: var(--tpi-text);
-      }
-
-      .guide p {
-        margin: 0;
-        white-space: pre-wrap;
-      }
-
-      .guide-title {
-        color: var(--tpi-text-secondary);
-      }
-
-      /* The source at the left and the review at the right, on one line while they fit. */
-      .body {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-3);
-      }
-
-      .body.contained {
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-        padding-inline-end: var(--space-1);
-      }
-
-      /* The card clips what goes past it, so the focus is drawn inside (WCAG 2.4.7). */
-      .body.contained:focus-visible {
-        outline: 2px solid var(--tpi-primary);
-        outline-offset: -2px;
-      }
-
-      /* Pinned to the bottom, so the actions of a row of the grid line up. */
-      .footer {
-        margin-block-start: auto;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2) var(--space-4);
-      }
-
-      .source-line {
-        display: flex;
-        flex: 1 1 14rem;
-        flex-wrap: wrap;
-        align-items: center;
-        min-width: 0;
-        gap: var(--space-1);
-        color: var(--tpi-text-secondary);
-      }
-
-      /*
-       * The same order in every card of the grid: number, status and check on top, what it is
-       * under them, the source in one line and the actions in another.
-       */
-      .question.contained .header {
-        flex-wrap: wrap;
-      }
-
-      .question.contained .meta {
-        order: 1;
-        flex-basis: 100%;
-      }
-
-      /* Held to the width of the card: a long file name is cut instead of pushing the actions out. */
-      .question.contained .footer {
-        flex-direction: column;
-        flex-wrap: nowrap;
-        align-items: stretch;
-        box-sizing: border-box;
-        width: 100%;
-        min-width: 0;
-      }
-
-      .question.contained .source-line {
-        flex: none;
-        flex-wrap: nowrap;
-        overflow: hidden;
-        max-width: 100%;
-      }
-
-      .question.contained .source-line > generic-icon {
-        flex: none;
-      }
-
-      .question.contained .source-toggle {
-        display: flex;
-        flex: 0 1 auto;
-        min-width: 0;
-        max-width: 100%;
-        white-space: nowrap;
-      }
-
-      /* Only the name gives way: the page is what the professor looks for in the document. */
-      .question.contained .source-name {
-        overflow: hidden;
-        min-width: 0;
-        text-overflow: ellipsis;
-      }
-
-      .question.contained .source-page {
-        flex: none;
-        margin-inline-start: var(--space-1);
-      }
-
-      .question.contained .actions {
-        flex-wrap: nowrap;
-      }
-
-      .question .approve {
-        border: 1px solid var(--tpi-success);
-        color: var(--tpi-success);
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      /* The fragment reads as a quiet quote, smaller than the question it backs. */
-      .source {
-        margin: 0;
-        padding-inline-start: var(--space-3);
-        border-inline-start: 2px solid var(--tpi-border);
-        white-space: pre-wrap;
-        font-size: var(--fs-micro);
-        color: var(--tpi-text-secondary);
-      }
-
-      .edit {
-        display: grid;
-        gap: 0.75rem;
-      }
-
-      .errors {
-        margin: 0;
-        color: var(--tpi-danger);
-      }
-
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-end;
-        margin-inline-start: auto;
-        gap: var(--space-2);
-      }
-    `,
-  ],
+  styleUrls: ['./draft-question-card.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftQuestionCardComponent {
@@ -793,7 +515,17 @@ export class DraftQuestionCardComponent {
     Array.from({ length: this.shape().options }, (_, i) => i),
   );
 
-  protected readonly editing = signal(false);
+  /** Whether the last "Guardar" of the edition was sent; the page answers by updating `question`. */
+  private readonly editSent = signal(false);
+  /**
+   * Whether the edition is open. A sent edition stays open, with its text, until the page gives
+   * back the saved question: a failed save keeps what the professor wrote so they can retry.
+   */
+  protected readonly editing = linkedSignal<DraftQuestion, boolean>({
+    source: this.question,
+    computation: (_question, previous) =>
+      (previous?.value ?? false) && !untracked(() => this.editSent()),
+  });
   /** Whether the discard confirmation is open; discarding keeps the question out of the bank. */
   protected readonly confirmingDiscard = signal(false);
 
@@ -909,10 +641,12 @@ export class DraftQuestionCardComponent {
   protected startEdit(): void {
     this.draft.set(editOf(this.question()));
     this.triedToSave.set(false);
+    this.editSent.set(false);
     this.editing.set(true);
   }
 
   protected cancelEdit(): void {
+    this.editSent.set(false);
     this.editing.set(false);
   }
 
@@ -921,7 +655,8 @@ export class DraftQuestionCardComponent {
     if (this.editErrors().length > 0) {
       return;
     }
+    // It closes when the saved question comes back (see `editing`), not before the page answers.
+    this.editSent.set(true);
     this.action.emit({ kind: 'edit', edit: toQuestionEdit(this.question().type, this.draft()) });
-    this.editing.set(false);
   }
 }

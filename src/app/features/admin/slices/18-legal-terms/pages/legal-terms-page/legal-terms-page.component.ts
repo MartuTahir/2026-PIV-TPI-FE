@@ -10,7 +10,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 
 import {
@@ -18,6 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
   GenericDropdown,
@@ -33,10 +33,12 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -53,6 +55,7 @@ import {
 import { PAGE_SIZE } from '../../../../../../core/pagination';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
 import { LocalePickerComponent } from '../../ui/locale-picker/locale-picker.component';
 import { TermsAuditComponent } from '../../ui/terms-audit/terms-audit.component';
@@ -259,7 +262,6 @@ function semVerOf(code: string | null | undefined): SemVer {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
-    DatePipe,
     OverlayFocusDirective,
     FillDrawerHeightDirective,
     HelpHintBesideTitleDirective,
@@ -268,6 +270,7 @@ function semVerOf(code: string | null | undefined): SemVer {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
@@ -285,14 +288,17 @@ function semVerOf(code: string | null | undefined): SemVer {
     TermsAuditComponent,
     GenericTextarea,
     TPipe,
+    GenericSubtitle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './legal-terms-page.component.html',
   styleUrl: './legal-terms-page.component.css',
 })
 export class LegalTermsPageComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly adminTerms = inject(AdminTermsService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   protected readonly roles = ROLES;
   protected readonly supportedLangs = SUPPORTED_LANGS;
@@ -1109,6 +1115,7 @@ export class LegalTermsPageComponent {
         this.cancellingSchedule.set(false);
         this.cancelScheduleCandidate.set(null);
         this.versionsResource.reload();
+        this.toast.success(this.i18n.t('admin.legalTerms.toasts.scheduleCancelled'));
       },
       // E.g. a 409 because the version went ACTIVE in the meantime: without this the admin
       // would believe the schedule was cancelled.
@@ -1175,8 +1182,13 @@ export class LegalTermsPageComponent {
     if (!at || Number.isNaN(at.getTime())) return null;
     return {
       edited,
-      date: at.toLocaleString(this.i18n.lang(), { dateStyle: 'short', timeStyle: 'short' }),
+      date: this.format.dateTime(at),
     };
+  }
+
+  /** Formats a calendar day stored as midnight UTC without moving it to SYS-02. */
+  protected dateAtUtc(value: string | null | undefined): string {
+    return this.format.date(value, 'UTC');
   }
 
   /** The line under a draft's summary: "Edited on …" once it was edited, otherwise "Created on …". */
@@ -1275,6 +1287,7 @@ export class LegalTermsPageComponent {
         this.deleting.set(false);
         this.deleteCandidate.set(null);
         this.versionsResource.reload();
+        this.toast.success(this.i18n.t('admin.legalTerms.toasts.draftDeleted'));
       },
       error: (error: unknown) => {
         this.deleting.set(false);

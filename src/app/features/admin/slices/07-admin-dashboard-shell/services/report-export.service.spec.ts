@@ -5,6 +5,7 @@ import { defer, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import {
   caseConverterInterceptor,
@@ -76,6 +77,7 @@ describe('ReportExportService', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,
+        provideSpanishI18n(),
       ],
     });
     service = TestBed.inject(ReportExportService);
@@ -98,6 +100,7 @@ describe('ReportExportService', () => {
       expect(req.request.method).toBe('POST');
       expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(false);
       expect(req.request.body).toEqual({
+        language: 'es',
         export_type: 'TEACHER_PANEL',
         format: 'CSV',
         course_id: 'CURS-2W2',
@@ -110,11 +113,38 @@ describe('ReportExportService', () => {
       expect(accepted).toEqual(job({ exportType: 'TEACHER_PANEL' }));
     });
 
+    it('sends the language of the app, so the file comes out in it', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([caseConverterInterceptor])),
+          provideHttpClientTesting(),
+          HttpGenericService,
+          provideEnglishI18n(),
+        ],
+      });
+      const english = TestBed.inject(ReportExportService);
+      httpTesting = TestBed.inject(HttpTestingController);
+
+      english.request({ exportType: 'PARAMETERS_AUDIT', format: 'PDF' }).subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect((req.request.body as { language: string }).language).toBe('en');
+      req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT' })), {
+        status: 202,
+        statusText: 'Accepted',
+      });
+    });
+
     it('leaves the course out when it is blank, so the platform is exported', () => {
       service.request({ exportType: 'DYNAMIC_METRICS', courseId: '   ' }).subscribe();
 
       const req = httpTesting.expectOne(URL);
-      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'CSV' });
+      expect(req.request.body).toEqual({
+        export_type: 'DYNAMIC_METRICS',
+        format: 'CSV',
+        language: 'es',
+      });
       req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
     });
 
@@ -139,7 +169,11 @@ describe('ReportExportService', () => {
       service.request({ exportType: 'DYNAMIC_METRICS', format: 'PDF' }).subscribe();
 
       const req = httpTesting.expectOne(URL);
-      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'PDF' });
+      expect(req.request.body).toEqual({
+        export_type: 'DYNAMIC_METRICS',
+        format: 'PDF',
+        language: 'es',
+      });
       req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
     });
 
@@ -167,6 +201,7 @@ describe('ReportExportService', () => {
 
       const req = httpTesting.expectOne(URL);
       expect(req.request.body).toEqual({
+        language: 'es',
         export_type: 'PARAMETERS_AUDIT',
         format: 'PDF',
         filters: {
@@ -185,7 +220,11 @@ describe('ReportExportService', () => {
         .subscribe();
 
       const req = httpTesting.expectOne(URL);
-      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'CSV' });
+      expect(req.request.body).toEqual({
+        export_type: 'DYNAMIC_METRICS',
+        format: 'CSV',
+        language: 'es',
+      });
       req.flush(wire(job()));
     });
 
@@ -196,7 +235,7 @@ describe('ReportExportService', () => {
       const body = req.request.body as Record<string, unknown>;
       expect(body).not.toHaveProperty('course_id');
       expect(body).not.toHaveProperty('courseId');
-      expect(body).toEqual({ export_type: 'PARAMETERS_AUDIT', format: 'CSV' });
+      expect(body).toEqual({ export_type: 'PARAMETERS_AUDIT', format: 'CSV', language: 'es' });
       req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT', courseId: null })));
     });
 
@@ -207,6 +246,7 @@ describe('ReportExportService', () => {
 
       const req = httpTesting.expectOne(URL);
       expect(req.request.body).toEqual({
+        language: 'es',
         export_type: 'DYNAMIC_METRICS',
         format: 'XLSX',
         config: {
@@ -244,6 +284,7 @@ describe('ReportExportService', () => {
 
       const req = httpTesting.expectOne(URL);
       expect(req.request.body).toEqual({
+        language: 'es',
         export_type: 'TEACHER_PANEL',
         format: 'CSV',
         course_id: 'CURS-2W2',
@@ -255,7 +296,11 @@ describe('ReportExportService', () => {
       service.request({ exportType: 'DYNAMIC_METRICS', courseId: 'CURS-2W2' }).subscribe();
 
       const req = httpTesting.expectOne(URL);
-      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'CSV' });
+      expect(req.request.body).toEqual({
+        export_type: 'DYNAMIC_METRICS',
+        format: 'CSV',
+        language: 'es',
+      });
       req.flush(wire(job({ exportType: 'DYNAMIC_METRICS', courseId: null })));
     });
   });

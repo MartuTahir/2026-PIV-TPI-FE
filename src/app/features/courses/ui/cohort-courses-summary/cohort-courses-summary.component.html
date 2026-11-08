@@ -60,6 +60,7 @@
             [hint]="'dashboards.course.summary.enrollment.teamHint' | t"
           />
         </div>
+        <p class="note">{{ 'dashboards.course.summary.currentFigures' | t }}</p>
         @if (generatedAt(); as updated) {
           <p class="note updated">
             {{ 'dashboards.course.summary.updatedAt' | t: { date: updated } }}
@@ -98,6 +99,7 @@
             [hint]="'dashboards.course.summary.attendance.flaggedHint' | t"
           />
         </div>
+        <p class="note">{{ attendanceScope() }}</p>
         @if (generatedAt(); as updated) {
           <p class="note updated">
             {{ 'dashboards.course.summary.updatedAt' | t: { date: updated } }}

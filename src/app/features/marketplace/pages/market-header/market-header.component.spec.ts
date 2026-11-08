@@ -1,13 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { MarketHeaderComponent } from './market-header.component';
+import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
+import { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import { MARKET_BALANCE_POLL_MS, MarketHeaderComponent } from './market-header.component';
 
 @Component({ template: '' })
 class Blank {}
@@ -129,5 +131,102 @@ describe('shared market header', () => {
     expect(element.querySelector('.wallet')).toBeNull();
     expect(element.querySelector('generic-button')).toBeNull();
     expect(TestBed.inject(MarketHeaderDataService).walletOf('c-1')).toBeNull();
+  });
+});
+
+describe('balance freshness and polling', () => {
+  let reloadAccount: Mock<() => void>;
+  let accountValue: WritableSignal<BackendAccountState | undefined>;
+  let accountLoading: WritableSignal<boolean>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    reloadAccount = vi.fn();
+    accountValue = signal(undefined);
+    accountLoading = signal(false);
+
+    TestBed.configureTestingModule({
+      imports: [MarketHeaderComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        provideRouter([{ path: '**', component: Blank }]),
+        { provide: AuthService, useValue: { currentUser: signal({ id: 'u-1' }) } },
+        provideMarketHeaderTesting(signal(undefined), reloadAccount, {
+          value: accountValue,
+          isLoading: accountLoading,
+          error: signal(undefined),
+        }),
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function createHeader(showInventory = true): ComponentFixture<MarketHeaderComponent> {
+    const fixture = TestBed.createComponent(MarketHeaderComponent);
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('courseName', 'Curso real');
+    fixture.componentRef.setInput('showInventory', showInventory);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('reloads once when created with the account already loaded', () => {
+    TestBed.inject(MarketHeaderDataService).openAccount('c-1');
+    accountValue.set({
+      availableBalance: 75,
+      reservedBalance: 20,
+    } as unknown as BackendAccountState);
+
+    createHeader(true);
+
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload on first creation when not loaded', () => {
+    createHeader(true);
+
+    expect(reloadAccount).not.toHaveBeenCalled();
+  });
+
+  it('reloads every 15 s for a student', () => {
+    createHeader(true);
+    expect(reloadAccount).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(MARKET_BALANCE_POLL_MS);
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(MARKET_BALANCE_POLL_MS);
+    expect(reloadAccount).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips reloading while account is still loading', () => {
+    accountLoading.set(true);
+    createHeader(true);
+
+    vi.advanceTimersByTime(MARKET_BALANCE_POLL_MS);
+    expect(reloadAccount).not.toHaveBeenCalled();
+
+    accountLoading.set(false);
+    vi.advanceTimersByTime(MARKET_BALANCE_POLL_MS);
+    expect(reloadAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('never for showInventory=false', () => {
+    TestBed.inject(MarketHeaderDataService).openAccount('c-1');
+    accountValue.set({
+      availableBalance: 75,
+      reservedBalance: 20,
+    } as unknown as BackendAccountState);
+
+    createHeader(false);
+    expect(reloadAccount).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(MARKET_BALANCE_POLL_MS * 3);
+    expect(reloadAccount).not.toHaveBeenCalled();
   });
 });

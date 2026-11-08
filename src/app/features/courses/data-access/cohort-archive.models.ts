@@ -1,4 +1,4 @@
-import { formatInstantDay } from '../../../core/format';
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nParams } from '../../../core/i18n';
 import { errorCodeMessageKey } from '../../../core/models/problem-details.model';
 
@@ -37,9 +37,13 @@ function failureOf(error: unknown): { status: number; body: Record<string, unkno
   return { status: errorStatus(error), body: { ...errorBody(error) } };
 }
 
-/** Formats an instant as a day of the user's time zone, written for `locale`; null if not a date. */
-function toLocalDisplayDate(value: unknown, locale: string): string | null {
-  return typeof value === 'string' ? formatInstantDay(value, locale) : null;
+/** Formats an instant as a day in the configured system time zone; null if not a date. */
+function toLocalDisplayDate(
+  value: unknown,
+  regionalFormat: Pick<RegionalFormatService, 'date'>,
+): string | null {
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) return null;
+  return regionalFormat.date(value);
 }
 
 /**
@@ -49,26 +53,29 @@ function toLocalDisplayDate(value: unknown, locale: string): string | null {
  */
 function pendingEvaluationsMessage(
   body: Record<string, unknown>,
-  locale: string,
+  regionalFormat: Pick<RegionalFormatService, 'date'>,
 ): ArchiveErrorMessage {
   const base = 'courses.archiveErrors.PENDING_LLM_EVALUATIONS';
   const count = body['pendingCount'];
   if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
     return { key: errorCodeMessageKey('PENDING_LLM_EVALUATIONS') };
   }
-  const date = toLocalDisplayDate(body['oldestPendingAt'], locale);
+  const date = toLocalDisplayDate(body['oldestPendingAt'], regionalFormat);
   return date
     ? { key: `${base}_COUNT_SINCE`, params: { count, date } }
     : { key: `${base}_COUNT`, params: { count } };
 }
 
 /** Maps a failed archive request to a message the user can act on. */
-export function archiveErrorMessage(error: unknown, locale = 'es-AR'): ArchiveErrorMessage {
+export function archiveErrorMessage(
+  error: unknown,
+  regionalFormat: Pick<RegionalFormatService, 'date'>,
+): ArchiveErrorMessage {
   const { status, body } = failureOf(error);
   const code = body['code'];
 
   if (status === 409 && code === 'PENDING_LLM_EVALUATIONS') {
-    return pendingEvaluationsMessage(body, locale);
+    return pendingEvaluationsMessage(body, regionalFormat);
   }
   if (status === 409 && isConflictCode(code)) {
     return { key: errorCodeMessageKey(code) };

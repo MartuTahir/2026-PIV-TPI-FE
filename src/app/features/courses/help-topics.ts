@@ -28,7 +28,12 @@ export type CoursesHelpTopicId =
   | 'studentProgressStaff'
   | 'aiStudentAvailableCredits'
   | 'aiStudentCreditColumns'
-  | 'dashboardSummary';
+  | 'dashboardSummary'
+  | 'myAiCredits'
+  | 'streakChanges'
+  | 'streakDailyGoal'
+  | 'streakDailyStreak'
+  | 'streakChallengeStreak';
 
 /**
  * Help of each concept of the Courses screens: the course header, its tabs (General, Participants,
@@ -266,6 +271,51 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.dashboardSummary.step1',
       'courses.help.dashboardSummary.step2',
       'courses.help.dashboardSummary.step3',
+    ],
+  },
+  myAiCredits: {
+    id: 'myAiCredits',
+    titleKey: 'courses.help.myAiCredits.title',
+    stepKeys: [
+      'courses.help.myAiCredits.step1',
+      'courses.help.myAiCredits.step2',
+      'courses.help.myAiCredits.step3',
+    ],
+  },
+  streakChanges: {
+    id: 'streakChanges',
+    titleKey: 'courses.help.streakChanges.title',
+    stepKeys: [
+      'courses.help.streakChanges.step1',
+      'courses.help.streakChanges.step2',
+      'courses.help.streakChanges.step3',
+    ],
+  },
+  streakDailyGoal: {
+    id: 'streakDailyGoal',
+    titleKey: 'courses.help.streakDailyGoal.title',
+    stepKeys: [
+      'courses.help.streakDailyGoal.step1',
+      'courses.help.streakDailyGoal.step2',
+      'courses.help.streakDailyGoal.step3',
+    ],
+  },
+  streakDailyStreak: {
+    id: 'streakDailyStreak',
+    titleKey: 'courses.help.streakDailyStreak.title',
+    stepKeys: [
+      'courses.help.streakDailyStreak.step1',
+      'courses.help.streakDailyStreak.step2',
+      'courses.help.streakDailyStreak.step3',
+    ],
+  },
+  streakChallengeStreak: {
+    id: 'streakChallengeStreak',
+    titleKey: 'courses.help.streakChallengeStreak.title',
+    stepKeys: [
+      'courses.help.streakChallengeStreak.step1',
+      'courses.help.streakChallengeStreak.step2',
+      'courses.help.streakChallengeStreak.step3',
     ],
   },
 };

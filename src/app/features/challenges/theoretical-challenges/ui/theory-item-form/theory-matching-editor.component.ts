@@ -35,6 +35,10 @@ const MIN_PAIRS = 2;
 })
 export class TheoryMatchingEditorComponent {
   readonly left = input.required<readonly string[]>();
+  /** Client-only row ids of the pairs, same order as `left`. */
+  readonly pairIds = input.required<readonly string[]>();
+  /** Client-only row ids of the distractors, same order as `distractors()`. */
+  readonly distractorIds = input.required<readonly string[]>();
   /** The answer of each concept in its position, then the distractors. */
   readonly right = input.required<readonly string[]>();
   readonly errors = input.required<Readonly<Record<string, string>>>();

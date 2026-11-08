@@ -57,6 +57,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Which attempt is holding the reserved lives: the tally counts them, this names them. */
+.reserved-in {
+  margin-top: var(--space-1);
+  color: var(--tpi-warning);
+}
+
 .group {
   display: grid;
   gap: var(--space-2);

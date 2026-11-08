@@ -5,6 +5,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -47,6 +49,8 @@ describe('CourseHtmlPageViewPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: () => false } },
+        { provide: RoadmapStore, useValue: { sections: signal([]) } },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'c1' }) } },
         {
           provide: CourseContentService,

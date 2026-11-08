@@ -56,21 +56,19 @@ describe('TimeseriesFiltersComponent', () => {
     expect(labels).toEqual(['Desde', 'Hasta', 'Agrupar por', 'Funcionalidad']);
   });
 
-  it('render_anyRange_showsBothDatesWithTheSameUtcHint', () => {
+  it('render_anyRange_showsTheUtcHintOnceAndBothDatesPointToIt', () => {
     // GIVEN: the filters of the beforeEach
 
     // WHEN
     fixture.detectChanges();
 
-    // THEN: the same hint keeps both date fields as tall as each other
+    // THEN: one note under the row describes both dates, so the fields keep one height
     expect(dateInputs().map(input => input.value)).toEqual(['2026-08-01', '2026-10-12']);
-    const hints = Array.from(host().querySelectorAll('generic-input.date')).map(field =>
-      field.querySelector('.tpi-hint')?.textContent?.trim(),
-    );
-    expect(hints).toEqual([
-      'Fecha en UTC. Rango de hasta 12 meses.',
-      'Fecha en UTC. Rango de hasta 12 meses.',
-    ]);
+    const hint = host().querySelector('p.hint');
+    expect(hint?.textContent?.trim()).toBe('Fecha en UTC. Rango de hasta 12 meses.');
+    for (const input of dateInputs()) {
+      expect(input.getAttribute('aria-describedby')).toContain(hint?.id);
+    }
   });
 
   it('render_validRange_boundsEachPickerByTheOtherDateAndTwelveMonths', () => {

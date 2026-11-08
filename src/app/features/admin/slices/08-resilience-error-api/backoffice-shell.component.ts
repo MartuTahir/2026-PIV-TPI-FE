@@ -143,7 +143,11 @@ export class BackofficeShellComponent {
     if (sectionId === 'alerts') {
       return this.status.activeAlertCount();
     }
-    return sectionId === 'ingestion' ? this.status.staleSourceCount() : 0;
+    if (sectionId === 'whitelist') {
+      return this.status.pendingWhitelistCount();
+    }
+    // The same sources the data monitor flags (failing or disconnected), never a silent one.
+    return sectionId === 'ingestion' ? this.status.sourcesNeedingAttention() : 0;
   }
 
   /** Groups with the sections the user can open; a group left without sections is not shown. */

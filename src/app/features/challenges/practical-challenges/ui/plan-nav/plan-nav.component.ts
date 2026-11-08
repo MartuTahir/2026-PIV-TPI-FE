@@ -15,6 +15,7 @@ import {
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 import { PlanItem } from '../../data-access/plan-items';
 import { MATCH_MEDIA } from '../../data-access/viewport.service';
 
@@ -163,10 +164,10 @@ export class PlanNavComponent {
   readonly selectItem = output<string>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   /** Writes a percentage with the separators of the active language ("63,64" in Spanish). */
   readonly format = computed(() => {
-    const numbers = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 });
-    return (value: number): string => numbers.format(value);
+    return (value: number): string => this.regionalFormat.number(value, '1.0-2');
   });
   /** Whether the person folded the plan into the rail (two-way, so the host can give the width back). */
   readonly collapsed = model(false);

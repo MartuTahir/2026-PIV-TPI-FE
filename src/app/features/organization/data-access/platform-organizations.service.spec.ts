@@ -171,6 +171,40 @@ describe('PlatformOrganizationsService', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
   });
 
+  it('reads the Git link requirement of an organization quietly', async () => {
+    const id = signal<string | undefined>('org-1');
+    const resource = TestBed.runInInjectionContext(() => service.gitLinkRequired(id));
+    TestBed.tick();
+
+    const request = http.expectOne(API.platformOrganizationGitLinkSettings('org-1'));
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ git_link_required: false });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()).toEqual({ gitLinkRequired: false });
+  });
+
+  it('does not read the Git link requirement without an organization id', () => {
+    const id = signal<string | undefined>(undefined);
+    TestBed.runInInjectionContext(() => service.gitLinkRequired(id));
+    TestBed.tick();
+
+    http.expectNone(API.platformOrganizationGitLinkSettings('org-1'));
+  });
+
+  it('puts the Git link requirement with snake_case fields', () => {
+    let emitted = false;
+    service.updateGitLinkRequired('org-1', false).subscribe(() => (emitted = true));
+
+    const request = http.expectOne(API.platformOrganizationGitLinkSettings('org-1'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.body).toEqual({ git_link_required: false });
+    request.flush({ git_link_required: false });
+    expect(emitted).toBe(true);
+  });
+
   it('puts the branding with snake_case fields', () => {
     service
       .updateBranding('org-1', {

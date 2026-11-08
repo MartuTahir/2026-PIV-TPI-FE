@@ -240,15 +240,28 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.usedItems().length).toBe(2);
   });
 
-  it('renders a row for every domain, including the ones without calls', async () => {
+  it('renders a row for every domain across the pages, including the ones without calls', async () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
-    const text = harness.routeNativeElement!.textContent;
+    // GIVEN twelve domains and ten per page: the first page holds ten
+    let text = harness.routeNativeElement!.textContent;
     expect(text).toContain('RAG');
     expect(text).toContain('Clasificador del tutor');
+    expect(text).not.toContain('Plataforma');
+    expect(text).toMatch(/Mostrando 1–10 de 12/);
+
+    // WHEN the second page opens
+    await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?page=1',
+      DomainsRankingPageComponent,
+    );
+
+    // THEN the rest are there
+    text = harness.routeNativeElement!.textContent;
     expect(text).toContain('Plataforma');
     expect(text).toContain('Sin funcionalidad informada');
+    expect(text).not.toContain('Clasificador del tutor');
   });
 
   it('keeps the empty state when no domain had calls, instead of ten rows in zero', async () => {
@@ -326,6 +339,22 @@ describe('DomainsRankingPageComponent', () => {
     component.onSearchChange('');
     expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
   });
+  it('goes back to the first page when the search changes', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains?page=1',
+      DomainsRankingPageComponent,
+    );
+    expect(component.page()).toBe(1);
+
+    // "a" still matches more than ten domains: it must show the first ten, not the leftover
+    component.onSearchChange('a');
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).not.toContain('page=');
+    expect(component.page()).toBe(0);
+  });
+
   it('reapplies the same search to translated labels when the language changes', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(

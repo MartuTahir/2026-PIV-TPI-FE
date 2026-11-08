@@ -214,15 +214,6 @@
   white-space: nowrap;
 }
 
-/* A heading and its help, side by side: the button is beside the heading, never inside it. */
-.title-row {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 /* Logo and favicon side by side while the card is wide enough, stacked when it is not. */
 .logo-fields {
   display: flex;
@@ -496,7 +487,7 @@
   gap: var(--space-2);
 }
 
-.group[aria-labelledby='h-settings-organization-git'] generic-callout,
+.group[data-settings-group='organizationGit'] generic-callout,
 .organization-git-action .organization-hint {
   width: 100%;
   max-width: none;

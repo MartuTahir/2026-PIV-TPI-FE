@@ -13,14 +13,13 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericEmptyState,
-  GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -80,14 +79,13 @@ function todayIso(): string {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericEmptyState,
-    GenericModal,
     GenericSegmented,
     GenericSkeleton,
     AttendanceHelpComponent,
     AttendanceManualTableComponent,
     AttendanceStatusChipComponent,
-    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -183,7 +181,7 @@ function todayIso(): string {
 
         @if (canWrite()) {
           <footer class="actions">
-            <generic-button variant="secondary" [disabled]="isSaving()" (click)="discard()">
+            <generic-button variant="ghost" destructive [disabled]="isSaving()" (click)="discard()">
               {{ 'courses.attendance.manual.discard' | t }}
             </generic-button>
             <generic-button
@@ -201,39 +199,21 @@ function todayIso(): string {
       </div>
     }
 
-    <generic-modal
-      appOverlayFocus
-      size="sm"
+    <!-- Leaving drops the unsaved marks: destructive, so the focus starts on staying. -->
+    <generic-confirm-modal
+      destructive
       [open]="leaving()"
       [title]="'courses.attendance.manual.leave.title' | t"
-      [closeLabel]="'courses.common.close' | t"
-      (closed)="stayOnPage()"
-    >
-      <p>{{ 'courses.attendance.manual.leave.body' | t }}</p>
-      <div class="modal-actions">
-        <generic-button block variant="secondary" cdkFocusInitial (click)="stayOnPage()">
-          {{ 'courses.attendance.manual.leave.stay' | t }}
-        </generic-button>
-        <generic-button block variant="danger" (click)="leavePage()">
-          {{ 'courses.attendance.manual.leave.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
+      [message]="'courses.attendance.manual.leave.body' | t"
+      [confirmLabel]="'courses.attendance.manual.leave.confirm' | t"
+      [cancelLabel]="'courses.attendance.manual.leave.stay' | t"
+      (confirmed)="leavePage()"
+      (cancelled)="stayOnPage()"
+    />
   `,
   styles: `
     .loading {
       display: grid;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 1rem;
-    }
-
-    .modal-actions generic-button {
-      flex: 1 1 0;
-      min-width: 0;
     }
 
     .manual {

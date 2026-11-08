@@ -18,6 +18,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -65,6 +66,7 @@ function formatMinutes(minutes: number): string {
 })
 export class CohortPracticalSummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the practicals is doing. */
   readonly state = input.required<BlockState>();
@@ -147,7 +149,7 @@ export class CohortPracticalSummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.summary()?.generatedAt ?? undefined, this.i18n.locale()),
+    formatGeneratedAt(this.summary()?.generatedAt ?? undefined, this.regionalFormat),
   );
 
   /** The line under the title while the section is closed. */

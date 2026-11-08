@@ -95,7 +95,7 @@ describe('IngestionSourcesTableComponent', () => {
 
     // THEN
     const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
-    expect(pager?.textContent).toContain('Filas por página');
+    expect(pager?.querySelector('select')?.getAttribute('aria-label')).toBe('Filas por página');
     expect(pager?.textContent).toContain('3');
   });
 

@@ -16,22 +16,15 @@ import {
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceRankingEntry } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 const PAGE_SIZE = 10;
-
-/** Lower case without accents, so "jose" finds "José". */
-function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
 
 /**
  * Ranking of the attendance of a cohort, read only and the same for professors and students: the
@@ -117,6 +110,7 @@ function normalize(text: string): string {
           </div>
 
           <generic-table
+            [caption]="'courses.attendance.ranking.title' | t"
             [columns]="columns()"
             [rows]="rows()"
             [searchable]="false"
@@ -217,6 +211,7 @@ export class AttendanceRankingPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly cohortId = input<string>();
 
@@ -246,9 +241,9 @@ export class AttendanceRankingPageComponent {
   protected readonly query = signal('');
 
   protected readonly rows = computed(() => {
-    const wanted = normalize(this.query());
+    const wanted = foldText(this.query());
     return (this.ranking.value()?.entries ?? [])
-      .filter(entry => !wanted || normalize(this.nameOf(entry)).includes(wanted))
+      .filter(entry => !wanted || foldText(this.nameOf(entry)).includes(wanted))
       .map(entry => ({
         id: entry.studentId,
         position: entry.position,
@@ -275,6 +270,6 @@ export class AttendanceRankingPageComponent {
   protected percentText(row: AttendanceRankingEntry): string {
     const percent = row.attendancePercent;
     if (percent === null || percent === undefined) return '—';
-    return `${new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(percent)} %`;
+    return `${this.regionalFormat.number(percent, '1.0-2')} %`;
   }
 }

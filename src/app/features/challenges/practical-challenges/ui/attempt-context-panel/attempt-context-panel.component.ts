@@ -23,8 +23,8 @@ import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.comp
   imports: [AttemptRequirementNoticeComponent, MarkdownViewerComponent, TPipe],
   template: `
     <section class="context-panel">
-      <h2 class="context-panel__title">{{ 'practicalLabels.contextTitle' | t }}</h2>
-      <app-markdown-viewer class="context-panel__statement" [source]="statement()" />
+      <h2 class="context-panel-title">{{ 'practicalLabels.contextTitle' | t }}</h2>
+      <app-markdown-viewer class="context-panel-statement" [source]="statement()" />
 
       @if (mandatoryCondition(); as condition) {
         <app-attempt-requirement-notice
@@ -33,87 +33,36 @@ import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.comp
         />
       }
 
-      <dl class="context-panel__meta">
-        <div class="context-panel__item">
+      <dl class="context-panel-meta">
+        <div class="context-panel-item">
           <dt>{{ 'practicalLabels.modalityTerm' | t }}</dt>
           <dd>{{ modalityLabel() }}</dd>
         </div>
-        <div class="context-panel__item">
+        <div class="context-panel-item">
           <dt>{{ 'practicalLabels.languageTerm' | t }}</dt>
           <dd>{{ languageLabel() }}</dd>
         </div>
         @if (difficulty(); as challengeDifficulty) {
-          <div class="context-panel__item">
+          <div class="context-panel-item">
             <dt>{{ 'practicalLabels.difficultyTerm' | t }}</dt>
             <dd>{{ difficultyLabel(challengeDifficulty) }}</dd>
           </div>
         }
       </dl>
 
-      <h3 class="context-panel__subtitle">{{ 'practicalLabels.resources' | t }}</h3>
+      <h3 class="context-panel-subtitle">{{ 'practicalLabels.resources' | t }}</h3>
       @if (hasResources()) {
-        <ul class="context-panel__resources">
+        <ul class="context-panel-resources">
           @for (resource of resources(); track resource) {
             <li>{{ resource }}</li>
           }
         </ul>
       } @else {
-        <p class="context-panel__empty">{{ 'practicalLabels.noResources' | t }}</p>
+        <p class="context-panel-empty">{{ 'practicalLabels.noResources' | t }}</p>
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .context-panel {
-        display: grid;
-        gap: 1rem;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-        background: var(--tpi-surface, #ffffff);
-      }
-
-      .context-panel__title,
-      .context-panel__subtitle {
-        margin: 0;
-      }
-
-      .context-panel__meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1.5rem;
-        margin: 0;
-      }
-
-      .context-panel__item dt {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
-
-      .context-panel__item dd {
-        margin: 0;
-        font-weight: 600;
-      }
-
-      .context-panel__resources {
-        display: grid;
-        gap: 0.5rem;
-        margin: 0;
-        padding-left: 1.25rem;
-        word-break: break-all;
-      }
-
-      .context-panel__empty {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-context-panel.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptContextPanelComponent {

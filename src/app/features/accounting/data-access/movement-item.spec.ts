@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
-import { MovementItemService, toMovementItem } from './movement-item';
+import {
+  MovementItemService,
+  chestOrderRefs,
+  orderReadFailed,
+  toMovementItem,
+} from './movement-item';
 
 describe('toMovementItem', () => {
   it('takes the name of the order and the sprite of its item type', () => {
@@ -21,6 +26,22 @@ describe('toMovementItem', () => {
       name: null,
       kind: 'chest',
     });
+  });
+});
+
+describe('orderReadFailed', () => {
+  it('counts a failure that may pass: the network, the server or a refused read', () => {
+    for (const status of [0, 401, 403, 500, 503]) {
+      expect(orderReadFailed(new HttpErrorResponse({ status }))).toBe(true);
+    }
+  });
+
+  it('does not count a 404, which only means Mercado has no such order', () => {
+    expect(orderReadFailed(new HttpErrorResponse({ status: 404 }))).toBe(false);
+  });
+
+  it('says nothing failed when there is no error', () => {
+    expect(orderReadFailed(undefined)).toBe(false);
   });
 });
 
@@ -90,5 +111,17 @@ describe('MovementItemService', () => {
 
     expect(resource.hasValue()).toBe(false);
     expect(resource.error()).toBeTruthy();
+  });
+});
+
+describe('chestOrderRefs', () => {
+  it('reads an own order without an offer as a chest', () => {
+    expect([
+      ...chestOrderRefs([
+        { orderRef: 'O-1', offerId: null },
+        { orderRef: 'o-2', offerId: 7 },
+        { orderRef: 'o-3' },
+      ]),
+    ]).toEqual(['o-1', 'o-3']);
   });
 });

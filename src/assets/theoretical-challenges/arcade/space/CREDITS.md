@@ -13,7 +13,7 @@
 
 **Dibujados por el grupo** con el script `space_props.py` (fuera del repo). El pack de fondos no trae
 ninguna de estas piezas, así que todo sale de su paleta: el malva del cielo, el rosa de las
-estrellas y el coral y el durazno de los planetas. No hay arte de terceros en esta carpeta.
+estrellas y el coral y el durazno de los planetas. These original props do not include third-party artwork.
 
 - `props/`: cofre cerrado y abierto, tablón, celda de energía, baliza, caja, tanque (pedestal),
   escalera, baldosas de plataforma y paredes, tablero y cinta del cartel, cohete del final.
@@ -25,3 +25,8 @@ estrellas y el coral y el durazno de los planetas. No hay arte de terceros en es
   drone (NPC 3, mascota de la galería), dados vuelta para mirar al jugador y a 2 píxeles de fondo por
   píxel de mascota, en cuadros de 64×64. El jugador sin mascota es el alien, mirando a la derecha.
 - `portraits/`: el primer cuadro de cada uno, ampliado sin suavizar.
+
+## Lunar checkpoint assets
+
+- `props/lunar-ground-pixel.png` and `props/lunar-ground-fill.png`: generated lunar terrain adapted for the walkway.
+- `props/handshake-flag.png`: generated pixel-art flag based on a Mercado Libre logo reference supplied by the user; the logo belongs to its respective owner.

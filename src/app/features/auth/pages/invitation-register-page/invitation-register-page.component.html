@@ -55,11 +55,8 @@
         [value]="form.controls.firstNames.value"
         (valueChange)="form.controls.firstNames.setValue($event)"
         (focusout)="form.controls.firstNames.markAsTouched()"
-        [error]="
-          form.controls.firstNames.invalid && form.controls.firstNames.touched
-            ? ('invitation.register.firstNamesRequired' | t)
-            : ''
-        "
+        [hint]="nameLimitHint(form.controls.firstNames.value)"
+        [error]="nameError('firstNames')"
       />
       <generic-input
         [label]="'invitation.register.lastNames' | t"
@@ -68,11 +65,8 @@
         [value]="form.controls.lastNames.value"
         (valueChange)="form.controls.lastNames.setValue($event)"
         (focusout)="form.controls.lastNames.markAsTouched()"
-        [error]="
-          form.controls.lastNames.invalid && form.controls.lastNames.touched
-            ? ('invitation.register.lastNamesRequired' | t)
-            : ''
-        "
+        [hint]="nameLimitHint(form.controls.lastNames.value)"
+        [error]="nameError('lastNames')"
       />
     </div>
 
@@ -142,41 +136,19 @@
       {{ 'auth.staffInvitation.continue' | t }}
     </generic-button>
   } @else {
-    <div class="photo">
-      <generic-avatar
-        [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
-        [src]="photoPreview() ?? undefined"
-        size="lg"
-        ring="primary"
-      />
-      <p class="photo-pick">{{ 'auth.invitationFlow.photoPick' | t }}</p>
-      <p class="hint">{{ 'invitation.register.photoHint' | t }}</p>
-      <div class="photo-actions">
-        <generic-import-button
-          accept="image/jpeg,image/png,image/webp"
-          variant="ghost"
-          [disabled]="uploadingPhoto()"
-          [label]="
-            (uploadingPhoto()
-              ? 'invitation.register.uploadingPhoto'
-              : avatarKey()
-                ? 'auth.invitationFlow.changePhoto'
-                : 'invitation.register.choosePhoto'
-            ) | t
-          "
-          (filesSelected)="onPhotoSelected($event)"
-        />
-        @if (avatarKey()) {
-          <generic-button type="button" variant="ghost" (click)="removePhoto()">
-            {{ 'invitation.register.removePhoto' | t }}
-          </generic-button>
-        }
-      </div>
-    </div>
+    <app-invitation-photo
+      keyPrefix="invitation.register"
+      [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
+      [preview]="photoPreview()"
+      [hasPhoto]="!!avatarKey()"
+      [uploading]="uploadingPhoto()"
+      [uploadError]="photoUploadError()"
+      [error]="photoError()"
+      (photoApplied)="applyPhoto($event)"
+      (photoRemoved)="removePhoto()"
+      (photoRejected)="photoRejected()"
+    />
 
-    @if (photoError()) {
-      <div class="alert alert-danger" role="alert">{{ photoError() }}</div>
-    }
     @if (errorMessage()) {
       <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
     }

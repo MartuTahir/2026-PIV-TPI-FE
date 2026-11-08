@@ -230,16 +230,17 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(canManageParticipantHierarchically('ADMIN', 'p-1', student)).toBe(false);
     });
 
-    it('allows PROFESSOR to manage STUDENT, but not other PROFESSOR or GESTOR', () => {
+    it('allows PROFESSOR to manage STUDENT and other PROFESSOR, but not GESTOR', () => {
       expect(canManageParticipantHierarchically('PROFESSOR', 'other-user', student)).toBe(true);
-      expect(canManageParticipantHierarchically('PROFESSOR', 'other-user', professor)).toBe(false);
+      expect(canManageParticipantHierarchically('PROFESSOR', 'other-user', professor)).toBe(true);
       expect(canManageParticipantHierarchically('PROFESSOR', 'other-user', gestor)).toBe(false);
     });
 
-    it('allows GESTOR to manage PROFESSOR and STUDENT, but not other GESTOR', () => {
+    it('allows GESTOR to manage GESTOR, PROFESSOR and STUDENT, but not itself', () => {
       expect(canManageParticipantHierarchically('GESTOR', 'other-user', student)).toBe(true);
       expect(canManageParticipantHierarchically('GESTOR', 'other-user', professor)).toBe(true);
-      expect(canManageParticipantHierarchically('GESTOR', 'other-user', gestor)).toBe(false);
+      expect(canManageParticipantHierarchically('GESTOR', 'other-user', gestor)).toBe(true);
+      expect(canManageParticipantHierarchically('GESTOR', 'u-3', gestor)).toBe(false);
     });
 
     it('allows ADMIN to manage everyone except self', () => {

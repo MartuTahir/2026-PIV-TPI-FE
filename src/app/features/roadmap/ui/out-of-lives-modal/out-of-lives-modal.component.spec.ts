@@ -44,6 +44,16 @@ describe('OutOfLivesModalComponent', () => {
     expect(buttons(root)).toEqual([es.outOfLives.goToRecovery, es.outOfLives.backToRoadmap]);
   });
 
+  it('keeps the two ways out in the same row', async () => {
+    const root = await open(true);
+
+    const row = root.querySelector('.out-of-lives-actions');
+    expect(row).not.toBeNull();
+    // Both actions live in the row: a button left outside it would stack under the other one.
+    expect(row?.querySelectorAll('generic-button')).toHaveLength(2);
+    expect(root.querySelectorAll('footer generic-button')).toHaveLength(2);
+  });
+
   it('tells the host which way the student chose', async () => {
     const root = await open(true);
     let recovery = 0;

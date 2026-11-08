@@ -21,6 +21,7 @@ import {
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -46,6 +47,7 @@ import {
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -83,6 +85,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             ) | t
           "
           [subtitle]="subtitle()"
+          [helpTopic]="helpTopics.manageAuctions"
           [backLink]="sectionLink()"
           [backLabel]="'marketplace.professor.auctions.backToSection' | t"
         />
@@ -180,7 +183,9 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionFormPageComponent implements LeaveConfirmable {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly catalog = inject(CatalogManageService);
   private readonly permissions = inject(PermissionsService);
@@ -391,7 +396,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         return this.i18n.t('marketplace.professor.auctions.toasts.opened');
       case 'SCHEDULED':
         return this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(toAuctionStart(value.start)),
+          date: formatAuctionDateTime(toAuctionStart(value.start), this.format),
         });
       default:
         return this.i18n.t(

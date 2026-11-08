@@ -277,6 +277,71 @@ export function registerMarketAuctionsMock(app) {
     res.json(mockAuctions);
   });
 
+  // GET one auction, open or not (the detail page of a student)
+  app.get('/api/market/courses/:courseId/auctions/:auctionId/detail', (req, res) => {
+    const auction = mockAuctions.find(candidate => candidate.id === req.params.auctionId);
+    if (!auction) {
+      return res.status(404).json({
+        type: 'https://problems.tpi.utn.edu.ar/auction/not-found',
+        title: 'Auction Not Found',
+        status: 404,
+      });
+    }
+    res.json({ ...auction, result: null });
+  });
+
+  // GET ranking of an auction: the full list of a visible one, only the own row of a blind one or of
+  // a visible one in its final phase. The other bidders are made up; ties share a position.
+  const OTHER_BIDDERS = ['Valentina C.', 'Martina G.', 'Lucas P.', 'Tomás A.', 'Sofía R.'];
+  app.get('/api/market/courses/:courseId/auctions/:auctionId/ranking', (req, res) => {
+    const { auctionId } = req.params;
+    const auction = mockAuctions.find(candidate => candidate.id === auctionId);
+    if (!auction) {
+      return res.status(404).json({
+        type: 'https://problems.tpi.utn.edu.ar/auction/not-found',
+        title: 'Auction Not Found',
+        status: 404,
+      });
+    }
+    const own = ownBids.get(auctionId);
+    const mine = own
+      ? { display_name: 'Alumno Tpi', amount: own.amount, placed_at: own.created_at, is_me: true }
+      : null;
+    if (auction.mode !== 'VISIBLE' || auction.in_final_phase) {
+      return res.json({
+        mode: auction.mode,
+        total_bidders: null,
+        my_position: null,
+        my_amount: mine?.amount ?? null,
+        my_placed_at: mine?.placed_at ?? null,
+        missing_to_lead: null,
+        entries: mine ? [{ position: null, ...mine }] : [],
+      });
+    }
+    const top = auction.best_bid ?? auction.base_amount;
+    const others = OTHER_BIDDERS.map((name, index) => ({
+      display_name: name,
+      amount: Math.max(1, top - index * auction.min_increment),
+      placed_at: addHours(now, -1 - index),
+      is_me: false,
+    }));
+    const sorted = [...others, ...(mine ? [mine] : [])].sort((x, y) => y.amount - x.amount);
+    const entries = sorted.map(entry => ({
+      position: sorted.findIndex(other => other.amount === entry.amount) + 1,
+      ...entry,
+    }));
+    const me = entries.find(entry => entry.is_me);
+    res.json({
+      mode: 'VISIBLE',
+      total_bidders: entries.length,
+      my_position: me?.position ?? null,
+      my_amount: me?.amount ?? null,
+      my_placed_at: me?.placed_at ?? null,
+      missing_to_lead: me && me.position > 1 ? entries[0].amount - me.amount + 1 : null,
+      entries,
+    });
+  });
+
   // GET student's own bid in an auction
   app.get('/api/market/courses/:courseId/auctions/:auctionId/bids/mine', (req, res) => {
     const { auctionId } = req.params;

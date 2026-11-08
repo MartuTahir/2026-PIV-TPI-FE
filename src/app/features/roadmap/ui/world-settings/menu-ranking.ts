@@ -49,7 +49,8 @@ export function menuRankingRows(
     }
     const selected = ordered.slice(0, 10);
     const ownEntry = ordered.find(entry => entry.sourceIndex === ownIndex);
-    if (ownEntry && ownEntry.place > 10) selected.push(ownEntry);
+    // The list keeps real places (1, 2, 3 … 41): the own row may already be among the first ten.
+    if (ownEntry && !selected.includes(ownEntry)) selected.push(ownEntry);
     const rows: MenuStanding[] = selected.map(({ row, place, sourceIndex }) => ({
       position: place,
       sourceIndex,

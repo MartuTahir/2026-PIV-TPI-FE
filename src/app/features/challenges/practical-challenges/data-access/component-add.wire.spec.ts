@@ -2,6 +2,7 @@ import {
   COMPOSITION_PATH,
   toAddTechnologies,
   toCompositionRefs,
+  toCompositionWarnings,
   toExistingComponents,
   toInitialPreviewRequest,
   toScaffoldOutcome,
@@ -254,6 +255,39 @@ describe('component add wire', () => {
       repairable: false,
     });
   });
+  it('sends stack rejections to the notice, never to a field of the dialog', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'REJECTED',
+      diagnostics: [
+        { code: 'STACK_UNAVAILABLE', field: 'stack_id', repairable: false },
+        { code: 'STACK_MULTI_SERVICE_UNAVAILABLE', field: 'stack_id', repairable: true },
+      ],
+    });
+    expect(outcome).toEqual({
+      kind: 'rejected',
+      diagnostics: [],
+      codes: ['STACK_UNAVAILABLE', 'STACK_MULTI_SERVICE_UNAVAILABLE'],
+      repairable: false,
+    });
+  });
+
+  it('reads the publish warnings with the component each one is about, and none when absent', () => {
+    expect(
+      toCompositionWarnings({
+        status: 'PRESENT',
+        warnings: [
+          { code: 'COMPONENT_NOT_SCORED', componentId: 'web', message: 'server text' },
+          { code: 'COMPONENT_NOT_SCORED', componentId: 'api' },
+        ],
+      }),
+    ).toEqual([
+      { code: 'COMPONENT_NOT_SCORED', componentId: 'web' },
+      { code: 'COMPONENT_NOT_SCORED', componentId: 'api' },
+    ]);
+    expect(toCompositionWarnings({ status: 'ABSENT' })).toEqual([]);
+    expect(toCompositionWarnings(undefined)).toEqual([]);
+  });
+
   it('builds the initial preview from the baseline refs and the draft, with no intent', () => {
     const body = toInitialPreviewRequest(
       [

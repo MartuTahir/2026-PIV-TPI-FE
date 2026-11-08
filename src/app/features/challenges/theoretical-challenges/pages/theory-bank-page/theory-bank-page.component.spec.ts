@@ -101,6 +101,7 @@ describe('TheoryBankPageComponent', () => {
       isLoading: signal(false),
       error: signal<Error | undefined>(undefined),
     },
+    useCourse: vi.fn(),
     create: vi.fn(),
     rename: vi.fn(),
     delete: vi.fn(),
@@ -1365,6 +1366,17 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
+    it('puts "Nueva pregunta" first, then "Importar/Exportar" and "Categorías"', () => {
+      render();
+      const actions = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.tab-header-actions > *',
+        ),
+      ).map(action => action.textContent?.trim());
+
+      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar', 'Categorías']);
+    });
+
     it('opens the categories as a dialog', () => {
       render();
       const button = Array.from(
@@ -1377,6 +1389,17 @@ describe('TheoryBankPageComponent', () => {
       expect(button?.getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('sorts before the category filter', () => {
+      render();
+      const filters = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '.bank-filters > .bank-filter',
+        ),
+      ).map(filter => filter.querySelector('label')?.textContent?.trim());
+
+      expect(filters).toEqual(['Tipo de pregunta', 'Ordenar por', 'Categoría']);
+    });
+
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {
       render();
 
@@ -1385,8 +1408,18 @@ describe('TheoryBankPageComponent', () => {
   });
 
   describe('HU110 - categories of the bank', () => {
-    const signals: ItemCategory = { id: 7, name: 'Angular moderno – signals', itemCount: 8 };
-    const subjects: ItemCategory = { id: 8, name: 'Angular moderno – subjects', itemCount: 1 };
+    const signals: ItemCategory = {
+      id: 7,
+      name: 'Angular moderno – signals',
+      itemCount: 8,
+      parentId: null,
+    };
+    const subjects: ItemCategory = {
+      id: 8,
+      name: 'Angular moderno – subjects',
+      itemCount: 1,
+      parentId: null,
+    };
 
     /** A 409 the way the interceptor hands it over. */
     const conflict = (detail: string): ApiError =>
@@ -1438,56 +1471,87 @@ describe('TheoryBankPageComponent', () => {
       expect(page.emptyTitle()).toBe('No hay preguntas con esta categoría');
     });
 
-    it('CA1 / Escenario 4 - a repeated name stays on the form and the drawer stays open', () => {
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('name: item.category.name_taken')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-      page.newCategoryName.set('signals');
+    describe('subcategories', () => {
+      const java: ItemCategory = { id: 1, name: 'Java', itemCount: 5, parentId: null };
+      const theory: ItemCategory = { id: 2, name: 'Teoría', itemCount: 2, parentId: 1 };
+      const other: ItemCategory = { id: 3, name: 'SQL', itemCount: 1, parentId: null };
 
-      page.createCategory('signals');
+      it('lists only the first-level categories in the filter, counting their subcategories', () => {
+        categories.set([other, theory, java]);
+        const page = render();
 
-      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
-      expect(page.managerOpen()).toBe(true);
-      expect(page.newCategoryName()).toBe('signals');
-    });
+        expect(page.categoryOptions().map(option => option.label)).toEqual([
+          'Todas',
+          'Sin categoría',
+          'Java (5)',
+          'SQL (1)',
+        ]);
+      });
 
-    it('CA1 - a created category empties the field and is announced', () => {
-      categoryStub.create.mockReturnValue(of({ id: 9, name: 'Signals', itemCount: 0 }));
-      const page = render();
-      page.newCategoryName.set('Signals');
+      it('shows a filter of subcategories once a category with some is chosen', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('1');
+        const page = render();
 
-      page.createCategory('Signals');
+        expect(page.selectedCategoryValue()).toBe('1');
+        expect(page.subcategoryOptions().map(option => option.label)).toEqual([
+          'Todas las subcategorías',
+          'Teoría (2)',
+        ]);
+        expect(page.selectedSubcategoryValue()).toBe('ALL');
+      });
 
-      expect(page.newCategoryName()).toBe('');
-      expect(page.categoryStatus()).toBe('Se creó la categoría Signals');
-    });
+      it('has no subcategory filter for a category without subcategories, or without a category', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('3');
+        expect(render().subcategoryOptions()).toEqual([]);
+        selectedCategory.set(undefined);
+        expect(render().subcategoryOptions()).toEqual([]);
+      });
 
-    it('CA1 - a rename closes its form and reloads the rows with the new name', () => {
-      categoryStub.rename.mockReturnValue(of({ ...signals, name: 'Señales' }));
-      const page = render();
-      page.renamingId.set(7);
+      it('filters by a subcategory keeping its parent chosen, and «Todas» goes back to the parent', () => {
+        categories.set([other, theory, java]);
+        selectedCategory.set('2');
+        const page = render();
 
-      page.renameCategory({ id: 7, name: 'Señales' });
+        expect(page.selectedCategoryValue()).toBe('1');
+        expect(page.selectedSubcategoryValue()).toBe('2');
 
-      expect(categoryStub.rename).toHaveBeenCalledWith(7, 'Señales');
-      expect(page.renamingId()).toBeNull();
-      expect(reload).toHaveBeenCalled();
+        page.onSubcategoryChange('ALL');
+        expect(filterByCategory).toHaveBeenLastCalledWith('1');
+        page.onSubcategoryChange('2');
+        expect(filterByCategory).toHaveBeenLastCalledWith('2');
+      });
     });
 
     it('CA5 / Escenario 2 - deleting the filtered category goes back to every question', () => {
-      categoryStub.delete.mockReturnValue(of(undefined));
       selectedCategory.set('8');
       const page = render();
-      page.deleting.set(subjects);
 
-      page.deleteCategory();
+      page.onCategoryDeleted([8]);
 
-      expect(categoryStub.delete).toHaveBeenCalledWith(8);
       expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
-      expect(page.categoryStatus()).toContain('Sus preguntas siguen en el banco');
-      expect(page.deleting()).toBeNull();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('a deleted category that is not the filtered one leaves the filter alone', () => {
+      selectedCategory.set('7');
+      const page = render();
+      filterByCategory.mockClear();
+
+      page.onCategoryDeleted([8]);
+
+      expect(filterByCategory).not.toHaveBeenCalled();
+    });
+
+    it('a filter by a subcategory goes back to every question when its category is deleted', () => {
+      selectedCategory.set('2');
+      const page = render();
+
+      page.onCategoryDeleted([1, 2]);
+
+      expect(filterByCategory).toHaveBeenLastCalledWith(undefined);
+      expect(reload).toHaveBeenCalled();
     });
 
     it('CA2 - the categories of a row are chosen from its action and saved without the editor', () => {
@@ -1522,19 +1586,6 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('pregunta #4');
     });
 
-    it('ERR-059 - a failed deletion is announced with our own copy, not the server text', () => {
-      categoryStub.delete.mockReturnValue(
-        throwError(() => conflict('id: item.category.still_in_use')),
-      );
-      const page = render();
-      page.deleting.set(subjects);
-
-      page.deleteCategory();
-
-      expect(page.categoryStatus()).toBe('No pudimos eliminar la categoría. Volvé a intentar.');
-      expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
-    });
-
     it('ERR-060 - a rejected assignment that names no category field falls back to our copy', () => {
       categories.set([signals, subjects]);
       const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
@@ -1567,32 +1618,6 @@ describe('TheoryBankPageComponent', () => {
 
       expect(page.assignError()).toBe('Una pregunta puede estar en hasta 20 categorías');
       expect(page.assignError()).not.toContain('item.category.too_many');
-    });
-
-    it('ERR-061 - a name refusal the catalog covers shows its own text, never the server one', () => {
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('name: item.category.name_taken')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-
-      page.createCategory('signals');
-
-      expect(page.createError()).toBe('Ya tenés una categoría con ese nombre');
-      expect(page.createError()).not.toContain('item.category.name_taken');
-    });
-
-    it('ERR-061 - a name failure the catalog does not cover falls back to our copy', () => {
-      // The refusal names another field, so there is no specific text for the name to show.
-      categoryStub.create.mockReturnValue(
-        throwError(() => conflict('statement: item.statement.required')),
-      );
-      const page = render();
-      page.managerOpen.set(true);
-
-      page.createCategory('signals');
-
-      expect(page.createError()).toBe('No pudimos guardar la categoría. Volvé a intentar.');
     });
   });
 });

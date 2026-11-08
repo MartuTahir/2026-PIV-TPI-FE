@@ -1,5 +1,5 @@
-import { Component, input } from '@angular/core';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpResourceRef, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { Component, input, signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -9,7 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
-import { ChallengeType } from '../../data-access/practical-challenges.models';
+import {
+  AttemptDetail,
+  AttemptStatus,
+  ChallengeType,
+  ResolutionMode,
+} from '../../data-access/practical-challenges.models';
 import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
 import { AttemptEntryComponent } from './attempt-entry.component';
 
@@ -18,19 +23,56 @@ const CHALLENGE = 'challenge-1';
 const ATTEMPT_URL = `/api/practical-challenge/attempts/${ATTEMPT}`;
 const CHALLENGE_URL = `/api/practical-challenge/challenges/${CHALLENGE}`;
 
+/** Attempt detail the parent page already read and hands to the entry. */
+class FakeAttemptResource {
+  readonly answer = signal<AttemptDetail | undefined>(undefined);
+  readonly failure = signal<unknown>(undefined);
+  readonly loading = signal(false);
+  readonly reload = vi.fn(() => true);
+  readonly hasValue = (): boolean => this.answer() !== undefined && this.failure() === undefined;
+  readonly value = (): AttemptDetail | undefined =>
+    this.failure() === undefined ? this.answer() : undefined;
+  readonly isLoading = (): boolean => this.loading();
+  readonly error = (): unknown => this.failure();
+  asRef(): HttpResourceRef<AttemptDetail | undefined> {
+    return this as unknown as HttpResourceRef<AttemptDetail | undefined>;
+  }
+}
+
+const attemptDetail = (overrides: Partial<AttemptDetail> = {}): AttemptDetail => ({
+  id: ATTEMPT,
+  practicalChallengeId: CHALLENGE,
+  challengeTitle: 'Reto',
+  statement: 'Consigna',
+  challengeRepositoryUrl: null,
+  challengeVersionCommitSha: null,
+  status: AttemptStatus.Started,
+  resolutionMode: ResolutionMode.Workspace,
+  creationDatetime: '2026-10-14T12:00:00Z',
+  ...overrides,
+});
+
 @Component({ selector: 'app-attempt-launch-page', template: 'launch page' })
 class LaunchPageStub {
+  readonly starting = input(false);
+  readonly automaticStart = input(false);
   readonly attemptId = input<string>();
+  readonly attemptResource = input<unknown>();
+  readonly challengeResource = input<unknown>();
 }
 
 describe('AttemptEntryComponent', () => {
   let fixture: ComponentFixture<AttemptEntryComponent>;
   let http: HttpTestingController;
   let navigate: MockInstance<Router['navigate']>;
+  let attempt: FakeAttemptResource;
 
-  const open = (attemptId: string | undefined = ATTEMPT): void => {
+  const open = (attemptId: string | undefined = ATTEMPT, detail?: AttemptDetail): void => {
+    attempt = new FakeAttemptResource();
+    attempt.answer.set(detail);
     fixture = TestBed.createComponent(AttemptEntryComponent);
     fixture.componentRef.setInput('attemptId', attemptId);
+    fixture.componentRef.setInput('attemptResource', attempt.asRef());
     fixture.detectChanges();
   };
   const settle = async (): Promise<void> => {
@@ -39,15 +81,6 @@ describe('AttemptEntryComponent', () => {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
     }
     fixture.detectChanges();
-  };
-  const answerAttempt = async (): Promise<void> => {
-    http.expectOne(ATTEMPT_URL).flush({
-      id: ATTEMPT,
-      practical_challenge_id: CHALLENGE,
-      challenge_title: 'Reto',
-      status: 'IN_PROGRESS',
-    });
-    await settle();
   };
   const answerChallenge = async (type: string): Promise<void> => {
     http.expectOne(CHALLENGE_URL).flush({ id: CHALLENGE, title: 'Reto', type });
@@ -74,9 +107,36 @@ describe('AttemptEntryComponent', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
+  it('does not read the attempt the parent already read', async () => {
+    open(ATTEMPT, attemptDetail());
+    await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
+
+    expect(textOf(fixture)).toContain('launch page');
+    http.expectNone(ATTEMPT_URL);
+  });
+
+  it('keeps the launch component while the real attempt and its type load', async () => {
+    attempt = new FakeAttemptResource();
+    attempt.loading.set(true);
+    fixture = TestBed.createComponent(AttemptEntryComponent);
+    fixture.componentRef.setInput('starting', true);
+    fixture.componentRef.setInput('keepLaunch', true);
+    fixture.componentRef.setInput('attemptResource', attempt.asRef());
+    fixture.detectChanges();
+    const launch = elementOf(fixture).querySelector('app-attempt-launch-page');
+    expect(launch).not.toBeNull();
+    fixture.componentRef.setInput('starting', false);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    attempt.loading.set(false);
+    attempt.answer.set(attemptDetail());
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('app-attempt-launch-page')).toBe(launch);
+    await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
+    expect(elementOf(fixture).querySelector('app-attempt-launch-page')).toBe(launch);
+  });
+
   it('sends a Sokoban attempt to the browser game, replacing the entry in the history', async () => {
-    open();
-    await answerAttempt();
+    open(ATTEMPT, attemptDetail());
     await answerChallenge(ChallengeType.SokobanCodeGates);
 
     expect(navigate).toHaveBeenCalledTimes(1);
@@ -87,8 +147,7 @@ describe('AttemptEntryComponent', () => {
   });
 
   it('does not create the launch page for Sokoban while the game opens', async () => {
-    open();
-    await answerAttempt();
+    open(ATTEMPT, attemptDetail());
     await answerChallenge(ChallengeType.SokobanCodeGates);
 
     expect(elementOf(fixture).querySelector('app-attempt-launch-page')).toBeNull();
@@ -99,8 +158,7 @@ describe('AttemptEntryComponent', () => {
     value => value !== ChallengeType.SokobanCodeGates,
   )) {
     it(`keeps the launch page, without redirecting, for ${type}`, async () => {
-      open();
-      await answerAttempt();
+      open(ATTEMPT, attemptDetail());
       await answerChallenge(type);
 
       expect(navigate).not.toHaveBeenCalled();
@@ -108,9 +166,8 @@ describe('AttemptEntryComponent', () => {
     });
   }
 
-  it('waits for the type before showing the launch page', async () => {
-    open();
-    await answerAttempt();
+  it('waits for the type before showing the launch page', () => {
+    open(ATTEMPT, attemptDetail());
 
     expect(textOf(fixture)).not.toContain('launch page');
     expect(navigate).not.toHaveBeenCalled();
@@ -120,8 +177,12 @@ describe('AttemptEntryComponent', () => {
   });
 
   it('keeps the launch page when the attempt cannot be read', async () => {
-    open();
-    http.expectOne(ATTEMPT_URL).flush({}, { status: 500, statusText: 'Down' });
+    attempt = new FakeAttemptResource();
+    attempt.failure.set(new Error('boom'));
+    fixture = TestBed.createComponent(AttemptEntryComponent);
+    fixture.componentRef.setInput('attemptId', ATTEMPT);
+    fixture.componentRef.setInput('attemptResource', attempt.asRef());
+    fixture.detectChanges();
     await settle();
 
     expect(navigate).not.toHaveBeenCalled();
@@ -129,8 +190,7 @@ describe('AttemptEntryComponent', () => {
   });
 
   it('keeps the launch page when the challenge cannot be read', async () => {
-    open();
-    await answerAttempt();
+    open(ATTEMPT, attemptDetail());
     http.expectOne(CHALLENGE_URL).flush({}, { status: 403, statusText: 'No' });
     await settle();
 
@@ -139,8 +199,7 @@ describe('AttemptEntryComponent', () => {
   });
 
   it('keeps the launch page when the attempt names no challenge', async () => {
-    open();
-    http.expectOne(ATTEMPT_URL).flush({ id: ATTEMPT, status: 'IN_PROGRESS' });
+    open(ATTEMPT, attemptDetail({ practicalChallengeId: '' }));
     await settle();
 
     expect(navigate).not.toHaveBeenCalled();
@@ -149,7 +208,7 @@ describe('AttemptEntryComponent', () => {
   });
 
   it('keeps the launch page, reading nothing, for an invalid attempt id', async () => {
-    open('../x');
+    open('../x', attemptDetail());
     await settle();
 
     http.expectNone(() => true);
@@ -158,8 +217,7 @@ describe('AttemptEntryComponent', () => {
 
   it('shows the launch page when the redirect does not happen', async () => {
     navigate.mockResolvedValue(false);
-    open();
-    await answerAttempt();
+    open(ATTEMPT, attemptDetail());
     await answerChallenge(ChallengeType.SokobanCodeGates);
     await settle();
 

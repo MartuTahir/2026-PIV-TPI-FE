@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +11,7 @@ import {
   type Signal,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap, type Observable } from 'rxjs';
 
 import {
@@ -28,10 +28,13 @@ import {
   type GenericSegmentedOption,
   GenericSkeleton,
   GenericStat,
+  GenericStatusLabel,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { AppDateTimePipe, formatRelativeTime } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
@@ -46,6 +49,11 @@ import { AdminCourseCatalogService } from '../../data-access/admin-course-catalo
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { RiskLevel } from '../../data-access/reports.models';
 import { teamName } from '../../data-access/team-names';
+import {
+  MONITOR_KEY,
+  SOURCE_STATUS_GUIDE,
+  SOURCE_STATUS_ORDER,
+} from '../06-ingestion-monitor/data-access/ingestion-guidance';
 import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.service';
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
@@ -63,7 +71,7 @@ import {
   countTrends,
 } from '../16-teacher-panel/data-access/teacher-panel.models';
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
-import { agoOf, buildAttentionItems } from './data-access/attention';
+import { ALERTS_TAB_QUERY, agoOf, buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { platformRiskCounts } from './data-access/platform-overview.models';
 import { PlatformOverviewService } from './data-access/platform-overview.service';
@@ -81,6 +89,16 @@ const MAX_RECENT_CHANGES = 3;
 
 /** How often an ADMIN's overview reads every block again while it stays open, silently (5 minutes). */
 export const HOME_REFRESH_MS = 5 * 60 * 1000;
+
+/** What the teacher panel answers for a course the Backoffice has no data of. */
+const HTTP_NOT_FOUND = 404;
+
+/**
+ * Reads of the overview between two tries of a panel that answered 404 (6 × 5 minutes = 30
+ * minutes): often enough that a course that gets its first student shows up on its own, seldom
+ * enough that a course without data does not fill the network with the same 404.
+ */
+export const NOT_FOUND_RETRY_TICKS = 6;
 
 type DashboardPreview<T> =
   | { readonly status: 'loading' }
@@ -191,7 +209,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
   selector: 'app-admin-dashboard-home',
   standalone: true,
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     NgTemplateOutlet,
     RouterLink,
     GenericButton,
@@ -206,6 +224,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     CoursePickerComponent,
     GenericSkeleton,
     GenericStat,
+    GenericStatusLabel,
     AttentionQueueComponent,
     HelpHintComponent,
     ManagerHomeComponent,
@@ -221,6 +240,7 @@ export class AdminDashboardHomeComponent {
 
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly courseCatalog = inject(AdminCourseCatalogService);
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
@@ -283,20 +303,28 @@ export class AdminDashboardHomeComponent {
 
   /**
    * A preview of the dashboards: it reads while an ADMIN is signed in and starts again for another
-   * account or organization, and it is back to loading, with no value, when the permission is lost.
+   * account or organization, or when the selected course changes, and it is back to loading, with
+   * no value, when the permission is lost.
    */
   private previewOf<T>(
-    read: (service: AdminDashboardsService) => Observable<T>,
+    read: (service: AdminDashboardsService, courseId?: string) => Observable<T>,
   ): Signal<DashboardPreview<T>> {
-    const source = computed(() => {
-      const service = this.dashboardsService();
-      return service ? { service, session: this.session() } : undefined;
-    });
+    const source = computed(
+      () => {
+        const service = this.dashboardsService();
+        const courseId = this.selectedCourse() ?? undefined;
+        return service ? { service, session: this.session(), courseId } : undefined;
+      },
+      {
+        equal: (a, b) =>
+          a?.service === b?.service && a?.session === b?.session && a?.courseId === b?.courseId,
+      },
+    );
     return toSignal(
       toObservable(source).pipe(
         switchMap(current =>
           current
-            ? dashboardPreviewOf(read(current.service))
+            ? dashboardPreviewOf(read(current.service, current.courseId))
             : of<DashboardPreview<T>>(DASHBOARD_PREVIEW_LOADING),
         ),
       ),
@@ -305,14 +333,14 @@ export class AdminDashboardHomeComponent {
   }
 
   /** User preview distinguishes a pending request from missing or failed data. */
-  private readonly dashboardUserPreview = this.previewOf<UserMetricsData>(service =>
-    service.getUserMetrics(),
+  private readonly dashboardUserPreview = this.previewOf<UserMetricsData>((service, courseId) =>
+    service.getUserMetrics(undefined, undefined, courseId),
   );
   readonly dashboardUserPreviewState = computed(() => this.dashboardUserPreview().status);
 
   /** Course metrics can emit an empty initial catalog while its source is still loading. */
-  private readonly dashboardCoursePreview = this.previewOf<CourseMetricsData>(service =>
-    service.getCourseMetrics(),
+  private readonly dashboardCoursePreview = this.previewOf<CourseMetricsData>((service, courseId) =>
+    service.getCourseMetrics(undefined, undefined, courseId),
   );
   readonly dashboardCoursePreviewState = computed(() => {
     const catalogState = this.dashboardsService()?.courseCatalogState() ?? 'idle';
@@ -336,6 +364,9 @@ export class AdminDashboardHomeComponent {
       value,
     }));
   });
+  readonly dashboardAllQueryParams = computed(() =>
+    this.selectedCourse() ? { courseId: this.selectedCourse()! } : undefined,
+  );
   readonly dashboardCourseQueryParams = computed(() => {
     const courseId = this.selectedCourse();
     return courseId ? { tab: 'courses', courseId } : { tab: 'courses' };
@@ -420,19 +451,49 @@ export class AdminDashboardHomeComponent {
 
   /**
    * What the admin picked: a course id, an empty text for the whole platform (the value of the
-   * "whole platform" option of the picker), or null before picking. The overview opens on the
+   * "whole platform" option of the picker), or undefined before picking. The overview opens on the
    * whole platform when the caller may read it, and on the busiest course otherwise.
    */
   private readonly explicitPick = signal<string | null | undefined>(undefined);
 
-  /** What the admin sees picked: the whole platform needs its permission, even if it was picked. */
-  private readonly pickedCourse = computed<string | null>(() => {
+  /** Initial courseId parameter from the URL, if any. */
+  private readonly initialCourseParam =
+    this.route.snapshot?.queryParamMap?.get('courseId')?.trim() ?? null;
+
+  /** Whether a course is valid within the accessible courses. */
+  private isAccessibleCourse(courseId: string): boolean {
+    if (!courseId) {
+      return false;
+    }
+    if (this.seenCourseIds().includes(courseId)) {
+      return true;
+    }
+    if (this.courseCatalog.state() === 'ready' && this.catalogCourseIds().has(courseId)) {
+      return true;
+    }
+    return false;
+  }
+
+  /** What the admin sees picked: explicit pick, or valid initial URL param, or fallback default. */
+  private readonly pickedCourse = computed<string | null | undefined>(() => {
     const explicit = this.explicitPick();
     const platform = this.canReadPlatformOverview();
-    if (explicit === undefined) {
+    if (explicit !== undefined) {
+      return explicit === '' && !platform ? null : explicit;
+    }
+
+    const urlCourse = this.initialCourseParam;
+    if (urlCourse) {
+      if (this.isAccessibleCourse(urlCourse)) {
+        return urlCourse;
+      }
+      if (this.courseCatalog.state() === 'idle' || this.courseCatalog.state() === 'loading') {
+        return undefined;
+      }
       return platform ? '' : null;
     }
-    return explicit === '' && !platform ? null : explicit;
+
+    return platform ? '' : null;
   });
 
   /** Whether the admin asked for the whole platform instead of one course. */
@@ -444,8 +505,11 @@ export class AdminDashboardHomeComponent {
    */
   readonly selectedCourse = computed<string | null>(() => {
     const picked = this.pickedCourse();
-    if (picked !== null) {
+    if (picked !== undefined && picked !== null) {
       return picked || null;
+    }
+    if (picked === undefined) {
+      return null;
     }
     const { ids, busiest, catalogDefault } = this.courseChoice();
     return busiest ?? ids[0] ?? catalogDefault;
@@ -479,20 +543,52 @@ export class AdminDashboardHomeComponent {
   private readonly lastAudit = lastLoaded(() => this.audit, this.scopeOf(this.canReadAudit));
 
   /**
+   * True when the panel of the course on screen answered 404: the Backoffice has no data of that
+   * course yet (a course with no students nor teacher was never announced to it). The risk block
+   * says so instead of failing, and the overview asks for it only once every
+   * {@link NOT_FOUND_RETRY_TICKS} reads instead of on every one, since it would answer the same
+   * until the course has activity. It stays true while one of those tries is on its way, so the
+   * block does not flash a loading state. Choosing another course and coming back, or opening the
+   * overview again, asks at once.
+   */
+  readonly courseWithoutData = linkedSignal<
+    { course: string | null; notFound: boolean; loading: boolean },
+    boolean
+  >({
+    source: () => ({
+      course: this.selectedCourse(),
+      notFound: !this.isPlatformView() && httpStatusOf(this.panel.error()) === HTTP_NOT_FOUND,
+      loading: this.panel.isLoading(),
+    }),
+    computation: (current, previous) =>
+      current.notFound ||
+      (current.loading && previous?.source.course === current.course && previous.value),
+  }).asReadonly();
+
+  /** Reads of the overview skipped since the panel of the course on screen answered 404. */
+  private notFoundSkips = 0;
+
+  /**
    * Last panel read for the course on screen; picking another course drops the old one, and so does
-   * losing the permission or another account or organization taking over.
+   * losing the permission, another account or organization taking over, or a 404 (no data).
    */
   private readonly lastPanel = linkedSignal<
-    { course: string | null; scope: string | null; panel: TeacherPanel | undefined },
+    {
+      course: string | null;
+      scope: string | null;
+      panel: TeacherPanel | undefined;
+      noData: boolean;
+    },
     TeacherPanel | undefined
   >({
     source: () => ({
       course: this.selectedCourse(),
       scope: this.scopeOf(this.isAdmin)(),
       panel: this.panel.hasValue() ? this.panel.value() : undefined,
+      noData: this.courseWithoutData(),
     }),
     computation: (current, previous) => {
-      if (current.scope === null) {
+      if (current.scope === null || current.noData) {
         return undefined;
       }
       if (current.panel) {
@@ -517,7 +613,7 @@ export class AdminDashboardHomeComponent {
   readonly riskState = computed(() =>
     this.isPlatformView()
       ? blockStateOf(this.overview, this.lastOverview() !== undefined)
-      : blockStateOf(this.panel, this.lastPanel() !== undefined),
+      : blockStateOf(this.panel, this.lastPanel() !== undefined || this.courseWithoutData()),
   );
   readonly changesState = computed(() => blockStateOf(this.audit, this.lastAudit() !== undefined));
 
@@ -536,7 +632,7 @@ export class AdminDashboardHomeComponent {
 
   // ── Status band ───────────────────────────────────────────────────────────────────────────────
   readonly activeAlertCount = this.status.activeAlertCount;
-  readonly staleSourceCount = this.status.staleSourceCount;
+  readonly sourcesNeedingAttention = this.status.sourcesNeedingAttention;
 
   private readonly riskCounts = computed(() => {
     if (this.isPlatformView()) {
@@ -615,31 +711,43 @@ export class AdminDashboardHomeComponent {
       : this.i18n.t('admin.backoffice.home.stats.csat.hint', { count: kpi.responses });
   });
 
-  readonly sourceTotal = computed(() => this.status.sources().length);
-  readonly sourcesUpToDate = computed(() => this.sourceTotal() - this.status.staleSourceCount());
+  /** Sources the Backoffice ingests; a disabled one is off on purpose, as the monitor says. */
+  readonly sourceTotal = this.status.watchedSourceCount;
+  /** Ingested sources the monitor does not flag (working or without events). */
+  readonly sourcesUpToDate = computed(
+    () => this.sourceTotal() - this.status.sourcesNeedingAttention(),
+  );
 
   readonly dataHint = computed(() => {
     this.i18n.lang();
-    const stale = this.status.staleSourceCount();
-    return stale === 0
+    const flagged = this.status.sourcesNeedingAttention();
+    return flagged === 0
       ? this.i18n.t('admin.backoffice.home.stats.data.ok')
-      : this.i18n.t('admin.backoffice.home.stats.data.stale', { count: stale });
+      : this.i18n.t('admin.backoffice.home.stats.data.attention', { count: flagged });
   });
 
   // ── Attention queue ───────────────────────────────────────────────────────────────────────────
   readonly attention = computed(() => {
     this.i18n.lang();
-    return buildAttentionItems(
+    const queue = buildAttentionItems(
       {
         alerts: this.status.alerts(),
         sources: this.status.sources(),
         highRiskStudents: this.highRiskStudents() ?? 0,
         riskCourseId: this.selectedCourse(),
         courseName: id => this.courses.label(id),
+        scope: path => this.scopePath(path),
       },
       (key, params) => this.i18n.t(key, params),
     );
+    // The open alerts the banner could not read (more than it carries) are still open: they count
+    // as left out, so the queue never says fewer than the navigation counter does.
+    const unread = this.status.activeAlertOverflow();
+    return { ...queue, total: queue.total + unread, hidden: queue.hidden + unread };
   });
+
+  /** "Alertas abiertas" and "see more" open the list of alerts, not the thresholds tab. */
+  protected readonly alertsTab = ALERTS_TAB_QUERY;
 
   /** Welcome with the user's name, as on the generic home; the section title when it is unknown. */
   readonly greeting = computed(() => {
@@ -841,19 +949,27 @@ export class AdminDashboardHomeComponent {
       .slice(0, MAX_CSAT_COURSES),
   );
 
-  /** One row per source: how long it has been silent against how long it may be. */
+  /**
+   * One row per source, as the data monitor lists them: its state, with the same words and tone,
+   * and when its last event arrived. The order is the monitor's too: what needs attention first.
+   */
   readonly freshnessRows = computed(() => {
     this.i18n.lang();
-    return this.status.sources().map(source => {
-      const max = Math.max(source.thresholdMinutes * 2, source.minutesSinceLastEvent ?? 0, 1);
-      return {
-        name: teamName(source.sourceTeam, key => this.i18n.t(key)),
-        minutes: source.minutesSinceLastEvent,
-        stale: source.stale,
-        max,
-        value: Math.min(source.minutesSinceLastEvent ?? max, max),
-      };
-    });
+    const now = Date.now();
+    return [...this.status.sources()]
+      .sort((a, b) => SOURCE_STATUS_ORDER[a.status] - SOURCE_STATUS_ORDER[b.status])
+      .map(source => {
+        const guide = SOURCE_STATUS_GUIDE[source.status];
+        return {
+          name: teamName(source.sourceTeam, key => this.i18n.t(key)),
+          status: this.i18n.t(guide.labelKey),
+          tone: guide.tone,
+          lastEvent:
+            source.lastEventAt === null
+              ? this.i18n.t(`${MONITOR_KEY}.sources.neverPublished`)
+              : formatRelativeTime(source.lastEventAt, { locale: this.i18n.locale(), now }),
+        };
+      });
   });
 
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
@@ -937,9 +1053,25 @@ export class AdminDashboardHomeComponent {
   private reloadAll(): void {
     this.status.reload();
     this.satisfaction()?.reload();
-    this.panel.reload();
+    this.reloadPanel();
     this.overview.reload();
     this.audit.reload();
+  }
+
+  /**
+   * The read of the panel on each read of the overview; a course without data (404) is asked again
+   * only once every {@link NOT_FOUND_RETRY_TICKS} reads.
+   */
+  private reloadPanel(): void {
+    if (!this.courseWithoutData()) {
+      this.notFoundSkips = 0;
+      this.panel.reload();
+      return;
+    }
+    this.notFoundSkips += 1;
+    if (this.notFoundSkips % NOT_FOUND_RETRY_TICKS === 0) {
+      this.panel.reload();
+    }
   }
 
   // Arrow functions: the shared error block of the template receives them as plain callbacks.

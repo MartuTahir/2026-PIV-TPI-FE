@@ -35,6 +35,7 @@ import { UsersSort, sortUsers } from '../../data-access/users-sort';
 import { userNamesOf } from '../../data-access/ai-consumption-users-format';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import { ProfessorDetail, professorDetailOf } from '../../data-access/professor-detail';
+import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { CoursesTableComponent } from '../../ui/courses-table/courses-table.component';
@@ -70,6 +71,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     GenericTabs,
     GenericTitle,
     HelpHintComponent,
+    ConsumptionPageHeadComponent,
     ProfessorDetailDrawerComponent,
     ProfessorsTableComponent,
     TPipe,
@@ -77,32 +79,30 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
   template: `
     <!-- What the screen shows and that its amounts are estimated live in the help beside the
          title, not in text under it. -->
-    <header class="page-head">
-      <div class="title-row">
-        <generic-title [level]="1">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
-        <app-help-hint [topic]="help.courseUsage" />
-      </div>
-    </header>
-
-    <div class="toolbar">
-      <div class="role-tabs">
-        <generic-tabs
-          [idPrefix]="roleTabsPrefix"
-          [tabs]="roleTabs()"
-          [activeId]="role()"
-          (tabChange)="selectRole($event.id)"
-        />
-      </div>
-
-      <div class="course-filter">
+    <app-consumption-page-head>
+      <generic-title [level]="1">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
+      <app-help-hint [topic]="help.courseUsage" />
+      <div filters class="course-filter">
         <app-course-picker
           [label]="'admin.aiConsumption.users.courseFilter.label' | t"
+          [labelHidden]="true"
           [allowAll]="true"
           [allLabel]="'admin.courseCatalog.allCourses' | t"
           [value]="courseCohortId() ?? ''"
           (valueChange)="onCourseChange($event)"
         />
       </div>
+    </app-consumption-page-head>
+
+    <div class="role-tabs">
+      <generic-tabs
+        [idPrefix]="roleTabsPrefix"
+        [tabs]="roleTabs()"
+        [activeId]="role()"
+        (tabChange)="selectRole($event.id)"
+      />
+      <!-- What the open tab counts, and what only the other one does. -->
+      <app-help-hint [title]="tabHelpTitle()" [steps]="tabHelpSteps()" />
     </div>
 
     <app-consumption-state
@@ -199,6 +199,22 @@ export class AiConsumptionUsersPageComponent {
 
   /** Role of the tab on display: `STUDENT` is the courses tab. The query always sends it. */
   readonly role = signal<ConsumptionRole>('STUDENT');
+
+  /** Help of the open tab: what its rows add up, and what only the other tab counts. */
+  readonly tabHelpTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.role() === 'PROFESSOR'
+        ? 'admin.aiConsumption.users.professorsTab'
+        : 'admin.aiConsumption.users.coursesTab',
+    );
+  });
+
+  readonly tabHelpSteps = computed(() => {
+    this.i18n.lang();
+    const tab = this.role() === 'PROFESSOR' ? 'professors' : 'students';
+    return [1, 2].map(step => this.i18n.t(`admin.aiConsumption.users.tabHelp.${tab}.step${step}`));
+  });
 
   /** Id of the course the admin picked; null for every course. */
   readonly courseCohortId = signal<string | null>(null);

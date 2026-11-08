@@ -76,6 +76,23 @@ test('start flow fixtures: slow start, repository states and refusals', async t 
     const gate = await (await fetch(`${origin}/roadmap/courses/c/nodes/n/eligibility`)).json();
     assert.equal(gate.data.eligible, true);
 
+    const earlyAt = Date.now();
+    const early = await start('demo-early');
+    assert.equal(early.status, 201);
+    assert.ok(
+      Date.now() - earlyAt < SLOW_START_MS - 100,
+      'the pending attempt is returned at once',
+    );
+    assert.deepEqual(await early.json(), {
+      attempt_id: 'demo-provisioning',
+      challenge_id: 'demo-early',
+      status: 'PROVISIONING',
+      provisioning_phase: 'PREPARING_WORKSPACE',
+      started_at: null,
+      expires_at: null,
+      reserved_items: [],
+    });
+
     const startedAt = Date.now();
     const slow = await start('demo-slow');
     assert.equal(slow.status, 201);
@@ -90,12 +107,42 @@ test('start flow fixtures: slow start, repository states and refusals', async t 
     assert.equal((await start('demo-exhausted')).status, 409);
     assert.equal((await start('demo-unavailable')).status, 503);
 
-    assert.equal((await status('demo-provisioning')).workspace_status, 'PROVISIONING');
+    const provisioning = await status('demo-provisioning');
+    assert.equal(provisioning.workspace_status, 'PROVISIONING');
+    assert.equal(provisioning.activation_state, 'PENDING');
+    assert.equal(provisioning.activation_required, true);
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() + PROVISIONING_MS + 1 });
     assert.equal((await status('demo-provisioning')).workspace_status, 'READY');
-    assert.equal((await status('demo-failed')).workspace_status, 'FAILED');
+    const failed = await status('demo-failed');
+    assert.equal(failed.workspace_status, 'FAILED');
+    assert.equal(failed.activation_state, 'ABORTED');
+    assert.equal(failed.technical_abort_reason, 'PREPARATION_TIMEOUT');
+    assert.equal(failed.cleanup_state, 'PENDING');
+    const waiting = await status('demo-ready-waiting');
+    assert.equal(waiting.workspace_status, 'READY');
+    assert.equal(waiting.activation_state, 'PENDING');
+    const connected = await status('demo-connected');
+    assert.equal(connected.activation_state, 'ACTIVE');
+    assert.ok(connected.activated_at);
+    assert.ok(connected.deadline);
+    assert.equal((await status('demo-aborted-preserved')).cleanup_state, 'PRESERVED');
+    assert.equal((await status('demo-aborted-confirmed')).cleanup_state, 'CONFIRMED');
+    const lifecycle = async attemptId =>
+      (
+        await fetch(`${origin}/engine-challenge/challenges/demo-challenge/intentos/${attemptId}`)
+      ).json();
+    assert.equal((await lifecycle('demo-failed')).provisioning_phase, 'COMPENSATION_PENDING');
+    assert.equal(
+      (await lifecycle('demo-aborted-confirmed')).provisioning_phase,
+      'COMPENSATION_CONFIRMED',
+    );
+    assert.equal(
+      (await lifecycle('demo-aborted-preserved')).provisioning_phase,
+      'COMPENSATION_REJECTED',
+    );
     assert.equal((await status('demo-null')).workspace_status, null);
     assert.ok(!('workspace_status' in (await status('demo-launch'))));
+    assert.ok(!('activation_supported' in (await status('demo-launch'))));
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

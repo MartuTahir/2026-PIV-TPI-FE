@@ -31,7 +31,7 @@
 .flow-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4) var(--space-6);
 }
@@ -73,6 +73,7 @@
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
+  margin-inline-start: auto;
 }
 
 .flow-status:empty {

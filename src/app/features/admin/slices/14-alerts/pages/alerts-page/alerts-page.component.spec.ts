@@ -19,7 +19,6 @@ import {
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ALERTS_POLL_INTERVAL_MS, AlertsPageComponent } from './alerts-page.component';
-import { NewAlertItemKind } from '../../ui/new-item-drawer/new-item-drawer.component';
 
 class AlertsServiceStub {
   readonly thresholdsSignal: WritableSignal<AlertThreshold[]> = signal<AlertThreshold[]>([
@@ -495,6 +494,38 @@ describe('AlertsPageComponent', () => {
     expect(component.tabs()[1].count).toBe(1);
   });
 
+  it('alertsPage_header_saysWhatTheScreenIsForUnderTheTitle', () => {
+    // GIVEN / WHEN: the page as it opens
+    const header = (fixture.nativeElement as HTMLElement).querySelector('.page-head .page-title');
+
+    // THEN: title with its help, and one line of subtitle under them
+    expect(header?.querySelector('.title-row app-help-hint')).not.toBeNull();
+    expect(header?.querySelector('generic-subtitle')?.textContent?.trim()).toBe(
+      'Umbrales que vigilan los indicadores de los cursos y las alertas que dispararon.',
+    );
+  });
+
+  it('alertsPage_linkAsksTheAlertsTab_opensTheListOfAlertsInsteadOfTheThresholds', () => {
+    // GIVEN: an ADMIN, whose page opens on the thresholds
+    expect(component.activeTab()).toBe('thresholds');
+
+    // WHEN: the overview links here with ?tab=alerts
+    fixture.componentRef.setInput('tab', 'alerts');
+    fixture.detectChanges();
+
+    // THEN: the open alerts the overview counted are on screen
+    expect(component.activeTab()).toBe('alerts');
+  });
+
+  it('alertsPage_linkAsksAnUnknownTab_keepsTheDefaultTab', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('tab', 'nope');
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.activeTab()).toBe('thresholds');
+  });
+
   it('renders threshold table by default', () => {
     expect(component.activeTab()).toBe('thresholds');
     const table = (fixture.nativeElement as HTMLElement).querySelector('app-alert-threshold-table');
@@ -511,6 +542,76 @@ describe('AlertsPageComponent', () => {
 
   it('calculates active alerts count correctly', () => {
     expect(component.activeAlertsCount()).toBe(1);
+  });
+
+  it('setManualSort_headerPicked_goesBackToTheFirstPageAndAsksTheServerForTheOrder', () => {
+    // GIVEN
+    component.manualPage.set(3);
+
+    // WHEN
+    component.setManualSort('created_at,desc');
+
+    // THEN
+    expect(component.manualPage()).toBe(0);
+    expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'created_at,desc' });
+  });
+
+  it('alertQuery_onlyTheSortDiffers_isNotTreatedAsTheSameQuery', () => {
+    // GIVEN (the request that follows is asserted in alerts-page.notify.integration.spec.ts)
+    component.alertQuery.set({ page: 0, size: 6, status: 'ACTIVE' });
+    const before = component.alertQuery();
+
+    // WHEN
+    component.alertQuery.set({ ...before, sort: 'triggered_at,desc' });
+
+    // THEN the signal holds the new query instead of dropping it as equal
+    expect(component.alertQuery()).not.toBe(before);
+    expect(component.alertQuery().sort).toBe('triggered_at,desc');
+  });
+
+  it('manualSort_activeTabChanges_startsOver', () => {
+    // GIVEN a sort picked on the manual alerts
+    component.selectTab('manual');
+    component.setManualSort('title,asc');
+    expect(component.manualQuery().sort).toBe('title,asc');
+
+    // WHEN the admin changes tab
+    component.selectTab('alerts');
+
+    // THEN the order starts over: the table is rebuilt when the tab comes back
+    expect(component.manualSort()).toBeUndefined();
+    component.selectTab('manual');
+    expect(component.manualQuery().sort).toBeUndefined();
+  });
+
+  it('retryManualAlerts_withASort_startsTheOrderOverInsteadOfReloadingIt', () => {
+    // GIVEN the manual alerts sorted
+    component.selectTab('manual');
+    component.setManualSort('title,desc');
+    const before = (TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads;
+
+    // WHEN the admin retries
+    component.retryManualAlerts();
+
+    // THEN the new query (no order) is the retry: no extra reload on top of it
+    expect(component.manualSort()).toBeUndefined();
+    expect((TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads).toBe(
+      before,
+    );
+  });
+
+  it('retryManualAlerts_withoutASort_readsTheSameQueryAgain', () => {
+    // GIVEN
+    component.selectTab('manual');
+    const before = (TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads;
+
+    // WHEN
+    component.retryManualAlerts();
+
+    // THEN
+    expect((TestBed.inject(AlertsService) as unknown as AlertsServiceStub).manualReloads).toBe(
+      before + 1,
+    );
   });
 
   it('opens and closes create modal', () => {
@@ -539,11 +640,6 @@ describe('AlertsPageComponent', () => {
 
     it('has no evaluation button: the backend evaluates the thresholds on its own', () => {
       const root = fixture.nativeElement as HTMLElement;
-      const labels = Array.from(root.querySelectorAll('.header-actions generic-button')).map(
-        button => button.textContent?.trim(),
-      );
-
-      expect(labels).toEqual(['Nuevo']);
       expect(root.textContent).not.toContain('Ejecutar evaluación');
       expect('triggerEvaluation' in component).toBe(false);
     });
@@ -842,7 +938,7 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackError()).not.toContain('notification_worker_password=secret');
   });
 
-  it('headerButton_everyTab_rendersSingleNewButton', () => {
+  it('headerButton_reflectsActiveTabContextually', () => {
     // GIVEN
     const root = fixture.nativeElement as HTMLElement;
     const labels = (): (string | undefined)[] =>
@@ -850,81 +946,20 @@ describe('AlertsPageComponent', () => {
         btn.textContent?.trim(),
       );
 
-    // WHEN / THEN
-    for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
-      component.activeTab.set(tab);
-      fixture.detectChanges();
-      expect(labels()).toEqual(['Nuevo']);
-    }
-  });
-
-  it('openNewItem_whenTriggeredFromHeaderButton_opensChooserWithoutOpeningForms', () => {
-    // GIVEN
-    const root = fixture.nativeElement as HTMLElement;
-
-    // WHEN
-    root.querySelector<HTMLButtonElement>('.header-actions generic-button button')?.click();
+    // WHEN on thresholds tab -> shows Nuevo umbral
+    component.activeTab.set('thresholds');
     fixture.detectChanges();
+    expect(labels()).toEqual(['Nuevo umbral']);
 
-    // THEN
-    expect(component.isNewItemOpen()).toBe(true);
-    expect(root.querySelector('app-new-alert-item-drawer generic-drawer')).not.toBeNull();
-    expect(component.isManualAlertOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(false);
-  });
+    // WHEN on alerts tab -> no create button
+    component.activeTab.set('alerts');
+    fixture.detectChanges();
+    expect(labels()).toEqual([]);
 
-  it('startNewItem_whenThresholdChosen_swapsChooserForThresholdForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.startNewItem('threshold');
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(true);
-    expect(component.selectedThreshold()).toBeNull();
-    expect(component.activeTab()).toBe('thresholds');
-    expect(component.isManualAlertOpen()).toBe(false);
-  });
-
-  it('startNewItem_whenAlertChosen_swapsChooserForManualAlertForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.startNewItem('alert');
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isManualAlertOpen()).toBe(true);
-    expect(component.isModalOpen()).toBe(false);
-  });
-
-  it('startNewItem_whenInvalidKindProvided_doesNotOpenAnyForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.startNewItem('invalid' as unknown as NewAlertItemKind);
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isManualAlertOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(false);
-  });
-
-  it('closeNewItem_whenInvoked_closesChooserAndOpensNoForm', () => {
-    // GIVEN
-    component.openNewItem();
-
-    // WHEN
-    component.closeNewItem();
-
-    // THEN
-    expect(component.isNewItemOpen()).toBe(false);
-    expect(component.isManualAlertOpen()).toBe(false);
-    expect(component.isModalOpen()).toBe(false);
+    // WHEN on manual tab -> shows Nueva alerta
+    component.activeTab.set('manual');
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Nueva alerta']);
   });
 
   describe('manual alert (#11865)', () => {
@@ -939,7 +974,7 @@ describe('AlertsPageComponent', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
     function openDrawer(): void {
-      component.startNewItem('alert');
+      component.openManualAlert();
       fixture.detectChanges();
     }
 

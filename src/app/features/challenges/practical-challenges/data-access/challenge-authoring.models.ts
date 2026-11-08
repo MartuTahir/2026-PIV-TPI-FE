@@ -130,6 +130,19 @@ export interface BugFixPreview {
  */
 export type RefactoringBaselineStatus = 'PENDING' | 'READY' | 'INVALID' | 'FAILED';
 
+/** Stable reason category of a terminal baseline, derived by the backend. */
+export type RefactoringBaselineReasonCategory =
+  | 'OMITTED_TESTS'
+  | 'TESTS_FAILED'
+  | 'COMPILATION_FAILED'
+  | 'TIMEOUT'
+  | 'SANDBOX_FAILURE'
+  | 'METRICS_UNAVAILABLE'
+  | 'MISSING_TESTS'
+  | 'INVALID_POLICY'
+  | 'INVALID_TEMPLATE'
+  | 'OTHER';
+
 /**
  * Deterministic Java maintainability metrics of a source tree, as `RefactoringMetricsResponse`
  * reports them. Scores are 0-100 (higher is better); the counts explain them.
@@ -161,6 +174,8 @@ export interface RefactoringBaseline {
   readonly passingTests: readonly string[];
   readonly metrics: RefactoringMetrics | null;
   readonly reason: string | null;
+  /** Stable terminal category; absent on older responses and while the run is not terminal. */
+  readonly reasonCategory?: RefactoringBaselineReasonCategory | null;
   readonly requestedAt: string;
   readonly completedAt: string | null;
 }

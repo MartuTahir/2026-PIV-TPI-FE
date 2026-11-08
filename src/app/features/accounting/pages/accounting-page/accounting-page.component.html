@@ -1,4 +1,7 @@
 <section class="page">
+  @if (returnTo(); as back) {
+    <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
+  }
   <header class="page-header">
     <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
          list of movements the way back takes the place of the title and its subtitle on purpose:
@@ -88,6 +91,7 @@
           [rangeProblem]="rangeProblem()"
           [openItem]="openItem()"
           [openItemLoading]="openItemLoading()"
+          [openItemFailed]="openItemFailed()"
           (opened)="onMovementOpened($event)"
           [(resource)]="resourceFilter"
           [(period)]="period"
@@ -157,11 +161,16 @@
                       <p class="recent-name">{{ movement.title }}</p>
                       <p class="recent-meta">{{ movementMeta(movement) }}</p>
                     </div>
-                    <generic-coin-delta
-                      class="recent-amount"
-                      [amount]="movement.amount"
-                      [unit]="movementUnit(movement)"
-                    />
+                    <!-- Every resource the transaction moved: a challenge is its XP, coins and life. -->
+                    <span class="recent-amount">
+                      @for (part of parts(movement); track part.id) {
+                        <app-resource-amount
+                          [amount]="part.amount"
+                          [resource]="part.resource"
+                          [unit]="movementUnit(part)"
+                        />
+                      }
+                    </span>
                   </li>
                 }
               </ul>

@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+.survey-comments {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.question {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+/* One card per comment; the order says nothing, so the list carries no marker or numbering. */
+.comment-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+}

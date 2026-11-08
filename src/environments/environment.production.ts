@@ -12,10 +12,17 @@ export const environment = {
   // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
   // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
   gradingPlanEnabled: true,
-  // Step editor of course chests (US-14145). Off until it can save (Taiga #14156).
-  chestStepEditorEnabled: false,
   // Coins prizes in chests (DEC-035 H6). Off until Accounting credits them; on with the backend flag.
   chestCoinPrizesEnabled: false,
   // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).
   variantsEnabled: false,
+  // Whole course created from one JSON document (course-import). Off in production until released.
+  courseJsonImportEnabled: false,
+  // Open comments of a survey on the KPI dashboard. On since tpi-course#292 orders them by answer id
+  // (tpi-course#287). Turned on before that was confirmed deployed and the id confirmed random (v4): with
+  // the older Cursos the browser still receives them newest first. Turn it off if that is the case.
+  surveyCommentsEnabled: true,
+  // A normal challenge keeps opening after its free attempts and pays with a life (Motor issue
+  // #449). Off until the Motor removes its hard 1 + retries cap; turn it on with that deployment.
+  lifePaidAttemptsEnabled: false,
 };

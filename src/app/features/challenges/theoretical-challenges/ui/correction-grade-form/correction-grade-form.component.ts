@@ -52,6 +52,8 @@ export class CorrectionGradeFormComponent {
   readonly canSettle = input(true);
   /** Whether the audited history of the answer can be opened (HU34). */
   readonly historyAvailable = input(false);
+  /** Translation key naming the commitment and whether another answer follows it. */
+  readonly submitLabel = input('manualCorrection.settle');
 
   readonly gradeChange = output<string>();
   readonly feedbackChange = output<string>();

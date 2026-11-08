@@ -145,6 +145,19 @@ describe('thread-permissions', () => {
       expect(canEditPost(basePost, privilegedStudent)).toBe(true);
     });
 
+    it('denies the author from editing their own hidden post', () => {
+      expect(canEditPost({ ...basePost, status: 'HIDDEN' }, authorViewer)).toBe(false);
+    });
+
+    it('keeps staff and privileged moderators editing a hidden post of someone else', () => {
+      expect(canEditPost({ ...basePost, status: 'HIDDEN' }, staffViewer)).toBe(true);
+      const moderator: ThreadViewerContext = {
+        ...studentViewer,
+        permissions: { ...studentViewer.permissions!, canEditTagsAndTitles: true },
+      };
+      expect(canEditPost({ ...basePost, status: 'HIDDEN' }, moderator)).toBe(true);
+    });
+
     it('allows staff to edit any post, even locked', () => {
       expect(canEditPost({ ...basePost, status: 'LOCKED' }, staffViewer)).toBe(true);
     });
@@ -189,6 +202,16 @@ describe('thread-permissions', () => {
       expect(canEditAnswer(baseAnswer, { ...basePost, status: 'LOCKED' }, answerAuthorViewer)).toBe(
         false,
       );
+    });
+
+    it('denies answer author from editing their own hidden answer', () => {
+      expect(canEditAnswer({ ...baseAnswer, isHidden: true }, basePost, answerAuthorViewer)).toBe(
+        false,
+      );
+    });
+
+    it('keeps staff editing a hidden answer of someone else', () => {
+      expect(canEditAnswer({ ...baseAnswer, isHidden: true }, basePost, staffViewer)).toBe(true);
     });
 
     it('allows staff to edit answers even on locked posts', () => {

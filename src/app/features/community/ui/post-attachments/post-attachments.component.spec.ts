@@ -325,4 +325,67 @@ describe('PostAttachmentsComponent', () => {
       }),
     ).toBe('scroll');
   });
+
+  describe('focus after confirming the deletion of an attachment', () => {
+    const deleteButton = (filename: string): HTMLButtonElement =>
+      host().querySelector<HTMLButtonElement>(
+        `button[aria-label="Eliminar archivo adjunto ${filename}"]`,
+      )!;
+
+    /** Acts as the host: confirms the deletion and drops the attachment from the list it passes. */
+    async function confirmDeletion(id: string, filename: string): Promise<void> {
+      deleteButton(filename).focus();
+      deleteButton(filename).click();
+      fixture.detectChanges();
+      component.onConfirmDelete();
+      fixture.componentRef.setInput(
+        'attachments',
+        component.attachments().filter(item => item.id !== id),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('focuses the delete button that takes the place of the first one removed', async () => {
+      await confirmDeletion('att-1', 'diagram.png');
+
+      expect(document.activeElement).toBe(deleteButton('Main.java'));
+    });
+
+    it('focuses the previous delete button when the removed one was the last', async () => {
+      await confirmDeletion('att-3', 'source.zip');
+
+      expect(document.activeElement).toBe(deleteButton('Main.java'));
+    });
+
+    it('focuses the next control of the page when no deletable attachment is left', async () => {
+      const next = document.createElement('button');
+      host().after(next);
+      fixture.componentRef.setInput('attachments', [sampleAttachments[2]]);
+      fixture.detectChanges();
+
+      await confirmDeletion('att-3', 'source.zip');
+
+      expect(document.activeElement).toBe(next);
+      next.remove();
+    });
+
+    it('still moves the focus when the host destroys the component along with the last attachment', async () => {
+      const next = document.createElement('button');
+      host().after(next);
+      fixture.componentRef.setInput('attachments', [sampleAttachments[2]]);
+      fixture.detectChanges();
+      deleteButton('source.zip').focus();
+      deleteButton('source.zip').click();
+      fixture.detectChanges();
+      component.onConfirmDelete();
+
+      fixture.destroy();
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(document.activeElement).toBe(next);
+      next.remove();
+    });
+  });
 });

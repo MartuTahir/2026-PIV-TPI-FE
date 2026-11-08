@@ -1,4 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { TestBed } from '@angular/core/testing';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { SystemSettingsService } from '../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../core/format';
 
 import { GoalStudentView } from './course-goals-student.models';
 import {
@@ -20,12 +30,35 @@ describe('studentGoalTab', () => {
 });
 
 describe('formatGoalDate', () => {
-  it('keeps an unparseable value as is', () => {
-    expect(formatGoalDate('not-a-date', 'es-AR')).toBe('not-a-date');
+  let settings: SystemSettingsStub;
+  let format: RegionalFormatService;
+
+  beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+  beforeEach(() => {
+    settings = createSystemSettingsStub();
+    TestBed.configureTestingModule({
+      providers: [{ provide: SystemSettingsService, useValue: settings }],
+    });
+    format = TestBed.inject(RegionalFormatService);
   });
 
-  it('formats a zoneless date', () => {
-    expect(formatGoalDate('2026-11-20T12:00:00', 'es-AR')).toContain('2026');
+  it('keeps an unparseable value as is', () => {
+    expect(formatGoalDate('not-a-date', format)).toBe('not-a-date');
+  });
+
+  it('reads a zoneless date as UTC and shows it in the SYS-02 zone', () => {
+    expect(formatGoalDate('2026-11-20T12:00:00', format)).toBe('20/11/2026 09:00');
+  });
+
+  it('follows the SYS-03 pattern and the SYS-02 zone', () => {
+    settings.settings.update(current => ({
+      ...current,
+      timeZone: 'Asia/Tokyo',
+      dateTimeFormat: 'yyyy-MM-dd hh:mm a',
+    }));
+
+    expect(formatGoalDate('2026-11-20T12:00:00', format)).toBe('2026-11-20 09:00 p.\u202fm.');
   });
 });
 

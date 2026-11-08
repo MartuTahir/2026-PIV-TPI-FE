@@ -19,6 +19,7 @@ import { DashboardPageComponent } from './dashboard-page.component';
 @Component({ selector: 'app-student-home', template: 'Resumen del alumno' })
 class StudentHomeStub {
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
+  readonly firstName = input('');
 }
 
 @Component({ selector: 'app-professor-home', template: 'Resumen del profesor' })

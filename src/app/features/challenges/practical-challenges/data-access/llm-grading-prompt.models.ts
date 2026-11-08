@@ -27,10 +27,26 @@ export interface LlmGradingPrompt {
   readonly inputJson: string;
   /** JSON string: the response schema the model must follow. */
   readonly outputSchemaJson: string;
+  /**
+   * Rules in force that the teacher may rewrite: their own text or the platform's editable rules.
+   * Never the fixed contract, even though `systemInstructions` contains both.
+   */
+  readonly editableInstructions?: string;
+  /** Platform's editable rules, to restore and to recognize the default text. */
+  readonly defaultInstructions?: string;
   readonly approvalStatus: LlmPromptApprovalStatus;
   readonly approvedBy: string | null;
   readonly approvedAt: string | null;
 }
+
+/**
+ * Normalizes the rules the way the backend stores them (`\r\n` to `\n`, outer blanks removed), so
+ * what the teacher sends and what the plan answers are compared over the same text.
+ * @param text rules as typed
+ * @returns the text the backend stores
+ */
+export const normalizePromptInstructions = (text: string): string =>
+  text.replace(/\r\n/g, '\n').trim();
 
 /** Body of the approval: exactly the identity and fingerprint the creator previewed. */
 export interface LlmGradingPromptApprovalRequest {

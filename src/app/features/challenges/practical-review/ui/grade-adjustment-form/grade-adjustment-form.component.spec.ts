@@ -41,12 +41,10 @@ describe('GradeAdjustmentFormComponent', () => {
     expect(component().currentText()).toBe('70');
   });
 
-  it('asks for the reason once a grade is typed, and for the grade once a reason is', () => {
+  it('accepts a grade without reason, and asks for the grade once a reason is typed', () => {
     component().quality.set('80');
     flush();
-    expect(component().reasonError()).toBe(
-      'practicalReview.code.review.grade.errors.reason.required',
-    );
+    expect(component().reasonError()).toBe('');
     expect(component().qualityError()).toBe('');
 
     component().quality.set('');

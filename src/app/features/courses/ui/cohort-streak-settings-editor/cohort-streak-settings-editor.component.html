@@ -1,0 +1,109 @@
+<div class="streak-editor">
+  <!-- How saving works goes in a help, so the fields come first. -->
+  <p class="help-row">
+    {{ 'courses.help.streakChanges.title' | t }}
+    <app-help-hint [topic]="help.streakChanges" />
+  </p>
+
+  <!-- About 400 zones: a searchable list instead of typing an IANA id. The kit field frame gives
+       it the label above and the hint or error below, like the inputs. -->
+  <div class="tpi-field">
+    <span class="tpi-req">{{ 'courses.streaks.fields.timezone' | t }}</span>
+    <generic-combobox
+      searchable
+      label=""
+      [ariaLabel]="'courses.streaks.fields.timezone' | t"
+      [searchPlaceholder]="'courses.streaks.settings.timezoneSearch' | t"
+      [emptyLabel]="'courses.streaks.settings.timezoneEmpty' | t"
+      [options]="timezoneOptions()"
+      [value]="draft().timezone"
+      [disabled]="locked()"
+      (valueChange)="updateTimezone($event)"
+    />
+    <div class="tpi-messages" aria-live="polite">
+      @if (fieldError('timezone'); as error) {
+        <span class="tpi-err">{{ error | t }}</span>
+      } @else {
+        <span class="tpi-hint">{{ 'courses.streaks.settings.timezoneHint' | t }}</span>
+      }
+    </div>
+  </div>
+
+  @for (group of groups; track group) {
+    <section class="group-fields" [attr.aria-label]="'courses.streaks.groups.' + group | t">
+      <div class="group-heading">
+        <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
+        <app-help-hint [topic]="groupHelp[group]" />
+      </div>
+      <generic-switch
+        [label]="
+          'courses.streaks.settings.enable' | t: { name: ('courses.streaks.groups.' + group | t) }
+        "
+        [checked]="draft().groups[group].enabled"
+        [disabled]="locked()"
+        (checkedChange)="updateEnabled(group, $event)"
+      />
+      @if (group === 'dailyStreak') {
+        <generic-select
+          [label]="'courses.streaks.fields.dayRule' | t"
+          [options]="
+            ruleOptions(
+              'courses.streaks.rules.ANY_PASSED' | t,
+              'courses.streaks.rules.DAILY_GOAL' | t
+            )
+          "
+          [value]="draft().dayRule"
+          [disabled]="locked()"
+          [error]="fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''"
+          (valueChange)="updateRule($event)"
+        />
+      }
+      <div class="number-fields">
+        @for (field of fields[group]; track field) {
+          <generic-input
+            type="number"
+            [label]="'courses.streaks.fields.' + field | t"
+            [value]="draft().groups[group].values[field] ?? ''"
+            [min]="minimum(field)"
+            [step]="1"
+            [required]="true"
+            [disabled]="locked()"
+            [error]="fieldError(group + '.' + field) ? (fieldError(group + '.' + field) | t) : ''"
+            (valueChange)="updateNumber(group, field, $event)"
+          />
+        }
+      </div>
+    </section>
+  }
+
+  @if (mutationError()) {
+    <generic-callout tone="danger" [title]="'courses.streaks.settings.errorTitle' | t" role="alert">
+      <p>{{ mutationError() }}</p>
+    </generic-callout>
+  }
+  @if (!readOnly()) {
+    <div class="actions">
+      <generic-button
+        variant="ghost"
+        destructive
+        [disabled]="saving() || !dirty()"
+        (click)="discard()"
+      >
+        {{ 'courses.streaks.settings.discard' | t }}
+      </generic-button>
+      <generic-button [disabled]="saving() || !dirty()" (click)="submit()">
+        {{ (saving() ? 'courses.streaks.settings.saving' : 'courses.streaks.settings.save') | t }}
+      </generic-button>
+    </div>
+  }
+</div>
+<generic-confirm-modal
+  [(open)]="leaveOpen"
+  [title]="'courses.settings.leave.title' | t"
+  [message]="'courses.settings.leave.message' | t"
+  [confirmLabel]="'courses.settings.leave.confirm' | t"
+  [cancelLabel]="'courses.settings.leave.cancel' | t"
+  destructive
+  (confirmed)="finishLeave(true)"
+  (cancelled)="finishLeave(false)"
+/>

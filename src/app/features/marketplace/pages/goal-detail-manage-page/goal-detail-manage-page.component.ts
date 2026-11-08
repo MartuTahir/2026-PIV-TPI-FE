@@ -31,6 +31,7 @@ import {
 
 import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -417,6 +418,7 @@ export class GoalDetailManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('pageHeading', {
     read: ElementRef,
   });
@@ -526,15 +528,7 @@ export class GoalDetailManagePageComponent {
     if (!closesAt) return '';
     // tpi-market sends a LocalDateTime in UTC: read without offset it would shift by the browser's.
     const date = parseMarketDateTime(closesAt);
-    return date
-      ? date.toLocaleDateString(this.i18n.locale(), {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : closesAt;
+    return date ? this.format.dateTime(date) : closesAt;
   });
 
   /**
@@ -545,7 +539,8 @@ export class GoalDetailManagePageComponent {
 
   /**
    * "Closes on" while the goal is not over. Once it is, the date only reads "Closed on" if it
-   * already passed: a goal cancelled or funded before it never closed on that day.
+   * already passed: a goal funded before it never closed on that day, and a cancelled goal never
+   * reads "Closed on" at all (the API sends no cancellation date).
    */
   readonly closingLabel = computed(() => {
     this.i18n.lang();
@@ -556,12 +551,14 @@ export class GoalDetailManagePageComponent {
       return this.i18n.t('marketplace.goals.manage.closesAt', { date });
     }
     const left = goalRemainingMs(g, this.now());
-    if (left !== undefined && left > 0) {
+    const early = left !== undefined && left > 0;
+    if (g.status === 'CANCELLED') {
       return this.i18n.t(
-        g.status === 'CANCELLED'
-          ? 'marketplace.goals.manage.cancelledEarly'
-          : 'marketplace.goals.manage.endedEarly',
+        early ? 'marketplace.goals.manage.cancelledEarly' : 'marketplace.goals.manage.cancelled',
       );
+    }
+    if (early) {
+      return this.i18n.t('marketplace.goals.manage.endedEarly');
     }
     return this.i18n.t('marketplace.goals.manage.closedAt', { date });
   });

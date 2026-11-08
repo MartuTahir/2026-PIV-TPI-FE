@@ -14,6 +14,7 @@ import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingSnapshot } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../../data-access/submission-tracking.service';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
 const data: TrackingSnapshot = {
@@ -85,6 +86,16 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     of(new Map(ids.map(id => [id, 'Ana Perez'] as const))),
   );
   let isProfessor = true;
+  let canCorrectTheory = true;
+  const pendingGroups = signal<
+    { contentId: string; challengeId?: string | null; pending: number }[] | undefined
+  >(undefined);
+  const manualCorrectionMock = {
+    pendingByContent: {
+      value: pendingGroups,
+      hasValue: (): boolean => pendingGroups() !== undefined,
+    },
+  };
   const annul = vi.fn();
   const success = vi.fn();
   const resource = {
@@ -137,6 +148,8 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   beforeEach(() => {
     hasEvidenceCapability = false;
     isProfessor = true;
+    canCorrectTheory = true;
+    pendingGroups.set(undefined);
     namesOf.mockClear();
     response.set(data);
     loading.set(false);
@@ -184,13 +197,15 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         },
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
+        { provide: ManualCorrectionService, useValue: manualCorrectionMock },
         { provide: ToastService, useValue: { success } },
         { provide: MiniProfileService, useValue: { names: namesOf } },
         {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean =>
-              capability === 'viewAttemptEvidence' && hasEvidenceCapability,
+              (capability === 'viewAttemptEvidence' && hasEvidenceCapability) ||
+              (capability === 'correctTheoreticalAnswers' && canCorrectTheory),
           },
         },
       ],
@@ -206,6 +221,43 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       queryParams: { cohortId: 'cohort-1' },
     });
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rectificar respuestas');
+  });
+
+  it('ofrece Corregir pendientes del curso a quien puede corregir, abriendo el contenido del desafío si se conoce', () => {
+    pendingGroups.set([
+      { contentId: 'content-9', challengeId: 'other', pending: 1 },
+      { contentId: 'content-1', challengeId: 'challenge-1', pending: 3 },
+    ]);
+    const host = render().nativeElement as HTMLElement;
+    const link = host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]');
+
+    expect(link?.textContent).toContain('Corregir pendientes');
+    expect(link?.getAttribute('href')).toBe(
+      '/courses/cohort-1/grades/corrections?content=content-1',
+    );
+  });
+
+  it('no ofrece Corregir pendientes mientras no se conocen los pendientes del desafío', () => {
+    const host = render().nativeElement as HTMLElement;
+
+    expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
+  });
+
+  it('no ofrece Corregir pendientes si el desafío no tiene respuestas pendientes', () => {
+    pendingGroups.set([
+      { contentId: 'content-1', challengeId: 'challenge-1', pending: 0 },
+      { contentId: 'content-9', challengeId: 'other', pending: 4 },
+    ]);
+    const host = render().nativeElement as HTMLElement;
+
+    expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
+  });
+
+  it('no ofrece Corregir pendientes a quien no puede corregir', () => {
+    canCorrectTheory = false;
+    const host = render().nativeElement as HTMLElement;
+
+    expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
   });
 
   it('nombra por su cuenta al alumno que el padrón no encuentra, en una sola lectura', () => {

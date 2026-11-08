@@ -66,6 +66,7 @@
                       'community.thread.attachments.deleteAria'
                         | t: { filename: displayName(attachment) }
                     "
+                    [attr.data-attachment-delete]="attachment.id"
                     (click)="onAskDelete(attachment)"
                   >
                     <generic-icon name="trash" [size]="14" aria-hidden="true" />
@@ -119,6 +120,7 @@
                       'community.thread.attachments.deleteAria'
                         | t: { filename: displayName(attachment) }
                     "
+                    [attr.data-attachment-delete]="attachment.id"
                     (click)="onAskDelete(attachment)"
                   >
                     <generic-icon name="trash" [size]="14" aria-hidden="true" />
@@ -195,6 +197,7 @@
                     variant="ghost"
                     size="sm"
                     type="button"
+                    [attr.data-attachment-delete]="attachment.id"
                     (click)="onAskDelete(attachment)"
                     [attr.aria-label]="
                       'community.thread.attachments.deleteAria'

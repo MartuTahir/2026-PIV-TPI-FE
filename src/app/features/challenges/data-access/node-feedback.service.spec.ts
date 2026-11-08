@@ -10,6 +10,7 @@ import { SETTLEMENT_ASKS, SETTLEMENT_RETRY_MS } from './settlement-polling';
 import {
   NodeFeedbackService,
   itemWasUsed,
+  itemRecapItems,
   type AttemptFeedbackSummary,
 } from './node-feedback.service';
 
@@ -22,6 +23,24 @@ describe('itemWasUsed', () => {
     const result = { verdict: 'PASSED', consumedItemIds: consumedIds };
     expect(itemWasUsed(result, shield)).toBe(false);
     expect(itemWasUsed(result, boost)).toBe(true);
+  });
+
+  it('keeps a consumed XP boost with zero bonus in the recap', () => {
+    const items = itemRecapItems(
+      {
+        feedbackState: 'AVAILABLE',
+        summaryItems: [],
+        result: {
+          verdict: 'PASSED',
+          reservedItems: [boost],
+          consumedItemIds: ['boost-1'],
+          experienceBreakdown: { modifiers: [{ type: 'ITEM_XP_BOOST', bonusXp: 0 }] },
+        },
+      },
+      null,
+    );
+    expect(items[0].used).toBe(true);
+    expect(items[0].bonusXp).toBe(0);
   });
 
   it('spends the shield of a failed attempt', () => {

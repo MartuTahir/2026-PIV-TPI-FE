@@ -432,6 +432,21 @@ describe('CatalogManageService · paged catalog', () => {
     expect(resource.isLoading()).toBe(false);
   });
 
+  it('shares one walk among the sections asking for the same course at once', async () => {
+    const appRef = TestBed.inject(ApplicationRef);
+    const [first, second] = TestBed.runInInjectionContext(() => [
+      service.catalogResource(() => 'C1'),
+      service.catalogResource(() => 'C1'),
+    ]);
+    TestBed.tick();
+
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(wireCatalogPage([raw(1)]));
+    await appRef.whenStable();
+
+    expect(first.value()?.map(offer => offer.id)).toEqual([1]);
+    expect(second.value()?.map(offer => offer.id)).toEqual([1]);
+  });
+
   it('walks every page when the catalog is longer than one', async () => {
     const appRef = TestBed.inject(ApplicationRef);
     const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));

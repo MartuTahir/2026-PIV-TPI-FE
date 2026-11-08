@@ -1,6 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, UrlTree } from '@angular/router';
-import { Observable, firstValueFrom, of } from 'rxjs';
+import { ActivatedRouteSnapshot, DefaultUrlSerializer, Router, UrlTree } from '@angular/router';
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LoggerService } from '../../../core/logger/logger.service';
@@ -68,7 +69,7 @@ describe('communityModerationAccessGuard', () => {
         { provide: CommunityService, useValue: { loadCohortData } },
         {
           provide: Router,
-          useValue: { parseUrl: (url: string) => ({ url }) as unknown as UrlTree },
+          useValue: { parseUrl: (url: string): UrlTree => new DefaultUrlSerializer().parse(url) },
         },
         { provide: LoggerService, useValue: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } },
       ],
@@ -83,11 +84,23 @@ describe('communityModerationAccessGuard', () => {
     expect(await firstValueFrom(run())).toBe(true);
   });
 
-  it('sends a plain student to the access-denied view', async () => {
+  it('sends a plain student to the access-denied view marked as a moderation denial', async () => {
     loadCohortData.mockReturnValue(of({ me: me({}), community, forums: [] }));
 
-    expect(await firstValueFrom(run())).toEqual({
-      url: `/courses/${COHORT_ID}/community/access-denied`,
-    });
+    const result = (await firstValueFrom(run())) as UrlTree;
+
+    expect(new DefaultUrlSerializer().serialize(result)).toBe(
+      `/courses/${COHORT_ID}/community/access-denied?reason=moderation`,
+    );
+  });
+
+  it('keeps the generic access-denied redirect unmarked when the cohort access is forbidden', async () => {
+    loadCohortData.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+
+    const result = (await firstValueFrom(run())) as UrlTree;
+
+    expect(new DefaultUrlSerializer().serialize(result)).toBe(
+      `/courses/${COHORT_ID}/community/access-denied`,
+    );
   });
 });

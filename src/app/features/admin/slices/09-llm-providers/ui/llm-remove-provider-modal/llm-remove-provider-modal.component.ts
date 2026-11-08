@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n';
 
 /**
@@ -11,7 +10,7 @@ import { TPipe } from '../../../../../../core/i18n';
  */
 @Component({
   selector: 'app-llm-remove-provider-modal',
-  imports: [GenericButton, GenericCallout, GenericModal, OverlayFocusDirective, TPipe],
+  imports: [GenericCallout, GenericConfirmModal, TPipe],
   templateUrl: './llm-remove-provider-modal.component.html',
   styleUrl: './llm-remove-provider-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,4 +25,16 @@ export class LlmRemoveProviderModalComponent {
   readonly closed = output<void>();
   readonly confirmed = output<void>();
   readonly goToModels = output<void>();
+
+  /** Text of the confirm button: go to the models while in use, else remove (or removing). */
+  protected readonly confirmLabelKey = computed(() => {
+    if (this.usages().length) return 'admin.llm.providers.remove.goToModels';
+    return this.busy() ? 'admin.llm.providers.remove.removing' : 'admin.llm.providers.card.remove';
+  });
+
+  /** The confirm button goes to the models while a function uses the provider, else removes it. */
+  protected confirm(): void {
+    if (this.usages().length) this.goToModels.emit();
+    else this.confirmed.emit();
+  }
 }

@@ -11,7 +11,6 @@ import { GoalStatus, GoalSummary } from '../../data-access/course-goals-student.
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseGoalsStudentPageComponent } from './course-goals-student-page.component';
-import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 function goal(goalId: number, status: GoalStatus, title = `Meta ${goalId}`): GoalSummary {
   return {
@@ -192,12 +191,17 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(native().textContent).toContain('Cargando las metas...');
   });
 
-  it('shows the error with a retry button', () => {
+  it('shows the error as an error state with a retry button inside it', () => {
     error.set(new Error('boom'));
     fixture.detectChanges();
 
+    const state = native().querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
     expect(native().textContent).toContain('No pudimos cargar las metas');
-    native().querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    expect(native().querySelector('generic-callout')).toBeNull();
+    Array.from(state?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+      .find(button => button.textContent?.includes('Reintentar'))
+      ?.click();
     expect(reload).toHaveBeenCalled();
   });
 
@@ -301,31 +305,16 @@ describe('CourseGoalsStudentPageComponent', () => {
     ]);
   });
 
-  it('shows the same goals as a table and navigates to the detail', () => {
+  it('shows the same goals as compact rows and opens a goal from its row', () => {
     fixture.componentInstance.onViewModeChange('list');
     fixture.detectChanges();
 
-    expect(native().querySelector('generic-table')).not.toBeNull();
-    expect(fixture.componentInstance.tableRows()).toHaveLength(3);
-
-    fixture.componentInstance.goToDetail(2);
-    expect(router.navigate).toHaveBeenCalledWith([
-      '/courses',
-      'COURSE_PROG4_2026',
-      'market',
-      'goals',
-      '2',
-    ]);
-  });
-
-  it('opens a goal from the table row action', () => {
-    fixture.componentInstance.onViewModeChange('list');
-    fixture.detectChanges();
-
-    const action = Array.from(
-      native().querySelectorAll<HTMLButtonElement>('generic-table button'),
-    ).find(button => button.textContent?.trim() === 'Ver meta');
-    action?.click();
+    expect(native().querySelector('.goals-rows')).not.toBeNull();
+    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(3);
+    expect(native().textContent).toContain('5 aportantes');
+    native()
+      .querySelector('.goal-item .art')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(router.navigate).toHaveBeenCalledWith([
       '/courses',
       'COURSE_PROG4_2026',
@@ -335,20 +324,13 @@ describe('CourseGoalsStudentPageComponent', () => {
     ]);
   });
 
-  it('keeps the full title of a long goal in the table tooltip', () => {
+  it('keeps the full title of a long goal visible to assistive technology', () => {
     const longTitle = 'Escudo para el parcial integrador '.repeat(4).trim();
     value.set(page([goal(1, 'OPEN', longTitle)]));
     fixture.componentInstance.onViewModeChange('list');
     fixture.detectChanges();
 
-    expect(native().querySelector('generic-table .table-title')?.textContent.trim()).toBe(
-      longTitle,
-    );
-
-    const host = native().querySelector('generic-table generic-tooltip');
-    host?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
-    fixture.detectChanges();
-    expect(tooltipOf(host)?.textContent.trim()).toBe(longTitle);
+    expect(native().querySelector('.goal-item h3')?.textContent?.trim()).toBe(longTitle);
   });
 
   it('has no back link of its own: the breadcrumb goes up to the course market', () => {

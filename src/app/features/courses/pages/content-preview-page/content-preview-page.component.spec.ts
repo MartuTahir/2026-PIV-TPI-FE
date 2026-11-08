@@ -8,6 +8,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -116,6 +118,8 @@ describe('ContentPreviewPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: () => false } },
+        { provide: RoadmapStore, useValue: { sections: signal([]) } },
         { provide: CourseContentService, useValue: service },
         { provide: CONTENT_PREVIEW_LOADER, useFactory: () => loadPreview },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },

@@ -25,77 +25,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
       <span class="text" aria-hidden="true">{{ label() }}</span>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.6rem;
-      }
-
-      .switch {
-        position: relative;
-        flex: none;
-        inline-size: 3rem;
-        block-size: 1.7rem;
-        padding: 0;
-        border: 2px solid var(--tpi-border);
-        border-radius: 999px;
-        background: var(--tpi-surface-alt);
-        cursor: pointer;
-        transition:
-          background-color 0.25s ease,
-          border-color 0.25s ease;
-      }
-
-      .switch:focus-visible {
-        outline: 3px solid var(--tpi-focus-ring, var(--tpi-text));
-        outline-offset: 2px;
-      }
-
-      .switch:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-
-      .knob {
-        position: absolute;
-        inset-block-start: 50%;
-        inset-inline-start: 0.15rem;
-        inline-size: 1.15rem;
-        block-size: 1.15rem;
-        border-radius: 50%;
-        background: var(--tpi-text);
-        translate: 0 -50%;
-        transition:
-          translate 0.25s cubic-bezier(0.34, 1.4, 0.64, 1),
-          background-color 0.25s ease;
-      }
-
-      /* On is green, as a light switch is; the knob goes to the other end. */
-      .switch[aria-checked='true'] {
-        background: var(--tpi-success);
-        border-color: var(--tpi-success);
-      }
-
-      .switch[aria-checked='true'] .knob {
-        background: var(--tpi-surface, #fff);
-        translate: 1.35rem -50%;
-      }
-
-      .text {
-        color: var(--tpi-text);
-        font-size: 0.9rem;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .switch,
-        .knob {
-          transition: none;
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./toggle-switch.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToggleSwitchComponent {

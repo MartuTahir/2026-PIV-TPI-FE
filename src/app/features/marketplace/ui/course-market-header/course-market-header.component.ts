@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import {
@@ -12,7 +12,10 @@ import {
 } from '@2026-p4-fe/ui';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { filter, map } from 'rxjs';
 
 /** A section of the course market, under `/courses/:courseId/market`. */
@@ -42,6 +45,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
     GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
+    HelpHintComponent,
     GenericTooltip,
     TPipe,
   ],
@@ -54,6 +58,22 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
             <generic-icon name="arrow-left" [size]="16" label="" />
             {{ 'marketplace.misc.header.backToWorld' | t }}
           </a>
+        }
+        <!-- A balance that could not be read is told, not dropped: the actions that depend on it
+             would otherwise look disabled for no reason. -->
+        @if (walletFailed()) {
+          <span class="wallet-failed" role="status">
+            {{ 'marketplace.header.wallet.failed' | t }}
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              (click)="retryWallet.emit()"
+            >
+              {{ 'common.actions.retry' | t }}
+            </button>
+          </span>
         }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
@@ -81,6 +101,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
               }
             </a>
           </generic-tooltip>
+          <app-help-hint [topic]="helpTopics.reservedCoins" />
         }
         <!-- Only once the courses are known: an empty list while they load would show the
              name as text and then jump to the dropdown. -->
@@ -115,6 +136,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseMarketHeaderComponent {
+  protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   readonly courseId = input.required<string>();
   readonly courseName = input<string | null>(null);
   readonly showInventory = input(true);
@@ -125,7 +147,12 @@ export class CourseMarketHeaderComponent {
   readonly coursesLoading = input(false);
   /** Local URL of the 3D world unit the market was opened from, or null. */
   readonly returnTo = input<string | null>(null);
+  /** The shared account of this course failed to load, so the balance is unknown. */
+  readonly walletFailed = input(false);
+  /** The person asked to read the balance again. */
+  readonly retryWallet = output<void>();
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   /** The world URL carries its own query string, so the link takes it as a parsed tree. */
   protected readonly returnLink = computed(() => {
@@ -198,7 +225,7 @@ export class CourseMarketHeaderComponent {
     ) as Record<CourseMarketSection['path'], string[]>;
   });
   private format(amount: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(amount);
+    return this.regionalFormat.number(amount);
   }
   protected currentSection(): CourseMarketSection['path'] {
     const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';

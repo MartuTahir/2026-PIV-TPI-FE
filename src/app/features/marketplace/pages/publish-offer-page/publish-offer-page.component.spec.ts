@@ -1,3 +1,5 @@
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -105,6 +107,7 @@ describe('PublishOfferPageComponent', () => {
       imports: [PublishOfferPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
         courseMarketContextDouble(courseClosed),
@@ -246,6 +249,7 @@ describe('PublishOfferPageComponent · forbidden state (professor-catalog-entry 
       imports: [PublishOfferPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -376,6 +380,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
       imports: [PublishOfferPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideRouter([]),
         { provide: CatalogManageService, useValue: service },
         courseMarketContextDouble(closed, {

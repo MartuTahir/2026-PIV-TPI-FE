@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,7 +24,6 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSkeleton,
-  GenericSpinner,
   GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
@@ -46,6 +46,7 @@ import {
 @Component({
   selector: 'app-chat-moderation-card',
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -56,7 +57,6 @@ import {
     GenericPopover,
     GenericSelect,
     GenericSkeleton,
-    GenericSpinner,
     GenericStatusIcon,
     OverlayFocusDirective,
     TPipe,
@@ -81,6 +81,13 @@ export class ChatModerationCardComponent {
   readonly busy = input(false);
   /** "Probar" results by selector value, from the panel. */
   readonly tests = input<Readonly<Record<string, ProviderTestState>>>({});
+  /** Cards or list: in a list the card is one row. */
+  readonly layout = input<'card' | 'row'>('card');
+  /** Whether the card shows its drag handle (the panel lets the person reorder the cards). */
+  readonly sortable = input(false);
+  /** The handle was used with the keyboard: the panel moves the card one place. */
+  readonly moveRequested = output<-1 | 1>();
+
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
   /** "Reintentar" after the assignment failed to load. */
@@ -217,6 +224,17 @@ export class ChatModerationCardComponent {
   /** @param ref picked model, or empty to go without a backup */
   pickBackup(ref: string): void {
     this.draft.update(draft => ({ ...draft, backups: ref ? [ref] : [] }));
+  }
+
+  /**
+   * Keyboard alternative to dragging a card.
+   *
+   * @param event the arrow key
+   * @param offset -1 to move the card earlier, 1 later
+   */
+  onMoveKey(event: Event, offset: -1 | 1): void {
+    event.preventDefault();
+    this.moveRequested.emit(offset);
   }
 
   removeBackup(): void {

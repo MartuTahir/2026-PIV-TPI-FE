@@ -4,9 +4,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
-import { I18nPort } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { AccessHistoryPanelComponent } from './access-history-panel.component';
 
 const URL_PAGE_0 = '/api/users/me/access-history?page=0&size=10';
@@ -324,11 +323,7 @@ describe('AccessHistoryPanelComponent', () => {
     it('formats the date with a short, locale-aware style', async () => {
       await openWith(PAGE_0);
 
-      const locale = HTML_LANG[TestBed.inject(I18nPort).lang()];
-      const expected = new Date('2026-10-07T12:00:00Z').toLocaleString(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
+      const expected = TestBed.inject(RegionalFormatService).dateTime('2026-10-07T12:00:00Z');
       expect(host().textContent).toContain(expected);
     });
 

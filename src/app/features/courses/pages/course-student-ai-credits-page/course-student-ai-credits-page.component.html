@@ -140,10 +140,7 @@
           />
         }
         <p>
-          {{
-            'aiCredits.asOf'
-              | t: { date: (data.asOf | date: 'dd/MM/yyyy HH:mm' : 'UTC' : i18n.locale()) ?? '' }
-          }}
+          {{ 'aiCredits.asOf' | t: { date: (data.asOf | appDateTime) ?? '' } }}
         </p>
       } @else if (detail.isLoading()) {
         <generic-skeleton variant="card" aria-hidden="true" />

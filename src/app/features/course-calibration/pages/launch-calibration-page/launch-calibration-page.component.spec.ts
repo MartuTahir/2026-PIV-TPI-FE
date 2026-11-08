@@ -203,9 +203,9 @@ describe('LaunchCalibrationPageComponent', () => {
     it('pages the history 5 at a time and refreshes it while a run is going', async () => {
       historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
       expect(page.rows()).toHaveLength(5);
-      page.page.set(2);
-      expect(page.rows()).toHaveLength(1);
       page.page.set(1);
+      expect(page.rows()).toHaveLength(1);
+      page.page.set(0);
       expect(page.rows()[0]).toMatchObject({ status: 'notPassed', difference: '7,4 puntos' });
       historyResource.value.set({
         items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],
@@ -213,6 +213,17 @@ describe('LaunchCalibrationPageComponent', () => {
       await vi.advanceTimersByTimeAsync(10_000);
       expect(historyResource.reload).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('goes back to the first page when the history page size changes', () => {
+    const ids = Array.from({ length: 12 }, (_, index) => `r${index + 1}`);
+    historyResource.value.set(history(ids));
+
+    page.page.set(2);
+    expect(page.rows()).toHaveLength(2);
+    page.pageSize.set(10);
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(10);
   });
 
   it('keeps the launch off and says why without permission', () => {

@@ -89,4 +89,60 @@ describe('ChallengeIntroService', () => {
 
     http.expectOne(req => req.url.includes('challenge-2')).flush({});
   });
+  describe('item policy', () => {
+    const POLICY = '/engine-challenge/courses/course-1/challenges/challenge-1/item-policy';
+
+    it('reads the item policy of the node the attempt opens from', () => {
+      service.itemPolicy('course-1', 'challenge-1', 'node-1').subscribe();
+
+      const request = http.expectOne(req => req.url.includes('/item-policy'));
+      expect(request.request.method).toBe('GET');
+      expect(request.request.url).toContain(`${POLICY}?node_id=node-1`);
+      request.flush({});
+    });
+
+    it('reads the version rules alone without a node', () => {
+      service.itemPolicy('course-1', 'challenge-1').subscribe();
+
+      const request = http.expectOne(req => req.url.includes('/item-policy'));
+      expect(request.request.url).toContain(POLICY);
+      expect(request.request.url).not.toContain('node_id');
+      request.flush({});
+    });
+
+    it('encodes the ids it puts in the path and the query', () => {
+      service.itemPolicy('course 1', 'a/b', 'n&1').subscribe();
+
+      const request = http.expectOne(req => req.url.includes('/item-policy'));
+      expect(request.request.url).toContain(
+        '/courses/course%201/challenges/a%2Fb/item-policy?node_id=n%261',
+      );
+      request.flush({});
+    });
+
+    it('asks silently, because the entry question handles its failure', () => {
+      service.itemPolicy('course-1', 'challenge-1', 'node-1').subscribe();
+
+      const request = http.expectOne(req => req.url.includes('/item-policy'));
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({});
+    });
+
+    it('hands back the policy as the Motor answers it', () => {
+      let answer: unknown;
+      service
+        .itemPolicy('course-1', 'challenge-1', 'node-1')
+        .subscribe(policy => (answer = policy));
+
+      const body = {
+        itemsAllowed: true,
+        allowedItemEffects: ['COIN_MULTIPLIER'],
+        maxItemsPerAttempt: 1,
+        exam: false,
+      };
+      http.expectOne(req => req.url.includes('/item-policy')).flush(body);
+
+      expect(answer).toEqual(body);
+    });
+  });
 });

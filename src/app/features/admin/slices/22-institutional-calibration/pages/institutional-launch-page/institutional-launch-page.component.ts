@@ -29,6 +29,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -45,7 +46,10 @@ import {
   HistoryRun,
 } from '../../../../../course-calibration/data-access/calibration.models';
 import { CALIBRATION_HELP } from '../../../../../course-calibration/help-topics';
-import { NewCasesModalComponent } from '../../../../../course-calibration/ui/new-cases-modal/new-cases-modal.component';
+import {
+  CasesAuthor,
+  NewCasesModalComponent,
+} from '../../../../../course-calibration/ui/new-cases-modal/new-cases-modal.component';
 import {
   RunDetail,
   RunDetailDrawerComponent,
@@ -68,7 +72,7 @@ import {
 } from '../../data-access/institutional-calibration-view';
 
 /** Rows of the history per page, like the teacher's. */
-const PAGE_SIZE = 5;
+const PAGE_SIZES = [5, 10, 20];
 /** While a run is going, the history asks again this often. */
 const REFRESH_MS = 10_000;
 
@@ -111,13 +115,15 @@ export class InstitutionalLaunchPageComponent {
   private readonly runs = inject(CalibrationRunsService);
   private readonly profileApi = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSizes = PAGE_SIZES;
+  readonly pageSize = signal(PAGE_SIZES[0]);
   protected readonly hubPath = INSTITUTIONAL_CALIBRATION_PATH;
 
   private readonly profile = this.profileApi.profileResource();
@@ -203,7 +209,7 @@ export class InstitutionalLaunchPageComponent {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           this.profile.reload();
           this.target.reload();
-          this.page.set(1);
+          this.page.set(0);
           this.history.reload();
           if (run?.id) this.openRun(run.id);
         },
@@ -224,13 +230,13 @@ export class InstitutionalLaunchPageComponent {
       });
   }
 
-  /** The teacher's "Casos de prueba nuevos": written by hand for the chosen template (P8). */
+  /** The teacher's "Casos de prueba nuevos": by hand, or with the platform's or another AI (P8). */
   readonly newCasesOpen = signal(false);
 
-  writeCases(count: number): void {
+  writeCases(count: number, who: CasesAuthor): void {
     if (!this.canWriteCases()) return;
     void this.router.navigate([INSTITUTIONAL_CALIBRATION_PATH, 'new-cases'], {
-      queryParams: { rubric: this.rubricId(), count },
+      queryParams: { rubric: this.rubricId(), count, who },
     });
   }
   readonly rubricName = computed(() =>
@@ -259,11 +265,21 @@ export class InstitutionalLaunchPageComponent {
   private readonly allRuns = computed(() =>
     historyRunsOf(this.history.hasValue() ? this.history.value() : null),
   );
-  readonly page = signal(1);
   readonly total = computed(() => this.allRuns().length);
+  /** Zero-based, pulled back to the last page when the history shrinks, and reset when the page size changes. */
+  readonly page = linkedSignal<{ lastPage: number; size: number }, number>({
+    source: () => ({
+      lastPage: Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),
+      size: this.pageSize(),
+    }),
+    computation: (source, previous) =>
+      previous && previous.source.size !== source.size
+        ? 0
+        : Math.min(previous?.value ?? 0, source.lastPage),
+  });
   readonly firstLoad = computed(() => !this.history.hasValue() && this.history.isLoading());
   private readonly pageRuns = computed(() =>
-    this.allRuns().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE),
+    this.allRuns().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
   );
 
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -399,20 +415,14 @@ export class InstitutionalLaunchPageComponent {
   }
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {
-    return (
-      versionLabel(this.templates.value()?.items.find(i => i.id === run.rubric_version_id)) ||
-      this.i18n.t('calibrationFlow.history.unknownRubric')
-    );
+    const found = this.templates.value()?.items.find(i => i.id === run.rubric_version_id);
+    return versionLabel(found) || this.i18n.t('calibrationFlow.history.unknownRubric');
   }
 
   private date(value: string | undefined): string {
     if (!value) return '—';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(value));
+    if (Number.isNaN(Date.parse(value))) return '—';
+    return this.format.dateTime(value);
   }
 
   /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */

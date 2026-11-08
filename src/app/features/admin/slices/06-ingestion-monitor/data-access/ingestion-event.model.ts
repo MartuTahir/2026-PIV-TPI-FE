@@ -46,7 +46,8 @@ export type IngestedEventScope = 'COURSE' | 'PLATFORM';
  * table, as returned by `GET /backoffice/reports/ingestion/events` and `/ingestion/history`.
  *
  * Only accepted events are stored, so it has no status: the failures are their own list. The
- * course and scope (S3-19) and the row `id` (V57) are optional: an older backend does not send them.
+ * course and scope (S3-19), the challenge (#223) and the row `id` (V57) are optional: an older
+ * backend does not send them.
  */
 export interface IngestedEvent {
   /** Row of the event in `ingested_event`: what its detail is asked by. */
@@ -64,6 +65,8 @@ export interface IngestedEvent {
   courseId?: string | null;
   /** `COURSE` when the event has a course, `PLATFORM` when it has none. */
   scope?: IngestedEventScope;
+  /** Challenge the event names (#223); `null` when it names none. An older backend does not send it. */
+  challengeId?: string | null;
 }
 
 /**

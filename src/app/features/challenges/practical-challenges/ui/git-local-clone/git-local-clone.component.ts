@@ -475,6 +475,10 @@ export class GitLocalCloneComponent {
     if ((allowed as readonly string[]).includes(value)) {
       this.expirationMode.set(value as ExpirationPreset);
     }
+    // The custom date is required once chosen: it starts on today (its minimum), still editable.
+    if (value === 'custom' && !this.customDate()) {
+      this.customDate.set(this.todayIso);
+    }
   }
 
   setCustomDate(value: string): void {

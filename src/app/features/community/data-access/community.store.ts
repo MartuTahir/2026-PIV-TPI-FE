@@ -122,6 +122,36 @@ export class CommunityStore {
     this.forums.update(forums => forums.map(f => (f.id === saved.id ? saved : f)));
   }
 
+  /**
+   * Applies a new order right away, before the server confirms it: the forums follow `orderedIds`
+   * and get `displayOrder` 0..n-1, as the server will assign. A forum missing from `orderedIds`
+   * keeps its relative place after the listed ones, and an unknown id is ignored. The selection is
+   * not touched.
+   *
+   * @returns The list as it was, to hand to {@link restoreForums} if saving fails.
+   */
+  reorderForums(orderedIds: readonly string[]): Forum[] {
+    const previous = this.forums();
+    const byId = new Map(previous.map(forum => [forum.id, forum]));
+    const listed = new Set<string>();
+    const ordered: Forum[] = [];
+    for (const id of orderedIds) {
+      const forum = byId.get(id);
+      if (forum && !listed.has(id)) {
+        listed.add(id);
+        ordered.push(forum);
+      }
+    }
+    const next = [...ordered, ...previous.filter(forum => !listed.has(forum.id))];
+    this.forums.set(next.map((forum, index) => ({ ...forum, displayOrder: index })));
+    return previous;
+  }
+
+  /** Puts back the list that {@link reorderForums} returned, when the order could not be saved. */
+  restoreForums(snapshot: Forum[]): void {
+    this.forums.set(snapshot);
+  }
+
   /** Drops a deleted forum. The selection goes to «all forums» only if it was that forum. */
   removeForum(forumId: string): void {
     this.forums.update(forums => forums.filter(f => f.id !== forumId));

@@ -1,13 +1,19 @@
+import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_PERIOD_DAYS,
   MAX_PERIOD_DAYS,
   MIN_PERIOD_DAYS,
+  PERIOD_TOO_LONG_KEY,
+  PERIOD_TOO_SHORT_KEY,
+  createLinkedDateRange,
   defaultPeriodStartIsoDate,
   nowLocalDateTime,
+  periodBoundsErrorKey,
   periodDays,
   todayIsoDate,
+  validatePeriodBounds,
 } from './date-range.util';
 
 describe('date-range.util', () => {
@@ -64,6 +70,18 @@ describe('date-range.util', () => {
       { scenario: 'europeanFallBack', from: '2026-10-24', to: '2026-10-26', days: 3 },
       { scenario: 'longestAllowedPeriod', from: '2026-01-01', to: '2026-06-29', days: 180 },
       { scenario: 'oneDayAboveTheMaximum', from: '2026-01-01', to: '2026-06-30', days: 181 },
+      {
+        scenario: 'utcMinusThreeMidnightSkewSevenDays',
+        from: '2026-10-01T03:00:00.000Z',
+        to: '2026-10-08T02:59:59.999Z',
+        days: 7,
+      },
+      {
+        scenario: 'utcMinusThreeMidnightSkewMaxDays180',
+        from: '2026-05-05T03:00:00.000Z',
+        to: '2026-11-01T02:59:59.999Z',
+        days: 180,
+      },
     ];
 
     for (const { scenario, from, to, days } of periods) {
@@ -106,6 +124,54 @@ describe('date-range.util', () => {
       // THEN
       expect(oneDayBefore).toBeLessThan(1);
       expect(manyDaysBefore).toBeLessThan(1);
+    });
+  });
+
+  describe('validatePeriodBounds', () => {
+    const limits = { minDays: 7, defaultDays: 30, maxDays: 180 };
+
+    it('validatePeriodBounds_exactMinDaysAndMaxDays_returnsNull', () => {
+      expect(validatePeriodBounds('2026-10-01', '2026-10-07', limits)).toBeNull();
+      expect(validatePeriodBounds('2026-01-01', '2026-06-29', limits)).toBeNull();
+      expect(
+        validatePeriodBounds('2026-05-05T03:00:00.000Z', '2026-11-01T02:59:59.999Z', limits),
+      ).toBeNull();
+    });
+
+    it('validatePeriodBounds_belowMinOrAboveMax_returnsViolationAndKey', () => {
+      expect(validatePeriodBounds('2026-10-01', '2026-10-06', limits)).toBe('PERIOD_TOO_SHORT');
+      expect(periodBoundsErrorKey('2026-10-01', '2026-10-06', limits)).toBe(PERIOD_TOO_SHORT_KEY);
+
+      expect(validatePeriodBounds('2026-01-01', '2026-06-30', limits)).toBe('PERIOD_TOO_LONG');
+      expect(periodBoundsErrorKey('2026-01-01', '2026-06-30', limits)).toBe(PERIOD_TOO_LONG_KEY);
+    });
+  });
+
+  describe('createLinkedDateRange', () => {
+    it('tracks source changes until either from or to is edited, and re-links on reset', () => {
+      const source = signal({ from: '2026-09-20', to: '2026-10-19' });
+      const linked = createLinkedDateRange(source);
+
+      expect(linked.from()).toBe('2026-09-20');
+      expect(linked.to()).toBe('2026-10-19');
+
+      // Unmodified range follows source changes
+      source.set({ from: '2026-10-06', to: '2026-10-19' });
+      expect(linked.from()).toBe('2026-10-06');
+
+      // Editing ONLY `to` ("Hasta") marks the range as user-modified and preserves both fields
+      linked.to.set('2026-10-15');
+      source.set({ from: '2026-08-21', to: '2026-10-19' });
+      expect(linked.from()).toBe('2026-10-06');
+      expect(linked.to()).toBe('2026-10-15');
+
+      // Resetting restores the current source and re-enables automatic tracking
+      linked.reset();
+      expect(linked.from()).toBe('2026-08-21');
+      expect(linked.to()).toBe('2026-10-19');
+
+      source.set({ from: '2026-10-13', to: '2026-10-19' });
+      expect(linked.from()).toBe('2026-10-13');
     });
   });
 

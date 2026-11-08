@@ -1,6 +1,7 @@
 @if (items().length === 0) {
   <div class="upload-trigger">
     <generic-button
+      data-queue-picker
       variant="secondary"
       size="sm"
       [disabled]="disabled() || capacity() === 0"
@@ -19,6 +20,7 @@
       </div>
       @if (capacity() > 0) {
         <generic-button
+          data-queue-picker
           variant="secondary"
           size="sm"
           [disabled]="disabled()"
@@ -72,13 +74,14 @@
             @if (item.status !== 'uploading' && item.status !== 'confirming') {
               <generic-tooltip [text]="'community.attachments.remove' | t">
                 <generic-button
+                  [attr.data-remove-id]="item.id"
                   variant="ghost"
                   size="sm"
                   [iconOnly]="true"
                   [disabled]="disabled()"
                   [ariaLabel]="'community.attachments.removeAria' | t: { filename: item.file.name }"
                   type="button"
-                  (click)="removeRequested.emit(item.id)"
+                  (click)="requestRemove(item.id)"
                 >
                   <generic-icon name="trash" [size]="16" aria-hidden="true" />
                 </generic-button>

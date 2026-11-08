@@ -31,6 +31,16 @@ export interface CohortParticipant {
 }
 
 /**
+ * Where the deep-linked participant landed when `focus_user_id` was sent.
+ * `found: false` means the person was not in the filtered roster; in that case `page` and `index` are null.
+ */
+export interface CohortParticipantFocus {
+  found: boolean;
+  page: number | null;
+  index: number | null;
+}
+
+/**
  * Raw Spring Boot paginated response contract returned by the
  * participants endpoint (`GET /course/course-cohorts/{cohortId}/participants`).
  */
@@ -42,6 +52,7 @@ export interface CohortParticipantPageResponse {
   total?: number;
   totalElements: number;
   totalPages: number;
+  focus?: CohortParticipantFocus;
 }
 
 /**
@@ -119,8 +130,9 @@ export function getParticipantDisplayName(participant: CohortParticipant): strin
  * reactivate a target participant.
  * Rules:
  * 1. A user can never modify their own participant status.
- * 2. An actor must strictly outrank the target participant's role.
- * 3. PROFESSOR_READ_ONLY and STUDENT cannot modify anyone.
+ * 2. An actor must have at least PROFESSOR rank.
+ * 3. An actor can manage participants of an equal or lower hierarchy level.
+ * 4. PROFESSOR_READ_ONLY and STUDENT cannot modify anyone.
  */
 export function canManageParticipantHierarchically(
   actorRole: string | null | undefined,
@@ -138,8 +150,8 @@ export function canManageParticipantHierarchically(
   const actorLevel = ROLE_HIERARCHY_LEVEL[actorRole.toUpperCase()] ?? -1;
   const targetLevel = ROLE_HIERARCHY_LEVEL[target.role?.toUpperCase()] ?? 0;
 
-  // Actor must have at least PROFESSOR authority and strictly outrank the target
-  return actorLevel >= ROLE_HIERARCHY_LEVEL['PROFESSOR'] && actorLevel > targetLevel;
+  // Actor must have at least PROFESSOR authority and outrank or match the target's level
+  return actorLevel >= ROLE_HIERARCHY_LEVEL['PROFESSOR'] && actorLevel >= targetLevel;
 }
 
 /**

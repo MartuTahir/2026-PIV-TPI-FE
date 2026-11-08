@@ -44,7 +44,7 @@ describe('CohortGradesToolbarComponent', () => {
     expect(host.querySelector('section')?.getAttribute('aria-label')).toBe(
       'Filtros de calificaciones',
     );
-    expect(host.querySelector('.primary-row generic-button')?.textContent).toContain(
+    expect(host.querySelector('.primary-row .actions generic-button')?.textContent).toContain(
       'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
@@ -74,21 +74,18 @@ describe('CohortGradesToolbarComponent', () => {
     expect(filters?.textContent).toContain('Desafío');
   });
 
-  it('offers the correction shortcuts only when the page passes them', () => {
-    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+  it('links to the submissions page only when the page passes it, and no review queue link', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a[href]')).toBeNull();
 
-    fixture.componentRef.setInput('correctionsLink', '/challenges/theoretical/corrections');
-    fixture.componentRef.setInput('reviewQueueLink', '/courses/c1/review-queue');
+    fixture.componentRef.setInput('submissionsLink', '/courses/c1/grades/submissions');
     fixture.detectChanges();
 
-    const queue = host.querySelector('a[href="/courses/c1/review-queue"]');
-    expect(queue?.textContent).toContain('Entregas a revisar');
-    expect(queue?.classList.contains('tpi-btn-gold')).toBe(true);
-    const link = host.querySelector('a[href="/challenges/theoretical/corrections"]');
-    expect(link?.textContent).toContain('Corregir pendientes');
+    const link = host.querySelector('a[href="/courses/c1/grades/submissions"]');
+    expect(link?.textContent).toContain('Ver entregas');
+    expect(host.querySelector('generic-popover .dropdown-trigger-btn')).toBeNull();
+    expect(host.textContent).not.toContain('Entregas a revisar');
   });
 
   it('offers the recalculation of the filtered challenge only when the page passes the link', () => {
@@ -111,14 +108,24 @@ describe('CohortGradesToolbarComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     let requests = 0;
     fixture.componentInstance.exportRequested.subscribe(() => requests++);
+    const exportButton = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('.primary-row .actions generic-button button');
 
-    expect(
-      host.querySelector<HTMLButtonElement>('.primary-row generic-button button')?.disabled,
-    ).toBe(true);
+    expect(exportButton()?.disabled).toBe(true);
     fixture.componentRef.setInput('canExport', true);
     fixture.detectChanges();
-    host.querySelector<HTMLButtonElement>('.primary-row generic-button button')?.click();
+    exportButton()?.click();
 
+    expect(requests).toBe(1);
+
+    // While exporting, button is disabled, label swaps to 'Exportando…', and click is ignored
+    fixture.componentRef.setInput('exporting', true);
+    fixture.detectChanges();
+    expect(exportButton()?.disabled).toBe(true);
+    expect(host.querySelector('.primary-row .actions generic-button')?.textContent).toContain(
+      'Exportando…',
+    );
+    exportButton()?.click();
     expect(requests).toBe(1);
   });
 

@@ -15,6 +15,7 @@ import type {
 } from '../../data-access/accounting-movements';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
@@ -168,16 +169,16 @@ export class EconomyStatsComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   /** Numbers follow the language the user picked. */
-  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
 
-  protected readonly coins = computed(() => this.number().format(this.course().coins));
+  protected readonly coins = computed(() => this.regionalFormat.number(this.course().coins));
   protected readonly reservedCoins = computed(() =>
-    this.number().format(this.course().reservedCoins),
+    this.regionalFormat.number(this.course().reservedCoins),
   );
-  protected readonly totalXp = computed(() => this.number().format(this.course().totalXp));
+  protected readonly totalXp = computed(() => this.regionalFormat.number(this.course().totalXp));
   protected readonly missingXp = computed(() =>
-    this.number().format(Math.max(this.course().levelXp - this.course().currentXp, 0)),
+    this.regionalFormat.number(Math.max(this.course().levelXp - this.course().currentXp, 0)),
   );
 
   /**
@@ -196,8 +197,10 @@ export class EconomyStatsComponent {
       : this.i18n.t('accounting.stats.levelMax', { level });
   });
 
-  protected readonly currentXp = computed(() => this.number().format(this.course().currentXp));
-  protected readonly levelXp = computed(() => this.number().format(this.course().levelXp));
+  protected readonly currentXp = computed(() =>
+    this.regionalFormat.number(this.course().currentXp),
+  );
+  protected readonly levelXp = computed(() => this.regionalFormat.number(this.course().levelXp));
 
   /** Accessible name of the XP bar, in the active language. */
   protected readonly xpBarLabel = computed(() => {

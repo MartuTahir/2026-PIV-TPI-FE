@@ -312,3 +312,62 @@ describe('character-controller click-to-move', () => {
     }
   });
 });
+
+describe('character-controller emotes', () => {
+  const emoteClip = (): THREE.AnimationClip => new THREE.AnimationClip('emote', 1, []);
+  const withMixer = (): CharacterController => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.mixer = new THREE.AnimationMixer(c.char);
+    return c;
+  };
+
+  it('plays an emote while standing and returns to idle when it ends', () => {
+    const c = withMixer();
+    expect(c.playEmote(emoteClip())).toBe(true);
+    expect(c.isEmoting()).toBe(true);
+    step(c, 10);
+    expect(c.isEmoting()).toBe(true);
+    step(c, 12);
+    expect(c.isEmoting()).toBe(false);
+    c.dispose();
+  });
+
+  it('does not slide the character while the emote runs', () => {
+    const c = withMixer();
+    c.playEmote(emoteClip());
+    step(c, 5);
+    expect(c.char?.position.length()).toBe(0);
+    c.dispose();
+  });
+
+  it('cuts the emote short when the student moves', () => {
+    const c = withMixer();
+    c.bindInput();
+    c.playEmote(emoteClip());
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w' }));
+    step(c, 2);
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: 'w' }));
+    expect(c.isEmoting()).toBe(false);
+    expect(c.char?.position.length()).toBeGreaterThan(0);
+    c.dispose();
+  });
+
+  it('refuses an emote while walking to a destination or without a rig', () => {
+    const c = withMixer();
+    c.setTarget(5, 5);
+    expect(c.playEmote(emoteClip())).toBe(false);
+    expect(ctrl().playEmote(emoteClip())).toBe(false);
+    c.dispose();
+  });
+
+  it('stops the emote when an overlay locks the controls', () => {
+    const c = withMixer();
+    c.playEmote(emoteClip());
+    c.setInputBlocked(true);
+    step(c, 1);
+    expect(c.isEmoting()).toBe(false);
+    expect(c.playEmote(emoteClip())).toBe(false);
+    c.dispose();
+  });
+});

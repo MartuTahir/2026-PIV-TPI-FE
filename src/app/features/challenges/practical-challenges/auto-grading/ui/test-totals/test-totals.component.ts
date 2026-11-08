@@ -1,16 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   computeTotals,
-  MAX_SPLIT_CARDS,
+  MAX_TESTS,
   splitEvenly,
   totalsLimitErrors,
-  totalsStatus,
 } from '../../data-access/totals/grading-totals';
 import {
   GradingValidationErrorKind,
@@ -19,12 +18,9 @@ import {
 import { GradingValidationStatus } from '../../data-access/validation/grading-validation.store-slice';
 import { ValidationErrorsComponent } from '../validation-errors/validation-errors.component';
 
-/** Most tests a configuration can have; the counter says so when the list reaches it. */
-const MAX_TESTS = 100;
-
 /**
  * Presentational header of the tests section (HU-8.3-T7, T9): the counters (tests and methods), the
- * points status ("N / 100"), one line with what the Sandbox said about the configuration and the
+ * sum of the weights (they are relative: the Sandbox normalizes them to 100), one line with what the Sandbox said about the configuration and the
  * even split button. The actions of the section (add a test and the other ways to add) are
  * projected next to the split button. It only reads its inputs and emits the split request; there
  * is no button to validate, since the configuration is checked as the teacher edits.
@@ -32,14 +28,7 @@ const MAX_TESTS = 100;
 @Component({
   selector: 'app-test-totals',
   standalone: true,
-  imports: [
-    GenericButton,
-    GenericCallout,
-    GenericStatusIcon,
-    GenericTooltip,
-    TPipe,
-    ValidationErrorsComponent,
-  ],
+  imports: [GenericButton, GenericCallout, GenericTooltip, TPipe, ValidationErrorsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './test-totals.component.html',
   styleUrl: './test-totals.component.css',
@@ -52,14 +41,14 @@ export class TestTotalsComponent {
   readonly validationStatus = input<GradingValidationStatus>('idle');
   /** Why the last validation could not run, when the status is `error`. */
   readonly validationErrorKind = input<GradingValidationErrorKind | null>(null);
-  /** Sandbox errors of `suites` (for example `POINTS_SUM`), shown under the counters. */
+  /** Sandbox errors of `suites`, shown under the counters. */
   readonly serverErrors = input<readonly ServerFieldError[]>([]);
   /** `OVERLAP` errors of the last invalid answer. */
   readonly overlapCount = input(0);
   /** Tests the Sandbox flagged with at least one error in the last invalid answer. */
   readonly errorCardCount = input(0);
 
-  /** Points of each card in order, computed by {@link splitEvenly}. */
+  /** Weight of each card in order, computed by {@link splitEvenly}. */
   readonly split = output<number[]>();
 
   readonly displayedServerErrors = computed(() =>
@@ -95,12 +84,6 @@ export class TestTotalsComponent {
   });
 
   readonly totals = computed(() => computeTotals(this.cards()));
-  readonly status = computed(() => totalsStatus(this.totals().points));
-  /** Same glyph and colour the callouts use, so the status reads the same in every appearance. */
-  readonly statusTone = computed<'success' | 'warning' | 'danger'>(() => {
-    const { kind } = this.status();
-    return kind === 'complete' ? 'success' : kind === 'over' ? 'danger' : 'warning';
-  });
   readonly limitErrors = computed(() => totalsLimitErrors(this.totals()));
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
 
@@ -121,17 +104,10 @@ export class TestTotalsComponent {
     return this.i18n.t(`${prefix}counts`, { tests: testsText, methods: methodsText });
   });
 
-  /** "100 / 100 puntos", or what is missing or over; never the same fact twice. */
-  readonly pointsStatusText = computed(() => {
+  /** "Los pesos suman 6 y se normalizan a 100.": how the weights add up, never a 100-based status. */
+  readonly weightsText = computed(() => {
     this.i18n.lang();
-    const { points } = this.totals();
-    const { kind, amount } = this.status();
-    return kind === 'complete'
-      ? this.i18n.t('autoGrading.totals.complete', { p: points })
-      : this.i18n.t(amount === 1 ? `autoGrading.totals.${kind}One` : `autoGrading.totals.${kind}`, {
-          n: amount,
-          p: points,
-        });
+    return this.i18n.t('autoGrading.totals.weights', { p: this.totals().points });
   });
 
   /** Why the split button is disabled, or an empty string when it is enabled. */
@@ -141,7 +117,7 @@ export class TestTotalsComponent {
     if (count === 0) {
       return this.i18n.t('autoGrading.totals.splitNoCards');
     }
-    return count > MAX_SPLIT_CARDS ? this.i18n.t('autoGrading.totals.splitTooMany') : '';
+    return count > MAX_TESTS ? this.i18n.t('autoGrading.totals.splitTooMany') : '';
   });
 
   /** Emits the even split; does nothing while the split is not possible. */

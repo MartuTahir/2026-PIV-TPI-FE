@@ -28,7 +28,7 @@ export const pendingSurveyGuard: CanActivateFn & CanActivateChildFn = (_route, s
     return true;
   }
 
-  return surveysService.refreshPendingSurveys().pipe(
+  return surveysService.refreshPendingSurveys(router.currentNavigation()?.id).pipe(
     map(pending => {
       if (!pending || pending.length === 0) {
         return true;

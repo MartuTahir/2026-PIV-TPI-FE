@@ -32,6 +32,7 @@ import { provideI18n } from './core/i18n';
 import { provideSystemLanguage } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
+import { SoberAccentService } from './core/accent/sober-accent.service';
 
 /**
  * Main application configuration.
@@ -56,6 +57,8 @@ export const appConfig: ApplicationConfig = {
     ),
     provideAnimationsAsync(),
     provideI18n(),
+    // Creates SystemSettingsService at boot (it injects it), so SYS-01..08 are requested as soon as
+    // the session is restored and every date uses them; it does not wait for them.
     provideSystemLanguage(),
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
@@ -69,6 +72,7 @@ export const appConfig: ApplicationConfig = {
       inject(ThemeService);
       inject(AppearanceService);
       inject(AccentService);
+      inject(SoberAccentService);
       inject(VisionService);
       inject(DyslexiaModeService);
       inject(FaviconService);

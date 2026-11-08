@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, Injector, computed, inject } from '@angular/core';
 import { HttpContext, HttpParams } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, catchError, map, of, switchMap } from 'rxjs';
+import { EMPTY, Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
@@ -15,9 +15,13 @@ import { AdminUser } from '../../../data-access/admin-users.model';
 import {
   ADMIN_ACCOUNTING_SOURCE,
   AccountingMetricsData,
+  CourseBalanceMetrics,
   CourseCohortsSummaryDto,
   CourseMetricsData,
+  EconomySummaryDto,
+  MarketCourseSalesSummaryDto,
   MarketMetricsData,
+  MarketSalesDataStatus,
   MarketSalesSummaryDto,
   UserAdminStatsDto,
   UserMetricsData,
@@ -46,6 +50,58 @@ const UNMEASURED_USER_FIGURES = {
   activeLast30d: null,
   twoFactorEnabledPct: null,
 } as const;
+
+/** A figure the backend reported, or null when it did not: a missing figure is never a 0. */
+function reportedFigure(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/** Confirmed and failed orders of the chart; a figure that was not reported is left out. */
+function orderStatusDistribution(
+  confirmed: number | null,
+  failed: number | null,
+): MarketMetricsData['orderStatusDistribution'] {
+  return [
+    ...(confirmed === null ? [] : [{ label: 'CONFIRMED', value: confirmed }]),
+    ...(failed === null ? [] : [{ label: 'FAILED', value: failed }]),
+  ];
+}
+
+/** `NO_DATA` when no purchase closed in the period, the same rule Market applies to its status. */
+function statusFromOrders(confirmed: number | null, failed: number | null): MarketSalesDataStatus {
+  return (confirmed ?? 0) + (failed ?? 0) === 0 ? 'NO_DATA' : 'OK';
+}
+
+function toPlatformMarketMetrics(dto: MarketSalesSummaryDto): MarketMetricsData {
+  const confirmed = reportedFigure(dto.confirmedOrders);
+  const failed = reportedFigure(dto.failedOrders);
+  const status: unknown = dto.status;
+  return {
+    status: status === 'OK' || status === 'NO_DATA' ? status : statusFromOrders(confirmed, failed),
+    coursesWithSales: reportedFigure(dto.coursesWithSales),
+    coinsSpent: reportedFigure(dto.totalCoinsSpent),
+    confirmedOrders: confirmed,
+    failedOrders: failed,
+    orderStatusDistribution: orderStatusDistribution(confirmed, failed),
+  };
+}
+
+/**
+ * The course summary has no `status` nor `coursesWithSales`: both follow from its orders (the one
+ * course has sales when it has a confirmed purchase).
+ */
+function toCourseMarketMetrics(dto: MarketCourseSalesSummaryDto): MarketMetricsData {
+  const confirmed = reportedFigure(dto.confirmedOrders);
+  const failed = reportedFigure(dto.failedOrders);
+  return {
+    status: statusFromOrders(confirmed, failed),
+    coursesWithSales: confirmed === null ? null : confirmed > 0 ? 1 : 0,
+    coinsSpent: reportedFigure(dto.totalCoinsSpent),
+    confirmedOrders: confirmed,
+    failedOrders: failed,
+    orderStatusDistribution: orderStatusDistribution(confirmed, failed),
+  };
+}
 
 function extractIsoDate(dateStr?: string | null): string {
   if (!dateStr) return '';
@@ -212,12 +268,16 @@ export class AdminDashboardsService {
   ): Observable<AccountingMetricsData> {
     // Without a source it emits nothing: there is no data, and no tab asks for it.
     if (!this.accountingSource) return EMPTY;
-    return courseId
+    const source$ = courseId
       ? this.accountingSource.getAccountingData(from, to, courseId)
       : this.accountingSource.getAccountingData(from, to);
+    return source$.pipe(
+      catchError(error => this.fallbackAccountingMetrics(from, to, courseId, error)),
+    );
   }
 
   getMarketMetrics(from?: string, to?: string, courseId?: string): Observable<MarketMetricsData> {
+    // The platform summary takes no course: a course is read from its own summary.
     let params = new HttpParams();
     if (from) {
       params = params.set('from', from);
@@ -225,29 +285,16 @@ export class AdminDashboardsService {
     if (to) {
       params = params.set('to', to);
     }
-    if (courseId) {
-      params = params.set('courseId', courseId);
-    }
+    const options = { params, context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
 
+    if (courseId) {
+      return this.http
+        .get<MarketCourseSalesSummaryDto>(API.marketCourseSalesSummary(courseId), options)
+        .pipe(map(toCourseMarketMetrics));
+    }
     return this.http
-      .get<MarketSalesSummaryDto>(API.marketSalesSummary, {
-        params,
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      })
-      .pipe(
-        map(dto => ({
-          coursesWithSales: dto.coursesWithSales ?? 0,
-          totalSales: dto.totalSales ?? 0,
-          confirmedOrders: dto.confirmedOrders ?? 0,
-          failedOrders: dto.failedOrders ?? 0,
-          grossRevenue: dto.grossRevenue ?? 0,
-          activeOffers: dto.activeOffers ?? 0,
-          orderStatusDistribution: [
-            { label: 'CONFIRMED', value: dto.confirmedOrders ?? 0 },
-            { label: 'FAILED', value: dto.failedOrders ?? 0 },
-          ],
-        })),
-      );
+      .get<MarketSalesSummaryDto>(API.marketSalesSummary, options)
+      .pipe(map(toPlatformMarketMetrics));
   }
 
   private fallbackUserMetrics(
@@ -406,5 +453,171 @@ export class AdminDashboardsService {
       return false;
     }
     return true;
+  }
+
+  /**
+   * Fallback for accounting metrics when the global economy summary endpoint fails (e.g., 400 when
+   * `tpi-accounting` expects OffsetDateTime bounds, or 404 when only course-scoped summaries are
+   * exposed). Preserves 401/403/5xx errors so the page shows its error callout.
+   */
+  private fallbackAccountingMetrics(
+    from: string | undefined,
+    to: string | undefined,
+    courseId: string | undefined,
+    originalError: unknown,
+  ): Observable<AccountingMetricsData> {
+    const status = (originalError as { status?: number } | null)?.status;
+    if (status === 401 || status === 403 || (typeof status === 'number' && status >= 500)) {
+      return throwError(() => originalError);
+    }
+
+    const params = this.buildEconomyWindowParams(from, to);
+    if (courseId) {
+      const courseEntry = this.courseCatalog.entries().find(c => c.id === courseId);
+      return this.fetchCourseEconomySummary(courseId, params).pipe(
+        map(dto =>
+          this.aggregateCourseEconomies([
+            {
+              course: courseEntry ?? {
+                id: courseId,
+                name: courseId,
+                status: 'ACTIVE',
+                startDate: '',
+                endDate: '',
+              },
+              dto,
+            },
+          ]),
+        ),
+        catchError(() => throwError(() => originalError)),
+      );
+    }
+
+    this.courseCatalog.ensureLoaded();
+    const courses = this.courseCatalog.entries();
+    if (courses.length === 0) {
+      return throwError(() => originalError);
+    }
+
+    const requests = courses.map(course =>
+      this.fetchCourseEconomySummary(course.id, params).pipe(
+        map(dto => ({ course, dto })),
+        catchError(() => of(null)),
+      ),
+    );
+
+    return forkJoin(requests).pipe(
+      switchMap(results => {
+        const valid = results.filter(
+          (item): item is { course: CourseCatalogEntry; dto: EconomySummaryDto } => item !== null,
+        );
+        if (valid.length === 0) {
+          return throwError(() => originalError);
+        }
+        return of(this.aggregateCourseEconomies(valid));
+      }),
+    );
+  }
+
+  private fetchCourseEconomySummary(
+    courseId: string,
+    params: HttpParams,
+  ): Observable<EconomySummaryDto> {
+    const url = `/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`;
+    return this.http.get<EconomySummaryDto>(url, {
+      params,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
+  }
+
+  private buildEconomyWindowParams(from?: string, to?: string): HttpParams {
+    let params = new HttpParams();
+    const startIso = extractIsoDate(from);
+    const endIso = extractIsoDate(to);
+    if (startIso) {
+      params = params.set('from', `${startIso}T00:00:00-03:00`);
+    }
+    if (endIso) {
+      const next = new Date(`${endIso}T00:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      const nextDayIso = next.toISOString().slice(0, 10);
+      params = params.set('to', `${nextDayIso}T00:00:00-03:00`);
+    }
+    return params;
+  }
+
+  private aggregateCourseEconomies(
+    items: readonly { course: CourseCatalogEntry; dto: EconomySummaryDto }[],
+  ): AccountingMetricsData {
+    let totalCoins = 0;
+    let coinsEarned = 0;
+    let coinsSpent = 0;
+    let coinsReserved = 0;
+    let totalLives = 0;
+    let studentsWithoutLives = 0;
+    let cohortsWithAccounts = 0;
+    const averages: number[] = [];
+    const courseBalances: CourseBalanceMetrics[] = [];
+
+    for (const { course, dto } of items) {
+      const inCirc = reportedFigure(dto.coins?.inCirculation) ?? 0;
+      const earned = reportedFigure(dto.coins?.earned) ?? 0;
+      const spent = reportedFigure(dto.coins?.spent) ?? 0;
+      const reserved = reportedFigure(dto.coins?.reserved) ?? 0;
+      const avg = reportedFigure(dto.coins?.averagePerStudent);
+      const lost = reportedFigure(dto.lives?.lostTotal) ?? 0;
+      const withoutLives = reportedFigure(dto.lives?.studentsWithoutLives) ?? 0;
+
+      totalCoins += inCirc;
+      coinsEarned += earned;
+      coinsSpent += spent;
+      coinsReserved += reserved;
+      totalLives += lost;
+      studentsWithoutLives += withoutLives;
+
+      if (avg !== null) {
+        averages.push(avg);
+      }
+
+      const hasActivity =
+        avg !== null ||
+        inCirc > 0 ||
+        earned > 0 ||
+        spent > 0 ||
+        reserved > 0 ||
+        lost > 0 ||
+        withoutLives > 0;
+      if (hasActivity) {
+        cohortsWithAccounts += 1;
+      }
+
+      if (inCirc > 0 || lost > 0) {
+        courseBalances.push({
+          courseId: course.id,
+          courseName: course.name || course.id,
+          coins: inCirc,
+          lives: lost,
+        });
+      }
+    }
+
+    const avgCoinsPerStudent =
+      averages.length > 0
+        ? Math.round((averages.reduce((sum, val) => sum + val, 0) / averages.length) * 10) / 10
+        : 0;
+
+    return {
+      totalCoins,
+      totalLives,
+      courseBalances,
+      coinsEarned,
+      coinsSpent,
+      coinsInCirculation: totalCoins,
+      coinsReserved,
+      avgCoinsPerStudent,
+      livesLost: totalLives,
+      studentsWithoutLives,
+      cohortsWithAccounts,
+    };
   }
 }

@@ -10,9 +10,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router, type Params } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, type Params } from '@angular/router';
 
-import { Observable } from 'rxjs';
+import { Observable, filter } from 'rxjs';
 
 import {
   GenericButtonStyle,
@@ -471,6 +472,12 @@ export class ModerationPageComponent {
     }),
   );
 
+  private applyPageTitle(): void {
+    this.pageTitle.setTitle(
+      `${this.i18n.t('community.moderation.title')} · ${this.i18n.t('community.title')}`,
+    );
+  }
+
   /**
    * The tray is empty because of the search, not because the tab has no reports: the two
    * states need different copy, and only this one offers to clear the filter.
@@ -487,10 +494,17 @@ export class ModerationPageComponent {
   constructor() {
     effect(() => {
       this.i18n.lang();
-      this.pageTitle.setTitle(
-        `${this.i18n.t('community.moderation.title')} · ${this.i18n.t('community.title')}`,
-      );
+      this.applyPageTitle();
     });
+    // The title strategy writes the parent route title after every navigation, also when only
+    // a query param changes (the status filter), right after it emits NavigationEnd; the route
+    // has no title on purpose, so the page writes its own once that strategy has run.
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => queueMicrotask(() => this.applyPageTitle()));
     // Like the thread: the page owns its whole tail, Comunidad then Moderación.
     inject(BreadcrumbService).bindPageCrumbs(() => [
       {

@@ -1,7 +1,7 @@
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, finalize, map, shareReplay } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -175,6 +175,8 @@ export function mapApiError(error: unknown): ApiErrorDetails {
 @Injectable({ providedIn: 'root' })
 export class CatalogManageService {
   private readonly httpService = inject(HttpGenericService);
+  /** Walks in progress by course: every section of a screen asks for the same list at once. */
+  private readonly catalogWalks = new Map<string, Observable<RawManageOffer[]>>();
 
   private catalogPath(courseId: string): string {
     return `/api/market/courses/${courseId}/catalog/manage`;
@@ -223,14 +225,26 @@ export class CatalogManageService {
   catalogResource(courseId: () => string | undefined): ResourceRef<RawManageOffer[] | undefined> {
     return rxResource({
       params: courseId,
-      stream: ({ params: id }) =>
-        loadAllCatalogPages(page =>
-          this.httpService.get<ManageCatalogPage>(
-            withQuery(this.catalogPath(id), { page, size: CATALOG_MAX_PAGE_SIZE }),
-            { context: this.quiet() },
-          ),
-        ),
+      stream: ({ params: id }) => this.catalogWalk(id),
     });
+  }
+
+  /** One walk per course while it runs; a request made after it ends starts a fresh one. */
+  private catalogWalk(id: string): Observable<RawManageOffer[]> {
+    let walk = this.catalogWalks.get(id);
+    if (!walk) {
+      walk = loadAllCatalogPages(page =>
+        this.httpService.get<ManageCatalogPage>(
+          withQuery(this.catalogPath(id), { page, size: CATALOG_MAX_PAGE_SIZE }),
+          { context: this.quiet() },
+        ),
+      ).pipe(
+        finalize(() => this.catalogWalks.delete(id)),
+        shareReplay({ bufferSize: 1, refCount: true }),
+      );
+      this.catalogWalks.set(id, walk);
+    }
+    return walk;
   }
 
   /**

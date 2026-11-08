@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { statusView } from '../../../../core/ui/status/status-tone';
 import {
   AuctionAction,
@@ -176,6 +177,7 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
 })
 export class AuctionCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly auction = input.required<AuctionCardView>();
   /** Route of the auction detail. */
@@ -194,6 +196,6 @@ export class AuctionCardComponent {
   protected readonly over = computed(() => auctionIsOver(this.auction().group));
 
   protected coins(amount: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(amount);
+    return this.regionalFormat.number(amount);
   }
 }

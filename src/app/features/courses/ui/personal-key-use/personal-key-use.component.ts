@@ -1,14 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericSelect,
   GenericSkeleton,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 
 /**
@@ -18,7 +21,16 @@ import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
  */
 @Component({
   selector: 'app-personal-key-use',
-  imports: [GenericButton, GenericCallout, GenericSelect, GenericSkeleton, TPipe],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericDisclosure,
+    GenericSelect,
+    GenericSkeleton,
+    HelpHintComponent,
+    TPipe,
+  ],
   templateUrl: './personal-key-use.component.html',
   styleUrl: './personal-key-use.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,6 +41,8 @@ export class PersonalKeyUseComponent {
   readonly options = input<GenericSelectOption[]>([]);
   /** The model picked in the selector (a selector value), or empty. */
   readonly picked = input('');
+  /** The model of my key the use runs with today (a selector value), or empty. */
+  readonly current = input('');
   /** The teacher has at least one personal key. */
   readonly hasKeys = input(false);
   /** True when the personal keys could not be loaded. */
@@ -36,6 +50,8 @@ export class PersonalKeyUseComponent {
   readonly busy = input(false);
   /** Translation key of what to say when none of the teacher's models can be turned on. */
   readonly noModelsKey = input('courses.aiSettings.personal.noModels');
+  /** The model the platform runs for this use, readable; empty when it is not known here. */
+  readonly platformModel = input('');
   /** Models the course runs when this key fails, in order (principal first); empty hides it. */
   readonly fallback = input<readonly string[]>([]);
 
@@ -52,5 +68,19 @@ export class PersonalKeyUseComponent {
   readonly suspended = computed(
     () => this.row().state === 'mine' && this.row().activation?.status === 'SUSPENDED',
   );
+  /** My key is the one answering right now (not cut or missing its model). */
+  readonly mineLive = computed(
+    () =>
+      this.row().state === 'mine' &&
+      (!this.row().activation || this.row().activation?.status === 'ACTIVE'),
+  );
   readonly hasModels = computed(() => this.options().length > 0);
+
+  /** The button that turns my key on, or changes its model, is on screen. */
+  readonly showApply = computed(() => this.hasKeys() && this.hasModels() && !this.unchanged());
+
+  /** My key already runs with the picked model: turning it on again would only reload it. */
+  readonly unchanged = computed(
+    () => this.mineLive() && this.picked() !== '' && this.picked() === this.current(),
+  );
 }

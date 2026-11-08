@@ -21,6 +21,7 @@ describe('TheoryClozeEditorComponent', () => {
         type: 'MULTIPLE_CHOICE',
         points: '25',
         options: ['JVM', 'CLR', 'V8'],
+        optionIds: ['o1', 'o2', 'o3'],
         correctIndex: 0,
       },
       { ...newClozeBlank(), type: 'TRUE_FALSE', points: '25', correctValue: false },
@@ -29,6 +30,7 @@ describe('TheoryClozeEditorComponent', () => {
         type: 'SHORT_ANSWER',
         points: '25',
         answers: ['JVM', 'Java Virtual Machine'],
+        answerIds: ['a1', 'a2'],
       },
       { ...newClozeBlank(), type: 'NUMERIC', points: '25', expectedValue: '12', tolerance: '0.5' },
     ];

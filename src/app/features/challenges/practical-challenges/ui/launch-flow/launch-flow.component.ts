@@ -117,7 +117,14 @@ const QUICK_STEPS = ['terminal', 'run', 'start'] as const;
             <h2 id="launch-flow-title" class="flow-title" tabindex="-1">
               {{ heading().title | t }}
             </h2>
-            <p class="flow-lead">{{ heading().lead | t }}</p>
+            <p class="flow-lead">
+              {{
+                (state() === 'live' && waitingForActivation()
+                  ? 'attemptLaunch.livePendingBody'
+                  : heading().lead
+                ) | t
+              }}
+            </p>
           </div>
           <div class="flow-status"><ng-content select="[launchStatus]" /></div>
         </header>
@@ -408,6 +415,7 @@ export class LaunchFlowComponent {
 
   /** Moment of the flow, decided by the container. */
   readonly state = input.required<LaunchState>();
+  readonly waitingForActivation = input(false);
   /** Terminal currently chosen. */
   readonly shell = input<RunCommandShell>('powershell');
   /** Terminals the student can pick; none while the attempt is still being prepared. */

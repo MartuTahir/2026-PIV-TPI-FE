@@ -1,53 +1,27 @@
 @if (canManage()) {
   <div class="forum-actions">
     <div class="forum-actions-controls">
-      @if (part() !== 'forum') {
-        <button
-          genericButton
-          type="button"
-          variant="primary"
-          size="sm"
-          data-action="create"
-          [attr.aria-disabled]="readOnly() ? 'true' : null"
-          [attr.aria-describedby]="readOnly() ? hintId : null"
-          (click)="onCreate()"
-        >
-          {{ 'community.forums.actions.create' | t }}
-        </button>
-      }
-
-      @if (part() !== 'create' && forum()) {
-        @if (readOnly()) {
-          <!-- ui-kit#197: GenericDropdown has no `disabled` input. While the community is
-               read-only the closest kit pieces stand in: the icon button the dropdown draws. -->
-          <button
-            genericButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            iconOnly
-            data-action="menu-disabled"
-            aria-disabled="true"
-            [attr.aria-label]="menuLabel()"
-            [attr.aria-describedby]="hintId"
-          >
-            <generic-icon name="more-vertical" [size]="18" />
-          </button>
-        } @else {
-          <generic-dropdown
-            iconOnly
-            align="right"
-            [label]="menuLabel()"
-            [items]="menuItems()"
-            (itemSelect)="onMenuSelect($event)"
-          />
-        }
-      }
+      <button
+        genericButton
+        type="button"
+        variant="primary"
+        size="sm"
+        data-action="create"
+        [attr.aria-disabled]="blocked() ? 'true' : null"
+        [attr.aria-describedby]="blocked() ? hintId : null"
+        (click)="onCreate()"
+      >
+        {{ 'community.forums.actions.create' | t }}
+      </button>
     </div>
 
     @if (readOnly()) {
       <p class="forum-actions-hint" data-role="read-only-hint" [id]="hintId">
         {{ 'community.forums.actions.readOnlyHint' | t }}
+      </p>
+    } @else if (limitReached()) {
+      <p class="forum-actions-hint" data-role="limit-hint" [id]="hintId">
+        {{ 'community.forums.actions.limitHint' | t: { max: maxForums } }}
       </p>
     }
   </div>

@@ -44,6 +44,9 @@ export class InventoryDockComponent {
   /** Maximum lives of the course; `null` while unknown. */
   readonly maxLives = input<number | null>(null);
 
+  /** Titles of the challenges holding a reserved life, when the page could name them. */
+  readonly reservedIn = input<readonly string[]>([]);
+
   /** Every item of the team, whatever its kind of challenge, with its picked units. */
   readonly chosen = input.required<readonly ChosenStack[]>();
 

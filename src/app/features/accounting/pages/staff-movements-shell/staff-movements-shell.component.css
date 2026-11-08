@@ -8,8 +8,3 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
-
-.screens {
-  display: flex;
-  justify-content: flex-end;
-}

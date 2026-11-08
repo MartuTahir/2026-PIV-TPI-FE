@@ -13,13 +13,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericSpinner,
-  GenericText,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericText, GenericTitle } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { valueOr } from '../../../../core/http';
@@ -35,8 +29,11 @@ import {
 } from '../../../courses/data-access/student-courses.models';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
+import type { AvatarDanceId } from '../../data-access/avatar-dances';
+import { markBalanceUnavailable } from '../../data-access/balance-unavailable';
 import { Harbor3dService, type HudCategory } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
+import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/avatar-run-loader.component';
 import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
 
 /**
@@ -51,7 +48,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
     BackLinkComponent,
     GenericButton,
     GenericCallout,
-    GenericSpinner,
+    AvatarRunLoaderComponent,
     GenericText,
     GenericTitle,
     HarborAvatarHudComponent,
@@ -86,10 +83,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
 
         @if (loading3d()) {
           <div class="harbor-overlay" aria-live="polite">
-            <generic-spinner size="lg" [label]="'courses.harbor.loading' | t" />
-            <span class="harbor-overlay-label" aria-hidden="true">
-              {{ 'courses.harbor.loading' | t }}
-            </span>
+            <app-avatar-run-loader [label]="'courses.harbor.loading'" />
           </div>
         }
 
@@ -124,6 +118,10 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
           @if (editorMode() && avatarConfig(); as cfg) {
             <app-harbor-avatar-hud
               [config]="cfg"
+              [showDances]="true"
+              [danceState]="danceState()"
+              [danceReducedMotion]="danceReducedMotion()"
+              (danceRequested)="onDanceRequested($event)"
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
               (ready)="closeAvatarEditor()"
@@ -133,7 +131,6 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
           <div #sidebarDock class="harbor-sidebar-dock">
             <app-harbor-course-sidebar
               [courses]="courses()"
-              [cohortId]="cohortId() ?? ''"
               [isLoading]="isLoadingCourses()"
               [hasError]="coursesError()"
               [editorHidden]="editorMode()"
@@ -202,11 +199,6 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
       background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
       z-index: 30;
       backdrop-filter: blur(4px);
-    }
-    .harbor-overlay-label {
-      font-size: var(--fs-micro);
-      font-weight: 500;
-      color: var(--tpi-text-secondary);
     }
     .harbor-error-box {
       max-width: 28rem;
@@ -311,6 +303,8 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly harbor3d = inject(Harbor3dService);
   private readonly avatars = inject(AvatarModularService);
+  readonly danceState = this.harbor3d.danceState;
+  readonly danceReducedMotion = this.harbor3d.danceReducedMotion;
   private readonly facade = inject(CohortFacade);
   private readonly accounting = inject(AccountingService);
   private readonly auth = inject(AuthService);
@@ -351,9 +345,10 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
         return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
       });
 
+    const marked = markBalanceUnavailable(mapped, new Set(accountingData?.failedCourseIds ?? []));
     const activeId = this.cohortId();
-    if (!activeId) return mapped;
-    return [...mapped].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
+    if (!activeId) return marked;
+    return [...marked].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
   });
 
   /** 3D initialization loading state. */
@@ -421,9 +416,18 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected onConfigChange(newConfig: AvatarModularConfig): void {
+    const previous = this.avatarConfig();
     this.avatars.save(newConfig);
     this.avatarConfig.set(newConfig);
-    void this.harbor3d.updateLiveAvatar(newConfig);
+    const appearanceChanged = (Object.keys(newConfig) as (keyof AvatarModularConfig)[]).some(
+      key => key !== 'danceId' && newConfig[key] !== previous[key],
+    );
+    if (appearanceChanged) void this.harbor3d.updateLiveAvatar(newConfig);
+  }
+
+  protected onDanceRequested(id: AvatarDanceId | null): void {
+    if (id) void this.harbor3d.previewDance(id);
+    else this.harbor3d.stopAvatarDance();
   }
 
   protected onCategoryFocus(cat: HudCategory): void {

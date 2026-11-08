@@ -2,9 +2,10 @@ import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
-import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -39,6 +40,7 @@ import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-d
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
 import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { ComponentAddDialogComponent } from '../../ui/component-add-dialog/component-add-dialog.component';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent provisioning', () => {
@@ -385,6 +387,95 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       'class Main { int a; }',
     );
     expect(readAuthoringDraft(storage, 'challenge-1')?.originalSource).toBe('REPOSITORY');
+  });
+
+  it('unblocks the open component dialog only after the READY repository baseline is verified', () => {
+    const baselineRead = new Subject<TemplateBaselineRead>();
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateBaseline.mockReturnValue(baselineRead);
+    render({ source: 'SNAPSHOT' });
+    const page = fixture.componentInstance;
+    vi.spyOn(page.componentAdd, 'open').mockImplementation(() => undefined);
+    vi.spyOn(page.componentAdd, 'block').mockReturnValue(null);
+    page.editContent('class Main { int a; }', MAIN);
+    page.openComponentAdd();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(ComponentAddDialogComponent))
+      .componentInstance as ComponentAddDialogComponent;
+
+    expect(dialog.open()).toBe(true);
+    expect(dialog.unavailableReason()).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+    expect(page.provisioning.status()).toBe('READY');
+    expect(page.verifyingBaseline()).toBe(true);
+    expect(dialog.unavailableReason()).not.toBeNull();
+
+    const refs: TemplateRefExpectation[] = [
+      { ref: 'refs/heads/main', sha: 'verified-main-sha' },
+      { ref: 'refs/heads/tests', sha: null },
+    ];
+    baselineRead.next({ files: snapshot, refs });
+    baselineRead.complete();
+    fixture.detectChanges();
+
+    // The original resource still carries SNAPSHOT; only the adopted baseline advanced.
+    expect(api.templateSource()).toBe('SNAPSHOT');
+    expect(page.componentAddOpen()).toBe(true);
+    expect(dialog.unavailableReason()).toBeNull();
+    expect(page.draftFiles().find(file => file.path === MAIN)?.content).toBe(
+      'class Main { int a; }',
+    );
+    expect(api.adoptBaselineRefs).toHaveBeenLastCalledWith(refs);
+    expect(api.templateFiles.reload).not.toHaveBeenCalled();
+  });
+
+  it('keeps the component dialog blocked after failed verification even without snapshot headers', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateBaseline.mockReturnValue(throwError(() => new Error('Repository read failed')));
+    render({ status: 'PROVISIONING', source: 'REPOSITORY' });
+    const page = fixture.componentInstance;
+    vi.spyOn(page.componentAdd, 'open').mockImplementation(() => undefined);
+    vi.spyOn(page.componentAdd, 'block').mockReturnValue(null);
+    page.openComponentAdd();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(ComponentAddDialogComponent))
+      .componentInstance as ComponentAddDialogComponent;
+
+    expect(dialog.unavailableReason()).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    expect(page.provisioning.status()).toBe('READY');
+    expect(page.verifyFailed()).toBe(true);
+    expect(dialog.open()).toBe(true);
+    expect(dialog.unavailableReason()).not.toBeNull();
+  });
+
+  it('unblocks the component dialog when the detail still says PROVISIONING but the poller read READY', () => {
+    api.provisioningStatus.mockReturnValue(of(reply('READY')));
+    api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'verified-main-sha'));
+    render({ status: 'PROVISIONING', source: 'REPOSITORY' });
+    const page = fixture.componentInstance;
+    vi.spyOn(page.componentAdd, 'open').mockImplementation(() => undefined);
+    vi.spyOn(page.componentAdd, 'block').mockReturnValue(null);
+    page.openComponentAdd();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(ComponentAddDialogComponent))
+      .componentInstance as ComponentAddDialogComponent;
+
+    expect(dialog.unavailableReason()).not.toBeNull();
+    vi.advanceTimersByTime(1000);
+    fixture.detectChanges();
+
+    // Nothing reloads the challenge detail when the repository becomes ready, so the only source
+    // that leaves PROVISIONING is the poller: it has to unblock the dialog on its own.
+    expect(api.challenge.value()).toMatchObject({ provisioningStatus: 'PROVISIONING' });
+    expect(page.provisioning.status()).toBe('READY');
+    expect(page.verifyingBaseline()).toBe(false);
+    expect(page.verifyFailed()).toBe(false);
+    expect(dialog.open()).toBe(true);
+    expect(dialog.unavailableReason()).toBeNull();
   });
 
   it('re-applies disjoint local edits on top of a different repository baseline', () => {

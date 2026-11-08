@@ -16,7 +16,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
@@ -25,9 +25,10 @@ import students from '../../testing/credits/professor-students.json';
 import student from '../../testing/credits/professor-student.json';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
+import { LoggerService } from '../../../../core/logger/logger.service';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {}
 
 describe('CohortAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CohortAiCreditsPageComponent>>;
@@ -93,8 +94,8 @@ describe('CohortAiCreditsPageComponent', () => {
       ],
     })
       .overrideComponent(CohortAiCreditsPageComponent, {
-        remove: { imports: [CourseAiSettingsComponent] },
-        add: { imports: [SettingsStub] },
+        remove: { imports: [CourseAiHeaderComponent] },
+        add: { imports: [HeaderStub] },
       })
       .compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -166,7 +167,7 @@ describe('CohortAiCreditsPageComponent', () => {
     TestBed.inject(ApplicationRef).tick();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(5);
-    expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
+    expect(host.querySelector('app-course-ai-header')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(http.match(() => true)).toEqual([]);
   });
@@ -427,6 +428,81 @@ describe('CohortAiCreditsPageComponent', () => {
     administration.clearSelection();
     tick();
     expect(administration.recipients()).toEqual([]);
+  });
+  it('chooses the student from their detail only after leaving the parameter, which moves the focus', async () => {
+    fixture.destroy();
+    snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    let navigated!: (done: boolean) => void;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(
+      new Promise<boolean>(resolve => (navigated = resolve)),
+    );
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+    canWrite.set(true);
+    await load();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    expect(administration.recipients()).toEqual([]);
+    navigated(true);
+    await settle();
+    expect(administration.recipients()).toEqual([student.student_id]);
+  });
+  it('still chooses the student when leaving the parameter fails', async () => {
+    fixture.destroy();
+    snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('blocked'));
+    const logged = vi
+      .spyOn(TestBed.inject(LoggerService), 'error')
+      .mockImplementation(() => undefined);
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+    canWrite.set(true);
+    await load();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    await settle();
+    expect(logged).toHaveBeenCalled();
+    expect(administration.recipients()).toEqual([student.student_id]);
+  });
+  it('does not choose the student when the page is gone before the navigation ends', async () => {
+    fixture.destroy();
+    snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    let navigated!: (done: boolean) => void;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(
+      new Promise<boolean>(resolve => (navigated = resolve)),
+    );
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+    canWrite.set(true);
+    await load();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    const choose = vi.spyOn(administration, 'choose');
+    fixture.destroy();
+    navigated(true);
+    await fixture.whenStable();
+    expect(choose).not.toHaveBeenCalled();
+  });
+  it('chooses the student once the administration is editable again after the navigation', async () => {
+    fixture.destroy();
+    snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    let navigated!: (done: boolean) => void;
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValue(
+      new Promise<boolean>(resolve => (navigated = resolve)),
+    );
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+    canWrite.set(true);
+    await load();
+    canWrite.set(false);
+    await settle();
+    navigated(true);
+    await settle();
+    canWrite.set(true);
+    await settle();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    expect(administration.recipients()).toEqual([student.student_id]);
   });
   it('flags nobody without a credit account in a course without credit limits', async () => {
     tick();

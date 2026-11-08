@@ -1,5 +1,6 @@
 <section class="page" aria-labelledby="calibration-hub-title">
   @if (courseId(); as id) {
+    <app-course-ai-header />
     <app-course-ai-section-nav [cohortId]="id" active="calibration" />
 
     <header class="header">
@@ -45,7 +46,6 @@
             }
           }
         </p>
-        <app-course-ai-settings layout="bar" />
       </div>
     </generic-card>
 

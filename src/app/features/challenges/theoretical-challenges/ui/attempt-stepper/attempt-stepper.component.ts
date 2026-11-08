@@ -66,7 +66,20 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
         </generic-button>
         <!-- A failed save or delivery: in the bar's middle, so it never pushes the question. -->
         @if (notice(); as message) {
-          <p class="notice" role="alert" [attr.title]="message">{{ message }}</p>
+          <div class="notice">
+            <p class="notice-text" role="alert" [attr.title]="message">{{ message }}</p>
+            <!-- A save that failed for a passing reason can be sent again from here, not only by itself. -->
+            @if (noticeRetryable()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="noticeRetrying()"
+                (click)="retry.emit()"
+              >
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            }
+          </div>
         }
         <!-- Same place for both: "Siguiente" until the last question, where "Entregar" takes over. -->
         @if (isLast()) {
@@ -87,106 +100,7 @@ import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-
       </div>
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        width: 100%;
-        height: 100%;
-        min-height: 0;
-      }
-
-      /* The position, the answers and the bar fill the height they are given and never grow. */
-      .stepper {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        width: 100%;
-        height: 100%;
-        min-height: 0;
-      }
-
-      .position {
-        flex: none;
-        margin: 0;
-        font-size: var(--fs-lead);
-        font-weight: 700;
-      }
-
-      .position:focus {
-        outline: none;
-      }
-
-      /*
-       * The only part that scrolls. The gutter is always reserved, so the answers do not shift
-       * sideways when a long question brings the scrollbar in. The padding leaves room for the
-       * card's shadow, which the scroll would clip.
-       */
-      .answer-area {
-        position: relative;
-        flex: 1 1 auto;
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: 2px 8px 8px 2px;
-        scrollbar-gutter: stable;
-      }
-
-      /* Three fixed places: back on the left, next (or submit, on the last question) on the right. */
-      .bar {
-        position: relative;
-        display: grid;
-        flex: none;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        gap: 0.75rem;
-        align-items: center;
-        padding-block-start: 0.75rem;
-        border-block-start: 1px solid var(--tpi-border);
-      }
-
-      .slot-back {
-        grid-column: 1;
-      }
-
-      .slot-next {
-        grid-column: 3;
-      }
-
-      .notice {
-        grid-column: 2;
-        display: -webkit-box;
-        margin: 0;
-        overflow: hidden;
-        color: var(--tpi-danger);
-        font-size: var(--fs-small);
-        line-clamp: 2;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-      }
-
-      /*
-       * Narrow screens: the buttons lose their arrows and gaps to fit the three of them on one row,
-       * and the notice floats over the answers' bottom edge instead of taking a place in it.
-       */
-      @media (width < 768px) {
-        .bar {
-          gap: 0.5rem;
-        }
-
-        .arrow {
-          display: none;
-        }
-
-        .notice {
-          grid-column: auto;
-          position: absolute;
-          inset: auto 0 100%;
-          padding: 0.25rem 0.5rem;
-          background: var(--tpi-surface);
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./attempt-stepper.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptStepperComponent {
@@ -216,6 +130,15 @@ export class AttemptStepperComponent {
 
   /** A failed save or delivery, shown in the middle of the bar; null when there is none. */
   readonly notice = input<string | null>(null);
+
+  /** Whether the notice is a save that can be sent again: it then offers "Reintentar". */
+  readonly noticeRetryable = input(false);
+
+  /** Whether that save is on its way again, so "Reintentar" waits. */
+  readonly noticeRetrying = input(false);
+
+  /** "Reintentar" of the notice. */
+  readonly retry = output<void>();
 
   /** The student changed the answer. */
   readonly responseChange = output<unknown>();

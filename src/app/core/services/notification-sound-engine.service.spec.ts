@@ -64,6 +64,31 @@ describe('NotificationSoundEngineService', () => {
     expect(service.customSoundsEnabled()).toBe(true);
   });
 
+  describe('preloading the sound files', () => {
+    /** Builds a new engine and returns the spy on its preload. */
+    function freshEngine(): () => void {
+      const preload = vi
+        .spyOn(NotificationSoundEngineService.prototype, 'preloadAllBuffers')
+        .mockImplementation(() => undefined);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [NotificationSoundEngineService] });
+      TestBed.inject(NotificationSoundEngineService);
+      return preload;
+    }
+
+    it('downloads nothing while the page loads', () => {
+      const preload = freshEngine();
+      expect(preload).not.toHaveBeenCalled();
+    });
+
+    it('preloads once, on the first pointer or key press', () => {
+      const preload = freshEngine();
+      window.dispatchEvent(new Event('pointerdown'));
+      window.dispatchEvent(new Event('keydown'));
+      expect(preload).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('plays sound and suppresses immediate burst within cooldown window', () => {
     const priv = service as unknown as PrivateSoundEngine;
     const playSpy = vi.spyOn(priv, 'playCustomAudio').mockReturnValue(true);

@@ -352,6 +352,58 @@ describe('LlmGradingRubricTabComponent', () => {
     expect(fixture.componentInstance.draft()?.sections.length).toBe(1);
   });
 
+  it('asks before discarding the changes, and keeps them if the teacher cancels', () => {
+    rubricResource = mutableResource(stored);
+    render();
+    fixture.componentInstance.changeLabel(0, 'Another name');
+    fixture.detectChanges();
+
+    fixture.componentInstance.askDiscard();
+
+    expect(fixture.componentInstance.pending()).toEqual({ kind: 'discard' });
+    expect(fixture.componentInstance.pendingChanges()).toBe(1);
+
+    fixture.componentInstance.cancelPending();
+    expect(fixture.componentInstance.pending()).toBeNull();
+    expect(fixture.componentInstance.pendingChanges()).toBe(1);
+
+    fixture.componentInstance.askDiscard();
+    fixture.componentInstance.confirmPending();
+    expect(fixture.componentInstance.pending()).toBeNull();
+    expect(fixture.componentInstance.pendingChanges()).toBe(0);
+  });
+
+  it('asks before taking out a criterion or a section, and only does it once confirmed', () => {
+    rubricResource = mutableResource(stored);
+    render();
+    const criteria = fixture.componentInstance.draft()!.criteria.length;
+    const sections = fixture.componentInstance.draft()!.sections.length;
+
+    fixture.componentInstance.askRemoveCriterion(0);
+    expect(fixture.componentInstance.pending()).toEqual({ kind: 'criterion', index: 0 });
+    expect(fixture.componentInstance.draft()?.criteria.length).toBe(criteria);
+    fixture.componentInstance.confirmPending();
+    expect(fixture.componentInstance.draft()?.criteria.length).toBe(criteria - 1);
+
+    fixture.componentInstance.askRemoveSection(0);
+    expect(fixture.componentInstance.pending()).toEqual({ kind: 'section', index: 0 });
+    expect(fixture.componentInstance.draft()?.sections.length).toBe(sections);
+    fixture.componentInstance.cancelPending();
+    expect(fixture.componentInstance.draft()?.sections.length).toBe(sections);
+  });
+
+  it('asks nothing while a save is in flight', () => {
+    rubricResource = mutableResource(stored);
+    render();
+    fixture.componentInstance.saving.set(true);
+
+    fixture.componentInstance.askRemoveCriterion(0);
+    fixture.componentInstance.askRemoveSection(0);
+    fixture.componentInstance.askDiscard();
+
+    expect(fixture.componentInstance.pending()).toBeNull();
+  });
+
   it('counts the changed fields and discards them', () => {
     rubricResource = mutableResource(stored);
     render();

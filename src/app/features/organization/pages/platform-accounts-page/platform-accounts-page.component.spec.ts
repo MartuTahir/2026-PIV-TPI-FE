@@ -80,6 +80,11 @@ interface Internals {
   resendInvitation: (invitation: PlatformAccountInvitation) => void;
   revokeInvitation: (invitation: PlatformAccountInvitation) => void;
   runMenu: (account: PlatformAccount, item: { id: string; label: string }) => void;
+  invitationMenuItems: () => { id: string; label: string; danger?: boolean; disabled?: boolean }[];
+  runInvitationMenu: (
+    invitation: PlatformAccountInvitation,
+    item: { id: string; label: string },
+  ) => void;
   confirmSuspend: () => void;
 }
 
@@ -251,7 +256,7 @@ describe('PlatformAccountsPageComponent', () => {
 
   it('does not expose the invitation controls without the account write permission', () => {
     expect(root().querySelector('.toolbar-new')).toBeNull();
-    expect(root().textContent).not.toContain('Invitar cuenta');
+    expect(root().textContent).not.toContain('Nuevo usuario');
   });
 
   it('offers the invitation to those who can manage accounts', () => {
@@ -461,12 +466,33 @@ describe('PlatformAccountsPageComponent', () => {
     expect(root().textContent).toContain('pending@example.edu');
     // The kit gives every row its own `listitem` role, so the list is announced with its items.
     expect(root().querySelectorAll('.invitation-list > [role="listitem"]')).toHaveLength(1);
+    // The list sits in a card and shows when each invitation was sent and when it expires.
+    expect(root().querySelector('.invitations generic-card .invitation-list')).not.toBeNull();
+    expect(root().querySelector('.invitation-list')?.textContent).toContain('Enviada:');
+    expect(root().querySelector('.invitation-list')?.textContent).toContain('Vence:');
 
     internals().resendInvitation(sampleInvitation);
     expect(resendInvitation).toHaveBeenCalledWith('invitation-1');
     internals().revokeInvitation(sampleInvitation);
     expect(revokeInvitation).toHaveBeenCalledWith('invitation-1');
     expect(invitationsResource.reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers resend and revoke in the menu of each invitation, revoke marked as dangerous', () => {
+    canManage.set(true);
+    invitationsResource.value.set([sampleInvitation]);
+    fixture.detectChanges();
+
+    expect(root().querySelectorAll('.invitation-list generic-dropdown')).toHaveLength(1);
+    expect(internals().invitationMenuItems()).toEqual([
+      { id: 'resend', label: 'Reenviar', disabled: false },
+      { id: 'revoke', label: 'Revocar', danger: true, disabled: false },
+    ]);
+
+    internals().runInvitationMenu(sampleInvitation, { id: 'resend', label: 'Reenviar' });
+    expect(resendInvitation).toHaveBeenCalledWith('invitation-1');
+    internals().runInvitationMenu(sampleInvitation, { id: 'revoke', label: 'Revocar' });
+    expect(revokeInvitation).toHaveBeenCalledWith('invitation-1');
   });
 
   it('says an invitation is no longer valid when revoking it finds it used or expired', () => {
@@ -495,7 +521,7 @@ describe('PlatformAccountsPageComponent', () => {
     fixture.detectChanges();
 
     expect(root().textContent).toContain('pending@example.edu');
-    expect(root().querySelector('.invitation-actions')).toBeNull();
+    expect(root().querySelector('.invitation-list generic-dropdown')).toBeNull();
   });
 
   it('asks before suspending an account and reloads the directory afterwards', () => {

@@ -13,6 +13,7 @@ import {
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { I18nPort, LangCode } from '../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
@@ -71,6 +72,7 @@ function quiet(): { context: HttpContext } {
 @Injectable({ providedIn: 'root' })
 export class ReportExportService {
   private readonly http = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort);
 
   /**
    * Asks the backend for an export; it answers 202 with the job PENDING.
@@ -86,11 +88,16 @@ export class ReportExportService {
       isPlatformOnly(request.exportType) || hasDefinition ? undefined : request.courseId?.trim();
     const filters = request.exportType === 'PARAMETERS_AUDIT' ? request.filters : undefined;
     const config = hasDefinition ? request.config : undefined;
-    return this.http.post<ReportExportJob, ReportExportRequest & { format: ReportExportFormat }>(
+    return this.http.post<
+      ReportExportJob,
+      ReportExportRequest & { format: ReportExportFormat; language: LangCode }
+    >(
       REPORT_EXPORTS_ENDPOINT,
       {
         exportType: request.exportType,
         format: request.format ?? 'CSV',
+        // The texts around the table of the PDF and the Excel come out in the language of the app.
+        language: this.i18n.lang(),
         ...(courseId ? { courseId } : {}),
         ...(filters ? { filters } : {}),
         ...(config ? { config } : {}),

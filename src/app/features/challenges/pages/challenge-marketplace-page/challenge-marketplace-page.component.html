@@ -92,12 +92,6 @@
       }
     </div>
 
-    <div class="visually-hidden" role="status" aria-live="polite">
-      @if (resource.isLoading()) {
-        {{ 'challengeMarketplace.loading' | t }}
-      }
-    </div>
-
     @if (resource.isLoading() && !snapshot()) {
       <div
         class="loading"

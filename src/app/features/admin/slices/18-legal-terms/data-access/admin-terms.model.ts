@@ -128,9 +128,9 @@ export interface TermsAuditFilters {
   user: string;
   /** Rows that concern someone who has this role today. */
   role: Role | '';
-  /** `YYYY-MM-DD`, from the start of that day (UTC). */
+  /** `YYYY-MM-DD`, from the start of that day (local time, the day the date field shows). */
   from: string;
-  /** `YYYY-MM-DD`, up to the end of that day (UTC). */
+  /** `YYYY-MM-DD`, up to the end of that day (local time, the day the date field shows). */
   to: string;
 }
 

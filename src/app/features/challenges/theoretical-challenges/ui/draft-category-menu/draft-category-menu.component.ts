@@ -19,8 +19,12 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
   CATEGORY_NAME_MAX_LENGTH,
+  CategoryRow,
   ItemCategory,
   MAX_CATEGORIES_PER_ITEM,
+  categoryLabels,
+  categoryRows,
+  hasParent,
 } from '../../data-access/item-category.models';
 
 /** A category checked or unchecked in the menu. */
@@ -68,12 +72,20 @@ export class DraftCategoryMenuComponent {
 
   protected readonly nameMax = CATEGORY_NAME_MAX_LENGTH;
 
-  /** The names of the categories chosen, in the order of the professor's list. */
+  /** The categories in tree order: each one followed by its subcategories, indented. */
+  protected readonly rows = computed((): CategoryRow[] =>
+    this.categories().some(hasParent)
+      ? categoryRows(this.categories())
+      : this.categories().map(category => ({ category, depth: 0 as const })),
+  );
+
+  /** The names of the categories chosen, in tree order; a subcategory says its parent. */
   protected readonly chosenNames = computed(() => {
     const chosen = new Set(this.selected());
-    return this.categories()
-      .filter(category => chosen.has(category.id))
-      .map(category => category.name)
+    const labels = categoryLabels(this.categories());
+    return this.rows()
+      .filter(({ category }) => chosen.has(category.id))
+      .map(({ category }) => labels.get(category.id) ?? category.name)
       .join(', ');
   });
 

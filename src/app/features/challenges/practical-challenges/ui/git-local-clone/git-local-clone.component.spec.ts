@@ -620,11 +620,37 @@ describe('GitLocalCloneComponent', () => {
     expect(generated[0]?.expiration).not.toHaveProperty('days');
   });
 
+  it('starts a custom expiration on today, and keeps a date already picked', () => {
+    const component = fixture.componentInstance;
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    component.generate.subscribe(request => generated.push(request));
+    component.setDeviceLabel('Notebook');
+
+    component.setExpirationMode('custom');
+    fixture.detectChanges();
+
+    expect(component.customDate()).toBe(component.todayIso);
+    expect(component.customDateError()).toBe('');
+    expect(submitButton()?.disabled).toBe(false);
+    submitForm();
+    expect(generated.at(-1)?.expiration).toEqual({
+      mode: 'DATE',
+      expiresOn: component.todayIso,
+      timeZone: component.timeZone,
+    });
+
+    component.setCustomDate('2099-12-20');
+    component.setExpirationMode('180');
+    component.setExpirationMode('custom');
+    expect(component.customDate()).toBe('2099-12-20');
+  });
+
   it('blocks generation for an empty or past custom date and keeps the typed name', () => {
     const generated: TeacherGitAuthorizationRequest[] = [];
     fixture.componentInstance.generate.subscribe(request => generated.push(request));
     fixture.componentInstance.setDeviceLabel('Notebook');
     fixture.componentInstance.setExpirationMode('custom');
+    fixture.componentInstance.setCustomDate('');
     fixture.detectChanges();
 
     expect(submitButton()?.disabled).toBe(true);

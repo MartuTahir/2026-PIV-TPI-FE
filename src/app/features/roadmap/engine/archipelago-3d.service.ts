@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
+import { releaseRenderer } from '../../../core/three/release-renderer';
 import {
   ATMOSPHERE_PALETTES,
   type ArchipelagoAtmosphere,
@@ -4391,9 +4392,7 @@ export class Archipelago3dService {
     }
     this.boatPlaceholder = null;
 
-    if (this.renderer) {
-      this.renderer.dispose();
-    }
+    releaseRenderer(this.renderer);
     if (this.scene) {
       this.scene.clear();
     }

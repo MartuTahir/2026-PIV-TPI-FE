@@ -26,6 +26,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
 import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
+import { effectivePercentage } from '../../data-access/totals/grading-totals';
 import {
   METHODS_CARD_TYPE_ID,
   SCORING_MODES,
@@ -35,6 +36,7 @@ import {
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import {
   countClassMethodsErrors,
+  SelectorKind,
   validateClassMethods,
 } from '../../data-access/test-tree/class-methods-validation';
 import { TestClass, TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
@@ -110,6 +112,8 @@ export class TestCardComponent {
   readonly canDuplicate = input(true);
   readonly treeStatus = input<TestTreeStatus>('manual');
   readonly classes = input<readonly TestClass[]>([]);
+  /** How the class and methods of this card are named: Java binary names, or Vitest paths and titles. */
+  readonly selectorKind = input<SelectorKind>('java');
   /** Sandbox validation errors of this card (HU-8.3-T9). */
   readonly serverErrors = input<readonly ServerFieldError[]>([]);
   readonly allTouched = input(false);
@@ -151,7 +155,11 @@ export class TestCardComponent {
   readonly selectsMethods = computed(() => this.card().typeId === METHODS_CARD_TYPE_ID);
 
   private readonly classMethodsErrors = computed(() =>
-    validateClassMethods(this.card(), { status: this.treeStatus(), classes: this.classes() }),
+    validateClassMethods(
+      this.card(),
+      { status: this.treeStatus(), classes: this.classes() },
+      this.selectorKind(),
+    ),
   );
 
   /** Fields whose local error hides the Sandbox one: the local error is the one shown. */
@@ -210,11 +218,39 @@ export class TestCardComponent {
     return this.card().className || this.i18n.t('autoGrading.cardUi.noClass');
   });
 
+  /** "Componente: web" when the chosen class belongs to a composition component; empty otherwise. */
+  readonly componentText = computed(() => {
+    this.i18n.lang();
+    const component = this.classes().find(
+      testClass => testClass.name === this.card().className,
+    )?.component;
+    return component === undefined
+      ? ''
+      : this.i18n.t('autoGrading.testTree.componentHint', { id: component });
+  });
+
   readonly typeText = computed(() => {
     this.i18n.lang();
     return this.errors().typeId
       ? this.i18n.t('autoGrading.cards.typeUnavailable')
       : this.typeLabel();
+  });
+
+  /** Sum of the weights of all the tests, to say what share of it this test is worth. */
+  readonly totalWeight = input(0);
+
+  /** What the test will be worth once the Sandbox normalizes the weights, e.g. `≈ 33,33 %`. */
+  readonly percentageText = computed(() => {
+    const lang = this.i18n.lang();
+    const percentage = effectivePercentage(this.card().points, this.totalWeight());
+    if (percentage === null) {
+      return '';
+    }
+    const p = new Intl.NumberFormat(lang, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(percentage);
+    return this.i18n.t('autoGrading.cardUi.percentage', { p });
   });
 
   readonly pointsText = computed(() => {
@@ -223,10 +259,9 @@ export class TestCardComponent {
     if (rawPoints === null) {
       return this.i18n.t('autoGrading.cards.pointsUnset');
     }
-    const points = Number(rawPoints.toFixed(2));
-    return points === 1
-      ? this.i18n.t('autoGrading.cardUi.pt')
-      : this.i18n.t('autoGrading.cardUi.pts', { n: points });
+    const weight = this.i18n.t('autoGrading.cardUi.weight', { n: Number(rawPoints.toFixed(2)) });
+    const percentage = this.percentageText();
+    return percentage ? `${weight} · ${percentage}` : weight;
   });
 
   readonly scoringText = computed(() => {

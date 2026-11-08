@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceSummary } from '../../evidence-panel.models';
 import { EvidenceSummaryHeaderComponent } from './evidence-summary-header.component';
@@ -79,10 +80,8 @@ describe('EvidenceSummaryHeaderComponent', () => {
     expect(text).not.toContain('s-1');
     expect(text).not.toContain('intento-1');
     expect(text).toContain('Nombre del alumno no disponible');
-    const range = new Intl.DateTimeFormat('es-AR', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).formatRange(Date.parse('2026-01-01T00:00:00Z'), Date.parse('2026-01-01T01:00:00Z'));
+    const formatter = TestBed.inject(RegionalFormatService);
+    const range = `${formatter.dateTime('2026-01-01T00:00:00Z')} – ${formatter.dateTime('2026-01-01T01:00:00Z')}`;
     expect(text).toContain(range);
   });
 

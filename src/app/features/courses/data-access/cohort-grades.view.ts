@@ -1,5 +1,7 @@
+import { formatPlatformNumber, numberSeparators } from '../../../core/format';
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
 import {
+  ChallengeSubmissions,
   CourseGradeBreakdown,
   CourseGradeChallenge,
   CourseGradeMatrix,
@@ -9,11 +11,12 @@ import {
   GradeContentType,
   GradebookCell,
   GradebookColumn,
-  GradebookFilters,
   GradebookRoadmapDto,
   GradebookRow,
+  GradebookSnapshot,
   GradebookStudent,
 } from './cohort-grades.models';
+import { neutralizeCsvFormula } from '../../../core/utils/csv-formula';
 
 /** Trimmed text, or null when it is missing or blank. */
 const nonBlank = (value: string | null | undefined): string | null => {
@@ -99,8 +102,10 @@ export function gradedColumns(
     });
 }
 
-/** Validated, active students of the cohort, sorted by name. */
-export function gradebookStudents(participants: CohortParticipant[]): GradebookStudent[] {
+/**
+ * Validated, active students of the cohort, keeping the order from the backend (no frontend re-sorting).
+ */
+export function toGradebookStudents(participants: CohortParticipant[]): GradebookStudent[] {
   return participants
     .filter(
       participant =>
@@ -113,8 +118,14 @@ export function gradebookStudents(participants: CohortParticipant[]): GradebookS
       fullName: participantName(participant),
       studentNumber: nonBlank(participant.studentNumber),
       groupIds: participantGroupIds(participant),
-    }))
-    .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es', { sensitivity: 'base' }));
+    }));
+}
+
+/** Validated, active students of the cohort, sorted by name. */
+export function gradebookStudents(participants: CohortParticipant[]): GradebookStudent[] {
+  return toGradebookStudents(participants).sort((a, b) =>
+    a.fullName.localeCompare(b.fullName, 'es', { sensitivity: 'base' }),
+  );
 }
 
 function participantName(participant: CohortParticipant): string {
@@ -183,35 +194,30 @@ export function gradebookRows(
   });
 }
 
-/** Lower-cased text without accents, so "Pérez" matches "perez". */
-const searchable = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-/** Narrows the visible rows; filters never change a grade. */
-export function filterGradebookRows(
-  rows: GradebookRow[],
-  filters: GradebookFilters,
-): GradebookRow[] {
-  const query = searchable(filters.search.trim());
-  const challengeId = filters.challengeId ?? '';
-  return rows.filter(
-    row =>
-      (!query ||
-        searchable(row.student.fullName).includes(query) ||
-        searchable(row.student.studentNumber ?? '').includes(query)) &&
-      (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
-      (!challengeId || row.cells.some(cell => cell.challengeId === challengeId)),
-  );
+/**
+ * One entry per challenge with how many roster students submitted, passed and wait for a correction.
+ * The ones with the most pending corrections come first; ties keep the roadmap order.
+ */
+export function challengeSubmissions(snapshot: GradebookSnapshot): ChallengeSubmissions[] {
+  const rows = gradebookRows(snapshot.students, snapshot.columns, snapshot.matrix);
+  const count = (index: number, states: readonly GradeCellState[]): number =>
+    rows.filter(row => states.includes(row.cells[index].state)).length;
+  return snapshot.columns
+    .map((column, index) => ({
+      challengeId: column.challengeId,
+      title: column.title,
+      contentType: column.contentType ?? null,
+      students: rows.length,
+      submitted: count(index, ['passed', 'failed', 'pendingCorrection']),
+      passed: count(index, ['passed']),
+      pendingCorrection: count(index, ['pendingCorrection']),
+    }))
+    .sort((a, b) => b.pendingCorrection - a.pendingCorrection);
 }
 
 /** Score as shown to people: Motor's 0-100 scale, at most one decimal, in the active locale. */
-export function formatGradeScore(score: number | null, locale: string): string | null {
-  return score === null
-    ? null
-    : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(score);
+export function formatGradeScore(score: number | null, locale?: string): string | null {
+  return score === null ? null : formatPlatformNumber(score, '1.0-1', locale);
 }
 
 /** Challenge ids and the mandatory subset Motor needs to grade exactly the cohort's columns. */
@@ -225,6 +231,21 @@ export function gradebookScope(columns: GradebookColumn[]): {
       .filter(column => column.mandatory)
       .map(column => column.challengeId),
   };
+}
+
+/**
+ * Whether two column lists send the same scope to Motor: the same challenges, in the same order,
+ * with the same mandatory ones. A reload that brings new objects but the same scope is not a new read.
+ */
+export function sameGradebookScope(a: GradebookColumn[], b: GradebookColumn[]): boolean {
+  return (
+    a === b ||
+    (a.length === b.length &&
+      a.every(
+        (column, index) =>
+          column.challengeId === b[index].challengeId && column.mandatory === b[index].mandatory,
+      ))
+  );
 }
 
 /** Breakdown challenges in the gradebook's column order; any extra one Motor sent goes last. */
@@ -248,16 +269,21 @@ export interface GradebookCsvLabels {
   courseStatus: Record<CourseGradeStatus, string>;
 }
 
-/** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
-const CSV_SEPARATOR = ';';
-
-const csvField = (value: string): string =>
-  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+/**
+ * One CSV field: a text a spreadsheet would run as a formula opens as plain text (CSV injection),
+ * and the field is quoted when it holds the active delimiter (`;` in es-AR, `,` in en-US), a quote
+ * or a line break, so a name such as "Doe, Jane" stays in a single cell.
+ */
+const csvField = (value: string, delimiter: string): string => {
+  const safe = neutralizeCsvFormula(value);
+  return safe.includes(delimiter) || /["\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per
  * challenge with the counted score, or the state when there is no score. Starts with a BOM so
- * spreadsheets read the accents as UTF-8.
+ * spreadsheets read the accents as UTF-8, and neutralizes any cell a spreadsheet would run as a
+ * formula, challenge titles included (CSV injection).
  */
 export function gradebookCsv(
   columns: GradebookColumn[],
@@ -279,9 +305,12 @@ export function gradebookCsv(
     formatGradeScore(row.finalScore, locale) ?? '',
     labels.courseStatus[row.status],
   ]);
+  const delimiter: string = numberSeparators(locale).csvDelimiter;
   return (
     '﻿' +
-    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
+    [header, ...lines]
+      .map(line => line.map(value => csvField(value, delimiter)).join(delimiter))
+      .join('\r\n') +
     '\r\n'
   );
 }

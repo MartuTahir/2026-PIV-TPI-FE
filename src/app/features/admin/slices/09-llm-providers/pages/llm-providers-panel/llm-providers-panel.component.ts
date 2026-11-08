@@ -1,10 +1,14 @@
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -21,8 +25,11 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
+  GenericPopover,
   GenericSkeleton,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -93,6 +100,17 @@ const VIEW_KEY = 'tpi.view.admin.llmProviders';
 const CARDS_PAGE_SIZE = 6;
 const LIST_PAGE_SIZE = 10;
 
+const orderKey = (scope: string): string => `tpi.order.admin.llmProviders.${scope}`;
+
+function savedOrder(scope: string): readonly string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(orderKey(scope)) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function savedView(): ViewMode {
   try {
     return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
@@ -113,7 +131,8 @@ const PANEL_COPY: Readonly<
     {
       readonly title: string;
       readonly lede: string;
-      readonly note: string;
+      /** Shown under the title; null when the help beside the title already says it. */
+      readonly note: string | null;
       readonly emptyTitle: string;
       readonly empty: string;
     }
@@ -122,21 +141,21 @@ const PANEL_COPY: Readonly<
   global: {
     title: 'admin.llm.providers.title',
     lede: 'admin.llm.providers.lede',
-    note: 'admin.llm.providers.globalNote',
+    note: null,
     emptyTitle: 'admin.llm.providers.emptyTitle',
     empty: 'admin.llm.providers.empty',
   },
   course: {
     title: 'admin.llm.providers.courseTitle',
     lede: 'admin.llm.providers.courseLede',
-    note: 'admin.llm.providers.courseBudget',
+    note: null,
     emptyTitle: 'admin.llm.providers.emptyCourseTitle',
     empty: 'admin.llm.providers.emptyCourse',
   },
   mine: {
     title: 'admin.llm.providers.mineTitle',
     lede: 'admin.llm.providers.mineLede',
-    note: 'admin.llm.providers.mineNote',
+    note: null,
     emptyTitle: 'admin.llm.providers.emptyMineTitle',
     empty: 'admin.llm.providers.emptyMine',
   },
@@ -151,11 +170,16 @@ const ONNX_PROTOCOL = 'onnx-local';
   selector: 'app-llm-providers-panel',
   imports: [
     AnnouncePaginationDirective,
+    CdkDrag,
+    CdkDropList,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
+    GenericPopover,
     GenericSkeleton,
+    GenericTitle,
     GenericViewToggle,
     HelpHintComponent,
     KeyFundsDrawerComponent,
@@ -179,6 +203,11 @@ export class LlmProvidersPanelComponent {
   private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
+  /**
+   * What each key spent this month, by key id and already formatted. Only the teacher's own keys
+   * have it: the card then leads with it, and the detail shows it as its first block.
+   */
+  readonly spentByKey = input<Readonly<Record<string, string>>>({});
   /** "Ir a Modelos LLM" from the remove confirmation. */
   readonly goToModels = output<void>();
   /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */
@@ -197,7 +226,21 @@ export class LlmProvidersPanelComponent {
   private readonly protocolList = computed(() => valueOr(this.protocols, []));
   readonly vaultStatus = computed(() => valueOr(this.status, undefined));
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   readonly mode = signal<ViewMode>(savedView());
+  /** The ids of the providers in the order the person left them, kept per scope in this browser. */
+  private readonly order = linkedSignal<readonly string[]>(() => savedOrder(this.scope().kind));
+  /** Every provider in the chosen order; the ones without a saved place go last, as they came. */
+  private readonly sorted = computed(() => {
+    const order = this.order();
+    const rank = (card: ProviderCard): number => {
+      const index = order.indexOf(card.id);
+      return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    return [...this.cardList()].sort((a, b) => rank(a) - rank(b));
+  });
   readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
   /**
    * Keeps the first visible provider on screen when the page size changes with the view (cards
@@ -219,6 +262,8 @@ export class LlmProvidersPanelComponent {
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
 
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** The page title on the Backoffice screen; a section under the host page title elsewhere. */
+  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
   /**
    * The global providers are written with `llm.provider.write` and their key funds with
    * `llm.consumption.write`, codes an organization ADMIN does not hold: it reads them only.
@@ -234,12 +279,58 @@ export class LlmProvidersPanelComponent {
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
   /** What this list is, behind the "i" beside the title (the scope picks the topic). */
   readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
+  /** How the keys are kept, behind the "Tus claves se guardan de forma segura" button. */
   readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
+  readonly secureHelpOpen = signal(false);
   readonly vaultDown = computed(() => this.vaultStatus()?.reachable === false);
   readonly total = computed(() => this.cardList().length);
   readonly visible = computed(() =>
-    this.cardList().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
+    this.sorted().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
   );
+
+  /** @param event a provider dropped in its new place of the page */
+  drop(event: CdkDragDrop<unknown>): void {
+    const offset = this.page() * this.pageSize();
+    this.reorder(offset + event.previousIndex, offset + event.currentIndex);
+  }
+
+  /**
+   * Keyboard alternative to dragging: the handle moves the provider one place inside its page
+   * and keeps the focus on it.
+   *
+   * @param index the place of the provider in the page now
+   * @param offset -1 to move it earlier, 1 later
+   */
+  moveCard(index: number, offset: -1 | 1): void {
+    const id = this.visible()[index]?.id;
+    const target = index + offset;
+    if (!id || target < 0 || target >= this.visible().length) {
+      return;
+    }
+    const base = this.page() * this.pageSize();
+    this.reorder(base + index, base + target);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-item="${id}"] .card-handle`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private reorder(from: number, to: number): void {
+    const ids = this.sorted().map(card => card.id);
+    if (from === to || to < 0 || to >= ids.length) {
+      return;
+    }
+    moveItemInArray(ids, from, to);
+    this.order.set(ids);
+    try {
+      localStorage.setItem(orderKey(this.scope().kind), JSON.stringify(ids));
+    } catch {
+      // The order is a convenience: without storage it lasts until the page is reloaded.
+    }
+  }
   readonly keyCount = computed(() => this.cardList().filter(card => this.needsKeyFor(card)).length);
   /**
    * llm-service's test protocol ("Fake (modo de prueba)") is not offered as a real provider, and

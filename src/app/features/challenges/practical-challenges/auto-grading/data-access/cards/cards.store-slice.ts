@@ -13,13 +13,10 @@ import { generateUuidV4 } from '../../../../../../core/utils/secure-random-uuid'
 import { GradingProfile } from '../auto-grading.models';
 
 import { validateCards } from './card-validation';
+import { MAX_TESTS } from '../totals/grading-totals';
+
 import { slugify, uniqueSlug } from './slug';
 import { TestCard, TestCardDraft, TestCardScoring, TestCardVisibility } from './test-card.model';
-
-/**
- * Maximum number of test cards: each one is worth at least 1 of the 100 points.
- */
-export const MAX_TEST_CARDS = 100;
 
 /**
  * Optional factory of client-only card uids, for deterministic tests. Without a provider the
@@ -61,7 +58,7 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
   return signalStoreFeature(
     withState<TestCardsState>({ cards: [], retiredIds: [], savedCardIds: [], revision: 0 }),
     withComputed(store => ({
-      canAddCard: computed(() => store.cards().length < MAX_TEST_CARDS),
+      canAddCard: computed(() => store.cards().length < MAX_TESTS),
       cardErrors: computed(() =>
         validateCards(
           store.cards(),
@@ -333,7 +330,7 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
          * @param drafts new card drafts to append
          */
         batchAddCards(drafts: readonly TestCardDraft[]): void {
-          const room = Math.max(0, MAX_TEST_CARDS - store.cards().length);
+          const room = Math.max(0, MAX_TESTS - store.cards().length);
           const accepted = drafts.slice(0, room);
           const taken = allTakenIds(null);
           const newCards: TestCard[] = accepted.map(draft => {

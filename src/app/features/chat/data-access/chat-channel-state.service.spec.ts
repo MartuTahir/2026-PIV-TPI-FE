@@ -5,11 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MessageBlockedFeedback, SendStompChatMessagePayload } from './chat.models';
 import type { ChatMessageModeratedEvent } from './chat-reports.models';
-import {
-  AGENT_WAIT_MS,
-  ChatChannelStateService,
-  CHAT_FEEDBACK_DESTINATION,
-} from './chat-channel-state.service';
+import { ChatChannelStateService, CHAT_FEEDBACK_DESTINATION } from './chat-channel-state.service';
+import { ChatRecencyService } from './chat-recency.service';
 import { ChatStompService } from './chat-stomp.service';
 
 class MockChatStompService {
@@ -400,6 +397,41 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
     });
   });
 
+  describe('Order of the chat list', () => {
+    it('moves the room to the top for a message of the person and of anyone else', () => {
+      const recency = new ChatRecencyService();
+      const injector = Injector.create({
+        providers: [
+          ChatChannelStateService,
+          { provide: ChatStompService, useValue: stompMock },
+          { provide: DestroyRef, useValue: { onDestroy: vi.fn() } },
+          { provide: ChatRecencyService, useValue: recency },
+        ],
+      });
+      const state = injector.get(ChatChannelStateService);
+      state.initializeChannel('channel-101');
+      state.sendMessage('user-99', 'Mio');
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-1',
+        channelId: 'channel-101',
+        authorId: 'user-99',
+        body: 'Mio',
+        createdAt: '2026-11-06T12:00:00Z',
+      });
+      expect(recency.latest().get('channel-101')).toBe('2026-11-06T12:00:00Z');
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-2',
+        channelId: 'channel-101',
+        authorId: 'other-user',
+        body: 'Respuesta',
+        createdAt: '2026-11-06T12:05:00Z',
+      });
+      expect(recency.latest().get('channel-101')).toBe('2026-11-06T12:05:00Z');
+    });
+  });
+
   describe('Replies (HU3/22)', () => {
     const PARENT_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
 
@@ -701,6 +733,114 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(updated.blockedAt).toBe('2026-10-19T14:30:00Z');
     });
 
+    describe('Reported messages (report flow)', () => {
+      const line = (id: string, extra: Record<string, unknown> = {}) => ({
+        id,
+        authorId: 'user-offender',
+        authorRole: 'STUDENT',
+        content: 'texto original',
+        createdAt: '2026-10-19T14:00:00Z',
+        ...extra,
+      });
+
+      beforeEach(() => service.initializeChannel('channel-101'));
+
+      it('keeps a reported line in review after a reload, marked as reported and not reportable again', () => {
+        service.seedDelivered(
+          [line('m1', { moderation: 'PENDING', reported: true, content: 'Mensaje en revisión' })],
+          'viewer-1',
+        );
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('DELIVERED');
+        expect(message.moderationStatus).toBe('PENDING_REVIEW');
+        expect(message.text).toBe('Mensaje en revisión');
+        expect(service.reportedMessageIds().has('m1')).toBe(true);
+        expect(service.clearedReportIds().has('m1')).toBe(false);
+      });
+
+      it('shows a line the verdict took down as removed for conduct after a reload', () => {
+        service.seedDelivered(
+          [line('m2', { moderation: 'BLOCKED', reported: true, content: 'Mensaje eliminado' })],
+          'viewer-1',
+        );
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('BLOCKED');
+        expect(message.moderationStatus).toBe('BLOCKED');
+        expect(message.conductBlock).toBe(true);
+        expect(service.reportedMessageIds().has('m2')).toBe(true);
+      });
+
+      it('gives a reported line the moderation let stand its reviewed mark after a reload', () => {
+        service.seedDelivered([line('m3', { reported: true })], 'viewer-1');
+
+        expect(service.messages()[0].status).toBe('DELIVERED');
+        expect(service.reportedMessageIds().has('m3')).toBe(true);
+        expect(service.clearedReportIds().has('m3')).toBe(true);
+      });
+
+      it('shows the review of a line someone else reported without marking it as the viewer report', () => {
+        service.seedDelivered(
+          [line('m4', { moderation: 'PENDING', content: 'Mensaje en revisión' })],
+          'viewer-1',
+        );
+
+        expect(service.messages()[0].moderationStatus).toBe('PENDING_REVIEW');
+        expect(service.reportedMessageIds().has('m4')).toBe(false);
+      });
+
+      it('puts a line in review, not removed, when the in-review event arrives', () => {
+        service.seedDelivered([line('m5')], 'viewer-1');
+
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          eventType: 'MESSAGE_MODERATED',
+          messageId: 'm5',
+          channelId: 'channel-101',
+          deliveryStatus: 'PENDING',
+          moderationStatus: 'PENDING',
+          displayMessage: 'Mensaje en revisión',
+          timestamp: '2026-10-19T14:30:00Z',
+        });
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('DELIVERED');
+        expect(message.moderationStatus).toBe('PENDING_REVIEW');
+        expect(message.conductBlock).toBeUndefined();
+        expect(message.text).toBe('Mensaje en revisión');
+      });
+
+      it('gives the original text back and the reviewed mark when the verdict clears the line', () => {
+        service.seedDelivered([line('m6')], 'viewer-1');
+        service.markReported('m6');
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          eventType: 'MESSAGE_MODERATED',
+          messageId: 'm6',
+          channelId: 'channel-101',
+          deliveryStatus: 'PENDING',
+          moderationStatus: 'PENDING',
+          displayMessage: 'Mensaje en revisión',
+          timestamp: '2026-10-19T14:30:00Z',
+        });
+
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          eventType: 'MESSAGE_MODERATED',
+          messageId: 'm6',
+          channelId: 'channel-101',
+          deliveryStatus: 'DELIVERED',
+          moderationStatus: 'ALLOWED',
+          displayMessage: 'texto original',
+          timestamp: '2026-10-19T14:31:00Z',
+        });
+
+        const message = service.messages()[0];
+        expect(message.status).toBe('DELIVERED');
+        expect(message.moderationStatus).toBe('ALLOWED');
+        expect(message.text).toBe('texto original');
+        expect(service.clearedReportIds().has('m6')).toBe(true);
+      });
+    });
+
     it('returns false without mutating messages when handleMessageModeratedEvent receives null or non-existent messageId', () => {
       service.initializeChannel('channel-101');
       service.seedDelivered(
@@ -852,26 +992,10 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
     });
   });
 
-  describe('The course @agente', () => {
-    const MINE = 'mine-1';
-    const replyToMine = {
-      messageId: MINE,
-      type: 'QUOTE' as const,
-      authorId: 'user-99',
-      content: '@agente ¿qué es una pila?',
-      available: true,
-    };
-
+  describe('Old messages of the course @agente', () => {
     beforeEach(() => service.initializeChannel('channel-101'));
 
-    it('waits for the agent after AGENT_PENDING and stops when its answer arrives', () => {
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_PENDING',
-        requestId: 'r-1',
-        messageId: MINE,
-      });
-      expect([...service.agentWaiting()]).toEqual([MINE]);
-
+    it('marks a live agent line with its sources', () => {
       stompMock.emitToDestination('/topic/channels/channel-101', {
         messageId: 'agent-1',
         channelId: 'channel-101',
@@ -879,11 +1003,9 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
         authorType: 'AGENT',
         body: 'Una pila es LIFO.',
         createdAt: '2026-10-22T12:00:00Z',
-        replyTo: replyToMine,
         citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
       });
 
-      expect(service.agentWaiting().size).toBe(0);
       const answer = service.messages()[0];
       expect(answer.agent).toBe(true);
       expect(answer.citations).toEqual([
@@ -891,147 +1013,27 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       ]);
     });
 
-    it('explains why the agent did not answer and forgets it when dismissed', () => {
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_PENDING',
-        requestId: 'r-1',
-        messageId: MINE,
-      });
+    it('ignores the old agent states of the feedback queue', () => {
       stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
         eventType: 'AGENT_UNAVAILABLE',
         requestId: 'r-1',
-        messageId: MINE,
-        reason: 'QUOTA_EXCEEDED',
-        retryAfterSeconds: 300,
-      });
-
-      expect(service.agentWaiting().size).toBe(0);
-      expect(service.agentNotice()).toEqual({ reason: 'QUOTA_EXCEEDED', retryAfterSeconds: 300 });
-
-      service.dismissAgentNotice();
-      expect(service.agentNotice()).toBeNull();
-    });
-
-    const pending = (messageId: string): void =>
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_PENDING',
-        requestId: `r-${messageId}`,
-        messageId,
-      });
-
-    it('stops waiting and says the agent took too long after the wait runs out', () => {
-      vi.useFakeTimers();
-      try {
-        pending(MINE);
-        vi.advanceTimersByTime(AGENT_WAIT_MS - 1);
-        expect(service.agentWaiting().size).toBe(1);
-
-        vi.advanceTimersByTime(1);
-
-        expect(service.agentWaiting().size).toBe(0);
-        expect(service.agentNotice()).toEqual({ reason: 'TIMEOUT', retryAfterSeconds: null });
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('does not time out once the agent answered', () => {
-      vi.useFakeTimers();
-      try {
-        pending(MINE);
-        stompMock.emitToDestination('/topic/channels/channel-101', {
-          messageId: 'agent-1',
-          channelId: 'channel-101',
-          authorId: 'llm-service',
-          authorType: 'AGENT',
-          body: 'Una pila es LIFO.',
-          createdAt: '2026-10-22T12:00:00Z',
-          replyTo: replyToMine,
-        });
-
-        vi.advanceTimersByTime(AGENT_WAIT_MS);
-
-        expect(service.agentNotice()).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('ends every wait of the viewer when AGENT_UNAVAILABLE names no message', () => {
-      pending(MINE);
-      pending('mine-2');
-
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_UNAVAILABLE',
-        requestId: 'r-x',
         reason: 'FAILED',
       });
 
-      expect(service.agentWaiting().size).toBe(0);
+      expect(service.messages()).toEqual([]);
+      expect(service.latestBlockedFeedback()).toBeNull();
     });
 
-    it('keeps waiting when the agent answers somebody else in the channel', () => {
-      pending(MINE);
+    it('still handles a blocked message that carries another event type', () => {
+      const blocked = vi.spyOn(service, 'handleBlockedFeedback');
+      const feedback = {
+        eventType: 'MESSAGE_BLOCKED',
+        deliveryStatus: 'BLOCKED',
+        clientMessageId: 'local-1',
+      };
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, feedback);
 
-      stompMock.emitToDestination('/topic/channels/channel-101', {
-        messageId: 'agent-2',
-        channelId: 'channel-101',
-        authorId: 'llm-service',
-        authorType: 'AGENT',
-        body: 'Otra respuesta.',
-        createdAt: '2026-10-22T12:00:00Z',
-        replyTo: { ...replyToMine, messageId: 'someone-else' },
-      });
-
-      expect([...service.agentWaiting()]).toEqual([MINE]);
-    });
-
-    it('stops waiting when the channel is left', () => {
-      pending(MINE);
-
-      service.leaveChannel('channel-101');
-
-      expect(service.agentWaiting().size).toBe(0);
-    });
-
-    it('ignores the agent states of another channel of the viewer', () => {
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_PENDING',
-        requestId: 'r-other',
-        channelId: 'channel-202',
-        messageId: 'other-1',
-      });
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_UNAVAILABLE',
-        requestId: 'r-other',
-        channelId: 'channel-202',
-        reason: 'QUOTA_EXCEEDED',
-      });
-
-      expect(service.agentWaiting().size).toBe(0);
-      expect(service.agentNotice()).toBeNull();
-    });
-
-    it('takes the agent states of this channel, with or without the channel id', () => {
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_PENDING',
-        requestId: 'r-1',
-        channelId: 'channel-101',
-        messageId: MINE,
-      });
-      pending('mine-2');
-
-      expect([...service.agentWaiting()]).toEqual([MINE, 'mine-2']);
-    });
-
-    it('treats an unknown reason as a failure', () => {
-      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        eventType: 'AGENT_UNAVAILABLE',
-        requestId: 'r-2',
-        reason: 'SOMETHING_NEW',
-      });
-
-      expect(service.agentNotice()).toEqual({ reason: 'FAILED', retryAfterSeconds: null });
+      expect(blocked).toHaveBeenCalledWith(feedback);
     });
 
     it('marks the agent lines of the history', () => {

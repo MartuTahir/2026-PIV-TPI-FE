@@ -58,70 +58,12 @@
         [label]="'challengeCreate.rules.approvalThresholdLabel' | t"
         [labelHidden]="true"
         [required]="true"
+        [ariaDescribedBy]="thresholdHintId"
         [disabled]="disabled()"
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
-    </div>
-
-    <div class="field field-coins">
-      <div class="lbl">
-        {{ 'challengeCreate.rules.coinsLabel' | t }}
-        <app-field-help placement="right" field="coins" />
-      </div>
-      <generic-input
-        type="number"
-        name="coins"
-        [value]="coinsValue()"
-        [min]="0"
-        [max]="100000"
-        [unit]="'challengeCreate.rules.coinsSuffix' | t"
-        [label]="'challengeCreate.rules.coinsLabel' | t"
-        [labelHidden]="true"
-        [disabled]="disabled()"
-        [error]="errors()['coins'] || ''"
-        (valueChange)="updateCoins($event)"
-      />
-    </div>
-
-    <div class="field field-xp">
-      <div class="lbl">
-        {{ xpLabel() }}
-        <app-field-help placement="right" field="xp" />
-      </div>
-      <generic-input
-        type="number"
-        name="xp"
-        [value]="xpPoints()"
-        [placeholder]="xpPlaceholder()"
-        [min]="xpRange().min"
-        [max]="xpRange().max"
-        [unit]="'challengeCreate.rules.xpSuffix' | t"
-        [label]="xpLabel()"
-        [labelHidden]="true"
-        [ariaDescribedBy]="xpHint() ? 'xpStdLabel' : ''"
-        [disabled]="disabled() || context().baseXp === null"
-        [error]="errors()['xp'] || ''"
-        (valueChange)="updateXp($event)"
-      />
-      @if (xpUnavailable()) {
-        <div class="hint hint-notice xp-unavailable" role="status">
-          <span>{{ 'challengeCreate.rules.xpUnavailable' | t }}</span>
-          <button
-            genericButton
-            variant="link"
-            type="button"
-            class="xp-retry"
-            (click)="xpRetry.emit()"
-          >
-            {{ 'challengeCreate.rules.xpRetry' | t }}
-          </button>
-        </div>
-      }
-      @if (xpHint(); as hint) {
-        <!-- Read with the field; the visible help of the field is its "i". -->
-        <span class="tpi-sr-only" id="xpStdLabel">{{ hint }}</span>
-      }
+      <p class="threshold-hint" [id]="thresholdHintId">{{ thresholdHint() }}</p>
     </div>
 
     <div class="field field-retries">
@@ -141,17 +83,18 @@
         />
       } @else {
         <div class="lbl">
-          {{ 'challengeCreate.rules.attemptsLabel' | t }}
+          {{ 'challengeCreate.rules.retriesLabel' | t }}
           <span class="req">*</span>
           <app-field-help placement="right" field="retries" />
         </div>
         <app-number-stepper
-          [label]="'challengeCreate.rules.attemptsLabel' | t"
-          [min]="1"
+          kind="attempts"
+          [label]="'challengeCreate.rules.retriesLabel' | t"
+          [min]="0"
           [max]="99"
-          [value]="attempts()"
+          [value]="retriesNumber()"
           [disabled]="disabled()"
-          (valueChange)="updateAttempts($event)"
+          (valueChange)="updateRetries($event)"
         />
         @if (validationErrors()['retries']) {
           <p class="err" id="retriesError" role="alert">{{ validationErrors()['retries'] }}</p>
@@ -172,29 +115,35 @@
           <app-field-help placement="right" field="timeLimitMinutes" />
         </div>
         <div class="time-parts" [class.is-off]="timeLimit() === null">
-          <generic-select
+          <generic-input
+            type="number"
+            name="timeHours"
+            [value]="'' + timeHours()"
+            [min]="0"
+            [max]="timeHoursMax()"
+            [unit]="'challengeCreate.rules.timeHoursUnit' | t"
             [label]="'challengeCreate.rules.timeHours' | t"
             [labelHidden]="true"
-            [options]="timeHourOptions()"
-            [value]="'' + timeHours()"
             [disabled]="disabled() || timeLimit() === null"
             (valueChange)="setTimeHours($event)"
           />
-          <generic-select
+          <generic-input
+            type="number"
+            name="timeMinutes"
+            [value]="'' + timeMinutes()"
+            [min]="0"
+            [max]="59"
+            [unit]="'challengeCreate.rules.timeMinutesUnit' | t"
             [label]="'challengeCreate.rules.timeMinutes' | t"
             [labelHidden]="true"
-            [options]="timeMinuteOptions()"
-            [value]="'' + timeMinutes()"
             [disabled]="disabled() || timeLimit() === null"
             (valueChange)="setTimeMinutes($event)"
           />
         </div>
-        <!-- One line kept for it, so the row never moves: the cap, or why zero cannot be. -->
-        <p class="time-note" [class.is-error]="timeLimit() === 0" role="status">
+        <!-- The live region stays in the page, so the zero error is announced when it appears. -->
+        <p class="time-note" role="status">
           @if (timeLimit() === 0) {
             {{ 'challengeCreate.rules.timeLimitZero' | t }}
-          } @else {
-            {{ 'challengeCreate.rules.timeLimitMax' | t: timeMaxParams() }}
           }
         </p>
       } @else {
@@ -245,6 +194,7 @@
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
+        [hint]="timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''"
         [options]="options().onTimeLimit"
         [value]="settings().onTimeLimit ?? defaultAction()"
         [disabled]="disabled() || timeLimit() === null"
