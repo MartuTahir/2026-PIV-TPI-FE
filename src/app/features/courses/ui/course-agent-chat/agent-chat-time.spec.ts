@@ -12,6 +12,14 @@ describe('messageClock', () => {
     expect(clock(midnight)).toBe('00:07');
   });
 
+  it('reads dates with microseconds', () => {
+    const clock = messageClock('es-AR');
+    const local = new Date(2026, 10, 6, 8, 9, 10, 123);
+    const iso = local.toISOString().replace('Z', '456Z');
+
+    expect(clock(iso)).toBe('08:09');
+  });
+
   it('gives nothing for a date it cannot read', () => {
     expect(messageClock('es-AR')('not a date')).toBe('');
   });
