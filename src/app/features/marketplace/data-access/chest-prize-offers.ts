@@ -32,6 +32,7 @@ export interface ChestPrizeOfferSource {
   readonly configuration?: {
     readonly charges?: number | null;
     readonly applicableChallenges?: ApplicableChallenges | null;
+    readonly usableInExams?: boolean | null;
     readonly multiplier?: number | null;
     readonly boostMode?: BoostMode | null;
     readonly durationMinutes?: number | null;

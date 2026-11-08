@@ -25,6 +25,13 @@
   align-content: start;
 }
 
+/* The card grows with its neighbour: the logo picker takes the spare height, so its buttons sit at
+   the bottom right. */
+.card-body.brand {
+  height: 100%;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
 .field {
   position: relative;
   display: grid;

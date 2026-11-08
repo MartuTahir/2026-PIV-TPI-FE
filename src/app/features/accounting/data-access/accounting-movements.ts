@@ -76,12 +76,33 @@ export interface WalletMovement {
   note?: string | null;
   /** The item that moved; only in a movement of the `items` resource. */
   item?: ItemLedgerEntry;
+  /**
+   * Total coins balance right after this movement, reserved coins included; null for lives, XP
+   * and items. It can differ from the available coins the wallet shows, and a reservation does not
+   * move it: reservations are not ledger entries.
+   */
+  balanceAfter?: number | null;
   occurredAt: Date;
 }
 
 /** The movement and the movements its transaction wrote in other ledgers, in that order. */
 export function movementParts(movement: WalletMovement): readonly WalletMovement[] {
   return movement.legs?.length ? [movement, ...movement.legs] : [movement];
+}
+
+/**
+ * Total coins balance after a transaction: the one of its last coins part, because a chest writes
+ * its debit and then the coins it gave. On a tie the later part wins, as parts go in writing order.
+ * Null when the transaction moved no coins.
+ */
+export function coinsBalanceOf(movement: WalletMovement): number | null {
+  const last = movementParts(movement)
+    .filter(part => part.resource === 'coins')
+    .reduce<WalletMovement | null>(
+      (latest, part) => (!latest || part.occurredAt >= latest.occurredAt ? part : latest),
+      null,
+    );
+  return last?.balanceAfter ?? null;
 }
 
 /** Movements of one calendar day, newest first. */
@@ -444,6 +465,7 @@ export function toWalletMovements(
       note: manualGrantNote(entry.movementType, entry.description),
       transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
       kind: entry.movementType,
+      balanceAfter: entry.balanceAfter,
       occurredAt: new Date(entry.createdDatetime),
     })),
     ...lives.map(entry => ({
@@ -462,6 +484,7 @@ export function toWalletMovements(
       orderId: null,
       transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
       kind: entry.movementType,
+      balanceAfter: null,
       occurredAt: new Date(entry.createdDatetime),
     })),
     // The XP of a roadmap with its own scope does not add to the course total, so listing it
@@ -498,6 +521,7 @@ export function toWalletMovements(
             entry.idAttempt,
           ),
           kind: 'XP',
+          balanceAfter: null,
           occurredAt: new Date(entry.recordedAt),
         };
       }),
@@ -526,6 +550,7 @@ export function itemsToWalletMovements(
     transactionRef: entry.transactionRef ?? null,
     kind: entry.type ?? entry.kindKey,
     item: entry,
+    balanceAfter: null,
     occurredAt: entry.occurredAt,
   }));
 }
@@ -651,21 +676,48 @@ export function mergeMovements(...lists: (readonly WalletMovement[])[]): WalletM
   return lists.flat().sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
 }
 
+/** Direction filter of the movements list, about coins only; `all` shows every movement. */
+export const MOVEMENT_DIRECTIONS = ['all', 'credit', 'debit'] as const;
+
+/** One of `MOVEMENT_DIRECTIONS`. */
+export type MovementDirection = (typeof MOVEMENT_DIRECTIONS)[number];
+
 /**
- * Applies the resource filter and a case/accent-insensitive title search. The title is the kind
- * of movement plus the title of its challenge (read from Motor, see `toWalletMovements`) or the
- * name of its item (see `itemsToWalletMovements`). A purchase of coins does not know its item
- * until it is opened, so that name is not searched.
+ * Side of the totals a coins part counts on, the same `summarizeMovements` uses, so the list and
+ * its totals agree: a correction of a grade changes what was earned whatever its sign, a refund
+ * nets what was spent and a reversed credit nets what was earned.
+ */
+function coinsDirection(part: WalletMovement): Exclude<MovementDirection, 'all'> {
+  if (part.correction) {
+    return 'credit';
+  }
+  if (part.reversal) {
+    return part.amount >= 0 ? 'debit' : 'credit';
+  }
+  return part.amount >= 0 ? 'credit' : 'debit';
+}
+
+/**
+ * Applies the resource filter, the coins direction and a case/accent-insensitive title search.
+ * The title is the kind of movement plus the title of its challenge (read from Motor, see
+ * `toWalletMovements`) or the name of its item (see `itemsToWalletMovements`). A purchase of coins
+ * does not know its item until it is opened, so that name is not searched. A direction leaves out
+ * the transactions that moved no coins, and a chest counts on both: what it cost and what it gave.
  */
 export function filterMovements(
   movements: readonly WalletMovement[],
   resource: MovementResourceFilter,
   query: string,
+  direction: MovementDirection = 'all',
 ): WalletMovement[] {
   const needle = normalize(query);
   return movements.filter(
     movement =>
       (resource === 'all' || movementParts(movement).some(part => part.resource === resource)) &&
+      (direction === 'all' ||
+        movementParts(movement).some(
+          part => part.resource === 'coins' && coinsDirection(part) === direction,
+        )) &&
       (needle === '' || normalize(movement.title).includes(needle)),
   );
 }

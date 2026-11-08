@@ -12,6 +12,7 @@ import type { BackendItemStatus } from './data-access/accounting-http/backend-ac
 import {
   COIN_KIND_KEYS,
   LIFE_KIND_KEYS,
+  MOVEMENT_DIRECTIONS,
   UNKNOWN_KIND_KEYS,
 } from './data-access/accounting-movements';
 import type { CustomRangeProblem } from './data-access/accounting-movements';
@@ -62,6 +63,7 @@ const keysBuiltInCode = (): string[] => [
   ...Object.values(ITEM_MOVEMENT_MEANINGS).map(meaning => meaning.kindKey),
   UNKNOWN_ITEM_MOVEMENT_KEY,
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
+  ...MOVEMENT_DIRECTIONS.map(direction => `accounting.movements.direction.${direction}`),
   'accounting.errors.busy.wait',
   'accounting.errors.general.title',
   ...ITEM_REJECTION_CODES.map(code => `accounting.inventory.rejected.${code}`),
