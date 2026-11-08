@@ -32,6 +32,7 @@ function fresh(
     itemType: 'SHIELD',
     itemEffect: 'ABSORB_FAILURE',
     applicableChallengeScope: 'ALL',
+    usableInExams: true,
     status,
     maxCharges: 1,
     remainingUses: 1,

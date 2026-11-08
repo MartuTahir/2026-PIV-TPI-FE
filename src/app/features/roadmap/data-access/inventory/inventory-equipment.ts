@@ -45,6 +45,9 @@ function asAccountingUnit(item: InventoryItemView): BackendEquipSummaryItem {
     itemEffect: item.itemEffect,
     // The mapper leaves out a unit whose scope it does not know, so the cast loses nothing.
     applicableChallengeScope: item.applicableChallengeScope as BackendChallengeScope,
+    // This screen only places units in rows, which do not depend on exams: a missing value
+    // changes nothing here.
+    usableInExams: item.usableInExams ?? true,
     // Narrowed by the status filter of `equippableStacks`.
     status: item.status as BackendItemStatus,
     maxCharges: item.maxCharges,

@@ -23,6 +23,8 @@ function unit(
     itemInstanceId: id,
     itemName: `Item ${id}`,
     itemType: 'SHIELD',
+    applicableChallengeScope: 'ALL',
+    usableInExams: true,
     itemEffect: `EFFECT_${id}`,
     equippedRow: row,
     status,

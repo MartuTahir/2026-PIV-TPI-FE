@@ -18,6 +18,8 @@ function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
     itemInstanceId: 'i-1',
     itemName: 'Escudo rúnico',
     itemType: 'SHIELD',
+    applicableChallengeScope: 'ALL',
+    usableInExams: true,
     status: 'AVAILABLE',
     createdDatetime: '2026-09-30T12:00:00Z',
     ...overrides,
