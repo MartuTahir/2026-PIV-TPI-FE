@@ -2103,6 +2103,20 @@ export class ComposeQuizPageComponent {
 
   // ── Save ────────────────────────────────────────────────────────────
 
+  /** Whether the loaded composition differs from the one being edited. */
+  hasUnsavedComposition(): boolean {
+    const seed = this.editSeed;
+    if (!seed) return this.editorHasEdits() || this.selected().length > 0;
+    return (
+      this.editorHasEdits() ||
+      this.selected() !== seed.selections ||
+      this.navigation() !== seed.navigation ||
+      this.randomOrder() !== seed.randomOrder ||
+      this.randomDraw() !== (seed.drawCount !== null) ||
+      (this.randomDraw() && this.drawAmount() !== seed.drawCount)
+    );
+  }
+
   /**
    * Saves the quiz of the challenge: the bound one, or `challengeId` when an embedding page saves
    * it for the challenge it has just created.
