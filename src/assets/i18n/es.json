@@ -27910,7 +27910,7 @@
         "approveAfterSave": "Guardá los cambios para poder aprobar este prompt.",
         "notStored": "El servidor no guardó tu texto del prompt: todavía no admite reglas propias. Tus cambios siguen acá, sin guardar.",
         "confirmTitle": "Aprobar el prompt definitivamente",
-        "confirmBody": "Los intentos nuevos se van a corregir con este prompt. Si lo editás después, vas a tener que volver a aprobarlo.",
+        "confirmBody": "Los intentos nuevos se van a corregir con este prompt una vez que la rúbrica esté calibrada y activa. Si lo editás después, vas a tener que volver a aprobarlo.",
         "confirmYes": "Aprobar",
         "confirmNo": "Seguir revisando",
         "approvedToast": "Prompt aprobado",

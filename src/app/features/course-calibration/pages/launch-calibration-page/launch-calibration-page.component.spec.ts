@@ -322,6 +322,17 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(toast.error).not.toHaveBeenCalled();
     });
 
+    it('treats a rubric already retired (404) as done, without an error', () => {
+      retire.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+      const gone = vi.fn();
+      page.askRetire();
+      page.retirement.confirm(gone);
+      expect(page.retirement.open()).toBe(false);
+      expect(page.retirement.conflict()).toBe('');
+      expect(gone).toHaveBeenCalledWith('p1');
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
     it('opens the scores of a run that did not pass, to recalibrate the same rubric', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       page.openRun('r1');

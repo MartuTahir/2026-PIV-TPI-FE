@@ -64,6 +64,14 @@ export class RubricRetirement {
         },
         error: (failure: unknown) => {
           this.open.set(false);
+          if (failureAnswer(failure)?.status === 404) {
+            // Already retired (or gone): the list was stale, so refresh it without an error.
+            this.target.set(null);
+            this.scope.rubrics.reload();
+            this.scope.cases.reload();
+            retired?.(target.id);
+            return;
+          }
           if (failureAnswer(failure)?.status === 409) {
             this.conflict.set(
               this.i18n.t(

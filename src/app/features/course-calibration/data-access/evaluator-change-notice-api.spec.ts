@@ -92,8 +92,13 @@ describe('noticeFailureOf', () => {
     );
   });
 
+  it('takes a notice already answered elsewhere (409 CONFLICT) as gone', () => {
+    expect(noticeFailureOf(failure(409, { code: 'CONFLICT' }))).toBe('gone');
+    expect(noticeFailureOf(failure(409, { code: 'OTHER' }))).toBe('gone');
+    expect(noticeFailureOf(failure(409))).toBe('gone');
+  });
+
   it('takes anything else for a failure to retry', () => {
-    expect(noticeFailureOf(failure(409, { code: 'OTHER' }))).toBe('failed');
     expect(noticeFailureOf(failure(500))).toBe('failed');
     expect(noticeFailureOf(failure(0))).toBe('failed');
     expect(noticeFailureOf(new Error('x'))).toBe('failed');

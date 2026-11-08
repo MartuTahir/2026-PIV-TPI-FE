@@ -61,8 +61,9 @@ export function noticeFailureOf(failure: unknown): NoticeFailure {
   const answer = failureAnswer(failure);
   if (answer?.status === 404) return 'gone';
   if (answer?.status === 403) return 'forbidden';
-  if (answer?.status === 409 && answer.body?.['code'] === CANDIDATE_NOT_ACTIVATABLE_CODE) {
-    return 'notActivatable';
+  if (answer?.status === 409) {
+    // Another tab or teacher already answered it: the server closed the notice (a retry is a 404).
+    return answer.body?.['code'] === CANDIDATE_NOT_ACTIVATABLE_CODE ? 'notActivatable' : 'gone';
   }
   return 'failed';
 }
