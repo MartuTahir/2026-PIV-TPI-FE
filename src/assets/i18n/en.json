@@ -3453,6 +3453,7 @@
     "publishNamed": "Publish {{ title }}",
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
+      "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
       "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
@@ -6727,6 +6728,8 @@
         "cohortDateMissingTitle": "The cohort end date is unavailable",
         "cohortDateMissing": "No cohort end date is available. The offer cannot be saved until this information is restored.",
         "previewUntilCohort": "No own expiry: available until the cohort ends.",
+        "until": "Expires on",
+        "untilHint": "Until when it is on sale.",
         "checkFields": "Correct the days, hours or minutes to continue.",
         "previewActive": "Own duration: {{ duration }}. If published now it expires on {{ date }} (Buenos Aires time).",
         "previewInactive": "Own duration: {{ duration }}. The duration starts counting only when you activate it.",
@@ -6747,7 +6750,9 @@
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
         "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured.",
-        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends."
+        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends.",
+        "enable": "Give it an expiry",
+        "enableHint": "With no expiry it is on sale until the cohort ends. Turned on, it starts at one week and you can move it."
       },
       "icon": {
         "label": "Icon",
@@ -6764,11 +6769,28 @@
           "amber": "Amber",
           "emerald": "Emerald",
           "crimson": "Crimson"
-        }
+        },
+        "tintTitle": "Any colour",
+        "tintNote": "Move the hue and intensity to any colour you like, or type its code.",
+        "tintAria": "Choose any colour for the icon",
+        "tintName": "colour {{ hex }}",
+        "palette": {
+          "spectrum": "Saturation and brightness",
+          "hue": "Hue",
+          "hex": "Hex code",
+          "clear": "Clear colour"
+        },
+        "close": "Close the icon picker"
       },
       "durationHint": "Up to 20,160 minutes (14 days).",
       "attemptsHint": "Up to 99 attempts.",
-      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10."
+      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10.",
+      "pricePlaceholder": "E.g. {{ n }}",
+      "tips": {
+        "where": "Which challenges the shield works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. No exams: any challenge that is not an exam.",
+        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By exam attempt: it multiplies in the next exams the student takes, as many as the attempts you set.",
+        "rule": "Used up on every attempt: each exam taken uses one attempt, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
+      }
     },
     "errors": {
       "cancel": {
@@ -7568,7 +7590,8 @@
             "RELEASED": "Released",
             "UNKNOWN": "Unknown status"
           },
-          "loadFailedTitle": "We could not load the goal"
+          "loadFailedTitle": "We could not load the goal",
+          "contributorsNoun": "contributors"
         },
         "form": {
           "legend": "Goal Details",
@@ -7652,7 +7675,39 @@
           "chargesHint": "From 1 to 99.",
           "attemptsHint": "From 1 to 99.",
           "multiplierHint": "From x1.10 to x10.",
-          "amountMaxHint": "Up to 9,999,999,999 coins."
+          "amountMaxHint": "Up to 9,999,999,999 coins.",
+          "steps": {
+            "data": "Details",
+            "benefit": "Benefit",
+            "contributions": "Contributions and closing",
+            "review": "Review"
+          },
+          "next": "Next",
+          "previous": "Previous",
+          "customization": "Customize name and description (optional)",
+          "storePrice": "Shop price",
+          "reviewReward": "Reward",
+          "reviewMinContribution": "Minimum per student",
+          "reviewMaxPerStudent": "Maximum per student",
+          "reviewDescription": "Description",
+          "reviewNoLimit": "No limit",
+          "tips": {
+            "minContribution": "The least a student must put in on their first contribution; after that they can add any amount. The contribution that completes the goal can be smaller. Empty: no minimum.",
+            "maxPerStudent": "The most each student can put into this goal, adding up all their contributions. It keeps one student from paying for the whole goal. Empty: no limit.",
+            "fixedAmount": "What each student contributes, in one go and all the same. If the goal needs less, the last student puts in only what is missing.",
+            "selectOffer": "An offer from this course shop. The student gets a copy with its current setup: if you change or pause it later, the reward does not change.",
+            "selectTemplate": "The kind of item you start from. Below you set its mechanics, name and description; it is not published in the shop.",
+            "charges": "How many failures the shield absorbs before it is used up. Each covered failure does not cost the student a life.",
+            "multiplier": "How much what the student earns is multiplied by. For example, 2 doubles the XP or coins of that exam.",
+            "attempts": "How many exam attempts the booster works for before it runs out.",
+            "customName": "The name the student sees the item by in their inventory. Empty: the template name.",
+            "customDescription": "What the item does, in your own words. Empty: the template description.",
+            "fromOffer": "Copies an item you already sell in the shop, with its setup.",
+            "fromTemplate": "Build a new item just for this goal, without publishing it in the shop."
+          },
+          "previewEmpty": "Pick the reward item to see its card.",
+          "onFailureRefundShort": "Full refund",
+          "onFailureForfeitShort": "Keep the coins"
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -8098,7 +8153,7 @@
         "closedAt": "Closed on {{ date }}",
         "cancelled": "Cancelled",
         "notScheduled": "Not scheduled",
-        "countdown": "Time left",
+        "countdown": "Ends in",
         "countdownEnded": "Closing",
         "actions": {
           "openNow": "Open now",
@@ -8226,9 +8281,6 @@
           "modeLabel": "Bidding",
           "visibleDescription": "Everyone sees the best bid. In the final phase bids become blind.",
           "blindDescription": "Nobody sees the others' bids until the end.",
-          "durationLegend": "Duration",
-          "days": "Days",
-          "hours": "Hours",
           "durationHint": "From 1 hour to 14 days.",
           "base": "Base (optional)",
           "baseHint": "Starting amount in coins, up to 999,999. It has nothing to do with the shop price.",
@@ -8273,11 +8325,12 @@
             "multiplier": "Enter a multiplier from x1.10 to x10, with up to 2 decimals.",
             "boostDuration": "Enter from 1 to 20,160 minutes.",
             "attempts": "Enter from 1 to 99 attempts.",
-            "duration": "The duration must be between 1 hour and 14 days.",
+            "duration": "The close must be 1 hour to 14 days after the opening.",
             "base": "Enter a whole amount from 0 to 999,999 coins.",
             "increment": "Enter from 1 to 999,999 coins.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
-            "start": "Choose an opening in the future."
+            "start": "Choose an opening in the future.",
+            "startClose": "With this opening the close is less than 1 hour or more than 14 days away. Move the opening or the close."
           },
           "requiredNote": "Fields marked with * are required.",
           "timingGroup": "Duration and closing",
@@ -8288,7 +8341,16 @@
           "minuteLabel": "Minutes",
           "chargesHint": "From 1 to 99.",
           "attemptsHint": "From 1 to 99.",
-          "boostDurationHint": "Up to 20,160 minutes (14 days)."
+          "boostDurationHint": "Up to 20,160 minutes (14 days).",
+          "closesLegend": "Close",
+          "closesDate": "Closing date",
+          "closesTime": "Closing time",
+          "closesDuration": "Runs {{ duration }} from the opening (1 hour to 14 days).",
+          "mechanicsGroup": "Item mechanics",
+          "tips": {
+            "base": "The lowest bid accepted: nobody can bid less than this. Empty: the auction starts from 1 coin. It is independent of the item price in the shop.",
+            "increment": "How much each bid has to beat the current best by. For example, with 10, if the best is 100 the next one has to be 110 or more. Empty: beating it by 1 coin is enough. Only for visible bidding."
+          }
         },
         "viewLabel": "Auctions view",
         "bids": {
@@ -8307,6 +8369,13 @@
             "WITHDRAWN": "Withdrawn",
             "UNKNOWN": "No status"
           }
+        },
+        "elapsed": "Time elapsed",
+        "urgency": {
+          "calm": "In progress",
+          "warning": "Closing soon",
+          "urgent": "Final stretch",
+          "ended": "Ended"
         }
       },
       "time": {
@@ -10461,6 +10530,7 @@
     "h2Role": "With Java",
     "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
     "h2RemovedWithJava": "The H2 database was unticked because it requires Java.",
+    "typeMoved": "The challenge type changed from {{ from }} to {{ to }} because the selected technology does not support {{ from }}.",
     "h2NeedsJava": "H2 runs inside a Java app: select Java first.",
     "legend": "Technologies",
     "hint": "Choose what the student works with. Dimmed options are unavailable in this environment.",
@@ -11082,7 +11152,8 @@
             "recipients": "Recipients",
             "notices": "Notices",
             "sentAt": "Sent",
-            "author": "Author"
+            "author": "Author",
+            "actions": "Actions"
           },
           "recipients": {
             "allCourse": "Whole course",
@@ -11109,6 +11180,14 @@
           "students": "Pick at least one student.",
           "send": "The alert could not be sent. Check the data and try again.",
           "forbidden": "You cannot send alerts to that course."
+        },
+        "removeDialog": {
+          "title": "Delete this manual alert?",
+          "message": "The alert will no longer appear in the list or in the counter. Its record is preserved, and the notices the students already received are not withdrawn."
+        },
+        "feedback": {
+          "deleted": "Manual alert deleted.",
+          "deleteFailed": "We could not delete the manual alert. Try again."
         }
       },
       "list": {
@@ -22605,6 +22684,39 @@
         "dailyNext": "Next increase at {{ count }} days",
         "challengesNext": "Next increase at {{ count }} challenges"
       }
+    },
+    "contentReplace": {
+      "fileTitle": "Replace “{{ name }}”",
+      "fileSubtitle": "Upload the new version. Until it finishes, students keep seeing the previous one, and the roadmap node does not change.",
+      "selectFile": "Choose file",
+      "selectedFile": "Chosen file: {{ name }}",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown or images (PNG, JPG, WEBP), up to {{ maxMb }} MB.",
+      "linkTitle": "Edit “{{ name }}”",
+      "linkSubtitle": "Change the address. It is updated at once and the roadmap node keeps using this resource.",
+      "urlLabel": "Link address",
+      "videoLabel": "Video address",
+      "progressAria": "Replacement progress",
+      "stagePreparing": "Preparing the upload (step 1 of 3)…",
+      "stageUploading": "Uploading the file (step 2 of 3)…",
+      "stageConfirming": "Checking the file (step 3 of 3)…",
+      "replace": "Replace",
+      "replacing": "Replacing…",
+      "save": "Save",
+      "saving": "Saving…",
+      "errorTitle": "Could not replace it",
+      "fileError": "The file could not be replaced. The previous version is still available; try again.",
+      "linkError": "The address could not be saved. Check it and try again.",
+      "fileDone": "File updated",
+      "fileDoneDetail": "“{{ name }}” now shows the new version.",
+      "linkDone": "Address updated",
+      "linkDoneDetail": "“{{ name }}” now points to the new address.",
+      "previewCurrent": "Current version",
+      "previewNew": "New version: {{ name }}",
+      "previewLoading": "Loading the preview…",
+      "previewErrorTitle": "No preview",
+      "previewError": "The file could not be shown here. You can still replace it.",
+      "previewVideoCurrent": "Current video",
+      "previewVideoNew": "Preview of the new video"
     }
   },
   "attemptLaunch": {
@@ -25647,7 +25759,9 @@
     "editHtml": "Edit code",
     "editHtmlAria": "Edit the HTML code of «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» is ready in the section.",
-    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it."
+    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it.",
+    "replaceFile": "Replace file",
+    "editLink": "Edit link or video"
   },
   "islandCard": {
     "review": "Review island",
@@ -37471,6 +37585,7 @@
         "empty": "Not configured: it has no questions yet",
         "later": "Not configured: written later",
         "generated": "Generated in the practical editor",
+        "unsaved": "Generated, its content is not saved in the editor yet",
         "notGenerated": "Not generated yet"
       },
       "modality": "Modality",
@@ -37485,6 +37600,7 @@
       "saveTitle": "It could not be saved",
       "unitMissingTitle": "Section not found",
       "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
+      "nodeNameTaken": "There is already an active node with that name in the section. Choose another name.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
@@ -37524,6 +37640,8 @@
         "checking": "Checking the challenge…",
         "readyTitle": "The challenge was generated",
         "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
+        "notSavedTitle": "The content is not saved yet",
+        "notSaved": "Open the editor, write the statement and save the changes with their commit message before going on, or choose «Later».",
         "provisioningTitle": "The repository is still being created",
         "provisioningBody": "It may take a few seconds. Check again in a moment.",
         "checkAgain": "Check again",

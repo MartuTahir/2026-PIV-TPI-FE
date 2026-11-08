@@ -24,6 +24,7 @@ import {
 import { lackWords } from '../catalog-offer/catalog-offer-view';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 /**
  * Purchase confirmation modal of the student shop: shows the full detail of the item being bought
@@ -45,6 +46,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericModal,
     MascotComponent,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
     <generic-modal
@@ -101,10 +103,10 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
               } @else {
                 <div class="item" [class]="'tone-' + current.view.tone">
                   <div class="art">
-                    <generic-item-icon
+                    <app-item-art
                       [kind]="current.view.kind"
                       [tier]="current.view.tier"
-                      [variant]="current.view.variant"
+                      [color]="current.view.variant"
                       [size]="44"
                     />
                   </div>
