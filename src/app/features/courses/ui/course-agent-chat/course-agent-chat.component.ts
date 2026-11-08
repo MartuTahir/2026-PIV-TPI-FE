@@ -368,11 +368,15 @@ export class CourseAgentChatComponent {
    * The composer is disabled while a question is on its way, and that drops its focus on <body>.
    * Once it is enabled again the student can keep writing, unless they moved on to something else.
    */
-  private returnFocusToComposer(): void {
+  private returnFocusToComposer(retries = 1): void {
     const active = this.host.nativeElement.ownerDocument.activeElement;
     if (!this.state.open() || (active && active !== active.ownerDocument.body)) return;
     const composer = this.query<HTMLTextAreaElement>('textarea');
     if (composer && !composer.disabled) composer.focus();
+    // The kit may enable the field one render after this component: look once more.
+    else if (composer && !this.state.outOfQuestions() && retries > 0) {
+      this.afterRender(() => this.returnFocusToComposer(retries - 1));
+    }
   }
 
   private afterRender(fn: () => void): void {
