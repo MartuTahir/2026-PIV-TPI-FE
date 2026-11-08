@@ -27,14 +27,14 @@ import {
   xpPercent,
 } from '../../data-access/student-courses.models';
 
+/** How long the button that brings the agent back stays marked once the bubble is stored. */
+export const AGENT_HIGHLIGHT_MS = 1100;
+
 /**
  * The student's panel of the course header: lives, coins and level/XP when the economy answered,
  * and always the links to the course backpack and to the student's badges of the course. A course
  * with a Git organization also offers the download of the practical environment (the IDE).
  */
-/** How long the button that brings the agent back stays marked once the bubble is stored. */
-export const AGENT_HIGHLIGHT_MS = 1100;
-
 @Component({
   selector: 'app-cohort-student-panel',
   standalone: true,
@@ -67,10 +67,10 @@ export class CohortStudentPanelComponent {
   /** Only a course with an agent for this student has a bubble to bring back. */
   protected readonly agentAvailable = this.agentBubble.available;
 
-  /** How long the restore button stays marked: one flash of light, as long as its animation. */
-
   /** The bubble has just been stored: the button that brings it back is marked for a moment. */
   protected readonly agentHighlighted = signal(false);
+  /** The flash lasts this long: the stylesheet takes it from here, so both agree. */
+  protected readonly highlightMs = AGENT_HIGHLIGHT_MS;
   private readonly injector = inject(Injector);
   private readonly restoreButton = viewChild<ElementRef<HTMLButtonElement>>('restore');
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -108,8 +108,13 @@ export class CohortStudentPanelComponent {
     this.highlightTimer = setTimeout(() => this.agentHighlighted.set(false), AGENT_HIGHLIGHT_MS);
   }
 
-  protected showAgent(): void {
+  /**
+   * Brings the bubble back. By keyboard (a click with no pointer has detail 0) the focus goes with
+   * it, as this button disappears; after a pointer click it does not, or its tooltip would pop up.
+   */
+  protected showAgent(event: MouseEvent): void {
     this.agentBubble.show();
+    if (event.detail === 0) this.agentBubble.requestLauncherFocus();
   }
 
   protected readonly formattedCoins = computed(() =>

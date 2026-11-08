@@ -169,6 +169,12 @@ describe('CohortStudentPanelComponent', () => {
       expect(slot().inert).toBe(true);
     });
 
+    it('hands the stylesheet the duration of the flash, so the two never drift', () => {
+      withAgent();
+
+      expect(slot().style.getPropertyValue('--agent-highlight-ms')).toBe(`${AGENT_HIGHLIGHT_MS}ms`);
+    });
+
     it('marks the button for a moment when the bubble gets stored, not when the page opens hidden', () => {
       vi.useFakeTimers();
       withAgent();
@@ -203,6 +209,21 @@ describe('CohortStudentPanelComponent', () => {
       await fixture.whenStable();
 
       expect(document.activeElement).not.toBe(showAgentButton());
+    });
+
+    it('asks for the focus on the bubble when the button is used by keyboard, not by pointer', () => {
+      withAgent();
+      const bubble = TestBed.inject(AgentChatBubbleService);
+      bubble.hide();
+      fixture.detectChanges();
+
+      showAgentButton().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      expect(bubble.launcherFocus()).toBe(0);
+
+      bubble.hide();
+      fixture.detectChanges();
+      showAgentButton().click();
+      expect(bubble.launcherFocus()).toBe(1);
     });
 
     it('shows the button once the student hid the bubble, and brings it back', () => {

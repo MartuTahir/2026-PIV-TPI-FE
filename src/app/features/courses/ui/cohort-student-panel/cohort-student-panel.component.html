@@ -104,6 +104,7 @@
         class="hud-item hud-inventory-item hud-agent-slot"
         [class.is-reserved]="!agentHidden()"
         [class.is-highlighted]="agentHighlighted()"
+        [style.--agent-highlight-ms.ms]="highlightMs"
         [inert]="!agentHidden()"
         [text]="'courses.header.showAgentTooltip' | t"
       >
@@ -115,7 +116,7 @@
           size="sm"
           class="hud-inventory-link"
           [attr.aria-label]="'courses.header.showAgent' | t"
-          (click)="showAgent()"
+          (click)="showAgent($event)"
         >
           <generic-icon name="bot" [size]="16" />
         </button>

@@ -124,7 +124,7 @@
 
 /* Just stored: one flash of light around the button, so the eye finds where the bubble went. */
 .hud-agent-slot.is-highlighted .hud-inventory-link {
-  animation: agent-slot-flash 1.1s ease-out 1;
+  animation: agent-slot-flash var(--agent-highlight-ms) ease-out 1;
 }
 
 @keyframes agent-slot-flash {
