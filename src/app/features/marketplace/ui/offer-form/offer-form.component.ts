@@ -1711,7 +1711,7 @@ export class OfferFormComponent {
   /** Sets the own duration, read from `now`: the picker shows the expiry from that moment. */
   private setPublicationMinutes(minutes: number, now: Date): void {
     if (minutes < 1) return;
-    this.publicationReference.set(this.now());
+    this.publicationReference.set(now);
     const part = (n: number): string => (n ? String(n) : '');
     this.publicationDays.set(part(Math.floor(minutes / 1440)));
     this.publicationHours.set(part(Math.floor((minutes % 1440) / 60)));
