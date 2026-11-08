@@ -229,7 +229,7 @@ export class ChallengeIntroPageComponent {
     const isOpen = this.backpackOpen();
     if (isOpen !== this.previousBackpackOpen) {
       this.previousBackpackOpen = isOpen;
-      if (!isOpen) this.backpackTrigger()?.nativeElement.focus();
+      if (!isOpen) this.backpackTrigger()?.nativeElement.focus({ preventScroll: true });
     }
   });
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);

@@ -153,7 +153,7 @@ export class ChallengeIntroBackpackComponent {
     const isActive = this.active();
     const revealed = this.phase() === 'revealed';
     const backButton = this.backButton()?.nativeElement;
-    if (isActive && revealed && !this.previousActive) backButton?.focus();
+    if (isActive && revealed && !this.previousActive) backButton?.focus({ preventScroll: true });
     this.previousActive = isActive && revealed && !!backButton;
   });
   readonly back = output<void>();
