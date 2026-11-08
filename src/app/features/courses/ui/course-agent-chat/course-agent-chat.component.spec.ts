@@ -203,6 +203,23 @@ describe('CourseAgentChatComponent', () => {
     expect(document.activeElement).toBe(close);
   });
 
+  it('shows the hour of each message on a 24-hour clock', async () => {
+    const at = (h: number, min: number): string => new Date(2026, 10, 6, h, min).toISOString();
+    service.value.set({
+      available: true,
+      remainingQuestions: 3,
+      messages: [
+        { ...message('m1', 'student'), createdAt: at(9, 3) },
+        { ...message('m2', 'agent'), createdAt: at(21, 45) },
+      ],
+    });
+    await open();
+
+    const times = [...host.querySelectorAll('.agent-chat-time')];
+    expect(times.map(t => t.textContent?.trim())).toEqual(['09:03', '21:45']);
+    expect(times[0].getAttribute('datetime')).toBe(at(9, 3));
+  });
+
   it('shows agent answers without their inline source references', async () => {
     service.value.set({
       available: true,

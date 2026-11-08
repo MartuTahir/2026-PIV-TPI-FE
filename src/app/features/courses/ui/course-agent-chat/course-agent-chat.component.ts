@@ -28,7 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent-chat.models';
@@ -50,6 +50,7 @@ import {
   saveBubbleEdge,
 } from './agent-chat-bubble';
 import { BubbleDragController } from './agent-chat-bubble-drag';
+import { messageClock } from './agent-chat-time';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
@@ -91,6 +92,7 @@ export class CourseAgentChatComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly i18n = inject(I18nPort);
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
@@ -172,6 +174,9 @@ export class CourseAgentChatComponent {
           : message,
       ),
   );
+
+  /** The hour of a message on a 24-hour clock, in the language the student reads the page in. */
+  protected readonly clock = computed(() => messageClock(this.i18n.locale()));
 
   toggle(event?: MouseEvent): void {
     if (this.drag.consumeClick(event)) return;

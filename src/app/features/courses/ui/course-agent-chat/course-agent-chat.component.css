@@ -175,6 +175,14 @@
   overflow-wrap: anywhere;
 }
 
+.agent-chat-time {
+  display: block;
+  margin-block-start: var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  text-align: end;
+}
+
 .agent-chat-status {
   margin: 0;
   color: var(--tpi-text-secondary);
