@@ -71,6 +71,34 @@ describe('toStaffMovements', () => {
     expect(row.chip).toEqual({ label: 'reversal', tone: 'neutral' });
   });
 
+  it('shows the concept and the author of a manual adjustment, never its grant id', () => {
+    const manual = {
+      ...coinsRow({
+        amount: -10,
+        movementType: 'MANUAL_GRANT_DEBIT',
+        sourceReferenceId: 'grant-1',
+        description: 'Corrección de una acreditación',
+      }),
+      requestedByRole: 'PROFESSOR',
+      requestedBy: 'p-1',
+    };
+    const [row] = toStaffMovements([manual]);
+    expect(row).toMatchObject({
+      amount: -10,
+      reason: 'Corrección de una acreditación',
+      requestedByRole: 'PROFESSOR',
+      requestedBy: 'p-1',
+      attemptId: null,
+      orderRef: null,
+    });
+    expect(row.chip.label).toBe('manual');
+  });
+
+  it('never names the author of a movement that is not a manual adjustment', () => {
+    const [row] = toStaffMovements([{ ...coinsRow({}), requestedBy: 'p-1' }]);
+    expect(row.requestedBy).toBeNull();
+  });
+
   it('keeps the order only of a direct purchase, the one Mercado can name', () => {
     const [direct, auction] = toStaffMovements([
       coinsRow({ movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'order-1' }),
@@ -214,6 +242,38 @@ describe('periodDays', () => {
 
   it('leaves the whole course open', () => {
     expect(periodDays('course', now)).toEqual({ from: '', to: '' });
+  });
+
+  describe('today and the last days', () => {
+    // A Friday afternoon in Argentina.
+    const friday = new Date('2026-11-06T15:00:00-03:00');
+
+    it('takes today alone', () => {
+      expect(periodDays('today', friday)).toEqual({ from: '2026-11-06', to: '2026-11-06' });
+    });
+
+    it('counts today as one of the last 7 and the last 30 days', () => {
+      expect(periodDays('days7', friday)).toEqual({ from: '2026-10-31', to: '2026-11-06' });
+      expect(periodDays('days30', friday)).toEqual({ from: '2026-10-08', to: '2026-11-06' });
+    });
+
+    it('goes back across the end of a month and of a year', () => {
+      expect(periodDays('days7', new Date('2026-03-02T12:00:00-03:00'))).toEqual({
+        from: '2026-02-24',
+        to: '2026-03-02',
+      });
+      expect(periodDays('days30', new Date('2027-01-10T12:00:00-03:00'))).toEqual({
+        from: '2026-12-12',
+        to: '2027-01-10',
+      });
+    });
+
+    it('keeps the day of Argentina at 23:30, when UTC is already on the next one', () => {
+      const lateNight = new Date('2026-11-06T23:30:00-03:00');
+      expect(lateNight.toISOString().slice(0, 10)).toBe('2026-11-07');
+      expect(periodDays('today', lateNight)).toEqual({ from: '2026-11-06', to: '2026-11-06' });
+      expect(periodDays('days7', lateNight)).toEqual({ from: '2026-10-31', to: '2026-11-06' });
+    });
   });
 });
 

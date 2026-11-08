@@ -82,6 +82,10 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import {
+  isPracticalContentSaved,
+  markPracticalContentSaved,
+} from '../../data-access/practical-content-saved.store';
+import {
   BaselineReconciliation,
   reconcileBaseline,
 } from '../../data-access/authoring-baseline-reconcile';
@@ -211,7 +215,11 @@ import {
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { EDITED_CHALLENGE_PARAM } from '../../../../courses/ui/edited-challenge-notice/edited-challenge-notice.component';
 import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
-import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
+import {
+  buildTestsScope,
+  sameTestsScope,
+} from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
@@ -860,7 +868,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             <section
               class="editor-layout"
               #editorLayout
-              [class.explorer-collapsed]="explorerCollapsed()"
+              [class.explorer-collapsed]="explorerHidden()"
               [class.copilot-open]="copilotOpen()"
               [style.--explorer-width.px]="explorerWidth()"
               [style.--copilot-width.px]="copilotWidth()"
@@ -870,7 +878,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                 id="authoring-explorer"
                 class="explorer"
                 #explorer
-                [style.display]="explorerCollapsed() ? 'none' : null"
+                [style.display]="explorerHidden() ? 'none' : null"
                 tabindex="0"
                 (contextmenu)="openContextMenu($event)"
                 (keydown)="onExplorerKeydown($event)"
@@ -923,7 +931,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     >
                       <i class="codicon codicon-package" aria-hidden="true"></i>
                     </button>
-                    <!-- The sample is a Java/Maven project: it is offered only for Java. -->
+                    <!-- The sample is a Java/Maven project: it is offered only for Java; otherwise a note says why. -->
                     @if (sampleAvailable()) {
                       <button
                         genericIconButton
@@ -951,6 +959,11 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     </button>
                   </div>
                 </div>
+                @if (sampleUnavailableReasonKey(); as reasonKey) {
+                  <p class="group-note" data-testid="sample-unavailable-reason">
+                    {{ reasonKey | t }}
+                  </p>
+                }
                 @if (draftFiles().length === 0) {
                   <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
                 }
@@ -1026,7 +1039,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                 [attr.aria-valuemin]="224"
                 [attr.aria-valuemax]="explorerMaximumWidth()"
                 [attr.aria-valuenow]="explorerWidth()"
-                [style.display]="explorerCollapsed() ? 'none' : null"
+                [style.display]="explorerHidden() ? 'none' : null"
                 (pointerdown)="startExplorerResize($event, editorLayout)"
                 (keydown)="resizeExplorerWithKeyboard($event)"
               ></div>
@@ -1036,7 +1049,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     [files]="openFiles()"
                     [selectedPath]="selectedPath()"
                     [modifiedPaths]="dirtyPaths()"
-                    [explorerCollapsed]="explorerCollapsed()"
+                    [explorerCollapsed]="explorerCollapsed() && !editorWait()"
                     (selected)="selectFile($event)"
                     (closed)="closeFile($event)"
                     (explorerToggled)="toggleExplorer()"
@@ -1057,7 +1070,25 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     </button>
                   }
                 </div>
-                @if (centralPreview(); as preview) {
+                @if (editorWait(); as wait) {
+                  <!-- Monaco opens only on the real repository content, never on the snapshot. -->
+                  <!-- Level 2: the explorer heading is hidden too, so this follows the page h1. -->
+                  <div
+                    class="code-editor editor-wait"
+                    data-testid="editor-repository-wait"
+                    [attr.aria-busy]="wait === 'loading' ? 'true' : null"
+                  >
+                    @if (wait === 'loading') {
+                      <generic-page-loading
+                        [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
+                        [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
+                        [level]="2"
+                      />
+                    } @else {
+                      <p role="status">{{ 'practicalAuthoringV2.editorWait.unavailable' | t }}</p>
+                    }
+                  </div>
+                } @else if (centralPreview(); as preview) {
                   <div class="diff-review" data-testid="copilot-central-diff">
                     <div class="diff-review-header">
                       <div class="diff-review-title">
@@ -1471,7 +1502,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
     </div>
   `,
   styleUrl: './template-authoring-v2-page.component.css',
-  providers: [ChallengeProvisioningPoller, PracticalAuthoringPoller],
+  providers: [ChallengeProvisioningPoller, PracticalAuthoringPoller, ExecutionTargetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
@@ -1526,6 +1557,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
+  private readonly executionTarget = inject(ExecutionTargetStore);
   private readonly storage = inject(DRAFT_STORAGE);
   readonly permissions = inject(PermissionsService);
   private readonly teacherGitAuthorizations = inject(TeacherGitAuthorizationService);
@@ -1571,7 +1603,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
   readonly backState = computed(() =>
-    nodeHandBackState(this.authoringContext(), this.challengeId()),
+    nodeHandBackState(this.authoringContext(), this.challengeId(), this.savedContent()),
   );
 
   /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
@@ -2241,6 +2273,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly creationDirectory = signal('');
   readonly explorerWidth = signal(288);
   readonly explorerCollapsed = signal(false);
+  /**
+   * Whether the file explorer is off screen: collapsed by the professor, or held back with the
+   * code editor while the repository is not ready. The professor's choice is kept for later.
+   */
+  readonly explorerHidden = computed(() => this.explorerCollapsed() || this.editorWait() !== null);
   readonly copilotWidth = signal(416);
   readonly worktree = computed(() => buildAuthoringTree(this.worktreeFiles()));
   readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
@@ -2342,6 +2379,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
   });
   /**
+   * Why the sample cannot be loaded right now, as the i18n key of a short note; `null` when it can. The
+   * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
+   */
+  readonly sampleUnavailableReasonKey = computed<string | null>(() => {
+    if (this.language().code !== 'JAVA')
+      return 'practicalAuthoringV2.loadSample.unavailableNotJava';
+    if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
+    return this.sampleTemplatePending()
+      ? 'practicalAuthoringV2.loadSample.unavailablePending'
+      : null;
+  });
+  /**
    * Which sample the loaded challenge gets: the persisted type decides, never a title or a file name. A bug-fixing or
    * refactoring challenge has its own complete file set; any other Java challenge keeps the library sample.
    */
@@ -2399,6 +2448,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return block ? this.i18n.t(`${prefix}${block}`) : null;
   });
   readonly saving = signal(false);
+  /** The editor saved this challenge at least once in this tab. */
+  private readonly savedContent = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
   private readonly feedbackAction = signal<'preview' | 'save'>('preview');
@@ -2413,15 +2464,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Identifies the current save so a late result from an old challenge cannot clear a new one. */
   private saveToken = 0;
   private readonly commitMessageField = viewChild<ElementRef<HTMLElement>>('commitMessageField');
-  /** Where the tests of this challenge live, which the execution target is assigned to. */
-  readonly testsScope = computed(() =>
-    buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+  /**
+   * Where the tests of this challenge live, which the execution target is assigned to. A reload
+   * of the challenge rebuilds the scope, so it only changes when the repository or path do.
+   */
+  readonly testsScope = computed(
+    () => buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+    { equal: sameTestsScope },
   );
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
   /** Where the current baseline came from; SNAPSHOT until the repository content is verified. */
   private readonly seededSource = signal<TemplateSource>('REPOSITORY');
   readonly verifyingBaseline = signal(false);
   readonly verifyFailed = signal(false);
+  /**
+   * Why the code editor is not shown yet, or null when it is. Monaco only opens on the real
+   * repository content: while the repository is being created (on the first visit or because a
+   * save found it provisioning), failed, or its content is still compared with the snapshot,
+   * the editor area holds a loading notice and the rest of the page stays usable.
+   */
+  readonly editorWait = computed<'loading' | 'unavailable' | null>(() => {
+    const status = this.provisioning.status();
+    if (status === 'FAILED' || this.verifyFailed()) return 'unavailable';
+    return status !== 'READY' || this.seededSource() === 'SNAPSHOT' || this.verifyingBaseline()
+      ? 'loading'
+      : null;
+  });
   /** Paths where the repository and the local draft differ and the professor must review. */
   readonly conflictPaths = signal<string[]>([]);
   /**
@@ -2973,6 +3041,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    // The targets load as soon as the repository is known, so the Execution tab opens with them.
+    effect(() => {
+      const scope = this.testsScope();
+      untracked(() =>
+        scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
+      );
+    });
     // `?tab=rubric` opens the rubric directly: the roadmap node editor links here when the AI
     // corrector it asks for still has no rubric to grade with.
     if (this.route.snapshot.queryParamMap.get('tab') === 'rubric') {
@@ -3138,6 +3213,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.previousRefactoringBaselineId = null;
         this.expectedRefactoringTemplateCommit.set(undefined);
         this.rerunningRefactoringBaseline.set(false);
+        this.savedContent.set(id ? isPracticalContentSaved(id) : false);
         this.resetComponentAdd();
         this.resetCopilot();
       }
@@ -5994,6 +6070,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Refreshes what a landed save affects and reports it. */
   private completeSave(commitSha: string | undefined, onSettled?: (saved: boolean) => void): void {
+    this.savedContent.set(true);
+    const savedChallengeId = this.challengeId();
+    if (savedChallengeId) markPracticalContentSaved(savedChallengeId);
     // The resource is shared by every page instance: keep it fresh so a later visit does not
     // seed from the pre-save files. The editor refs come from the baseline read, never from it.
     this.filesResource.reload();
@@ -6581,7 +6660,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const rootFontSize = this.rootFontSizePx();
     const minimum = 18 * rootFontSize;
     const editorMinimum = 20 * rootFontSize;
-    const explorer = this.explorerCollapsed() ? 0 : this.explorerWidth() + 12;
+    const explorer = this.explorerHidden() ? 0 : this.explorerWidth() + 12;
     const available = layout
       ? layout.clientWidth - explorer - editorMinimum - 12
       : Number.POSITIVE_INFINITY;

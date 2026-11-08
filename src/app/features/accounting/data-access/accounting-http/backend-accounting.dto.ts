@@ -97,7 +97,10 @@ export type BackendCoinMovementType =
   | 'CHALLENGE_ADJUSTMENT_CREDIT'
   | 'CHALLENGE_ADJUSTMENT_DEBIT'
   | 'CHEST_REWARD_CREDIT'
-  | 'COINS_REVERSAL';
+  | 'COINS_REVERSAL'
+  /** A professor of the cohort or an admin credited or debited coins by hand. */
+  | 'MANUAL_GRANT_CREDIT'
+  | 'MANUAL_GRANT_DEBIT';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {

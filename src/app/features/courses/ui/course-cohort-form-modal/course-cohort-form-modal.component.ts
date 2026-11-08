@@ -2636,9 +2636,16 @@ export class CourseCohortFormModalComponent {
   );
   readonly gitOrgError = computed(() => {
     this.i18n.lang();
-    return this.gitOrganization().trim().length > this.gitOrganizationMaxLength
-      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: this.gitOrganizationMaxLength })
-      : '';
+    const organization = this.gitOrganization().trim();
+    if (!organization) return '';
+    if (organization.length > this.gitOrganizationMaxLength) {
+      return this.i18n.t('courses.settingsForm.errors.maxLength', {
+        max: this.gitOrganizationMaxLength,
+      });
+    }
+    return /^[a-z\d]+(?:-[a-z\d]+)*$/i.test(organization)
+      ? ''
+      : this.i18n.t('courses.cohortForm.errors.invalidGitHubOrganization');
   });
 
   readonly tagsHint = computed(() => `${this.tags().length} / ${this.tagsMaxLength}`);

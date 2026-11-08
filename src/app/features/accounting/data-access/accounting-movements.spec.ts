@@ -136,6 +136,36 @@ describe('accounting movements', () => {
     expect(movements[1].title).toBe('Vida perdida en un desafío');
   });
 
+  it('names a manual adjustment and keeps its concept for the student, without ids', () => {
+    const [debit, credit, challenge] = toWalletMovements(
+      [
+        coin(
+          'm2',
+          -10,
+          '2026-10-07T12:00:00',
+          'Corrección de una acreditación',
+          'MANUAL_GRANT_DEBIT',
+        ),
+        coin(
+          'm1',
+          5,
+          '2026-10-07T11:00:00',
+          'Premio 3cd62bbc-fd1f-4ab9-abdd-0123456789ab',
+          'MANUAL_GRANT_CREDIT',
+        ),
+        coin('c1', 20, '2026-10-07T10:00:00', 'Coin hold confirmed'),
+      ],
+      [],
+      translateEs,
+    );
+
+    expect(debit.title).toBe('Descuento manual');
+    expect(debit.note).toBe('Corrección de una acreditación');
+    expect(credit.title).toBe('Acreditación manual');
+    expect(credit.note).toBe('Premio …');
+    expect(challenge.note).toBeNull();
+  });
+
   it('keeps the Mercado order of purchases and won auctions only', () => {
     const [purchase, auction, credit] = toWalletMovements(
       [

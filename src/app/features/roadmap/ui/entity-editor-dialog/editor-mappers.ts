@@ -227,7 +227,9 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     // The assistants do travel in the body: null gives the challenge's own back, [] allows none.
     ...(r.aiRoles !== undefined ? { aiRoles: r.aiRoles } : {}),
     ...(supportsChallengeConfig(nodeType) && r.allowedItemEffects !== undefined
-      ? { allowedItemEffects: [...r.allowedItemEffects] }
+      ? {
+          allowedItemEffects: r.allowedItemEffects === null ? null : [...r.allowedItemEffects],
+        }
       : {}),
   };
 }
