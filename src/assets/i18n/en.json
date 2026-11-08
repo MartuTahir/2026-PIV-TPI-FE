@@ -4341,8 +4341,19 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Inventory",
-      "wallet": "Inventory"
+      "economy": "Economy",
+      "wallet": "Inventory",
+      "resources": "Resources",
+      "progress": "My progress",
+      "community": "Community",
+      "grades": "Grades",
+      "ai": "AI"
+    },
+    "sidebar": {
+      "collapse": "Collapse the menu",
+      "expand": "Expand the menu",
+      "terms": "Terms and conditions",
+      "termsPlaceholder": "The terms and conditions would go here."
     },
     "mainNav": "Main navigation",
     "more": "More",

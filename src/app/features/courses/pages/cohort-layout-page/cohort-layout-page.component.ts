@@ -20,6 +20,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { navigationForRole, primaryRole } from '../../../../core/layout/navigation/navigation';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -312,6 +314,7 @@ export class CohortLayoutPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly capabilities = inject(UserCapabilitiesService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
@@ -377,6 +380,14 @@ export class CohortLayoutPageComponent {
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
     if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    // The sections the shell sidebar already offers for the role (it links straight to this
+    // course): the nav keeps only the tabs the sidebar has not.
+    const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
+      this.permissions.can(capability);
+    const sidebar = navigationForRole(primaryRole(this.tokenStore.roles()), can);
+    for (const item of [...sidebar.primary, ...sidebar.secondary]) {
+      if (item.courseSection) hidden.push(item.courseSection);
+    }
     return hidden;
   });
 

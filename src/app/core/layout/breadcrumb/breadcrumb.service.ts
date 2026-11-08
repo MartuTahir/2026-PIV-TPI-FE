@@ -97,7 +97,13 @@ export class BreadcrumbService {
       : role === 'ADMIN' || role === 'GESTOR'
         ? navigationFor(this.tokenStore.roles(), can)
         : navigationForRole(role, can);
-    const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
+    const items = [...menu.primary, ...menu.secondary];
+    // A page of a course belongs to the courses in the trail, whatever menu item lights up for it
+    // (Mi progreso, Mercado, Calificaciones...): the course layout names the course and the section.
+    const section = /^\/courses\/[^/]+(?:\/|$)/.test(stripOrganizationRoutePrefix(url))
+      ? (items.find(item => item.path === '/courses') ??
+        items.find(item => isNavItemActive(item, url)))
+      : items.find(item => isNavItemActive(item, url));
     // The home page itself: the home crumb of the trail would only repeat it.
     if (
       section &&

@@ -4341,8 +4341,19 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Inventario",
-      "wallet": "Inventario"
+      "economy": "Economía",
+      "wallet": "Inventario",
+      "resources": "Recursos",
+      "progress": "Mi progreso",
+      "community": "Comunidad",
+      "grades": "Calificaciones",
+      "ai": "IA"
+    },
+    "sidebar": {
+      "collapse": "Contraer el menú",
+      "expand": "Expandir el menú",
+      "terms": "Términos y condiciones",
+      "termsPlaceholder": "Aquí irían los términos y condiciones."
     },
     "mainNav": "Navegación principal",
     "more": "Más",
