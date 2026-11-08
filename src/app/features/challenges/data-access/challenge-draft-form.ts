@@ -50,6 +50,10 @@ export const isWorkspaceType = (value: string): boolean =>
 
 const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 
+/** Language and frontend of a form where nothing has been picked yet. */
+const DEFAULT_LANGUAGE: string = ProgrammingLanguage.Java;
+const DEFAULT_FRONTEND_KIND = 'none';
+
 /**
  * The definition and rules of a challenge as the authoring screens ask for them: the values, the
  * engine's validation and the request they become. Shared by the challenge creation page and the
@@ -73,8 +77,8 @@ export function createChallengeDraftForm() {
   /** Configurable behavior of the new challenge (G09-HU37). */
   const settings = signal<ChallengeSettings>({ ...CREATE_SETTINGS });
   const practicalType = signal<string>(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-  const programmingLanguage = signal<string>(ProgrammingLanguage.Java);
-  const frontendKind = signal<string>('none');
+  const programmingLanguage = signal<string>(DEFAULT_LANGUAGE);
+  const frontendKind = signal<string>(DEFAULT_FRONTEND_KIND);
   const aiEvaluator = signal(false);
   const hasSubmitted = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
@@ -370,6 +374,15 @@ export function createChallengeDraftForm() {
     untracked(() => {
       programmingLanguage.set(answer.language ?? '');
       frontendKind.set((answer.frontendKind ?? 'none').toLowerCase());
+    });
+  });
+  // An empty pick resolves nothing, so the last answer would keep narrowing the modalities (SQL
+  // offers only the query): the language and frontend go back to what they were before any pick.
+  effect(() => {
+    if (selection.selection().length > 0) return;
+    untracked(() => {
+      programmingLanguage.set(DEFAULT_LANGUAGE);
+      frontendKind.set(DEFAULT_FRONTEND_KIND);
     });
   });
   effect(() => {

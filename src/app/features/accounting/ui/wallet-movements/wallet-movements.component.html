@@ -305,6 +305,12 @@
                         </div>
                       }
                     }
+                    @if (movement.note) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.note' | t }}</dt>
+                        <dd>{{ movement.note }}</dd>
+                      </div>
+                    }
                     <div>
                       <dt>{{ 'accounting.movements.detail.date' | t }}</dt>
                       <dd>{{ when(movement) }}</dd>

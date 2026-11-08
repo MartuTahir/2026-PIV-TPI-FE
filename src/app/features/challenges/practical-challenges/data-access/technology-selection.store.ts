@@ -65,6 +65,12 @@ export class TechnologySelectionStore {
   private readonly answer = signal<ExecutionFunction | null>(null);
   readonly h2RemovedWithJava = signal(false);
 
+  /**
+   * Set when ticking a technology moved the challenge type because the old one does not accept it;
+   * the screen says so instead of changing the modality silently. Cleared by the next toggle.
+   */
+  readonly typeMoved = signal<{ readonly from: string; readonly to: string } | null>(null);
+
   /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
   readonly challengeType = signal<string | undefined>(undefined);
 
@@ -391,6 +397,7 @@ export class TechnologySelectionStore {
     }
     if (checked && option?.kind === 'persistence' && !hasJava) return;
     this.h2RemovedWithJava.set(false);
+    this.typeMoved.set(null);
     if (checked) {
       next.add(id);
       const target = this.options().find(entry => entry.id === id);
@@ -398,7 +405,10 @@ export class TechnologySelectionStore {
       const keepsInlineType =
         target != null && this.singleTechnology() && isStandaloneLanguage(target);
       const compatible = target && !keepsInlineType ? compatibleTypeOf(target, current) : null;
-      if (compatible && compatible !== current) this.challengeType.set(compatible);
+      if (compatible && compatible !== current) {
+        this.challengeType.set(compatible);
+        if (current) this.typeMoved.set({ from: current, to: compatible });
+      }
       if (this.singleTechnology()) {
         next.clear();
         next.add(id);
@@ -444,6 +454,7 @@ export class TechnologySelectionStore {
   replace(ids: readonly string[]): void {
     this.picked.set(new Set(ids));
     this.h2RemovedWithJava.set(false);
+    this.typeMoved.set(null);
     this.droppedIds.set([]);
     this.answer.set(null);
   }

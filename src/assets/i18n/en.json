@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascot",
+      "kind": "Mascot",
+      "none": "No mascot",
+      "places": "Where it is shown",
+      "onSignIn": "Sign-in and registration",
+      "forStudents": "Students",
+      "forStaff": "Other roles",
+      "hint": "The mascot accompanies the people of your organization. Choose which one and where it appears: on sign-in and registration, for students, or for the other roles (professors and administrators).",
+      "summary": {
+        "off": "No mascot",
+        "noPlaces": "nowhere",
+        "onSignIn": "sign-in",
+        "forStudents": "students",
+        "forStaff": "other roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -3453,6 +3475,7 @@
     "publishNamed": "Publish {{ title }}",
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
+      "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
       "forbidden": "You do not have permission to publish this challenge.",
       "success": "\"{{ title }}\" was published successfully.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
@@ -4340,8 +4363,20 @@
       "surveys": "Surveys",
       "admin": "Admin",
       "profile": "Profile",
-      "economy": "Inventory",
-      "wallet": "Inventory"
+      "economy": "Economy",
+      "wallet": "Inventory",
+      "resources": "Resources",
+      "progress": "My progress",
+      "community": "Community",
+      "grades": "Grades",
+      "ai": "AI",
+      "movements": "Movements"
+    },
+    "sidebar": {
+      "collapse": "Collapse the menu",
+      "expand": "Expand the menu",
+      "terms": "Terms and conditions",
+      "termsPlaceholder": "The terms and conditions would go here."
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -5986,7 +6021,6 @@
       "editSavedSubtitle": "Changes go to the new version of the quiz when you save it; earlier attempts keep the question as it was.",
       "closeEditor": "Close the editor",
       "chooseType": "Question type",
-      "typesNoun": "types",
       "typeHints": {
         "MULTIPLE_CHOICE": "Picks among several options.",
         "MATCHING": "Pairs each element with its match.",
@@ -6014,6 +6048,8 @@
         "stay": "Keep editing"
       },
       "addToQuiz": "Add to quiz",
+      "addAndNext": "Add and create another",
+      "addedAndNext": "Question added · {{ count }} in the quiz",
       "pendingBankWrite": "Saved to the bank",
       "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
       "keepChanges": "Save changes",
@@ -6726,6 +6762,8 @@
         "cohortDateMissingTitle": "The cohort end date is unavailable",
         "cohortDateMissing": "No cohort end date is available. The offer cannot be saved until this information is restored.",
         "previewUntilCohort": "No own expiry: available until the cohort ends.",
+        "until": "Expires on",
+        "untilHint": "Until when it is on sale.",
         "checkFields": "Correct the days, hours or minutes to continue.",
         "previewActive": "Own duration: {{ duration }}. If published now it expires on {{ date }} (Buenos Aires time).",
         "previewInactive": "Own duration: {{ duration }}. The duration starts counting only when you activate it.",
@@ -6746,7 +6784,9 @@
         "reviewTitle": "Review duration",
         "unavailableTitle": "The cohort is about to end",
         "unavailable": "Less than one minute remains in the cohort. A publication can no longer be configured.",
-        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends."
+        "hint": "Optional. Leave it blank and the offer lasts until the cohort ends.",
+        "enable": "Give it an expiry",
+        "enableHint": "With no expiry it is on sale until the cohort ends. Turned on, it starts at one week and you can move it."
       },
       "icon": {
         "label": "Icon",
@@ -6763,11 +6803,28 @@
           "amber": "Amber",
           "emerald": "Emerald",
           "crimson": "Crimson"
-        }
+        },
+        "tintTitle": "Any colour",
+        "tintNote": "Move the hue and intensity to any colour you like, or type its code.",
+        "tintAria": "Choose any colour for the icon",
+        "tintName": "colour {{ hex }}",
+        "palette": {
+          "spectrum": "Saturation and brightness",
+          "hue": "Hue",
+          "hex": "Hex code",
+          "clear": "Clear colour"
+        },
+        "close": "Close the icon picker"
       },
       "durationHint": "Up to 20,160 minutes (14 days).",
       "attemptsHint": "Up to 99 attempts.",
-      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10."
+      "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10.",
+      "pricePlaceholder": "E.g. {{ n }}",
+      "tips": {
+        "where": "Which challenges the shield works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. No exams: any challenge that is not an exam.",
+        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By exam attempt: it multiplies in the next exams the student takes, as many as the attempts you set.",
+        "rule": "Used up on every attempt: each exam taken uses one attempt, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
+      }
     },
     "errors": {
       "cancel": {
@@ -7567,7 +7624,8 @@
             "RELEASED": "Released",
             "UNKNOWN": "Unknown status"
           },
-          "loadFailedTitle": "We could not load the goal"
+          "loadFailedTitle": "We could not load the goal",
+          "contributorsNoun": "contributors"
         },
         "form": {
           "legend": "Goal Details",
@@ -7651,7 +7709,39 @@
           "chargesHint": "From 1 to 99.",
           "attemptsHint": "From 1 to 99.",
           "multiplierHint": "From x1.10 to x10.",
-          "amountMaxHint": "Up to 9,999,999,999 coins."
+          "amountMaxHint": "Up to 9,999,999,999 coins.",
+          "steps": {
+            "data": "Details",
+            "benefit": "Benefit",
+            "contributions": "Contributions and closing",
+            "review": "Review"
+          },
+          "next": "Next",
+          "previous": "Previous",
+          "customization": "Customize name and description (optional)",
+          "storePrice": "Shop price",
+          "reviewReward": "Reward",
+          "reviewMinContribution": "Minimum per student",
+          "reviewMaxPerStudent": "Maximum per student",
+          "reviewDescription": "Description",
+          "reviewNoLimit": "No limit",
+          "tips": {
+            "minContribution": "The least a student must put in on their first contribution; after that they can add any amount. The contribution that completes the goal can be smaller. Empty: no minimum.",
+            "maxPerStudent": "The most each student can put into this goal, adding up all their contributions. It keeps one student from paying for the whole goal. Empty: no limit.",
+            "fixedAmount": "What each student contributes, in one go and all the same. If the goal needs less, the last student puts in only what is missing.",
+            "selectOffer": "An offer from this course shop. The student gets a copy with its current setup: if you change or pause it later, the reward does not change.",
+            "selectTemplate": "The kind of item you start from. Below you set its mechanics, name and description; it is not published in the shop.",
+            "charges": "How many failures the shield absorbs before it is used up. Each covered failure does not cost the student a life.",
+            "multiplier": "How much what the student earns is multiplied by. For example, 2 doubles the XP or coins of that exam.",
+            "attempts": "How many exam attempts the booster works for before it runs out.",
+            "customName": "The name the student sees the item by in their inventory. Empty: the template name.",
+            "customDescription": "What the item does, in your own words. Empty: the template description.",
+            "fromOffer": "Copies an item you already sell in the shop, with its setup.",
+            "fromTemplate": "Build a new item just for this goal, without publishing it in the shop."
+          },
+          "previewEmpty": "Pick the reward item to see its card.",
+          "onFailureRefundShort": "Full refund",
+          "onFailureForfeitShort": "Keep the coins"
         },
         "cohortFailedCreate": "Without it we can't tell whether you can create goals here.",
         "cohortFailedEdit": "Without it we can't tell whether you can edit goals here.",
@@ -8097,7 +8187,7 @@
         "closedAt": "Closed on {{ date }}",
         "cancelled": "Cancelled",
         "notScheduled": "Not scheduled",
-        "countdown": "Time left",
+        "countdown": "Ends in",
         "countdownEnded": "Closing",
         "actions": {
           "openNow": "Open now",
@@ -8225,9 +8315,6 @@
           "modeLabel": "Bidding",
           "visibleDescription": "Everyone sees the best bid. In the final phase bids become blind.",
           "blindDescription": "Nobody sees the others' bids until the end.",
-          "durationLegend": "Duration",
-          "days": "Days",
-          "hours": "Hours",
           "durationHint": "From 1 hour to 14 days.",
           "base": "Base (optional)",
           "baseHint": "Starting amount in coins, up to 999,999. It has nothing to do with the shop price.",
@@ -8272,11 +8359,12 @@
             "multiplier": "Enter a multiplier from x1.10 to x10, with up to 2 decimals.",
             "boostDuration": "Enter from 1 to 20,160 minutes.",
             "attempts": "Enter from 1 to 99 attempts.",
-            "duration": "The duration must be between 1 hour and 14 days.",
+            "duration": "The close must be 1 hour to 14 days after the opening.",
             "base": "Enter a whole amount from 0 to 999,999 coins.",
             "increment": "Enter from 1 to 999,999 coins.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
-            "start": "Choose an opening in the future."
+            "start": "Choose an opening in the future.",
+            "startClose": "With this opening the close is less than 1 hour or more than 14 days away. Move the opening or the close."
           },
           "requiredNote": "Fields marked with * are required.",
           "timingGroup": "Duration and closing",
@@ -8287,7 +8375,16 @@
           "minuteLabel": "Minutes",
           "chargesHint": "From 1 to 99.",
           "attemptsHint": "From 1 to 99.",
-          "boostDurationHint": "Up to 20,160 minutes (14 days)."
+          "boostDurationHint": "Up to 20,160 minutes (14 days).",
+          "closesLegend": "Close",
+          "closesDate": "Closing date",
+          "closesTime": "Closing time",
+          "closesDuration": "Runs {{ duration }} from the opening (1 hour to 14 days).",
+          "mechanicsGroup": "Item mechanics",
+          "tips": {
+            "base": "The lowest bid accepted: nobody can bid less than this. Empty: the auction starts from 1 coin. It is independent of the item price in the shop.",
+            "increment": "How much each bid has to beat the current best by. For example, with 10, if the best is 100 the next one has to be 110 or more. Empty: beating it by 1 coin is enough. Only for visible bidding."
+          }
         },
         "viewLabel": "Auctions view",
         "bids": {
@@ -8306,6 +8403,13 @@
             "WITHDRAWN": "Withdrawn",
             "UNKNOWN": "No status"
           }
+        },
+        "elapsed": "Time elapsed",
+        "urgency": {
+          "calm": "In progress",
+          "warning": "Closing soon",
+          "urgent": "Final stretch",
+          "ended": "Ended"
         }
       },
       "time": {
@@ -9498,6 +9602,18 @@
       "proposalStale": "The proposal was asked with a different statement or criterion, so it is out of date. Ask for another one or discard it.",
       "catalogFailedTitle": "We could not load the predefined rubrics",
       "catalogFailedBody": "You can write the criterion by hand and save the question anyway.",
+      "status": {
+        "title": "What the AI looks at",
+        "criteria": "{{ count }} criteria · {{ sum }} %",
+        "criteriaOne": "{{ count }} criterion · {{ sum }} %",
+        "predefined": "Predefined",
+        "own": "Own criterion",
+        "none": "No grading criterion"
+      },
+      "more": {
+        "title": "More options",
+        "summary": "Predefined rubrics and the course library"
+      },
       "criteria": {
         "add": "Add criteria",
         "addRow": "Add criterion",
@@ -9511,6 +9627,12 @@
         "weightLabel": "Weight of criterion {{ position }}",
         "remove": "Remove criterion {{ position }}",
         "sum": "Sum: {{ sum }} / 100",
+        "sumMissing": "Sum: {{ sum }} / 100 · {{ amount }} missing",
+        "sumExcess": "Sum: {{ sum }} / 100 · {{ amount }} over",
+        "addHint": "Optional: split the grade into weighted criteria. The AI scores each one separately.",
+        "splitEvenly": "Split evenly",
+        "columnName": "Criterion",
+        "columnWeight": "Weight",
         "limit": "You reached the maximum of {{ max }} criteria.",
         "total": "Total text: {{ count }} / {{ max }}",
         "totalHint": "It adds up the names, the descriptions and the general instruction.",
@@ -10442,6 +10564,7 @@
     "h2Role": "With Java",
     "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
     "h2RemovedWithJava": "The H2 database was unticked because it requires Java.",
+    "typeMoved": "The challenge type changed from {{ from }} to {{ to }} because the selected technology does not support {{ from }}.",
     "h2NeedsJava": "H2 runs inside a Java app: select Java first.",
     "legend": "Technologies",
     "hint": "Choose what the student works with. Dimmed options are unavailable in this environment.",
@@ -11063,7 +11186,8 @@
             "recipients": "Recipients",
             "notices": "Notices",
             "sentAt": "Sent",
-            "author": "Author"
+            "author": "Author",
+            "actions": "Actions"
           },
           "recipients": {
             "allCourse": "Whole course",
@@ -11090,12 +11214,21 @@
           "students": "Pick at least one student.",
           "send": "The alert could not be sent. Check the data and try again.",
           "forbidden": "You cannot send alerts to that course."
+        },
+        "removeDialog": {
+          "title": "Delete this manual alert?",
+          "message": "The alert will no longer appear in the list or in the counter. Its record is preserved, and the notices the students already received are not withdrawn."
+        },
+        "feedback": {
+          "deleted": "Manual alert deleted.",
+          "deleteFailed": "We could not delete the manual alert. Try again."
         }
       },
       "list": {
         "emptyTitle": "No alerts recorded",
         "emptyDescription": "No threshold breaches were detected in the monitored indicators.",
         "searchLabel": "Search alerts",
+        "indicatorFilter": { "label": "Indicator", "all": "All indicators" },
         "searchPlaceholder": "Indicator, course or detail…",
         "status": {
           "label": "Status",
@@ -12754,7 +12887,8 @@
             "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
             "maxLength": "Use a reason of up to 500 characters."
           },
-          "distributableHint": "What teachers can distribute among students now."
+          "distributableHint": "What teachers can distribute among students now.",
+          "revision": "Version {{ version }} · updated: {{ date }}"
         }
       }
     },
@@ -13675,9 +13809,9 @@
           },
           "dataFreshness": {
             "title": "Data freshness",
-            "step1": "Tracks the time elapsed since the last event received from each microservice.",
-            "step2": "Progress bars highlight in gold when a source exceeds its expected interval without events.",
-            "step3": "Ensures real-time visibility into platform synchronization status."
+            "step1": "Shows the state of each source in the same words as the data monitor: Working, No events, Failing, Disconnected or Turned off, and when its last event arrived.",
+            "step2": "«Data up to date» counts the sources with no unresolved errors that are not disconnected. A source without events is not a problem by itself, and a turned-off one is not counted.",
+            "step3": "Failing or disconnected sources also show in «Needs attention» and lead to the data monitor."
           }
         },
         "title": "Overview",
@@ -13720,8 +13854,8 @@
           "data": {
             "label": "Data up to date",
             "of": "of {{ total }} sources",
-            "ok": "All of them are sending events",
-            "stale": "{{ count }} not sending on time"
+            "ok": "None needs attention",
+            "attention": "{{ count }} need attention"
           }
         },
         "attention": {
@@ -13748,10 +13882,12 @@
             "titlePlatformMany": "{{ count }} high-risk enrollments",
             "detailPlatform": "Whole platform"
           },
-          "stale": {
-            "title": "{{ source }} is not sending events",
-            "detail": "Last event {{ when }} · limit {{ threshold }} min",
-            "detailNever": "Never sent events · limit {{ threshold }} min",
+          "source": {
+            "failingTitle": "{{ source }} has unresolved errors",
+            "disconnectedTitle": "{{ source }} is disconnected",
+            "failingDetail": "{{ count }} unresolved errors · {{ lastEvent }}",
+            "lastEvent": "Last event {{ when }}",
+            "never": "Never sent events",
             "action": "Check source"
           }
         },
@@ -13827,12 +13963,8 @@
         },
         "freshness": {
           "title": "Data freshness",
-          "sub": "Minutes without events",
+          "sub": "State of each source, as on the data monitor",
           "link": "View data monitor",
-          "late": "Late",
-          "ok": "Up to date",
-          "minutes": "{{ count }} min",
-          "never": "No events",
           "emptyTitle": "No sources registered",
           "emptyDescription": "No source has sent events yet."
         },
@@ -14429,6 +14561,7 @@
           "hide": "Hide",
           "required": "Fill in this field.",
           "httpsOnly": "It must be an HTTPS URL.",
+          "secretTooLong": "The key accepts up to {{ max }} characters.",
           "testOk": "Connection OK · {{ ms }} ms",
           "vaultNoteTitle": "The key is stored in the vault",
           "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",
@@ -15152,11 +15285,13 @@
         "reports": "Report period",
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
+        "mascot": "Mascot",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
           "gitLink": "Define whether linking a repository provider is required during onboarding.",
           "trustedDevices": "Define how many trusted devices each user can have; 0 turns it off.",
+          "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
           "reports": "Set the range of days shown by default in reports."
@@ -15276,6 +15411,7 @@
         "trustedDevices": "Trusted devices",
         "trustedDevicesValue": "Up to {{ count }} per user",
         "trustedDevicesOff": "Turned off",
+        "mascot": "Mascot",
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
@@ -15403,6 +15539,10 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      },
+      "mascot": {
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again."
       },
       "globalGit": {
         "title": "Connect GitHub",
@@ -16402,6 +16542,7 @@
       },
       "resendFor": "Resend invitation to {{ email }}",
       "resend": "Resend",
+      "resending": "Resending…",
       "pagination": {
         "label": "Pagination of",
         "noun": "invitations",
@@ -16438,6 +16579,8 @@
         "resendSuccessTitle": "Invitation resent",
         "resendSuccess": "A new link was created and sent to {{ email }}.",
         "cannotResend": "This invitation cannot be resent.",
+        "busyTitle": "Action in progress",
+        "busy": "Another action is in progress. Wait for it to finish and try again.",
         "resendRejectedTitle": "Not resent",
         "exportFailedTitle": "Could not export",
         "exportFailed": "We couldn't generate the undelivered CSV.",
@@ -16499,8 +16642,6 @@
     },
     "page": {
       "title": "Economy",
-      "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
-      "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
       "wallet": "Resources",
       "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
@@ -16592,6 +16733,11 @@
       "EQUIPPED": "Equipped",
       "RESERVED": "In use by a challenge",
       "CONSUMED": "Consumed"
+    },
+    "wallet": {
+      "heroLabel": "Your coins in this course",
+      "onlyHere": "Available to use only in {{ course }}.",
+      "seeMovements": "See coin movements"
     },
     "stats": {
       "ariaLabel": "Course summary",
@@ -16717,7 +16863,8 @@
         "itemLoading": "Loading the item bought",
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
-        "usesLeft": "Uses left"
+        "usesLeft": "Uses left",
+        "note": "Reason"
       },
       "resource": "Resource",
       "resources": {
@@ -16807,7 +16954,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
-          "CHEST_REWARD_CREDIT": "Chest reward"
+          "CHEST_REWARD_CREDIT": "Chest reward",
+          "MANUAL_GRANT_CREDIT": "Manual credit",
+          "MANUAL_GRANT_DEBIT": "Manual debit"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
@@ -16909,12 +17058,14 @@
         "month": "This month",
         "week": "This week",
         "course": "Whole course",
-        "custom": "Custom"
+        "custom": "Custom",
+        "today": "Today",
+        "days7": "Last 7 days",
+        "days30": "Last 30 days"
       },
       "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
-      "filterLabel": "Type",
       "filter": {
         "chest": "Chests",
         "all": "All types",
@@ -16925,7 +17076,8 @@
         "goal": "Group goal",
         "lives": "Lives",
         "items": "Items",
-        "reversal": "Reversals"
+        "reversal": "Reversals",
+        "manual": "Manual adjustments"
       },
       "rosterFailed": "We could not load the roster: student names and the search are not available.",
       "searchCut": "More than 100 students match: narrow the search to see them all.",
@@ -16950,9 +17102,9 @@
       "balanceNone": "No coins balance",
       "totals": {
         "movements": "Movements",
-        "earned": "Credited",
-        "spent": "Used",
-        "net": "Net",
+        "earned": "Credited (period)",
+        "spent": "Used (period)",
+        "net": "Net (period)",
         "failed": "We could not load the totals."
       },
       "col": {
@@ -16974,7 +17126,8 @@
         "reversal": "Reversal",
         "life": "Life",
         "item": "Item",
-        "coins": "Coins"
+        "coins": "Coins",
+        "manual": "Manual adjustment"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} received",
@@ -17000,7 +17153,8 @@
         },
         "balanceAfter": "Balance after",
         "livesAfter": "Lives after",
-        "active": "In effect"
+        "active": "In effect",
+        "madeBy": "Made by"
       },
       "linked": {
         "reversed": "This movement was reversed.",
@@ -17052,6 +17206,138 @@
           "step1": "These are the items active students have today, by their state.",
           "step2": "They do not depend on the selected period: they show how things are now."
         }
+      },
+      "filters": {
+        "button": "Filters",
+        "activeCountOne": "1 active",
+        "activeCountOther": "{{ count }} active",
+        "group": {
+          "period": "Period",
+          "type": "Movement type",
+          "direction": "Credits and debits",
+          "amount": "Amount"
+        },
+        "direction": {
+          "all": "Credits and debits",
+          "credit": "Credits only",
+          "debit": "Debits only"
+        },
+        "amountFrom": "From",
+        "amountTo": "To",
+        "amountInvalid": "Enter a whole number of 0 or more.",
+        "amountOrder": "The minimum amount cannot exceed the maximum."
+      },
+      "export": {
+        "button": "Export",
+        "filenamePrefix": "economy-movements",
+        "col": {
+          "date": "Date and time",
+          "student": "Student",
+          "legajo": "Student number",
+          "type": "Type",
+          "movement": "Movement",
+          "amount": "Coins amount",
+          "balance": "Coins balance"
+        }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Credit adjustment",
+      "title": "Credit adjustment",
+      "subtitle": "Credit or debit coins by hand to students of the course",
+      "tabs": {
+        "credit": "Credit",
+        "debit": "Debit"
+      },
+      "students": {
+        "legend": "Students",
+        "search": "Search by name or student number",
+        "selectAll": "Select all",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Student number {{ number }}",
+        "loading": "Loading the students of the course…",
+        "loadFailed": "We could not load the students of the course.",
+        "empty": "The course has no students yet.",
+        "noMatch": "No student matches the search.",
+        "required": "Check the chosen students: they must be students of the course.",
+        "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
+        "selectedNotAllowed": "Picking several students is not enabled: pick only one.",
+        "tooMany": "You can pick up to {{ max }} students per movement."
+      },
+      "reason": {
+        "label": "Reason",
+        "placeholder": "Select a reason",
+        "empty": "There are no reasons available for this operation.",
+        "conceptInvalid": "That reason is no longer available for this operation: pick another one.",
+        "description": "Description",
+        "descriptionHint": "The student sees it in their history: do not include personal data.",
+        "descriptionRequired": "Write a description of up to 100 characters."
+      },
+      "amount": {
+        "label": "Amount per student",
+        "hint": "Maximum per student: {{ max }}. Up to 2 decimals, with a comma or a point.",
+        "errors": {
+          "required": "Write the amount.",
+          "format": "Write numbers only, with a comma or a point for decimals.",
+          "decimals": "Use up to 2 decimals.",
+          "positive": "The amount must be more than 0.",
+          "tooLarge": "The amount cannot exceed {{ max }} per student.",
+          "server": "Check the amount: more than 0, up to 2 decimals and within the maximum."
+        }
+      },
+      "missing": {
+        "concept": "Pick a reason to continue.",
+        "description": "Write the description of the reason to continue.",
+        "amount": "Write a valid amount to continue.",
+        "students": "Pick at least one student to continue."
+      },
+      "summary": {
+        "selected": "{{ count }} students selected",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Credit",
+        "debit": "Debit",
+        "busy": "Sending…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "Credit the coins?",
+          "debit": "Debit the coins?"
+        },
+        "message": {
+          "credit": "You are about to credit {{ amount }} coins to {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here.",
+          "debit": "You are about to debit {{ amount }} coins from {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here."
+        },
+        "back": "Go back"
+      },
+      "success": {
+        "credit": "{{ amount }} coins were credited to {{ count }} students.",
+        "debit": "{{ amount }} coins were debited from {{ count }} students."
+      },
+      "skipped": {
+        "title": "{{ count }} students did not get the movement",
+        "reason": {
+          "ACCOUNT_INACTIVE": "No longer active in the course",
+          "ACCOUNT_NOT_FOUND": "Has no account in this course",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Does not have enough available coins",
+          "unknown": "It could not be applied"
+        }
+      },
+      "errors": {
+        "validation": "Check the highlighted data and try again.",
+        "archived": "The course is archived: coins cannot be moved.",
+        "noEligible": "None of the chosen students can get this movement.",
+        "amountLimit": "The amount exceeds the maximum allowed per student.",
+        "overflow": "The amount is too large: the balance of some student would exceed the maximum. Nothing was applied; fix the amount.",
+        "debitDisabled": "Debiting coins is not enabled.",
+        "targetNotAllowed": "That way of picking students is not enabled.",
+        "tooManyStudents": "You picked more students than allowed.",
+        "idConflict": "The data changed since the confirmation. Check it and confirm again.",
+        "forbidden": "You are not allowed to move coins in this course.",
+        "session": "Your session expired. Sign in again and retry.",
+        "disabled": "Adjusting coins by hand is not enabled in this course yet.",
+        "retry": "We could not complete the operation. Try again."
       }
     }
   },
@@ -18276,6 +18562,7 @@
         "originRequired": "You need to pick a source course to clone.",
         "subjectRequired": "You need to pick a subject.",
         "subjectUnavailable": "The chosen subject is not available. Pick another one.",
+        "invalidGitHubOrganization": "Enter a valid organization name using letters, numbers, and hyphens; it can't start or end with a hyphen.",
         "startBeforeToday": "The start date can't be earlier than today.",
         "startRequired": "The start date is required.",
         "endBeforeStart": "The end date must be after the start date.",
@@ -18299,6 +18586,10 @@
     "layout": {
       "loading": "Loading course data...",
       "errorTitle": "Couldn't load the course",
+      "membershipErrorTitle": "We couldn't check your course access",
+      "membershipError": "We couldn't verify access to this course. Check your connection or try again shortly; you don't need to sign in again.",
+      "retryMembership": "Retry access check",
+      "retryingMembership": "Retrying...",
       "backToCourses": "Back to My Courses",
       "archivedTitle": "Archived course",
       "archivedBody": "This course is archived: you can view its information, but it can no longer be changed.",
@@ -18336,6 +18627,8 @@
       "inventoryTitle": "Open your backpack with items purchased in this course",
       "myBadges": "My badges",
       "myBadgesTooltip": "View the badges you unlocked in this course",
+      "showAgent": "Agent",
+      "showAgentTooltip": "Show the course agent bubble again",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
@@ -18763,6 +19056,8 @@
       "gitLinked": "Linked",
       "gitNotLinked": "You haven't linked a GitHub organization yet. Use the button to choose one and install the course app.",
       "gitLink": "Link organization",
+      "gitChangeOrganization": "Change organization",
+      "gitChangeOrganizationHint": "GitHub will open so you can choose the organization where the course app should be installed.",
       "gitLinking": "Redirecting to GitHub…",
       "gitLinkHint": "You'll go to GitHub to choose and install the course app, then come back to this screen.",
       "gitUnsaved": "Save or discard your changes before linking the organization.",
@@ -18835,6 +19130,7 @@
       "newTitle": "New link",
       "name": "Name *",
       "namePlaceholder": "E.g. Discord server / Drive folder",
+      "characterCount": "{{ used }} of {{ max }} characters",
       "description": "Description (optional)",
       "descriptionPlaceholder": "E.g. Official channel for questions and announcements",
       "url": "Link / URL *",
@@ -18851,6 +19147,7 @@
       "deleteConfirmBody": "«{{ name }}» is removed from the course links.",
       "deleteConfirmAction": "Delete",
       "nameRequired": "Enter a name for the link.",
+      "nameTooLong": "The name cannot exceed {{ max }} characters.",
       "urlRequired": "Enter a URL.",
       "descriptionTooLong": "Description cannot exceed {{ max }} characters."
     },
@@ -18949,6 +19246,8 @@
     "sectionCard": {
       "expandSubsection": "Expand {{ title }}",
       "collapseSubsection": "Collapse {{ title }}",
+      "showMore": "Show more description",
+      "showLess": "Show less description",
       "outOfIndex": "Not in the index",
       "noDescription": "No description.",
       "restrictionsAria": "Restrictions of {{ title }}",
@@ -22595,6 +22894,39 @@
         "dailyNext": "Next increase at {{ count }} days",
         "challengesNext": "Next increase at {{ count }} challenges"
       }
+    },
+    "contentReplace": {
+      "fileTitle": "Replace “{{ name }}”",
+      "fileSubtitle": "Upload the new version. Until it finishes, students keep seeing the previous one, and the roadmap node does not change.",
+      "selectFile": "Choose file",
+      "selectedFile": "Chosen file: {{ name }}",
+      "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown or images (PNG, JPG, WEBP), up to {{ maxMb }} MB.",
+      "linkTitle": "Edit “{{ name }}”",
+      "linkSubtitle": "Change the address. It is updated at once and the roadmap node keeps using this resource.",
+      "urlLabel": "Link address",
+      "videoLabel": "Video address",
+      "progressAria": "Replacement progress",
+      "stagePreparing": "Preparing the upload (step 1 of 3)…",
+      "stageUploading": "Uploading the file (step 2 of 3)…",
+      "stageConfirming": "Checking the file (step 3 of 3)…",
+      "replace": "Replace",
+      "replacing": "Replacing…",
+      "save": "Save",
+      "saving": "Saving…",
+      "errorTitle": "Could not replace it",
+      "fileError": "The file could not be replaced. The previous version is still available; try again.",
+      "linkError": "The address could not be saved. Check it and try again.",
+      "fileDone": "File updated",
+      "fileDoneDetail": "“{{ name }}” now shows the new version.",
+      "linkDone": "Address updated",
+      "linkDoneDetail": "“{{ name }}” now points to the new address.",
+      "previewCurrent": "Current version",
+      "previewNew": "New version: {{ name }}",
+      "previewLoading": "Loading the preview…",
+      "previewErrorTitle": "No preview",
+      "previewError": "The file could not be shown here. You can still replace it.",
+      "previewVideoCurrent": "Current video",
+      "previewVideoNew": "Preview of the new video"
     }
   },
   "attemptLaunch": {
@@ -23192,30 +23524,43 @@
         "many": "Answers {{ positions }} are empty."
       }
     },
+    "workspace": {
+      "heading": "Question type",
+      "hide": "Hide question types",
+      "show": "Show question types",
+      "popular": "Most used",
+      "others": "Other types",
+      "emptyTitle": "Pick the question type",
+      "emptyBody": "It is in the panel on the right. You can change it later from the icons without losing what you wrote."
+    },
     "mode": {
       "SINGLE": {
         "label": "One correct",
         "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
         "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract if a wrong one is picked"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "The student picks one option. If it is right, they earn the question's score."
       },
       "WEIGHTED": {
         "label": "Weights per option",
         "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest; «Split» shares them evenly again.",
         "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)",
-        "penaltyShort": "Allow it to subtract"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "Each option is worth a percentage. The correct ones must add up to 100 %; the wrong ones can subtract."
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
         "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
         "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract if a wrong one is ticked"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "Scores only if the student ticks exactly all the correct ones. A wrong one cancels the question."
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
         "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
         "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
-        "penaltyShort": "Subtract if a wrong one is ticked"
+        "penaltyShort": "Subtract points if answered wrong",
+        "rule": "Each correct option ticked earns its share. A wrong one cancels the question."
       }
     },
     "clozeType": {
@@ -23285,9 +23630,9 @@
     "correctMarked": "Correct",
     "markCorrectShort": "Mark correct",
     "kind": {
-      "SINGLE": "One correct",
+      "SINGLE": "One correct answer",
       "MULTIPLE": "Several correct",
-      "WEIGHTED": "With weights"
+      "WEIGHTED": "Score per option"
     },
     "partialLabel": "Give a partial score for each right answer",
     "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
@@ -24391,15 +24736,15 @@
   "studentNodeStatus": {
     "viewed": "Viewed",
     "redo": "Redo",
-    "redoWithGradeAndRetries": "Redo · {{ score }}/100 · {{ count }} attempts that do not consume lives",
-    "redoWithGradeAndOneRetry": "Redo · {{ score }}/100 · 1 attempt that does not consume a life",
-    "redoWithGrade": "Redo · {{ score }}/100",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/{{ max }} · {{ count }} attempts that do not consume lives",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/{{ max }} · 1 attempt that does not consume a life",
+    "redoWithGrade": "Redo · {{ score }}/{{ max }}",
     "redoWithRetries": "Redo · {{ count }} attempts that do not consume lives",
     "redoWithOneRetry": "Redo · 1 attempt that does not consume a life",
     "redoRiskLife": "Redo · next attempt risks a life",
-    "redoRiskLifeWithGrade": "Redo · {{ score }}/100 · next attempt risks a life",
+    "redoRiskLifeWithGrade": "Redo · {{ score }}/{{ max }} · next attempt risks a life",
     "passed": "Passed",
-    "passedWithGrade": "Passed · {{ score }}/100",
+    "passedWithGrade": "Passed · {{ score }}/{{ max }}",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
     "read": "Read"
@@ -25020,6 +25365,8 @@
     "description": "Description",
     "descriptionOptional": "Description (optional)",
     "descriptionPlaceholder": "Description or goals...",
+    "descriptionCount": "{used} of {max} characters",
+    "descriptionTooLong": "The description exceeds the {{ max }} character limit.",
     "color": "Color",
     "biome": "Biome (3D World)",
     "biomes": {
@@ -25624,7 +25971,9 @@
     "editHtml": "Edit code",
     "editHtmlAria": "Edit the HTML code of «{{ name }}»",
     "linkedChallengeReady": "«{{ name }}» is ready in the section.",
-    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it."
+    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays unavailable until you publish it.",
+    "replaceFile": "Replace file",
+    "editLink": "Edit link or video"
   },
   "islandCard": {
     "review": "Review island",
@@ -26907,7 +27256,6 @@
       "newSubtitle": "It is saved in the question bank of this course.",
       "editSubtitle": "Version {{ number }} of {{ total }}. The type cannot be changed.",
       "close": "Close the editor",
-      "typesNoun": "types",
       "backToBank": "Back to the bank",
       "recalculationLost": "This change requires recalculating the scores of previous attempts. Confirm the action to continue.",
       "forbidden": "You do not have permission to open this question. Return to the bank.",
@@ -28274,7 +28622,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
-    "creatingBody": "You can already edit the template. We keep your changes in this browser and you will be able to save them to the repository as soon as it is ready.",
+    "creatingBody": "The code editor opens as soon as it is ready. Any changes you already made are kept in this browser and you will be able to save them to the repository.",
     "ready": "The repository is ready. You can save now.",
     "failedTitle": "We could not create the repository",
     "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
@@ -28681,6 +29029,9 @@
       "bugFixingReadme": "# Shipping: delivery cost\n\nSample project in Java 21, Maven and JUnit 5 for a **bug-fixing** challenge.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
       "refactoringReadme": "# Tickets: price table\n\nSample project in Java 21, Maven and JUnit 5 for a **refactoring** challenge.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
       "error": "The sample challenge could not be loaded. The draft was not changed.",
+      "unavailableNotJava": "The sample challenge only exists for Java: this challenge uses another language.",
+      "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
+      "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
       "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
       "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
@@ -28729,6 +29080,11 @@
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
     "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "editorWait": {
+      "loadingTitle": "Loading repository",
+      "loadingBody": "The editor opens once the challenge repository is ready. Meanwhile you can review the rest of the page.",
+      "unavailable": "The editor opens once the repository is available. Check the notice above to retry."
+    },
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
     "saveConflict": "The template changed in the repository since you opened it. We merged your changes with the current version: review them and save again.",
@@ -29208,6 +29564,7 @@
     },
     "marker": {
       "keyboardHint": "Use the arrows to move between lines. To mark a block, press Space on its first line and then on its last one. To mark a single line, press Space twice on it. Esc cancels the block you started.",
+      "mouseHint": "To mark a block, click its first line and then its last line. To mark a single line, click it twice.",
       "marked": "You marked line {{ line }}.",
       "unmarked": "You unmarked line {{ line }}.",
       "markedSpan": "You marked lines {{ from }} to {{ to }}.",
@@ -29734,6 +30091,7 @@
         "GRADES": "Grades",
         "CHALLENGES": "Challenges",
         "ALERTS": "Alerts",
+        "BIENESTAR": "Wellbeing",
         "CHAT": "Messages",
         "MARKET": "Market",
         "COMMUNITY": "Community",
@@ -29773,6 +30131,11 @@
     "actionSuccess": "Action executed successfully.",
     "actionError": "Could not execute action.",
     "bell": {
+      "caughtUp": {
+        "title": "You're all caught up on your notifications",
+        "hint": "The ones you already read stay in your history.",
+        "filtered": "You have no unread notices in this category."
+      },
       "trigger": "Notification center",
       "triggerWithUnread": "Notification center, {{ count }} unread",
       "panelLabel": "Recent notifications",
@@ -29951,6 +30314,7 @@
           "GRADES": "Grades",
           "CHALLENGES": "Challenges",
           "ALERTS": "Alerts",
+          "BIENESTAR": "Wellbeing",
           "CHAT": "Messages",
           "MARKET": "Market",
           "COMMUNITY": "Community",
@@ -30201,6 +30565,18 @@
       "RANKING_PERCENTILE_REACHED": {
         "title": "Ranking alert",
         "body": "Reached the {{ percentile }} percentile of the ranking."
+      },
+      "MANUAL_GRANT_CREDIT": {
+        "title": "Coins credited to you",
+        "body": "Amount: {{ amount }} coins. Reason: {{ reason }}."
+      },
+      "MANUAL_GRANT_DEBIT": {
+        "title": "Coins deducted from you",
+        "body": "Amount: {{ amount }} coins. Reason: {{ reason }}."
+      },
+      "WELLBEING_STATE_CHANGED": {
+        "title": "Wellbeing",
+        "body": "Your wellbeing status changed in {{ course_name }}."
       }
     }
   },
@@ -30527,6 +30903,7 @@
       "locked": "There are already student submissions: the target cannot change.",
       "lockedLabel": "Target locked",
       "errorTitle": "The target could not be assigned",
+      "loading": "Loading execution targets...",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
     },
@@ -30833,8 +31210,10 @@
         "usage": "Daily usage",
         "open": "Ask the agent",
         "close": "Close the agent chat",
+        "legend": "Uses the course material",
+        "hideAria": "Hide the agent bubble",
         "title": "Agent",
-        "placeholder": "Your question",
+        "placeholder": "Write a message",
         "send": "Send",
         "thinking": "Thinking…",
         "retry": "Retry",
@@ -32735,7 +33114,9 @@
     "close": "Esc ✕"
   },
   "practicalAttempt": {
-    "routeTitle": "Practical challenge"
+    "routeTitle": "Practical challenge",
+    "backToRoadmap": "Back to roadmap",
+    "backToCourse": "Back to course"
   },
   "challengeRubricPage": {
     "title": "Corrector rubric",
@@ -33709,6 +34090,9 @@
       "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
+      "successTitle": "Credits added",
+      "successOne": "{{ name }} received +{{ credits }} credits. They now have {{ total }} allocated.",
+      "successMany": "Each of the {{ count }} students received +{{ credits }} credits ({{ total }} in total).",
       "saving": "Applying credits…",
       "invalidCredits": "Enter a positive integer multiple of 10, up to 13 digits, without separators.",
       "reasonRequired": "Write a comment for a top-up.",
@@ -33764,6 +34148,7 @@
       "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
     },
     "updated": "Updated: {{ date }}",
+    "settling": "Some of your uses of AI assistance are still being confirmed: your balance may change.",
     "history": {
       "title": "Your movements",
       "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
@@ -35423,9 +35808,9 @@
     "visibility": {
       "title": "Visibility",
       "summary": "Filter by group or commission and by date.",
-      "anyGroup": "Any group",
-      "hint": "If you pick a group, the section is only shown to its members. The dates limit when it is available; you can leave one or both empty.",
-      "loadError": "The current restrictions could not be read. The other changes are saved without touching them."
+      "hint": "If you do not select any, all groups in the roadmap can see it. Dates apply to the selected groups.",
+      "loadError": "The current restrictions could not be read. The other changes are saved without touching them.",
+      "groupsLegend": "Groups that see the section"
     },
     "rules": {
       "title": "Unit rules",
@@ -37290,6 +37675,7 @@
   },
   "challengeNodeCreate": {
     "title": "New challenge",
+    "editTitle": "Edit challenge",
     "backToCourse": "Course content",
     "loading": "Loading the section…",
     "readOnlyTitle": "Read only",
@@ -37306,6 +37692,7 @@
     "source": {
       "label": "Challenge source",
       "new": "New",
+      "linked": "Linked",
       "existing": "Existing",
       "lockedHint": "This challenge is already saved for the node. To add another one, go back to the course content and start a new one."
     },
@@ -37318,7 +37705,11 @@
       "noResults": "No challenge has that name.",
       "loadError": "We could not load your challenges. Try again.",
       "required": "Choose the challenge you want to add.",
-      "pickHint": "Search it by name: it joins the section with the icon you chose."
+      "pickHint": "Search it by name: it joins the section with the icon you chose.",
+      "filterLabel": "Filter by type",
+      "filters": {
+        "all": "All"
+      }
     },
     "icon": {
       "title": "Icon on the map",
@@ -37428,6 +37819,7 @@
         "empty": "Not configured: it has no questions yet",
         "later": "Not configured: written later",
         "generated": "Generated in the practical editor",
+        "unsaved": "Generated, its content is not saved in the editor yet",
         "notGenerated": "Not generated yet"
       },
       "modality": "Modality",
@@ -37442,6 +37834,7 @@
       "saveTitle": "It could not be saved",
       "unitMissingTitle": "Section not found",
       "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
+      "nodeNameTaken": "There is already an active node with that name in the section. Choose another name.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
@@ -37458,6 +37851,7 @@
     "items": {
       "on": "On",
       "off": "Off",
+      "nodeHint": "This selection applies only to this node; it does not change the challenge settings.",
       "offHint": "Students cannot use store items in this challenge.",
       "effectsRequired": "Choose at least one item, or turn item use off."
     },
@@ -37481,6 +37875,8 @@
         "checking": "Checking the challenge…",
         "readyTitle": "The challenge was generated",
         "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
+        "notSavedTitle": "The content is not saved yet",
+        "notSaved": "Open the editor, write the statement and save the changes with their commit message before going on, or choose «Later».",
         "provisioningTitle": "The repository is still being created",
         "provisioningBody": "It may take a few seconds. Check again in a moment.",
         "checkAgain": "Check again",
@@ -37518,7 +37914,30 @@
         }
       }
     },
-    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page."
+    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page.",
+    "scope": {
+      "label": "Rules scope",
+      "node": "This node only",
+      "challenge": "Challenge-wide",
+      "nodeNotice": "You are editing this node only; the challenge will not change. Disabled rules can only be changed in the general settings.",
+      "challengeNotice": "You are editing the challenge for every course that uses it.",
+      "nodeTitle": "Rules for this node",
+      "challengeTitle": "General challenge rules",
+      "inherited": "This node inherits the challenge values.",
+      "own": "This node has its own values.",
+      "inherit": "Use the challenge value",
+      "generalNotice": "These changes affect the challenge in every course where it is used.",
+      "approval": "Approval threshold",
+      "rounding": "Rounding",
+      "grading": "Grading mode",
+      "timeout": "When time runs out",
+      "maxItems": "Maximum items per attempt",
+      "coins": "Coins",
+      "retries": "Retries that do not consume lives",
+      "timeLimit": "Time per attempt",
+      "ai": "AI use",
+      "inheritAll": "Use challenge values"
+    }
   },
   "gitLocalClone": {
     "title": "Clone on my PC",
@@ -37699,12 +38118,15 @@
     "searchLabel": "Search the help center",
     "searchPlaceholder": "Search for a task, such as inviting students",
     "clearSearch": "Clear search",
-    "browse": "Explore the guides",
     "personalized": "These guides cover the features enabled for your account.",
+    "filters": {
+      "label": "Help center filters",
+      "button": "Categories",
+      "category": "Category"
+    },
     "tasks": "Tasks to get started",
     "results": "Search results",
     "clearFilters": "Show all guides",
-    "resultCount": "{{ count }} guides available",
     "back": "Back to the help center",
     "goal": "What you will achieve:",
     "tip": "Keep in mind",
@@ -37724,30 +38146,43 @@
       "format": "File format",
       "download": "Download"
     },
+    "screen": {
+      "purpose": "What it is for:",
+      "location": "Where it is:",
+      "open": "Open {{ screen }}",
+      "areas": "What you will find",
+      "actions": "What you can do"
+    },
     "categories": {
       "courses": {
-        "title": "Courses and content",
-        "description": "Find your courses and explore their content."
+        "title": "Courses and content"
       },
       "students": {
-        "title": "Students",
-        "description": "Share your course invitation code."
+        "title": "Students"
       },
       "users": {
-        "title": "Users",
-        "description": "Invite teachers and staff to your institution."
+        "title": "Users"
       },
       "roles": {
-        "title": "Roles and access",
-        "description": "Review a person’s role before changing it."
+        "title": "Roles and access"
       },
       "reports": {
-        "title": "Reports",
-        "description": "Prepare a report and export its results."
+        "title": "Reports and audit"
       },
       "challenges": {
-        "title": "Challenges",
-        "description": "Create challenges and define their content."
+        "title": "Challenges"
+      },
+      "monitoring": {
+        "title": "Overview and monitoring"
+      },
+      "settings": {
+        "title": "Configuration"
+      },
+      "ai": {
+        "title": "Artificial intelligence"
+      },
+      "ai-usage": {
+        "title": "AI usage"
       }
     },
     "guides": {
@@ -37847,21 +38282,44 @@
         }
       },
       "export-report": {
-        "title": "How to export a report",
-        "goal": "prepare a report and download its results.",
-        "tip": "Check the scope and filters before exporting. Share the file only with people who should access that information.",
-        "steps": {
+        "title": "Report builder",
+        "goal": "build a report with the metrics you need and export it to a file.",
+        "location": "Backoffice › Reports and audit › Report builder",
+        "tip": "By default the period goes from 7 to 180 days, with no future dates, and starts with the last 30. Survey metrics and promotion and dropout metrics are calculated per course and do not use the period. Share the file only with the people who should see that information.",
+        "areas": {
           "0": {
-            "title": "Open the report builder",
-            "body": "In the Backoffice, open the report builder and prepare the report you need."
+            "title": "Dynamic builder",
+            "body": "You choose the period, the metrics (the columns), the course and how to group the rows, and generate the report on screen."
           },
           "1": {
-            "title": "Choose export settings",
-            "body": "Open the export tab. Review the configuration and select an available format."
+            "title": "Results",
+            "body": "The report table, with search, filters on the metric values and pagination."
           },
           "2": {
-            "title": "Download the file",
-            "body": "Start the export and wait for its result. If the screen reports a problem, correct the indicated details before trying again."
+            "title": "Templates",
+            "body": "They keep the definition of a report so you can generate it again. Only their author sees them, and saving one needs the permission to write reports: without it, «Save as template» does not appear."
+          },
+          "3": {
+            "title": "Export files",
+            "body": "Generates the file on the server and keeps it available for download for 24 hours."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Define the report",
+            "body": "Choose the period, the metrics and the course; an administrator can keep all courses. «Group by» splits the rows by week, challenge, risk level or course."
+          },
+          "1": {
+            "title": "Generate it and review it",
+            "body": "Generate the report and review the table. You can search and filter by the metric values."
+          },
+          "2": {
+            "title": "Save it as a template",
+            "body": "If you will repeat it, save the definition as a template to generate it again without building it from scratch."
+          },
+          "3": {
+            "title": "Export it",
+            "body": "In «Export files», choose the format. The report you generated is exported, and when the file is ready it appears for download."
           }
         }
       },
@@ -38041,6 +38499,714 @@
           "label": "Choose the challenge type",
           "previous": "Previous challenge",
           "next": "Next challenge"
+        }
+      },
+      "backoffice-home": {
+        "title": "Backoffice overview",
+        "goal": "see at a glance how the platform is doing and what needs your attention.",
+        "location": "Backoffice › Overview",
+        "tip": "The screen refreshes on its own every 5 minutes. If a refresh fails, it keeps showing the latest data and says «Not updated».",
+        "areas": {
+          "0": {
+            "title": "Platform status",
+            "body": "Four indicators: open alerts, students at high risk, satisfaction and data up to date."
+          },
+          "1": {
+            "title": "Needs attention",
+            "body": "The alerts outside their threshold, the students at high risk and the sources that send no events."
+          },
+          "2": {
+            "title": "Academic risk",
+            "body": "How the students of the chosen course are split between high, medium and low risk."
+          },
+          "3": {
+            "title": "Satisfaction and freshness",
+            "body": "The share of positive survey answers per course, and how long ago the last event of each service arrived."
+          },
+          "4": {
+            "title": "Latest changes and dashboards",
+            "body": "The most recent changes to the parameters of your organization, and shortcuts to the dashboards."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The «Course» selector changes the academic risk block. If your account sees the whole platform, you can also choose «All courses»."
+          },
+          "1": {
+            "title": "Handle what is urgent",
+            "body": "In «Needs attention», each item leads to its screen: an alert opens Alerts, a student opens the teacher panel and a source opens the data monitor."
+          },
+          "2": {
+            "title": "Open the detail of each block",
+            "body": "Use «View teacher panel», «View surveys», «View data monitor», «View audit» or «View all» to go to the full screen."
+          }
+        }
+      },
+      "alerts": {
+        "title": "Alerts and thresholds",
+        "goal": "set the acceptable range of each indicator and find out when a course goes outside it.",
+        "location": "Backoffice › Monitoring › Alerts and thresholds",
+        "tip": "By default, enabled thresholds are measured every 15 minutes. Without a duration, the alert fires on the first measurement outside the range; with a duration (at least 15 minutes, in multiples of 15), only when the value stays outside after that time.",
+        "areas": {
+          "0": {
+            "title": "Alerts",
+            "body": "The ones the thresholds fired. An alert stays Active while the value is outside the range and turns Inactive on its own when it comes back."
+          },
+          "1": {
+            "title": "Configured thresholds",
+            "body": "The rules that create the alerts: indicator, course or the whole platform, minimum, maximum and duration."
+          },
+          "2": {
+            "title": "Manual alerts",
+            "body": "The notices a professor or an administrator sent by hand to students of a course."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Create a threshold",
+            "body": "In «Configured thresholds», tap «New threshold». Choose the indicator and the course, and set the minimum, the maximum and, if you want, the duration."
+          },
+          "1": {
+            "title": "Review the active alerts",
+            "body": "In «Alerts», an alert of a course offers «Notify students» to let the affected students know."
+          },
+          "2": {
+            "title": "Send a manual alert",
+            "body": "In «Manual alerts», «New alert» sends a notice to the students of a course you choose."
+          },
+          "3": {
+            "title": "Remove an alert from the list",
+            "body": "«Delete alert» removes it from the lists but keeps its record. If the indicator is still outside the range, monitoring can create another one."
+          }
+        }
+      },
+      "data-monitor": {
+        "title": "Data monitor",
+        "goal": "check that the events the other systems send arrive and are stored correctly, and see what failed.",
+        "location": "Backoffice › Monitoring › Data monitor",
+        "tip": "The screen refreshes on its own every 10 seconds. A source with «No events» is connected and has no errors: it sent nothing in the period, and that is not a problem by itself.",
+        "areas": {
+          "0": {
+            "title": "Event sources",
+            "body": "Each system that sends data to the Backoffice, with its status: Working, Failing, No events, Disconnected or Turned off."
+          },
+          "1": {
+            "title": "Received events",
+            "body": "The events that arrived in the period, with the detail of each one."
+          },
+          "2": {
+            "title": "Errors",
+            "body": "The events that could not be stored. An error stays unresolved until the same event arrives correctly."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The figures belong to the chosen period, except the ones marked as total."
+          },
+          "1": {
+            "title": "Review the sources",
+            "body": "Look for the ones marked «Disconnected» or «Failing»: those are the ones that need attention."
+          },
+          "2": {
+            "title": "Look into an event",
+            "body": "In «Received events» or «Errors», open an event to see its detail and, if it failed, the reason."
+          }
+        }
+      },
+      "academic-summary": {
+        "title": "Academic summary",
+        "goal": "compare the academic indicators of the courses without seeing data of each student.",
+        "location": "Backoffice › Monitoring › Academic summary",
+        "tip": "These are figures aggregated by course: the screen never shows individual information about the students.",
+        "areas": {
+          "0": {
+            "title": "Filters",
+            "body": "Course, period («From» and «To») and a search by course or by indicator."
+          },
+          "1": {
+            "title": "Indicators by course",
+            "body": "Pass, fail, promotion, dropout and late submissions of each course, as a table or as cards."
+          },
+          "2": {
+            "title": "Calculation date",
+            "body": "When the data you are looking at was calculated."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Narrow the period and the courses",
+            "body": "Choose the dates and, if you want, a course. Without a course, all of them are shown."
+          },
+          "1": {
+            "title": "Search for what you need",
+            "body": "Type the name of a course or of an indicator to filter the list."
+          },
+          "2": {
+            "title": "Choose how to see it",
+            "body": "«Table» is for comparing courses with each other; «Cards», for reading them one at a time."
+          }
+        }
+      },
+      "teacher-panel": {
+        "title": "Teacher panel",
+        "goal": "know which students of a course to support first, by their academic risk.",
+        "location": "Backoffice › Monitoring › Teacher panel",
+        "tip": "Risk goes up with the days without activity (from 5, medium; more than 10, high) and with the failed challenges (from 40 %, medium; more than 60 %, high). Professors see this same panel in the «Teacher panel» tab of their course.",
+        "areas": {
+          "0": {
+            "title": "Course",
+            "body": "The course whose students you see or, if your account allows it, the whole platform."
+          },
+          "1": {
+            "title": "Risk summary",
+            "body": "How many students are at high, medium and low risk."
+          },
+          "2": {
+            "title": "Students of the course",
+            "body": "Sorted by urgency: highest risk first and, within each level, whoever has gone longest without activity. «Trend» compares with the previous measurement."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The panel lists the students of that course with their risk level."
+          },
+          "1": {
+            "title": "Filter and search",
+            "body": "Use the «Risk» and «Trend» filters, or search by first or last name with at least 2 letters."
+          },
+          "2": {
+            "title": "Look at a student in detail",
+            "body": "Open their detail to see their attempts and their activity, and from there their progress in the course."
+          },
+          "3": {
+            "title": "Notify the students",
+            "body": "Send a reminder to one student, or use «Notify the list (N)», where N is the number of students left by the filters. «Compare students» shows them side by side."
+          }
+        }
+      },
+      "survey-kpis": {
+        "title": "Survey KPIs",
+        "goal": "know how satisfied the students are with each course from their surveys.",
+        "location": "Backoffice › Monitoring › Survey KPIs",
+        "tip": "Answers are anonymous. A course hides its percentages if it received fewer answers than the minimum (5 by default) or if its survey has not closed yet.",
+        "areas": {
+          "0": {
+            "title": "Indicators",
+            "body": "Satisfaction (4 and 5 stars), Detractors (1 and 2), NPS, Responses, Participation and Abstentions."
+          },
+          "1": {
+            "title": "Distributions",
+            "body": "How many answers each score received, from 1 to 5 stars, and how promoters, passives and detractors are split."
+          },
+          "2": {
+            "title": "Courses",
+            "body": "The KPIs of each course, to compare them with each other."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course and the period",
+            "body": "You can see one course or the whole platform, between the «From» and «To» dates."
+          },
+          "1": {
+            "title": "Read the indicators",
+            "body": "Satisfaction and Detractors are calculated on the answers given; abstentions are reported separately."
+          },
+          "2": {
+            "title": "Download the KPIs",
+            "body": "«Download» creates a file with the KPIs of the chosen course."
+          }
+        }
+      },
+      "audit": {
+        "title": "Audit",
+        "goal": "know who changed what and when in your organization.",
+        "location": "Backoffice › Reports and audit › Audit",
+        "tip": "The audit is read inside an organization. What the system itself writes, rather than a person, shows as «System».",
+        "areas": {
+          "0": {
+            "title": "Parameters",
+            "body": "Each value saved in a parameter of your organization, with who did it, the date and the change."
+          },
+          "1": {
+            "title": "Users and access",
+            "body": "The actions on the accounts and the access of the organization."
+          },
+          "2": {
+            "title": "Before and after",
+            "body": "The detail of each change: the previous value and the one that stayed. If the value is an object, each field that changed is marked."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the tab",
+            "body": "«Parameters» or «Users and access», depending on what you want to review."
+          },
+          "1": {
+            "title": "Filter the records",
+            "body": "Narrow them by period, author, affected account or module, depending on the tab."
+          },
+          "2": {
+            "title": "Review the change",
+            "body": "Each record shows the before and the after. In a creation, or in the first value loaded, only the «Initial value» appears."
+          },
+          "3": {
+            "title": "Export the audit",
+            "body": "In «Parameters» you can export as JSON, CSV or PDF (the PDF is offered when you are not searching by text); in «Users and access», as JSON or CSV. The records of the applied filters are exported; in JSON and CSV, if there are too many, the first ones are exported and the screen asks you to narrow the filters."
+          }
+        }
+      },
+      "dashboards": {
+        "title": "Dashboards",
+        "goal": "see the general indicators of the platform about users, courses, economy and market.",
+        "location": "Backoffice › Reports and audit › Dashboards",
+        "tip": "The period cannot include future dates. The data comes from the Users, Courses, Accounting and Market services.",
+        "areas": {
+          "0": {
+            "title": "Users",
+            "body": "Registered and active accounts, the split by role and by status, and the activity of the last 24 hours, 7 days and 30 days."
+          },
+          "1": {
+            "title": "Courses",
+            "body": "Active, planned and finished courses, enrollments and students per professor."
+          },
+          "2": {
+            "title": "Economy",
+            "body": "The coins in circulation, issued and spent, and the lives of the students, compared by course."
+          },
+          "3": {
+            "title": "Market",
+            "body": "The coins spent on purchases, the confirmed and failed orders, and the courses with sales."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the tab",
+            "body": "Each tab gathers the indicators of one area of the platform."
+          },
+          "1": {
+            "title": "Adjust the period",
+            "body": "Change «From» and «To» to analyze other dates. «Reset to one week» goes back to the initial period."
+          },
+          "2": {
+            "title": "Narrow by course",
+            "body": "Where the «Course» filter appears, choose one to see only its indicators."
+          }
+        }
+      },
+      "parameters": {
+        "title": "Parameters",
+        "goal": "look up and change the configurable rules of the platform, such as XP, lives or attempts.",
+        "location": "Backoffice › Configuration › Parameters",
+        "tip": "Each change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded. Only an administrator can edit parameters.",
+        "areas": {
+          "0": {
+            "title": "Global course parameters",
+            "body": "The rules the courses use, each with its key (for example, PAR-01) and its current value."
+          },
+          "1": {
+            "title": "System parameters",
+            "body": "Internal settings of the platform and of the other services, which no cohort can change."
+          },
+          "2": {
+            "title": "History",
+            "body": "Every version of a parameter: when and who loaded it, the reason and what changed from the previous one."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Find the parameter",
+            "body": "Search by key, name or description, and filter by «Active», «Inactive» or «All»."
+          },
+          "1": {
+            "title": "Edit its value",
+            "body": "In the actions menu of the row, choose «Edit». The value has to meet its validation rules to be saved."
+          },
+          "2": {
+            "title": "Review its history",
+            "body": "«History» shows all its versions. The one on top, «Current», is the one in use today."
+          },
+          "3": {
+            "title": "Create, export or retire",
+            "body": "«Create parameter» adds a new definition and «Export» downloads the catalog as JSON or CSV. Depending on the parameter, the row menu offers «Delete» or «Restore shared value»; both tell you first which services depend on it."
+          }
+        }
+      },
+      "system-settings": {
+        "title": "System settings",
+        "goal": "set the options that apply to the whole platform: language, time zone, formats and more.",
+        "location": "Backoffice › Configuration › System settings",
+        "tip": "Only an administrator can change the settings, and the changes apply as soon as they are saved. If the settings do not load, the platform uses the default values.",
+        "areas": {
+          "0": {
+            "title": "Language and region",
+            "body": "The language the platform opens in and the official time zone it shows dates and times in."
+          },
+          "1": {
+            "title": "Formats",
+            "body": "How dates, times and numbers are written, with an example of each option."
+          },
+          "2": {
+            "title": "Organization",
+            "body": "The logo and the favicon of the organization, and the email domains accepted at sign-up."
+          },
+          "3": {
+            "title": "Report period",
+            "body": "The minimum, default and maximum number of days of a report, from 1 to 366."
+          },
+          "4": {
+            "title": "Repositories and devices",
+            "body": "Whether each student has to link their GitHub or Bitbucket account during onboarding, the GitHub integration of the organization and the trusted devices."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Open the group",
+            "body": "Each group expands on its own, so you work only with what you need."
+          },
+          "1": {
+            "title": "Change the value",
+            "body": "Choose the new option. In the formats, the example shows how it will look."
+          },
+          "2": {
+            "title": "Save or discard",
+            "body": "When you save, the screen shows you the before and the after, and asks you to confirm the change for the whole platform. «Discard changes» goes back to the saved values."
+          }
+        }
+      },
+      "llm-providers": {
+        "title": "LLM providers",
+        "goal": "connect the companies that offer the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+        "location": "Backoffice › AI › LLM providers",
+        "tip": "Keys are kept in a secure vault and loaded only once: after that, only part of them is shown. If the vault does not respond, you can see the providers but not add or change keys.",
+        "areas": {
+          "0": {
+            "title": "Providers",
+            "body": "Each connection with its API key, as a list or as cards."
+          },
+          "1": {
+            "title": "Key status",
+            "body": "Whether the secure key vault responds («Keys active») and how many providers and keys are loaded."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Add a provider",
+            "body": "Tap «Add provider» and load its key. When you save it, the screen tells you how many models it found."
+          },
+          "1": {
+            "title": "Rotate or remove a key",
+            "body": "When you rotate a key, the features keep the same models. When you remove a provider, its key is deleted from the vault."
+          },
+          "2": {
+            "title": "Assign the models",
+            "body": "Which model each feature uses is chosen in LLM models."
+          }
+        }
+      },
+      "llm-models": {
+        "title": "LLM models",
+        "goal": "choose which model each AI feature of the platform uses.",
+        "location": "Backoffice › AI › LLM models",
+        "tip": "Changes are used from the next answer, without restarting anything. A provider can have up to 3 registered models.",
+        "areas": {
+          "0": {
+            "title": "Models by feature",
+            "body": "Each feature with its model: the Tutor, the evaluators, the classifier, the Agent, the RAG and the challenge generators."
+          },
+          "1": {
+            "title": "Chat moderator",
+            "body": "The classifier that reviews the messages of the chat between people, and the one that answers if it fails."
+          },
+          "2": {
+            "title": "Evaluator candidates",
+            "body": "Up to three models proposed to evaluate. A new model has to pass calibration before it is activated."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the feature",
+            "body": "Each card, or each row in the list view, explains what that feature does."
+          },
+          "1": {
+            "title": "Assign the model",
+            "body": "Choose one of the models of the providers you loaded. If the Agent has no model of its own, it uses the Tutor's."
+          },
+          "2": {
+            "title": "Propose an evaluator",
+            "body": "For the evaluator, save a candidate and calibrate it in Calibration: it starts evaluating only once it passes."
+          }
+        }
+      },
+      "ai-calibration": {
+        "title": "Calibration",
+        "goal": "test the AI evaluator with sample conversations and see whether it gives the grades a professor would give.",
+        "location": "Backoffice › AI › Calibration",
+        "tip": "If your role can only read, you see the calibrations but cannot launch them. What you load in a new rubric is not saved until you start the calibration: if you leave before, it is lost.",
+        "areas": {
+          "0": {
+            "title": "Evaluator in use",
+            "body": "The model that evaluates on the platform today."
+          },
+          "1": {
+            "title": "How to build the rubric",
+            "body": "By hand, with the platform AI or with an external AI you copy a text into."
+          },
+          "2": {
+            "title": "Launch calibration",
+            "body": "To calibrate with a rubric that is already ready."
+          },
+          "3": {
+            "title": "Current calibration",
+            "body": "The rubric used in the last calibration and whether it is still active."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Build the rubric",
+            "body": "Choose how: by hand, with the platform AI or with an external AI. You load the criteria (the weights add up to 100) and review the three levels of each one and the test cases, with the score you would give them."
+          },
+          "1": {
+            "title": "Launch the calibration",
+            "body": "Choose a template, its test cases and the model to calibrate. Calibration takes a few minutes."
+          },
+          "2": {
+            "title": "Review the result",
+            "body": "If it passes, that model starts evaluating every course that has no calibration of its own."
+          }
+        }
+      },
+      "ai-usage-summary": {
+        "title": "AI usage summary",
+        "goal": "know how much the AI spent in a month and how much of the monthly limit is left.",
+        "location": "Backoffice › AI usage › Summary",
+        "tip": "Amounts are estimated from the tokens and a price table, so they may differ from the provider's invoice. Reaching the monthly limit does not stop usage.",
+        "areas": {
+          "0": {
+            "title": "Month data",
+            "body": "The cost, the calls, the input and output tokens and, in the current month, the projected close."
+          },
+          "1": {
+            "title": "Monthly limit usage",
+            "body": "How much of the limit was used: normal, warning from 70 %, critical from 90 % and reached from 100 %."
+          },
+          "2": {
+            "title": "Total provider balance",
+            "body": "What was funded, what was spent and what is left, adding up the providers with usage."
+          },
+          "3": {
+            "title": "Usage by feature",
+            "body": "Which parts of the platform used the AI the most in the month."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the month",
+            "body": "You can see the current month or any of the previous eleven. The current month is partial: it counts from day 1 to today."
+          },
+          "1": {
+            "title": "Check the limit",
+            "body": "The bar fills up to 100 %, even if usage is higher: look at the percentage to know how far over you went."
+          },
+          "2": {
+            "title": "Dig deeper",
+            "body": "The other AI usage views detail the balance per provider, the features, the cost trend, the courses, the credits and the systems."
+          }
+        }
+      },
+      "ai-provider-balance": {
+        "title": "Balance per provider",
+        "goal": "track how much was loaded and how much was spent on each provider and on each key.",
+        "location": "Backoffice › AI usage › Balance per provider",
+        "tip": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. They do not include the courses with AI turned off.",
+        "areas": {
+          "0": {
+            "title": "Balance per provider",
+            "body": "Each provider adds up its global and course keys. «% Consumed» is what was spent over what was funded."
+          },
+          "1": {
+            "title": "Balance per key",
+            "body": "What was loaded on each key minus the cost of the tokens it used."
+          },
+          "2": {
+            "title": "Spending in the period",
+            "body": "What each key spent between the chosen dates. Usage without a key has no balance and is shown separately."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The spending of the period is calculated between the dates you choose."
+          },
+          "1": {
+            "title": "Add funds",
+            "body": "«Add funds» adds an amount to a key, for example when you loaded credit with the provider."
+          },
+          "2": {
+            "title": "Correct a balance",
+            "body": "«Correct balance» sets what the key has now, and usage starts counting from there."
+          }
+        }
+      },
+      "ai-features": {
+        "title": "Features",
+        "goal": "see which parts of the platform use the AI the most and how much they cost.",
+        "location": "Backoffice › AI usage › Features",
+        "tip": "«From» and «To» are full days in UTC; by default, the last 7 days. Costs are estimated and the courses with AI turned off are not counted.",
+        "areas": {
+          "0": {
+            "title": "Usage by feature",
+            "body": "The ranking of the parts of the platform that used the AI, such as the tutor or the evaluator. «Platform» is the usage without a course, such as calibration."
+          },
+          "1": {
+            "title": "Detail of a feature",
+            "body": "Its usage metrics, the errors and the models it used."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "Change «From» and «To» to compare other dates."
+          },
+          "1": {
+            "title": "Compare the features",
+            "body": "Look at the cost, the calls and the error rate of each one: errors are the calls that did not finish well."
+          },
+          "2": {
+            "title": "Open a feature",
+            "body": "Its detail shows which models it used and how the usage was split."
+          }
+        }
+      },
+      "ai-cost-trend": {
+        "title": "Cost trend",
+        "goal": "see how the cost of the AI changes over time.",
+        "location": "Backoffice › AI usage › Cost trend",
+        "tip": "Costs are estimated: they are calculated from the tokens and a price table, so they may differ from the provider's invoice.",
+        "areas": {
+          "0": {
+            "title": "Cost over time",
+            "body": "The cost of the AI per day, per week or per month, in total or for one feature."
+          },
+          "1": {
+            "title": "Range totals",
+            "body": "The summary of the chosen period."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "Set the dates you want to analyze."
+          },
+          "1": {
+            "title": "Group and filter",
+            "body": "In «Group by», choose «Day», «Week» or «Month». In «Feature», choose one to see only its cost."
+          },
+          "2": {
+            "title": "Choose how to see it",
+            "body": "With «View as» you change how the results are shown."
+          }
+        }
+      },
+      "ai-course-usage": {
+        "title": "Usage by course",
+        "goal": "know how much AI each course and each professor uses.",
+        "location": "Backoffice › AI usage › Usage by course",
+        "tip": "Costs are calculated from the tokens and a price table, so they may differ from the provider's invoice.",
+        "areas": {
+          "0": {
+            "title": "Courses",
+            "body": "The AI usage of each course in the period."
+          },
+          "1": {
+            "title": "Professors",
+            "body": "The usage of each professor, with its detail by course."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose what to see",
+            "body": "Switch between «Courses» and «Professors»."
+          },
+          "1": {
+            "title": "Narrow the search",
+            "body": "Choose the period and, if you want, a course."
+          },
+          "2": {
+            "title": "Open the detail",
+            "body": "Open a course or a professor to see how their usage is split."
+          }
+        }
+      },
+      "ai-credits": {
+        "title": "Credits",
+        "goal": "authorize the AI budget for the students of each course and follow how it is used.",
+        "location": "Backoffice › AI usage › Credits",
+        "tip": "The administrator authorizes the budget of each course and the professors share it out as Credits among their students.",
+        "areas": {
+          "0": {
+            "title": "Student budget of the course",
+            "body": "The budget authorized for the AI assistance of the students of the course."
+          },
+          "1": {
+            "title": "Student credits",
+            "body": "Available is what they have left; Assigned, what they received; Consumed, what was already charged; Reserved, what is set aside while a request is resolved; Debt, what was overspent."
+          },
+          "2": {
+            "title": "AI usage in the period",
+            "body": "The tokens, the cost the provider recorded and the usage by feature."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the course",
+            "body": "The screen shows the budget and the credits of that course."
+          },
+          "1": {
+            "title": "Configure the budget",
+            "body": "Tap «Configure budget», enter the new total in dollars, review the change and confirm it."
+          },
+          "2": {
+            "title": "Follow the usage",
+            "body": "Review the amounts and the AI usage of the period to know whether the budget is enough."
+          }
+        }
+      },
+      "ai-systems": {
+        "title": "Systems",
+        "goal": "see the technical metrics of the AI: tokens per provider and per model, and latency per domain.",
+        "location": "Backoffice › AI usage › Systems",
+        "tip": "This view shows no students, professors or courses. «From» and «To» are full days in UTC; by default, the last 7 days.",
+        "areas": {
+          "0": {
+            "title": "Tokens per provider",
+            "body": "The input and output tokens each provider processed."
+          },
+          "1": {
+            "title": "Tokens per model",
+            "body": "The tokens of each model, adding up all the domains."
+          },
+          "2": {
+            "title": "Latency per domain",
+            "body": "p50 is the median time of the calls; p95, the time that 95 % of them did not exceed, in milliseconds."
+          }
+        },
+        "steps": {
+          "0": {
+            "title": "Choose the period",
+            "body": "The metrics are calculated between the dates you choose."
+          },
+          "1": {
+            "title": "Compare providers and models",
+            "body": "See which ones process the most tokens to understand where the usage comes from."
+          },
+          "2": {
+            "title": "Check the latency",
+            "body": "A high p95 means that some calls take a long time. Domains without calls do not appear."
+          }
         }
       }
     }

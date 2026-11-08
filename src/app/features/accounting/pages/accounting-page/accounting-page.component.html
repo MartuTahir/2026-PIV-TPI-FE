@@ -3,9 +3,9 @@
     <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
   }
   <header class="page-header">
-    <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
-         list of movements the way back takes the place of the title and its subtitle on purpose:
-         both keep their room unseen, so the header measures the same in every view and nothing
+    <!-- The title, the course picker (global hub only) and the links between the sections share one
+         row. In the full list of movements the way back takes the place of the title on purpose:
+         the title keeps its room unseen, so the header measures the same in every view and nothing
          moves when switching. The h1 stays for screen readers, which read the name of the list. -->
     <div class="title-row">
       <div class="title-slot">
@@ -31,29 +31,41 @@
           [label]="'accounting.page.backToWallet' | t"
         />
       </div>
-      @if (
-        !embeddedCourseId() && !cohorts.isLoading() && !coursesError() && selected();
-        as current
-      ) {
-        <app-course-switcher
-          [courses]="switchableCourses()"
-          [courseId]="current.courseId"
-          [currentName]="switcherName()"
-          (courseChange)="onCourseChange($event)"
-        />
+      <!-- The picker of the course (global hub only) and the switch between the two sections of
+           Economía, side by side: the switch sits next to the title it changes. -->
+      @if (!cohorts.isLoading() && !coursesError() && selected(); as current) {
+        <div class="title-tools">
+          @if (!embeddedCourseId()) {
+            <app-course-switcher
+              [courses]="switchableCourses()"
+              [courseId]="current.courseId"
+              [currentName]="switcherName()"
+              (courseChange)="onCourseChange($event)"
+            />
+          }
+          <generic-nav-tabs
+            [items]="sectionItems()"
+            [activeId]="economySection()"
+            [navLabel]="'accounting.nav.label' | t"
+          >
+            <!-- Real links, so each section opens in a new tab and reads as navigation; the
+                 current one is the filled button. -->
+            <ng-template genericNavTabLink let-item let-active="active">
+              <a
+                genericButton
+                size="sm"
+                [variant]="active ? 'primary' : 'ghost'"
+                [routerLink]="item.link"
+                [queryParams]="item.queryParams"
+                [attr.aria-current]="active ? 'page' : null"
+              >
+                {{ item.label }}
+              </a>
+            </ng-template>
+          </generic-nav-tabs>
+        </div>
       }
     </div>
-    <generic-subtitle
-      class="subtitle"
-      [class.reserved]="isMovements()"
-      [attr.aria-hidden]="isMovements() || null"
-    >
-      @if (isInventory()) {
-        {{ 'accounting.page.inventorySubtitle' | t }}
-      } @else {
-        {{ 'accounting.page.walletSubtitle' | t }}
-      }
-    </generic-subtitle>
   </header>
 
   @if (cohorts.isLoading()) {
@@ -61,12 +73,6 @@
   } @else if (coursesError(); as failure) {
     <app-accounting-load-error [error]="failure" (retry)="cohorts.reload()" />
   } @else if (selected(); as current) {
-    <app-economy-nav
-      [current]="isInventory() ? 'inventory' : 'wallet'"
-      [course]="current.courseId"
-      [base]="base()"
-    />
-
     @if (courseError(); as failure) {
       <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
     } @else if (course(); as loaded) {
@@ -102,7 +108,16 @@
           (itemsRetry)="itemMovements.reload()"
         />
       } @else {
-        <!-- Lives, coins and XP together: the three filter the movements below. -->
+        <!-- The coins have a card of their own; the strip under it keeps the lives and the XP,
+             which filter the movements below. -->
+        <app-student-wallet-hero
+          [courseName]="loaded.courseName"
+          [coins]="loaded.coins"
+          [reservedCoins]="loaded.reservedCoins"
+          [movementsLink]="movementsPath()"
+          [movementsParams]="coinsMovementsParams()"
+          [auctionsLink]="['/courses', loaded.courseId, 'market', 'auctions']"
+        />
         <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
         <!-- Latest auctions beside the equipment, and the latest movements under them. -->
         <div class="wallet" (focusin)="endMoreBelow()">
@@ -196,7 +211,7 @@
             <div class="card-foot">
               <a
                 genericButton
-                variant="link"
+                variant="ghost"
                 size="sm"
                 class="see-more"
                 [routerLink]="movementsPath()"
@@ -242,7 +257,7 @@
             />
             <a
               genericButton
-              variant="link"
+              variant="ghost"
               size="sm"
               class="see-more"
               [routerLink]="movementsPath()"

@@ -90,6 +90,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
+        <generic-segmented
+          size="sm"
+          [label]="'courses.list.sortAria' | t"
+          [options]="sortOptions()"
+          [value]="sort()"
+          (valueChange)="onSortChange($event)"
+        />
       </div>
       <div class="toolbar-actions">
         <generic-segmented
@@ -239,6 +246,20 @@ export class StudentCoursesComponent {
       ? [...options, { value: '3d', label: this.i18n.t('courses.list.view.threeD') }]
       : options;
   });
+
+  readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
+
+  onSortChange(value: string): void {
+    if (value === 'recent' || value === 'name') {
+      this.sort.set(value);
+    }
+  }
 
   onViewChange(value: string): void {
     if (value === '3d') {

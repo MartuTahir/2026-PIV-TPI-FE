@@ -35,14 +35,21 @@ settings for the authenticated shell, plus a Java language catalog.
 
 | Open                                                     | What you see                                                                                                                                                                                                                |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`).                                                   |
-| `/challenges/practical/edit/demo-failed`                 | `PROVISIONING` for 2 s, then `FAILED` (`GITHUB_RATE_LIMIT`). "Reintentar" goes back to `PROVISIONING` and then `READY` after 3 s.                                                                                           |
-| `/challenges/practical/edit/demo-mismatch`               | `READY` with `baseline_matches=false`: the repository changed `Util.java`. Edit `Main.java` meanwhile: both are kept.                                                                                                       |
-| `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                                                                     |
+| `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the banner while the repository is created; no code editor opens until `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`).                                             |
+| `/challenges/practical/edit/demo-failed`                 | `PROVISIONING` for 2 s ("Cargando repositorio" in place of the editor), then `FAILED` (`GITHUB_RATE_LIMIT`). "Reintentar" goes back to `PROVISIONING` and then `READY` after 3 s, when Monaco and the explorer open.        |
+| `/challenges/practical/edit/demo-mismatch`               | `PROVISIONING` for ~4 s, then `READY` with `baseline_matches=false`: the repository changed `Util.java`. The editor waits for it; a local draft saved before (`Main.java` edited) is re-based and both are kept.            |
+| `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`: a local draft that also changed `Main.java` is kept and the conflict notice lists it.                                                                                         |
 | `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                                                                                 |
 | `/challenges/practical/edit/demo-validating`             | Already `READY`; the first `template/sync` answers `202` with `operation_id`/`validation_id`, and the resend with that `operation_id` commits.                                                                              |
 | `/challenges/practical/edit/demo-pool`                   | Base `READY` with two variants in "Variantes": `demo-pool-variant-1` is `READY`, `demo-pool-variant-2` is `FAILED` (`GITHUB_RATE_LIMIT`, retryable). "Reintentar" on variant 2 goes `PROVISIONING`, then `READY` after 3 s. |
 | `/challenges/practical/edit/demo-ready`                  | Already `READY`, with no variants: "Agregar variante" in "Variantes" answers `201` `PROVISIONING`, then `READY` after ~4 s. The variant copies the base statement and files.                                                |
+
+The code editor only opens on the real repository content. While the repository is not `READY`
+(or its content is still compared with the snapshot), the template editor (`/edit/...`) shows
+"Cargando repositorio" in place of Monaco and hides the file explorer; the banner, the tabs and the
+open files bar stay. A save refused with `409 challenge-provisioning` closes them the same way until
+`READY`. On the setup page (`/setup/...`) such a refused save keeps the content on screen and only
+replaces its code editors with the same notice.
 
 Behaviours reproduced: `template/files` is a bare array with `X-Template-Source: SNAPSHOT` and
 `X-Template-Snapshot-Id` while provisioning; `template/sync` requires a nonblank JSON

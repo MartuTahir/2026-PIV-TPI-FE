@@ -38,6 +38,7 @@ import {
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
+import type { MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { organizationBrandName } from '../../../../../../core/organization/organization.models';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -56,6 +57,7 @@ import {
 } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
 import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
+import { MascotSettingsService } from '../../data-access/mascot-settings.service';
 import {
   OrganizationGitField,
   OrganizationGitIntegrationService,
@@ -90,6 +92,7 @@ import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,
+  MascotField,
   ReportLimitChange,
   SettingFieldChange,
   SettingsPreview,
@@ -106,7 +109,7 @@ type OrganizationGitView = OrganizationGitField & { detail: string };
  */
 interface SaveResult {
   change: SettingChange | null;
-  target: 'setting' | 'gitLink' | 'trustedDevices';
+  target: 'setting' | 'gitLink' | 'mascot' | 'trustedDevices';
   error: unknown;
 }
 
@@ -123,6 +126,9 @@ const PENDING_INSTALLATION_DETAIL = 'there is already a pending installation for
 
 /** Name of the repository linking switch, as the pending-changes summary lists it. */
 const GIT_LINK_LABEL_KEY = 'admin.settings.groups.gitLink';
+
+/** Name of the mascot, as the pending-changes summary lists it. */
+const MASCOT_LABEL_KEY = 'admin.settings.groups.mascot';
 
 /** Name of the trusted devices maximum, as the pending-changes summary lists it. */
 const TRUSTED_DEVICES_LABEL_KEY = 'admin.settings.groups.trustedDevices';
@@ -213,6 +219,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly parameterHelp = PARAMETER_CATALOG_HELP_TOPICS;
   private readonly injector = inject(Injector);
   private readonly gitLinkService = inject(GitLinkSettingsService);
+  private readonly mascotService = inject(MascotSettingsService);
   private readonly organizationGitService = inject(OrganizationGitIntegrationService);
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -235,6 +242,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    */
   protected readonly canManageOrganizationGitLink = computed(() =>
     this.permissions.can('manageOrganizationGitLinkSettings'),
+  );
+
+  /** The mascot is an organization setting too: it needs `users.organization.write`. */
+  protected readonly canManageOrganizationMascot = computed(() =>
+    this.permissions.can('manageOrganizationMascotSettings'),
   );
 
   /** The SYS write owns every settings section; the Git grant only sees its own fieldset. */
@@ -403,6 +415,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   protected readonly skeletonGroups = computed(() => [
     'organization',
     ...(this.canManageOrganizationGitLink() ? ['gitLink'] : []),
+    ...(this.canManageOrganizationMascot() ? ['mascot'] : []),
     ...(this.canManageTrustedDevices() ? ['trustedDevices'] : []),
     'region',
     'formats',
@@ -469,6 +482,45 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       };
     }
     return this.gitLinkSettings.isLoading() ? { status: 'loading' } : { status: 'failed' };
+  });
+
+  /**
+   * The mascot lives in users-service like the repository linking, and is drafted and saved with
+   * the rest. The resource only exists with the organization capability. value() throws once its
+   * load failed, so every read goes through hasValue().
+   */
+  private readonly mascotSettings = this.mascotService.settingsResource(
+    this.canManageOrganizationMascot,
+  );
+
+  /** What the fields show; null until the stored value arrives. A reload resets it. */
+  private readonly mascotDraft = linkedSignal<MascotSettings | null>(() =>
+    this.mascotSettings.hasValue() ? this.mascotSettings.value() : null,
+  );
+
+  private readonly mascotDirty = computed(() => {
+    const draft = this.mascotDraft();
+    if (!this.canManageOrganizationMascot() || !this.mascotSettings.hasValue() || draft === null) {
+      return false;
+    }
+    const saved = this.mascotSettings.value();
+    return (
+      draft.mascot !== saved.mascot ||
+      draft.onSignIn !== saved.onSignIn ||
+      draft.forStudents !== saved.forStudents ||
+      draft.forStaff !== saved.forStaff
+    );
+  });
+
+  /** Translation key of the last failed save of the mascot. */
+  private readonly mascotError = signal<string | null>(null);
+
+  protected readonly mascot = computed<MascotField>(() => {
+    const draft = this.mascotDraft();
+    if (this.mascotSettings.hasValue() && draft !== null) {
+      return { status: 'ready', value: draft, error: this.mascotError() };
+    }
+    return this.mascotSettings.isLoading() ? { status: 'loading' } : { status: 'failed' };
   });
 
   /**
@@ -635,13 +687,18 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly pendingFields = computed(() => dirtyFields(this.draft(), this.settingsValues()));
 
   protected readonly dirty = computed(
-    () => this.pendingFields().length > 0 || this.gitLinkDirty() || this.trustedDevicesDirty(),
+    () =>
+      this.pendingFields().length > 0 ||
+      this.gitLinkDirty() ||
+      this.mascotDirty() ||
+      this.trustedDevicesDirty(),
   );
 
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
   protected readonly pendingSummary = computed(() => {
     const names = this.pendingFields().map(field => this.i18n.t(FIELD_LABEL_KEYS[field]));
     if (this.gitLinkDirty()) names.push(this.i18n.t(GIT_LINK_LABEL_KEY));
+    if (this.mascotDirty()) names.push(this.i18n.t(MASCOT_LABEL_KEY));
     if (this.trustedDevicesDirty()) names.push(this.i18n.t(TRUSTED_DEVICES_LABEL_KEY));
     if (names.length === 0) return '';
     const list =
@@ -697,6 +754,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
       gitLinkRequired: this.canManageOrganizationGitLink() ? this.gitLinkDraft() : null,
+      mascot: this.canManageOrganizationMascot() ? this.mascotDraft() : null,
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
     };
@@ -844,6 +902,10 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.gitLinkSettings.reload();
   }
 
+  protected retryMascot(): void {
+    this.mascotSettings.reload();
+  }
+
   protected retryOrganizationGit(): void {
     this.organizationGitResource.reload();
   }
@@ -930,6 +992,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.gitLinkError.set(null);
   }
 
+  protected onMascotChange(settings: MascotSettings): void {
+    if (!this.canManageOrganizationMascot()) return;
+    this.mascotDraft.set(settings);
+    this.mascotError.set(null);
+  }
+
   protected retryTrustedDevices(): void {
     this.trustedDevicesSetting.reload();
   }
@@ -1013,6 +1081,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (this.gitLinkSettings.hasValue()) {
       this.gitLinkDraft.set(this.gitLinkSettings.value().gitLinkRequired);
     }
+    if (this.mascotSettings.hasValue()) {
+      this.mascotDraft.set(this.mascotSettings.value());
+    }
     if (this.trustedDevicesSetting.hasValue()) {
       this.trustedDevicesDraft.set(String(this.trustedDevicesSetting.value().devices));
     }
@@ -1043,6 +1114,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (
       changedSettings(this.draft(), this.settingsValues()).length === 0 &&
       !this.gitLinkDirty() &&
+      !this.mascotDirty() &&
       !this.trustedDevicesDirty()
     ) {
       return;
@@ -1126,6 +1198,24 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         ),
       );
     }
+    const mascot = this.mascotDraft();
+    if (this.canManageOrganizationMascot() && this.mascotDirty() && mascot !== null) {
+      requests.push(
+        this.mascotService.update(mascot).pipe(
+          // The answer carries the value stored, so it replaces the stored value as is.
+          tap(saved => {
+            this.mascotSettings.set(saved);
+            // The admin saving it is never a student: the "other roles" place is theirs. Without
+            // this they would see the old mascot everywhere until they reload.
+            this.tokenStore.patchClaims({ mascot: saved.forStaff ? saved.mascot : 'NONE' });
+            // The sign-in screen reads the cached public context of the organization.
+            this.organizationContext.refresh();
+          }),
+          map((): SaveResult => ({ change: null, target: 'mascot', error: null })),
+          catchError((error: unknown) => of<SaveResult>({ change: null, target: 'mascot', error })),
+        ),
+      );
+    }
     const trustedDevices = parseTrustedDevices(this.trustedDevicesDraft() ?? '');
     if (this.trustedDevicesDirty() && trustedDevices !== null) {
       requests.push(
@@ -1145,6 +1235,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     this.saving.set(true);
     this.saveErrors.set({});
     this.gitLinkError.set(null);
+    this.mascotError.set(null);
     this.trustedDevicesSaveError.set(null);
     // Not cut when the page goes away: an aborted PUT may already be applied on the server, and
     // only a finished one lets the service record the new value for the rest of the front.
@@ -1179,6 +1270,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       const key = gitLinkErrorKey(gitLinkFailure.error);
       this.gitLinkError.set(key);
       if (key === 'admin.settings.gitLink.conflict') this.gitLinkSettings.reload();
+    }
+
+    // A rejected mascot keeps its value too, with its error next to the fields.
+    if (failed.some(result => result.target === 'mascot')) {
+      this.mascotError.set('admin.settings.mascot.saveError');
     }
 
     // A rejected maximum keeps the typed value, with its error next to the field.
@@ -1219,6 +1315,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private resetFeedback(): void {
     this.saveErrors.set({});
     this.gitLinkError.set(null);
+    this.mascotError.set(null);
     this.trustedDevicesSaveError.set(null);
     this.trustedDevicesTouched.set(false);
     this.touchedLimits.set(new Set());

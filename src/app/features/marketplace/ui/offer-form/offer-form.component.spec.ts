@@ -7,6 +7,16 @@ import { OfferFormComponent } from './offer-form.component';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 
 /**
+ * Picks a template as the professor does: the form no longer fills the price in, so the professor
+ * types the template's suggested price right after (the flows below need a price to go on).
+ */
+function pickTemplate(form: OfferFormComponent, templateId: string): void {
+  form.onTemplateChange(templateId);
+  const template = form.templates().find(t => t.templateId === templateId);
+  if (template) form.coinPrice.set(String(template.defaultCoinPrice));
+}
+
+/**
  * Templates as `GET /api/market/templates` actually returns them: the default
  * configuration carries no `itemType` discriminator and every field that does
  * not apply to the item type comes back as `null`.
@@ -133,7 +143,7 @@ describe('OfferFormComponent', () => {
     }
 
     it('seeds a SHIELD template from its own fields, not from the boost ones', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
 
       expect(component.itemType()).toBe('SHIELD');
       expect(component.coinPrice()).toBe('350');
@@ -144,7 +154,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('seeds a LIFE template with its granted lives', () => {
-      component.onTemplateChange('tpl-life-potion');
+      pickTemplate(component, 'tpl-life-potion');
 
       expect(component.itemType()).toBe('LIFE');
       expect(component.livesGranted()).toBe('1');
@@ -152,7 +162,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('seeds a TTL boost with its duration and leaves the per-exam fields empty', () => {
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
 
       expect(component.itemType()).toBe('BOOST_XP');
       expect(component.multiplier()).toBe('1.5');
@@ -163,7 +173,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('seeds a per-exam boost with its attempts and consumption rule', () => {
-      component.onTemplateChange('tpl-boost-coins');
+      pickTemplate(component, 'tpl-boost-coins');
 
       expect(component.itemType()).toBe('BOOST_COINS');
       // The template sends 2; it is shown with one decimal.
@@ -175,14 +185,14 @@ describe('OfferFormComponent', () => {
 
     it('never leaves the literal "null" in a field, whichever template is picked', () => {
       for (const template of ALL_TEMPLATES) {
-        component.onTemplateChange(template.templateId);
+        pickTemplate(component, template.templateId);
 
         expect(mechanicsFields()).not.toContain('null');
       }
     });
 
     it('builds a publish payload with the real template id after seeding', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set('Escudo Rúnico de Laboratorio');
       component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
 
@@ -306,7 +316,7 @@ describe('OfferFormComponent', () => {
     beforeEach(() => {
       fixture.componentRef.setInput('templates', [MIN_BOOST_TEMPLATE]);
       fixture.detectChanges();
-      component.onTemplateChange('tpl-boost-xp-min');
+      pickTemplate(component, 'tpl-boost-xp-min');
     });
 
     it('accepts the minimum itself, since it is inclusive', () => {
@@ -325,7 +335,7 @@ describe('OfferFormComponent', () => {
 
     it('still rejects 0 when the template declares no minimum', () => {
       fixture.componentRef.setInput('templates', [BOOST_XP_TEMPLATE]);
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
       component.multiplier.set('0');
 
       expect(component.multiplierRawError()).toContain('mayor que 0');
@@ -339,7 +349,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('does not carry an item validity key in the publish request', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set('Escudo');
       component.customDescription.set('Protege');
 
@@ -363,6 +373,53 @@ describe('OfferFormComponent', () => {
       expect(component.publicationDurationRawError()).not.toBe('');
       component.publicationDays.set('99999999');
       expect(component.publicationDurationRawError()).not.toBe('');
+    });
+
+    describe('picker', () => {
+      const two = (n: number): string => String(n).padStart(2, '0');
+      const local = (d: Date): string =>
+        `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+
+      it('fills the days, hours and minutes from a picked expiry and shows the same minute back', () => {
+        const picked = local(new Date(Date.now() + (2 * 1440 + 3 * 60 + 7) * 60000));
+
+        component.onUntilChange(picked);
+
+        expect(component.publicationDays()).toBe('2');
+        expect(component.publicationHours()).toBe('3');
+        expect(Number(component.publicationMinutes())).toBeGreaterThanOrEqual(6);
+        expect(component.publicationUntil()).toBe(picked);
+      });
+
+      it('starts the own expiry a week out (or at the cohort limit) and drops it with the checkbox', () => {
+        component.toggleExpiry(true);
+
+        expect(component.publicationDuration()).toBe(
+          Math.min(7 * 1440, component.remainingMinutes()),
+        );
+
+        component.toggleExpiry(false);
+
+        expect(component.publicationDuration()).toBe(0);
+      });
+
+      it('goes back to no own expiry when the expiry is removed', () => {
+        component.publicationDays.set('3');
+
+        component.clearUntil();
+
+        expect(component.publicationDuration()).toBe(0);
+        expect(component.publicationUntil()).toBe('');
+      });
+
+      it('leaves the fields alone while only the date or the time is set, or the date is past', () => {
+        component.publicationDays.set('4');
+
+        component.onUntilChange('');
+        component.onUntilChange(local(new Date(Date.now() - 86400000)));
+
+        expect(component.publicationDays()).toBe('4');
+      });
     });
   });
 
@@ -395,7 +452,7 @@ describe('OfferFormComponent', () => {
 
     it('formats the leaving of the real input field', () => {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
       component.activeStepId.set('mechanics');
       component.multiplier.set('4');
       fixture.detectChanges();
@@ -534,7 +591,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('starts a new offer on shape 1 and the classic colour, and publishes them', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       fillCommonFields();
 
       const request = component.buildPublishRequest();
@@ -543,7 +600,7 @@ describe('OfferFormComponent', () => {
     });
 
     it('publishes the picked shape and colour', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       fillCommonFields();
       component.iconShape.set(4);
       component.iconVariant.set('amber');
@@ -553,11 +610,11 @@ describe('OfferFormComponent', () => {
     });
 
     it('goes back to shape 1 and the classic colour when the item type changes', () => {
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.iconShape.set(4);
       component.iconVariant.set('emerald');
 
-      component.onTemplateChange('tpl-boost-xp');
+      pickTemplate(component, 'tpl-boost-xp');
 
       expect(component.iconShape()).toBe(1);
       expect(component.iconVariant()).toBe('default');
@@ -783,6 +840,10 @@ describe('OfferFormComponent', () => {
       );
       if (!radio) throw new Error(`No type card ${templateId}`);
       radio.click();
+      const template = component.templates().find(t => t.templateId === templateId);
+      if (template && !component.coinPrice()) {
+        component.coinPrice.set(String(template.defaultCoinPrice));
+      }
       fixture.detectChanges();
     }
 
@@ -824,7 +885,7 @@ describe('OfferFormComponent', () => {
 
       click('Siguiente');
       expect(footerLabels()).toEqual(['Volver a precio y stock', 'Publicar oferta']);
-      expect(host().querySelector('.offer-actions .tpi-btn-success')).not.toBeNull();
+      expect(host().querySelector('.offer-actions .tpi-btn-primary')).not.toBeNull();
     });
 
     it('does not advance without a type and says why in the footer alert', () => {
@@ -909,14 +970,14 @@ describe('OfferFormComponent', () => {
       expect(footerLabels()[0]).toBe('Cancelar');
     });
 
-    it('pre-fills the price from the picked template', () => {
-      pickType('tpl-boost-xp');
-      click('Siguiente');
-      type('Nombre de la oferta', 'Elixir');
-      type('Descripción', 'Más XP');
-      click('Siguiente');
+    it('leaves the price for the professor and shows the template price as the example', () => {
+      component.onTemplateChange('tpl-boost-xp');
+      fixture.detectChanges();
 
-      expect((control('Precio en monedas') as HTMLInputElement).value).toBe('400');
+      expect(component.coinPrice()).toBe('');
+      expect(component.pricePlaceholder()).toBe('Ej. 400');
+      expect(component.previewView()?.price).toBeNull();
+      expect(component.previewView()?.name).toBe('');
     });
 
     it('emits a LIFE template publish payload without an item validity key', () => {
@@ -1381,7 +1442,7 @@ describe('OfferFormComponent', () => {
 
     function seedCreate(): void {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set('Escudo Rúnico');
       component.customDescription.set('Protege');
       fixture.detectChanges();
@@ -1716,7 +1777,7 @@ describe('OfferFormComponent', () => {
 
     function seedCreate(name: string): void {
       fixture.componentRef.setInput('templates', ALL_TEMPLATES);
-      component.onTemplateChange('tpl-shield-base');
+      pickTemplate(component, 'tpl-shield-base');
       component.customName.set(name);
       component.customDescription.set('Protege');
       fixture.detectChanges();

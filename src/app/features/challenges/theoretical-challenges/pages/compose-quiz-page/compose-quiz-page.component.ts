@@ -21,6 +21,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -1832,8 +1833,48 @@ export class ComposeQuizPageComponent {
     });
   }
 
-  /** Keeps the question in the quiz; it reaches the bank when the quiz is saved. */
-  confirmEditor(): void {
+  /**
+   * How many questions the quiz holds right after "Agregar y crear otra", shown in the blank editor
+   * so the professor sees the last one went in. Null otherwise; every opening clears it.
+   */
+  readonly addedAndNext = signal<number | null>(null);
+
+  /** The live region says the last question went in only until the professor edits the next one. */
+  readonly addedAndNextCount = computed(() =>
+    this.editorForm()?.dirty() ? null : this.addedAndNext(),
+  );
+
+  private readonly workspace = viewChild(QuestionWorkspaceComponent);
+
+  /**
+   * Ctrl+Enter (or Cmd+Enter) adds a new question and leaves the editor ready for the next one.
+   * Only a new question that goes to the quiz: an edit keeps its own button.
+   * @param event the key pressed inside the editor
+   */
+  addAndNextShortcut(event: Event): void {
+    const state = this.editor();
+    if (state?.key !== null || state.intoBank) return;
+    if (!this.editorReady() || this.editorCourseLoading()) return;
+    // Only inside the form itself: not on the X, the card's buttons, the types or the sidebar toggle.
+    if (!(event.target instanceof Element) || !event.target.closest('.editor-body')) return;
+    const key = event as KeyboardEvent;
+    if (key.repeat || key.isComposing || key.defaultPrevented) return;
+    // Enter inside a menu, listbox or dialog opened in the editor belongs to it. The editor is
+    // itself a dialog (the drawer), so only a popup nested in it counts.
+    const popup = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
+    const drawer = (event.currentTarget as Element | null)?.querySelector('[role="dialog"]');
+    const inside = event.target instanceof Element ? event.target.closest(popup) : null;
+    if (inside && inside !== drawer) return;
+    event.preventDefault();
+    this.confirmEditor(true);
+  }
+
+  /**
+   * Keeps the question in the quiz; it reaches the bank when the quiz is saved.
+   * @param next with a new question, open the editor again blank, on the same type, for the next
+   *   one ("Agregar y crear otra"), as the bank drawer already does
+   */
+  confirmEditor(next = false): void {
     if (this.editorCourseLoading()) return;
     const state = this.editor();
     const form = this.editorForm();
@@ -1879,6 +1920,14 @@ export class ComposeQuizPageComponent {
         locked: false,
       };
       this.updateSelections(list => [...list, draft]);
+      if (next) {
+        this.openEditor({ key: null, type: state.type, visited: [state.type], fieldErrors: {} });
+        this.addedAndNext.set(this.selected().length);
+        // The new session draws new forms and the focused field goes with the old one: put the
+        // focus on the first field of the blank form, as the bank editor does after saving.
+        afterNextRender(() => this.workspace()?.focusEditor(), { injector: this.injector });
+        return;
+      }
     } else {
       this.selected.update(list =>
         list.map(selection =>
@@ -2053,6 +2102,20 @@ export class ComposeQuizPageComponent {
   }
 
   // ── Save ────────────────────────────────────────────────────────────
+
+  /** Whether the loaded composition differs from the one being edited. */
+  hasUnsavedComposition(): boolean {
+    const seed = this.editSeed;
+    if (!seed) return this.editorHasEdits() || this.selected().length > 0;
+    return (
+      this.editorHasEdits() ||
+      this.selected() !== seed.selections ||
+      this.navigation() !== seed.navigation ||
+      this.randomOrder() !== seed.randomOrder ||
+      this.randomDraw() !== (seed.drawCount !== null) ||
+      (this.randomDraw() && this.drawAmount() !== seed.drawCount)
+    );
+  }
 
   /**
    * Saves the quiz of the challenge: the bound one, or `challengeId` when an embedding page saves
@@ -2629,6 +2692,7 @@ export class ComposeQuizPageComponent {
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
+    this.addedAndNext.set(null);
     const courseId = this.savingContext().courseCohortId ?? undefined;
     if (courseId && courseId === this.editorCourseId()) {
       // Same course as the last opening: read it again, its AI may have changed meanwhile.
