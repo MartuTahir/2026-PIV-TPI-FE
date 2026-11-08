@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Component, WritableSignal, input, model, output, signal } from '@angular/core';
+import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
@@ -309,6 +309,12 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     fixture.detectChanges();
   }
 
+  /** Picks the system the way the wizard reports it to the page. */
+  function selectOs(os: LaunchOs): void {
+    fixture.componentInstance.pickOs(os);
+    fixture.detectChanges();
+  }
+
   /** The pairing code shown in the link stage, or null when there is none. */
   function shownCode(): HTMLElement | null {
     return query('[data-testid="pairing-code"]');
@@ -362,14 +368,77 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
     it('requests the VM runtime when macOS is selected', () => {
       render();
-      (
-        fixture.componentInstance as unknown as {
-          selectedOs: WritableSignal<LaunchOs>;
-        }
-      ).selectedOs.set('macos');
+      selectOs('macos');
       click('request-command');
 
       expect(requestCode).toHaveBeenCalledWith(ATTEMPT, 'vm');
+    });
+
+    describe('a code remembers the runtime it was issued for', () => {
+      it('hides a macOS code on Linux, offers a new one and requests it without the VM runtime', () => {
+        render();
+        selectOs('macos');
+        click('request-command');
+        expect(shownCode()).not.toBeNull();
+
+        selectOs('linux');
+
+        expect(shownCode()).toBeNull();
+        expect(query('[data-testid="launch-command"]')).toBeNull();
+        expect(query('[data-testid="request-command"]')?.querySelector('button')?.disabled).toBe(
+          false,
+        );
+        expect(query('[data-testid="request-command"]')?.textContent).toContain(
+          'Generar otro código',
+        );
+        click('request-command');
+        expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT);
+      });
+
+      it('hides a macOS code on Windows instead of saying the app is not published', () => {
+        render();
+        selectOs('macos');
+        click('request-command');
+
+        selectOs('windows');
+
+        expect(shownCode()).toBeNull();
+        expect(textOf(fixture)).not.toContain('todavía no está publicado');
+      });
+
+      it('hides a container code on macOS and the next request uses the VM runtime', () => {
+        render();
+        click('request-command');
+        expect(shownCode()).not.toBeNull();
+
+        selectOs('macos');
+
+        expect(shownCode()).toBeNull();
+        expect(query('[data-testid="open-app"]')).toBeNull();
+        click('request-command');
+        expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT, 'vm');
+      });
+
+      it('shows the code again when the student returns to the system it was issued for', () => {
+        render();
+        click('request-command');
+        selectOs('macos');
+        expect(shownCode()).toBeNull();
+
+        selectOs('windows');
+
+        expect(shownCode()).not.toBeNull();
+        expect(requestCode).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not request a code by itself when the system changes', () => {
+        render();
+        click('request-command');
+        selectOs('macos');
+        selectOs('linux');
+
+        expect(requestCode).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('shows the platform docker pull before requesting a pairing code', () => {
@@ -2152,21 +2221,21 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       undefined);
 
     describe('code request after the preparing screen', () => {
-      it('does not request the code on arrival: it lives five minutes and the student goes on first', () =>
-        undefined);
-      const handoff = TestBed.inject(PracticalLaunchHandoff);
-      handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
-      handoff.finish(ATTEMPT);
+      it('does not request the code on arrival: it lives five minutes and the student goes on first', () => {
+        const handoff = TestBed.inject(PracticalLaunchHandoff);
+        handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
+        handoff.finish(ATTEMPT);
 
-      render(ATTEMPT, true);
+        render(ATTEMPT, true);
 
-      expect(requestCode).not.toHaveBeenCalled();
-      // The statement was read on the introduction: the wizard goes on from the computer level,
-      // where the preparing screen left it.
-      expect(query('[data-testid="stage-computer"]')).not.toBeNull();
-      expect(query('[data-testid="statement"]')).toBeNull();
-      // The armed request is discarded, so it never fires later.
-      expect(handoff.codeRequestAttemptId()).toBeNull();
+        expect(requestCode).not.toHaveBeenCalled();
+        // The statement was read on the introduction: the wizard goes on from the computer level,
+        // where the preparing screen left it.
+        expect(query('[data-testid="stage-computer"]')).not.toBeNull();
+        expect(query('[data-testid="statement"]')).toBeNull();
+        // The armed request is discarded, so it never fires later.
+        expect(handoff.codeRequestAttemptId()).toBeNull();
+      });
     });
 
     it('requests the code only when the student asks for it in the link stage', () => {

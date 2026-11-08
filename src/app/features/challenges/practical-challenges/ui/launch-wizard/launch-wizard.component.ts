@@ -54,7 +54,7 @@ import { LaunchBriefChip } from '../launch-hero/launch-hero.component';
 import { LaunchShellOption } from '../launch-flow/launch-flow.component';
 import { LaunchHelpComponent } from '../launch-help/launch-help.component';
 import { BugGuardComponent } from '../bug-guard/bug-guard.component';
-import { LaunchOs, detectLaunchOs } from '../launch-short-command/launch-short-command.component';
+import { LaunchOs } from '../launch-short-command/launch-short-command.component';
 
 const LEVELS = [1, 2, 3] as const;
 const LAST_STAGE = 3;
@@ -414,7 +414,7 @@ const SPIN_MS = 900;
                             {{
                               (waitingForActivation()
                                 ? 'attemptLaunch.wizard.link.waitActivation'
-                                : state() === 'expired'
+                                : state() === 'expired' || codeForOtherSystem()
                                   ? 'attemptLaunch.requestAnother'
                                   : 'attemptLaunch.wizard.link.generate'
                               ) | t
@@ -462,6 +462,15 @@ const SPIN_MS = 900;
                                   [label]="'attemptLaunch.wizard.link.validity' | t"
                                   (expired)="codeExpired.emit()"
                                 />
+                                <generic-button
+                                  variant="ghost"
+                                  size="sm"
+                                  [disabled]="!canGenerate()"
+                                  (click)="requestCode.emit()"
+                                  data-testid="request-another"
+                                >
+                                  {{ 'attemptLaunch.requestAnother' | t }}
+                                </generic-button>
                               </div>
                               <div class="cb-row2">
                                 @if (guide().launch === 'app') {
@@ -488,6 +497,44 @@ const SPIN_MS = 900;
                                     [showCopyButton]="true"
                                     data-testid="launch-command"
                                   />
+                                  @if (shortCommandIsFallback()) {
+                                    <p class="small" data-testid="short-fallback-note">
+                                      {{
+                                        'attemptLaunch.shortCommand.shown'
+                                          | t: { os: fallbackOsLabel() }
+                                      }}
+                                    </p>
+                                  }
+                                  @if (runCommand(); as full) {
+                                    @if (full.ok) {
+                                      <generic-disclosure
+                                        [title]="'attemptLaunch.fullCommand.title' | t"
+                                        [summary]="'attemptLaunch.fullCommand.hint' | t"
+                                        data-testid="full-command"
+                                      >
+                                        <p class="small">
+                                          {{ 'attemptLaunch.fullCommand.intro' | t }}
+                                        </p>
+                                        @if (shells().length > 1) {
+                                          <generic-segmented
+                                            size="sm"
+                                            [options]="shellOptions()"
+                                            [value]="shell()"
+                                            (valueChange)="onShell($event)"
+                                            [label]="'attemptLaunch.terminalLabel' | t"
+                                            data-testid="shell-picker"
+                                          />
+                                        }
+                                        <generic-code-block
+                                          appearance="terminal"
+                                          [code]="full.value"
+                                          [filename]="shellLabel()"
+                                          [showCopyButton]="true"
+                                          data-testid="run-command"
+                                        />
+                                      </generic-disclosure>
+                                    }
+                                  }
                                 } @else if (runCommand(); as command) {
                                   @if (command.ok) {
                                     @if (shells().length > 1) {
@@ -862,6 +909,8 @@ export class LaunchWizardComponent {
   readonly shells = input<readonly LaunchShellOption[]>([]);
   readonly code = input<PairingCode | null>(null);
   readonly canRequest = input(false);
+  /** A live code exists but was issued for another system's runtime, so it is not shown. */
+  readonly codeForOtherSystem = input(false);
   /** Help content. */
   readonly troubles = input<readonly DockerRunTrouble[]>([]);
   readonly diagnostics = input('');
@@ -872,7 +921,9 @@ export class LaunchWizardComponent {
   readonly requestCode = output<void>();
   readonly codeExpired = output<void>();
   readonly shellChange = output<RunCommandShell>();
-  /** The operating system selected for the launch instructions. */
+  /** The operating system of the launch instructions; the parent page owns it. */
+  readonly selectedOs = input<LaunchOs>('linux');
+  /** The student picked another operating system; the parent stores it and sends it back. */
   readonly osChange = output<LaunchOs>();
   /** The stage the student moved to, so the next screen of the flow can open on it. */
   readonly stageChange = output<number>();
@@ -893,10 +944,8 @@ export class LaunchWizardComponent {
   protected readonly spinning = signal<number | null>(null);
   protected readonly drawer = signal<'readme' | 'help'>('help');
   protected readonly drawerOpen = signal(false);
-  /** The system the student picked, or null while the guess from the browser applies. */
-  protected readonly pickedOs = signal<LaunchOs | null>(null);
-  private readonly detectedOs = detectLaunchOs(this.document.defaultView?.navigator);
-  protected readonly os = computed(() => this.pickedOs() ?? this.detectedOs);
+  /** The system of the launch instructions, owned by the parent page. */
+  protected readonly os = this.selectedOs;
   protected readonly guide = computed(() => LAUNCH_OS_GUIDE[this.os()]);
   protected readonly osOptions = computed(() => {
     this.i18n.lang();
@@ -917,7 +966,27 @@ export class LaunchWizardComponent {
   /** Short command with the code for the terminal of the picked system, when the backend sends it. */
   protected readonly shortCommand = computed(() => {
     const code = this.code();
-    return (this.os() === 'windows' ? code?.windowsLaunchCommand : code?.unixLaunchCommand) ?? null;
+    if (this.os() === 'windows') {
+      return code?.windowsLaunchCommand ?? this.unixFallback();
+    }
+    return code?.unixLaunchCommand ?? null;
+  });
+  /**
+   * Windows with no PowerShell one-liner falls back to the unix one, as the old launch flow did.
+   * Only for the container runtime: the code on screen always belongs to the runtime of the
+   * selected system, and macOS (the VM runtime, whose unix command is the installer) never
+   * reaches here.
+   */
+  private readonly unixFallback = computed(() => {
+    const code = this.code();
+    return this.os() === 'windows' && this.guide().launch !== 'app' && !code?.windowsLaunchCommand
+      ? (code?.unixLaunchCommand ?? null)
+      : null;
+  });
+  protected readonly shortCommandIsFallback = computed(() => this.unixFallback() !== null);
+  protected readonly fallbackOsLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('attemptLaunch.shortCommand.os.linux');
   });
   protected readonly shellOptions = computed(() =>
     this.shells().map(option => ({ value: option.id, label: option.label })),
@@ -1100,7 +1169,6 @@ export class LaunchWizardComponent {
   protected onOs(value: string): void {
     const picked = OS_IDS.find(id => id === value);
     if (picked) {
-      this.pickedOs.set(picked);
       this.osChange.emit(picked);
     }
   }

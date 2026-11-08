@@ -117,6 +117,15 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
  * Top to bottom: the challenge (hero and statement), the launch panel with the session status in
  * its header, and the help.
  */
+/** Runtime a pairing code is issued for: the macOS microVM or the Docker container. */
+type PairingRuntime = 'container' | 'vm';
+
+/** A pairing code together with the runtime it was issued for. */
+interface IssuedCode {
+  readonly code: PairingCode;
+  readonly runtime: PairingRuntime;
+}
+
 @Component({
   selector: 'app-attempt-launch-page',
   imports: [
@@ -250,6 +259,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [repoStatus]="workspaceStatus()"
             [state]="launchState()"
             [waitingForActivation]="waitingForActivation()"
+            [selectedOs]="selectedOs()"
             [shell]="shell()"
             [shells]="shells()"
             [pullCommand]="pullCommand()"
@@ -257,13 +267,14 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [runCommand]="runCommand()"
             [code]="visibleCode()"
             [canRequest]="canRequest()"
+            [codeForOtherSystem]="codeForOtherRuntime()"
             [troubles]="troubles()"
             [diagnostics]="diagnostics"
             [showPairing]="pairingApplies()"
             [pairingCode]="pairingCode()"
             (requestCode)="requestCode()"
             (shellChange)="shell.set($event)"
-            (osChange)="selectedOs.set($event)"
+            (osChange)="pickOs($event)"
             (codeExpired)="timerExpired.set(true)"
             (stageChange)="wizardProgress.save(challengeIdOfAttempt(), $event)"
           >
@@ -357,8 +368,18 @@ export class AttemptLaunchPageComponent {
   /** True while the page was showing a non-terminal state, so only that transition moves focus. */
   private terminalWatched = false;
   private workspaceWatched = false;
-  protected readonly selectedOs = signal<LaunchOs>(
-    detectLaunchOs(this.document.defaultView?.navigator),
+  private readonly detectedOs = detectLaunchOs(this.document.defaultView?.navigator);
+  private readonly pickedOs = signal<LaunchOs | null>(null);
+  /**
+   * The one owner of the selected system: the pick of this page, else the one made on the screen
+   * that created the attempt, else the guess from the browser. The wizard only displays it.
+   */
+  protected readonly selectedOs = computed(
+    () => this.pickedOs() ?? this.wizardProgress.os(this.challengeIdOfAttempt()) ?? this.detectedOs,
+  );
+  /** The runtime a code is issued for: the VM on macOS, the container anywhere else. */
+  private readonly selectedRuntime = computed((): PairingRuntime =>
+    this.selectedOs() === 'macos' ? 'vm' : 'container',
   );
   readonly macosInstallCommand = signal<string | null>(null);
 
@@ -416,10 +437,12 @@ export class AttemptLaunchPageComponent {
    * this component instance when only the `:attemptId` parameter changes, and the pairing code,
    * the failure or the wait of attempt A must never show under attempt B.
    */
-  readonly code = linkedSignal<string | undefined, PairingCode | null>({
+  private readonly issued = linkedSignal<string | undefined, IssuedCode | null>({
     source: () => this.attemptId(),
     computation: () => null,
   });
+  /** The last code issued, whatever runtime it is for. */
+  readonly code = computed(() => this.issued()?.code ?? null);
   /** The kit countdown reported zero. A second, independent check lives in `codeExpired`. */
   protected readonly timerExpired = linkedSignal<string | undefined, boolean>({
     source: () => this.attemptId(),
@@ -845,8 +868,27 @@ export class AttemptLaunchPageComponent {
   private readonly codeLive = computed(() => this.visibleCode() !== null && !this.codeExpired());
   /** The current code, hidden once the attempt ended or Practical cannot issue one yet. */
   readonly visibleCode = computed(() =>
-    this.terminal() || this.practicalMissing() || this.statusView().closed ? null : this.code(),
+    this.terminal() || this.practicalMissing() || this.statusView().closed
+      ? null
+      : this.issued()?.runtime === this.selectedRuntime()
+        ? this.code()
+        : null,
   );
+  /** A code that still works exists, but for the other runtime than the selected system's. */
+  readonly codeForOtherRuntime = computed(
+    () => this.issued() !== null && this.visibleCode() === null && this.hasLiveOtherCode(),
+  );
+  private hasLiveOtherCode(): boolean {
+    const issued = this.issued();
+    return (
+      issued !== null &&
+      issued.runtime !== this.selectedRuntime() &&
+      !this.timerExpired() &&
+      !isInstantPassed(issued.code.expiresAt, this.nowMs()) &&
+      !this.terminal() &&
+      !this.statusView().closed
+    );
+  }
   /** The moment of the student, which decides what the flow shows. */
   readonly launchState = computed(() => {
     const state = deriveLaunchState({
@@ -1031,6 +1073,12 @@ export class AttemptLaunchPageComponent {
     void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
   }
 
+  /** The student picked a system in the wizard. */
+  pickOs(os: LaunchOs): void {
+    this.pickedOs.set(os);
+    this.wizardProgress.saveOs(this.challengeIdOfAttempt(), os);
+  }
+
   /** Requests a new code for the attempt; the previous one stops working. */
   requestCode(): void {
     const attemptId = this.attemptId();
@@ -1039,8 +1087,9 @@ export class AttemptLaunchPageComponent {
     }
     this.requesting.set(true);
     this.failure.set(null);
+    const runtime = this.selectedRuntime();
     const request =
-      this.selectedOs() === 'macos'
+      runtime === 'vm'
         ? this.pairing.requestCode(attemptId, 'vm')
         : this.pairing.requestCode(attemptId);
     request.subscribe({
@@ -1050,7 +1099,7 @@ export class AttemptLaunchPageComponent {
         }
         this.requesting.set(false);
         this.nowMs.set(Date.now());
-        this.code.set(code);
+        this.issued.set({ code, runtime });
         this.timerExpired.set(false);
         this.connectionDismissed.set(isAppConnected(this.status()));
       },

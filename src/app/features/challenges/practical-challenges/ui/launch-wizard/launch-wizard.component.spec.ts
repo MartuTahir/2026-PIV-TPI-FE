@@ -64,9 +64,15 @@ describe('LaunchWizardComponent', () => {
     state: LaunchState,
     options: { repo?: WorkspaceStatus | null; code?: PairingCode | null; platform?: string } = {},
   ): ComponentFixture<LaunchWizardComponent> {
-    vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(options.platform ?? 'Win32');
-    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(options.platform ?? 'Win32');
     const fixture = TestBed.createComponent(LaunchWizardComponent);
+    fixture.componentRef.setInput(
+      'selectedOs',
+      options.platform === 'MacIntel' ? 'macos' : 'windows',
+    );
+    // The wizard does not own the system: this stands for the parent page that does.
+    fixture.componentInstance.osChange.subscribe(os =>
+      fixture.componentRef.setInput('selectedOs', os),
+    );
     fixture.componentRef.setInput('state', state);
     fixture.componentRef.setInput('repoStatus', options.repo ?? null);
     fixture.componentRef.setInput('code', options.code ?? null);
@@ -330,6 +336,94 @@ describe('LaunchWizardComponent', () => {
 
     press(fixture, 'wizard-help');
     expect(el(fixture).querySelector('app-launch-help')).not.toBeNull();
+  });
+
+  describe('selected system', () => {
+    it('is driven by the input and not by the browser', () => {
+      const fixture = render('empty', { platform: 'MacIntel' });
+      fixture.componentRef.setInput('selectedOs', 'linux');
+      fixture.detectChanges();
+
+      expect(el(fixture).querySelector('[data-os]')?.getAttribute('data-os')).toBe('linux');
+    });
+
+    it('emits osChange on a pick and keeps showing the input until the parent changes it', () => {
+      const fixture = render('empty');
+      const picked: string[] = [];
+      fixture.componentInstance.osChange.subscribe(os => picked.push(os));
+      press(fixture, 'wizard-next');
+
+      pickOs(fixture, 1);
+
+      expect(picked).toEqual(['macos']);
+      expect(el(fixture).querySelector('[data-os]')?.getAttribute('data-os')).toBe('macos');
+    });
+  });
+
+  describe('command of a live code', () => {
+    it('offers another code next to the countdown and emits the request', () => {
+      const fixture = render('live', { code: CODE });
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+      let requests = 0;
+      fixture.componentInstance.requestCode.subscribe(() => requests++);
+
+      press(fixture, 'request-another');
+
+      expect(requests).toBe(1);
+    });
+
+    it('keeps the one-liner first and folds the full docker run in a disclosure', () => {
+      const fixture = render('live', { code: { ...CODE, desktopImageRef: 'x' } });
+      fixture.componentRef.setInput('runCommand', { ok: true, value: 'docker run --rm app' });
+      fixture.componentRef.setInput('selectedOs', 'linux');
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+
+      expect(el(fixture).querySelector('[data-testid="launch-command"]')?.textContent).toContain(
+        'run.sh',
+      );
+      expect(el(fixture).querySelector('[data-testid="full-command"]')?.textContent).toContain(
+        'docker run --rm app',
+      );
+    });
+
+    it('does not show the full docker run on macOS', () => {
+      const fixture = render('live', { code: CODE, platform: 'MacIntel' });
+      fixture.componentRef.setInput('runCommand', { ok: true, value: 'docker run --rm app' });
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+
+      expect(el(fixture).querySelector('[data-testid="full-command"]')).toBeNull();
+    });
+
+    it('falls back to the unix one-liner on Windows when only that one exists', () => {
+      const fixture = render('live', { code: { ...CODE, windowsLaunchCommand: null } });
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+
+      expect(el(fixture).querySelector('[data-testid="launch-command"]')?.textContent).toContain(
+        'run.sh',
+      );
+      expect(el(fixture).querySelector('[data-testid="short-fallback-note"]')).not.toBeNull();
+    });
+
+    it('never applies the fallback on macOS, where the unix command is the installer', () => {
+      const fixture = render('live', {
+        code: { ...CODE, windowsLaunchCommand: null },
+        platform: 'MacIntel',
+      });
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+      press(fixture, 'wizard-next');
+
+      expect(el(fixture).querySelector('[data-testid="launch-command"]')).toBeNull();
+      expect(el(fixture).querySelector('[data-testid="short-fallback-note"]')).toBeNull();
+    });
   });
 
   describe('phases of the flow', () => {

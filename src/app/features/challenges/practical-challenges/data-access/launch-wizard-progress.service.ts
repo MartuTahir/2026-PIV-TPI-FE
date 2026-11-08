@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
+import type { LaunchOs } from '../ui/launch-short-command/launch-short-command.component';
 import { ChallengeType } from './practical-challenges.models';
 
 /** Types solved in the browser or in their own screen, never with the launch wizard. */
@@ -27,6 +28,7 @@ export const opensLaunchWizard = (type: string | null | undefined): boolean =>
 @Injectable({ providedIn: 'root' })
 export class LaunchWizardProgressService {
   private readonly stages = new Map<string, number>();
+  private readonly systems = new Map<string, LaunchOs>();
   /** What the preparing screen read about each challenge: launched in the app or not. */
   private readonly launched = signal<ReadonlyMap<string, boolean>>(new Map());
 
@@ -70,6 +72,26 @@ export class LaunchWizardProgressService {
   save(challengeId: string | null | undefined, stage: number): void {
     if (challengeId) {
       this.stages.set(challengeId, stage);
+    }
+  }
+
+  /**
+   * The operating system the student picked for a challenge, so the attempt screen keeps it.
+   * @param challengeId challenge of the flow
+   * @returns the system, or null when the student did not pick one in this session
+   */
+  os(challengeId: string | null | undefined): LaunchOs | null {
+    return challengeId ? (this.systems.get(challengeId) ?? null) : null;
+  }
+
+  /**
+   * Remembers the operating system the student picked.
+   * @param challengeId challenge of the flow
+   * @param os system picked in the wizard
+   */
+  saveOs(challengeId: string | null | undefined, os: LaunchOs): void {
+    if (challengeId) {
+      this.systems.set(challengeId, os);
     }
   }
 }

@@ -1,5 +1,6 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
+import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 
@@ -8,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
+import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
+import { PracticalInstallCommandService } from '../../data-access/practical-install-command.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
   ChallengeType,
@@ -19,6 +22,9 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { ViewportService } from '../../data-access/viewport.service';
 import { AttemptPreparingPageComponent } from './attempt-preparing-page.component';
+
+const IMAGE = `ghcr.io/2026-p4-be/tpi-desktop@sha256:${'0123456789abcdef'.repeat(4)}`;
+const INSTALL = "curl -fsSL 'https://x.test/install-vm.sh' | sh";
 
 const CHALLENGE: PracticalChallengeDetail = {
   id: 'chal-1',
@@ -74,6 +80,13 @@ describe('AttemptPreparingPageComponent', () => {
           },
         },
         { provide: ViewportService, useValue: { isDesktop } },
+        { provide: PracticalInstallCommandService, useValue: { read: () => of(INSTALL) } },
+        {
+          provide: PracticalEnvironmentService,
+          useValue: {
+            environment: { hasValue: () => true, value: () => ({ imageRef: IMAGE }) },
+          },
+        },
       ],
     });
     handoff = TestBed.inject(PracticalLaunchHandoff);
@@ -123,6 +136,45 @@ describe('AttemptPreparingPageComponent', () => {
     expect(pending?.getAttribute('role')).toBe('status');
     expect(pending?.textContent).toContain('Estamos preparando tu intento');
     expect(query('[data-testid="request-command"]')).toBeNull();
+  });
+
+  describe('download stage', () => {
+    function openDownload(platform: string): void {
+      vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform);
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(platform);
+      handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+      render();
+      press('wizard-next');
+    }
+
+    it('shows the installer command on macOS', () => {
+      openDownload('MacIntel');
+
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(INSTALL);
+      expect(textOf(fixture)).not.toContain('todavía no está publicado');
+    });
+
+    it('shows the docker pull on Windows', () => {
+      openDownload('Win32');
+
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(`docker pull`);
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(IMAGE);
+    });
+
+    it('shows the docker pull on Linux', () => {
+      openDownload('Linux x86_64');
+
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain('docker pull');
+    });
+
+    it('remembers the system picked here for the attempt screen', () => {
+      openDownload('Win32');
+      query('[data-testid="wizard-os"]')?.querySelectorAll('button')[1]?.click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(LaunchWizardProgressService).os('chal-1')).toBe('macos');
+      expect(query('[data-testid="pull-command"]')?.textContent).toContain(INSTALL);
+    });
   });
 
   it('goes on from the level the student was on before leaving the screen', () => {
