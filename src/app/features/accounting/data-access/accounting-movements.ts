@@ -17,6 +17,7 @@ import {
 } from './movement-transactions';
 import type { BackendXpMovement } from './roadmap-http/roadmap-xp-api.service';
 import { foldText } from '../../../core/utils/fold-text';
+import { manualGrantNote } from './without-ids';
 
 /**
  * Resource a wallet movement affects. The XP is not Accounting's: Roadmap owns it and this
@@ -71,6 +72,8 @@ export interface WalletMovement {
   legs?: readonly WalletMovement[];
   /** Ledger type, e.g. `DIRECT_PURCHASE_DEBIT`, or `XP`. Never shown. */
   kind?: string;
+  /** Concept or text of a manual adjustment, written for the student; null otherwise. */
+  note?: string | null;
   /** The item that moved; only in a movement of the `items` resource. */
   item?: ItemLedgerEntry;
   occurredAt: Date;
@@ -214,6 +217,8 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
   CHEST_REWARD_CREDIT: 'accounting.movements.kinds.coins.CHEST_REWARD_CREDIT',
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
+  MANUAL_GRANT_CREDIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_CREDIT',
+  MANUAL_GRANT_DEBIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_DEBIT',
 };
 
 /** i18n key of the name of each lives movement; exhaustive like {@link COIN_KIND_KEYS}. */
@@ -436,6 +441,7 @@ export function toWalletMovements(
       correction: correctsGrade(entry),
       reversed: Boolean(entry.reversedByEntryId),
       orderId: ORDER_KINDS.has(entry.movementType) ? entry.sourceReferenceId : null,
+      note: manualGrantNote(entry.movementType, entry.description),
       transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
       kind: entry.movementType,
       occurredAt: new Date(entry.createdDatetime),

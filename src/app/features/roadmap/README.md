@@ -345,3 +345,8 @@ El requerimiento de integración prevalece sobre las suposiciones históricas de
 ## Menú y experiencia del mapa
 
 La documentación funcional y técnica está en [Menú del mapa](../../../../docs/roadmap/world-menu.md), [Música y efectos](../../../../docs/roadmap/stage-audio.md), [Índice flotante de nodos](../../../../docs/roadmap/floating-node-menu.md) y [Validación](../../../../docs/roadmap/world-menu-validation.md).
+
+## Japan environment
+
+The procedural coastal scene, water-only boat navigation, animation ownership and reproducible
+unit/browser checks are documented in [Japan environment](../../../../docs/roadmap/japan-environment.md).

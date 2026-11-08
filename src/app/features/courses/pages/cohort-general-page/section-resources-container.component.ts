@@ -472,6 +472,7 @@ export class SectionResourcesContainerComponent {
         content,
         info: {
           name: node.name,
+          description: node.description?.trim(),
           state: this.studentNodeState(node),
           chips: chips.get(node.id)?.chips ?? [],
           modeKey: chips.get(node.id)?.modeKey ?? null,

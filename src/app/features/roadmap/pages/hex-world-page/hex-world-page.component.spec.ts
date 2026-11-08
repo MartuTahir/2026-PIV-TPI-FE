@@ -51,6 +51,7 @@ import { tooltipOf } from '../../../../testing/tooltip.testing';
  */
 function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
   return {
+    setInStore: vi.fn().mockResolvedValue(undefined),
     refreshAvatar: vi.fn().mockResolvedValue(undefined),
     setControlsBlocked: vi.fn(),
     focusNode: vi.fn(),
@@ -2914,6 +2915,17 @@ describe('PlayComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
       ).toBeTruthy();
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('switches the world interior only on explicit shop entry and exit', async () => {
+      const fixture = await openSection('u1');
+      const world = fixture.debugElement.injector.get(World3dService);
+      await walkUpToMarket(fixture);
+      expect(world.setInStore).not.toHaveBeenCalled();
+      fixture.componentInstance.enterShop();
+      expect(world.setInStore).toHaveBeenCalledWith(true);
+      fixture.componentInstance.closeShop();
+      expect(world.setInStore).toHaveBeenLastCalledWith(false);
     });
 
     it('opens this course market showcase from the shop, not every course showcase', async () => {

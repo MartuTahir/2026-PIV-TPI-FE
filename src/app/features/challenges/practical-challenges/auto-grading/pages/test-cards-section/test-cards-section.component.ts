@@ -302,12 +302,21 @@ export class TestCardsSectionComponent {
     return this.i18n.t(`autoGrading.listTools.nouns.${name}`);
   }
 
-  /** What the profile calls a test class and what it holds: classes and methods, or files and tests. */
-  private readonly isTree = computed(() => this.treeStatus() === 'tree');
-  readonly classNoun = computed(() => this.noun(this.isTree() ? 'classOne' : 'fileOne'));
-  readonly classNounPlural = computed(() => this.noun(this.isTree() ? 'classMany' : 'fileMany'));
-  readonly methodNoun = computed(() => this.noun(this.isTree() ? 'methodOne' : 'testOne'));
-  readonly methodNounPlural = computed(() => this.noun(this.isTree() ? 'methodMany' : 'testMany'));
+  /**
+   * What the profile calls a test class and what it holds: classes and methods for a tree of Java
+   * style selectors, files and tests otherwise. Vitest selects files and tests even with a tree.
+   */
+  private readonly namesClasses = computed(
+    () => this.treeStatus() === 'tree' && this.selectorKind() === 'java',
+  );
+  readonly classNoun = computed(() => this.noun(this.namesClasses() ? 'classOne' : 'fileOne'));
+  readonly classNounPlural = computed(() =>
+    this.noun(this.namesClasses() ? 'classMany' : 'fileMany'),
+  );
+  readonly methodNoun = computed(() => this.noun(this.namesClasses() ? 'methodOne' : 'testOne'));
+  readonly methodNounPlural = computed(() =>
+    this.noun(this.namesClasses() ? 'methodMany' : 'testMany'),
+  );
 
   /** Name of the class selector of a test, as the cards say it ("Clase de test"). */
   readonly classLabel = computed(() => {

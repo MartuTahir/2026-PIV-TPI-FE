@@ -78,7 +78,7 @@ describe('GeneralSubsectionCardComponent', () => {
   it('renders subsection title and description', () => {
     fixture.detectChanges();
 
-    expect(text('.subsection-title')).toContain('Subsección Nivel 2');
+    expect(text('generic-disclosure .title-text')).toContain('Subsección Nivel 2');
     expect(text('.subsection-desc')).toContain('Contenido L2');
   });
 
@@ -213,7 +213,9 @@ describe('GeneralSubsectionCardComponent', () => {
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(e => emitted.push(e));
 
-    const dropdown = fixture.debugElement.query(By.css('.subsection-header generic-dropdown'));
+    const dropdown = fixture.debugElement.query(
+      By.css('generic-disclosure generic-dropdown[disclosureactions]'),
+    );
     const item: GenericMenuItem = { id: 'settings', label: 'Configuración' };
     (dropdown.componentInstance as GenericDropdown).itemSelect.emit(item);
 

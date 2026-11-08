@@ -29,7 +29,9 @@ import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import {
   AttemptLifeOutcomeService,
@@ -87,7 +89,7 @@ const MAX_WAIT_MS = 4000;
     GenericInsigniaIcon,
     GenericProgress,
     GenericXpBar,
-    MascotComponent,
+    PlatformMascotComponent,
     TPipe,
     VisionColorPipe,
   ],
@@ -107,6 +109,7 @@ export class StudentHomeComponent {
 
   private readonly storage = inject(OrganizationScopedStorageService);
   private readonly appearance = inject(AppearanceService);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   readonly firstName = input('');

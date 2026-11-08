@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
-import { MascotComponent } from '../mascot/mascot.component';
+import { MascotVisibilityService } from '../../mascot/mascot-visibility.service';
+import { PlatformMascotComponent } from '../mascot/platform-mascot.component';
 
 /**
  * Fallback screen for any URL that no route matches. It is public: an anonymous visitor sees it
@@ -13,14 +14,16 @@ import { MascotComponent } from '../mascot/mascot.component';
  */
 @Component({
   selector: 'app-not-found-page',
-  imports: [GenericButtonStyle, GenericTitle, MascotComponent, RouterLink, TPipe],
+  imports: [GenericButtonStyle, GenericTitle, PlatformMascotComponent, RouterLink, TPipe],
   template: `
     <section class="not-found">
       <div class="not-found-card">
         <!-- Decorative: the title and the description carry the message. -->
-        <div class="not-found-mascot" aria-hidden="true">
-          <app-mascot inline mood="oops" />
-        </div>
+        @if (mascotKind() !== 'NONE') {
+          <div class="not-found-mascot" aria-hidden="true">
+            <app-platform-mascot inline [kind]="mascotKind()" mood="oops" />
+          </div>
+        }
         <p class="not-found-code" aria-hidden="true">404</p>
         <generic-title [level]="1" class="not-found-title">
           {{ 'errors.notFound.title' | t }}
@@ -35,4 +38,6 @@ import { MascotComponent } from '../mascot/mascot.component';
   styleUrl: './not-found-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class NotFoundPageComponent {}
+export class NotFoundPageComponent {
+  protected readonly mascotKind = inject(MascotVisibilityService).currentMascot;
+}
