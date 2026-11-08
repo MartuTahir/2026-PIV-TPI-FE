@@ -110,6 +110,11 @@ import {
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import {
+  isPracticalContentSaved,
+  markPracticalContentSaved,
+  practicalContentSavedKey,
+} from '../../data-access/practical-content-saved.store';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
 import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
 import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
@@ -522,6 +527,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
   beforeEach(() => {
     params.next(convertToParamMap({}));
+    sessionStorage.removeItem(practicalContentSavedKey('challenge-1'));
     toast.info.mockClear();
     api.challenge = resource();
     api.templateFiles = resource();
@@ -1786,6 +1792,117 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(target.toString()).toBe(RETURN_URL + '?editedChallenge=challenge-1');
     expect(extras).toEqual({
       state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
+    });
+  });
+
+  it('hands a saved practical challenge back with the saved-content flag', () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        nodeUnitId: 'unit-7',
+      }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.editContent('class Main { int saved; }');
+
+    saveWithPrompt();
+    fixture.detectChanges();
+
+    expect(isPracticalContentSaved('challenge-1')).toBe(true);
+    expect(fixture.componentInstance.backState()).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'unit-7',
+        challengeId: 'challenge-1',
+        contentSaved: true,
+      },
+    });
+  });
+
+  it('does not hand the challenge back as saved when the save fails', () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        nodeUnitId: 'unit-7',
+      }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.editContent('class Main { int changed; }');
+    api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('down')));
+
+    saveWithPrompt();
+    fixture.detectChanges();
+
+    expect(isPracticalContentSaved('challenge-1')).toBe(false);
+    expect(fixture.componentInstance.backState()).toEqual({
+      createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' },
+    });
+  });
+
+  it('exits to the node with the saved-content flag after a successful save', async () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        nodeUnitId: 'unit-7',
+      }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+    fixture.componentInstance.editContent('class Main { int saved; }');
+    saveWithPrompt();
+    fixture.detectChanges();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    const exitButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="exit-without-saving"]',
+    )!;
+    exitButton.click();
+    await fixture.whenStable();
+
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    const [target, extras] = navigateByUrl.mock.calls[0];
+    expect(target.toString()).toBe(RETURN_URL + '?editedChallenge=challenge-1');
+    expect(extras).toEqual({
+      state: {
+        createdChallengeForNode: {
+          nodeUnitId: 'unit-7',
+          challengeId: 'challenge-1',
+          contentSaved: true,
+        },
+      },
+    });
+  });
+
+  it('keeps the node hand-back saved when this tab already marked the challenge', () => {
+    markPracticalContentSaved('challenge-1');
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        nodeUnitId: 'unit-7',
+      }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    expect(fixture.componentInstance.backState()).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'unit-7',
+        challengeId: 'challenge-1',
+        contentSaved: true,
+      },
     });
   });
 

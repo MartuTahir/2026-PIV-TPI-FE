@@ -125,8 +125,9 @@ export interface CreatedChallengeForNode {
   /** Whether that node becomes visible to students once the challenge is published. */
   readonly publishVisible?: boolean;
   /**
-   * The content editor saved the challenge right before handing it back; leaving the editor
-   * without saving hands it back without this. The roadmap wizard waiting for it then ends alone.
+   * The content editor saved the challenge at least once in this tab, so the roadmap wizard may
+   * continue even if the editor is left without saving again. A failed save, or an editor that
+   * never saved, leaves it out.
    */
   readonly contentSaved?: boolean;
 }
@@ -136,7 +137,7 @@ export interface CreatedChallengeForNode {
  * when the authoring flow was not opened from one.
  * @param context the authoring context of the flow
  * @param challengeId the challenge handed back
- * @param contentSaved whether its content was saved right before leaving the editor
+ * @param contentSaved whether its content was saved at least once in this tab
  */
 export function nodeHandBackState(
   context: ChallengeAuthoringContext,

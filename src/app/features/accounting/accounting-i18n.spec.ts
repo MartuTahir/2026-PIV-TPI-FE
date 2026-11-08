@@ -12,12 +12,13 @@ import type { BackendItemStatus } from './data-access/accounting-http/backend-ac
 import {
   COIN_KIND_KEYS,
   LIFE_KIND_KEYS,
+  MOVEMENT_DIRECTIONS,
   UNKNOWN_KIND_KEYS,
 } from './data-access/accounting-movements';
 import type { CustomRangeProblem } from './data-access/accounting-movements';
 import { ITEM_MOVEMENT_MEANINGS, UNKNOWN_ITEM_MOVEMENT_KEY } from './data-access/item-ledger';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
-import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
+import { BAG_ROW_SECTIONS, ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
 import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
 
 /** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.page.title`. */
@@ -49,7 +50,8 @@ const ITEM_STATUSES: BackendItemStatus[] = ['AVAILABLE', 'EQUIPPED', 'RESERVED',
 const RANGE_PROBLEMS: CustomRangeProblem[] = ['incomplete', 'invalid', 'future'];
 
 const keysBuiltInCode = (): string[] => [
-  ...ITEM_SCOPE_SECTIONS.flatMap(section => [section.labelKey, section.descriptionKey]),
+  ...ITEM_SCOPE_SECTIONS.map(section => section.labelKey),
+  ...BAG_ROW_SECTIONS.flatMap(section => [section.labelKey, section.hintKey]),
   ...ERROR_KINDS.flatMap(kind => [
     `accounting.errors.${kind}.title`,
     `accounting.errors.${kind}.description`,
@@ -62,11 +64,19 @@ const keysBuiltInCode = (): string[] => [
   ...Object.values(ITEM_MOVEMENT_MEANINGS).map(meaning => meaning.kindKey),
   UNKNOWN_ITEM_MOVEMENT_KEY,
   ...RANGE_PROBLEMS.map(problem => `accounting.movements.range.${problem}`),
+  ...MOVEMENT_DIRECTIONS.map(direction => `accounting.movements.direction.${direction}`),
   'accounting.errors.busy.wait',
   'accounting.errors.general.title',
   ...ITEM_REJECTION_CODES.map(code => `accounting.inventory.rejected.${code}`),
   'accounting.inventory.saveBusy',
   'accounting.inventory.saveInactive',
+  'accounting.inventory.exams.badge',
+  'accounting.inventory.exams.usable',
+  'accounting.inventory.exams.notUsable',
+  'accounting.slot.examMark',
+  'accounting.slot.usableInExams',
+  'accounting.slot.units',
+  'accounting.slot.uses',
 ];
 
 describe('accounting translations', () => {

@@ -89,6 +89,30 @@ describe('InventoryItemPopupComponent', () => {
     expect(host.querySelector('.scope-row .muted')?.textContent).toContain('2 libres');
   });
 
+  it('marks an item that is usable in exams and explains the marker', () => {
+    open({ from: 'pool', free: 2, item: { ...SHIELD, usableInExams: true } });
+    const badges = Array.from(host.querySelectorAll('.scope-row generic-badge')).map(badge =>
+      badge.textContent?.trim(),
+    );
+
+    expect(host.querySelector('.exam-mark')?.textContent?.trim()).toBe('E');
+    expect(badges).toContain('Exámenes');
+    expect(host.textContent).toContain('La E indica que también sirve en exámenes.');
+  });
+
+  it('omits the exam marker and badge when the item is not usable in exams', () => {
+    open({ from: 'pool', free: 2, item: { ...SHIELD, usableInExams: false } });
+    const badges = Array.from(host.querySelectorAll('.scope-row generic-badge')).map(badge =>
+      badge.textContent?.trim(),
+    );
+
+    expect(host.querySelector('.exam-mark')).toBeNull();
+    expect(badges).not.toContain('Exámenes');
+    expect(host.textContent).toContain(
+      'No se usa en exámenes: en un examen se queda en la mochila.',
+    );
+  });
+
   it('has the mascot peek over the bottom edge when the organization has one', () => {
     open({ from: 'pool', free: 2 });
 

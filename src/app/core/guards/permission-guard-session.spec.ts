@@ -14,7 +14,7 @@ import { MeResponse, Role } from '../models/auth.model';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
-import { permissionGuard } from './permission.guard';
+import { hiddenPermissionGuard, permissionGuard } from './permission.guard';
 
 @Component({ standalone: true, template: '' })
 class Blank {}
@@ -54,6 +54,20 @@ function platformRoutes(): Routes {
           canMatch: [permissionGuard('readPlatformOrganizations', '/platform/access-denied')],
           component: Blank,
         },
+      ],
+    },
+  ];
+}
+
+/** The same shell, but the route hides itself from whoever lacks the capability. */
+function hiddenShellRoutes(): Routes {
+  return [
+    { path: 'platform/login', component: Blank },
+    {
+      path: '',
+      canActivate: [authGuard],
+      children: [
+        { path: 'admin/users', canMatch: [hiddenPermissionGuard('manageUsers')], component: Blank },
       ],
     },
   ];
@@ -140,6 +154,35 @@ describe('permissionGuard with a session the server already ended', () => {
     // One landing, not a redirect fight with the guard: login wins once and stays.
     expect(landed.filter(url => url.includes('/login'))).toHaveLength(1);
     harness.http.expectNone(API.meCapabilities);
+  });
+});
+
+describe('hiddenPermissionGuard with a session the server already ended', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('ends on the login with the attempted URL, not on the 404, when GET /me/capabilities answers 401', async () => {
+    const harness = setup(hiddenShellRoutes(), sessionFor('ADMIN', 'org-1'));
+    const navigation = harness.router.navigateByUrl('/admin/users');
+    TestBed.tick();
+
+    harness.http.expectOne(API.meCapabilities).flush(
+      {
+        type: 'https://tpi.utn.frc/errors/session-closed',
+        title: 'Session closed',
+        status: 401,
+        detail: 'The session is no longer valid.',
+      },
+      sessionClosed(),
+    );
+
+    await navigation;
+    await settle();
+
+    expect(harness.tokenStore.isAuthenticated()).toBe(false);
+    expect(harness.router.url.startsWith('/platform/login')).toBe(true);
+    expect(harness.router.url).toContain('returnUrl=%2Fadmin%2Fusers');
   });
 });
 

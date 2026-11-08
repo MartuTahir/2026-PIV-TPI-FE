@@ -313,6 +313,38 @@ describe('UnitNodeListComponent', () => {
     expect(rows[0]?.detailMeta).toContain('Recuperación de vida');
   });
 
+  it('never shows a completed recovery node as approved and offers it only without lives', () => {
+    const recovery: UnitNodeEntry = {
+      id: 'recovery-done',
+      type: 'practical-challenge',
+      status: 'completed',
+      title: 'Rescate de emergencia',
+      isMandatory: true,
+      livesPolicy: 'RECOVERY',
+    };
+    const el = render([recovery]);
+    const fixture = fixtures.get(el)!;
+    // Unknown lives (still loading, or a preview without lives) do not claim availability.
+    expect(el.textContent).not.toContain('Recuperar vida');
+    expect(el.textContent).not.toContain('Solo sin vidas');
+    expect(el.textContent).toContain('Recuperación');
+
+    fixture.componentRef.setInput('freeLives', 0);
+    fixture.detectChanges();
+
+    expect(el.textContent).not.toContain('Aprobado');
+    expect(el.textContent).toContain('Recuperar vida');
+    const rows = (fixture.componentInstance as unknown as { rows(): NodeRow[] }).rows();
+    expect(rows[0]?.group).toBe('open');
+    expect(rows[0]?.statusTone).toBe('gold');
+    expect(rows[0]?.statusIcon).toBe('heart');
+
+    fixture.componentRef.setInput('freeLives', 1);
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Aprobado');
+    expect(el.textContent).toContain('Solo sin vidas');
+  });
+
   it('keeps a hidden blocker unnamed when its id is known from the fog', () => {
     const fixture = TestBed.createComponent(UnitNodeListComponent);
     fixture.componentRef.setInput('nodes', [

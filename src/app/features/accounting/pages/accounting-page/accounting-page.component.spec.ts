@@ -250,7 +250,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           {
             path: 'courses/:cohortId/inventory',
             resolve: {
-              embeddedCourseId: (route: ActivatedRouteSnapshot) => route.paramMap.get('cohortId'),
+              embeddedCourseId: (route: ActivatedRouteSnapshot): string | null =>
+                route.paramMap.get('cohortId'),
             },
             children: COURSE_INVENTORY_ROUTES,
           },
@@ -780,6 +781,13 @@ describe('AccountingPageComponent', () => {
       ]);
     });
 
+    it('gives the list of movements the coins the course holds', async () => {
+      const { host } = await open(`/accounting/movements?course=${first.courseId}`);
+      const list = host.querySelector('app-wallet-movements')?.textContent ?? '';
+
+      expect(list.replace(/\s+/g, ' ')).toContain(`Reservados ${first.reservedCoins} hoy`);
+    });
+
     describe('the coins card of the wallet', () => {
       const title = (host: HTMLElement): string =>
         (host.querySelector('generic-title')?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -1056,7 +1064,7 @@ describe('AccountingPageComponent', () => {
     /** A selection of the backpack: each instance with its row. */
     const SAVED: BackendEquipSelectionItem[] = [
       { itemInstanceId: 'i-1', row: 'PRACTICAL' },
-      { itemInstanceId: 'i-2', row: 'EXERCISES_ONLY' },
+      { itemInstanceId: 'i-2', row: 'THEORETICAL' },
     ];
 
     it('saves the backpack and updates only the items, without reloading the course', async () => {
@@ -1106,7 +1114,7 @@ describe('AccountingPageComponent', () => {
       expect(alert?.textContent).toContain(expectedSnippet);
       expect(rejected.accounting.applyEquipped).toHaveBeenCalledWith([]);
       expect(rejected.accounting.reload).not.toHaveBeenCalled();
-      expect(rejected.accounting.reloadItems).not.toHaveBeenCalled();
+      expect(rejected.accounting.reloadItems).toHaveBeenCalledTimes(1);
     };
 
     it('says which items could not be equipped when reserved for a challenge', async () => {
