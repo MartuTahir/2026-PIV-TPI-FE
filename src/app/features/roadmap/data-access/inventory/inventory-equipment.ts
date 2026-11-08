@@ -10,9 +10,9 @@ import {
   canEquipIn,
   fitsBackpack,
   isEquippable,
-  rowsOf,
   selectionWithRows,
   unitIds,
+  type ItemFit,
   type UnitToPlace,
 } from '../../../accounting/data-access/equip-layout';
 import type { InventoryItemView } from './inventory.models';
@@ -27,7 +27,7 @@ import type { InventoryItemView } from './inventory.models';
  */
 
 /** Type of challenge the student equips for, named after its scope; `ANY` shows every item. */
-export type EquipmentFilter = 'ANY' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
+export type EquipmentFilter = 'ANY' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
 
 /** Instance ids picked to be equipped. Never mutated: a change builds a new set. */
 export type EquipmentSelection = ReadonlySet<string>;
@@ -45,6 +45,9 @@ function asAccountingUnit(item: InventoryItemView): BackendEquipSummaryItem {
     itemEffect: item.itemEffect,
     // The mapper leaves out a unit whose scope it does not know, so the cast loses nothing.
     applicableChallengeScope: item.applicableChallengeScope as BackendChallengeScope,
+    // This screen only places units in rows, which do not depend on exams: a missing value
+    // changes nothing here.
+    usableInExams: item.usableInExams ?? true,
     // Narrowed by the status filter of `equippableStacks`.
     status: item.status as BackendItemStatus,
     maxCharges: item.maxCharges,
@@ -60,7 +63,7 @@ function asAccountingUnit(item: InventoryItemView): BackendEquipSummaryItem {
 export function equippableStacks(items: readonly InventoryItemView[]): AccountingItem[] {
   const pickable = items.filter(item => PICKABLE_STATUSES.includes(item.status));
   return backendItemsToAccountingItems(pickable.map(asAccountingUnit)).filter(stack =>
-    isEquippable(stack.scope),
+    isEquippable(stack),
   );
 }
 
@@ -73,7 +76,7 @@ export function equippableStacks(items: readonly InventoryItemView[]): Accountin
 export function equippedStrays(items: readonly InventoryItemView[]): AccountingItem[] {
   const equipped = items.filter(item => item.status === 'EQUIPPED');
   return backendItemsToAccountingItems(equipped.map(asAccountingUnit)).filter(
-    stack => !isEquippable(stack.scope),
+    stack => !isEquippable(stack),
   );
 }
 
@@ -82,9 +85,9 @@ export function equippedIds(items: readonly InventoryItemView[]): EquipmentSelec
   return new Set(items.filter(item => item.status === 'EQUIPPED').map(item => item.itemInstanceId));
 }
 
-/** True when an item is used in a challenge of this type: it can go in the row of that type. */
+/** True when an item is used in a challenge of this type: a general item or one of that type. */
 export function fitsFilter(stack: AccountingItem, filter: EquipmentFilter): boolean {
-  return filter === 'ANY' || canEquipIn(stack.scope, rowsOf(filter)[0]);
+  return filter === 'ANY' || stack.scope === 'ALL' || stack.scope === filter;
 }
 
 /** Units of an item that are picked. */
@@ -93,33 +96,55 @@ export function pickedUnits(stack: AccountingItem, selection: EquipmentSelection
 }
 
 /**
- * Scopes of the picked units, for the nine-unit limit. It counts every picked unit, also those
- * the screen does not show for the chosen type of challenge. A picked id that is not an item
- * of the list (a unit whose scope has no row) is left out so it never blocks the others.
+ * Scopes of the units in use in a challenge. Each one keeps its slot of the backpack and goes back
+ * to it when the challenge ends, so it counts against the nine like a picked unit. This screen
+ * does not keep the row of a unit, so it counts by scope; the save places it in its exact row
+ * (`onTopOfEquipped`) and answers `fits: false` if that row has no room left.
  */
-function pickedScopes(
-  selection: EquipmentSelection,
-  stacks: readonly AccountingItem[],
-): ItemScope[] {
-  const scopeById = new Map<string, ItemScope>();
-  for (const stack of stacks) {
-    for (const id of unitIds(stack)) scopeById.set(id, stack.scope);
-  }
-  return [...selection].flatMap(id => {
-    const scope = scopeById.get(id);
-    return scope ? [scope] : [];
-  });
+export function heldScopes(items: readonly InventoryItemView[]): ItemScope[] {
+  const reserved = items.filter(item => item.status === 'RESERVED');
+  return backendItemsToAccountingItems(reserved.map(asAccountingUnit))
+    .filter(stack => isEquippable(stack))
+    .flatMap(stack => unitIds(stack).map(() => stack.scope));
 }
 
-/** True when one more unit of the item can be picked: it has one left and the backpack has room. */
+/**
+ * What decides the rows of each picked unit, for the size of the backpack, with the units in use
+ * in a challenge (`held`). It counts every picked unit, also those the screen does not show for
+ * the chosen type of challenge. A picked id that is not an item of the list (a unit whose scope
+ * has no row) is left out so it never blocks the others.
+ */
+function pickedFits(
+  selection: EquipmentSelection,
+  stacks: readonly AccountingItem[],
+  held: readonly ItemScope[],
+): ItemFit[] {
+  const fitById = new Map<string, ItemFit>();
+  for (const stack of stacks) {
+    for (const id of unitIds(stack)) fitById.set(id, stack);
+  }
+  return [
+    ...held.map(scope => ({ scope })),
+    ...[...selection].flatMap(id => {
+      const fit = fitById.get(id);
+      return fit ? [fit] : [];
+    }),
+  ];
+}
+
+/**
+ * True when one more unit of the item can be picked: it has one left and the backpack has room,
+ * counting the units in use in a challenge (`held`, from `heldScopes`).
+ */
 export function canPickMore(
   stack: AccountingItem,
   selection: EquipmentSelection,
   stacks: readonly AccountingItem[],
+  held: readonly ItemScope[] = [],
 ): boolean {
   return (
     pickedUnits(stack, selection) < unitIds(stack).length &&
-    fitsBackpack([...pickedScopes(selection, stacks), stack.scope])
+    fitsBackpack([...pickedFits(selection, stacks, held), stack])
   );
 }
 
@@ -131,8 +156,9 @@ export function pressRemoves(
   stack: AccountingItem,
   selection: EquipmentSelection,
   stacks: readonly AccountingItem[],
+  held: readonly ItemScope[] = [],
 ): boolean {
-  return pickedUnits(stack, selection) > 0 && !canPickMore(stack, selection, stacks);
+  return pickedUnits(stack, selection) > 0 && !canPickMore(stack, selection, stacks, held);
 }
 
 /**
@@ -142,9 +168,10 @@ export function pressRemoves(
 export function isBackpackFull(
   selection: EquipmentSelection,
   stacks: readonly AccountingItem[],
+  held: readonly ItemScope[] = [],
 ): boolean {
   const hasUnitsLeft = stacks.some(stack => pickedUnits(stack, selection) < unitIds(stack).length);
-  return hasUnitsLeft && !stacks.some(stack => canPickMore(stack, selection, stacks));
+  return hasUnitsLeft && !stacks.some(stack => canPickMore(stack, selection, stacks, held));
 }
 
 /**
@@ -156,9 +183,10 @@ export function pressStack(
   stack: AccountingItem,
   selection: EquipmentSelection,
   stacks: readonly AccountingItem[],
+  held: readonly ItemScope[] = [],
 ): { selection: EquipmentSelection; blocked: boolean } {
   const units = unitIds(stack);
-  if (canPickMore(stack, selection, stacks)) {
+  if (canPickMore(stack, selection, stacks, held)) {
     const next = units.find(id => !selection.has(id));
     return { selection: new Set([...selection, ...(next ? [next] : [])]), blocked: false };
   }
@@ -203,6 +231,10 @@ export function sameSelection(a: EquipmentSelection, b: EquipmentSelection): boo
  * it was consumed) is not sent: the save would come back with it rejected and a team that
  * is otherwise fine would show an error. They are counted in `gone` so the page can say so.
  *
+ * A unit in use in a challenge (RESERVED with a row) is always sent, in its own row: Accounting
+ * leaves it as it is, and a complete selection that left it out would erase its row, so it would
+ * go back to AVAILABLE when the challenge ends. It also takes its slot when the rows are counted.
+ *
  * @param fresh every unit of the student as Accounting reports them now
  * @param shown the instances that were equipped when this screen read the inventory
  * @param selection the instances the student wants equipped
@@ -222,11 +254,12 @@ export function onTopOfEquipped(
     .filter(item => item.status === 'EQUIPPED')
     .map(item => item.itemInstanceId);
   const ids = new Set([...equippedNow.filter(id => !removed.has(id)), ...added]);
+  const reserved = fresh.filter(item => item.status === 'RESERVED' && item.equippedRow);
 
-  const scopeById = new Map<string, ItemScope>();
+  const fitById = new Map<string, ItemFit>();
   const pickable = fresh.filter(item => PICKABLE_STATUSES.includes(item.status));
-  for (const stack of backendItemsToAccountingItems(pickable)) {
-    for (const id of unitIds(stack)) scopeById.set(id, stack.scope);
+  for (const stack of backendItemsToAccountingItems([...pickable, ...reserved])) {
+    for (const id of unitIds(stack)) fitById.set(id, stack);
   }
   const rowById = new Map(fresh.map(item => [item.itemInstanceId, item.equippedRow ?? null]));
   const units: UnitToPlace[] = [];
@@ -234,12 +267,29 @@ export function onTopOfEquipped(
   // never unequips it; without a row there is nowhere to send it.
   const strays: BackendEquipSelectionItem[] = [];
   for (const instanceId of ids) {
-    const scope = scopeById.get(instanceId);
+    const fit = fitById.get(instanceId);
     const row = rowById.get(instanceId) ?? null;
-    if (scope && isEquippable(scope)) {
-      units.push({ instanceId, scope, row });
+    if (fit && isEquippable(fit)) {
+      units.push({ instanceId, scope: fit.scope, usableInExams: fit.usableInExams, row });
     } else if (row) {
       strays.push({ itemInstanceId: instanceId, row });
+    }
+  }
+  // A unit in use never moves: it is placed in its own row, or sent as it is when this screen
+  // does not know its scope or its row does not admit it.
+  for (const item of reserved) {
+    const fit = fitById.get(item.itemInstanceId);
+    const row = item.equippedRow;
+    if (!row) continue;
+    if (fit && canEquipIn(fit, row)) {
+      units.push({
+        instanceId: item.itemInstanceId,
+        scope: fit.scope,
+        usableInExams: fit.usableInExams,
+        row,
+      });
+    } else {
+      strays.push({ itemInstanceId: item.itemInstanceId, row });
     }
   }
   const placed = selectionWithRows(units);

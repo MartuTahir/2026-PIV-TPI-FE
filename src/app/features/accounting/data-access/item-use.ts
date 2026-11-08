@@ -1,4 +1,5 @@
-import { type AccountingItem, itemScopeOf } from './accounting.models';
+import { goesIntoExams } from './accounting.models';
+import type { AccountingItem, ItemScope } from './accounting.models';
 import { SLOTS_PER_ROW, canEquipIn, isBagRow, layoutSelection } from './equip-layout';
 import type { BagLayout, BagRow } from './equip-layout';
 
@@ -22,6 +23,8 @@ interface EquippedUnit {
   effect: string;
   /** Row the unit sits in: it decides which challenges take it. */
   row: BagRow;
+  /** Whether the unit also goes into exams (`usable_in_exams`). */
+  usableInExams: boolean;
   /** Purchase time in ms; `Infinity` when this screen was not told it. */
   bought: number;
   /**
@@ -32,17 +35,23 @@ interface EquippedUnit {
 }
 
 /**
- * Whether a unit in `row` takes part in a challenge, as Accounting `ChallengeItemSelector`
- * decides since tpi-accounting#395: the row, not the scope of the item, says where it goes.
+ * Whether a unit in `row` takes part in a challenge, as Accounting `ChallengeItemSelector` decides
+ * with the rows proposed in tpi-accounting#470: Prácticos and Teóricos enter the challenges of
+ * their kind, and Todos los desafíos both kinds. An exam takes a unit only when it goes into exams
+ * (the "E" of its icon), whatever row it is in.
  */
-function appliesTo(row: BagRow, { content, exam }: ChallengeContext): boolean {
+function appliesTo(
+  { row, usableInExams }: Pick<EquippedUnit, 'row' | 'usableInExams'>,
+  { content, exam }: ChallengeContext,
+): boolean {
+  if (exam && !usableInExams) return false;
   switch (row) {
     case 'PRACTICAL':
       return content === 'PRACTICAL';
     case 'THEORETICAL':
       return content === 'THEORETICAL';
-    case 'EXERCISES_ONLY':
-      return !exam;
+    case 'ALL_CHALLENGES':
+      return true;
     default:
       // The row comes from the wire: one this screen does not know takes part in nothing.
       return false;
@@ -70,6 +79,8 @@ export interface OwnedUnit {
   equippedRow?: BagRow | null;
   /** Challenges the item is meant for (`applicable_challenge_scope`): the rows it can go in. */
   applicableChallengeScope?: string | null;
+  /** Whether the unit also goes into exams (`usable_in_exams`); missing means it does. */
+  usableInExams?: boolean;
   createdDatetime?: string;
   remainingUses?: number;
 }
@@ -128,7 +139,7 @@ function equippedFor<T extends OwnedUnit>(
     unit =>
       unit.status === 'EQUIPPED' &&
       isBagRow(unit.equippedRow) &&
-      appliesTo(unit.equippedRow, { content, exam }),
+      appliesTo({ row: unit.equippedRow, usableInExams: goesIntoExams(unit) }, { content, exam }),
   );
 }
 
@@ -244,13 +255,18 @@ function movableIn<T extends OwnedUnit>(
   const room = Math.min(SLOTS_PER_ROW - usedSlots, capRoom);
   if (room <= 0) return [];
   const candidates = units.filter(unit => {
-    const scope = itemScopeOf(unit.applicableChallengeScope);
+    // A unit with no scope is a general one, as Accounting `EquipmentRow.admits` reads it.
+    const fit = {
+      scope: (unit.applicableChallengeScope ?? 'ALL') as ItemScope,
+      usableInExams: goesIntoExams(unit),
+    };
     return (
       unit.status === 'EQUIPPED' &&
       isBagRow(unit.equippedRow) &&
-      !appliesTo(unit.equippedRow, { content, exam }) &&
-      scope !== null &&
-      canEquipIn(scope, content) &&
+      !appliesTo({ row: unit.equippedRow, usableInExams: fit.usableInExams }, { content, exam }) &&
+      // An exam never takes a unit that stays out of exams, whatever row it moves to.
+      (!exam || fit.usableInExams) &&
+      canEquipIn(fit, content) &&
       challengeAllowsEffect(rules, unit.itemEffect)
     );
   });
@@ -286,13 +302,14 @@ export function spareUnits(
       id,
       effect: item.effect,
       row,
+      usableInExams: goesIntoExams(item),
       bought: boughtAt(item, id),
       usesLeft: item.remainingUses ?? 0,
     });
   }
   const used = new Set<string>();
   for (const context of CONTEXTS) {
-    const competing = units.filter(u => appliesTo(u.row, context));
+    const competing = units.filter(u => appliesTo(u, context));
     const undated = new Set(competing.filter(u => u.bought === Infinity).map(u => u.effect));
     const taken = new Set<string>();
     for (const unit of competing.sort(pickedFirst)) {

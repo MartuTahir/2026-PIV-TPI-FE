@@ -139,6 +139,7 @@ describe('Chest models constants & pure helpers', () => {
           rarity: 'RARE',
           itemType: 'SHIELD',
           itemValue: 120,
+          usableInExams: false,
         },
       });
 
@@ -160,6 +161,7 @@ describe('Chest models constants & pure helpers', () => {
           rarity: 'RARE',
           itemType: 'SHIELD',
           itemValue: 120,
+          usableInExams: false,
         },
         code: undefined,
       });

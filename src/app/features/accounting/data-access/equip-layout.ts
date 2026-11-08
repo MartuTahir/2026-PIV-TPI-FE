@@ -3,38 +3,51 @@ import {
   type BackendEquipSelectionItem,
   type BackendEquipmentRow,
 } from './accounting-http/backend-accounting.dto';
-import type { AccountingItem, ItemScope } from './accounting.models';
+import type { AccountingItem, CourseAccounting, ItemScope } from './accounting.models';
 
 /**
- * Rows of the backpack, as Accounting names them (`EquipmentRow`, tpi-accounting#395). The row a
- * unit is equipped in decides which challenges use it, so Accounting keeps it: this screen only
- * draws it and sends it back.
+ * Rows of the backpack, as Accounting names them (`EquipmentRow`). The row a unit is equipped in
+ * decides which challenges use it, so Accounting keeps it: this screen only draws it and sends it
+ * back. In display order: Prácticos, Teóricos and Todos los desafíos. Whether a unit also enters
+ * exams is not a row: it is the item's own `usableInExams`, marked with an "E" on its icon.
  */
 export type BagRow = BackendEquipmentRow;
 
 export const BAG_ROWS: readonly BagRow[] = BACKEND_EQUIPMENT_ROWS;
 
 /**
- * Rows each scope admits, the same rule as Accounting `EquipmentRow.admits`: a general item goes
- * to Prácticos or Teóricos, a scoped one only to its row, and the third row takes only the items
- * of any challenge that is not an exam.
+ * What the backpack reads of an item to place it. Only the scope picks the rows; `usableInExams`
+ * travels with it so a dragged unit keeps everything the screen shows of it.
  */
-const ROWS_OF_SCOPE: Readonly<Record<ItemScope, readonly BagRow[]>> = {
-  ALL: ['PRACTICAL', 'THEORETICAL'],
-  PRACTICAL_ONLY: ['PRACTICAL'],
-  THEORETICAL_ONLY: ['THEORETICAL'],
-  NO_EXAMS: ['EXERCISES_ONLY'],
+export interface ItemFit {
+  scope: ItemScope;
+  /** `false` keeps the item out of exams; missing means it goes in. */
+  usableInExams?: boolean;
+}
+
+/** Scopes this screen knows; a scope from the wire outside them has no row. */
+const KNOWN_SCOPES: ReadonlySet<string> = new Set<ItemScope>([
+  'ALL',
+  'PRACTICAL_ONLY',
+  'THEORETICAL_ONLY',
+]);
+
+/**
+ * Whether a row takes an item, the same rule as Accounting `EquipmentRow.admits`: Prácticos and
+ * Teóricos take the items of their kind of challenge and the general ones; Todos los desafíos
+ * takes only the general ones, which it uses in practical and theoretical challenges alike.
+ */
+const ADMITS: Readonly<Record<BagRow, (fit: ItemFit) => boolean>> = {
+  PRACTICAL: fit => fit.scope === 'ALL' || fit.scope === 'PRACTICAL_ONLY',
+  THEORETICAL: fit => fit.scope === 'ALL' || fit.scope === 'THEORETICAL_ONLY',
+  ALL_CHALLENGES: fit => fit.scope === 'ALL',
 };
 
 /**
- * Scope whose section names each row on screen. A row is not a scope anymore, but the student
- * keeps reading the same names: Prácticos, Teóricos and the one of the third row.
+ * Order a free slot is looked for when the student does not pick the row: Todos los desafíos
+ * first, since a general item there enters every challenge; then the rows of one kind.
  */
-const SCOPE_OF_ROW: Readonly<Record<BagRow, ItemScope>> = {
-  PRACTICAL: 'PRACTICAL_ONLY',
-  THEORETICAL: 'THEORETICAL_ONLY',
-  EXERCISES_ONLY: 'NO_EXAMS',
-};
+const PLACEMENT_ORDER: readonly BagRow[] = ['ALL_CHALLENGES', 'PRACTICAL', 'THEORETICAL'];
 
 /**
  * Effects of the items a student can equip, as Mercado sends them in `item_effect`
@@ -69,15 +82,11 @@ export function unitIds(item: AccountingItem): string[] {
     : Array.from({ length: item.quantity }, (_, i) => `${item.id}#${i}`);
 }
 
-/** Rows an item of `scope` can go in, in the order a free slot is looked for. */
-export function rowsOf(scope: ItemScope): readonly BagRow[] {
+/** Rows an item can go in, in the order a free slot is looked for. */
+export function rowsOf(fit: ItemFit): readonly BagRow[] {
   // The scope comes from the wire: one this screen does not know yet has no row.
-  return (ROWS_OF_SCOPE as Partial<Record<string, readonly BagRow[]>>)[scope] ?? [];
-}
-
-/** Scope whose section names `row` on screen. */
-export function scopeOfRow(row: BagRow): ItemScope {
-  return SCOPE_OF_ROW[row];
+  if (!KNOWN_SCOPES.has(fit.scope)) return [];
+  return PLACEMENT_ORDER.filter(row => ADMITS[row](fit));
 }
 
 /** True when `value` names a row of the backpack, as a row read from an address may not. */
@@ -85,81 +94,113 @@ export function isBagRow(value: string | null | undefined): value is BagRow {
   return BAG_ROWS.some(row => row === value);
 }
 
-/** True when an item of `scope` can go in `row`. */
-export function canEquipIn(scope: ItemScope, row: BagRow): boolean {
-  return rowsOf(scope).includes(row);
+/** True when an item can go in `row`. */
+export function canEquipIn(fit: ItemFit, row: BagRow): boolean {
+  return KNOWN_SCOPES.has(fit.scope) && (ADMITS[row]?.(fit) ?? false);
 }
 
-/** True when an item of `scope` has some row of the backpack. */
-export function isEquippable(scope: ItemScope): boolean {
-  return rowsOf(scope).length > 0;
+/** True when an item has some row of the backpack. */
+export function isEquippable(fit: ItemFit): boolean {
+  return rowsOf(fit).length > 0;
 }
 
 /**
- * True when units of these scopes fit the backpack at once: a row holds `SLOTS_PER_ROW` units, a
- * unit with a single row goes only in it and a general one takes any slot left in Prácticos or
- * Teóricos, never in the third row. A unit whose scope has no row fits nowhere. It only
- * asks whether some arrangement exists: where the student put each unit does not matter.
+ * True when these units fit the backpack at once: each row holds `SLOTS_PER_ROW` units and each
+ * unit goes in one of its rows. A unit with no row fits nowhere. It only asks whether some
+ * arrangement exists (a matching of units to slots): where the student put each unit does not
+ * matter.
  */
-export function fitsBackpack(scopes: readonly ItemScope[]): boolean {
-  const perRow = new Map<BagRow, number>(BAG_ROWS.map(row => [row, 0]));
-  let general = 0;
-  for (const scope of scopes) {
-    const rows = rowsOf(scope);
-    if (rows.length === 0) return false;
-    if (rows.length > 1) {
-      general++;
-      continue;
+export function fitsBackpack(units: readonly ItemFit[]): boolean {
+  const rows = units.map(rowsOf);
+  if (rows.some(candidates => candidates.length === 0)) return false;
+  if (units.length > BAG_ROWS.length * SLOTS_PER_ROW) return false;
+  // Units in each row so far; a unit takes a row with room or moves another one out of its way.
+  const holders = new Map<BagRow, number[]>(BAG_ROWS.map(row => [row, []]));
+  const place = (unit: number, seen: Set<BagRow>): boolean => {
+    for (const row of rows[unit]) {
+      if (seen.has(row)) continue;
+      seen.add(row);
+      const inRow = holders.get(row)!;
+      if (inRow.length < SLOTS_PER_ROW) {
+        inRow.push(unit);
+        return true;
+      }
+      for (let i = 0; i < inRow.length; i++) {
+        const other = inRow[i];
+        inRow[i] = unit;
+        if (place(other, seen)) return true;
+        inRow[i] = other;
+      }
     }
-    const used = (perRow.get(rows[0]) ?? 0) + 1;
-    if (used > SLOTS_PER_ROW) return false;
-    perRow.set(rows[0], used);
-  }
-  const free = ROWS_OF_SCOPE.ALL.reduce(
-    (sum, row) => sum + SLOTS_PER_ROW - (perRow.get(row) ?? 0),
-    0,
-  );
-  return general <= free;
+    return false;
+  };
+  return rows.every((_, unit) => place(unit, new Set()));
 }
 
 function emptyLayout(): Record<BagRow, (string | null)[]> {
-  return {
-    PRACTICAL: Array<string | null>(SLOTS_PER_ROW).fill(null),
-    THEORETICAL: Array<string | null>(SLOTS_PER_ROW).fill(null),
-    EXERCISES_ONLY: Array<string | null>(SLOTS_PER_ROW).fill(null),
-  };
+  return Object.fromEntries(
+    BAG_ROWS.map(row => [row, Array<string | null>(SLOTS_PER_ROW).fill(null)]),
+  ) as Record<BagRow, (string | null)[]>;
 }
 
 function copy(layout: BagLayout): Record<BagRow, (string | null)[]> {
-  return {
-    PRACTICAL: [...layout.PRACTICAL],
-    THEORETICAL: [...layout.THEORETICAL],
-    EXERCISES_ONLY: [...layout.EXERCISES_ONLY],
-  };
+  return Object.fromEntries(BAG_ROWS.map(row => [row, [...layout[row]]])) as Record<
+    BagRow,
+    (string | null)[]
+  >;
 }
 
 /**
- * Backpack drawn from the row Accounting keeps for each EQUIPPED unit (`equipped_row`). A unit
+ * Backpack drawn from the row Accounting keeps for each unit (`equipped_row`). A unit
  * that came without a row is not placed: Accounting no longer knows where it goes, so the backpack
  * does not guess. Units beyond the slots of their row (equipped from elsewhere) are added after the
  * last slot, so nothing equipped is hidden.
+ *
+ * Accounting keeps the row of a unit, not its slot. With `previous`, the backpack drawn before, a
+ * unit still in the same row keeps its slot, so a challenge that starts or ends never moves the
+ * others; the rest take the free slots left.
  */
-export function buildLayout(equipped: readonly AccountingItem[]): BagLayout {
+export function buildLayout(placed: readonly AccountingItem[], previous?: BagLayout): BagLayout {
   const layout = emptyLayout();
-  for (const item of equipped) {
+  const pending: { id: string; row: BagRow }[] = [];
+  for (const item of placed) {
     for (const id of unitIds(item)) {
       const row = item.instanceRows?.[id];
       // A row the screen does not know (it also arrives in the answer of the save) has no slots.
       if (!row || !BAG_ROWS.includes(row)) continue;
-      const free = layout[row].indexOf(null);
-      if (free >= 0) {
-        layout[row][free] = id;
+      const before = previous?.[row].indexOf(id) ?? -1;
+      if (before >= 0 && before < SLOTS_PER_ROW && layout[row][before] === null) {
+        layout[row][before] = id;
       } else {
-        layout[row].push(id);
+        pending.push({ id, row });
       }
     }
   }
+  for (const { id, row } of pending) {
+    const free = layout[row].indexOf(null);
+    if (free >= 0) {
+      layout[row][free] = id;
+    } else {
+      layout[row].push(id);
+    }
+  }
   return layout;
+}
+
+/**
+ * Items that take a slot of the backpack: the equipped ones and the ones in use in a challenge,
+ * which keep their slot and go back to it. The equipped come first, so without an earlier backpack
+ * a unit in use never pushes an equipped one out of its slot.
+ */
+export function backpackItems(
+  course: Pick<CourseAccounting, 'equippedItems' | 'reservedItems'>,
+): AccountingItem[] {
+  return [...course.equippedItems, ...course.reservedItems];
+}
+
+/** True when a row holds more units than its slots, because they were equipped from elsewhere. */
+export function isOverflowing(layout: BagLayout): boolean {
+  return BAG_ROWS.some(row => layout[row].length > SLOTS_PER_ROW);
 }
 
 /** Every instance placed in the backpack, in row order. */
@@ -168,8 +209,9 @@ export function layoutIds(layout: BagLayout): string[] {
 }
 
 /**
- * The selection Accounting has to keep EQUIPPED: every placed instance with its row. It is the
- * complete selection, so an instance left out is unequipped.
+ * The selection Accounting has to keep: every placed instance with its row, also those in use in
+ * a challenge, which it leaves as they are. It is the complete selection, so an instance left out
+ * is unequipped.
  */
 export function layoutSelection(layout: BagLayout): BackendEquipSelectionItem[] {
   return BAG_ROWS.flatMap(row =>
@@ -189,16 +231,16 @@ export function slotOf(layout: BagLayout, instanceId: string): BagSlot | null {
 }
 
 /**
- * First free slot an item of `scope` fits in, in the order of its rows; `null` when there is none.
+ * First free slot an item fits in, in the order of its rows; `null` when there is none.
  * @param preferred row to look in first when the item admits it: the row of the challenge the
  *   student came from, so a general item does not land in Prácticos before a theoretical one
  */
 export function firstFreeSlot(
   layout: BagLayout,
-  scope: ItemScope,
+  fit: ItemFit,
   preferred: BagRow | null = null,
 ): BagSlot | null {
-  const rows = rowsOf(scope);
+  const rows = rowsOf(fit);
   const ordered =
     preferred && rows.includes(preferred)
       ? [preferred, ...rows.filter(row => row !== preferred)]
@@ -230,11 +272,11 @@ export function freeSlotFrom(layout: BagLayout, slot: BagSlot): BagSlot | null {
 export function placeUnit(
   layout: BagLayout,
   instanceId: string,
-  scope: ItemScope,
+  fit: ItemFit,
   slot: BagSlot,
 ): BagLayout | null {
   const current = layout[slot.row][slot.index];
-  if (!canEquipIn(scope, slot.row) || current === undefined) return null;
+  if (!canEquipIn(fit, slot.row) || current === undefined) return null;
   if (current !== null && current !== instanceId) return null;
   const next = copy(removeUnit(layout, instanceId));
   next[slot.row][slot.index] = instanceId;
@@ -257,22 +299,20 @@ export function removeUnit(layout: BagLayout, instanceId: string): BagLayout {
 }
 
 /** One unit of a selection built without rows, with the row it already has, if any. */
-export interface UnitToPlace {
+export interface UnitToPlace extends ItemFit {
   instanceId: string;
-  scope: ItemScope;
   /** Row Accounting already keeps for the unit; it stays there while the row admits it. */
   row?: BagRow | null;
 }
 
 /**
  * Rows for a selection made on a screen that does not show rows (the Roadmap inventory). A unit
- * that already has a row its scope admits keeps it, even beyond the slots of that row: the save
+ * that already has a row that admits it keeps it, even beyond the slots of that row: the save
  * must not move what the student did not touch, and taking units out must always go through. A
- * unit without one (added here) takes the first free slot of its rows, Prácticos before Teóricos
- * for a general item, after the units that keep theirs. Units with a single row are placed before
- * the general ones, which take what is left, like `fitsBackpack` counts them: otherwise a general
- * item could take the last slot of a row a scoped item needs. Returns `null` when some unit
- * without a row finds no free slot.
+ * unit without one (added here) takes the first free slot of its rows (`rowsOf`), after the units
+ * that keep theirs. Units with fewer rows are placed first, so a unit that fits anywhere does not
+ * take the last slot a narrower one needs. Returns `null` when some unit without a row finds no
+ * free slot.
  */
 export function selectionWithRows(
   units: readonly UnitToPlace[],
@@ -281,7 +321,7 @@ export function selectionWithRows(
   const kept: BackendEquipSelectionItem[] = [];
   const pending: UnitToPlace[] = [];
   for (const unit of units) {
-    if (unit.row && canEquipIn(unit.scope, unit.row)) {
+    if (unit.row && canEquipIn(unit, unit.row)) {
       const free = layout[unit.row].indexOf(null);
       if (free >= 0) {
         layout[unit.row][free] = unit.instanceId;
@@ -294,12 +334,10 @@ export function selectionWithRows(
     }
   }
   const rowOf = new Map<string, BagRow>();
-  const scopedFirst = [
-    ...pending.filter(unit => rowsOf(unit.scope).length === 1),
-    ...pending.filter(unit => rowsOf(unit.scope).length !== 1),
-  ];
-  for (const unit of scopedFirst) {
-    const slot = firstFreeSlot(layout, unit.scope);
+  // A stable sort keeps the order of the units with the same number of rows.
+  const narrowFirst = [...pending].sort((a, b) => rowsOf(a).length - rowsOf(b).length);
+  for (const unit of narrowFirst) {
+    const slot = firstFreeSlot(layout, unit);
     if (!slot) return null;
     layout[slot.row][slot.index] = unit.instanceId;
     rowOf.set(unit.instanceId, slot.row);

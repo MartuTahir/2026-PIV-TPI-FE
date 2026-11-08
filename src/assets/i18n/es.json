@@ -1540,6 +1540,7 @@
         "passedOver": "Superaste los {{ value }} puntos y cumpliste todas las condiciones.",
         "failed": "No aprobaste el desafío.",
         "failedUnder": "Tu resultado no llegó a los {{ value }} puntos.",
+        "failedAtThreshold": "Tu resultado llegó a los {{ value }} puntos, pero para aprobar hay que superarlos.",
         "failedMinimum": "Tu resultado supera los {{ value }} puntos, pero {{ names }} quedó por debajo de su mínimo.",
         "failedMinimumOnly": "{{ names }} quedó por debajo de su mínimo.",
         "pending": "La corrección todavía no terminó."
@@ -6507,8 +6508,7 @@
       "applicability": {
         "ALL": "Sirve para todos los desafíos",
         "THEORETICAL_ONLY": "Sirve solo en cuestionarios teóricos",
-        "PRACTICAL_ONLY": "Sirve solo en ejercicios prácticos de programación",
-        "NO_EXAMS": "Sirve en ejercicios teóricos y prácticos, pero no en exámenes"
+        "PRACTICAL_ONLY": "Sirve solo en ejercicios prácticos de programación"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Se gasta en cada intento, apruebes o no",
@@ -6522,6 +6522,11 @@
       "protectionOne": "{{ n }} protección",
       "protectionMany": "{{ n }} protecciones",
       "whereItWorks": "Dónde sirve",
+      "examEligibility": "Uso en exámenes",
+      "usableInExams": {
+        "yes": "También se permite en exámenes",
+        "no": "No se permite en exámenes"
+      },
       "effect": "Efecto",
       "targetXp": "la XP",
       "targetCoins": "las monedas",
@@ -6614,8 +6619,7 @@
       "applicable": {
         "ALL": "Todos los desafíos",
         "THEORETICAL_ONLY": "Solo teóricos",
-        "PRACTICAL_ONLY": "Solo prácticos",
-        "NO_EXAMS": "Sin exámenes"
+        "PRACTICAL_ONLY": "Solo prácticos"
       },
       "boostMode": {
         "TTL": "Por tiempo (duración)",
@@ -6679,6 +6683,8 @@
       "lockedBody": "La mecánica quedó establecida al publicar y no se puede cambiar, para proteger la coherencia de las compras.",
       "chargesTerm": "Fallos que absorbe",
       "whereTerm": "Dónde aplica",
+      "usableInExamsTerm": "¿Se puede usar en exámenes?",
+      "usableInExamsHint": "Si lo activás, también se puede usar en desafíos con nota.",
       "xpMultiplierTerm": "Multiplicador de XP",
       "coinsMultiplierTerm": "Multiplicador de monedas",
       "modeTerm": "Modo y duración",
@@ -8167,8 +8173,7 @@
           "applies": {
             "ALL": "Todos los desafíos",
             "THEORETICAL_ONLY": "Solo teóricos",
-            "PRACTICAL_ONLY": "Solo prácticos",
-            "NO_EXAMS": "Sin exámenes"
+            "PRACTICAL_ONLY": "Solo prácticos"
           },
           "unnamed": "Lote sin nombre"
         },
@@ -15198,7 +15203,7 @@
         "noStudentsBody": "Todavía no hay alumnos con actividad registrada en este curso.",
         "orderNote": "Ordenados por urgencia: primero el riesgo más alto y, dentro de cada nivel, quien lleva más tiempo sin actividad.",
         "searchLabel": "Buscar alumno",
-        "searchPlaceholder": "Nombre o apellido",
+        "searchPlaceholder": "Nombre, apellido, correo o legajo",
         "filterRisk": "Riesgo",
         "filterTrend": "Evolución",
         "searchTooShort": "Escribí al menos 2 letras para buscar.",
@@ -16713,20 +16718,27 @@
     },
     "scopes": {
       "ALL": {
-        "label": "Todos los desafíos",
-        "description": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes."
+        "label": "Todos los desafíos"
       },
       "PRACTICAL_ONLY": {
-        "label": "Prácticos",
-        "description": "Desafíos prácticos, incluso en exámenes."
+        "label": "Prácticos"
       },
       "THEORETICAL_ONLY": {
-        "label": "Teóricos",
-        "description": "Desafíos teóricos, incluso en exámenes."
+        "label": "Teóricos"
+      }
+    },
+    "rows": {
+      "PRACTICAL": {
+        "label": "Prácticos",
+        "hint": "Ítems para desafíos prácticos."
       },
-      "NO_EXAMS": {
-        "label": "Solo ejercicios",
-        "description": "Ejercicios prácticos y teóricos, pero NO en exámenes."
+      "THEORETICAL": {
+        "label": "Teóricos",
+        "hint": "Ítems para desafíos teóricos."
+      },
+      "ALL_CHALLENGES": {
+        "label": "Todos los desafíos",
+        "hint": "Ítems para desafíos prácticos y teóricos."
       }
     },
     "itemStatus": {
@@ -16755,19 +16767,21 @@
       "levelMax": "Nivel {{ level }} · nivel máximo"
     },
     "inventory": {
-      "uses": "{{ left }} de {{ max }} usos",
+      "uses": "{{ left }} de {{ max }} usos disponibles",
       "backpackOf": "Maleta de {{ course }}",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
       "emptySlot": "Sin ítems equipados en {{ scope }}",
+      "inUseBadge": "En uso",
+      "inUseNotice": "Este ítem está en uso en un desafío: vuelve a su fila cuando termine.",
+      "overflow": "Tenés más ítems equipados de los que entran: sacá alguno.",
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
       "scopeHints": {
-        "ALL": "Sirven en prácticos o teóricos, incluso en exámenes: se usan en la fila donde los equipes.",
-        "PRACTICAL_ONLY": "Incluso en exámenes.",
-        "THEORETICAL_ONLY": "Incluso en exámenes.",
-        "NO_EXAMS": "Prácticos y teóricos, pero NO en exámenes."
+        "ALL": "Sirven tanto en desafíos prácticos como teóricos.",
+        "PRACTICAL_ONLY": "Desafíos prácticos.",
+        "THEORETICAL_ONLY": "Desafíos teóricos."
       },
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
@@ -16784,7 +16798,8 @@
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Algunos ítems todavía no se pueden equipar porque su compra no terminó de confirmarse.",
-        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila."
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Algunos ítems no se equiparon porque esa fila no los acepta. Probá ponerlos en otra fila.",
+        "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "Esa fila ya tiene un ítem de ese efecto. Usá otra fila."
       },
       "filters": {
         "title": "Ítems disponibles",
@@ -16823,11 +16838,19 @@
       "chosenSlot": "Ranura elegida de {{ scope }}",
       "targetHint": "Ranura de {{ scope }} elegida: hacé doble clic en un ítem para equiparlo ahí. Tocala de nuevo para soltarla.",
       "doesNotFitTarget": "{{ item }} no entra en la fila de {{ scope }} que elegiste.",
-      "equippedTitle": "Ítems equipados"
+      "equippedTitle": "Ítems equipados",
+      "exams": {
+        "badge": "Exámenes",
+        "usable": "La E indica que también sirve en exámenes.",
+        "notUsable": "No se usa en exámenes: en un examen se queda en la mochila."
+      }
     },
     "slot": {
+      "examMark": "E",
+      "usableInExams": "También sirve en exámenes",
       "units": "unidades",
-      "uses": "{{ charges }} usos"
+      "inUse": "en uso en un desafío",
+      "uses": "{{ charges }} usos disponibles"
     },
     "backpack": {
       "label": "Mochila del curso"
@@ -16865,7 +16888,8 @@
         "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
         "usesLeft": "Usos restantes",
-        "note": "Motivo"
+        "note": "Motivo",
+        "balance": "Saldo total"
       },
       "resource": "Recurso",
       "resources": {
@@ -16892,7 +16916,20 @@
         "future": "La fecha \"hasta\" no puede ser posterior a hoy."
       },
       "inPeriod": "En este período:",
-      "coinsUnit": "monedas",
+      "directionLabel": "Tipo de operación",
+      "direction": {
+        "all": "Todos",
+        "credit": "Acreditaciones",
+        "debit": "Usos"
+      },
+      "stats": {
+        "credited": "Acreditados",
+        "spent": "Gastados",
+        "reserved": "Reservados",
+        "periodHint": "en el período elegido",
+        "nowHint": "hoy"
+      },
+      "balanceAfter": "Saldo total {{ balance }}",
       "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
       "loading": "Cargando movimientos...",
       "loadErrorTitle": "No pudimos cargar tus movimientos",
@@ -17009,7 +17046,7 @@
       "itemUse": {
         "title": "¿Qué ítems se usan en un desafío?",
         "step1": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step2": "La fila donde equipás un ítem decide en qué desafíos se usa: uno general en Prácticos solo entra en prácticos.",
+        "step2": "La fila decide en qué desafíos se usa el ítem: Prácticos, Teóricos o los dos en Todos los desafíos. En un examen solo entran los ítems con E.",
         "step3": "Se usa uno de cada efecto, empezando por el que tenés hace más tiempo, hasta el máximo que fije el profesor para el desafío."
       }
     },
@@ -22782,9 +22819,38 @@
       "description": "Cada desafío del curso con cuántos alumnos entregaron, aprobaron o esperan corrección. Los que tienen correcciones pendientes aparecen primero.",
       "caption": "Entregas por desafío",
       "search": "Buscar desafío",
+      "clearSearch": "Borrar la búsqueda",
       "noMatch": "Ningún desafío coincide con la búsqueda",
       "actions": "Acciones",
       "tracking": "Ver seguimiento",
+      "queue": {
+        "show": "Ver pendientes de corrección ({{ count }})",
+        "showAll": "Ver todos los desafíos",
+        "caption": "Intentos pendientes de corrección",
+        "search": "Buscar alumno o desafío",
+        "empty": "No hay intentos pendientes de corrección",
+        "correct": "Corregir",
+        "noun": "intentos",
+        "range": "Mostrando {{ from }}–{{ to }} de {{ total }} intentos",
+        "partial": "No se pudieron leer los intentos de algunos desafíos: la lista puede estar incompleta.",
+        "error": {
+          "title": "No se pudieron cargar los pendientes",
+          "description": "Probá de nuevo en unos instantes."
+        },
+        "columns": {
+          "student": "Alumno",
+          "challenge": "Desafío",
+          "type": "Tipo",
+          "delivered": "Entregado"
+        },
+        "nav": "Pendientes de corrección",
+        "position": "Pendiente {{ number }} de {{ total }}",
+        "corrected": "Corregido · quedan {{ count }} pendientes",
+        "none": "No quedan pendientes",
+        "previous": "Pendiente anterior",
+        "next": "Pendiente siguiente",
+        "leave": "Salir de los pendientes"
+      },
       "columns": {
         "challenge": "Desafío",
         "type": "Tipo",
@@ -32432,7 +32498,7 @@
       "challengeSelectPlaceholder": "Elegí el desafío correspondiente",
       "tagsLabel": "Etiquetas",
       "tagsPlaceholder": "java, spring, algoritmos",
-      "tagsHint": "Entre 1 y 5, separadas por coma.",
+      "tagsHint": "Opcionales. Hasta 5, separadas por coma.",
       "submitQuestion": "Publicar pregunta",
       "submitResolution": "Publicar resolución",
       "retryAttachments": "Reintentar archivos adjuntos",
@@ -32464,8 +32530,8 @@
       "titleHint": "Entre 10 y 255 caracteres. Contá qué necesitás resolver.",
       "bodyLabel": "Pregunta (obligatoria)",
       "bodyHint": "Usá Markdown para explicar el problema, lo que intentaste y el resultado esperado. Hasta 30.000 caracteres.",
-      "tagsLabel": "Etiquetas (obligatorias)",
-      "tagsHint": "Entre 1 y 5, separadas por coma.",
+      "tagsLabel": "Etiquetas (opcionales)",
+      "tagsHint": "Opcionales. Hasta 5, separadas por coma.",
       "selectedTags": "Etiquetas de la pregunta",
       "write": "Escribir",
       "preview": "Vista previa",
@@ -32491,7 +32557,7 @@
         "summary": "Revisá los campos marcados antes de publicar.",
         "title": "Ingresá un título de entre 10 y 255 caracteres, sin caracteres nulos.",
         "body": "Ingresá una pregunta de hasta 30.000 caracteres, sin caracteres nulos.",
-        "tags": "Ingresá entre 1 y 5 etiquetas. Cada una debe tener entre 1 y 50 caracteres válidos.",
+        "tags": "Podés ingresar hasta 5 etiquetas. Cada una debe tener entre 1 y 50 caracteres válidos.",
         "serverField": "El servidor no aceptó este campo. Revisalo y volvé a publicar."
       },
       "errors": {

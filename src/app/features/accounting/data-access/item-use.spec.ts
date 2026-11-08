@@ -22,6 +22,7 @@ function unit(
   scope: ItemScope,
   bought: string,
   usesLeft = 1,
+  usableInExams = true,
 ): [string, AccountingItem] {
   return [
     id,
@@ -30,6 +31,7 @@ function unit(
       name: id,
       art: { kind: 'shield', tier: 1 },
       scope,
+      ...(usableInExams ? {} : { usableInExams: false }),
       quantity: 1,
       remainingUses: usesLeft,
       instanceIds: [id],
@@ -44,7 +46,7 @@ function bag(rows: Partial<Record<keyof BagLayout, string[]>>): BagLayout {
   return {
     PRACTICAL: rows.PRACTICAL ?? [],
     THEORETICAL: rows.THEORETICAL ?? [],
-    EXERCISES_ONLY: rows.EXERCISES_ONLY ?? [],
+    ALL_CHALLENGES: rows.ALL_CHALLENGES ?? [],
   };
 }
 
@@ -112,35 +114,43 @@ describe('spareUnits', () => {
     ).toBe(0);
   });
 
-  it('keeps a practical shield that loses to an older third-row one, since exams use only it', () => {
+  it('keeps a shield with an E that loses outside exams, since exams use only it', () => {
     const items = new Map([
-      unit('exercises', 'ABSORB_FAILURE', 'NO_EXAMS', MONDAY),
-      unit('practical', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', TUESDAY),
+      unit('no-exams', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', MONDAY, 1, false),
+      unit('exams-too', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', TUESDAY),
     ]);
 
-    expect(
-      spareUnits(bag({ PRACTICAL: ['practical'], EXERCISES_ONLY: ['exercises'] }), items).size,
-    ).toBe(0);
+    expect(spareUnits(bag({ PRACTICAL: ['no-exams', 'exams-too'] }), items).size).toBe(0);
   });
 
-  it('keeps a third-row shield that loses in practical challenges, since theoretical ones use it', () => {
+  it('leaves as a spare a shield without an E that always loses to an older one with it', () => {
     const items = new Map([
-      unit('practical', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', MONDAY),
-      unit('exercises', 'ABSORB_FAILURE', 'NO_EXAMS', TUESDAY),
+      unit('exams-too', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', MONDAY),
+      unit('no-exams', 'ABSORB_FAILURE', 'PRACTICAL_ONLY', TUESDAY, 1, false),
     ]);
 
-    expect(
-      spareUnits(bag({ PRACTICAL: ['practical'], EXERCISES_ONLY: ['exercises'] }), items).size,
-    ).toBe(0);
+    expect([...spareUnits(bag({ PRACTICAL: ['exams-too', 'no-exams'] }), items)]).toEqual([
+      'no-exams',
+    ]);
   });
 
-  it('leaves the newer of two third-row units as a spare', () => {
+  it('makes a Todos los desafíos unit compete in practicals and in theoreticals', () => {
     const items = new Map([
-      unit('old', 'BOOST_XP', 'NO_EXAMS', MONDAY),
-      unit('new', 'BOOST_XP', 'NO_EXAMS', TUESDAY),
+      unit('everywhere', 'BOOST_XP', 'ALL', MONDAY),
+      unit('practical', 'BOOST_XP', 'ALL', TUESDAY),
+      unit('theoretical', 'BOOST_XP', 'ALL', TUESDAY),
     ]);
 
-    expect([...spareUnits(bag({ EXERCISES_ONLY: ['old', 'new'] }), items)]).toEqual(['new']);
+    expect([
+      ...spareUnits(
+        bag({
+          PRACTICAL: ['practical'],
+          THEORETICAL: ['theoretical'],
+          ALL_CHALLENGES: ['everywhere'],
+        }),
+        items,
+      ),
+    ]).toEqual(['practical', 'theoretical']);
   });
 
   it('never marks units with no effect', () => {
@@ -160,7 +170,7 @@ describe('spareUnits', () => {
     const layout: BagLayout = {
       PRACTICAL: ['new', null, null],
       THEORETICAL: [],
-      EXERCISES_ONLY: [],
+      ALL_CHALLENGES: [],
     };
 
     expect(spareUnits(layout, items).size).toBe(0);
@@ -192,17 +202,32 @@ describe('unitsForChallenge', () => {
       owned('new-shield', 'ABSORB_FAILURE', 'THEORETICAL', TUESDAY),
       owned('old-shield', 'ABSORB_FAILURE', 'PRACTICAL', MONDAY),
       owned('theory', 'BOOST_XP', 'THEORETICAL', MONDAY),
-      owned('exercises', 'BOOST_COINS', 'EXERCISES_ONLY', MONDAY),
+      owned('coins', 'BOOST_COINS', 'PRACTICAL', MONDAY),
       owned('bag', 'BOOST_TIME', null, MONDAY, 'AVAILABLE'),
     ];
 
-    expect(ids(unitsForChallenge(units, 'PRACTICAL'))).toEqual(['exercises', 'old-shield']);
-    expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual([
-      'exercises',
-      'theory',
-      'new-shield',
-    ]);
-    expect(ids(unitsForChallenge(units, 'PRACTICAL', true))).toEqual(['old-shield']);
+    expect(ids(unitsForChallenge(units, 'PRACTICAL'))).toEqual(['coins', 'old-shield']);
+    expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual(['theory', 'new-shield']);
+  });
+
+  it('uses Todos los desafíos in practicals and in theoreticals', () => {
+    const units = [
+      owned('practical', 'BOOST_XP', 'PRACTICAL', MONDAY),
+      owned('all', 'BOOST_COINS', 'ALL_CHALLENGES', MONDAY),
+    ];
+
+    expect(ids(unitsForChallenge(units, 'PRACTICAL'))).toEqual(['all', 'practical']);
+    expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual(['all']);
+  });
+
+  it('takes into an exam only the units with an E, whatever row they are in', () => {
+    const units = [
+      { ...owned('no-exams', 'BOOST_XP', 'ALL_CHALLENGES', MONDAY), usableInExams: false },
+      owned('exams-too', 'BOOST_XP', 'PRACTICAL', TUESDAY),
+    ];
+
+    expect(ids(unitsForChallenge(units, 'PRACTICAL'))).toEqual(['no-exams']);
+    expect(ids(unitsForChallenge(units, 'PRACTICAL', true))).toEqual(['exams-too']);
   });
 
   it('takes every unit with no effect, and none without a row it knows', () => {
@@ -210,7 +235,7 @@ describe('unitsForChallenge', () => {
       owned('a', null, 'THEORETICAL', MONDAY),
       owned('b', null, 'THEORETICAL', TUESDAY),
       owned('loose', null, null, MONDAY),
-      owned('odd', null, 'EXAMS' as BagRow, MONDAY),
+      owned('odd', null, 'ACCESSORY' as BagRow, MONDAY),
     ];
 
     expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual(['a', 'b']);
@@ -220,7 +245,7 @@ describe('unitsForChallenge', () => {
     const units = [
       owned('old-xp', 'BOOST_XP', 'THEORETICAL', MONDAY),
       owned('shield', 'ABSORB_FAILURE', 'THEORETICAL', TUESDAY),
-      owned('coins', 'BOOST_COINS', 'EXERCISES_ONLY', MONDAY),
+      owned('coins', 'BOOST_COINS', 'ALL_CHALLENGES', MONDAY),
       owned('plain', null, 'THEORETICAL', MONDAY),
     ];
     const rules = { itemsAllowed: true, allowedEffects: ['SHIELD'] };
@@ -319,9 +344,9 @@ describe('unitsForChallenge', () => {
       );
     });
 
-    it('leaves the exercises-only row out of an exam before the cap', () => {
+    it('leaves a unit without an E out of an exam before the cap', () => {
       const rows = [
-        owned('x', 'BOOST_COINS', 'EXERCISES_ONLY', MONDAY),
+        { ...owned('x', 'BOOST_COINS', 'ALL_CHALLENGES', MONDAY), usableInExams: false },
         owned('t', 'BOOST_XP', 'THEORETICAL', TUESDAY),
       ];
 
@@ -377,7 +402,6 @@ describe('unitsInAnotherRow (issue #2436)', () => {
       equipped('general-practical', 'ALL', 'PRACTICAL'),
       equipped('general-theory', 'ALL', 'THEORETICAL', 'BOOST_XP'),
       equipped('practical-only', 'PRACTICAL_ONLY', 'PRACTICAL', 'BOOST_COINS'),
-      equipped('exercises', 'NO_EXAMS', 'EXERCISES_ONLY', 'BOOST_COINS'),
     ];
 
     // Only the general one could move to Teóricos; the others already go in or have no other row.

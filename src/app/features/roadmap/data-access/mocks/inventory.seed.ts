@@ -46,7 +46,7 @@ const ITEM_SEED: readonly InventoryItemView[] = [
     itemName: 'Saltar nodo',
     itemType: 'SKIP',
     itemEffect: 'Marca como completado un nodo opcional.',
-    applicableChallengeScope: 'NO_EXAMS',
+    applicableChallengeScope: 'ALL',
     status: 'AVAILABLE',
     maxCharges: 1,
     remainingUses: 1,

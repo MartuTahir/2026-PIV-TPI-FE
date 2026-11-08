@@ -79,6 +79,22 @@
   gap: var(--space-1) var(--space-3);
 }
 
+.attempt-navigation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.attempt-previous-icon {
+  transform: rotate(180deg);
+}
+
+/* At the ends the arrows stay focusable (a disabled control would drop the keyboard focus) but look inert. */
+.attempt-navigation a[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .head-meta {
   display: flex;
   flex-wrap: wrap;

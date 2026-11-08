@@ -3,8 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericBadge, GenericConfirmModal, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { sectionOfScope } from '../../../accounting/data-access/accounting.models';
-import { scopeOfRow } from '../../../accounting/data-access/equip-layout';
+import { sectionOfRow } from '../../../accounting/data-access/accounting.models';
 import type { ItemArt } from '../../../accounting/data-access/item-art';
 import type {
   EntryItem,
@@ -224,7 +223,7 @@ export class ChallengeEntryConfirmComponent {
   /** Name of the challenge's row, as the backpack titles it. */
   protected readonly rowLabel = computed(() => {
     const row = this.row();
-    return row ? sectionOfScope(scopeOfRow(row)).labelKey : '';
+    return row ? sectionOfRow(row).labelKey : '';
   });
 }
 
