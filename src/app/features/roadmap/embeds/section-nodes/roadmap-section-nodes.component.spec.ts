@@ -958,6 +958,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.pendingRemoval()).toBeNull();
     const first = router.parseUrl(navigate.mock.calls[0][0] as string);
     expect(first.root.children['primary'].segments.at(-1)?.path).toBe('requirements');
+    expect(first.queryParams['owner']).toBe('node');
     expect(first.queryParams['id']).toBe(dependents[0].id);
     const second = router.parseUrl(first.queryParams['returnUrl'] as string);
     expect(second.queryParams['id']).toBe(dependents[1].id);
@@ -1772,7 +1773,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(reloads).toBe(1);
     });
 
-    it('deletes a unique attached resource when its node is deleted', () => {
+    it('asks with the node and material texts, not the prerequisites dialog, when nobody requires it', () => {
       const { fixture, section } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const resourceRow = component.rows().find(r => r.kind === 'resource');
@@ -1792,14 +1793,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       component.removeResource.subscribe(id => removed.push(id));
 
       component.removeRow(nodeRow);
+      fixture.detectChanges();
 
       expect(component.pendingRemoval()).toBe(nodeRow);
-      expect(
-        store()
-          .sectionById(section.id)
-          ?.activities.some(activity => activity.name === FILE.title),
-      ).toBe(true);
-      component.confirmRemoval();
+      expect(component.dependentsOf(nodeRow.node.id)).toEqual([]);
+      // The prerequisites dialog names nodes that need it; with none, the material one is asked.
+      expect(document.body.querySelector('generic-modal')).toBeNull();
+      const modal = document.body.querySelector('generic-confirm-modal');
+      const buttons = Array.from(
+        modal?.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button') ?? [],
+      );
+      expect(buttons.map(button => button.textContent?.trim())).toEqual([
+        'Cancelar',
+        'Eliminar nodo y material',
+      ]);
+      buttons[1].click();
+      fixture.detectChanges();
 
       expect(removed).toEqual([FILE.id]);
       expect(
@@ -1807,6 +1816,43 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
           .sectionById(section.id)
           ?.activities.some(activity => activity.name === FILE.title),
       ).toBe(false);
+    });
+
+    it('lists the dependent and the material when both would go with the node', () => {
+      const { fixture, section } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+
+      store().addActivityAfterPrevious(section.id, {
+        name: FILE.title,
+        type: 'theory',
+        isMandatory: true,
+        contentId: FILE.id,
+      });
+      const linked = store()
+        .sectionById(section.id)
+        ?.activities.find(activity => activity.contentId === FILE.id);
+      if (!linked) throw new Error('no linked node');
+      store().addActivityAfterPrevious(section.id, {
+        name: 'Desafío que lo pide',
+        type: 'theoretical-challenge',
+        isMandatory: true,
+      });
+      const dependent = store()
+        .sectionById(section.id)
+        ?.activities.find(activity => activity.name === 'Desafío que lo pide');
+      if (!dependent) throw new Error('no dependent node');
+      store().saveRules(dependent.id, { mode: 'AND', prerequisiteIds: [linked.id] });
+      fixture.detectChanges();
+
+      const nodeRow = component.rows().find(r => r.kind === 'node' && r.node.id === linked.id);
+      if (nodeRow?.kind !== 'node') throw new Error('no linked node row');
+      component.removeRow(nodeRow);
+      fixture.detectChanges();
+
+      const dialog = document.body.querySelector('generic-modal');
+      expect(dialog?.textContent).toContain('Desafío que lo pide');
+      expect(dialog?.textContent).toContain('Se va a eliminar el nodo y el material');
+      expect(document.body.querySelector('generic-confirm-modal')).toBeNull();
     });
 
     it('turns a link into its reading node before opening its rules', () => {
