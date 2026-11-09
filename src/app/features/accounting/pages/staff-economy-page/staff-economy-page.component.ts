@@ -90,6 +90,7 @@ import {
   type MovementDirection,
 } from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
+import { studentFigures } from '../../data-access/staff-student-summary';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
@@ -576,10 +577,13 @@ export class StaffEconomyPageComponent {
 
   protected readonly historyTotal = computed(() => this.historyFiltered().length);
 
-  /** Movements the read left out: the student has more than a read takes. */
+  /**
+   * The read left movements out (the student has more than a read takes): how many transactions it
+   * did read, the same count as the figures and the status, or null when nothing was left out.
+   */
   protected readonly historyTruncatedAt = computed(() => {
     const read = this.historyRead();
-    return read && read.content.length < read.totalElements ? read.content.length : null;
+    return read && read.content.length < read.totalElements ? this.historyTotal() : null;
   });
 
   /** Zero-based page of the panel; back to the first one for another student. */
@@ -601,6 +605,9 @@ export class StaffEconomyPageComponent {
       chestOrdersOf(sales),
     );
   });
+
+  /** Balance and coins credited and used of the student, out of the transactions the panel read. */
+  protected readonly historyFigures = computed(() => studentFigures(this.historyTransactions()));
 
   /** The first read of a student: the skeleton, not the list of the one shown before. */
   protected readonly historyFirstLoad = computed(

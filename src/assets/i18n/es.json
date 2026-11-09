@@ -17231,8 +17231,8 @@
         "open": "Ver todos los movimientos de {{ student }}",
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
-        "count": "Transacciones: {{ count }}",
-        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes.",
+        "count": "Movimientos: {{ count }}",
+        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes: los totales salen de esos y el saldo es el actual.",
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
@@ -17243,6 +17243,7 @@
       "legajo": "Legajo {{ number }}",
       "balanceNone": "Sin saldo de coins",
       "totals": {
+        "balance": "Saldo",
         "movements": "Movimientos",
         "earned": "Acreditados (período)",
         "spent": "Utilizados (período)",

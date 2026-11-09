@@ -17228,8 +17228,8 @@
         "open": "Ver todas as movimentações de {{ student }}",
         "subtitle": "Todas as suas movimentações no curso",
         "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
-        "count": "Transações: {{ count }}",
-        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes.",
+        "count": "Movimentos: {{ count }}",
+        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes: os totais saem delas e o saldo é o atual.",
         "emptyTitle": "Ainda não há movimentações",
         "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
       },
@@ -17240,6 +17240,7 @@
       "legajo": "Matrícula {{ number }}",
       "balanceNone": "Sem saldo de coins",
       "totals": {
+        "balance": "Saldo",
         "movements": "Movimentos",
         "earned": "Creditados (período)",
         "spent": "Utilizados (período)",
