@@ -408,31 +408,37 @@ export class CohortLayoutPageComponent {
     ),
     { initialValue: this.router.url },
   );
-  /**
-   * Data of the routes on screen, the deeper ones winning, read again on every navigation. Merged
-   * by hand: a route under a page with a component (Mi progreso) does not inherit it.
-   */
-  private readonly leafData = computed(() => {
+  /** The deepest route on screen, read again on every navigation. */
+  private readonly leaf = computed(() => {
     this.url();
     let route = this.router.routerState.snapshot.root;
-    let data: Record<string, unknown> = { ...route.data };
-    while (route.firstChild) {
-      route = route.firstChild;
-      data = { ...data, ...route.data };
-    }
-    return data;
+    while (route.firstChild) route = route.firstChild;
+    return route;
   });
   /** The tab on screen asked for the small course header (route data `compactCourseHeader`). */
-  readonly compactHeader = computed(() => this.leafData()['compactCourseHeader'] === true);
+  readonly compactHeader = computed(() => this.leaf().data['compactCourseHeader'] === true);
+  /**
+   * A flag of any route on screen: a route under a page with a component (Mi progreso's tabs)
+   * does not inherit the data of the section it belongs to.
+   */
+  private sectionData(key: string): unknown {
+    return this.leaf()
+      .pathFromRoot.map(route => route.data[key] as unknown)
+      .reverse()
+      .find(value => value !== undefined);
+  }
   /**
    * A global section on screen (route data `outsideCourse`): no course header and no tabs. Its
    * course is picked with a switcher instead: the market draws its own, the others (route data
    * `courseSwitcherSection`) get this layout's, which opens the same section of the picked course.
+   * Only for the student: the professor reaches the same routes (Comunidad) as tabs of the course.
    */
-  readonly outsideCourse = computed(() => this.leafData()['outsideCourse'] === true);
+  readonly outsideCourse = computed(
+    () => this.isStudent() && this.sectionData('outsideCourse') === true,
+  );
   protected readonly switcherSection = computed(() =>
     this.outsideCourse()
-      ? (this.leafData()['courseSwitcherSection'] as string | undefined)
+      ? (this.sectionData('courseSwitcherSection') as string | undefined)
       : undefined,
   );
   /** The active courses of the person, read only while a switcher is on screen. */

@@ -721,4 +721,43 @@ describe('CohortLayoutPageComponent', () => {
       expect(page.querySelector('app-course-agent-chat')).toBeNull();
     });
   });
+
+  describe('a course section shown outside the course', () => {
+    @Component({ template: '' })
+    class BlankSectionComponent {}
+
+    async function renderSection(student: boolean): Promise<HTMLElement> {
+      Object.defineProperty(facade, 'isStudent', { value: signal(student) });
+      router.resetConfig([
+        {
+          path: 'courses/:cohortId/community',
+          data: { outsideCourse: true, courseSwitcherSection: 'community' },
+          children: [{ path: '**', component: BlankSectionComponent }],
+        },
+      ]);
+      await router.navigateByUrl('/courses/cohort-300/community/thread/t-1');
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      return layout.nativeElement as HTMLElement;
+    }
+
+    it('drops the course header and tabs for a student, with the switcher instead', async () => {
+      const page = await renderSection(true);
+
+      expect(page.querySelector('app-cohort-professor-header')).toBeNull();
+      expect(page.querySelector('app-cohort-professor-nav')).toBeNull();
+      expect(page.querySelector('app-course-switcher')).not.toBeNull();
+    });
+
+    it('keeps the course header and tabs for a professor, who has the section as a tab', async () => {
+      const page = await renderSection(false);
+
+      expect(page.querySelector('app-cohort-professor-header')).not.toBeNull();
+      expect(page.querySelector('app-cohort-professor-nav')).not.toBeNull();
+      expect(page.querySelector('app-course-switcher')).toBeNull();
+    });
+  });
 });

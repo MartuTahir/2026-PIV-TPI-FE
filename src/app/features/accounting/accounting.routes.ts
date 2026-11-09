@@ -1,6 +1,10 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../core/organization/organization-route.util';
 import { AccountingPageComponent } from './pages/accounting-page/accounting-page.component';
 
 /** Sections of Economía with a path of their own; the wallet is the empty path. */
@@ -42,11 +46,15 @@ export function courseInventoryMatcher(segments: UrlSegment[]): UrlMatchResult |
  * Sends the old course inventory to the same view of the global page, naming its course in
  * `?course=` and keeping the rest of the link.
  */
-const toGlobalInventory: CanActivateFn = route => {
-  const course = route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string;
+const toGlobalInventory: CanActivateFn = (route, state) => {
+  const course: unknown = route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'];
   const view = route.paramMap.get('view');
-  return inject(Router).createUrlTree(['/accounting', ...(view ? [view] : [])], {
-    queryParams: { ...route.queryParams, course },
+  const base = scopeOrganizationPath(organizationPathPrefix(state.url), '/accounting');
+  return inject(Router).createUrlTree([base, ...(view ? [view] : [])], {
+    queryParams: {
+      ...route.queryParams,
+      ...(typeof course === 'string' && course ? { course } : {}),
+    },
     fragment: route.fragment ?? undefined,
   });
 };

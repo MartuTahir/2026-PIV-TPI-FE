@@ -64,15 +64,22 @@ describe('courseInventoryMatcher', () => {
 describe('the old course inventory', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
 
-  const redirect = (view: string | undefined, queryParams: Record<string, string> = {}): string => {
+  const redirect = (
+    view: string | undefined,
+    queryParams: Record<string, string> = {},
+    url = '/courses/c-1/inventory',
+    cohortId: string | null = 'c-1',
+  ): string => {
     const route = {
       queryParams,
       fragment: 'top',
       paramMap: convertToParamMap(view ? { view } : {}),
-      pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-1' } }, { params: {} }],
+      pathFromRoot: [{ params: {} }, { params: cohortId ? { cohortId } : {} }, { params: {} }],
     } as unknown as ActivatedRouteSnapshot;
     const guard = COURSE_INVENTORY_ROUTES[0].canActivate?.[0] as CanActivateFn;
-    const result = TestBed.runInInjectionContext(() => guard(route, {} as RouterStateSnapshot));
+    const result = TestBed.runInInjectionContext(() =>
+      guard(route, { url } as RouterStateSnapshot),
+    );
     return (result as UrlTree).toString();
   };
 
@@ -82,5 +89,15 @@ describe('the old course inventory', () => {
     expect(redirect('movements', { scope: 'auctions' })).toBe(
       '/accounting/movements?scope=auctions&course=c-1#top',
     );
+  });
+
+  it('stays in the organization of the link', () => {
+    expect(redirect('inventory', {}, '/o/tup/courses/c-1/inventory/equipment')).toBe(
+      '/o/tup/accounting/inventory?course=c-1#top',
+    );
+  });
+
+  it('names no course when the link has none', () => {
+    expect(redirect(undefined, {}, '/courses/x/inventory', null)).toBe('/accounting#top');
   });
 });

@@ -71,7 +71,10 @@ import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
-import { lastAccessedCourseId } from '../../../courses/data-access/course-access.util';
+import {
+  lastAccessedCourseId,
+  recordCourseAccess,
+} from '../../../courses/data-access/course-access.util';
 import { courseSwitcherNames } from './course-switcher-names';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
@@ -795,6 +798,8 @@ export class AccountingPageComponent {
     if (courseId === this.activeCourseId()) {
       return;
     }
+    // The picked course is the one opened last: Recursos, Mercado and the rest open it next time.
+    recordCourseAccess(courseId);
     void this.router.navigate([], {
       relativeTo: this.route,
       // Another course is no longer the one of the challenge the student came from.

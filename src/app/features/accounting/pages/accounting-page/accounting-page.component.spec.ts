@@ -10,7 +10,7 @@ import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 import { GenericDropdown, GenericSelect } from '@2026-p4-fe/ui';
 
@@ -317,6 +317,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
 describe('AccountingPageComponent', () => {
   // The page remembers its course in the tab: each test starts without one.
   beforeEach(() => sessionStorage.clear());
+  // Picking a course records it as the one opened last, which the next test would otherwise open.
+  afterEach(() => localStorage.removeItem(COURSE_LAST_ACCESS_KEY));
 
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
