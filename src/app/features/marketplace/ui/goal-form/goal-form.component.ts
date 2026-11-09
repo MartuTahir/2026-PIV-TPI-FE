@@ -475,9 +475,13 @@ function parseAmount(raw: string): number | undefined {
               </div>
               <div class="reward-card-col">
                 @if (rewardPreview(); as item) {
+                  <!-- The full card, with the item turning in 3D: it fills its column beside the fields. -->
                   <app-market-item-card
                     class="reward-preview"
-                    density="compact"
+                    density="full"
+                    [art3d]="true"
+                    [artSize]="140"
+                    [clampName]="false"
                     [interactive]="false"
                     [name]="item.name"
                     [typeLabel]="item.typeLabel"
