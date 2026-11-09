@@ -6604,7 +6604,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? target.path.slice(0, target.path.lastIndexOf('/'))
       : '';
     const path = parent ? `${parent}/${name}` : name;
-    if (name.includes('/') || !isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
+    if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidPath'));
       return;
     }
@@ -6830,11 +6830,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               : this.creationDirectory()
         : this.creationDirectory();
     const path = directory ? `${directory}/${name}` : name;
-    if (
-      (mode !== 'folder' && name.includes('/')) ||
-      !isValidAuthoringPath(name) ||
-      !isValidAuthoringPath(path)
-    ) {
+    if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(
         this.i18n.t(
           mode === 'folder'
