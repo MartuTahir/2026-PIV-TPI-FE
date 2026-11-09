@@ -129,6 +129,7 @@ interface PageInternals {
   readonly candidates: () => readonly RetestCandidate[];
   readonly reasonError: () => string;
   readonly confirmResult: () => string;
+  readonly batches: () => readonly RetestBatch[];
   loadCandidates(): void;
   selectOutdated(): void;
   clearSelection(): void;
@@ -136,6 +137,8 @@ interface PageInternals {
   authorizeAi(): void;
   retryItem(attemptId: string): void;
   confirm(): void;
+  openFromList(batchId: string): void;
+  backToCandidates(): void;
 }
 
 describe('ChallengeRetestPageComponent', () => {
@@ -213,7 +216,13 @@ describe('ChallengeRetestPageComponent', () => {
         provideSpanishI18n(),
         { provide: ChallengeRetestService, useValue: service },
         { provide: ToastService, useValue: toast },
-        { provide: RegionalFormatService, useValue: { date: (): string => '30/10/2026' } },
+        {
+          provide: RegionalFormatService,
+          useValue: {
+            date: (): string => '30/10/2026',
+            dateTime: (): string => '30/10/2026 09:00',
+          },
+        },
         {
           provide: CohortRosterService,
           useValue: { students: vi.fn((): Observable<CohortParticipant[]> => of([])) },
@@ -528,6 +537,59 @@ describe('ChallengeRetestPageComponent', () => {
 
     expect(service.batch).not.toHaveBeenCalled();
     expect(page.batch()).toBeNull();
+  });
+
+  it('lists the batches of the challenge and goes back to the attempts without losing the open one', () => {
+    service.batches.mockReturnValue(
+      of({
+        batches: [
+          batch({ batchId: 'batch-2' }),
+          batch({ batchId: 'batch-1', confirmedAt: '2026-10-30T13:00:00Z' }),
+        ],
+      }),
+    );
+    service.batch.mockImplementation((_challenge: string, id: string) =>
+      of(batch({ batchId: id })),
+    );
+    create();
+    expect(page.batches().length).toBe(2);
+    expect(page.batch()?.batchId).toBe('batch-2');
+
+    page.backToCandidates();
+
+    expect(page.batch()).toBeNull();
+    expect(page.batches().length).toBe(2);
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { batch: null },
+        queryParamsHandling: 'merge',
+      }),
+    );
+  });
+
+  it('opens another batch of the list and keeps it in the URL', () => {
+    service.batches.mockReturnValue(
+      of({
+        batches: [
+          batch({ batchId: 'batch-1' }),
+          batch({ batchId: 'batch-2', confirmedAt: '2026-10-30T13:00:00Z' }),
+        ],
+      }),
+    );
+    service.batch.mockImplementation((_challenge: string, id: string) =>
+      of(batch({ batchId: id })),
+    );
+    create();
+
+    page.openFromList('batch-2');
+
+    expect(service.batch).toHaveBeenCalledWith(CHALLENGE, 'batch-2');
+    expect(page.batch()?.batchId).toBe('batch-2');
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { batch: 'batch-2' } }),
+    );
   });
 
   it('keeps the batch in the URL after asking for it', () => {

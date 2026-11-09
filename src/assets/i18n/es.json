@@ -37236,6 +37236,23 @@
       "submitted": "entregado el {{ date }}",
       "countsForGrade": "Cuenta para la nota"
     },
+    "batches": {
+      "heading": "Lotes de reevaluación",
+      "caption": "Lotes pedidos para este desafío, del más nuevo al más viejo",
+      "column": {
+        "status": "Estado",
+        "requestedAt": "Pedido",
+        "reason": "Motivo",
+        "open": "Abrir"
+      },
+      "status": {
+        "open": "Abierto",
+        "confirmed": "Confirmado"
+      },
+      "openOne": "Abrir el lote del {{ date }}",
+      "current": "Lo estás viendo",
+      "back": "Volver a los intentos"
+    },
     "back": "Volver al desafío",
     "notice": {
       "title": "Hay intentos corregidos con versiones anteriores",

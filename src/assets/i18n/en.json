@@ -37236,6 +37236,23 @@
       "submitted": "submitted on {{ date }}",
       "countsForGrade": "Counts for the grade"
     },
+    "batches": {
+      "heading": "Retest batches",
+      "caption": "Batches requested for this challenge, newest first",
+      "column": {
+        "status": "Status",
+        "requestedAt": "Requested",
+        "reason": "Reason",
+        "open": "Open"
+      },
+      "status": {
+        "open": "Open",
+        "confirmed": "Confirmed"
+      },
+      "openOne": "Open the batch of {{ date }}",
+      "current": "You are seeing it",
+      "back": "Back to the attempts"
+    },
     "back": "Back to the challenge",
     "notice": {
       "title": "Some attempts were graded with earlier versions",

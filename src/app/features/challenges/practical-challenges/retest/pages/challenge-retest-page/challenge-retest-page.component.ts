@@ -55,6 +55,7 @@ import {
 } from '../../data-access/challenge-retest.view';
 import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 import { RetestBatchComponent } from '../../ui/retest-batch/retest-batch.component';
+import { RetestBatchesComponent } from '../../ui/retest-batches/retest-batches.component';
 import { RetestCandidatesComponent } from '../../ui/retest-candidates/retest-candidates.component';
 
 /** Time between two reads of a batch that is still running. */
@@ -100,6 +101,7 @@ type FailureKey =
     GenericSwitch,
     GenericTextarea,
     RetestBatchComponent,
+    RetestBatchesComponent,
     RetestCandidatesComponent,
     TPipe,
   ],
@@ -117,6 +119,17 @@ type FailureKey =
 
       @if (failure(); as key) {
         <generic-callout tone="danger">{{ key | t }}</generic-callout>
+      }
+
+      @if (batches().length > 0) {
+        <section [attr.aria-label]="'challengeRetest.batches.heading' | t">
+          <h2>{{ 'challengeRetest.batches.heading' | t }}</h2>
+          <tpi-retest-batches
+            [batches]="batches()"
+            [currentBatchId]="batch()?.batchId ?? null"
+            (open)="openFromList($event)"
+          />
+        </section>
       }
 
       @if (batch(); as current) {
@@ -140,6 +153,11 @@ type FailureKey =
             (retry)="retryItem($event)"
             (confirm)="confirmOpen.set(true)"
           />
+          <div class="retest-page__bar">
+            <generic-button variant="secondary" (click)="backToCandidates()">
+              {{ 'challengeRetest.batches.back' | t }}
+            </generic-button>
+          </div>
         </section>
       } @else if (loading()) {
         <generic-spinner size="sm" [label]="'challengeRetest.candidates.heading' | t" />
@@ -251,6 +269,7 @@ export class ChallengeRetestPageComponent {
   protected readonly rubricCurrent = signal(false);
   protected readonly reinfer = signal(false);
   protected readonly batch = signal<RetestBatch | null>(null);
+  protected readonly batches = signal<readonly RetestBatch[]>([]);
   protected readonly requesting = signal(false);
   protected readonly authorizing = signal(false);
   protected readonly confirming = signal(false);
@@ -396,6 +415,7 @@ export class ChallengeRetestPageComponent {
     this.ready = false;
     this.polling?.unsubscribe();
     this.batch.set(null);
+    this.batches.set([]);
     this.excluded.set(new Set());
     this.selected.set(new Set());
     this.failure.set(null);
@@ -403,24 +423,30 @@ export class ChallengeRetestPageComponent {
     this.loadCandidates();
     const batchId = this.route.snapshot.queryParamMap.get(BATCH_QUERY_PARAM);
     if (batchId !== null && batchId !== '') {
+      this.loadBatches(false);
       this.openBatch(batchId);
     } else {
-      this.recoverOpenBatch();
+      this.loadBatches(true);
     }
     this.ready = true;
   }
 
   /**
-   * Reads the newest batch of the challenge that is still open and resumes it. The list is only a recovery aid:
-   * when it fails, the professor still sees the attempts and can ask for a new batch.
+   * Reads the batches of the challenge, the newest first. On start-up it also resumes the newest open one: the
+   * list is only a recovery aid, so when it fails the professor still sees the attempts and can ask for a batch.
+   * @param recover whether the newest open batch of the answer must be opened
    */
-  private recoverOpenBatch(): void {
+  private loadBatches(recover: boolean): void {
     // error-toast-exempt: the list is a recovery aid; the candidates still load and a new batch can be asked for.
     this.service
       .batches(this.challengeId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: response => {
+          this.batches.set(response.batches);
+          if (!recover) {
+            return;
+          }
           const open = response.batches.find(candidate => candidate.confirmedAt == null);
           if (open !== undefined) {
             this.openBatch(open.batchId);
@@ -430,6 +456,22 @@ export class ChallengeRetestPageComponent {
           // The attempts stay usable; recovery is best effort.
         },
       });
+  }
+
+  /**
+   * Opens a batch the professor picked from the list, keeping it in the URL.
+   * @param batchId the batch to open
+   */
+  protected openFromList(batchId: string): void {
+    if (batchId !== this.batch()?.batchId) {
+      this.openBatch(batchId);
+    }
+  }
+
+  /** Goes back to the attempts without closing the batch, which stays in the list and can be reopened. */
+  protected backToCandidates(): void {
+    this.clearBatch();
+    this.forgetBatch();
   }
 
   /**
@@ -562,6 +604,7 @@ export class ChallengeRetestPageComponent {
           this.batch.set(created);
           this.rememberBatch(created.batchId);
           this.watch(created.batchId);
+          this.loadBatches(false);
         },
         error: (error: unknown) => {
           this.requesting.set(false);
@@ -637,6 +680,7 @@ export class ChallengeRetestPageComponent {
           this.confirming.set(false);
           this.batch.set(confirmed);
           this.toast.success(this.confirmResult());
+          this.loadBatches(false);
         },
         error: () => {
           this.confirming.set(false);
