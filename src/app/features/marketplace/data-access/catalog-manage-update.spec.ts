@@ -13,7 +13,12 @@ const OFFER: CourseCatalogManageOffer = {
   unitsSold: 2,
   icon: { shape: 1, variant: 'default' },
   active: true,
-  configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+  configuration: {
+    itemType: 'SHIELD',
+    charges: 2,
+    applicableChallenges: 'ALL',
+    usableInExams: true,
+  },
 };
 
 describe('togglePayload', () => {

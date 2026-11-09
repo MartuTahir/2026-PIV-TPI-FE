@@ -45,6 +45,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   /** What the balances of the student say; `undefined` while they have not loaded. */
   let balances:
     { courses: { courseId: string; lives: number; reservedLives?: number }[] } | undefined;
+  /** Whether the balances resource ended in error. */
+  let balancesFailed: boolean;
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -66,6 +68,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     entryItems = vi.fn().mockReturnValue(of({ items: [], blocked: [] }));
     hasOpenAttempt = vi.fn().mockReturnValue(of(false));
     balances = undefined;
+    balancesFailed = false;
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -78,7 +81,19 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
           useValue: { currentUser: currentUserSignal, clearLocalSession },
         },
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
-        { provide: AccountingService, useValue: { userAccounting: { value: () => balances } } },
+        {
+          provide: AccountingService,
+          useValue: {
+            userAccounting: {
+              hasValue: (): boolean => !balancesFailed && balances !== undefined,
+              // Like a resource in error, `value()` throws when the balances failed.
+              value: (): typeof balances => {
+                if (balancesFailed) throw new Error('balances failed');
+                return balances;
+              },
+            },
+          },
+        },
         { provide: Router, useValue: { navigate, events: navigationEvents } },
         { provide: Location, useValue: { back: locationBack } },
         {
@@ -753,6 +768,14 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
     });
 
+    it('keeps the plain sentence when the balances ended in error, instead of failing', () => {
+      balancesFailed = true;
+
+      blockByLives();
+
+      expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
+    });
+
     it('keeps the plain sentence when the course has no balance', () => {
       balances = { courses: [{ courseId: 'other', lives: 2, reservedLives: 2 }] };
 
@@ -1146,6 +1169,67 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
     expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible por ahora'));
+  });
+
+  it('explains that no life is free when Accounting refuses the life at stake (#438)', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        detail: 'Accounting rejected the reservation for this attempt.',
+        reason: 'INSUFFICIENT_LIVES',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(service.opening()).toBe(false);
+  });
+
+  it('shows the insufficient-lives text even when the balances failed to load (#438)', () => {
+    balancesFailed = true;
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        reason: 'INSUFFICIENT_LIVES',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
+    );
+  });
+
+  it('keeps the generic message for any other Accounting refusal', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+        title: 'Conflict',
+        status: 409,
+        reason: 'ACCOUNT_INACTIVE',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError).toHaveBeenCalledWith(
+      'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
+    );
   });
 
   it('tells the student to configure the Git provider named by the business code', () => {
@@ -1848,6 +1932,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
       expect(handoff.progress()?.failure).toContain('vidas');
+    });
+
+    it('explains on the screen that no life is free when Accounting refuses it (#438)', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/accounting-reservation-rejected',
+          title: 'Conflict',
+          status: 409,
+          reason: 'INSUFFICIENT_LIVES',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.',
+      );
     });
 
     it('keeps the request alive when the preparing screen is left and announces the attempt', async () => {

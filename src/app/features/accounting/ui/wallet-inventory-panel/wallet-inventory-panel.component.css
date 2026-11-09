@@ -147,6 +147,20 @@
   margin-top: var(--space-2);
 }
 
+/* A unit in use fades like in the inventory; its "En uso" mark stays at full contrast. */
+.in-use generic-item-icon {
+  opacity: 0.6;
+}
+
+.in-use-mark {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--space-1));
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
 /* Mercado on the left, Ver inventario on the right, at the bottom of the card. */
 .actions {
   display: flex;

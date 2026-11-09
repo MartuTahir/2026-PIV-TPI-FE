@@ -133,7 +133,9 @@ function setup(
         provide: CohortContextFacade,
         useValue: {
           membership: (): null => null,
+          hasMembershipErrorFor: (): boolean => false,
           setMembership: (): void => undefined,
+          setMembershipFailure: (): void => undefined,
           loadCohort: (): void => undefined,
         },
       },

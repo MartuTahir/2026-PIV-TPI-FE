@@ -150,7 +150,7 @@ describe('AccountingApiService equipment selection on the wire', () => {
     const result = firstValueFrom(
       api.replaceMyEquipment('c-1', [
         { itemInstanceId: 'i-1', row: 'PRACTICAL' },
-        { itemInstanceId: 'i-2', row: 'EXERCISES_ONLY' },
+        { itemInstanceId: 'i-2', row: 'THEORETICAL' },
       ]),
     );
 
@@ -159,7 +159,7 @@ describe('AccountingApiService equipment selection on the wire', () => {
     expect(req.request.body).toEqual({
       items: [
         { item_instance_id: 'i-1', row: 'PRACTICAL' },
-        { item_instance_id: 'i-2', row: 'EXERCISES_ONLY' },
+        { item_instance_id: 'i-2', row: 'THEORETICAL' },
       ],
     });
     req.flush({

@@ -530,6 +530,51 @@ describe('CourseImportOrchestrator', () => {
     expect(last.phase).toBe('incomplete');
   });
 
+  it.each([
+    [401, 'COURSE_IMPORT_STEP_FORBIDDEN'],
+    [403, 'COURSE_IMPORT_STEP_FORBIDDEN'],
+  ])(
+    'reports a challenge refused with %i as %s, not as a problem of the document',
+    (status, code) => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (
+          request.method === 'POST' &&
+          pathOf(request) === '/engine-challenge/challenges' &&
+          bodyTitle(request) === 'Teorico'
+        ) {
+          return refused(status, {
+            code: 'ANY',
+            detail: 'A valid identity is required for this request',
+          });
+        }
+        return happyRoute(request);
+      });
+
+      expect(bodyOf(stepPath('challenge:d1'))).toEqual({
+        service: 'engine',
+        status: 'FAILED',
+        errorCode: code,
+      });
+
+      const last = lastOf(states);
+      expect(statusOf(last, 'challenge:d1')).toMatchObject({
+        status: 'failed',
+        errorCode: code,
+      });
+      expect(statusOf(last, 'challenge:d1')?.errorDetail).toBeUndefined();
+
+      for (const dependent of [
+        'theory-item:q1',
+        'theory-item:q2',
+        'theory-content:d1',
+        'roadmap-node:d1',
+      ]) {
+        expect(statusOf(last, dependent)?.status).toBe('blocked');
+      }
+    },
+  );
+
   it('keeps a practical challenge pending on a refusal and still places its node', () => {
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {

@@ -82,6 +82,10 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import {
+  isPracticalContentSaved,
+  markPracticalContentSaved,
+} from '../../data-access/practical-content-saved.store';
+import {
   BaselineReconciliation,
   reconcileBaseline,
 } from '../../data-access/authoring-baseline-reconcile';
@@ -1599,7 +1603,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
   readonly backState = computed(() =>
-    nodeHandBackState(this.authoringContext(), this.challengeId()),
+    nodeHandBackState(this.authoringContext(), this.challengeId(), this.savedContent()),
   );
 
   /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
@@ -2444,6 +2448,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return block ? this.i18n.t(`${prefix}${block}`) : null;
   });
   readonly saving = signal(false);
+  /** The editor saved this challenge at least once in this tab. */
+  private readonly savedContent = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
   private readonly feedbackAction = signal<'preview' | 'save'>('preview');
@@ -3207,6 +3213,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.previousRefactoringBaselineId = null;
         this.expectedRefactoringTemplateCommit.set(undefined);
         this.rerunningRefactoringBaseline.set(false);
+        this.savedContent.set(id ? isPracticalContentSaved(id) : false);
         this.resetComponentAdd();
         this.resetCopilot();
       }
@@ -6063,6 +6070,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Refreshes what a landed save affects and reports it. */
   private completeSave(commitSha: string | undefined, onSettled?: (saved: boolean) => void): void {
+    this.savedContent.set(true);
+    const savedChallengeId = this.challengeId();
+    if (savedChallengeId) markPracticalContentSaved(savedChallengeId);
     // The resource is shared by every page instance: keep it fresh so a later visit does not
     // seed from the pre-save files. The editor refs come from the baseline read, never from it.
     this.filesResource.reload();

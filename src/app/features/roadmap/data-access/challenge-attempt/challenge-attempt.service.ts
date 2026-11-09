@@ -47,6 +47,7 @@ import {
 } from './challenge-attempt.models';
 import { readAttemptItems, saveAttemptItems } from '../../../accounting/data-access/attempt-items';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import type { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
 
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
@@ -142,6 +143,18 @@ function toGateReason(raw: string | null | undefined): GateReason | null {
   return GATE_REASONS.has(raw) ? (raw as GateReason) : 'unknown';
 }
 
+/**
+ * Whether Accounting refused to reserve the life the attempt stakes. A node opens without free
+ * lives while its next attempt stakes none (Roadmap #438); when it does stake one, the Motor
+ * answers `409 accounting-reservation-rejected` with Accounting's `INSUFFICIENT_LIVES`.
+ */
+function isInsufficientLives(error: ApiError): boolean {
+  return (
+    error.slug === 'accounting-reservation-rejected' &&
+    error.problem.reason === 'INSUFFICIENT_LIVES'
+  );
+}
+
 /** Whether a second click names the very node whose attempt is still being created. */
 function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boolean {
   return (
@@ -157,6 +170,7 @@ function failureKey(
   error: ApiError,
 ):
   | 'exhausted'
+  | 'insufficientLives'
   | 'cooldown'
   | 'unavailable'
   | 'generic'
@@ -169,6 +183,7 @@ function failureKey(
   | 'preparing'
   | 'courseGitNotConfigured' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
+  if (isInsufficientLives(error)) return 'insufficientLives';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
   if (error.problem.code === 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED') return 'courseGitNotConfigured';
   // A challenge whose content the teacher has not confirmed yet: the Motor refuses the attempt
@@ -886,10 +901,7 @@ export class ChallengeAttemptService {
    */
   private reasonText(reason: GateReason | null, courseId?: string): string {
     if (reason === 'no_lives' && courseId) {
-      const balance = this.injector
-        .get(AccountingService)
-        .userAccounting.value()
-        ?.courses.find(course => course.courseId === courseId);
+      const balance = this.courseLives(courseId);
       const reserved = balance?.reservedLives ?? 0;
       if (reserved > 0) {
         // Singular when one is left and when one is held: "1 vida", "1 está reservada".
@@ -903,6 +915,16 @@ export class ChallengeAttemptService {
       }
     }
     return this.i18n.t(`attemptGate.${reason ?? 'unknown'}`);
+  }
+
+  /**
+   * The student's lives in the course, as the accounting screen last read them. A resource in
+   * error throws on `value()`, so it is read only once it has one: no balance, no special text.
+   */
+  private courseLives(courseId: string): CourseBalance | undefined {
+    const accounting = this.injector.get(AccountingService).userAccounting;
+    if (!accounting.hasValue()) return undefined;
+    return accounting.value()?.courses.find(course => course.courseId === courseId);
   }
 
   /**

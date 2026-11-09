@@ -22,6 +22,7 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
+import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -635,8 +636,8 @@ describe('COURSES_ROUTES', () => {
   });
 
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
-    // Two routes share the path: the managing one (professor) and the embedded student one, which
-    // the `canMatch` on the catalog capability keeps apart.
+    // Two routes share the path: the managing one (professor) and the student one, shown outside
+    // the course, which the `canMatch` on the catalog capability keeps apart.
     const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
@@ -645,12 +646,12 @@ describe('COURSES_ROUTES', () => {
       market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
     const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
-    const embedded = markets.find(market => market.data?.['embedded'] === true);
+    const student = markets.find(market => market.data?.['outsideCourse'] === true);
 
     expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(student?.canActivate).toEqual([cohortStudentGuard]);
     expect(resolveOf(managing)(route)).toBe('c-7');
-    expect(resolveOf(embedded)(route)).toBe('c-7');
+    expect(resolveOf(student)(route)).toBe('c-7');
   });
 
   it('embeds the course market for students under the student guard, except for catalog managers', () => {
@@ -702,6 +703,19 @@ describe('COURSES_ROUTES', () => {
       'rubrics/:versionId',
       'golden-sets/:versionId',
     ]);
+  });
+
+  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const routes = calibration.children![0].children!;
+    for (const path of ['', 'launch']) {
+      const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
+        provide?: unknown;
+      }[];
+      expect(providers.some(provider => provider?.provide === CALIBRATION_SCOPE)).toBe(true);
+    }
   });
 
   it('keeps every calibration page and its lazy component', async () => {

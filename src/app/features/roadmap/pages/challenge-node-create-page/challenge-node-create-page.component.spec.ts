@@ -1,6 +1,7 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { GenericSegmented } from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -18,6 +19,7 @@ import { provideFakeAuthoringParameters } from '../../../challenges/data-access/
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { markPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import {
   provideFakeLanguageCatalog,
   publishingOption,
@@ -182,6 +184,7 @@ const updateChallenge = vi.fn((_id: string, _payload: UpdateChallengeRequest, _o
 );
 const urls = new DefaultUrlSerializer();
 const success = vi.fn();
+const warning = vi.fn();
 const poolEnable = vi.fn();
 
 /**
@@ -204,6 +207,7 @@ async function createPage(
   updateChallenge.mockClear();
   getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
+  warning.mockReset();
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -216,6 +220,7 @@ async function createPage(
             WebStackSelectorComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
+            GenericSegmented,
             TPipe,
           ],
           schemas: [NO_ERRORS_SCHEMA],
@@ -328,7 +333,7 @@ async function createPage(
           templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
         },
       },
-      { provide: ToastService, useValue: { success } },
+      { provide: ToastService, useValue: { success, warning } },
       {
         provide: RegionalFormatService,
         useValue: { dateTime: (value: string): string => value },
@@ -945,6 +950,34 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
   });
 
+  it('leaves the first-trip browser back on «Contenido» generated without creating another challenge', async () => {
+    reachPracticalContent();
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+    TestBed.inject(Location).replaceState('/', '', {});
+
+    page.generatePractical();
+    await settle();
+
+    const resumedFrom = new URLSearchParams(
+      TestBed.inject(Location).path(true).split('?')[1] ?? '',
+    );
+    const resume = resumedFrom.get('resume') ?? '';
+    expect(resume).toBe('content');
+    markPracticalContentSaved(CREATED.id);
+
+    // The browser back opens this same history entry: no navigation state, only the tab marker.
+    fixture.componentRef.setInput('resume', resume);
+    page.ngOnInit();
+
+    expect(page.step()).toBe('content');
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+  });
+
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
@@ -975,6 +1008,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('content');
     expect(page.contentError()).toContain('editor');
     expect(page.contentTiming()).toBe('now');
+  });
+
+  it('resumes a saved practical challenge when the browser back dropped the hand-back state', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved(CREATED.id);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+    // A browser back only unlocks the step: the wizard never submits by itself.
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not use the saved marker of another challenge', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved('another-challenge');
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.contentState()).toBe('unsaved');
+    expect(page.contentStepValid()).toBe(false);
+    expect(sessionStorage.getItem(DRAFT_KEY)).not.toContain('"contentSaved":true');
   });
 
   it('keeps that the editor saved the content, so a reload of «Contenido» still lets it go on', () => {
@@ -2585,5 +2645,142 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     selection().h2RemovedWithJava.set(true);
 
     expect(draw().textContent).toContain('Se desmarcó la base H2 porque requiere Java.');
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Contenido»', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  /** A new theoretical challenge, three steps on: the quiz composer is the step. */
+  function reachQuizContent(): void {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    for (let step = 0; step < 3; step++) page.next();
+    fixture.detectChanges();
+    expect(page.step()).toBe('content');
+  }
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({}));
+  });
+
+  it('puts now-or-later at the start of the questions head instead of a line of its own', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+
+    expect(
+      host().querySelector('app-compose-quiz-page [quizHeadStart] generic-segmented'),
+    ).not.toBeNull();
+    expect(host().querySelector('.cn-content-head')).toBeNull();
+
+    // Left for later the composer hides, so the choice goes back above, with what it means.
+    page.setContentTiming('later');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.cn-content-head generic-segmented')).not.toBeNull();
+    expect(host().querySelector('[quizHeadStart]')).toBeNull();
+  });
+
+  it('keeps the focus on the choice when it moves from the questions head to the step', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+    const projected = host().querySelectorAll<HTMLButtonElement>(
+      '[quizHeadStart] generic-segmented button',
+    );
+    projected[1].focus();
+
+    projected[1].click();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    const pressed = host().querySelector(
+      '.cn-content-head generic-segmented [aria-pressed="true"]',
+    );
+    expect(pressed?.textContent).toContain('Más tarde');
+    expect(document.activeElement).toBe(pressed);
+  });
+
+  it('keeps now-or-later while the challenge will be published, with «Más tarde» off: it cannot wait', () => {
+    page.setPublishVisible(true);
+    reachQuizContent();
+
+    const buttons = [
+      ...host().querySelectorAll<HTMLButtonElement>('[quizHeadStart] generic-segmented button'),
+    ];
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Armar ahora', 'Más tarde']);
+    expect(buttons[0].disabled).toBe(false);
+    expect(buttons[1].disabled).toBe(true);
+    expect(host().querySelector('.cn-content-head')).toBeNull();
+  });
+
+  it('says in a passing notice, not a fixed one, that a challenge to publish needs its quiz', () => {
+    page.setPublishVisible(true);
+    reachQuizContent();
+
+    page.next();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('content');
+    expect(host().querySelector('generic-callout[tone="warning"]')).toBeNull();
+    expect(warning).toHaveBeenCalledWith(
+      'Contenido obligatorio',
+      expect.stringContaining('quiz configurado'),
+    );
+  });
+
+  it('says in a passing notice why a quiz that does not add up cannot go on', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        selected: signal([{}]),
+        contentProblem: signal({ text: 'Faltan 20 puntos', position: null }),
+        totalLabel: signal('80'),
+        hasUnsavedComposition: () => true,
+      }),
+    });
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(warning).toHaveBeenCalledWith('Faltan 20 puntos');
+  });
+
+  it('keeps the steps beside the title and the way on under the step, as every screen', () => {
+    reachQuizContent();
+
+    expect(host().querySelector('[actions].cn-head .cn-steps')).not.toBeNull();
+    const buttons = [...host().querySelectorAll('footer.cn-actions generic-button')];
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Atrás',
+      'Cancelar',
+      'Siguiente',
+    ]);
+  });
+
+  it('names the page after the challenge once it has a name, with no back link above it', () => {
+    expect(page.pageTitle()).toBe('Nuevo desafío');
+
+    page.form.title.set('  Recursión  ');
+
+    expect(page.pageTitle()).toBe('Recursión');
+    expect(host().querySelector('app-page')?.hasAttribute('backhidden')).toBe(true);
+  });
+
+  it('lets the whole page scroll in the quiz and the review, so nothing is held in a box', () => {
+    reachQuizContent();
+    expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
+
+    // The review grows with its cards too: on a short window none of them ends under the bar.
+    page.step.set('review');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-grid-review')).not.toBeNull();
+    expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
   });
 });
