@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize, interval } from 'rxjs';
+import { finalize, interval, Observable, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -52,14 +52,21 @@ import {
   ActivationPreview,
   CalibrationErrorCode,
   calibrationErrorCode,
+  GoldenSetVersion,
   HistoryRun,
   isFinalRun,
+  ScoreCorrection,
 } from '../../data-access/calibration.models';
 import {
   CourseCalibrationRunsService,
   IdempotencyKeys,
 } from '../../data-access/course-calibration-api';
+import {
+  CorrectionDraftLeftError,
+  PublishUnconfirmedError,
+} from '../../data-access/golden-set-correction';
 import { RubricRetirement } from '../../data-access/rubric-retirement';
+import { acceptedChanges, ScoreEditRow } from '../../data-access/score-edits';
 import { CALIBRATION_HELP } from '../../help-topics';
 import {
   ActivationModalComponent,
@@ -73,6 +80,7 @@ import {
 import {
   RunDetail,
   RunDetailDrawerComponent,
+  ScoreEditsFailure,
 } from '../../ui/run-detail-drawer/run-detail-drawer.component';
 
 /** Codes of a rejected activation the teacher can act on; the first two ask a new preview. */
@@ -148,6 +156,7 @@ const MAX_PENDING_POLLS = 6;
   templateUrl: './launch-calibration-page.component.html',
   styleUrl: './launch-calibration-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class LaunchCalibrationPageComponent {
   readonly scope = inject(CALIBRATION_SCOPE);
@@ -242,38 +251,49 @@ export class LaunchCalibrationPageComponent {
     if (!this.canLaunch() || !rubricId || !casesId || !listed || this.launching()) return;
     this.launching.set(true);
     this.launchError.set('');
-    // The model is part of the intent: another model takes another key (409 otherwise).
-    this.keys
-      .send(`${rubricId}|${casesId}|${modelId}`, key =>
-        this.scope.start(rubricId, casesId, modelId, key),
-      )
+    this.startRun(rubricId, casesId, modelId)
       .pipe(finalize(() => this.launching.set(false)))
       .subscribe({
         next: run => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
-          this.page.set(0);
-          this.groups.reload();
-          this.scope.reloadState();
-          if (run?.id) this.waitForRun(run.id);
+          this.afterLaunch(run);
         },
-        error: (failure: unknown) => {
-          const modelKey = modelFailureKey(failure);
-          if (modelKey) this.models.reload();
-          const code = calibrationErrorCode(failure);
-          const message = this.i18n.t(
-            modelKey ??
-              (code
-                ? `calibrationFlow.launch.errors.${code}`
-                : 'calibrationFlow.launch.errors.generic'),
-          );
-          // The platform saves its profile first: a failed run leaves it changed, and it is said.
-          this.launchError.set(
-            this.scope.profileSavedWithoutRun?.()
-              ? `${message} ${this.i18n.t('calibrationFlow.launch.profileSaved')}`
-              : message,
-          );
-        },
+        error: (failure: unknown) => this.launchError.set(this.launchFailureMessage(failure)),
       });
+  }
+
+  /** The model is part of the intent: another model takes another key (409 otherwise). */
+  private startRun(
+    rubricId: string,
+    casesId: string,
+    modelId: string,
+  ): Observable<{ id: string } | null> {
+    return this.keys.send(`${rubricId}|${casesId}|${modelId}`, key =>
+      this.scope.start(rubricId, casesId, modelId, key),
+    );
+  }
+
+  /** The history and the state of the scope follow a start; its drawer opens when it is listed. */
+  private afterLaunch(run: { id: string } | null): void {
+    this.page.set(0);
+    this.groups.reload();
+    this.scope.reloadState();
+    if (run?.id) this.waitForRun(run.id);
+  }
+
+  /** @returns why a start failed, in words; a model that cannot run reads the list again */
+  private launchFailureMessage(failure: unknown): string {
+    const modelKey = modelFailureKey(failure);
+    if (modelKey) this.models.reload();
+    const code = calibrationErrorCode(failure);
+    const message = this.i18n.t(
+      modelKey ??
+        (code ? `calibrationFlow.launch.errors.${code}` : 'calibrationFlow.launch.errors.generic'),
+    );
+    // The platform saves its profile first: a failed run leaves it changed, and it is said.
+    return this.scope.profileSavedWithoutRun?.()
+      ? `${message} ${this.i18n.t('calibrationFlow.launch.profileSaved')}`
+      : message;
   }
 
   /** P3: the new test cases of the chosen rubric are written (or asked for) in their own screen. */
@@ -416,14 +436,9 @@ export class LaunchCalibrationPageComponent {
     const lead = group ? leadRun(group) : null;
     if (!group || !lead) return null;
     const rubric = this.scope.rubrics.value()?.items.find(i => i.id === lead.rubric_version_id);
-    const labels = new Map(
-      (rubric?.dimensions ?? []).map(item => [item.key, item.label ?? item.key]),
-    );
+    const labels = this.criterionLabels(lead);
     const set = this.scope.cases.value()?.items.find(i => i.id === lead.golden_set_version_id);
-    // "Caso 2" is the second case of the golden set, as the teacher wrote them.
-    const caseOrder = [...(set?.cases ?? [])]
-      .sort((a, b) => a.order - b.order)
-      .map(item => item.id);
+    const caseOrder = this.caseOrder(lead);
     return {
       id: lead.id,
       status: this.groupStatus(group),
@@ -467,7 +482,30 @@ export class LaunchCalibrationPageComponent {
     };
   });
 
+  /** @returns the name of each criterion of the rubric a run used, by key */
+  private criterionLabels(run: HistoryRun): Map<string, string> {
+    const rubric = this.scope.rubrics.value()?.items.find(i => i.id === run.rubric_version_id);
+    return new Map((rubric?.dimensions ?? []).map(item => [item.key, item.label ?? item.key]));
+  }
+
+  /** @returns the ids of the cases a run used, in the order the teacher wrote them ("Caso 2") */
+  private caseOrder(run: HistoryRun): string[] {
+    const set = this.scope.cases.value()?.items.find(i => i.id === run.golden_set_version_id);
+    return [...(set?.cases ?? [])].sort((a, b) => a.order - b.order).map(item => item.id);
+  }
+
+  private readonly selectedGroupId = computed(() => this.selectedGroup()?.id);
+
   constructor() {
+    // Scores modified for one start mean nothing for another.
+    effect(() => {
+      this.selectedGroupId();
+      untracked(() => {
+        this.acceptedEdits.set({});
+        this.editsFailure.set(null);
+        this.savedCases = null;
+      });
+    });
     // `?run=` opens the start of that run once, wherever it is in the history.
     effect(() => {
       const wanted = this.query().get('run');
@@ -543,6 +581,16 @@ export class LaunchCalibrationPageComponent {
   }
 
   openRun(id: string): void {
+    const sameStart = this.selectedGroup()?.runs.some(run => run.id === id);
+    // Another start leaves the scores being modified behind: it asks first.
+    if (this.pendingEdits() && !sameStart) {
+      void this.askDiscard().then(discard => discard && this.showRun(id));
+      return;
+    }
+    this.showRun(id);
+  }
+
+  private showRun(id: string): void {
     this.pendingRunId.set(null);
     this.selectedId.set(id);
     this.detailOpen.set(true);
@@ -671,7 +719,214 @@ export class LaunchCalibrationPageComponent {
     return group ? leadRun(group) : null;
   }
 
-  // ---- Relaunch, change and adjust -------------------------------------------------------
+  // ---- Modify scores ---------------------------------------------------------------------
+
+  /** The scores accepted in the drawer and not launched yet, by row key. */
+  readonly acceptedEdits = signal<Readonly<Record<string, number>>>({});
+  /** The editor of the drawer holds a draft that differs from what it opened with. */
+  readonly editorDirty = signal(false);
+  /** Saving the changed scores as new test cases and launching them is going on. */
+  readonly launchingEdits = signal(false);
+  readonly editsFailure = signal<ScoreEditsFailure | null>(null);
+  /** Test cases saved by a launch that then failed: a retry only launches, it never saves twice. */
+  private savedCases: { version: GoldenSetVersion; rubricId: string; modelId: string } | null =
+    null;
+
+  /** The last run of the open start that ended: its scores are the ones the editor shows. */
+  private readonly editRun = computed<{ run: HistoryRun; n: number; total: number } | null>(() => {
+    const runs = this.selectedGroup()?.runs ?? [];
+    const ended = [...runs]
+      .filter(run => isFinalRun(run.state))
+      .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0];
+    return ended ? { run: ended, n: runs.indexOf(ended) + 1, total: runs.length } : null;
+  });
+
+  /** One row per case and criterion of the last ended run: the teacher's score and the AI's. */
+  readonly editRows = computed<ScoreEditRow[]>(() => {
+    this.i18n.lang();
+    const last = this.editRun();
+    const metrics = last ? (this.runNumbers().get(last.run.id)?.metrics ?? []) : [];
+    if (!last || !metrics.length) return [];
+    const labels = this.criterionLabels(last.run);
+    const caseOrder = this.caseOrder(last.run);
+    return metrics
+      .map(metric => {
+        const key = metric.dimension ?? metric.subcriterion_id ?? '';
+        return {
+          key: `${metric.case_id}|${key}`,
+          caseId: metric.case_id,
+          caseLabel: this.i18n.t('calibrationFlow.cases.caseNumber', {
+            n: caseOrder.indexOf(metric.case_id) + 1 || '?',
+          }),
+          dimension: key,
+          criterion: labels.get(key) ?? key,
+          evaluator: metric.model_score,
+          original: metric.human_score,
+        };
+      })
+      .sort(
+        (a, b) =>
+          caseOrder.indexOf(a.caseId) - caseOrder.indexOf(b.caseId) ||
+          a.criterion.localeCompare(b.criterion),
+      );
+  });
+
+  readonly editPosition = computed(() => ({
+    n: this.editRun()?.n ?? 1,
+    total: this.editRun()?.total ?? 1,
+  }));
+
+  /** Whoever may write the test cases of the scope may modify the scores they hold. */
+  readonly canEditScores = computed(() => this.scope.canWriteCases());
+
+  /** Why "Modificar puntaje" is off while the person could use it, in words; empty if it is on. */
+  readonly editNote = computed(() => {
+    this.i18n.lang();
+    const last = this.editRun();
+    if (!last) return '';
+    const numbers = this.runNumbers().get(last.run.id);
+    if (numbers && !numbers.metrics.length) {
+      return this.i18n.t('calibrationFlow.scoreEditor.needsCaseMetrics');
+    }
+    return this.hasNewerCases(last.run)
+      ? this.i18n.t('calibrationFlow.scoreEditor.newerCases')
+      : '';
+  });
+
+  /** Scores that were changed and not launched, or a draft in the editor. */
+  readonly pendingEdits = computed(
+    () => this.editorDirty() || acceptedChanges(this.editRows(), this.acceptedEdits()) > 0,
+  );
+
+  /** @returns whether the cases the run used were published again since (a launch would be a 409) */
+  private hasNewerCases(run: HistoryRun): boolean {
+    const items = this.scope.cases.value()?.items ?? [];
+    const used = items.find(item => item.id === run.golden_set_version_id);
+    return (
+      !!used &&
+      items.some(
+        item =>
+          item.family_id === used.family_id &&
+          item.state === 'PUBLISHED' &&
+          item.version > used.version,
+      )
+    );
+  }
+
+  /** A new accepted set of scores: whatever a failed launch left is about the old one. */
+  acceptEdits(scores: Readonly<Record<string, number>>): void {
+    this.acceptedEdits.set(scores);
+    this.savedCases = null;
+    this.editsFailure.set(null);
+  }
+
+  /** Saves the changed scores as the next version of the test cases and launches them. */
+  launchEdits(corrections: ScoreCorrection[]): void {
+    const run = this.editRun()?.run;
+    if (!this.canEditScores() || this.launchingEdits() || !run?.rubric_version_id) return;
+    if (!run.golden_set_version_id || !corrections.length) return;
+    const rubricId = run.rubric_version_id;
+    const modelId = this.relaunchModel(run);
+    if (!modelId) return;
+    this.savedCases = null;
+    this.runEdits(
+      this.scope.publishCorrections(run.golden_set_version_id, corrections).pipe(
+        switchMap(version => {
+          this.savedCases = { version, rubricId, modelId };
+          return this.startRun(rubricId, version.id, modelId);
+        }),
+      ),
+    );
+  }
+
+  /** The test cases are saved already: only the launch is tried again. */
+  retryEditsLaunch(): void {
+    const saved = this.savedCases;
+    if (!saved || this.launchingEdits() || !this.canEditScores()) return;
+    this.runEdits(this.startRun(saved.rubricId, saved.version.id, saved.modelId));
+  }
+
+  private runEdits(request: Observable<{ id: string } | null>): void {
+    this.launchingEdits.set(true);
+    this.launching.set(true);
+    this.editsFailure.set(null);
+    request
+      .pipe(
+        finalize(() => {
+          this.launchingEdits.set(false);
+          this.launching.set(false);
+        }),
+      )
+      .subscribe({
+        next: run => {
+          this.toast.success(this.i18n.t('calibrationFlow.scoreEditor.launched'));
+          this.acceptedEdits.set({});
+          this.savedCases = null;
+          // The new version of the cases is offered first from now on.
+          void this.scope.cases.reload();
+          this.afterLaunch(run);
+        },
+        error: (failure: unknown) => this.editsFailure.set(this.editsFailureOf(failure)),
+      });
+  }
+
+  /** @returns what to tell: nothing was saved, or the cases were saved and the launch failed */
+  private editsFailureOf(failure: unknown): ScoreEditsFailure {
+    const saved = this.savedCases;
+    if (saved) {
+      return {
+        kind: 'launch',
+        detail: this.launchFailureMessage(failure),
+        version: saved.version.version,
+      };
+    }
+    if (failure instanceof CorrectionDraftLeftError) {
+      return { kind: 'publish', detail: this.i18n.t('calibrationFlow.scoreEditor.draftLeft') };
+    }
+    if (failure instanceof PublishUnconfirmedError) {
+      return { kind: 'publish', detail: this.i18n.t('calibrationFlow.scoreEditor.unconfirmed') };
+    }
+    return {
+      kind: 'publish',
+      detail: userErrorMessage(
+        failure,
+        this.i18n,
+        this.i18n.t('calibrationFlow.scoreEditor.publishGeneric'),
+      ),
+    };
+  }
+
+  // ---- Leaving with scores not launched ---------------------------------------------------
+
+  readonly discardOpen = signal(false);
+  private discardAnswer?: (discard: boolean) => void;
+
+  /** @returns whether the person agrees to lose the scores they modified and did not launch */
+  private askDiscard(): Promise<boolean> {
+    return new Promise<boolean>(resolve => {
+      this.discardAnswer?.(false);
+      this.discardAnswer = resolve;
+      this.discardOpen.set(true);
+    });
+  }
+
+  answerDiscard(discard: boolean): void {
+    this.discardOpen.set(false);
+    this.discardAnswer?.(discard);
+    this.discardAnswer = undefined;
+  }
+
+  /** Asked by the route guard before any navigation leaves the page. */
+  canLeave(): boolean | Promise<boolean> {
+    return this.pendingEdits() ? this.askDiscard() : true;
+  }
+
+  /** Closing or reloading the tab with scores not launched asks the browser first. */
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.pendingEdits()) event.preventDefault();
+  }
+
+  // ---- Relaunch --------------------------------------------------------------------------
 
   /** Relaunching an old platform run changes the platform's profile: it asks first. */
   readonly relaunchOpen = signal(false);
@@ -711,33 +966,6 @@ export class LaunchCalibrationPageComponent {
     if (!run?.rubric_version_id || !run.golden_set_version_id) return;
     const model = this.relaunchModel(run);
     if (model) this.launch(run.rubric_version_id, run.golden_set_version_id, model);
-  }
-
-  /** Whether "Cambiar rúbrica" and "Ajustar puntajes" can open the creation flow. */
-  readonly canChange = computed(
-    () =>
-      AUTHORING_SERVER_SUPPORT.nextVersion &&
-      this.scope.capabilities.canChangeRubric &&
-      this.canAuthor() &&
-      this.canLaunch(),
-  );
-
-  /** P2: straight to the criteria of the version this run used, as its next version. */
-  changeSelected(): void {
-    this.openFlow('ai');
-  }
-
-  /** Only the scores of the levels and the cases change; the rubric is calibrated again. */
-  adjustScoresSelected(): void {
-    this.openFlow('scores');
-  }
-
-  private openFlow(mode: 'ai' | 'scores'): void {
-    const run = this.selected();
-    if (!this.canChange() || !run?.rubric_version_id) return;
-    void this.router.navigate(this.scope.createLink(), {
-      queryParams: { mode, from: run.rubric_version_id },
-    });
   }
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {

@@ -1035,6 +1035,8 @@ export const COURSES_ROUTES: Routes = [
                 canActivate: [
                   cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
                 ],
+                // Scores modified in the drawer and not launched are asked about before leaving.
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
                     m => m.LaunchCalibrationPageComponent,

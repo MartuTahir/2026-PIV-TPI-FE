@@ -37650,7 +37650,9 @@
         "CALIBRATION_CHALLENGE_LOCKED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
-      }
+      },
+      "rubricsError": "The rubrics could not be read. The cases, the model and the history keep loading; \"Launch\" stays disabled.",
+      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled."
     },
     "model": {
       "label": "Model for the calibration",
@@ -37753,8 +37755,6 @@
       "gap": "Difference",
       "legendTitle": "What does each state mean?",
       "openRun": "See the whole run",
-      "change": "Change this rubric",
-      "changeNotYet": "Changing this rubric is not available yet: the server does not save the next version yet.",
       "relaunch": "Launch again",
       "relaunchModelGone": "The model that calibration used is no longer offered, so it is not launched again with another one unless you pick it. Choose a model and launch it again from here.",
       "relaunchModelsPending": "The available models have not been read yet. Try again in a moment.",
@@ -37798,8 +37798,7 @@
       "attemptDetail": "See rubric: your score, the AI score and the gap",
       "metricsError": "We couldn't load the case by case scores of this calibration.",
       "criterion": "Criterion",
-      "onlyByCriterion": "For this run the server only reports the difference per criterion.",
-      "adjustScores": "Adjust scores and recalibrate"
+      "onlyByCriterion": "For this run the server only reports the difference per criterion."
     },
     "help": {
       "calibration": {
@@ -37901,6 +37900,48 @@
         "forbidden": "You are not allowed to change the evaluator model of this course.",
         "failed": "We could not save your answer. Try again in a few seconds."
       }
+    },
+    "scoreEditor": {
+      "title": "Modify scores",
+      "subtitle": "Scores of the last run ({{ n }} of {{ total }}). Scale from {{ min }} to {{ max }}.",
+      "caption": "Scores by case and criterion",
+      "ai": "AI",
+      "mine": "Your score",
+      "actions": "Action",
+      "inputLabel": "Your score, {{ case }}, {{ criterion }}",
+      "useAi": "Use AI",
+      "useAiLabel": "Use the AI score ({{ value }}) for {{ case }}, {{ criterion }}",
+      "useAllAi": "Use all the AI scores",
+      "was": "Before: {{ value }}",
+      "noChanges": "No changes from your scores.",
+      "changed": {
+        "one": "{{ count }} score changed",
+        "many": "{{ count }} scores changed"
+      },
+      "accept": "Accept",
+      "fixErrors": "Fix the marked scores to be able to accept.",
+      "changeOne": "Change at least one score to be able to accept.",
+      "negative": "It cannot be negative.",
+      "invalid": "Enter a whole number from 0 to 100.",
+      "discardTitle": "Discard the changes?",
+      "discardBody": "What you modified in the scores will be erased. What you already accepted is kept.",
+      "leaveBody": "You modified scores and have not launched the calibration yet. If you go on, they are lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard",
+      "modify": "Modify scores",
+      "review": "Review changes",
+      "launch": "Launch calibration",
+      "launching": "Launching…",
+      "launched": "The scores were saved and the calibration was launched.",
+      "publishFailed": "The scores could not be saved: nothing was launched and your changes are still here.",
+      "launchFailedAfterPublish": "The scores were saved (cases v{{ version }}) but the calibration could not be launched.",
+      "retryLaunch": "Retry launch",
+      "newerCases": "There are newer cases; launch from above with that version.",
+      "needsCaseMetrics": "The server does not deliver the case by case scores of this calibration yet, so the scores cannot be modified from here.",
+      "reason": "Adjusted after the calibration of {{ date }}: from {{ from }} to {{ to }}",
+      "draftLeft": "A draft of cases was left unpublished. Remove it from the list of test cases before trying again.",
+      "unconfirmed": "It could not be confirmed whether the cases were published. Check the list of test cases before trying again.",
+      "publishGeneric": "Try again in a moment."
     }
   },
   "contentNodeCreate": {
