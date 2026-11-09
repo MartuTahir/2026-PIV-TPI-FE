@@ -28,6 +28,7 @@ const movement = (
   reversedBy: null,
   reverts: null,
   reason: null,
+  requestedBy: null,
   requestedByRole: null,
   ...extra,
 });
