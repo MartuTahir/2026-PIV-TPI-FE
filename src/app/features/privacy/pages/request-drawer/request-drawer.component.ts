@@ -333,9 +333,15 @@ export class RequestDrawerComponent {
   protected readonly pendingIntegration = computed(
     () => this.execution()?.pendingIntegration ?? [],
   );
-  protected readonly canResend = computed(() =>
-    ['OPEN', 'ATTENTION'].includes(this.execution()?.status ?? ''),
-  );
+  /** A failed or silent service can be asked again while the execution is not over, held or not. */
+  protected readonly canResend = computed(() => {
+    const execution = this.execution();
+    return (
+      execution !== null &&
+      !(['COMPLETED', 'SUPERSEDED'] as string[]).includes(execution.status) &&
+      execution.responses.some(response => ['ERROR', 'TIMED_OUT'].includes(response.status))
+    );
+  });
   protected readonly justificationCodes = JUSTIFICATION_CODES;
   protected readonly justificationOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
