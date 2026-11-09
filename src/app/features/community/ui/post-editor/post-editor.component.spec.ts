@@ -1,13 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { GenericMarkdownEditor } from '@2026-p4-fe/ui';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  WYSIWYG_ENGINE_WARM_UP_TIMEOUT,
+  warmUpWysiwygEngine,
+} from '../../../../testing/wysiwyg-engine.testing';
 import { Forum, PostDetail } from '../../data-access/community.models';
 import { PostEditorComponent, SubmitPostEvent } from './post-editor.component';
 
 describe('PostEditorComponent', () => {
+  // The body is the kit WYSIWYG editor: load its engine once, outside each test's timeout.
+  beforeAll(warmUpWysiwygEngine, WYSIWYG_ENGINE_WARM_UP_TIMEOUT);
+
   let component: PostEditorComponent;
   let fixture: ComponentFixture<PostEditorComponent>;
 

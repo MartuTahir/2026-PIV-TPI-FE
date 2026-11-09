@@ -15,7 +15,7 @@ import {
 } from '@angular/router';
 import { GenericMarkdownEditor } from '@2026-p4-fe/ui';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -24,6 +24,10 @@ try {
 }
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  WYSIWYG_ENGINE_WARM_UP_TIMEOUT,
+  warmUpWysiwygEngine,
+} from '../../../../testing/wysiwyg-engine.testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -46,6 +50,9 @@ import { ReportButtonComponent } from '../../ui/report-button/report-button.comp
 import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
+  // The answer editors are the kit WYSIWYG editor: load its engine once, outside each test's timeout.
+  beforeAll(warmUpWysiwygEngine, WYSIWYG_ENGINE_WARM_UP_TIMEOUT);
+
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
