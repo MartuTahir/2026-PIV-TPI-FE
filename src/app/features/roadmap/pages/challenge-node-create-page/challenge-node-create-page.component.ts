@@ -2499,6 +2499,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (key) this.iconKey.set(key);
   }
 
+  /**
+   * The current step holds values the engine would refuse, so "Next" stays off. The content step is
+   * left out: its own warning explains what is missing and needs the click to appear.
+   */
+  readonly nextBlocked = computed(() => {
+    const current = this.step();
+    return current !== 'content' && current !== 'review' && !this.stepValid(current);
+  });
+
   /** Jumps to a step the stepper offers (reached and not locked). */
   goTo(index: number): void {
     const target = STEPS[index];

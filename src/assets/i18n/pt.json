@@ -38083,6 +38083,7 @@
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",
+      "nextBlocked": "Preencha os campos obrigatórios desta etapa para continuar.",
       "back": "Voltar",
       "save": "Salvar"
     },
