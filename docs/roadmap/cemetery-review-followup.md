@@ -27,3 +27,12 @@ node scripts/3d/check-cemetery.mjs
 ```
 
 Optional installed browser: set `CEMETERY_BROWSER_CHANNEL=chrome` (or another supported Playwright channel). Optional geometry budget: set a positive numeric `CEMETERY_TRIANGLE_BUDGET`. Batch count is reported for inspection, not fixed as an implementation requirement.
+
+## Publication blocker inherited from develop
+
+The full pre-push `npm run verify` passed lint (0 errors), formatting, overlay/back-link, token, UI-kit and i18n checks, then failed `check:error-toasts` on two existing callers:
+
+- `src/app/features/courses/pages/attendance/attendance-student-page/attendance-student-page.component.ts:303` — `AttendanceService.myHistory`, resource error shown.
+- `src/app/features/dashboard/ui/student-home/student-home.component.ts:483` — `AttendanceService.getMyHistory`, error absorbed by the caller.
+
+A fresh fetch still resolves develop to `8d973d711221`. These callers and the error-toast harness have no diff between this branch and that base. No Attendance/Dashboard changes were added to the cemetery PR, and no hook was bypassed. The review fixes are committed locally; publication of those commits is blocked until the base gate is corrected in its own scope. The existing remote draft has not received this review-fix commit.
