@@ -78,6 +78,21 @@ describe('reward chest area', () => {
         expect(roadVisited.has(key(area.connection[0])), 'chest spur must join the road').toBe(
           true,
         );
+        const dq = area.connection[0].q - area.entry.q;
+        const dr = area.connection[0].r - area.entry.r;
+        const forward = NB.findIndex(([q, r]) => q === dq && r === dr);
+        const backward = (forward + 3) % 6;
+        for (let step = 1; step <= 5; step++) {
+          const tile = { q: area.entry.q + dq * step, r: area.entry.r + dr * step };
+          const road = layout.roads.find(r => key(r) === key(tile));
+          expect(road, `missing chest road at step ${step}`).toBeDefined();
+          const baseExits = road!.model.endsWith('hex_road_A.gltf') ? [0, 3] : [3];
+          expect(road!.model).toContain(step === 5 ? 'hex_road_M' : 'hex_road_A');
+          const rotation = Math.round(road!.rotY / (Math.PI / 3));
+          const meshExits = baseExits.map(edge => (edge + rotation) % 6).sort((a, b) => a - b);
+          const graphExits = (step === 5 ? [backward] : [forward, backward]).sort((a, b) => a - b);
+          expect(meshExits, `mesh/edge mismatch at chest step ${step}`).toEqual(graphExits);
+        }
         expect(area.tiles.length).toBe(7);
         for (const t of [...area.tiles, ...area.connection]) {
           expect(walk.has(key(t))).toBe(true);

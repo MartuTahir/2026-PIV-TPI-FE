@@ -1314,6 +1314,12 @@ export class World3dService {
       const [x, z] = spot ? this.ax(spot.q, spot.r) : this.ax(market.q, market.r + 1, 0.4);
       model.position.set(x, this.tileTop + 0.02, z);
       model.scale.setScalar(0.8);
+      const entry = layout?.rewardChestArea?.entry;
+      if (entry) {
+        const [entryX, entryZ] = this.ax(entry.q, entry.r);
+        // The chest opens toward local +Z; keep its hinge opposite the approach.
+        model.rotation.y = Math.atan2(entryX - x, entryZ - z);
+      }
       scene.add(model);
       this.rewardChest = new RewardChest(model, clips);
       this.rewardChestAura = new RewardChestAura();

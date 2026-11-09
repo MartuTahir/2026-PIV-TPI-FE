@@ -105,6 +105,36 @@ describe('reward chest asynchronous loading', () => {
     expect(state.rewardChestAura).toBeNull();
     expect(state.scene.children).toHaveLength(0);
   });
+  for (const [dq, dr] of [
+    [1, 0],
+    [1, -1],
+    [0, -1],
+    [-1, 0],
+    [-1, 1],
+    [0, 1],
+  ]) {
+    it(`faces the chest opening toward the approach at ${dq},${dr}`, async () => {
+      const { world, state, resolve } = setup();
+      const area = state.layout.rewardChestArea!;
+      area.entry = { q: area.chest.q + dq * 5, r: area.chest.r + dr * 5 };
+      const model = new THREE.Group();
+      const pending = state.addRewardChest(
+        state.layout.modules.find(m => m.moduleId.startsWith('__market'))!,
+      );
+      resolve(model);
+      await pending;
+      const [x, z] = world.ax(area.entry.q, area.entry.r);
+      const towardPath = new THREE.Vector3(
+        x - model.position.x,
+        0,
+        z - model.position.z,
+      ).normalize();
+      // The GLB hinge is at -Z; its opening/front faces local +Z.
+      const front = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion);
+      expect(front.dot(towardPath)).toBeCloseTo(1, 8);
+      state.disposeRewardChest();
+    });
+  }
   it('applies live motion preference changes on the next frame', async () => {
     const { world, state, resolve } = setup();
     world.setRewardChestAvailable(true);

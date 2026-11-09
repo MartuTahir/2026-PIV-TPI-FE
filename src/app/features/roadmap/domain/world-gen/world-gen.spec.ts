@@ -138,11 +138,8 @@ describe('world-gen v2 (world per section)', () => {
   it('continuous road network with trunk and branches from spawn to castle', () => {
     const w = genSectionWorld(section(), 'a1');
     // The reward spur branches from accessible shore terrain, rather than the original trunk.
-    // Full terrain/spur connectivity is covered by reward-chest-area.spec.ts.
-    const spur = new Set(w.rewardChestArea?.connection.map(t => `${t.q},${t.r}`));
-    const roadKeys = new Set(
-      w.roads.filter(t => !spur.has(`${t.q},${t.r}`)).map(r => `${r.q},${r.r}`),
-    );
+    // The chest spur is part of the same continuous road network.
+    const roadKeys = new Set(w.roads.map(r => `${r.q},${r.r}`));
     // the road starts exactly at the character's spawn
     expect(roadKeys.has(`${w.spawn.q},${w.spawn.r}`)).toBe(true);
 

@@ -787,7 +787,19 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     blocked: t => approachBlocked.has(key(t.q, t.r)),
   });
   if (!shorePath) throw new Error('Reward chest approach is unreachable from the market');
-  const rewardApproach = [mkDoor, ...shorePath, ...rewardChestArea.connection];
+  const first = rewardChestArea.connection[0];
+  const approachDq = first.q - rewardChestArea.entry.q;
+  const approachDr = first.r - rewardChestArea.entry.r;
+  const rewardApproach = [
+    mkDoor,
+    ...shorePath,
+    ...rewardChestArea.connection,
+    {
+      q: rewardChestArea.chest.q - approachDq,
+      r: rewardChestArea.chest.r - approachDr,
+    },
+    rewardChestArea.chest,
+  ];
   const rewardReserved = new Set(
     [...rewardChestArea.tiles, ...rewardApproach].map(t => key(t.q, t.r)),
   );
@@ -797,27 +809,23 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
   for (const k of rewardReserved) taken.add(k);
   for (const t of rewardChestArea.tiles) put(t.q, t.r);
+  const clearingKeys = new Set(rewardChestArea.tiles.map(t => key(t.q, t.r)));
   for (let i = 1; i < rewardApproach.length; i++) {
     const a = rewardApproach[i - 1];
     const b = rewardApproach[i];
     connect(a.q, a.r, b.q, b.r, '__start');
   }
-  const first = rewardChestArea.connection[0];
-  const direction = NB.findIndex(
-    ([dq, dr]) =>
-      first.q - rewardChestArea.entry.q === dq && first.r - rewardChestArea.entry.r === dr,
-  );
-  const approach = getRoadModelAndRot([direction, (direction + 3) % 6]);
   for (const t of rewardApproach) {
     const k = key(t.q, t.r);
     const connections = [...(roadEdges.get(k) ?? [])].map(nk => {
       const [q, r] = nk.split(',').map(Number);
       return NB.findIndex(([dq, dr]) => q - t.q === dq && r - t.r === dr);
     });
-    const last = rewardChestArea.connection.at(-1)!;
-    const info = t.q === last.q && t.r === last.r ? approach : getRoadModelAndRot(connections);
+    const info = getRoadModelAndRot(connections);
     roadKeySet.add(k);
-    tiles.delete(k);
+    // Keep the clearing footprint for subsequent scenery generation; omit road underlays
+    // from the returned terrain instead so extending the path does not move other landmarks.
+    if (!clearingKeys.has(k)) tiles.delete(k);
     const road = {
       ...t,
       model: info.model,
@@ -1667,7 +1675,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
 
   return {
-    tiles: [...tiles.values()],
+    tiles: [...tiles.values()].filter(t => !roadKeySet.has(key(t.q, t.r))),
     rewardChestArea,
     waters: finalWaters,
     roads,
