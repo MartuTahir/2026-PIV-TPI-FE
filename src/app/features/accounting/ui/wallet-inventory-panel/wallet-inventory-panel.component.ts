@@ -142,7 +142,7 @@ export class WalletInventoryPanelComponent {
 
   /** Emitted by "Ver inventario": the page opens the full inventory tab. */
   readonly manage = output<void>();
-  /** Emitted by "Mercado": the page opens the market of this course. */
+  /** Emitted by "Tienda": the page opens the market of this course. */
   readonly market = output<void>();
 
   /** Definition of the item statuses, in the help button beside the title. */

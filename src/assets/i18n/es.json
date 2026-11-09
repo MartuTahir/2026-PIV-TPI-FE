@@ -1564,7 +1564,7 @@
       },
       "gateFlag": "{{ name }} bajo el mínimo",
       "barTotal": "Total {{ value }} de 100",
-      "xpBoostMarketLink": "Conseguir más en el mercado"
+      "xpBoostMarketLink": "Conseguir más en la tienda"
     },
     "inline": {
       "title": "Respuesta del alumno",
@@ -4366,7 +4366,7 @@
       "courses": "Mis cursos",
       "challenges": "Desafíos",
       "accounting": "Inventario",
-      "marketplace": "Mercado",
+      "marketplace": "Tienda",
       "roadmap": "Roadmap",
       "ranking": "Ranking",
       "chat": "Chat",
@@ -4376,7 +4376,7 @@
       "profile": "Perfil",
       "economy": "Economía",
       "wallet": "Inventario",
-      "resources": "Recursos",
+      "resources": "Billetera",
       "progress": "Mi progreso",
       "community": "Comunidad",
       "grades": "Calificaciones",
@@ -4431,7 +4431,7 @@
       "theme": "Tema",
       "dark": "Oscuro",
       "light": "Claro",
-      "equipment": "Equipamiento",
+      "equipment": "Mochila",
       "gitCredentials": "Mis credenciales de Git"
     },
     "roles": {
@@ -6813,7 +6813,7 @@
         "label": "Ícono",
         "changeAria": "Cambiar ícono (actual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Elegí el ícono",
-        "panelNote": "Se guarda con la oferta y se ve igual en todo el Mercado.",
+        "panelNote": "Se guarda con la oferta y se ve igual en toda la tienda.",
         "shapeTitle": "Forma",
         "colorTitle": "Color",
         "shapeOption": "Forma {{ n }}",
@@ -6853,7 +6853,7 @@
         "GENERIC": "No se pudo cancelar la compra. Probá de nuevo."
       },
       "purchase": {
-        "CONNECTION": "No pudimos conectar con el mercado. Probá de nuevo en unos segundos.",
+        "CONNECTION": "No pudimos conectar con la tienda. Probá de nuevo en unos segundos.",
         "GENERIC": "No pudimos procesar la compra.",
         "ROLE_NOT_ALLOWED": "Tu rol no puede comprar en la vitrina de alumnos.",
         "OFFER_GONE": "Esta oferta ya no está disponible.",
@@ -6868,14 +6868,14 @@
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
-        "NOT_ENROLLED_DESCRIPTION": "El mercado está reservado exclusivamente para estudiantes matriculados en este curso. No es posible realizar compras ni consultar ofertas sin cursar la materia.",
-        "NOT_ENROLLED_COURSE": "No estás cursando la materia \"{{ course }}\". El mercado de este curso está reservado únicamente para sus alumnos matriculados.",
+        "NOT_ENROLLED_DESCRIPTION": "La tienda está reservada exclusivamente para estudiantes matriculados en este curso. No es posible realizar compras ni consultar ofertas sin cursar la materia.",
+        "NOT_ENROLLED_COURSE": "No estás cursando la materia \"{{ course }}\". La tienda de este curso está reservada únicamente para sus alumnos matriculados.",
         "UNAVAILABLE_TITLE": "No se pudo verificar tu matrícula",
         "UNAVAILABLE_DESCRIPTION": "El servicio de Cursos no respondió a tiempo. No se realizó ningún cargo ni reserva. Por favor, intentá nuevamente en unos momentos.",
         "RETRY": "Reintentar verificación"
       },
       "market": {
-        "connect": "No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.",
+        "connect": "No pudimos conectar con la tienda. Probá de nuevo en unos momentos.",
         "status": "La solicitud falló (estado {{ status }})."
       },
       "closedNotice": {
@@ -6886,8 +6886,8 @@
       "forbidden": {
         "title": "No tenés permisos para gestionar esta vitrina",
         "description": "Solo docentes del curso, gestores y administradores pueden gestionar su catálogo.",
-        "back": "Volver al Mercado",
-        "heading": "Gestión del mercado"
+        "back": "Volver a la tienda",
+        "heading": "Gestión de la tienda"
       }
     },
     "catalog": {
@@ -6900,12 +6900,12 @@
       },
       "error": {
         "accessDenied": "Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.",
-        "serviceUnavailable": "Mercado no está disponible en este momento. Probá más tarde.",
+        "serviceUnavailable": "La tienda no está disponible en este momento. Probá más tarde.",
         "generic": "No pudimos abrir la vitrina. Volvé a intentarlo."
       },
       "thisCourse": "este curso",
       "chooseCourseTitle": "Elegí un curso para abrir su vitrina",
-      "chooseCourseBody": "Cada curso tiene su propio mercado. Elegí uno para ver su vitrina.",
+      "chooseCourseBody": "Cada curso tiene su propia tienda. Elegí uno para ver su vitrina.",
       "chooseCourse": "Elegir curso",
       "heroTitle": "Equipate para tu próxima misión",
       "heroBody": "Explorá las recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.",
@@ -6930,7 +6930,7 @@
         "typeLabel": "Tipo",
         "priceLabel": "Precio",
         "affordable": "Me alcanza",
-        "searchLabel": "Buscar en la tienda",
+        "searchLabel": "Buscar en el catálogo",
         "clearSearch": "Borrar búsqueda",
         "results": "{{ n }} objetos",
         "viewCards": "Tarjetas",
@@ -7034,7 +7034,7 @@
         "defaultSubtitle": "Lo que cada curso puede comprar con sus monedas. Elegí uno para publicar o editar ofertas.",
         "studentHeading": "Economía",
         "studentSubtitle": "Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.",
-        "market": "Mercado",
+        "market": "Tienda",
         "scopeActive": "Activos",
         "scopeAll": "Todos",
         "scopeLabel": "Qué cursos mostrar",
@@ -7047,7 +7047,7 @@
         "loadFailedDescription": "Revisá tu conexión e intentá de nuevo.",
         "retry": "Reintentar",
         "noCoursesTitle": "No tenés cursos activos",
-        "noCoursesDescription": "Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá.",
+        "noCoursesDescription": "Cuando estés inscripto en un curso, vas a poder entrar a su tienda desde acá.",
         "toMyClasses": "Ir a mis clases",
         "noActiveTitle": "No tenés cursos activos",
         "noActiveDescription": "Los cursos en borrador o archivados siguen disponibles en la lista completa.",
@@ -7055,7 +7055,7 @@
         "noCohortsTitle": "No tenés cursos asociados",
         "noCohortsDescription": "Todavía no tenés ningún curso para gestionar.",
         "toMyCourses": "Ir a mis cursos",
-        "regionEnter": "Cursos para entrar al mercado",
+        "regionEnter": "Cursos para entrar a la tienda",
         "regionManage": "Cursos disponibles para gestionar",
         "paginationNav": "Paginación de",
         "pageLabel": "Página",
@@ -7119,8 +7119,8 @@
           "empty": "Sin recompensas publicadas",
           "unavailable": "Recompensas no disponibles",
           "balanceUnavailable": "Saldo no disponible",
-          "enter": "Entrar al mercado",
-          "see": "Ver mercado",
+          "enter": "Entrar a la tienda",
+          "see": "Ver tienda",
           "ofCourse": "de {{ name }}",
           "reserved": "reservadas",
           "coinOne": "moneda",
@@ -7128,11 +7128,11 @@
         }
       },
       "header": {
-        "market": "Mercado",
+        "market": "Tienda",
         "subtitle": "Lo que compres acá se usa solo en este curso.",
         "walletTitle": "Ver movimientos en el Banco",
         "zonesAria": "Zonas de las unidades",
-        "sectionsAria": "Secciones del mercado del curso",
+        "sectionsAria": "Secciones de la tienda del curso",
         "backToWorld": "Volver a la unidad",
         "course": "Curso",
         "coinOne": "moneda",
@@ -7150,7 +7150,7 @@
         "goalsTitle": "Todavía no hay metas colaborativas.",
         "goalsDescription": "Son objetivos que el curso completa en equipo, juntando monedas entre todos.",
         "defaultTitle": "Próximamente en este curso",
-        "defaultDescription": "Esta sección del mercado todavía no está disponible."
+        "defaultDescription": "Esta sección de la tienda todavía no está disponible."
       },
       "inventory": {
         "unavailableTitle": "Inventario no disponible",
@@ -7208,14 +7208,14 @@
       }
     },
     "resources": {
-      "summary": "Resumen de recursos",
+      "summary": "Resumen de la billetera",
       "lives": "Vidas",
       "shields": "Escudos",
       "items": "Ítems"
     },
     "header": {
       "tabs": {
-        "store": "Tienda",
+        "store": "Catálogo",
         "chests": "Cofres"
       },
       "wallet": {
@@ -7227,7 +7227,7 @@
       "coins": "{{ n }} monedas"
     },
     "dashboard": {
-      "featured": "Destacados del mercado",
+      "featured": "Destacados de la tienda",
       "carouselRole": "carrusel",
       "pageTitle": "Tu esfuerzo abre nuevas posibilidades.",
       "pageSubtitle": "Canjeá tus monedas, sumate a una meta o encontrá tu próxima recompensa.",
@@ -7244,7 +7244,7 @@
       "next": "Siguiente destacado",
       "noFeaturedTitle": "Todavía no hay destacados",
       "noFeaturedDescription": "Marcá un ítem de la tienda como destacado para que aparezca acá.",
-      "viewStore": "Ver toda la tienda",
+      "viewStore": "Ver todo el catálogo",
       "goalMiniEyebrow": "Juntos llegamos más lejos",
       "chestMiniEyebrow": "Un poco de sorpresa",
       "chestMiniTitle": "¿Qué hay en tu próximo cofre?",
@@ -8054,9 +8054,9 @@
     },
     "professor": {
       "nav": {
-        "eyebrow": "Mercado del curso",
-        "aria": "Secciones del mercado del curso",
-        "store": "Tienda",
+        "eyebrow": "Tienda del curso",
+        "aria": "Secciones de la tienda del curso",
+        "store": "Catálogo",
         "goals": "Metas colaborativas",
         "auctions": "Subastas",
         "movements": "Movimientos",
@@ -8072,7 +8072,7 @@
         "sortLabel": "Ordenar ofertas",
         "publish": "Publicar ítem",
         "noMatchHint": "Probá con otro tipo o estado, o limpiá los filtros.",
-        "backToSection": "Volver a Tienda",
+        "backToSection": "Volver al catálogo",
         "type": {
           "all": "Todo",
           "SHIELD": "Escudos",
@@ -8451,7 +8451,7 @@
       }
     },
     "chests": {
-      "iconNote": "Se guarda con el cofre y es el que ven los alumnos en el Mercado.",
+      "iconNote": "Se guarda con el cofre y es el que ven los alumnos en la tienda.",
       "iconChangeAria": "Cambiar ícono (actual: {{ shape }}, {{ color }})",
       "iconShapes": {
         "classic": "Cofre Clásico",
@@ -8527,7 +8527,7 @@
           "discardingAction": "Descartando…",
           "editAction": "Editar cofre",
           "publishConfirmTitle": "¿Publicar cofre?",
-          "publishConfirmMessage": "El cofre estará disponible para que los estudiantes lo compren en el mercado.",
+          "publishConfirmMessage": "El cofre estará disponible para que los estudiantes lo compren en la tienda.",
           "deactivateConfirmTitle": "¿Desactivar cofre?",
           "deactivateConfirmMessage": "Los estudiantes ya no podrán comprar este cofre. Podés reactivarlo más tarde.",
           "deleteConfirmTitle": "¿Descartar el borrador?",
@@ -8629,7 +8629,7 @@
           },
           "modals": {
             "publishTitle": "¿Publicar el cofre?",
-            "publishBody": "«{{ name }}» va a estar a la venta en el mercado del curso. Después, sus premios y pesos quedan fijos.",
+            "publishBody": "«{{ name }}» va a estar a la venta en la tienda del curso. Después, sus premios y pesos quedan fijos.",
             "publishConfirm": "Publicar",
             "publishKeep": "Todavía no",
             "discardTitle": "¿Descartar el borrador?",
@@ -8907,8 +8907,8 @@
           "versionConflict": "Alguien guardó cambios en este cofre mientras lo editabas. Recargalo para ver la versión actual: lo que cambiaste acá no se guardó.",
           "stateConflict": "Alguien publicó, desactivó o reactivó el cofre mientras lo tenías abierto. Recargalo para ver cómo quedó: si habías cambiado algo acá, no se guardó.",
           "savedNote": "Los cambios sí quedaron guardados.",
-          "fieldsRejected": "El Mercado no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
-          "fieldRejected": "El Mercado no aceptó este valor. Revisalo y probá de nuevo.",
+          "fieldsRejected": "La tienda no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
+          "fieldRejected": "La tienda no aceptó este valor. Revisalo y probá de nuevo.",
           "refusedPrizes": "Premios que no se pueden dar: {{ names }}.",
           "reloadedTitle": "Cargamos la versión guardada del cofre",
           "reloadedMessage": "Lo que habías cambiado no se guardó. Revisá el cofre y volvé a guardarlo.",
@@ -13633,7 +13633,7 @@
             "t05": "Trabajos Prácticos",
             "t07": "Evaluación IA y Feedback",
             "t08": "Banco y Vidas",
-            "t09": "Mercado y Tienda",
+            "t09": "Tienda",
             "t10": "Roadmap y Módulos",
             "t12": "Backoffice y Gobernanza"
           },
@@ -15734,7 +15734,7 @@
         "courses": "Cursos",
         "users": "Usuarios",
         "accounting": "Economía",
-        "market": "Mercado"
+        "market": "Tienda"
       },
       "courses": {
         "title": "Métricas de Cursos",
@@ -15860,19 +15860,19 @@
           "step3": "Integra las transacciones del libro mayor y billeteras administrativas."
         },
         "marketOverview": {
-          "title": "Métricas de mercado",
+          "title": "Métricas de la tienda",
           "step1": "Muestra las monedas gastadas en compras confirmadas, cuántas órdenes se confirmaron o fallaron y cuántos cursos vendieron algo en el período.",
           "step2": "Permite monitorear la tasa de éxito entre órdenes confirmadas y fallidas para detectar anomalías.",
-          "step3": "Los datos provienen del servicio central de mercado y se actualizan con el rango seleccionado."
+          "step3": "Los datos provienen del servicio central de la tienda y se actualizan con el rango seleccionado."
         }
       },
       "market": {
-        "title": "Métricas de Mercado",
-        "caption": "Resumen de ventas y órdenes del mercado institucional",
+        "title": "Métricas de la tienda",
+        "caption": "Resumen de ventas y órdenes de la tienda institucional",
         "coursesWithSales": "Cursos con ventas",
         "coinsSpent": "Monedas gastadas",
         "orderStatusChart": "Distribución por estado de órdenes",
-        "error": "No se pudieron cargar las métricas de mercado.",
+        "error": "No se pudieron cargar las métricas de la tienda.",
         "confirmedOrders": "Órdenes confirmadas",
         "failedOrders": "Órdenes fallidas",
         "orderSuccessRate": "Tasa de éxito de órdenes",
@@ -16014,7 +16014,7 @@
         "highlights": {
           "challenges": "Resolvé desafíos para poner en práctica lo que aprendés.",
           "roadmap": "Seguí tu recorrido y tu avance en el roadmap.",
-          "explore": "Consultá el ranking, el marketplace y tus notificaciones."
+          "explore": "Consultá el ranking, la tienda y tus notificaciones."
         },
         "staffHighlights": {
           "professor": {
@@ -16098,10 +16098,10 @@
   },
   "market": {
     "pressAction": "Pulsa",
-    "enterShop": "o pulsa para entrar al Mercado",
-    "openMarket": "o pulsa para abrir el Mercado",
+    "enterShop": "o pulsa para entrar a la tienda",
+    "openMarket": "o pulsa para abrir la tienda",
     "enterCta": "Entrar a la tienda",
-    "openCta": "Ir al Mercado"
+    "openCta": "Ir a la tienda"
   },
   "ranking": {
     "settings": {
@@ -16761,13 +16761,13 @@
       "label": "Secciones de Economía",
       "home": "Inicio",
       "breadcrumb": "Ruta de Economía",
-      "wallet": "Recursos",
-      "inventory": "Equipamiento"
+      "wallet": "Billetera",
+      "inventory": "Mochila"
     },
     "page": {
       "title": "Economía",
-      "wallet": "Recursos",
-      "inventory": "Equipamiento",
+      "wallet": "Billetera",
+      "inventory": "Mochila",
       "loadingCourses": "Cargando tus cursos...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
       "loadingEconomy": "Cargando tu economía...",
@@ -16775,7 +16775,7 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
       "movements": "Movimientos",
       "auctions": "Subastas",
-      "backToWallet": "Volver a recursos",
+      "backToWallet": "Volver a la billetera",
       "backToChallenge": "Volver al desafío"
     },
     "recent": {
@@ -16886,7 +16886,7 @@
     },
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos disponibles",
-      "backpackOf": "Maleta de {{ course }}",
+      "backpackOf": "Mochila de {{ course }}",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Buscá un ítem",
       "noAvailable": "No tenés ítems disponibles en este curso.",
@@ -16907,11 +16907,11 @@
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
-      "saving": "Guardando tu equipamiento...",
-      "saveFailed": "No pudimos guardar tu equipamiento. Volvimos a cargar el que tenés.",
+      "saving": "Guardando tu mochila...",
+      "saveFailed": "No pudimos guardar tu mochila. Volvimos a cargar la que tenés.",
       "saveRejected": "Algunos ítems no se pudieron equipar.",
       "saveBusy": "Tu cuenta está ocupada con otra operación. Probá guardar de nuevo en unos segundos.",
-      "saveInactive": "Tu cuenta de este curso está dada de baja: no podés cambiar tu equipamiento.",
+      "saveInactive": "Tu cuenta de este curso está dada de baja: no podés cambiar tu mochila.",
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Algunos ítems no se pudieron equipar porque están reservados para un desafío o ya se usaron.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Algunos ítems no son de tu cuenta y no se equiparon.",
@@ -16974,7 +16974,7 @@
       "label": "Mochila del curso"
     },
     "panel": {
-      "title": "Equipamiento",
+      "title": "Mochila",
       "items": "{{ count }} ítems",
       "equipped": "Equipados",
       "nothingEquipped": "Todavía no equipaste ítems.",
@@ -16985,8 +16985,8 @@
       "legend": "Referencias",
       "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
       "owned": "Tenés {{ count }}",
-      "market": "Mercado",
-      "viewInventory": "Ver equipamiento"
+      "market": "Tienda",
+      "viewInventory": "Ver mochila"
     },
     "movements": {
       "title": "Movimientos",
@@ -17001,7 +17001,7 @@
         "status": "Estado",
         "reversed": "Revertido",
         "item": "Ítem adquirido",
-        "itemFallback": "Ítem del Mercado",
+        "itemFallback": "Ítem de la tienda",
         "itemLoading": "Cargando el ítem adquirido",
         "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
@@ -17085,14 +17085,14 @@
         }
       },
       "kinds": {
-        "chest": "Cofre de Mercado",
+        "chest": "Cofre de la tienda",
         "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafío resuelto",
-          "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",
-          "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
+          "DIRECT_PURCHASE_DEBIT": "Compra en la tienda",
+          "AUCTION_WIN_DEBIT": "Subasta ganada en la tienda",
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
           "COINS_REVERSAL": "Reversión de un movimiento",
@@ -17104,7 +17104,7 @@
           "INITIAL_CREDIT": "Vidas iniciales",
           "CHALLENGE_DEDUCT": "Vida perdida en un desafío",
           "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
-          "LIFE_PURCHASE_CREDIT": "Vida comprada en Mercado",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada en la tienda",
           "LIFE_REVERSAL": "Reversión de un movimiento"
         },
         "xp": {
@@ -17123,7 +17123,7 @@
       "coins": {
         "title": "Monedas",
         "step1": "Las monedas son lo que ganás en la plataforma y usás para comprar. El número que ves son las que podés gastar ahora.",
-        "step2": "Ganás monedas al aprobar desafíos y las gastás en compras del Mercado.",
+        "step2": "Ganás monedas al aprobar desafíos y las gastás en compras de la tienda.",
         "step3": "Si tenés una compra en curso, esas monedas quedan reservadas: no las podés gastar y no se cuentan en el número que ves."
       },
       "auctionCoins": {
@@ -17140,7 +17140,7 @@
       "movements": {
         "title": "Movimientos",
         "step1": "Los movimientos son el historial de tus monedas, vidas, XP e ítems. Cada fila es un cambio, y queda registrada: no se edita ni se borra.",
-        "step2": "“Desafío” es lo que movió un desafío: las monedas y la XP que ganaste al aprobar, o la vida que perdiste. Si un profesor corrige una nota, la diferencia de XP aparece como una corrección y puede restar. “Mercado” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
+        "step2": "“Desafío” es lo que movió un desafío: las monedas y la XP que ganaste al aprobar, o la vida que perdiste. Si un profesor corrige una nota, la diferencia de XP aparece como una corrección y puede restar. “Tienda” es lo que movió una compra: las monedas que gastaste o las vidas que compraste.",
         "step3": "Si un movimiento tiene un error, se corrige con una reversión. Solo la puede pedir un administrador."
       },
       "items": {
@@ -17236,7 +17236,7 @@
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
-      "salesFailed": "No pudimos leer las ventas de Mercado: algunos cofres pueden figurar como compras.",
+      "salesFailed": "No pudimos leer las ventas de la tienda: algunos cofres pueden figurar como compras.",
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
@@ -17325,7 +17325,7 @@
         "seeCoins": "Ver movimientos de monedas",
         "seeLives": "Ver movimientos de vidas",
         "seeItems": "Ver movimientos de ítems",
-        "seeMarket": "Ver compras de Mercado"
+        "seeMarket": "Ver compras de la tienda"
       },
       "help": {
         "spent": {
@@ -18429,6 +18429,11 @@
         "all": "Todas las asignaturas registradas en tu plan."
       },
       "tabsAria": "Filtrar por ciclo de cursada",
+      "card": {
+        "level": "Nivel",
+        "progress": "{{ percent }}% · Faltan {{ xp }} XP",
+        "progressAria": "Progreso de nivel en {{ course }}"
+      },
       "tabs": {
         "active": "En curso",
         "history": "Historial / Anteriores",
@@ -18825,7 +18830,7 @@
       "groups": "Grupos",
       "settings": "Configuración",
       "aiConsumption": "IA",
-      "market": "Mercado",
+      "market": "Tienda",
       "inventory": "Inventario",
       "parameters": "Parámetros",
       "community": "Comunidad"
@@ -25500,7 +25505,7 @@
     "difficulty": "Dificultad",
     "difficultyXp": "Otorga {{ xp }} XP base; el total puede variar según el desempeño.",
     "allowedItems": "Ítems permitidos en el desafío",
-    "allowedItemsHint": "Marcá los ítems del mercado que el alumno puede usar en este desafío.",
+    "allowedItemsHint": "Marcá los ítems de la tienda que el alumno puede usar en este desafío.",
     "allowedItemsSelectAll": "Seleccionar todos",
     "itemList": {
       "search": "Buscar por nombre",
@@ -25736,7 +25741,7 @@
       "difficulty": "Dificultad del desafío y el XP que otorga.",
       "lives": "Consume una vida por intento, o las recupera.",
       "ai": "Si el nodo usa la IA del curso, y qué asistentes puede pedir.",
-      "items": "Ítems del mercado que el alumno puede usar en este desafío.",
+      "items": "Ítems de la tienda que el alumno puede usar en este desafío.",
       "window": "Ventana en la que el nodo está abierto. Fuera de ella el alumno lo ve, pero no puede abrirlo."
     },
     "editResourceAria": "Editar {{ name }}",
@@ -30176,7 +30181,7 @@
       "CHALLENGES": "Desafíos",
       "COURSES": "Cursos",
       "CHAT": "Mensajes",
-      "MARKET": "Mercado",
+      "MARKET": "Tienda",
       "COMMUNITY": "Comunidad",
       "ACCOUNT": "Cuenta",
       "SYSTEM": "Sistema",
@@ -30194,7 +30199,7 @@
         "ALERTS": "Alertas",
         "BIENESTAR": "Bienestar",
         "CHAT": "Mensajes",
-        "MARKET": "Mercado",
+        "MARKET": "Tienda",
         "COMMUNITY": "Comunidad",
         "SYSTEM": "Sistema"
       },
@@ -30417,7 +30422,7 @@
           "ALERTS": "Alertas",
           "BIENESTAR": "Bienestar",
           "CHAT": "Mensajes",
-          "MARKET": "Mercado",
+          "MARKET": "Tienda",
           "COMMUNITY": "Comunidad",
           "SYSTEM": "Sistema"
         },
@@ -30597,7 +30602,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "En Configuración de canales, tocá Vincular Telegram y después Abrir en Telegram. En la app, presioná Iniciar antes de que venza el enlace.",
         "step3Title": "3. Elegí qué querés recibir",
-        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad o Sistema en cada canal. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita."
+        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Tienda, Comunidad o Sistema en cada canal. En la web llegan siempre: los mensajes al botón del chat y el resto a la campanita."
       },
       "alerts": {
         "step1Title": "1. Avisos si el curso se enfría",
@@ -33934,7 +33939,7 @@
       },
       "globalEconomy": {
         "title": "Balance económico global",
-        "caption": "Volumen de transacciones en el marketplace y monedas en circulación",
+        "caption": "Volumen de transacciones en la tienda y monedas en circulación",
         "indicatorCol": "Indicador económico",
         "totalCol": "Total plataforma"
       }
@@ -35376,7 +35381,7 @@
         "course": "Cursos",
         "organization": "Organización",
         "platform": "Plataforma",
-        "market": "Mercado",
+        "market": "Tienda",
         "backoffice": "Backoffice"
       },
       "effect": {
@@ -36794,7 +36799,7 @@
     "ranking": "Ranking",
     "profile": "Perfil",
     "inventory": "Inventario",
-    "equipment": "Equipamiento",
+    "equipment": "Mochila",
     "loading": "Cargando…",
     "noCourse": "No hay un curso seleccionado.",
     "notEnrolled": "No estás inscripto en este curso.",
@@ -38355,7 +38360,7 @@
     "expirationHours": "Ventana de disponibilidad (horas)",
     "expirationHoursHint": "Horas que el cofre permanece disponible para ser abierto antes de expirar.",
     "infoCalloutTitle": "Aparición y desincronización automática",
-    "infoCalloutBody": "El cofre estará disponible en el mercado de todas las islas del curso. Abrirlo en cualquier isla consume el intento del estudiante. Para que los estudiantes no compartan el mismo horario de desbloqueo, el sistema aplica un desfase determinista continuo (±25%) por estudiante.",
+    "infoCalloutBody": "El cofre estará disponible en la tienda de todas las islas del curso. Abrirlo en cualquier isla consume el intento del estudiante. Para que los estudiantes no compartan el mismo horario de desbloqueo, el sistema aplica un desfase determinista continuo (±25%) por estudiante.",
     "savedToast": "Configuración del cofre guardada correctamente.",
     "saveError": "No se pudo guardar la configuración del cofre. Revisa tu conexión e intenta nuevamente.",
     "loadErrorTitle": "Error al cargar la configuración",
@@ -39014,9 +39019,9 @@
       },
       "dashboards": {
         "title": "Dashboards",
-        "goal": "ver los indicadores generales de la plataforma sobre usuarios, cursos, economía y mercado.",
+        "goal": "ver los indicadores generales de la plataforma sobre usuarios, cursos, economía y tienda.",
         "location": "Backoffice › Reportes y auditoría › Dashboards",
-        "tip": "El período no puede incluir fechas futuras. Los datos vienen de los servicios de Usuarios, Cursos, Contabilidad y Mercado.",
+        "tip": "El período no puede incluir fechas futuras. Los datos vienen de los servicios de Usuarios, Cursos, Contabilidad y Tienda.",
         "areas": {
           "0": {
             "title": "Usuarios",
@@ -39031,7 +39036,7 @@
             "body": "Las monedas en circulación, emitidas y consumidas, y las vidas de los alumnos, comparadas por curso."
           },
           "3": {
-            "title": "Mercado",
+            "title": "Tienda",
             "body": "Las monedas gastadas en compras, las órdenes confirmadas y fallidas, y los cursos con ventas."
           }
         },

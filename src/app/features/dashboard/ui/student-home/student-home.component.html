@@ -43,11 +43,12 @@
         [attr.aria-label]="'homeSummary.student.courses.region' | t"
         (scroll)="updateEdges()"
       >
-        @for (course of courses(); track course.id; let index = $index) {
-          <!-- Inline colour wins over the category class, which is the fallback. -->
+        @for (course of courses(); track course.id) {
+          <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos"). -->
           <li
-            [class]="'category-' + categoryOf(index)"
-            [style.--accent-primary-fill]="course.color | visionColor"
+            [style.--accent-primary-fill]="
+              (course.color | visionColor) ?? 'var(--category-' + categoryOf(course.id) + ')'
+            "
           >
             @if (statsLoading() && !course.stats) {
               <generic-skeleton variant="card" />
