@@ -1269,7 +1269,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private readonly technologyPick = computed(() =>
     technologyPickRows({
-      options: this.form.selection.options(),
+      options: this.form.selection.offeredOptions(),
       selection: this.form.selection.selection(),
       single: this.form.selection.singleTechnology(),
       reasons: this.technologyReasons(),

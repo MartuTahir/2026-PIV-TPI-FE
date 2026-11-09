@@ -3643,6 +3643,11 @@
       "failed": "Cerrado sin resultado",
       "unknown": "Estado no reconocido"
     },
+    "correctionProgress": {
+      "inProgress": "Corrección en proceso",
+      "ready": "Lista para corregir",
+      "readyAnnouncement": "Ya se puede corregir la entrega de {{ names }}."
+    },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
     "unknownTitle": "Desafío",
@@ -9625,10 +9630,6 @@
         "own": "Criterio propio",
         "none": "Sin criterio de corrección"
       },
-      "more": {
-        "title": "Más opciones",
-        "summary": "Rúbricas predefinidas y biblioteca del curso"
-      },
       "criteria": {
         "add": "Agregar criterios",
         "addRow": "Agregar criterio",
@@ -10574,7 +10575,7 @@
     "sqlExclusive": "Un ejercicio de solo SQL no lleva otras tecnologías. Desmarcá SQL para elegir otras.",
     "sqlNeedsJava": "La base H2 es de apps Java: marcá Java primero. Para un ejercicio de solo SQL, desmarcá las demás tecnologías.",
     "sqlDescription": "Sola, es un ejercicio de consultas: el alumno escribe SQL sobre las tablas que vos definís y se corrige comparando resultados. Con Java, es la base de datos del proyecto.",
-    "sqlInlineDescription": "Es el lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL».",
+    "sqlInlineDescription": "Es el lenguaje del archivo que el alumno lee: SQL.",
     "h2Name": "Base H2 en la app",
     "h2Role": "Con Java",
     "h2Description": "Base H2 en memoria dentro de la app Java, cargada con tu schema.sql y data.sql.",
@@ -10643,6 +10644,7 @@
       "retry": "Reintentar"
     },
     "notResolved": "Elegí las tecnologías y esperá a que se confirme la combinación antes de crear el desafío.",
+    "modalityUnavailable": "{{ type }} (no disponible con estas tecnologías)",
     "typeReplace": {
       "cancel": "Cancelar",
       "title": "Hay que cambiar la modalidad",
@@ -23789,7 +23791,18 @@
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
       "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números enteros entre -100 y 100 %.",
-      "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %."
+      "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %.",
+      "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
+      "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
+      "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales."
+    },
+    "steps": {
+      "label": "Pasos de la pregunta",
+      "question": "Pregunta",
+      "criterion": "Qué mira la IA",
+      "criteria": "Criterios con peso",
+      "next": "Siguiente",
+      "back": "Anterior"
     },
     "optionText": "Texto de la opción {{ n }}",
     "conceptN": "Concepto {{ n }}",
@@ -24295,13 +24308,6 @@
       "gradeDecimals": "Usá hasta 2 decimales."
     },
     "gradeHint": "Enter asienta la nota y pasa a la siguiente respuesta.",
-    "presets": {
-      "label": "Atajos de nota",
-      "zero": "0",
-      "half": "Mitad",
-      "max": "Máximo",
-      "set": "Poner {{ value }} de nota"
-    },
     "errors": {
       "forbidden": "No tenés permiso para corregir esta respuesta.",
       "notAvailable": "Esta respuesta no está disponible para corregir desde esta cuenta.",
@@ -28999,6 +29005,8 @@
         "size": "El borrador supera los 512 KB que admite la prueba.",
         "java": "El borrador necesita al menos un archivo .java de producción para probarlo.",
         "privateTests": "El borrador necesita al menos un test privado en tests/src/test/java/ para probarlo.",
+        "typescript": "El borrador necesita al menos un archivo .ts de producción (fuera de visible/ y de los tests) para probarlo.",
+        "privateTestsTypescript": "El borrador necesita al menos un test privado en tests/hidden/ para probarlo.",
         "grading": "El borrador necesita un tests/grading.yml con contenido para probarlo."
       },
       "testsTitle": "Tests de la validación guardada",
@@ -29206,14 +29214,21 @@
       "confirm": "Reemplazar archivos",
       "bugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "refactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **refactorización**.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
+      "springBugFixingReadme": "# Envíos: costo de despacho\n\nMódulo de ejemplo de Spring Boot (Java 21, Maven y JUnit 5) para un desafío de **corrección de errores**.\n\n## Dónde está el código\n\nEl módulo está en `components/api`: el código en `src/main/java`, los tests visibles en `src/test/java` y los tests privados aparte, en la carpeta `tests` del repositorio. `Application` y la configuración de Spring Boot ya están listas: no hace falta tocarlas.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\ncd components/api\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "springRefactoringReadme": "# Entradas: tabla de precios\n\nMódulo de ejemplo de Spring Boot (Java 21, Maven y JUnit 5) para un desafío de **refactorización**.\n\n## Dónde está el código\n\nEl módulo está en `components/api`: el código en `src/main/java`, los tests visibles en `src/test/java` y los tests privados aparte, en la carpeta `tests` del repositorio. `Application` y la configuración de Spring Boot ya están listas: no hace falta tocarlas.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\ncd components/api\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
       "error": "No se pudo cargar el desafío de ejemplo. El borrador no cambió.",
-      "unavailableNotJava": "El desafío de ejemplo solo existe para Java: este desafío usa otro lenguaje.",
+      "typescriptBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`shippingCostCents`, en `src/shipping.ts`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `RangeError`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "typescriptRefactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **refactorización**.\n\n## Qué hace\n\n`priceCents`, en `src/ticket-pricer.ts`, calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `RangeError`.\n\n## Qué se pide\n\nRefactorizá `priceCents` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
+      "unavailableNotJava": "El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript: este desafío usa otro lenguaje o tipo.",
       "unavailableComposed": "El desafío de ejemplo no se ofrece sobre un proyecto compuesto (carpeta components/), porque lo dejaría con dos árboles incompatibles.",
       "unavailablePending": "Esperá a que termine de prepararse la plantilla del repositorio: después vas a poder cargar el ejemplo.",
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
       "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
       "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
-      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar."
+      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar.",
+      "untouchedTitle": "Este desafío todavía tiene el ejercicio genérico de la plantilla",
+      "untouchedBugFixing": "Un desafío de corrección de errores necesita código con un error que un test privado detecte. Cargá el desafío de ejemplo o reemplazá el ejercicio por el tuyo antes de guardar.",
+      "untouchedRefactoring": "Un desafío de refactorización necesita código correcto con margen de mejora y una política en tests/refactoring.yml. Cargá el desafío de ejemplo o reemplazá el ejercicio por el tuyo antes de guardar."
     },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
@@ -38161,11 +38176,11 @@
           "csharp": "Lenguaje del servidor de .NET; puede llevar un frontend cuando la plataforma lo publica.",
           "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
           "h2": "Base de datos en memoria para una aplicación Java.",
-          "sql-query": "Desafío de consulta: se elige solo y pasa la modalidad a «Consulta SQL»."
+          "sql-query": "Desafío de consulta: es la tecnología de la modalidad «Consulta SQL» y se elige sola."
         },
         "inlineTechnologies": {
           "default": "Lenguaje del archivo que el alumno lee; no se ejecuta.",
-          "sql-query": "Lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL»."
+          "sql-query": "Lenguaje del archivo que el alumno lee: SQL."
         }
       }
     },
