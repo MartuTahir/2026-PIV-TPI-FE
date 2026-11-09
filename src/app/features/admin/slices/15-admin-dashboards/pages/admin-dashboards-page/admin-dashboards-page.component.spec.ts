@@ -941,5 +941,25 @@ describe('AdminDashboardsPageComponent', () => {
       // THEN
       expect(component.today()).toBe(todayIsoDate());
     });
+
+    it('accountingLazyLoading_doesNotFetchAccountingMetricsWhenOtherTabIsSelected', () => {
+      // GIVEN
+      const accountingSpy = vi.spyOn(fakeDashboardsService, 'getAccountingMetrics');
+      expect(component.selectedTab()).toBe('courses');
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(accountingSpy).not.toHaveBeenCalled();
+      expect(component.accountingLoading()).toBe(false);
+
+      // WHEN switching to accounting tab
+      component.onTabSelected('accounting');
+      fixture.detectChanges();
+
+      // THEN
+      expect(accountingSpy).toHaveBeenCalled();
+    });
   });
 });

@@ -117,7 +117,7 @@ export class AdminDashboardsPageComponent {
   readonly usersLoading = signal(true);
   readonly usersError = signal<string | null>(null);
 
-  readonly accountingLoading = signal(true);
+  readonly accountingLoading = signal(this.initialTab() === 'accounting');
   readonly accountingError = signal<string | null>(null);
 
   readonly marketLoading = signal(true);
@@ -226,14 +226,12 @@ export class AdminDashboardsPageComponent {
 
   /**
    * Evaluates queryRange and tab together so accounting metrics load lazily only when
-   * the active tab is 'accounting', avoiding unnecessary requests and loading indicators on other tabs.
-   * Listens also to dashboardsService.accountingRefreshSignal for instant invalidation.
+   * the active tab is 'accounting', avoiding unnecessary requests on other tabs.
    */
   private readonly accountingQueryRange = computed(() => {
     const range = this.queryRange();
     if (!range || this.selectedTab() !== 'accounting') return null;
-    const refreshKey = this.dashboardsService.accountingRefreshSignal();
-    return { ...range, refreshKey };
+    return range;
   });
 
   private readonly accountingQueryRange$ = toObservable(this.accountingQueryRange);
@@ -299,10 +297,7 @@ export class AdminDashboardsPageComponent {
       filter((query): query is NonNullable<typeof query> => query !== null),
       distinctUntilChanged(
         (prev, curr) =>
-          prev.from === curr.from &&
-          prev.to === curr.to &&
-          prev.courseId === curr.courseId &&
-          prev.refreshKey === curr.refreshKey,
+          prev.from === curr.from && prev.to === curr.to && prev.courseId === curr.courseId,
       ),
       tap(() => {
         this.accountingLoading.set(true);

@@ -46,18 +46,7 @@ type WireParameter = Omit<
   drift?: boolean;
 };
 
-/**
- * PageDto envelope returned by Backoffice when query contains page or size.
- */
-interface WirePageEnvelope<T> {
-  content?: T[];
-  page?: number;
-  size?: number;
-  total_elements?: number;
-  total_pages?: number;
-}
-
-export function toGlobalParameter({
+function toGlobalParameter({
   value_type,
   updated_at,
   owner_microservice,
@@ -99,42 +88,15 @@ export class ParametersService {
    * catalog still shows the static ones. The catalog tells a failure itself, so no global toast
    * repeats it.
    */
-  /**
-   * Reactive query for parameters stored in the Backoffice registry.
-   *
-   * Slices by page and size when pagination parameters are provided, receiving
-   * the PageDto envelope from GET /backoffice/parameters?page=X&size=Y.
-   * Accepts both flat arrays and paginated PageDto envelopes for robust backwards compatibility.
-   */
-  parametersResource(
-    pagination?: () => { page: number; size: number } | undefined,
-  ): HttpResourceRef<GlobalParameter[] | undefined> {
+  parametersResource(): HttpResourceRef<GlobalParameter[] | undefined> {
     return this.httpService.resource<GlobalParameter[]>(
       () => ({
         // The registry is the organization's own: a new scope fetches it again instead of keeping
         // the previous organization's list.
-        url: ((): string => {
-          const p = pagination?.();
-          const base = this.inScope(PARAMETERS_ENDPOINT);
-          return p !== undefined ? `${base}?page=${p.page}&size=${p.size}` : base;
-        })(),
+        url: this.inScope(PARAMETERS_ENDPOINT),
         context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
       }),
-      {
-        parse: (raw: unknown): GlobalParameter[] => {
-          if (Array.isArray(raw)) {
-            return (raw as WireParameter[]).map(toGlobalParameter);
-          }
-          if (
-            raw &&
-            typeof raw === 'object' &&
-            Array.isArray((raw as WirePageEnvelope<WireParameter>).content)
-          ) {
-            return ((raw as WirePageEnvelope<WireParameter>).content ?? []).map(toGlobalParameter);
-          }
-          return [];
-        },
-      },
+      { parse: raw => (Array.isArray(raw) ? (raw as WireParameter[]).map(toGlobalParameter) : []) },
     );
   }
 

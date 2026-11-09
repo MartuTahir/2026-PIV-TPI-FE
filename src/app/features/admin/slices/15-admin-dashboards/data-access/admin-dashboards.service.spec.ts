@@ -807,7 +807,7 @@ describe('AdminDashboardsService', () => {
     expect(sourceCallsCount).toBe(1);
   });
 
-  it('getAccountingMetrics_whenForceRefreshOrInvalidateCalled_clearsCacheAndRefetches', () => {
+  it('getAccountingMetrics_whenInvalidateCalled_clearsCacheAndRefetches', () => {
     // GIVEN
     let callsCount = 0;
     mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {

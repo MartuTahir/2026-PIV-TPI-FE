@@ -364,14 +364,19 @@ describe('IngestionMonitorPageComponent', () => {
 
   it('presetPeriod_updatesOverviewWindow', async () => {
     // GIVEN
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-10-28T12:00:00Z'));
     await createFixture({ period: '24h' });
 
-    // WHEN selecting a preset
+    // WHEN selecting 7d preset
     (fixture.componentInstance as unknown as { setPeriod: (val: string) => void }).setPeriod('7d');
     fixture.detectChanges();
 
-    // THEN preset is updated
+    // THEN preset and overview query window are updated
     expect(fixture.componentInstance.selectedPeriod()).toBe('7d');
+    expect(fixture.componentInstance.from()).toBe('2026-10-21T12:00:00.000Z');
+    expect(fixture.componentInstance.to()).toBe('2026-10-28T12:00:00.000Z');
+    expect(fakes.overviewFrom[0]()).toBe('2026-10-21T12:00:00.000Z');
   });
 
   it('summaryCards_renderSemanticTonesWithoutHintDescriptions', async () => {

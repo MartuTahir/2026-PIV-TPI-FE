@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject } from '@angular/core';
 import { HttpContext, HttpParams } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import {
@@ -145,16 +145,11 @@ export class AdminDashboardsService {
   /** Cache for accounting metrics with 5-minute freshness window. */
   private readonly accountingCache = new Map<string, CachedAccountingEntry>();
 
-  /** Signal used to trigger reactive invalidation of accounting metrics across all sessions/signals. */
-  readonly accountingRefreshSignal = signal<number>(0);
-
   /**
-   * Invalidates the accounting metrics cache and bumps the refresh signal,
-   * forcing all active consumers and signals to re-fetch fresh data immediately.
+   * Invalidates the accounting metrics cache, forcing subsequent queries to re-fetch fresh data.
    */
   invalidateAccountingMetrics(): void {
     this.accountingCache.clear();
-    this.accountingRefreshSignal.update(n => n + 1);
   }
 
   /**
@@ -300,7 +295,6 @@ export class AdminDashboardsService {
     from?: string,
     to?: string,
     courseId?: string,
-    forceRefresh = false,
   ): Observable<AccountingMetricsData> {
     // Without a source it emits nothing: there is no data, and no tab asks for it.
     if (!this.accountingSource) return EMPTY;
@@ -309,7 +303,7 @@ export class AdminDashboardsService {
     const now = Date.now();
     const cached = this.accountingCache.get(cacheKey);
 
-    if (!forceRefresh && cached && now - cached.timestamp < ACCOUNTING_METRICS_FRESHNESS_MS) {
+    if (cached && now - cached.timestamp < ACCOUNTING_METRICS_FRESHNESS_MS) {
       return cached.observable;
     }
 
