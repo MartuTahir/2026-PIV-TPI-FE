@@ -165,7 +165,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 /**
  * Container page: economy of the current user. A course switcher drives the
  * lives / coins / XP strip, the wallet (latest movements and auctions + compact inventory),
- * the full list of movements and the full inventory with drag and drop. "Mercado" leads to
+ * the full list of movements and the full inventory with drag and drop. "Tienda" leads to
  * the market of the course.
  */
 @Component({
@@ -295,7 +295,7 @@ export class AccountingPageComponent {
     }
   });
   constructor() {
-    // Recursos is a global section: the course is in the switcher, not in the trail.
+    // Billetera is a global section: the course is in the switcher, not in the trail.
     inject(BreadcrumbService).bindPageCrumbs(() => [{ label: this.section().label }]);
     // The screen never shows the request id: it goes to the logs, where support finds the case.
     // The effects run after construction, once the errors below are defined.
@@ -460,7 +460,7 @@ export class AccountingPageComponent {
 
   /**
    * The course named by the URL; without one (or if it disappeared), the course opened last (so
-   * Recursos, opened from inside a course, shows that course), then the one last seen in the tab,
+   * Billetera, opened from inside a course, shows that course), then the one last seen in the tab,
    * and only then the first one.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
@@ -821,7 +821,7 @@ export class AccountingPageComponent {
     if (courseId === this.activeCourseId()) {
       return;
     }
-    // The picked course is the one opened last: Recursos, Mercado and the rest open it next time.
+    // The picked course is the one opened last: Billetera, Tienda and the rest open it next time.
     recordCourseAccess(courseId);
     void this.router.navigate([], {
       relativeTo: this.route,

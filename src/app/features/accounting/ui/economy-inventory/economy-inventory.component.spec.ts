@@ -192,7 +192,7 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.suitcase h2')?.textContent?.trim()).toBe('Ítems equipados');
     expect(host.querySelector('.suitcase app-item-viewer-3d')).not.toBeNull();
     expect(host.querySelector('.suitcase')?.getAttribute('aria-label')).toBe(
-      'Maleta de Angular Avanzado',
+      'Mochila de Angular Avanzado',
     );
   });
 
@@ -756,7 +756,7 @@ describe('EconomyInventoryComponent', () => {
     expect(boxes.every(box => !box.disabled)).toBe(true);
   });
 
-  it('filters by "Tipo": the Mercado types and Otros always, the rest only when owned, no lives', () => {
+  it('filters by "Tipo": the Tienda types and Otros always, the rest only when owned, no lives', () => {
     show({
       ...course,
       equippedItems: [],
@@ -833,14 +833,14 @@ describe('EconomyInventoryComponent', () => {
       document.querySelectorAll<HTMLButtonElement>('.popup generic-button button'),
     ).find(button => button.textContent?.includes('Equipar'));
     expect(equip?.disabled).toBe(true);
-    expect(text()).not.toContain('Guardando tu equipamiento');
+    expect(text()).not.toContain('Guardando tu mochila');
 
     fixture.componentRef.setInput('saving', false);
     fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
     fixture.detectChanges();
 
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-      'No pudimos guardar tu equipamiento',
+      'No pudimos guardar tu mochila',
     );
   });
 

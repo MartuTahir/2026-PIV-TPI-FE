@@ -85,7 +85,7 @@ export type SuitcaseDragData =
   host: { role: 'region', '[attr.aria-label]': 'label()' },
 })
 export class InventorySuitcaseComponent {
-  /** Name of the backpack, e.g. "Maleta de Angular Avanzado". */
+  /** Name of the backpack, e.g. "Mochila de Angular Avanzado". */
   readonly label = input.required<string>();
   /** Menu layout: backpack beside its compartments when the container has enough room. */
   readonly horizontal = input(false);

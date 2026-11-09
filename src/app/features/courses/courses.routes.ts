@@ -686,7 +686,7 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
-        // Old links to the student's wallet and inventory of this course: Recursos is global now,
+        // Old links to the student's wallet and inventory of this course: Billetera is global now,
         // so they land on `/accounting?course=` (COURSE_INVENTORY_ROUTES).
         path: 'inventory',
         canActivate: [cohortStudentGuard],
@@ -854,7 +854,7 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.nav.market'),
         canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
-        // Mercado is a global section: no course header or tabs, the market's own course switcher.
+        // Tienda is a global section: no course header or tabs, the market's own course switcher.
         data: { preload: true, outsideCourse: true },
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
@@ -871,7 +871,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'catalog',
-            // Names the market tab in the trail (Inicio › Mercado › Tienda), as the others do.
+            // Names the market tab in the trail (Inicio › Tienda › Catálogo), as the others do.
             title: titleOf('marketplace.header.tabs.store'),
             loadComponent: () =>
               import('../marketplace/pages/catalog-page/catalog-page.component').then(

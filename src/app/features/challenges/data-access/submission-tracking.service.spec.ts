@@ -29,7 +29,8 @@ describe('SubmissionTrackingService', () => {
   });
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
-  function flushContext(): void {
+  const participants = courses + '/participants?page=0&size=100&role=STUDENT';
+  function flushContext(people: object[] = []): void {
     http.expectOne(root).flush({
       id: 'challenge-1',
       status: 'PUBLISHED',
@@ -40,6 +41,7 @@ describe('SubmissionTrackingService', () => {
       .expectOne(root + '/versiones')
       .flush([{ id: 'version-2', version_number: 2, title: 'Real challenge' }]);
     http.expectOne(courses).flush({ id: 'cohort-1' });
+    http.expectOne(participants).flush({ content: people, page: 0, total_pages: 1 });
   }
   function flushPage(suffix: string, content: unknown[]): void {
     http
@@ -110,6 +112,31 @@ describe('SubmissionTrackingService', () => {
       }),
     ]);
   });
+  it('names the students by user id from the participants list, whatever the legajo', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    flushContext([
+      { user_id: 's1', full_name: 'Ana Perez', role: 'STUDENT' },
+      { user_id: 's2', first_name: 'Luis', last_name: 'Gomez', role: 'STUDENT' },
+    ]);
+    flushPage('students', []);
+    flushPage('enrollments', [enrolled('s1')]);
+    http.expectOne(attempts).flush([]);
+    expect(result?.names.get('s1')).toBe('Ana Perez');
+    expect(result?.names.get('s2')).toBe('Luis Gomez');
+  });
+  it('degrades to the roster names when the participants list is refused', () => {
+    let result: TrackingSnapshot | undefined;
+    service.load(context).subscribe(value => (result = value));
+    http.expectOne(root).flush({ id: 'challenge-1', current_version: 2, type: 'PRACTICAL' });
+    http.expectOne(root + '/versiones').flush([]);
+    http.expectOne(courses).flush({ id: 'cohort-1' });
+    http.expectOne(participants).flush({}, { status: 403, statusText: 'Forbidden' });
+    flushPage('students', []);
+    flushPage('enrollments', []);
+    expect(result?.names.size).toBe(0);
+    expect(result?.rosterUnavailable).toBe(false);
+  });
   it('resolves a cohort with no students without a fabricated fallback', () => {
     let result: TrackingSnapshot | undefined;
     service.load(context).subscribe(value => (result = value));
@@ -151,6 +178,7 @@ describe('SubmissionTrackingService', () => {
     catalog.flush({ id: 'challenge-1', current_version: 2, type: 'PRACTICAL' });
     http.expectOne(root + '/versiones').flush([]);
     cohort.flush({ id: 'cohort-1' });
+    http.expectOne(participants).flush({ content: [], page: 0, total_pages: 0 });
     flushPage('students', []);
     flushPage('enrollments', [enrolled('s1')]);
     expect(http.expectOne(attempts).request.context.get(SKIP_ERROR_TOAST)).toBe(true);
@@ -192,8 +220,8 @@ describe('SubmissionTrackingService', () => {
     selected.set(context);
     TestBed.tick();
     const pending = http.match(() => true);
-    // Catalogue, version history, cohort, roster and enrollments.
-    expect(pending.length).toBe(5);
+    // Catalogue, version history, cohort, participants, roster and enrollments.
+    expect(pending.length).toBe(6);
     selected.set(undefined);
     TestBed.tick();
     expect(pending.every(request => request.cancelled)).toBe(true);

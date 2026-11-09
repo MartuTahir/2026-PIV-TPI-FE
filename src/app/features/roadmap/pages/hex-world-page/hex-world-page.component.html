@@ -953,6 +953,7 @@
         [courseId]="courseId"
         [rewardCoins]="chestStatus()?.rewardCoins ?? 2"
         (closed)="closeRewardChest()"
+        (started)="markChestStarted()"
         (won)="celebrateChest()"
       />
     }

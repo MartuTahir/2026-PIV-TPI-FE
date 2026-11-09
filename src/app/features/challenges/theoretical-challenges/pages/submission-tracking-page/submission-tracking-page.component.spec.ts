@@ -75,6 +75,7 @@ const data: TrackingSnapshot = {
     },
   ],
   rosterUnavailable: false,
+  names: new Map(),
 };
 
 describe('TheoreticalSubmissionTrackingPageComponent', () => {

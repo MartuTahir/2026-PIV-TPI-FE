@@ -898,6 +898,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.titleError()).not.toBe('');
   });
 
+  describe('«Siguiente» with invalid data', () => {
+    it('is blocked while the challenge step is invalid and free once it is valid', () => {
+      expect(page.nextBlocked()).toBe(true);
+
+      page.form.title.set('Parcial');
+
+      expect(page.nextBlocked()).toBe(false);
+    });
+
+    it('is blocked again when the rules hold an invalid approval threshold', () => {
+      page.form.title.set('Parcial');
+      page.next();
+      expect(page.step()).toBe('rules');
+
+      for (const invalid of ['150', '-5', '60.5', '']) {
+        page.form.approvalThreshold.set(invalid);
+        expect(page.nextBlocked()).toBe(true);
+      }
+
+      page.form.approvalThreshold.set('60');
+      expect(page.nextBlocked()).toBe(false);
+    });
+  });
+
   /** Fills the challenge step with a practical challenge and walks to «Contenido». */
   function reachPracticalContent(): void {
     page.form.title.set('Parcial');
@@ -2059,6 +2083,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('holds the navigation while a save is running so the publish is not cancelled', async () => {
+    expect(page.canLeave('/elsewhere')).toBe(true);
+
+    page.saving.set(true);
+
+    const held = page.canLeave('/elsewhere') as Promise<boolean>;
+    expect(held).toBeInstanceOf(Promise);
+    expect(page.pendingNavigation()).toBeNull();
+
+    page.saving.set(false);
+    fixture.detectChanges();
+
+    await expect(held).resolves.toBe(false);
+    expect(page.canLeave('/elsewhere')).toBe(true);
+  });
+
+  it('warns on browser unload while a save is running', () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    page.onBeforeUnload(event);
+    expect(event.defaultPrevented).toBe(false);
+
+    page.saving.set(true);
+    page.onBeforeUnload(event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('asks before leaving once something was typed', () => {
     expect(page.canLeave('/elsewhere')).toBe(true);
 
@@ -2871,6 +2922,43 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
   });
 });
 
+describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const nextButton = (): Element | undefined =>
+    [...host().querySelectorAll('footer.cn-actions generic-button')].find(
+      button => button.textContent?.trim() === 'Siguiente',
+    );
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('is disabled with an invalid step and says why', () => {
+    expect(nextButton()).toBeDefined();
+    expect(page.nextBlocked()).toBe(true);
+    expect(host().querySelector('[data-testid="next-blocked-hint"]')).not.toBeNull();
+  });
+
+  it('is enabled once the step is valid', () => {
+    page.form.title.set('Parcial');
+    fixture.detectChanges();
+
+    expect(page.nextBlocked()).toBe(false);
+    expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
   beforeEach(async () => {
     await createPage({ realTemplate: true });
@@ -2879,6 +2967,7 @@ describe('ChallengeNodeCreatePageComponent first step (issue #2284)', () => {
   afterEach(() => {
     TestBed.inject(HttpTestingController)
       .match(() => true)
+      .filter(request => !request.cancelled)
       .forEach(request => request.flush({}));
   });
 
