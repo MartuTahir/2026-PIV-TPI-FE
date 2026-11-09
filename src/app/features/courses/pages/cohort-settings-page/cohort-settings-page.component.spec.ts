@@ -34,6 +34,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import { CoursesService } from '../../data-access/courses.service';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -253,6 +254,18 @@ describe('CohortSettingsPageComponent', () => {
         { provide: TheoryBankService, useValue: questionBank },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
+        {
+          provide: CourseStreaksService,
+          useValue: {
+            settingsResource: (): object => ({
+              hasValue: (): boolean => false,
+              value: (): undefined => undefined,
+              error: (): null => null,
+              isLoading: (): boolean => false,
+              reload: vi.fn(),
+            }),
+          },
+        },
       ],
     }).compileComponents();
 

@@ -12,13 +12,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { finalize } from 'rxjs';
 
-import { GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
+import { GenericPageLoading } from '@2026-p4-fe/ui';
 
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CohortStreakSettings } from '../../data-access/course-streaks.models';
 import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { streakSettingsDraft, streakSettingsPayload } from '../../data-access/course-streaks.view';
@@ -36,20 +34,9 @@ import { CohortStreakSettingsEditorComponent } from '../../ui/cohort-streak-sett
 @Component({
   selector: 'app-cohort-streak-settings-panel',
   standalone: true,
-  imports: [
-    CohortStreakSettingsEditorComponent,
-    ErrorStateComponent,
-    GenericCallout,
-    GenericPageLoading,
-    TPipe,
-  ],
+  imports: [CohortStreakSettingsEditorComponent, ErrorStateComponent, GenericPageLoading, TPipe],
   template: `
     <div class="streak-settings">
-      @if (readOnlyReason()) {
-        <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
-          <p>{{ readOnlyReason() }}</p>
-        </generic-callout>
-      }
       @if (resource.isLoading()) {
         <generic-page-loading [title]="'courses.streaks.settings.loading' | t" [level]="3" />
       } @else if (resource.error()) {
@@ -81,24 +68,13 @@ export class CohortStreakSettingsPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly service = inject(CourseStreaksService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly permissions = inject(PermissionsService);
   private readonly editor = viewChild(CohortStreakSettingsEditorComponent);
 
   private readonly cohort = this.facade.cohort;
-  private readonly canConfigure = computed(() => this.permissions.can('configureCohortParameters'));
 
-  /** Why the streaks cannot be edited, or an empty string when they can. */
-  readonly readOnlyReason = computed(() => {
-    this.i18n.lang();
-    const hasWriteRole = this.canConfigure() && this.facade.hasWriteRole();
-    const key = cohortReadOnlyReasonKey(this.cohort()?.status, hasWriteRole);
-    return key ? this.i18n.t(key) : '';
-  });
-  /** Whether the streaks are locked, also while the cohort reloads (which shows no reason). */
-  readonly readOnly = computed(() => !(this.canConfigure() && this.facade.canWrite()));
-  readonly resource = this.service.settingsResource(() =>
-    this.canConfigure() ? this.cohort()?.id : undefined,
-  );
+  /** Whether the streaks are locked; the cohort layout already explains why to the person. */
+  readonly readOnly = computed(() => !this.facade.canWrite());
+  readonly resource = this.service.settingsResource(() => this.cohort()?.id);
   readonly settings = linkedSignal(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,
   );

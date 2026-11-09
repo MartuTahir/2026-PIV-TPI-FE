@@ -5,7 +5,6 @@ import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -26,7 +25,6 @@ describe('CohortStreakSettingsPanelComponent', () => {
   let saveStreaks: ReturnType<typeof vi.fn>;
   let streakReload: ReturnType<typeof vi.fn>;
   let requestedIds: (string | undefined)[];
-  let mayConfigure: ReturnType<typeof signal<boolean>>;
 
   const cohort: CourseCohortDetail = {
     id: 'cohort-1',
@@ -65,18 +63,10 @@ describe('CohortStreakSettingsPanelComponent', () => {
     streakReload = vi.fn();
     saveStreaks = vi.fn(() => of(streakSettingsFixture()));
     requestedIds = [];
-    mayConfigure = signal(true);
     await TestBed.configureTestingModule({
       imports: [CohortStreakSettingsPanelComponent],
       providers: [
         provideSpanishI18n(),
-        {
-          provide: PermissionsService,
-          useValue: {
-            can: (capability: string): boolean =>
-              capability === 'configureCohortParameters' && mayConfigure(),
-          },
-        },
         {
           provide: CourseStreaksService,
           useValue: {
@@ -193,23 +183,14 @@ describe('CohortStreakSettingsPanelComponent', () => {
     expect(component.retryAllowed()).toBe(true);
   });
 
-  it('does not read the settings without permission to configure streaks', () => {
-    mayConfigure.set(false);
-    fixture = TestBed.createComponent(CohortStreakSettingsPanelComponent);
-    fixture.detectChanges();
-
-    expect(requestedIds.at(-1)).toBeUndefined();
-  });
-
-  it('shows the settings read-only to a professor without write access and explains why', () => {
+  it('shows the settings read-only to a professor without write access', () => {
     withMembership(false);
     fixture.detectChanges();
 
     expect(editor()!.readOnly()).toBe(true);
-    expect(text()).toContain(es.t('courses.settings.readOnlyAccess'));
   });
 
-  it('blocks writes for archived cohorts, read-only teachers, missing permission and invalid payloads', () => {
+  it('blocks writes for archived cohorts, read-only teachers and invalid payloads', () => {
     const settings = streakSettingsFixture();
     facade.setCohort({ ...cohort, status: 'ARCHIVED' });
     component.save(settings);
@@ -217,9 +198,6 @@ describe('CohortStreakSettingsPanelComponent', () => {
     withMembership(false);
     component.save(settings);
     withMembership(true);
-    mayConfigure.set(false);
-    component.save(settings);
-    mayConfigure.set(true);
     settings.dailyGoal.targetChallenges = 0;
     component.save(settings);
 

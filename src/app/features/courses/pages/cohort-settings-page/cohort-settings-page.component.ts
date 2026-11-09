@@ -70,7 +70,6 @@ import {
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortStreakSettingsPanelComponent } from './cohort-streak-settings-panel.component';
 import {
   CourseCohortFormModalComponent,
@@ -247,14 +246,11 @@ function deleteCohortErrorKey(status: number): string {
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
           [gitConnected]="gitConnected()"
-          [showStreaks]="canConfigureStreaks()"
           [saveError]="saveError()"
           [saveSuccess]="saveSuccess()"
           (saved)="save($event)"
         >
-          @if (canConfigureStreaks()) {
-            <app-cohort-streak-settings-panel settingsStreaks />
-          }
+          <app-cohort-streak-settings-panel settingsStreaks />
 
           <app-cohort-git-integration
             settingsIntegrations
@@ -461,11 +457,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly externalGroups = inject(ExternalGroupsService);
-  private readonly permissions = inject(PermissionsService);
   private readonly streakPanel = viewChild(CohortStreakSettingsPanelComponent);
-
-  /** The streaks are cohort configuration: who may configure the cohort sees their section. */
-  readonly canConfigureStreaks = computed(() => this.permissions.can('configureCohortParameters'));
 
   readonly cohort = this.facade.cohort;
   /** External groups of the cohort, read to summarize the integrations while closed. */
