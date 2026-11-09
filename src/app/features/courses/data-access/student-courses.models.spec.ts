@@ -2,6 +2,7 @@ import { formatIsoDay } from '../../../core/format';
 
 import {
   StudentCourse,
+  courseCategoryOf,
   filterStudentCourses,
   freeLivesOf,
   toStudentCourse,
@@ -236,5 +237,18 @@ describe('filterStudentCourses', () => {
       'o',
       'b',
     ]);
+  });
+});
+
+describe('courseCategoryOf', () => {
+  it('gives a course the same kit category every time, from 1 to 8', () => {
+    const ids = ['c-1', 'c-2', '534177d8-ff5e-4701-889b-05a861596ea9', ''];
+    for (const id of ids) {
+      const category = courseCategoryOf(id);
+      expect(category).toBe(courseCategoryOf(id));
+      expect(category).toBeGreaterThanOrEqual(1);
+      expect(category).toBeLessThanOrEqual(8);
+    }
+    expect(new Set(['a', 'b', 'c', 'd', 'e'].map(courseCategoryOf)).size).toBeGreaterThan(1);
   });
 });

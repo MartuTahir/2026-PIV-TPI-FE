@@ -127,7 +127,7 @@ describe('ShopCourseItemComponent', () => {
 
     expect(fixture.componentInstance.summary()).toBeNull();
     expect(text('.wallet-line')).toBe('');
-    expect(text('.vit-foot')).toContain('Entrar al mercado');
+    expect(text('.vit-foot')).toContain('Entrar a la tienda');
   });
 
   it('shows catalog figures independently of accounting', () => {
@@ -152,7 +152,7 @@ describe('ShopCourseItemComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.summary()?.activeOffers).toBe(0);
-    expect(text('.vit-foot')).toContain('Ver mercado');
+    expect(text('.vit-foot')).toContain('Ver tienda');
   });
 
   it('tells the student the course has no offers, not that they did not publish any', () => {

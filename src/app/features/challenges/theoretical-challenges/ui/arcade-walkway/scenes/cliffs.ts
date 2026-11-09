@@ -30,6 +30,15 @@ export const MEADOW_SCENE: SceneArt = {
       portrait: `${ART}/cliffs/portraits/splinter.png`,
     },
   ],
+  finalCharacter: {
+    idle: {
+      image: `${ART}/cliffs/characters/celestial-bull-idle.png`,
+      frames: 8,
+      frameSeconds: 0.25,
+    },
+    scale: 0.55,
+    portrait: `${ART}/cliffs/portraits/celestial-bull.png`,
+  },
   charactersFaceRight: false,
   player: {
     idle: { image: `${ART}/cliffs/characters/player-idle.png`, frames: 4 },

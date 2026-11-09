@@ -152,7 +152,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'accounting',
           title: sectionTitle('wallet'),
-          // The sidebar item (Recursos) and the page's own section name the trail.
+          // The sidebar item (Billetera) and the page's own section name the trail.
           data: { preload: true, breadcrumbHidden: true },
           canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>

@@ -48,6 +48,16 @@ export function xpPercent(stats: StudentCourseStats): number {
   return Math.min(100, Math.max(0, Math.round((stats.currentXp / stats.levelXp) * 100)));
 }
 
+/**
+ * Kit category (1–8, `--category-N`) for a course without its own colour. Derived from the id, so a
+ * course keeps it across tabs, searches, sort orders and screens.
+ */
+export function courseCategoryOf(courseId: string): number {
+  let hash = 0;
+  for (const char of courseId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return (hash % 8) + 1;
+}
+
 /** Teaching staff member assigned to the cohort. */
 export interface StudentProfessor {
   readonly id?: string;

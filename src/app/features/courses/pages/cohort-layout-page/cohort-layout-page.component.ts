@@ -149,7 +149,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           </app-error-state>
         </div>
       } @else if (cohort(); as currentCohort) {
-        <!-- A global section shown for one course (Mercado) brings its own course switcher. -->
+        <!-- A global section shown for one course (Tienda) brings its own course switcher. -->
         @if (!outsideCourse()) {
           <app-cohort-professor-header
             [cohort]="currentCohort"
@@ -625,7 +625,7 @@ export class CohortLayoutPageComponent {
       }
     });
     // Whatever way the person came in (a switcher, the sidebar, a link), this is now the course
-    // opened last: the global sections (Recursos, the sidebar shortcuts) open it next time.
+    // opened last: the global sections (Billetera, the sidebar shortcuts) open it next time.
     effect(() => {
       const id = this.cohort()?.id;
       if (id) recordCourseAccess(id);

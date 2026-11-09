@@ -17,7 +17,10 @@ const OWNER = 'defined by Jeronimo Guemberena, 2026-10-21';
  * belongs to another team, so the type asks for an entry only for the topics listed here.
  */
 export const COMMUNITY_HELP_SOURCES: Readonly<
-  Record<'reports' | 'audit' | 'moderators' | 'firstResponse', HelpSources>
+  Record<
+    'reports' | 'audit' | 'moderators' | 'firstResponse' | 'forums' | 'validation',
+    HelpSources
+  >
 > = {
   reports: [
     `${MODERATION}/services/ReportModerationService.java (resolves a pending report as RESOLVED or DISMISSED)`,
@@ -39,4 +42,14 @@ export const COMMUNITY_HELP_SOURCES: Readonly<
     OWNER,
   ],
   firstResponse: ['defined by Jeronimo Guemberena, 2026-11-04'],
+  forums: [
+    'tpi-community@c9db6df0:src/main/java/ar/edu/utn/frc/tup/p4/community/forums',
+    '2026-PIV-TPI-FE:src/app/features/community/pages/feed-page/feed-page.component.html (forum list actions: + Nuevo foro, Ordenar foros, archivar, restaurar, eliminar)',
+    'defined by Jeronimo Guemberena, 2026-11-08',
+  ],
+  validation: [
+    `${PERMISSIONS} (canValidateOfficially: staff/admin only)`,
+    '2026-PIV-TPI-FE:src/app/features/community/pages/thread-page/thread-page.component.html (button Validar / Quitar validación, badge Validada por el docente)',
+    'defined by Jeronimo Guemberena, 2026-11-08',
+  ],
 };

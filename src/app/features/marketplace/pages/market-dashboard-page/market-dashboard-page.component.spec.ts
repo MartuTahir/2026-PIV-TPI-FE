@@ -467,7 +467,7 @@ describe('MarketDashboardPageComponent', () => {
     it('links the store from the heading, as a button', () => {
       const link = element().querySelector<HTMLAnchorElement>('.section-title a');
       expect(link?.getAttribute('href')).toBe('/courses/c-1/market/catalog');
-      expect(link?.textContent?.trim()).toBe('Ver toda la tienda');
+      expect(link?.textContent?.trim()).toBe('Ver todo el catálogo');
       expect(link?.classList.contains('tpi-btn-secondary')).toBe(true);
       expect(link?.querySelector('generic-icon')).not.toBeNull();
     });
