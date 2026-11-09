@@ -39500,7 +39500,8 @@
       "contact": "Contato de dados",
       "registration": "Inscrição na AAIP",
       "notRegistered": "Base não inscrita no Registro da AAIP (trâmite pendente)",
-      "unknown": "Não informado"
+      "unknown": "Não informado",
+      "registered": "Inscrita no Registro da AAIP, n.º {{ number }}"
     },
     "form": {
       "title": "Exercer um direito",
@@ -39707,7 +39708,10 @@
         "notSent": "Não foi possível enviar o código. Tente de novo.",
         "noAccount": "Sua sessão venceu. Entre de novo.",
         "generic": "Não conseguimos pedir o código. Tente de novo em instantes."
-      }
+      },
+      "totpRequiredTitle": "Você precisa do app autenticador",
+      "totpRequired": "Para resolver pedidos, o código precisa vir do seu app autenticador; um código por e-mail não basta. Ative em seu perfil, em Segurança, e tente de novo.",
+      "totpRequiredLink": "Ativar em Perfil → Segurança"
     },
     "errors": {
       "generic": "Não conseguimos concluir a ação. Tente novamente."

@@ -403,6 +403,7 @@ export class RequestDrawerComponent {
       title: this.i18n.t(`privacy.decisions.${decision}`),
       message: this.i18n.t('privacy.drawer.decision.confirm'),
       destructive: decision === 'REJECT',
+      requiresTotp: true,
       confirmLabelKey: 'privacy.drawer.decision.button',
       successKey: 'privacy.drawer.saved',
       run: confirmation =>
@@ -433,6 +434,7 @@ export class RequestDrawerComponent {
       // Executing an access request only exports data: the typed scope is for the irreversible ones.
       scopeToType: request.type === 'ACCESS' ? undefined : request.number,
       destructive: request.type === 'ERASURE',
+      requiresTotp: true,
       confirmLabelKey: 'privacy.drawer.execute.button',
       successKey: 'privacy.drawer.saved',
       run: confirmation => this.api.execute(this.scope(), id, confirmation),

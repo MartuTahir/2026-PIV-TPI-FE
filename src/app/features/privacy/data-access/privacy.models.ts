@@ -111,9 +111,12 @@ export interface PrivacyProfile {
   readonly aaipRegistration?: string | null;
 }
 
+/** Whether the database is registered with the AAIP; the number itself is in the profile. */
+export type AaipStatus = 'REGISTERED' | 'NOT_REGISTERED';
+
 export interface PrivacyOverview {
   readonly profile: PrivacyProfile;
-  readonly aaipNotice?: string;
+  readonly aaipStatus?: AaipStatus;
   readonly openRequests: number;
   readonly terms: readonly Term[];
 }
@@ -121,7 +124,7 @@ export interface PrivacyOverview {
 export interface PublicTerms {
   readonly organizationSlug: string;
   readonly profile: PrivacyProfile;
-  readonly aaipNotice?: string;
+  readonly aaipStatus?: AaipStatus;
   readonly terms: readonly Term[];
 }
 

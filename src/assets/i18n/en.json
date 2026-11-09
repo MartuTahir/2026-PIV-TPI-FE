@@ -39500,7 +39500,8 @@
       "contact": "Data contact",
       "registration": "AAIP registration",
       "notRegistered": "Database not registered with the AAIP (procedure pending)",
-      "unknown": "Not provided"
+      "unknown": "Not provided",
+      "registered": "Registered with the AAIP, no. {{ number }}"
     },
     "form": {
       "title": "Exercise a right",
@@ -39707,7 +39708,10 @@
         "notSent": "The code could not be sent. Try again.",
         "noAccount": "Your session expired. Sign in again.",
         "generic": "We could not ask for the code. Try again in a moment."
-      }
+      },
+      "totpRequiredTitle": "You need the authenticator app",
+      "totpRequired": "To resolve requests the code must come from your authenticator app; an e-mailed code is not enough. Turn it on in your profile, under Security, and try again.",
+      "totpRequiredLink": "Turn on in Profile → Security"
     },
     "errors": {
       "generic": "We could not complete the action. Try again."

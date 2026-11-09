@@ -14,7 +14,7 @@
       </generic-button>
     </generic-callout>
   } @else {
-    <app-aaip-legend [profile]="overview()?.profile" [notice]="overview()?.aaipNotice" />
+    <app-aaip-legend [profile]="overview()?.profile" [status]="overview()?.aaipStatus" />
   }
 
   @if (underReview()) {

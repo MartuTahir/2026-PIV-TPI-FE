@@ -17,6 +17,7 @@ import { StrongConfirmationDialogComponent } from '../strong-confirmation-dialog
       [message]="request?.message ?? ''"
       [scopeToType]="request?.scopeToType ?? ''"
       [destructive]="request?.destructive ?? false"
+      [requiresTotp]="request?.requiresTotp ?? false"
       [confirmLabelKey]="request?.confirmLabelKey ?? 'privacy.confirm.confirm'"
       [busy]="flow().busy()"
       [error]="flow().error()"

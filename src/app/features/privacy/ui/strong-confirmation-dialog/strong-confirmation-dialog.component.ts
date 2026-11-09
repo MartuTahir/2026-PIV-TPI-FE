@@ -13,11 +13,14 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericInput,
   GenericModal,
   GenericOtpInput,
 } from '@2026-p4-fe/ui';
+
+import { RouterLink } from '@angular/router';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
@@ -47,11 +50,13 @@ type Step = 'password' | 'code';
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericInput,
     GenericModal,
     GenericOtpInput,
     OverlayFocusDirective,
+    RouterLink,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,39 +88,59 @@ type Step = 'password' | 'code';
           />
         </div>
       } @else {
-        <div class="form">
-          @if (expired()) {
-            <generic-callout tone="warning" [live]="true">
-              {{ 'privacy.confirm.expired' | t }}
-            </generic-callout>
-          } @else if (delivery()?.method === 'TOTP') {
-            <generic-callout tone="info">{{ 'privacy.confirm.sentApp' | t }}</generic-callout>
-          } @else {
-            <generic-callout tone="info" [live]="true">
-              {{
-                'privacy.confirm.sentMail'
-                  | t: { mail: delivery()?.maskedEmail ?? '', minutes: minutesLeft() }
-              }}
-            </generic-callout>
-          }
-          <generic-otp-input
-            [label]="'privacy.confirm.code' | t"
-            [length]="6"
-            [disabled]="busy() || expired()"
-            [(value)]="code"
-          />
-          <p class="hint">{{ 'privacy.confirm.codeHint' | t }}</p>
-          @if (scopeToType()) {
-            <generic-input
-              [label]="'privacy.confirm.typeScope' | t: { scope: scopeToType() }"
-              [required]="true"
-              [disabled]="busy()"
-              [hint]="'privacy.confirm.typeScopeHint' | t"
-              [value]="typed()"
-              (valueChange)="typed.set($event)"
+        @if (needsApp()) {
+          <generic-callout
+            tone="warning"
+            [live]="true"
+            [title]="'privacy.confirm.totpRequiredTitle' | t"
+          >
+            <p>{{ 'privacy.confirm.totpRequired' | t }}</p>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              routerLink="/profile"
+              [queryParams]="{ tab: 'security' }"
+              (click)="cancelled.emit()"
+            >
+              {{ 'privacy.confirm.totpRequiredLink' | t }}
+            </a>
+          </generic-callout>
+        } @else {
+          <div class="form">
+            @if (expired()) {
+              <generic-callout tone="warning" [live]="true">
+                {{ 'privacy.confirm.expired' | t }}
+              </generic-callout>
+            } @else if (delivery()?.method === 'TOTP') {
+              <generic-callout tone="info">{{ 'privacy.confirm.sentApp' | t }}</generic-callout>
+            } @else {
+              <generic-callout tone="info" [live]="true">
+                {{
+                  'privacy.confirm.sentMail'
+                    | t: { mail: delivery()?.maskedEmail ?? '', minutes: minutesLeft() }
+                }}
+              </generic-callout>
+            }
+            <generic-otp-input
+              [label]="'privacy.confirm.code' | t"
+              [length]="6"
+              [disabled]="busy() || expired()"
+              [(value)]="code"
             />
-          }
-        </div>
+            <p class="hint">{{ 'privacy.confirm.codeHint' | t }}</p>
+            @if (scopeToType()) {
+              <generic-input
+                [label]="'privacy.confirm.typeScope' | t: { scope: scopeToType() }"
+                [required]="true"
+                [disabled]="busy()"
+                [hint]="'privacy.confirm.typeScopeHint' | t"
+                [value]="typed()"
+                (valueChange)="typed.set($event)"
+              />
+            }
+          </div>
+        }
       }
 
       @if (sendError()) {
@@ -141,7 +166,7 @@ type Step = 'password' | 'code';
           <generic-button variant="ghost" [disabled]="busy() || sending()" (click)="back()">
             {{ 'privacy.confirm.back' | t }}
           </generic-button>
-          @if (delivery()?.method !== 'TOTP') {
+          @if (delivery()?.method !== 'TOTP' && !needsApp()) {
             <generic-button
               variant="secondary"
               [disabled]="busy() || sending()"
@@ -175,6 +200,8 @@ export class StrongConfirmationDialogComponent {
   /** Text the person must type for an irreversible action; empty for a plain confirmation. */
   readonly scopeToType = input('');
   readonly destructive = input(false);
+  /** The action is of a resolver: it needs the authenticator app, an e-mailed code is refused. */
+  readonly requiresTotp = input(false);
   readonly busy = input(false);
   /** Message of the last failure of the action, already in the person language. */
   readonly error = input('');
@@ -193,6 +220,10 @@ export class StrongConfirmationDialogComponent {
   private readonly expiresAt = signal<number | null>(null);
   private readonly now = signal(Date.now());
 
+  /** The code was mailed but this action will only take one from the authenticator app. */
+  protected readonly needsApp = computed(
+    () => this.requiresTotp() && this.delivery() !== null && this.delivery()?.method !== 'TOTP',
+  );
   protected readonly expired = computed(() => {
     const at = this.expiresAt();
     return at !== null && this.now() >= at;
@@ -204,6 +235,7 @@ export class StrongConfirmationDialogComponent {
   protected readonly ready = computed(
     () =>
       this.step() === 'code' &&
+      !this.needsApp() &&
       !this.expired() &&
       this.password().length > 0 &&
       this.code().length === 6 &&

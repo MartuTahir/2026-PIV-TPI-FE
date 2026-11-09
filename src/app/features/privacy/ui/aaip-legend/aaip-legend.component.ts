@@ -5,7 +5,7 @@ import { computed } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { inject } from '@angular/core';
-import type { PrivacyProfile } from '../../data-access/privacy.models';
+import type { AaipStatus, PrivacyProfile } from '../../data-access/privacy.models';
 
 /**
  * Legend required where rights are exercised (Res. AAIP 14/2018) and the art. 6 information:
@@ -21,9 +21,6 @@ import type { PrivacyProfile } from '../../data-access/privacy.models';
     <generic-callout tone="info" [title]="'privacy.legend.title' | t">
       <p class="lead">{{ 'privacy.legend.lead' | t }}</p>
       <generic-data-list [items]="items()" [columns]="2" [dense]="true" />
-      @if (notice()) {
-        <p class="notice">{{ notice() }}</p>
-      }
     </generic-callout>
   `,
   styleUrl: './aaip-legend.component.css',
@@ -32,7 +29,13 @@ export class AaipLegendComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly profile = input<PrivacyProfile | null | undefined>();
-  readonly notice = input<string | undefined>();
+  /** Registration state said by the back end; the text is written here, in the person language. */
+  readonly status = input<AaipStatus | undefined>();
+
+  private readonly registered = computed(() => {
+    const number = this.profile()?.aaipRegistration?.trim();
+    return this.status() ? this.status() === 'REGISTERED' && !!number : !!number;
+  });
 
   protected readonly items = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
@@ -52,8 +55,8 @@ export class AaipLegendComponent {
       { label: this.i18n.t('privacy.legend.contact'), value: profile?.dataContact },
       {
         label: this.i18n.t('privacy.legend.registration'),
-        value: profile?.aaipRegistration?.trim()
-          ? profile.aaipRegistration
+        value: this.registered()
+          ? this.i18n.t('privacy.legend.registered', { number: profile?.aaipRegistration ?? '' })
           : this.i18n.t('privacy.legend.notRegistered'),
         wide: true,
       },

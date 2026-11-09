@@ -398,8 +398,7 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     withSession((_req, res, user) =>
       res.json({
         profile: state.profile,
-        aaip_notice:
-          'La AAIP, órgano de control de la Ley 25.326, atiende las denuncias y reclamos sobre protección de datos personales.',
+        aaip_status: state.profile.aaip_registration ? 'REGISTERED' : 'NOT_REGISTERED',
         open_requests: state.requests.filter(
           r => r.owner_id === user.id && !CLOSED.includes(r.status),
         ).length,
@@ -415,7 +414,7 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     res.json({
       organization_slug: req.params.slug,
       profile: state.profile,
-      aaip_notice: 'AAIP',
+      aaip_status: state.profile.aaip_registration ? 'REGISTERED' : 'NOT_REGISTERED',
       terms: state.template.terms,
     }),
   );

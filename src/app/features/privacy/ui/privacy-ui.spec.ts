@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +25,7 @@ const spanish = {
   'privacy.deadline.overdue': 'Vencida hace {{ days }} días',
   'privacy.deadline.closed': 'Cerrada',
   'privacy.legend.notRegistered': 'Base no inscripta en el Registro de la AAIP (trámite pendiente)',
+  'privacy.legend.registered': 'Inscripta en el Registro de la AAIP, n.º {{ number }}',
   'privacy.legend.registration': 'Inscripción en la AAIP',
   'privacy.legend.title': 'Quién cuida tus datos',
   'privacy.confirm.step1': 'Paso 1 de 2',
@@ -34,6 +36,9 @@ const spanish = {
   'privacy.confirm.expired': 'El código venció.',
   'privacy.confirm.sendCode': 'Enviar código',
   'privacy.confirm.resend': 'Reenviar código',
+  'privacy.confirm.totpRequiredTitle': 'Necesitás la app de autenticación',
+  'privacy.confirm.totpRequired': 'El código tiene que salir de tu app.',
+  'privacy.confirm.totpRequiredLink': 'Activar en Perfil → Seguridad',
   'privacy.confirm.back': 'Cambiar contraseña',
   'privacy.confirm.password': 'Tu contraseña',
   'privacy.confirm.code': 'Código',
@@ -95,8 +100,16 @@ describe('AaipLegendComponent', () => {
       aaipRegistration: 'RNBD-123',
     });
     fixture.detectChanges();
-    expect(text(fixture)).toContain('RNBD-123');
+    expect(text(fixture)).toContain('n.º RNBD-123');
     expect(text(fixture)).not.toContain('trámite pendiente');
+  });
+
+  it('trusts the status of the back end: NOT_REGISTERED wins over a stale number', () => {
+    const fixture = TestBed.createComponent(AaipLegendComponent);
+    fixture.componentRef.setInput('profile', { aaipRegistration: 'RNBD-123' });
+    fixture.componentRef.setInput('status', 'NOT_REGISTERED');
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('trámite pendiente');
   });
 });
 
@@ -153,6 +166,7 @@ describe('StrongConfirmationDialogComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(spanish),
+        provideRouter([]),
         { provide: PrivacyVerificationService, useValue: { request } },
       ],
     });
@@ -221,6 +235,22 @@ describe('StrongConfirmationDialogComponent', () => {
     expect(dialog.step()).toBe('code');
     expect(text(fixture)).toContain('Usá el código que muestra tu app de autenticación');
     expect(text(fixture)).not.toContain('Reenviar código');
+  });
+
+  it('tells a resolver without the authenticator app to turn it on, before asking for a code', () => {
+    const { fixture, dialog } = atCodeStep({ requiresTotp: true });
+    expect(text(fixture)).toContain('Necesitás la app de autenticación');
+    expect(text(fixture)).toContain('Activar en Perfil → Seguridad');
+    expect(text(fixture)).not.toContain('Reenviar código');
+    dialog.code.set('123456');
+    expect(dialog.ready()).toBe(false);
+  });
+
+  it('lets a resolver with the authenticator app go on', () => {
+    request.mockReturnValue(of({ method: 'TOTP', maskedEmail: null } as CodeDelivery));
+    const { dialog } = atCodeStep({ requiresTotp: true });
+    dialog.code.set('123456');
+    expect(dialog.ready()).toBe(true);
   });
 
   it('needs a full 6-digit code before it can send', () => {

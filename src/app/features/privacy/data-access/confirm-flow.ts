@@ -14,6 +14,8 @@ export interface ConfirmRequest {
   /** Text to type for an irreversible action. */
   readonly scopeToType?: string;
   readonly destructive?: boolean;
+  /** Resolver actions (decide, execute) need the authenticator app: an e-mailed code is not enough. */
+  readonly requiresTotp?: boolean;
   /** Translation key of the confirm button. */
   readonly confirmLabelKey?: string;
   /** Sends the action; the flow stays open and shows the error if it fails. */
