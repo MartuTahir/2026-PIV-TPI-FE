@@ -184,6 +184,13 @@ export class AttendanceService {
     });
   }
 
+  /** Same as {@link myHistory}, for a caller that reads several cohorts at once. */
+  getMyHistory(cohortId: string): Observable<AttendanceMyHistory> {
+    return this.http.get<AttendanceMyHistory>(`${this.cohortUrl(cohortId)}/me`, {
+      context: quiet(),
+    });
+  }
+
   /** Students of the cohort ordered by attendance percent; for professors and students. */
   ranking(cohortId: () => string | undefined): HttpResourceRef<AttendanceRanking | undefined> {
     return this.http.resource<AttendanceRanking>(() => {

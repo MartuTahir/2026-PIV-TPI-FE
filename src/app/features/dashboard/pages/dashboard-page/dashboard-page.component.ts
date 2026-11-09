@@ -48,10 +48,7 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
           (retry)="cohortsResource.reload()"
         />
       } @else if (role() === 'STUDENT') {
-        <app-student-home
-          [cohorts]="cohortsResource.value()?.content ?? []"
-          [firstName]="firstName()"
-        />
+        <app-student-home [cohorts]="cohortsResource.value()?.content ?? []" />
       } @else if (role() === 'PROFESSOR') {
         <app-professor-home
           [cohorts]="cohortsResource.value()?.content ?? []"
@@ -76,8 +73,6 @@ export class DashboardPageComponent {
   readonly cohortsResource = inject(DashboardService).activeCohorts(
     () => this.role() === 'STUDENT' || this.role() === 'PROFESSOR',
   );
-
-  readonly firstName = computed(() => this.auth.currentUser()?.firstName ?? '');
 
   readonly greeting = computed(() => {
     this.i18n.lang();
