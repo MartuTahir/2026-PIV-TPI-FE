@@ -1297,7 +1297,7 @@
           "regraded": "Nota con las sugerencias",
           "useRegrade": "Usar esta nota",
           "finalLabel": "Nota de la solución (0 a 100)",
-          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
+          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Para publicar sin cambiar la nota, dejá vacíos la nota y el motivo.",
           "reasonLabel": "Motivo de la nota (opcional)",
           "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
           "lineWaived": "Nota vigente: {{ quality }} (revisión {{ revision }}, mínimos dispensados)",
@@ -1314,7 +1314,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Ingresá la nota de la solución.",
+              "required": "Ingresá la nota de la solución, o borrá también el motivo para publicar sin cambiar la nota.",
               "invalid": "Ingresá una nota de 0 a 100 con hasta dos decimales."
             },
             "reason": {
@@ -32840,74 +32840,85 @@
       "flaggedCount": "{{ count }} en alerta"
     },
     "student": {
-      "hero": {
-        "levelUpTitle": "¡Subiste al nivel {{ level }} en {{ course }}!",
-        "levelUpBody": "Seguí así: cada desafío te acerca al próximo nivel.",
-        "welcomeTitle": "¡Bienvenido, {{ name }}! Te estaba esperando",
-        "welcomeIntro": "Acá vas a recorrer tus cursos, superar desafíos y juntar monedas e insignias.",
-        "welcomeBody": "Todavía no tenés cursos: pedile a tu profesor el enlace de invitación y arrancamos juntos.",
-        "firstTitle": "¡Ya estás en {{ course }}!",
-        "firstBody": "Tu primer desafío te espera. Completalo y ganás tus primeros XP y monedas.",
-        "firstAction": "Empezar",
-        "attemptTitle": "¡Hola, {{ name }}! Te quedó {{ title }} a medias",
-        "attemptBody": "Terminalo y seguís sumando XP en {{ course }}.",
-        "attemptAction": "Continuar",
-        "clearTitle": "¡Vas al día, {{ name }}! Estás a {{ xp }} XP del próximo nivel",
-        "clearBody": "No tenés nada pendiente. Seguí avanzando en {{ course }}.",
-        "clearAction": "Ir al curso"
+      "coursesTitle": "Mis cursos",
+      "summaryTitle": "Mi resumen",
+      "view": {
+        "group": "Vista de los cursos",
+        "cards": "Tarjeta",
+        "threeD": "3D"
       },
-      "tutorial": {
-        "open": "Ver cómo funciona",
-        "step": "Paso {{ step }} de {{ total }}",
-        "skip": "Saltar",
-        "next": "Siguiente",
-        "done": "Listo",
-        "title1": "Cada curso se recorre por secciones",
-        "body1": "Entrás desde Mis cursos y avanzás a tu ritmo. Yo te voy marcando qué sigue.",
-        "title2": "Los desafíos te dan XP",
-        "body2": "Cuando los superás, sumás XP y subís de nivel en ese curso.",
-        "title3": "Monedas e insignias",
-        "body3": "Con las monedas comprás en el Mercado. Las insignias quedan como tus logros.",
-        "title4": "Volvé seguido",
-        "body4": "Si tenés actividad seguida sumás racha. Acá te voy a contar siempre qué sigue."
+      "courses": {
+        "region": "Mis cursos",
+        "previous": "Ver cursos anteriores",
+        "next": "Ver cursos siguientes",
+        "level": "Nivel",
+        "lives": "Vidas",
+        "progress": "{{ percent }}% · Faltan {{ xp }} XP",
+        "progressAria": "Progreso de nivel en {{ course }}",
+        "emptyTitle": "Todavía no tenés cursos",
+        "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },
-      "remindersTitle": "Para no perderte",
-      "badgesTitle": "Tus últimas insignias",
-      "level": "Nivel {{ level }}",
-      "xpLeft": "Faltan {{ xp }} XP",
-      "reminders": {
-        "survey": "Tenés una encuesta pendiente",
-        "surveyHint": "{{ course }} · Necesaria para seguir avanzando",
-        "auction": "La subasta de {{ name }} termina en {{ hours }} h",
-        "auctionHint": "{{ course }}",
-        "goal": "La meta {{ name }} cierra en {{ hours }} h",
-        "goalHint": "{{ course }}",
-        "attendance": "Tu asistencia está en riesgo",
-        "attendanceHint": "{{ course }} · Revisá tus faltas",
-        "ranking": "Estás {{ position }}.º en el ranking",
-        "rankingHint": "{{ course }}"
-      },
-      "streak": "Racha de {{ days }} días",
-      "streakHint": "Entrá hoy para no perderla",
-      "passed": "Aprobado",
-      "failed": "Desaprobado",
-      "nearLevel": "¡A punto de subir!",
-      "subtitle": "Tus cursos, asistencias y resultados recientes en un solo lugar.",
-      "activeCourses": "Cursos activos",
-      "results": "Resultados recientes",
-      "resultsHint": "Entre los últimos intentos",
-      "inProgress": "Intentos iniciados",
-      "attendanceTitle": "Asistencia por curso",
-      "resultsTitle": "Últimos resultados",
-      "progressTitle": "Tu progreso",
-      "progressPending": "Todavía no hay datos de progreso para este curso.",
-      "progressMeta": "Nivel {{ level }} · {{ xp }} XP",
-      "noCourses": "Todavía no tenés cursos activos.",
-      "noAttempts": "Todavía no tenés intentos para mostrar.",
-      "untitled": "Desafío sin título",
-      "completed": "Intento corregido",
-      "continue": "Continuar intento",
-      "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
+      "widgets": {
+        "grid": "Widgets de mi resumen",
+        "empty": "Hacé clic acá para agregar widgets",
+        "add": "Agregar widgets",
+        "menu": "Opciones de {{ title }}",
+        "resize": "Cambiar tamaño",
+        "remove": "Quitar widget",
+        "loading": "Cargando {{ title }}",
+        "sizeGroup": "Tamaño de {{ title }}",
+        "sizes": {
+          "mini": "Chico",
+          "medium": "Mediano",
+          "large": "Grande"
+        },
+        "addOne": "Agregar",
+        "addFor": "Agregar {{ title }} en tamaño {{ size }}",
+        "allAdded": "Ya agregaste todos los widgets.",
+        "move": "Mover {{ title }}, posición {{ position }} de {{ total }}. Arrastralo o usá las flechas.",
+        "moved": "{{ title }} quedó en la posición {{ position }} de {{ total }}.",
+        "removed": "Quitaste {{ title }}.",
+        "preview": {
+          "course": "Programación IV",
+          "grade1": "Parcial de normalización",
+          "grade2": "Trabajo práctico 2",
+          "survey": "Encuesta de cursada",
+          "item1": "Poción de vida",
+          "item2": "Pergamino de pista"
+        },
+        "grades": {
+          "title": "Calificaciones",
+          "description": "Las notas de tus últimos desafíos",
+          "action": "Ver intentos",
+          "delivered": "Entregado",
+          "empty": "Todavía no tenés desafíos calificados.",
+          "untitled": "Desafío sin título"
+        },
+        "attendance": {
+          "title": "Asistencia",
+          "description": "Tu asistencia en cada curso",
+          "detail": "{{ absences }} faltas de {{ classes }} clases",
+          "barFor": "Asistencia en {{ course }}",
+          "empty": "Todavía no se tomó asistencia en tus cursos."
+        },
+        "surveys": {
+          "title": "Encuestas pendientes",
+          "description": "Las encuestas que te faltan responder",
+          "action": "Ver encuestas",
+          "pending": "Pendiente",
+          "subtitle": "Encuestas por responder",
+          "empty": "No tenés encuestas por responder."
+        },
+        "backpack": {
+          "title": "Mochila",
+          "description": "Los ítems que tenés en cada curso",
+          "action": "Ver inventario",
+          "total": "{{ count }} ítems",
+          "more": "+ {{ count }} cursos más",
+          "itemsOf": "Ítems de {{ course }}",
+          "empty": "Tu mochila está vacía."
+        }
+      }
     },
     "professor": {
       "retry": "Reintentar",
@@ -37689,7 +37700,9 @@
         "CALIBRATION_CHALLENGE_LOCKED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Los casos de prueba no tienen puntaje para todos los criterios de la rúbrica."
-      }
+      },
+      "rubricsError": "No se pudieron leer las rúbricas. Los casos, el modelo y el historial siguen cargando; «Lanzar» queda deshabilitado.",
+      "casesError": "No se pudieron leer los casos de prueba. Las rúbricas, el modelo y el historial siguen cargando; «Lanzar» queda deshabilitado."
     },
     "model": {
       "label": "Modelo para la calibración",
@@ -37698,11 +37711,20 @@
       "loading": "Buscando los modelos disponibles…",
       "loadFailed": "No se pudieron leer los modelos disponibles.",
       "noneTitle": "No hay un modelo para calibrar",
-      "none": "Todavía no hay ningún modelo disponible. El administrador de la plataforma tiene que dejar uno listo.",
+      "none": "Asigná un modelo evaluador en Modelos LLM del curso.",
       "needChoice": "Elegí un modelo para poder iniciar la calibración.",
       "errors": {
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
         "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
+      },
+      "nonePlatform": "Todavía no hay ningún modelo disponible. Cargá y habilitá uno en Modelos LLM.",
+      "goToModels": "Ir a Modelos LLM",
+      "defaultMissingTitle": "El modelo del curso no está disponible para calibrar todavía.",
+      "defaultMissing": "No elegimos otro por vos: elegí uno de la lista.",
+      "source": {
+        "courseAssigned": "asignado al curso",
+        "platformActive": "en uso en la plataforma",
+        "candidate": "candidato"
       }
     },
     "retire": {
@@ -37783,8 +37805,6 @@
       "gap": "Diferencia",
       "legendTitle": "¿Qué significa cada estado?",
       "openRun": "Ver la corrida completa",
-      "change": "Cambiar esta rúbrica",
-      "changeNotYet": "Cambiar esta rúbrica todavía no está disponible: el servidor aún no guarda la versión siguiente.",
       "relaunch": "Volver a lanzar",
       "relaunchModelGone": "El modelo con el que se hizo esa calibración ya no se ofrece, así que no se vuelve a lanzar con otro sin que lo elijas. Elegí un modelo y lanzala de nuevo desde acá.",
       "relaunchModelsPending": "Todavía no se leyeron los modelos disponibles. Probá de nuevo en un momento.",
@@ -37828,8 +37848,7 @@
       "attemptDetail": "Ver rúbrica: tu nota, la de la IA y la diferencia",
       "metricsError": "No pudimos cargar las notas caso por caso de esta calibración.",
       "criterion": "Criterio",
-      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio.",
-      "adjustScores": "Ajustar puntajes y recalibrar"
+      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio."
     },
     "help": {
       "calibration": {
@@ -37931,6 +37950,48 @@
         "forbidden": "No tenés permiso para cambiar el modelo evaluador de este curso.",
         "failed": "No pudimos guardar tu respuesta. Probá de nuevo en unos segundos."
       }
+    },
+    "scoreEditor": {
+      "title": "Modificar puntaje",
+      "subtitle": "Puntajes de la última corrida ({{ n }} de {{ total }}). Escala de {{ min }} a {{ max }}.",
+      "caption": "Puntajes por caso y criterio",
+      "ai": "IA",
+      "mine": "Tu puntaje",
+      "actions": "Acción",
+      "inputLabel": "Tu puntaje, {{ case }}, {{ criterion }}",
+      "useAi": "Usar IA",
+      "useAiLabel": "Usar el puntaje de la IA ({{ value }}) en {{ case }}, {{ criterion }}",
+      "useAllAi": "Usar todos los de la IA",
+      "was": "Antes: {{ value }}",
+      "noChanges": "Sin cambios respecto de tus puntajes.",
+      "changed": {
+        "one": "{{ count }} puntaje cambiado",
+        "many": "{{ count }} puntajes cambiados"
+      },
+      "accept": "Aceptar",
+      "fixErrors": "Corregí los puntajes marcados para poder aceptar.",
+      "changeOne": "Cambiá al menos un puntaje para poder aceptar.",
+      "negative": "No puede ser negativo.",
+      "invalid": "Poné un número entero de 0 a 100.",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardBody": "Se va a borrar lo que modificaste en los puntajes. Lo que ya habías aceptado se mantiene.",
+      "leaveBody": "Modificaste puntajes y todavía no lanzaste la calibración. Si seguís, se pierden.",
+      "keepEditing": "Seguir editando",
+      "discard": "Descartar",
+      "modify": "Modificar puntaje",
+      "review": "Revisar cambios",
+      "launch": "Lanzar calibración",
+      "launching": "Lanzando…",
+      "launched": "Se guardaron los puntajes y se lanzó la calibración.",
+      "publishFailed": "No se pudieron guardar los puntajes: no se lanzó nada y tus cambios siguen acá.",
+      "launchFailedAfterPublish": "Se guardaron los puntajes (casos v{{ version }}) pero no se pudo lanzar la calibración.",
+      "retryLaunch": "Reintentar lanzamiento",
+      "newerCases": "Hay casos más nuevos; lanzá desde arriba con esa versión.",
+      "needsCaseMetrics": "El servidor todavía no entrega las notas caso por caso de esta calibración, así que no se pueden modificar los puntajes desde acá.",
+      "reason": "Ajustado tras la calibración del {{ date }}: de {{ from }} a {{ to }}",
+      "draftLeft": "Quedó un borrador de casos sin publicar. Quitalo de la lista de casos de prueba antes de intentar de nuevo.",
+      "unconfirmed": "No se pudo confirmar si los casos se publicaron. Mirá la lista de casos de prueba antes de intentar de nuevo.",
+      "publishGeneric": "Probá de nuevo en un rato."
     }
   },
   "contentNodeCreate": {

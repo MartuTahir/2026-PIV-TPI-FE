@@ -1297,7 +1297,7 @@
           "regraded": "Grade with the suggestions",
           "useRegrade": "Use this grade",
           "finalLabel": "Solution grade (0 to 100)",
-          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
+          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. To publish without changing the grade, leave both the grade and the reason empty.",
           "reasonLabel": "Reason for the grade (optional)",
           "line": "Grade in force: {{ quality }} (revision {{ revision }})",
           "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
@@ -1314,7 +1314,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Enter the solution grade.",
+              "required": "Enter the solution grade, or also clear the reason to publish without changing the grade.",
               "invalid": "Enter a grade from 0 to 100 with up to two decimals."
             },
             "reason": {
@@ -6537,7 +6537,10 @@
       "protectionMany": "{{ n }} protections",
       "whereItWorks": "Where it works",
       "examEligibility": "Exam eligibility",
-      "usableInExams": { "yes": "Also allowed in exams", "no": "Not allowed in exams" },
+      "usableInExams": {
+        "yes": "Also allowed in exams",
+        "no": "Not allowed in exams"
+      },
       "effect": "Effect",
       "targetXp": "the XP",
       "targetCoins": "the coins",
@@ -32837,74 +32840,85 @@
       "flaggedCount": "{{ count }} at risk"
     },
     "student": {
-      "hero": {
-        "levelUpTitle": "You reached level {{ level }} in {{ course }}!",
-        "levelUpBody": "Keep going: every challenge gets you closer to the next level.",
-        "welcomeTitle": "Welcome, {{ name }}! I was waiting for you",
-        "welcomeIntro": "Here you will go through your courses, beat challenges and collect coins and badges.",
-        "welcomeBody": "You have no courses yet: ask your teacher for the invitation link and we start together.",
-        "firstTitle": "You are in {{ course }}!",
-        "firstBody": "Your first challenge is waiting. Finish it to earn your first XP and coins.",
-        "firstAction": "Start",
-        "attemptTitle": "Hi, {{ name }}! You left {{ title }} halfway",
-        "attemptBody": "Finish it and keep earning XP in {{ course }}.",
-        "attemptAction": "Continue",
-        "clearTitle": "You're up to date, {{ name }}! You are {{ xp }} XP from the next level",
-        "clearBody": "Nothing pending. Keep going in {{ course }}.",
-        "clearAction": "Go to course"
+      "coursesTitle": "My courses",
+      "summaryTitle": "My summary",
+      "view": {
+        "group": "Courses view",
+        "cards": "Cards",
+        "threeD": "3D"
       },
-      "tutorial": {
-        "open": "See how it works",
-        "step": "Step {{ step }} of {{ total }}",
-        "skip": "Skip",
-        "next": "Next",
-        "done": "Done",
-        "title1": "Every course is made of sections",
-        "body1": "Open it from My courses and go at your own pace. I will show you what comes next.",
-        "title2": "Challenges give you XP",
-        "body2": "Beat them to earn XP and level up in that course.",
-        "title3": "Coins and badges",
-        "body3": "Spend coins in the Market. Badges stay as your achievements.",
-        "title4": "Come back often",
-        "body4": "Regular activity builds your streak. I will always tell you what comes next here."
+      "courses": {
+        "region": "My courses",
+        "previous": "Show previous courses",
+        "next": "Show next courses",
+        "level": "Level",
+        "lives": "Lives",
+        "progress": "{{ percent }}% · {{ xp }} XP to go",
+        "progressAria": "Level progress in {{ course }}",
+        "emptyTitle": "You have no courses yet",
+        "emptyDescription": "When you enroll in a course, it will show up here."
       },
-      "remindersTitle": "Don't miss",
-      "badgesTitle": "Your latest badges",
-      "level": "Level {{ level }}",
-      "xpLeft": "{{ xp }} XP to go",
-      "reminders": {
-        "survey": "You have a pending survey",
-        "surveyHint": "{{ course }} · Needed to keep going",
-        "auction": "The {{ name }} auction ends in {{ hours }} h",
-        "auctionHint": "{{ course }}",
-        "goal": "The {{ name }} goal closes in {{ hours }} h",
-        "goalHint": "{{ course }}",
-        "attendance": "Your attendance is at risk",
-        "attendanceHint": "{{ course }} · Check your absences",
-        "ranking": "You are #{{ position }} in the ranking",
-        "rankingHint": "{{ course }}"
-      },
-      "streak": "{{ days }}-day streak",
-      "streakHint": "Come in today to keep it",
-      "passed": "Passed",
-      "failed": "Failed",
-      "nearLevel": "About to level up!",
-      "subtitle": "Your courses, attendance and recent results in one place.",
-      "activeCourses": "Active courses",
-      "results": "Recent results",
-      "resultsHint": "Among your latest attempts",
-      "inProgress": "Started attempts",
-      "attendanceTitle": "Attendance by course",
-      "resultsTitle": "Latest results",
-      "progressTitle": "Your progress",
-      "progressPending": "There is no progress data for this course yet.",
-      "progressMeta": "Level {{ level }} · {{ xp }} XP",
-      "noCourses": "You have no active courses yet.",
-      "noAttempts": "You have no attempts to show yet.",
-      "untitled": "Untitled challenge",
-      "completed": "Graded attempt",
-      "continue": "Continue attempt",
-      "scoreNote": "These are attempt scores, not your final course grade."
+      "widgets": {
+        "grid": "My summary widgets",
+        "empty": "Click here to add widgets",
+        "add": "Add widgets",
+        "menu": "{{ title }} options",
+        "resize": "Change size",
+        "remove": "Remove widget",
+        "loading": "Loading {{ title }}",
+        "sizeGroup": "{{ title }} size",
+        "sizes": {
+          "mini": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        },
+        "addOne": "Add",
+        "addFor": "Add {{ title }} in {{ size }} size",
+        "allAdded": "You have added every widget.",
+        "move": "Move {{ title }}, position {{ position }} of {{ total }}. Drag it or use the arrow keys.",
+        "moved": "{{ title }} is now in position {{ position }} of {{ total }}.",
+        "removed": "{{ title }} removed.",
+        "preview": {
+          "course": "Programming IV",
+          "grade1": "Normalization exam",
+          "grade2": "Assignment 2",
+          "survey": "Course survey",
+          "item1": "Health potion",
+          "item2": "Hint scroll"
+        },
+        "grades": {
+          "title": "Grades",
+          "description": "Scores of your latest challenges",
+          "action": "View attempts",
+          "delivered": "Delivered",
+          "empty": "You have no graded challenges yet.",
+          "untitled": "Untitled challenge"
+        },
+        "attendance": {
+          "title": "Attendance",
+          "description": "Your attendance in each course",
+          "detail": "{{ absences }} absences out of {{ classes }} classes",
+          "barFor": "Attendance in {{ course }}",
+          "empty": "No attendance has been taken in your courses yet."
+        },
+        "surveys": {
+          "title": "Pending surveys",
+          "description": "Surveys you still have to answer",
+          "action": "View surveys",
+          "pending": "Pending",
+          "subtitle": "Surveys to answer",
+          "empty": "You have no surveys to answer."
+        },
+        "backpack": {
+          "title": "Backpack",
+          "description": "The items you own in each course",
+          "action": "View inventory",
+          "total": "{{ count }} items",
+          "more": "+ {{ count }} more courses",
+          "itemsOf": "Items of {{ course }}",
+          "empty": "Your backpack is empty."
+        }
+      }
     },
     "professor": {
       "retry": "Try again",
@@ -37686,7 +37700,9 @@
         "CALIBRATION_CHALLENGE_LOCKED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
-      }
+      },
+      "rubricsError": "The rubrics could not be read. The cases, the model and the history keep loading; \"Launch\" stays disabled.",
+      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled."
     },
     "model": {
       "label": "Model for the calibration",
@@ -37695,11 +37711,20 @@
       "loading": "Looking for the available models…",
       "loadFailed": "The available models could not be read.",
       "noneTitle": "There is no model to calibrate",
-      "none": "There is no model available yet. The platform administrator has to leave one ready.",
+      "none": "Assign an evaluator model in the course LLM Models.",
       "needChoice": "Choose a model to be able to start the calibration.",
       "errors": {
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
         "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
+      },
+      "nonePlatform": "There is no model available yet. Add and enable one in LLM Models.",
+      "goToModels": "Go to LLM Models",
+      "defaultMissingTitle": "The course model is not available to calibrate yet.",
+      "defaultMissing": "We did not pick another one for you: choose one from the list.",
+      "source": {
+        "courseAssigned": "assigned to the course",
+        "platformActive": "in use on the platform",
+        "candidate": "candidate"
       }
     },
     "retire": {
@@ -37780,8 +37805,6 @@
       "gap": "Difference",
       "legendTitle": "What does each state mean?",
       "openRun": "See the whole run",
-      "change": "Change this rubric",
-      "changeNotYet": "Changing this rubric is not available yet: the server does not save the next version yet.",
       "relaunch": "Launch again",
       "relaunchModelGone": "The model that calibration used is no longer offered, so it is not launched again with another one unless you pick it. Choose a model and launch it again from here.",
       "relaunchModelsPending": "The available models have not been read yet. Try again in a moment.",
@@ -37825,8 +37848,7 @@
       "attemptDetail": "See rubric: your score, the AI score and the gap",
       "metricsError": "We couldn't load the case by case scores of this calibration.",
       "criterion": "Criterion",
-      "onlyByCriterion": "For this run the server only reports the difference per criterion.",
-      "adjustScores": "Adjust scores and recalibrate"
+      "onlyByCriterion": "For this run the server only reports the difference per criterion."
     },
     "help": {
       "calibration": {
@@ -37928,6 +37950,48 @@
         "forbidden": "You are not allowed to change the evaluator model of this course.",
         "failed": "We could not save your answer. Try again in a few seconds."
       }
+    },
+    "scoreEditor": {
+      "title": "Modify scores",
+      "subtitle": "Scores of the last run ({{ n }} of {{ total }}). Scale from {{ min }} to {{ max }}.",
+      "caption": "Scores by case and criterion",
+      "ai": "AI",
+      "mine": "Your score",
+      "actions": "Action",
+      "inputLabel": "Your score, {{ case }}, {{ criterion }}",
+      "useAi": "Use AI",
+      "useAiLabel": "Use the AI score ({{ value }}) for {{ case }}, {{ criterion }}",
+      "useAllAi": "Use all the AI scores",
+      "was": "Before: {{ value }}",
+      "noChanges": "No changes from your scores.",
+      "changed": {
+        "one": "{{ count }} score changed",
+        "many": "{{ count }} scores changed"
+      },
+      "accept": "Accept",
+      "fixErrors": "Fix the marked scores to be able to accept.",
+      "changeOne": "Change at least one score to be able to accept.",
+      "negative": "It cannot be negative.",
+      "invalid": "Enter a whole number from 0 to 100.",
+      "discardTitle": "Discard the changes?",
+      "discardBody": "What you modified in the scores will be erased. What you already accepted is kept.",
+      "leaveBody": "You modified scores and have not launched the calibration yet. If you go on, they are lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard",
+      "modify": "Modify scores",
+      "review": "Review changes",
+      "launch": "Launch calibration",
+      "launching": "Launching…",
+      "launched": "The scores were saved and the calibration was launched.",
+      "publishFailed": "The scores could not be saved: nothing was launched and your changes are still here.",
+      "launchFailedAfterPublish": "The scores were saved (cases v{{ version }}) but the calibration could not be launched.",
+      "retryLaunch": "Retry launch",
+      "newerCases": "There are newer cases; launch from above with that version.",
+      "needsCaseMetrics": "The server does not deliver the case by case scores of this calibration yet, so the scores cannot be modified from here.",
+      "reason": "Adjusted after the calibration of {{ date }}: from {{ from }} to {{ to }}",
+      "draftLeft": "A draft of cases was left unpublished. Remove it from the list of test cases before trying again.",
+      "unconfirmed": "It could not be confirmed whether the cases were published. Check the list of test cases before trying again.",
+      "publishGeneric": "Try again in a moment."
     }
   },
   "contentNodeCreate": {

@@ -2,10 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
   output,
+  signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -32,8 +36,14 @@ import {
   RUN_STATUS_TONE,
   RunStatus,
 } from '../../data-access/calibration-history-view';
-import { MAX_FINAL_MAE, MAX_INDIVIDUAL_ERROR } from '../../data-access/calibration.models';
+import {
+  MAX_FINAL_MAE,
+  MAX_INDIVIDUAL_ERROR,
+  ScoreCorrection,
+} from '../../data-access/calibration.models';
+import { acceptedChanges, ScoreEditRow, toCorrections } from '../../data-access/score-edits';
 import { CALIBRATION_HELP } from '../../help-topics';
+import { ScoreEditorComponent } from '../score-editor/score-editor.component';
 
 /** What the drawer shows of one run, already resolved by the page. */
 export interface RunDetail {
@@ -74,10 +84,21 @@ export interface AttemptRow {
   over: boolean;
 }
 
+/** Why saving the changed scores or launching with them failed, as the page tells it. */
+export interface ScoreEditsFailure {
+  /** `publish`: nothing was saved. `launch`: the new test cases are saved, the run did not start. */
+  kind: 'publish' | 'launch';
+  /** The explanation, already in the person's words. */
+  detail: string;
+  /** The version of the test cases that was saved, when it was. */
+  version?: number;
+}
+
 /**
  * The detail of a calibration of the history, beside the table: its state in plain words, how far
  * the evaluator was from the teacher overall, per criterion and case by case, and what to do next.
- * A failure of the server never reads as a failure of the rubric.
+ * A failure of the server never reads as a failure of the rubric. A start that ended can have its
+ * scores modified here ("Modificar puntaje") and be launched again with them.
  */
 @Component({
   selector: 'app-run-detail-drawer',
@@ -94,6 +115,7 @@ export interface AttemptRow {
     GenericTableCell,
     HelpHintComponent,
     OverlayFocusDirective,
+    ScoreEditorComponent,
     TPipe,
   ],
   templateUrl: './run-detail-drawer.component.html',
@@ -105,10 +127,6 @@ export class RunDetailDrawerComponent {
 
   readonly open = model(false);
   readonly detail = input<RunDetail | null>(null);
-  /** Whether "Cambiar esta rúbrica" can be offered (pending P2 on the server). */
-  readonly canChange = input(false);
-  /** Whether "Ajustar puntajes y recalibrar" (same rubric, only its scores) can be offered. */
-  readonly canAdjustScores = input(false);
   readonly canRelaunch = input(false);
   readonly relaunching = input(false);
   /** Whether a passed run can be made the course's calibration now. */
@@ -117,11 +135,58 @@ export class RunDetailDrawerComponent {
   readonly activateNote = input('');
   /** The case by case numbers could not be read. */
   readonly metricsError = input(false);
-  readonly changeRubric = output<void>();
-  readonly adjustScores = output<void>();
+  /** Whether "Modificar puntaje" is offered at all (the person may launch, the cases are theirs). */
+  readonly canEditScores = input(false);
+  /** The scores of the last finished run, case by case and criterion; empty while unknown. */
+  readonly editRows = input<readonly ScoreEditRow[]>([]);
+  /** Which run those scores come from: "run 3 of 3". */
+  readonly editRun = input({ n: 1, total: 1 });
+  /** Why "Modificar puntaje" is off, in words; empty to say nothing. */
+  readonly editNote = input('');
+  /** The scores are being saved as new test cases and launched. */
+  readonly launchingEdits = input(false);
+  readonly editsError = input<ScoreEditsFailure | null>(null);
+  /** The scores the person accepted and has not launched yet, by row key. */
+  readonly accepted = model<Readonly<Record<string, number>>>({});
+  /** The corrections to save as the next version of the test cases before launching. */
+  readonly launchEdits = output<ScoreCorrection[]>();
+  /** The test cases were saved but the run did not start: try only the launch again. */
+  readonly retryLaunch = output<void>();
+  /** Whether the editor holds a draft that differs from what it opened with. */
+  readonly dirtyChange = output<boolean>();
   readonly relaunch = output<void>();
   readonly activate = output<void>();
   readonly retryMetrics = output<void>();
+
+  protected readonly editing = signal(false);
+  private readonly editor = viewChild(ScoreEditorComponent);
+  /** A close was asked while editing: it goes on once the draft is discarded. */
+  private closeAfterDiscard = false;
+
+  /** How many accepted scores differ from the teacher's. */
+  protected readonly acceptedCount = computed(() =>
+    acceptedChanges(this.editRows(), this.accepted()),
+  );
+  /** Whether the run is of a kind whose scores can be modified. */
+  protected readonly editable = computed(() => {
+    const status = this.detail()?.status;
+    return this.canEditScores() && (status === 'passed' || status === 'notPassed');
+  });
+  protected readonly editReady = computed(
+    () =>
+      this.editRows().length > 0 &&
+      !this.metricsError() &&
+      !this.editNote() &&
+      !this.editing() &&
+      !this.launchingEdits(),
+  );
+  protected readonly acceptedText = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      `calibrationFlow.scoreEditor.changed.${this.acceptedCount() === 1 ? 'one' : 'many'}`,
+      { count: this.acceptedCount() },
+    );
+  });
 
   protected readonly tone = RUN_STATUS_TONE;
   protected readonly help = CALIBRATION_HELP;
@@ -168,6 +233,67 @@ export class RunDetailDrawerComponent {
       },
     ];
   });
+
+  private readonly runId = computed(() => this.detail()?.id);
+
+  constructor() {
+    // Another run: the editor of the one before is gone.
+    effect(() => {
+      this.runId();
+      untracked(() => this.editing.set(false));
+    });
+    // With the editor gone there is no draft to lose.
+    effect(() => {
+      if (!this.editing()) this.dirtyChange.emit(false);
+    });
+  }
+
+  protected openEditor(): void {
+    this.editing.set(true);
+  }
+
+  /** The editor is done: nothing is saved, and a close that was waiting goes on. */
+  protected editorClosed(): void {
+    this.editing.set(false);
+    if (this.closeAfterDiscard) {
+      this.closeAfterDiscard = false;
+      this.open.set(false);
+    }
+  }
+
+  /** The person chose to keep editing instead of discarding. */
+  protected keptEditing(): void {
+    this.closeAfterDiscard = false;
+  }
+
+  protected acceptScores(scores: Record<string, number>): void {
+    this.accepted.set(scores);
+    this.editing.set(false);
+    this.closeAfterDiscard = false;
+  }
+
+  /** Closing while the editor holds a different draft asks first. */
+  protected requestOpen(next: boolean): void {
+    const editor = this.editor();
+    if (next || !this.editing() || !editor) {
+      this.open.set(next);
+      return;
+    }
+    this.closeAfterDiscard = true;
+    editor.leave();
+  }
+
+  protected launchAccepted(): void {
+    if (this.launchingEdits()) return;
+    const corrections = toCorrections(this.editRows(), this.accepted(), change =>
+      this.i18n.t('calibrationFlow.scoreEditor.reason', {
+        date: this.detail()?.date ?? '',
+        from: change.from,
+        to: change.to,
+      }),
+    );
+    if (corrections.length) this.launchEdits.emit(corrections);
+  }
 
   /** @returns "2,7 puntos": one decimal at most, in the active language */
   protected pointsText(value: number): string {
