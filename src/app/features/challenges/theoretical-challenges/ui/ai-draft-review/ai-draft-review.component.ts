@@ -11,7 +11,9 @@ import {
 } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 
-import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
+
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { skipErrorToast } from '../../../../../core/http';
@@ -62,6 +64,8 @@ interface ReviewLine {
     DraftQuestionCardComponent,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
+    OverlayFocusDirective,
     QuizQuestionRowComponent,
     TPipe,
   ],
@@ -87,24 +91,21 @@ interface ReviewLine {
         </generic-callout>
       }
 
-      <!-- The same rows as the quiz, numbered after its questions; the card opens on demand. -->
-      <ol class="ai-review-list">
+      <!-- The same rows as the quiz, numbered after its questions; the card opens beside them. -->
+      <ol class="ai-review-list" [class.is-grid]="view() === 'cards'">
         @for (line of lines(); track line.question.id) {
-          <li app-quiz-question-row [row]="line.row">
+          <li app-quiz-question-row [class.is-compact]="view() === 'cards'" [row]="line.row">
             <!-- Not in the quiz yet, so not draggable: a spacer keeps the columns aligned. -->
             <span class="drag-handle" aria-hidden="true"></span>
             <span aiActions class="ai-actions">
               <generic-button
                 variant="ghost"
                 size="sm"
-                [attr.aria-expanded]="openId() === line.question.id"
+                [attr.aria-haspopup]="'dialog'"
                 [attr.aria-label]="'myQuiz.aiReview.viewAria' | t: { position: line.row.position }"
-                (click)="toggle(line.question.id)"
+                (click)="openId.set(line.question.id)"
               >
-                {{
-                  (openId() === line.question.id ? 'myQuiz.aiReview.hide' : 'myQuiz.aiReview.view')
-                    | t
-                }}
+                {{ 'myQuiz.aiReview.view' | t }}
               </generic-button>
               @if (line.question.reviewStatus === 'PENDING' && line.approvable) {
                 <generic-button
@@ -133,19 +134,57 @@ interface ReviewLine {
               </generic-button>
             </span>
           </li>
-          @if (openId() === line.question.id) {
-            <li class="ai-card">
-              <app-draft-question-card
-                [question]="line.question"
-                [editable]="editable()"
-                [busy]="busyIds().has(line.question.id) || adding()"
-                [highlighted]="line.question.reviewStatus === 'PENDING'"
-                (action)="act(line.question, $event)"
-              />
-            </li>
-          }
         }
       </ol>
+
+      <!--
+        One generated question at a time, in a side panel as the question editor: the list keeps its
+        place and its scroll. Its foot walks through the generated questions, so the review goes on
+        without coming back to the list; a discarded one leaves it and the panel shows the next.
+      -->
+      <generic-drawer
+        side="right"
+        size="lg"
+        [open]="openLine() !== null"
+        [title]="
+          openLine()
+            ? ('myQuiz.aiReview.drawerTitle' | t: { position: openLine()!.row.position })
+            : ''
+        "
+        [closeLabel]="'myQuiz.aiReview.close' | t"
+        (closed)="openId.set(null)"
+      >
+        @if (openLine(); as line) {
+          <app-draft-question-card
+            [question]="line.question"
+            [editable]="editable()"
+            [busy]="busyIds().has(line.question.id) || adding()"
+            [highlighted]="line.question.reviewStatus === 'PENDING'"
+            (action)="act(line.question, $event)"
+          />
+        }
+        <nav footer class="ai-nav" [attr.aria-label]="'myQuiz.aiReview.navLabel' | t">
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="openIndex() <= 0"
+            (click)="step(-1)"
+          >
+            ← {{ 'myQuiz.aiReview.previous' | t }}
+          </generic-button>
+          <span class="ai-nav-count" aria-live="polite">
+            {{ 'myQuiz.aiReview.counter' | t: { current: openIndex() + 1, total: lines().length } }}
+          </span>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [disabled]="openIndex() >= lines().length - 1"
+            (click)="step(1)"
+          >
+            {{ 'myQuiz.aiReview.next' | t }} →
+          </generic-button>
+        </nav>
+      </generic-drawer>
 
       @if (addError(); as message) {
         <generic-callout tone="danger" role="alert" [title]="'theoretical.aiReview.addFailed' | t">
@@ -180,6 +219,9 @@ export class AiDraftReviewComponent {
   /** The generated draft, kept by the quiz and updated after every action. */
   readonly draft = model.required<AiQuizDraft>();
 
+  /** The view of the quiz list, so the generated questions read as part of it: rows or cards. */
+  readonly view = input<'list' | 'cards'>('list');
+
   /** How many questions the quiz already has: the generated ones are numbered after them. */
   readonly startAt = input(0);
 
@@ -198,7 +240,7 @@ export class AiDraftReviewComponent {
     () => this.questions().filter(question => question.reviewStatus === 'APPROVED').length,
   );
 
-  /** The question whose card is open under its row, or null. */
+  /** The question whose card is open in the side panel, or null. */
   protected readonly openId = signal<string | null>(null);
 
   /** The questions still in play, as rows: a discarded one leaves the list. */
@@ -241,15 +283,24 @@ export class AiDraftReviewComponent {
       : this.t('theoretical.aiReview.adding');
   });
 
+  /** Where the open question sits among the ones still in play; -1 when none is open. */
+  protected readonly openIndex = computed(() =>
+    this.lines().findIndex(line => line.question.id === this.openId()),
+  );
+
+  /** The open question as a line of the list; null once it is closed or has left the list. */
+  protected readonly openLine = computed(() => this.lines()[this.openIndex()] ?? null);
+
   private subscription: Subscription | undefined;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.subscription?.unsubscribe());
   }
 
-  /** Opens the card of a question under its row, or closes it. */
-  protected toggle(id: string): void {
-    this.openId.update(open => (open === id ? null : id));
+  /** Shows the previous (-1) or the next (1) generated question in the drawer. */
+  protected step(by: -1 | 1): void {
+    const target = this.lines()[this.openIndex() + by];
+    if (target) this.openId.set(target.question.id);
   }
 
   /** Runs what the professor asked on one question (E5, E6, E7), as the draft review page does. */
@@ -275,6 +326,13 @@ export class AiDraftReviewComponent {
     call.subscribe({
       next: updated => {
         this.setBusy(question.id, false);
+        // Discarded while open: the drawer goes on with the question after it (or before, at the end).
+        if (updated.reviewStatus === 'DISCARDED' && this.openId() === question.id) {
+          const lines = this.lines();
+          const index = lines.findIndex(line => line.question.id === question.id);
+          const neighbour = lines[index + 1] ?? lines[index - 1];
+          this.openId.set(neighbour?.question.id ?? null);
+        }
         this.draft.update(current => ({ ...current, draft: withQuestion(current.draft, updated) }));
       },
       error: (error: unknown) => {

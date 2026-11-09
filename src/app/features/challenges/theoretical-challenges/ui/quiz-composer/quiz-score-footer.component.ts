@@ -11,10 +11,12 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericProgress,
   GenericSegmented,
   GenericSelectOption,
   GenericSwitch,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
@@ -39,16 +41,19 @@ export function scoreTone(
 
 /**
  * The footer of the composer's question step: one row, in this order: how the student moves
- * through the quiz, whether the questions come in a random order, the score bar, "Repartir equitativamente"
+ * through the quiz, whether each student gets only some of the questions, whether they come in a
+ * random order, the score bar, "Repartir equitativamente"
  * and "Revisar y guardar". Presentational: the page owns the points, the settings and the steps.
  */
 @Component({
   selector: 'app-quiz-score-footer',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericProgress,
     GenericSegmented,
     GenericSwitch,
+    GenericTooltip,
     TPipe,
     HelpHintComponent,
   ],
@@ -78,6 +83,13 @@ export class QuizScoreFooterComponent {
    * the even split have nothing left to do, so they go away.
    */
   readonly drawMode = input(false);
+  /** Whether the quiz can draw at all: a wizard quiz never does, so it has no switch. */
+  readonly drawAvailable = input(true);
+  /** The switch shows but does not move: the quiz mixes fixed and drawn questions. */
+  readonly drawDisabled = input(false);
+  /** What the draw does, or why it cannot be turned on, in the "?" beside the switch. */
+  readonly drawHelp = input('');
+  readonly drawModeChange = output<boolean>();
   readonly canSave = input(false);
   /** Why the quiz cannot be saved yet; null when it can. */
   readonly blockedReason = input<string | null>(null);

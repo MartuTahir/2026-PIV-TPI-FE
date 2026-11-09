@@ -79,7 +79,7 @@ describe('QuizScoreFooterComponent', () => {
     expect(scoreTone(9999, 10000, true)).toBe('success');
   });
 
-  it('lays the controls out in one row: exit, navigation, random order, score, split, save', () => {
+  it('lays the controls out in one row: exit, navigation, draw, random order, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
       child.tagName === 'GENERIC-SEGMENTED' || child.classList.contains('footer-control-with-help')
@@ -90,6 +90,7 @@ describe('QuizScoreFooterComponent', () => {
     expect(order).toEqual([
       'exit-button',
       'navigation',
+      'draw-field',
       'random-order-field',
       'score-meter',
       'split-tool',
@@ -119,5 +120,32 @@ describe('QuizScoreFooterComponent', () => {
 
     expect(hint?.textContent?.trim()).toBe('Cada intento ve su propio orden');
     expect(hint?.classList.contains('tpi-sr-only')).toBe(true);
+  });
+
+  describe('draw per student', () => {
+    const drawSwitch = (): HTMLInputElement | null =>
+      element.querySelector<HTMLInputElement>('.draw-field input[role="switch"]');
+
+    it('sits with the other ways the student gets the quiz and emits its new state', () => {
+      const changes: boolean[] = [];
+      fixture.componentInstance.drawModeChange.subscribe(value => changes.push(value));
+
+      drawSwitch()!.click();
+
+      expect(changes).toEqual([true]);
+      expect(element.querySelector('.draw-field button.help-dot')).not.toBeNull();
+    });
+
+    it('is shown but locked while the quiz cannot draw', () => {
+      set('drawDisabled', true);
+
+      expect(drawSwitch()?.disabled).toBe(true);
+    });
+
+    it('is not offered for a quiz that can never draw', () => {
+      set('drawAvailable', false);
+
+      expect(element.querySelector('.draw-field')).toBeNull();
+    });
   });
 });

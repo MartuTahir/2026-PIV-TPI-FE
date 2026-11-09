@@ -89,6 +89,23 @@ describe('CriteriaEditorComponent', () => {
     expect(undo).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the description read only and keeps the weight editable when it is locked', () => {
+    fixture.componentRef.setInput('fixed', true);
+    fixture.componentRef.setInput('lockDescription', true);
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(GenericTextarea))).toBeNull();
+    expect(
+      host().querySelector('[data-testid="criterion-description-locked"]')?.textContent?.trim(),
+    ).toBe('Explica con sus palabras qué hace.');
+    const edits = vi.fn();
+    fixture.componentInstance.edit.subscribe(edits);
+    (
+      fixture.debugElement.query(By.directive(GenericInput)).componentInstance as GenericInput
+    ).value.set('45');
+    fixture.detectChanges();
+    expect(edits).toHaveBeenCalledWith({ index: 0, field: 'weight', value: 45 });
+  });
+
   it('keeps one criterion at least and ten at most', () => {
     fixture.componentRef.setInput('criteria', [criteria[0]]);
     fixture.detectChanges();

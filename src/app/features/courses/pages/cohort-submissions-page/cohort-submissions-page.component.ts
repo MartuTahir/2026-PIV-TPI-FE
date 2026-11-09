@@ -125,6 +125,7 @@ const TABLE_PAGE_SIZE = 10;
                 } @else {
                   <generic-table
                     [caption]="'courses.submissions.queue.caption' | t"
+                    [searchable]="false"
                     [columns]="pendingColumns()"
                     [rows]="pendingRows()"
                     rowKey="id"
@@ -147,6 +148,7 @@ const TABLE_PAGE_SIZE = 10;
               } @else {
                 <generic-table
                   [caption]="'courses.submissions.caption' | t"
+                  [searchable]="false"
                   [columns]="columns()"
                   [rows]="tableRows()"
                   rowKey="id"

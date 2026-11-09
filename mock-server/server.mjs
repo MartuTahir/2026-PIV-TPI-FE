@@ -41,6 +41,7 @@ import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerCsatKpiMock } from './csat-kpi-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
+import { registerEvaluatorNoticeMock } from './llm-evaluator-notice-api.mjs';
 import { registerCourseCohortMock } from './course-cohort-mock-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
@@ -199,7 +200,7 @@ const deepKeys = (value, rename) =>
 // so this middleware must not rename them in either direction. The evaluator models answer in
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/golden-set-confirmations)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/golden-set-confirmations)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
@@ -481,6 +482,16 @@ const PROFESSOR_PERMISSIONS = [
   'accounting.cohort-economy.read',
 ];
 
+/** What the course calibration asks of a professor (`--calibration` profile only). */
+const CALIBRATION_PERMISSIONS = [
+  'llm.calibrations.read',
+  'llm.rubric.read',
+  'llm.rubric.write',
+  'llm.golden-set.read',
+  'llm.golden-set.write',
+  'llm.calibration.write',
+];
+
 /**
  * Permission codes of a STUDENT, only the ones the theoretical attempt routes ask for
  * (`answerTheoreticalAttempts` and `reviewOwnTheoreticalAttempts` in permissions.service.ts). Without
@@ -516,10 +527,12 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
       version: 1,
       permissions:
         user.role === 'PROFESSOR'
-          ? PROFESSOR_PERMISSIONS
-          : user.role === 'STUDENT'
-            ? STUDENT_PERMISSIONS
-            : [],
+          ? [...PROFESSOR_PERMISSIONS, ...(CALIBRATION_MOCK ? CALIBRATION_PERMISSIONS : [])]
+          : user.role === 'ADMIN' && CALIBRATION_MOCK
+            ? CALIBRATION_PERMISSIONS.filter(code => code.endsWith('.read'))
+            : user.role === 'STUDENT'
+              ? STUDENT_PERMISSIONS
+              : [],
     });
   });
 }
@@ -1140,6 +1153,7 @@ registerAiConsumptionMock(app, { requireSession });
 registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+registerEvaluatorNoticeMock(app, { requireSession });
 registerMarketAuctionsMock(app);
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {

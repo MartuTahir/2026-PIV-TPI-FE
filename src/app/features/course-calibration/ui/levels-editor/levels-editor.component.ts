@@ -56,6 +56,8 @@ export class LevelsEditorComponent {
   readonly disabled = input(false);
   /** The example may stay empty (the admin's template). */
   readonly exampleOptional = input(false, { transform: booleanAttribute });
+  /** Only the score of each level changes: what the student does and the example are read only. */
+  readonly scoresOnly = input(false, { transform: booleanAttribute });
   /** Errors the host found, by `<level>.behavior` or `<level>.reference_score`, translated. */
   readonly errors = input<Readonly<Record<string, string>>>({});
   readonly levelChange = output<LevelEdit>();

@@ -144,6 +144,19 @@ export interface RubricAssistInput {
   preflight_id?: string;
 }
 
+/**
+ * `DetailedPrompt` (`GET /courses/{id}/rubrics/{versionId}/detailed-prompt`): the prompt saved
+ * with a rubric version, exactly as the teacher sent it. Only courses can read it.
+ */
+export interface DetailedPrompt {
+  rubric_version_id: string;
+  detailed_prompt: string;
+  origin: 'GENERATED' | 'EDITED';
+  generator_version?: string | null;
+  approved_by_user_id?: string | null;
+  approved_at?: string | null;
+}
+
 /** `RubricAuthoringLock`. */
 export interface RubricAuthoringLock {
   blocked: boolean;
