@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -27,6 +27,7 @@ import {
   InstitutionalOfferService,
   OFFER_STALE_CODE,
 } from '../../data-access/institutional-offer-api';
+import { bundleFromDraft } from '../../data-access/bundle-draft';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   RubricBundle,
@@ -124,10 +125,15 @@ function mountFlow(
   api: Record<string, ReturnType<typeof vi.fn>>,
   toast: Partial<Record<'success' | 'info' | 'warning', ReturnType<typeof vi.fn>>>,
   templates: unknown[] = [],
-  mode: 'ai' | 'external' | 'manual' = 'external',
+  mode: 'ai' | 'external' | 'manual' | 'scores' = 'external',
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
   offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>> = offersApi(),
-  base: { from: string; goldenSets: unknown[]; cases: unknown[] } | null = null,
+  base: {
+    from: string;
+    goldenSets: unknown[];
+    cases: unknown[];
+    casesParam?: string;
+  } | null = null,
   models: CourseCalibrationModels = twoModels,
   scope: AuthoringScope | null = null,
 ): ComponentFixture<AuthoringFlowPageComponent> {
@@ -143,7 +149,11 @@ function mountFlow(
         provide: ActivatedRoute,
         useValue: {
           queryParamMap: new BehaviorSubject(
-            convertToParamMap(base ? { mode, from: base.from } : { mode }),
+            convertToParamMap(
+              base
+                ? { mode, from: base.from, ...(base.casesParam ? { cases: base.casesParam } : {}) }
+                : { mode },
+            ),
           ),
         },
       },
@@ -688,6 +698,9 @@ describe('AuthoringFlowPageComponent (platform template proposal)', () => {
   });
 });
 
+/** A saved prompt that names the weight of the only criterion of the base. */
+const SAVED = ['Quiero evaluar:', '- Claridad (clave claridad, peso 100 %)'].join('\n');
+
 describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
   const anchors = {
     low: { behavior: 'No avanza', example: 'Pide todo', reference_score: 20 },
@@ -732,8 +745,20 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     metadata: { level_hint: 'LOW' },
   }));
 
-  const mount = (goldenSets: unknown[], cases: unknown[]) => {
+  const mount = (
+    goldenSets: unknown[],
+    cases: unknown[],
+    mode: 'manual' | 'scores' | 'ai' = 'manual',
+    saved: string | null = null,
+    savedSource?: Observable<string | null>,
+    casesParam?: string,
+  ) => {
     const api = {
+      detailedPrompt: vi.fn(() => savedSource ?? of(saved)),
+      lock: vi.fn(() => of({ blocked: false, attempts_used: 0 })),
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Sugerido', template_version: 'v1', case_count: 3 }),
+      ),
       confirm: vi.fn((..._args: unknown[]) =>
         of({
           rubric_version_id: 'p2',
@@ -747,14 +772,34 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       api,
       { success: vi.fn() },
       [],
-      'manual',
+      mode,
       { packs, templates: resource({ items: [] }) },
       undefined,
-      { from: 'p1', goldenSets, cases },
+      { from: 'p1', goldenSets, cases, casesParam },
     );
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     return { api, fixture, page: fixture.componentInstance };
   };
+
+  it('reads the rubrics again when it starts from one, which may be newer than the list', () => {
+    packs.reload.mockClear();
+    mount([goldenSet], baseCases, 'scores');
+    expect(packs.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start from a rubric while the list is being read again', () => {
+    packs.isLoading.set(true);
+    try {
+      const { page } = mount([goldenSet], baseCases, 'scores');
+      expect(page.ready()).toBe(false);
+      packs.isLoading.set(false);
+      TestBed.tick();
+      expect(page.ready()).toBe(true);
+      expect(page.store.base()?.name).toBe('Entrega TP1');
+    } finally {
+      packs.isLoading.set(false);
+    }
+  });
 
   it('loads the levels and the cases of the base as a draft, ready to start from', () => {
     const { page } = mount([goldenSet], baseCases);
@@ -771,11 +816,153 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(page.baseCasesMissing()).toBe(false);
   });
 
+  it('keeps the levels and cases of the base when only a weight changes', () => {
+    const { page } = mount([goldenSet], baseCases);
+    page.store.editCriterion(0, 'weight', 80);
+    expect(page.store.draftReady()).toBe(true);
+    page.next();
+    expect(page.store.draft()?.cases[0].scores).toEqual([30]);
+    expect(page.store.draft()?.dimensions[0].levels[0].behavior).toBe('No avanza');
+  });
+
+  it('reads the prompt saved with the base and starts the AI request from it', () => {
+    const { api, page } = mount([goldenSet], baseCases, 'ai', 'Mi pedido guardado');
+    expect(api.detailedPrompt).toHaveBeenCalledWith('c1', 'p1');
+    expect(page.store.savedPrompt()).toBe('Mi pedido guardado');
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace, y por qué.');
+    page.acceptChanges();
+    expect(page.request.prompt()).toBe('Mi pedido guardado');
+    expect(page.request.preloaded()).toBe(true);
+    expect(api.previewPrompt).not.toHaveBeenCalled();
+  });
+
+  it('waits for the saved prompt before it opens the AI request', () => {
+    const source = new Subject<string | null>();
+    const { page } = mount([goldenSet], baseCases, 'ai', null, source);
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace, y por qué.');
+    page.acceptChanges();
+    expect(page.request.phase()).toBe('closed');
+    source.next('Mi pedido guardado');
+    expect(page.request.prompt()).toBe('Mi pedido guardado');
+    expect(page.request.preloaded()).toBe(true);
+  });
+
+  it('does not offer to refresh a prompt that could not be read, and opens on the suggested one', () => {
+    const { page } = mount(
+      [goldenSet],
+      baseCases,
+      'scores',
+      null,
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    page.store.editCriterion(0, 'weight', 80);
+    expect(page.store.savedPrompt()).toBeNull();
+    expect(page.promptStale()).toBe(false);
+  });
+
+  it('falls back to the suggested prompt when the base has no saved one', () => {
+    const { page } = mount([goldenSet], baseCases, 'ai', null);
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace, y por qué.');
+    page.acceptChanges();
+    expect(page.request.prompt()).toBe('Sugerido');
+    expect(page.request.preloaded()).toBe(false);
+  });
+
+  describe('adjusting scores (mode=scores)', () => {
+    it('runs by hand over the base with the criteria and the draft fixed', () => {
+      const { page } = mount([goldenSet], baseCases, 'scores');
+      expect(page.scoresMode()).toBe(true);
+      expect(page.mode()).toBe('manual');
+      expect(page.store.draftReady()).toBe(true);
+      expect(page.store.base()?.id).toBe('p1');
+    });
+
+    it('confirms over the base with the model, as MANUAL and without a prompt', () => {
+      const { api, page } = mount([goldenSet], baseCases, 'scores');
+      page.store.editCriterion(0, 'weight', 80);
+      page.store.updateLevel(0, 0, { score: 10 });
+      page.store.updateCase(0, { ...page.store.draft()!.cases[0], scores: [55] });
+      page.start();
+      expect(api.confirm).toHaveBeenCalledOnce();
+      const body = api.confirm.mock.calls[0][1] as RubricBundleConfirmationInput;
+      expect(body.origin).toBe('MANUAL');
+      expect(body.base_rubric_version_id).toBe('p1');
+      expect(body.deployment_id).toBe('d1');
+      expect(body).not.toHaveProperty('user_prompt');
+      expect(body.bundle.dimensions[0].weight).toBe(80);
+      expect(body.bundle.dimensions[0].levels.low.reference_score).toBe(10);
+      expect(body.bundle.golden_cases[0].reference_scores).toEqual({ claridad: 55 });
+    });
+
+    it('offers to regenerate the prompt for the new weights and sends it only if accepted', () => {
+      const { api, page } = mount([goldenSet], baseCases, 'scores', SAVED);
+      page.store.editCriterion(0, 'weight', 80);
+      page.store.updateLevel(0, 0, { score: 10 });
+      expect(page.promptStale()).toBe(true);
+      page.regeneratePrompt();
+      expect(page.store.userPrompt()).toBe('Sugerido');
+      page.start();
+      const body = api.confirm.mock.calls[0][1] as RubricBundleConfirmationInput;
+      expect(body.origin).toBe('MANUAL');
+      expect(body.user_prompt).toBe('Sugerido');
+    });
+
+    it('forgets the prompt before "Regenerar" once a new proposal replaces the draft', () => {
+      const { page } = mount([goldenSet], baseCases, 'ai', SAVED);
+      page.store.editCriterion(0, 'weight', 80);
+      page.regeneratePrompt();
+      expect(page.promptBefore()).not.toBeNull();
+
+      page.request.proposal.set(bundleFromDraft(page.store.criteria(), page.store.draft()!));
+      page.reviewProposal();
+
+      expect(page.promptBefore()).toBeNull();
+    });
+
+    it('is not blocked when the prompt is not regenerated', () => {
+      const { api, page } = mount([goldenSet], baseCases, 'scores', SAVED);
+      page.store.editCriterion(0, 'weight', 80);
+      expect(page.promptStale()).toBe(true);
+      page.start();
+      expect(api.confirm).toHaveBeenCalledOnce();
+      expect(api.confirm.mock.calls[0][1]).not.toHaveProperty('user_prompt');
+    });
+
+    it('adjusts the cases the run calibrated, not the newest set prepared for the rubric', () => {
+      const newer = { ...goldenSet, id: 'g-newer', version: 2 };
+      const { page } = mount([goldenSet, newer], baseCases, 'scores', null, undefined, 'g-run');
+      const sets = TestBed.inject(CourseGoldenSetsService) as unknown as {
+        detail: ReturnType<typeof vi.fn>;
+      };
+      expect(sets.detail).toHaveBeenCalledWith('c1', 'g-run');
+      expect(page.scoresCasesMissing()).toBe(false);
+    });
+
+    it('cannot start when the cases of the base could not be read', () => {
+      const { api, page } = mount([], [], 'scores');
+      page.store.editCriterion(0, 'weight', 80);
+      page.start();
+      expect(page.scoresCasesMissing()).toBe(true);
+      expect(api.confirm).not.toHaveBeenCalled();
+    });
+  });
+
   it('refuses to start while criteria, levels and cases are those of the base', () => {
     const { api, page } = mount([goldenSet], baseCases);
     expect(page.store.unchangedFromBase()).toBe(true);
     page.start();
     expect(api.confirm).not.toHaveBeenCalled();
+  });
+
+  it('says next to the start button that nothing changed yet, and stops once something does', () => {
+    const { fixture, page } = mount([goldenSet], baseCases);
+    const hint = 'Todavía no cambiaste nada';
+    page.store.step.set('cases');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(hint);
+    page.store.updateLevel(0, 0, { behavior: 'Casi no avanza' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(hint);
   });
 
   it('starts once a level changes, without touching the criteria', () => {
@@ -812,6 +999,25 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
 
 describe('AuthoringFlowPageComponent (model for the calibration)', () => {
   let api: Record<string, ReturnType<typeof vi.fn>>;
+
+  /** A scope with two models and no default, to see the choice asked for. */
+  const platformScopeOf = (): AuthoringScope => ({
+    id: signal('platform').asReadonly(),
+    platform: true,
+    rubrics: resource({ items: [] }),
+    templates: null,
+    hubLink: signal(['/admin/institutional-calibration']).asReadonly(),
+    models: {
+      options: signal([
+        { id: 'd1', label: 'anthropic · claude-a' },
+        { id: 'd2', label: 'openai · gpt-b' },
+      ]),
+      defaultId: signal('d1'),
+      loading: signal(false),
+      failed: signal(false),
+      reload: vi.fn(),
+    },
+  });
 
   const mount = (
     models: CourseCalibrationModels = twoModels,
@@ -896,8 +1102,12 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
     expect(page.modelReady()).toBe(false);
   });
 
-  it('asks to pick a model when the server has no default', () => {
-    const { fixture, page } = mount({ ...twoModels, default_deployment_id: null });
+  it('asks to pick a model when the scope has no default', () => {
+    const base = platformScopeOf();
+    const { fixture, page } = mount(twoModels, {
+      ...base,
+      models: { ...base.models, defaultId: signal('') },
+    });
     expect(page.modelId()).toBe('');
     page.start();
     expect(api['confirm']).not.toHaveBeenCalled();
@@ -973,7 +1183,7 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
       },
     });
 
-    it('still starts, without a model, when the list of models could not be read', () => {
+    it('does not start, and offers to read the models again, when the list could not be read', () => {
       const scope = platformScope();
       const { page } = mount(twoModels, {
         ...scope,
@@ -985,8 +1195,8 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
         },
       });
       page.start();
-      expect(api['confirm']).toHaveBeenCalledOnce();
-      expect(api['confirm'].mock.calls[0][1]).not.toHaveProperty('deployment_id');
+      expect(page.modelBlocked()).toBe(true);
+      expect(api['confirm']).not.toHaveBeenCalled();
     });
 
     it('sends the chosen model as deployment_id in the confirmation', () => {

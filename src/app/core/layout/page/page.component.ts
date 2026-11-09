@@ -83,6 +83,11 @@ export class PageComponent {
   readonly backLabel = input<string>();
   /** Query `backLink` keeps (a tab, filters). Leave out when `backLink` is a `UrlTree`. */
   readonly backQueryParams = input<Params | null>(null);
+  /**
+   * Leaves the back link out, for a screen whose own actions already lead out of it (a wizard with
+   * «Cancelar») and that needs the height for its work. The breadcrumb stays the way up.
+   */
+  readonly backHidden = input(false, { transform: booleanAttribute });
 
   protected readonly titleId = `app-page-title-${nextInstanceId++}`;
   private readonly titleElement = viewChild<unknown, ElementRef<HTMLElement>>('pageTitle', {
@@ -98,6 +103,7 @@ export class PageComponent {
   /** The link shows the destination's name; its accessible name says the action. */
   protected readonly back = computed(() => {
     this.i18n.lang();
+    if (this.backHidden()) return null;
     const parent = this.breadcrumb.parent();
     const explicit = this.backLink();
     const to = explicit ?? parent?.path;

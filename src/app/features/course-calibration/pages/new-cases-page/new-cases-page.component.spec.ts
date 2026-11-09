@@ -272,13 +272,13 @@ describe('NewCasesPageComponent', () => {
       expect(confirmCases).not.toHaveBeenCalled();
     });
 
-    it('asks to pick a model when the server has no default', () => {
+    it('starts on the first model, never on an empty choice, when the default is not listed', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [NewCasesPageComponent],
         providers: [
           courseAuthoringScope(),
-          modelsOf({ ...twoModels, default_deployment_id: null }),
+          modelsOf({ ...twoModels, default_deployment_id: 'gone' }),
           provideSpanishI18n(),
           provideRouter([]),
           {
@@ -304,9 +304,8 @@ describe('NewCasesPageComponent', () => {
         ],
       });
       remount();
-      page.save();
-      expect(confirmCases).not.toHaveBeenCalled();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      expect(page.modelId()).toBe('d1');
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
         'Elegí un modelo para poder iniciar la calibración.',
       );
     });
@@ -455,7 +454,7 @@ describe('NewCasesPageComponent (platform)', () => {
     expect(api['confirmCases'].mock.calls[0][2]).toMatchObject({ deployment_id: 'd2' });
   });
 
-  it('saves the cases without deployment_id when the list of models could not be read', () => {
+  it('blocks the save when the list of models could not be read: the model is required', () => {
     const page = setup('manual', true);
     page.cases.update(list =>
       list.map(item => ({
@@ -465,8 +464,9 @@ describe('NewCasesPageComponent (platform)', () => {
         scores: item.scores.map(() => 50),
       })),
     );
+    expect(page.modelBlocked()).toBe(true);
     page.save();
-    expect(api['confirmCases'].mock.calls[0][2]).not.toHaveProperty('deployment_id');
+    expect(api['confirmCases']).not.toHaveBeenCalled();
   });
 });
 

@@ -70,6 +70,15 @@ export class CourseRubricPacksService {
       }),
     );
   }
+
+  /**
+   * Retires a published pack and the test cases prepared for it (logical delete, OpenAPI 4.56):
+   * they leave every list. 409 `LLM_RESOURCE_IN_USE` while it calibrates, is the course's active
+   * calibration or is assigned to a challenge.
+   */
+  retire(courseId: string, versionId: string): Observable<void> {
+    return this.http.delete<void>(this.path(courseId, versionId), WIRE);
+  }
 }
 
 /** Shadow runs: a candidate rubric grades the same cases as the active one, nothing changes. */

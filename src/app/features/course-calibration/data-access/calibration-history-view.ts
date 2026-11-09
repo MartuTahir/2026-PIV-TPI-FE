@@ -131,6 +131,18 @@ export function casesForRubric(
     .sort((a, b) => b.version - a.version);
 }
 
+/**
+ * @param sets the test cases offered for a rubric, the best first
+ * @param savedId the test cases of the calibration in use, when there is one
+ * @returns the cases a launch starts on: the saved ones while they are offered, else the first
+ */
+export function startingCasesId(
+  sets: readonly { id: string }[],
+  savedId: string | null | undefined,
+): string {
+  return sets.find(item => item.id === savedId)?.id ?? sets[0]?.id ?? '';
+}
+
 const average = (values: readonly number[]): number =>
   values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 
