@@ -8,7 +8,6 @@ import { it, vi } from 'vitest';
 
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CourseMarketHeaderComponent } from './course-market-header.component';
 
 @Component({ template: '' })
@@ -22,7 +21,7 @@ describe('CourseMarketHeaderComponent', () => {
   }
 
   function nav(): HTMLElement | null {
-    return element().querySelector('nav[aria-label="Secciones del mercado del curso"]');
+    return element().querySelector('nav[aria-label="Secciones de la tienda del curso"]');
   }
 
   function tabs(): HTMLAnchorElement[] {
@@ -53,62 +52,6 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
   }
 
-  it('puts the course and its section before the title of the screen that hangs from them', async () => {
-    await render('Programación IV', {}, '/courses/c-1/market/goals/g-1', [
-      {
-        path: 'courses/:courseId/market/goals/:goalId',
-        title: 'Meta',
-        component: BlankPageComponent,
-      },
-    ]);
-
-    const labels = TestBed.inject(BreadcrumbService)
-      .items()
-      .map(item => item.label);
-
-    expect(labels).toEqual([
-      'Mis cursos',
-      'Programación IV',
-      'Mercado',
-      'Metas colaborativas',
-      'Meta',
-    ]);
-  });
-
-  it('shows the course hierarchy in every market section', async () => {
-    await render('Curso uno');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Mis cursos',
-      'Curso uno',
-      'Mercado',
-      'Vitrina',
-    ]);
-
-    for (const section of fixture.componentInstance.sections) {
-      await TestBed.inject(Router).navigateByUrl(`/courses/c-1/market/${section.path}`);
-      expect(
-        breadcrumb
-          .items()
-          .slice(0, 3)
-          .map(item => item.label),
-      ).toEqual(['Mis cursos', 'Curso uno', 'Mercado']);
-    }
-  });
-
-  it('links ancestors to the course list, course and market showcase', async () => {
-    await render('Curso uno', {}, '/courses/c-1/market/catalog');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
-    const items = breadcrumb.items();
-    items.forEach(item => breadcrumb.go(item));
-    expect(navigate.mock.calls.map(call => call[0])).toEqual([
-      '/courses',
-      '/courses/c-1',
-      '/courses/c-1/market',
-    ]);
-  });
-
   it('uses the course selector with the real course name', async () => {
     await render('Programaci\u00f3n IV');
     expect(element().querySelector('h1')?.textContent?.trim()).toBe(
@@ -138,7 +81,7 @@ describe('CourseMarketHeaderComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/courses/c-1/market/offers/42');
     fixture.detectChanges();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
+    expect(element().querySelector('h1')?.textContent).toContain('Catálogo · Curso uno');
     expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
   });
 
@@ -272,7 +215,7 @@ describe('CourseMarketHeaderComponent', () => {
       const bar = element().querySelector('generic-nav-tabs');
 
       expect(bar?.querySelector('nav')?.getAttribute('aria-label')).toBe(
-        'Secciones del mercado del curso',
+        'Secciones de la tienda del curso',
       );
       expect(bar?.querySelectorAll('a.tpi-tab').length).toBe(5);
       expect(element().querySelector('nav.tpi-tabs:not(generic-nav-tabs nav)')).toBeNull();
@@ -283,7 +226,7 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.textContent?.trim())).toEqual([
         'Vitrina',
-        'Tienda',
+        'Catálogo',
         'Subastas',
         'Metas colaborativas',
         'Cofres',

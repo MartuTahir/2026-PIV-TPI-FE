@@ -9,6 +9,7 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Added
 
+- "Load sample challenge" now also loads a complete TypeScript sample (shipping cost for bug fixing, ticket prices for refactoring) in the layout of the TypeScript base template, with its README in es/en/pt. The editor marks the Vitest cases of a bug-fixing run in red and green like the JUnit ones, and the copilot rules say where TypeScript tests go. The untouched-template warning covers the generic `add_numbers` exercise, and the draft preview of a TypeScript bug-fixing challenge checks `tests/hidden/` and `visible/` instead of the Maven tree.
 - Search and explicitly create credential groups inside the challenge clone drawer selector.
 
 - Profile screen **Mis credenciales de Git** (`/o/:slug/profile/git-credentials`) with a menu entry

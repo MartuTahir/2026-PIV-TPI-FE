@@ -30,6 +30,7 @@ describe('CohortProfessorHeaderComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('cohort', mockCohort);
     fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('canOpenQuestionBank', true);
     fixture.detectChanges();
   });
 
@@ -171,6 +172,20 @@ describe('CohortProfessorHeaderComponent', () => {
       fixture.detectChanges();
 
       expect(bankButton()).toBeNull();
+    });
+
+    it('hides the bank when the account lacks its capability, even with course write access', () => {
+      fixture.componentRef.setInput('canOpenQuestionBank', false);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
+    });
+
+    it('offers the bank to a manager with its capability', () => {
+      fixture.componentRef.setInput('isGestor', true);
+      fixture.detectChanges();
+
+      expect(bankButton()?.textContent).toContain('Banco de preguntas');
     });
   });
 

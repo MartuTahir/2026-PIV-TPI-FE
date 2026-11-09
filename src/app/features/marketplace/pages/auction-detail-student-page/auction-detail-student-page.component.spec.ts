@@ -3,16 +3,18 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 import { ToastService } from '../../../../core/services/toast.service';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import {
   AuctionBidResponse,
+  AuctionBidWithdrawalResponse,
   AuctionOwnBidResponse,
   AuctionRanking,
   StudentAuctionDetail,
@@ -83,8 +85,15 @@ describe('AuctionDetailStudentPageComponent', () => {
     getOwnBid: (): Observable<AuctionOwnBidResponse | null> => of(ownBid()),
     placeBid: (): Observable<Pick<AuctionBidResponse, 'attemptId' | 'status'>> =>
       of({ attemptId: 10, status: 'PENDING' as const }),
-    withdrawBid: (): Observable<{ bidId: number; status: 'WITHDRAWN' }> =>
-      of({ bidId: 1, status: 'WITHDRAWN' as const }),
+    withdrawBid: (): Observable<AuctionBidWithdrawalResponse> =>
+      of({
+        bidId: 1,
+        auctionId: 'auc-1',
+        status: 'WITHDRAWN' as const,
+        amount: 45,
+        refundPending: false,
+        withdrawnAt: '2026-10-24T12:00:00Z',
+      }),
   };
 
   const mockContext = {
@@ -410,21 +419,213 @@ describe('AuctionDetailStudentPageComponent', () => {
     expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
   });
 
-  it('withdraws the bid with the existing call and forgets it', async () => {
-    const withdraw = vi.spyOn(mockAuctionService, 'withdrawBid');
-    await open('auc-1');
+  describe('withdrawing a bid and exclusion', () => {
+    it('shows confirm modal before DELETE, cancels on cancel, and deletes on confirm', async () => {
+      const withdraw = vi.spyOn(mockAuctionService, 'withdrawBid');
+      await open('auc-1');
 
-    fixture.debugElement
-      .query(By.directive(AuctionBidPanelComponent))
-      .triggerEventHandler('withdraw', undefined);
-    fixture.detectChanges();
+      // Click withdraw in panel: modal opens, no DELETE call yet
+      fixture.debugElement
+        .query(By.directive(AuctionBidPanelComponent))
+        .triggerEventHandler('withdraw', undefined);
+      fixture.detectChanges();
 
-    expect(withdraw).toHaveBeenCalledWith('course-prog4', 'auc-1');
-    expect(panel().myBid()).toBeUndefined();
-    expect(mockToast.success).toHaveBeenCalledWith(
-      'marketplace.studentAuctions.withdrawSuccessTitle',
-      'marketplace.studentAuctions.withdrawSuccessDetail',
-    );
+      const modalDe = fixture.debugElement.query(By.directive(GenericConfirmModal));
+      expect(modalDe).toBeTruthy();
+      expect((modalDe.componentInstance as GenericConfirmModal).destructive()).toBe(true);
+      expect(withdraw).not.toHaveBeenCalled();
+
+      // Cancelling closes modal without calling DELETE
+      modalDe.triggerEventHandler('cancelled', undefined);
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.directive(GenericConfirmModal))).toBeNull();
+      expect(withdraw).not.toHaveBeenCalled();
+
+      // Opening again and confirming executes DELETE
+      fixture.debugElement
+        .query(By.directive(AuctionBidPanelComponent))
+        .triggerEventHandler('withdraw', undefined);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.directive(GenericConfirmModal))
+        .triggerEventHandler('confirmed', undefined);
+      fixture.detectChanges();
+
+      expect(withdraw).toHaveBeenCalledTimes(1);
+      expect(withdraw).toHaveBeenCalledWith('course-prog4', 'auc-1');
+    });
+
+    it('enters excluded-state after withdraw, disables bid button, and notifies refund pending when indicated', async () => {
+      vi.spyOn(mockAuctionService, 'withdrawBid').mockReturnValue(
+        of({
+          bidId: 1,
+          auctionId: 'auc-1',
+          status: 'WITHDRAWN' as const,
+          amount: 45,
+          refundPending: true,
+          withdrawnAt: '2026-10-24T12:00:00Z',
+        }),
+      );
+      await open('auc-1');
+
+      fixture.debugElement
+        .query(By.directive(AuctionBidPanelComponent))
+        .triggerEventHandler('withdraw', undefined);
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .query(By.directive(GenericConfirmModal))
+        .triggerEventHandler('confirmed', undefined);
+      fixture.detectChanges();
+
+      // Excluded state:
+      expect(panel().isExcluded()).toBe(true);
+      expect(panel().myBid()).toBeUndefined();
+
+      // Bid button disabled
+      const submit = host().querySelector<HTMLButtonElement>(
+        'app-auction-bid-panel button[genericButton][block]:not([destructive])',
+      );
+      expect(submit?.disabled).toBe(true);
+
+      // Callout visible with clear message
+      expect(host().querySelector('app-auction-bid-panel generic-callout')?.textContent).toContain(
+        'marketplace.studentAuctions.bidPanel.excludedNotice',
+      );
+
+      // Refund pending message
+      expect(mockToast.success).toHaveBeenCalledWith(
+        'marketplace.studentAuctions.withdrawSuccessTitle',
+        'marketplace.studentAuctions.withdrawSuccessRefundPendingDetail',
+      );
+
+      // No error state or error toast
+      expect(host().querySelector('app-error-state')).toBeNull();
+      expect(mockToast.error).not.toHaveBeenCalled();
+    });
+
+    it('enters excluded-state from 403 on bids/mine without showing an error', async () => {
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: {
+                status: 403,
+                code: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED',
+                params: { auctionId: 'auc-1' },
+                detail: 'No podés ofertar en esta subasta.',
+              },
+            }),
+        ),
+      );
+      await open('auc-1');
+
+      expect(panel().isExcluded()).toBe(true);
+      expect(panel().myBid()).toBeUndefined();
+
+      const submit = host().querySelector<HTMLButtonElement>(
+        'app-auction-bid-panel button[genericButton][block]:not([destructive])',
+      );
+      expect(submit?.disabled).toBe(true);
+
+      expect(host().querySelector('app-auction-bid-panel generic-callout')?.textContent).toContain(
+        'marketplace.studentAuctions.bidPanel.excludedNotice',
+      );
+
+      // Must be a view state, NOT an error
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(host().querySelector('app-error-state')).toBeNull();
+    });
+
+    it('enters excluded-state from 403 on bid POST without showing an error', async () => {
+      vi.spyOn(mockAuctionService, 'placeBid').mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: {
+                status: 403,
+                code: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED',
+                params: { auctionId: 'auc-1' },
+                detail: 'No podés ofertar en esta subasta.',
+              },
+            }),
+        ),
+      );
+      await open('auc-1');
+
+      fixture.debugElement
+        .query(By.directive(AuctionBidPanelComponent))
+        .triggerEventHandler('bid', 55);
+      fixture.detectChanges();
+
+      expect(panel().isExcluded()).toBe(true);
+
+      const submit = host().querySelector<HTMLButtonElement>(
+        'app-auction-bid-panel button[genericButton][block]:not([destructive])',
+      );
+      expect(submit?.disabled).toBe(true);
+
+      expect(host().querySelector('app-auction-bid-panel generic-callout')?.textContent).toContain(
+        'marketplace.studentAuctions.bidPanel.excludedNotice',
+      );
+
+      expect(mockToast.error).not.toHaveBeenCalled();
+      expect(host().querySelector('app-error-state')).toBeNull();
+    });
+
+    it('still renders other 403 on bids/mine as an error', async () => {
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: {
+                status: 403,
+                code: 'STUDENT_NOT_ENROLLED',
+                detail: 'No estás inscripto.',
+              },
+            }),
+        ),
+      );
+      await open('auc-1');
+
+      expect(panel().isExcluded()).toBe(false);
+      expect(mockToast.error).toHaveBeenCalledWith(
+        'marketplace.studentAuctions.loadBidsFailedTitle',
+        'marketplace.studentAuctions.loadBidsFailedDescription',
+      );
+    });
+
+    it('still renders other 403 on bid POST as an error', async () => {
+      vi.spyOn(mockAuctionService, 'placeBid').mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: {
+                status: 403,
+                code: 'FORBIDDEN',
+                detail: 'Acceso denegado.',
+              },
+            }),
+        ),
+      );
+      await open('auc-1');
+
+      fixture.debugElement
+        .query(By.directive(AuctionBidPanelComponent))
+        .triggerEventHandler('bid', 55);
+      fixture.detectChanges();
+
+      expect(panel().isExcluded()).toBe(false);
+      expect(mockToast.error).toHaveBeenCalledWith(
+        'marketplace.studentAuctions.bidErrorTitle',
+        'marketplace.studentAuctions.bidErrorDetail',
+      );
+    });
   });
 
   describe('a bid that stays pending', () => {

@@ -17,6 +17,7 @@ describe('StaffEconomyTotalsComponent', () => {
     movements: number | null;
     earned: number | null;
     spent: number | null;
+    balance?: number | null;
     failed?: boolean;
   }): Promise<void> {
     await TestBed.configureTestingModule({
@@ -28,6 +29,7 @@ describe('StaffEconomyTotalsComponent', () => {
     fixture.componentRef.setInput('earned', inputs.earned);
     fixture.componentRef.setInput('spent', inputs.spent);
     fixture.componentRef.setInput('failed', inputs.failed ?? false);
+    if ('balance' in inputs) fixture.componentRef.setInput('balance', inputs.balance);
     await fixture.whenStable();
   }
 
@@ -39,6 +41,21 @@ describe('StaffEconomyTotalsComponent', () => {
       'accounting.staffEconomy.totals.spent −5.448',
       'accounting.staffEconomy.totals.net +15.602',
     ]);
+  });
+
+  it('shows no balance unless it is given', async () => {
+    await render({ movements: 1, earned: 0, spent: 0 });
+    expect(figures().some(figure => figure.includes('totals.balance'))).toBe(false);
+  });
+
+  it('shows the balance of a student first, without a sign, and a dash when it is not known', async () => {
+    await render({ movements: 2, earned: 10, spent: 1500, balance: 1520 });
+    expect(figures()[0]).toBe('accounting.staffEconomy.totals.balance 1.520');
+    expect(figures().length).toBe(5);
+
+    fixture.componentRef.setInput('balance', null);
+    await fixture.whenStable();
+    expect(figures()[0]).toBe('accounting.staffEconomy.totals.balance —');
   });
 
   it('signs a negative net', async () => {

@@ -11,7 +11,7 @@ import {
 import { RegionalFormatService } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { AuctionListItem } from './auction-manage.models';
+import { AuctionDetail, AuctionListItem } from './auction-manage.models';
 import {
   AUCTION_OPEN_NOW_AVAILABLE,
   auctionActionsFor,
@@ -335,6 +335,55 @@ describe('auction-manage-view', () => {
 
       expect(toAuctionCardView(i18n, format, auction({ status: 'MARKED_DESERTED' })).bidText).toBe(
         'Nadie ofertó',
+      );
+    });
+
+    it('takes the winning amount of a closed auction from its result when the best bid is missing', () => {
+      const detail = (partial: Partial<AuctionDetail>): AuctionDetail => ({
+        ...auction({}),
+        ...partial,
+      });
+
+      const closed = toAuctionCardView(
+        i18n,
+        format,
+        detail({ status: 'CLOSED', result: { state: 'COMPLETE', finalAmount: 32 } }),
+      );
+      expect(closed.bidLabel).toBe('Oferta ganadora');
+      expect(closed.bidAmount).toBe(32);
+
+      // The best bid, when the server sends it, still wins over the result.
+      const withBest = toAuctionCardView(
+        i18n,
+        format,
+        detail({ status: 'CLOSED', bestBid: 40, result: { state: 'COMPLETE', finalAmount: 32 } }),
+      );
+      expect(withBest.bidAmount).toBe(40);
+
+      // A result outside a closed auction is not a winning amount.
+      const open = toAuctionCardView(
+        i18n,
+        format,
+        detail({ status: 'OPEN', result: { state: 'OPEN', finalAmount: 32 } }),
+      );
+      expect(open.bidAmount).toBeNull();
+      expect(open.bidText).toBe('Todavía sin ofertas');
+    });
+
+    it('does not say a closed auction has no bids when the list gives no amount', () => {
+      const closed = toAuctionCardView(i18n, format, auction({ status: 'CLOSED' }));
+      expect(closed.bidAmount).toBeNull();
+      expect(closed.bidText).toBe('Ver el resultado en el detalle');
+
+      // Every other state keeps its own text.
+      expect(toAuctionCardView(i18n, format, auction({ status: 'OPEN' })).bidText).toBe(
+        'Todavía sin ofertas',
+      );
+      expect(toAuctionCardView(i18n, format, auction({ status: 'MARKED_DESERTED' })).bidText).toBe(
+        'Nadie ofertó',
+      );
+      expect(toAuctionCardView(i18n, format, auction({ status: 'CANCELLED' })).bidText).toBe(
+        'Todavía sin ofertas',
       );
     });
 

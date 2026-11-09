@@ -221,6 +221,21 @@ describe('CourseAuctionsStudentService', () => {
     expect(result?.bids['auc-3']).toBeNull();
   });
 
+  it('does not treat excluded 403 response as a failure in fetchOwnBids', () => {
+    let result:
+      { bids: Record<string, AuctionOwnBidResponse | null>; hasErrors: boolean } | undefined;
+    service.fetchOwnBids(COURSE_ID, ['auc-1']).subscribe(res => (result = res));
+
+    const req = http.expectOne(`${BASE_URL}/auc-1/bids/mine`);
+    req.flush(
+      { code: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED', message: 'Excluded' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(result?.hasErrors).toBe(false);
+    expect(result?.bids['auc-1']).toBeNull();
+  });
+
   it('withdraws a bid in a blind auction', () => {
     let withdrawal: AuctionBidWithdrawalResponse | undefined;
     service.withdrawBid(COURSE_ID, AUCTION_ID).subscribe(res => (withdrawal = res));

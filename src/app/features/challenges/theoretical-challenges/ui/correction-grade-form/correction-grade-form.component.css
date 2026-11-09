@@ -10,7 +10,6 @@
   min-width: 0;
 }
 
-/* The grade and its quick grades are one decision: the box, then one equal slot per shortcut. */
 .grade-row {
   display: grid;
   gap: var(--space-3);
@@ -19,17 +18,6 @@
 
 .grade-field {
   max-width: 100%;
-}
-
-.grade-presets {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: var(--space-2);
-}
-
-.grade-presets generic-button {
-  display: grid;
 }
 
 /* Save is the one primary action of the card; the history stays quiet under it. */

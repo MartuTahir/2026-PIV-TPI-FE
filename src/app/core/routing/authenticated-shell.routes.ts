@@ -152,7 +152,8 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         {
           path: 'accounting',
           title: sectionTitle('wallet'),
-          data: { preload: true },
+          // The sidebar item (Billetera) and the page's own section name the trail.
+          data: { preload: true, breadcrumbHidden: true },
           canMatch: [permissionGuard('viewOwnWallet')],
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),

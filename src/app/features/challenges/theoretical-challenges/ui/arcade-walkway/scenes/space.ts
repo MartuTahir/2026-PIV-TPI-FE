@@ -46,6 +46,7 @@ export const SPACE_SCENE: SceneArt = {
       ribbonOutline: '#10141c',
     },
   },
+  matchingBaseHeight: 10,
   props: {
     // One background pixel of the 160 px sky: 100 / 160.
     pixel: 0.625,
@@ -54,8 +55,8 @@ export const SPACE_SCENE: SceneArt = {
     plank: `${ART}/space/props/plank.png`,
     bottle: `${ART}/space/props/bottle.png`,
     anchor: `${ART}/space/props/anchor.png`,
-    box: `${ART}/space/props/box.png`,
-    barrel: `${ART}/space/props/barrel.png`,
+    box: `${ART}/space/props/matching-item.png`,
+    barrel: `${ART}/space/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

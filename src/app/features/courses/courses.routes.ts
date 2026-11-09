@@ -27,7 +27,10 @@ import { provideRoadmapEditor } from '../roadmap/embeds';
 import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
-import { courseAuthoringScope } from '../course-calibration/data-access/authoring-scope';
+import {
+  courseAuthoringScope,
+  courseCalibrationScope,
+} from '../course-calibration/data-access/authoring-scope';
 import { BackofficeStatusService } from '../admin/slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
 
 /**
@@ -183,7 +186,8 @@ export const COURSES_ROUTES: Routes = [
       // A tab of the course: the layout owns the header, the tabs and the guards.
       {
         path: 'community',
-        data: { preload: true },
+        // A global section: no course header or tabs, the layout's course switcher instead.
+        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'community' },
         loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
       },
       {
@@ -477,7 +481,8 @@ export const COURSES_ROUTES: Routes = [
         // NAV-14: "Mi progreso" groups the summary, the attempts, the attendance and the wellbeing
         // of the course as sections of one tab. The old tabs redirect below.
         path: 'progress',
-        data: { preload: true },
+        // A global section: no course header or tabs, the layout's course switcher instead.
+        data: { preload: true, outsideCourse: true, courseSwitcherSection: 'progress' },
         title: titleOf('dashboard.studentProgress.title'),
         canActivate: [cohortStudentGuard],
         providers: RANKING_PROVIDERS,
@@ -679,12 +684,10 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
-        // The student's wallet and inventory of this course.
+        // Old links to the student's wallet and inventory of this course: Billetera is global now,
+        // so they land on `/accounting?course=` (COURSE_INVENTORY_ROUTES).
         path: 'inventory',
-        data: { preload: true },
-        title: titleOf('courses.nav.inventory'),
         canActivate: [cohortStudentGuard],
-        resolve: { embeddedCourseId: resolveCohortId },
         loadChildren: () =>
           import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
       },
@@ -800,10 +803,10 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
-        // HU111: the professor's question bank of this course, with its editor, inside the course shell.
+        // #204: the course bank has its own permission; practical authoring does not open it.
         path: 'question-bank',
         title: () => inject(I18nPort).t('theoryBankUi.title'),
-        canMatch: [permissionGuard('authorChallenges')],
+        canMatch: [permissionGuard('readTheoreticalBank')],
         canActivate: [cohortProfessorGuard],
         children: [
           {
@@ -849,7 +852,8 @@ export const COURSES_ROUTES: Routes = [
         title: titleOf('courses.nav.market'),
         canMatch: [(): boolean => !inject(PermissionsService).can('manageCourseCatalog')],
         canActivate: [cohortStudentGuard],
-        data: { preload: true, embedded: true },
+        // Tienda is a global section: no course header or tabs, the market's own course switcher.
+        data: { preload: true, outsideCourse: true },
         resolve: {
           courseId: (route: ActivatedRouteSnapshot) =>
             route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
@@ -865,6 +869,8 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'catalog',
+            // Names the market tab in the trail (Inicio › Tienda › Catálogo), as the others do.
+            title: titleOf('marketplace.header.tabs.store'),
             loadComponent: () =>
               import('../marketplace/pages/catalog-page/catalog-page.component').then(
                 m => m.CatalogPageComponent,
@@ -888,6 +894,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'goals',
+            title: titleOf('marketplace.misc.header.section.goals'),
             loadComponent: () =>
               import('../marketplace/pages/course-goals-student-page/course-goals-student-page.component').then(
                 m => m.CourseGoalsStudentPageComponent,
@@ -995,6 +1002,7 @@ export const COURSES_ROUTES: Routes = [
                 // The hub: state, the course AI choices and the four ways to calibrate.
                 path: '',
                 pathMatch: 'full',
+                providers: [courseCalibrationScope()],
                 canDeactivate: [courseAiUnsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
@@ -1026,10 +1034,13 @@ export const COURSES_ROUTES: Routes = [
               },
               {
                 path: 'launch',
+                providers: [courseCalibrationScope()],
                 title: titleOf('calibrationFlow.routes.launch'),
                 canActivate: [
                   cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
                 ],
+                // Scores modified in the drawer and not launched are asked about before leaving.
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
                     m => m.LaunchCalibrationPageComponent,
