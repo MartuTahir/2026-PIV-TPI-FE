@@ -1,0 +1,112 @@
+[
+  {
+    "catalogue": "forest",
+    "biome": "meadow",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "sandstone",
+    "biome": "meadow",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "desert",
+    "biome": "desert",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "snow",
+    "biome": "snow",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "lava",
+    "biome": "lava",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "space",
+    "biome": "space",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "japan",
+    "biome": "japan",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "cyberpunk",
+    "biome": "cyberpunk",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "zombie",
+    "biome": "zombie",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "cemetery",
+    "biome": "cemetery",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  },
+  {
+    "catalogue": "pirate",
+    "biome": "pirate",
+    "walking": "passed",
+    "marketAndChest": "passed",
+    "availability": "passed",
+    "effectsOff": "passed",
+    "reducedMotion": "passed",
+    "teardown": "passed"
+  }
+]

@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { genSectionWorld, NB, WORLD_BIOMES } from './world-gen';
+import type { Section } from './world-types';
+import { toEditorBiome } from '../../ui/entity-editor-dialog/editor-mappers';
+
+describe('reward chest area', () => {
+  for (const biome of WORLD_BIOMES) {
+    for (const seed of ['small', 'wide', 'portals']) {
+      it(`reserves a connected, unobstructed area in ${biome} (${seed})`, () => {
+        const section: Section = {
+          id: seed,
+          title: seed,
+          description: '',
+          order: 0,
+          biome,
+          modules:
+            seed === 'small'
+              ? []
+              : Array.from({ length: 8 }, (_, i) => ({
+                  id: `m${i}`,
+                  title: `Module ${i}`,
+                  description: '',
+                  order: i,
+                  iconKey: 'generic_sword',
+                  attachments: [{ id: `a${i}`, title: 'Annex', type: 'document' }],
+                })),
+          portals:
+            seed === 'portals'
+              ? [
+                  { id: 'back', title: 'Back', back: true },
+                  { id: 'zone', title: 'Zone' },
+                ]
+              : [],
+        };
+        const layout = genSectionWorld(section, 'course');
+        const area = layout.rewardChestArea!;
+        expect(area).toBeDefined();
+        expect(genSectionWorld(section, 'course').rewardChestArea).toEqual(area);
+        const key = (t: { q: number; r: number }): string => `${t.q},${t.r}`;
+        const reserved = new Set([...area.tiles, ...area.connection].map(key));
+        const walk = new Set([...layout.tiles, ...layout.roads].map(key));
+        const visited = new Set([key(layout.spawn)]);
+        const queue = [layout.spawn];
+        for (const t of queue) {
+          for (const [dq, dr] of NB) {
+            const next = { q: t.q + dq, r: t.r + dr };
+            if (walk.has(key(next)) && !visited.has(key(next))) {
+              visited.add(key(next));
+              queue.push(next);
+            }
+          }
+        }
+        expect(visited.has(key(area.chest))).toBe(true);
+        expect(area.tiles.length).toBe(7);
+        for (const t of [...area.tiles, ...area.connection]) {
+          expect(walk.has(key(t))).toBe(true);
+        }
+        for (const t of [
+          ...layout.modules,
+          ...layout.attachments,
+          ...layout.decor,
+          ...layout.ridge,
+          ...(layout.portals ?? []),
+          ...layout.npcs,
+        ]) {
+          expect(reserved.has(key(t))).toBe(false);
+        }
+        for (const prop of layout.decor) {
+          for (const [dq, dr] of NB) {
+            expect(reserved.has(key({ q: prop.q + dq, r: prop.r + dr }))).toBe(false);
+          }
+        }
+      });
+    }
+  }
+  it('covers the Sandstone catalogue alias through the existing meadow mapping', () => {
+    expect(toEditorBiome('Sandstone')).toBe('meadow');
+  });
+});

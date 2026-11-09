@@ -622,7 +622,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly chestGame = inject(CHEST_GAME);
   protected readonly chestStatus = signal<StudentChestStatus | null>(null);
 
+  private syncRewardChestAvailability(): void {
+    const status = this.chestStatus();
+    this.world3d.setRewardChestAvailable(
+      this.isStudentSession() &&
+        Boolean(status?.enabled && status.available) &&
+        !this.chestCourseId() &&
+        !this.inShop(),
+    );
+  }
+
   private async refreshChestStatus(courseId: string): Promise<void> {
+    if (this.aid() === courseId) this.chestStatus.set(null);
     try {
       const status = await this.chestGame.getStatus(courseId);
       if (!this.worldPageDestroyed && this.aid() === courseId) {
@@ -1449,6 +1460,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    effect(() => this.syncRewardChestAvailability());
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
@@ -1733,6 +1745,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ),
       () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.syncRewardChestAvailability();
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
         if (savedPos) {

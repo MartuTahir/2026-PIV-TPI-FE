@@ -300,6 +300,8 @@ export interface Cloud {
   model: string;
 }
 export interface WorldLayout {
+  /** Dedicated reward clearing and its approach, always in the open starting stretch. */
+  rewardChestArea?: RewardChestArea;
   tiles: TileRef[];
   waters: TileRef[];
   roads: Placed[];
@@ -325,6 +327,13 @@ export interface WorldLayout {
   spawn: TileRef;
   boundR: number; // island radius in tiles for clamp
   biome: Biome;
+}
+
+export interface RewardChestArea {
+  chest: TileRef;
+  tiles: TileRef[];
+  connection: TileRef[];
+  surface: 'clearing' | 'terrace' | 'wood' | 'metal' | 'stone' | 'courtyard';
 }
 
 export function colorFor(color: string | undefined): BuildingColor {
@@ -426,6 +435,34 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   connect(-2, 0, mkDoor.q, mkDoor.r, '__start');
   connect(mkDoor.q, mkDoor.r, mkSpot.q, mkSpot.r, '__start');
   taken.add(key(mkSpot.q, mkSpot.r));
+  // Reserve the west spur before portals, annexes, scenery and NPC patrols are placed.
+  const chest = { q: mkDoor.q - 5, r: mkDoor.r };
+  const rewardChestArea: RewardChestArea = {
+    chest,
+    tiles: [chest, ...NB.map(([dq, dr]) => ({ q: chest.q + dq, r: chest.r + dr }))],
+    connection: [1, 2, 3].map(step => ({ q: mkDoor.q - step, r: mkDoor.r })),
+    surface:
+      japan || pirate
+        ? 'wood'
+        : cyber || space
+          ? 'metal'
+          : lava
+            ? 'stone'
+            : desert
+              ? 'terrace'
+              : cemetery || zombie
+                ? 'courtyard'
+                : 'clearing',
+  };
+  const rewardReserved = new Set(
+    [...rewardChestArea.tiles, ...rewardChestArea.connection].map(t => key(t.q, t.r)),
+  );
+  // A one-hex apron also keeps oversized scenery away from the bridge entrance.
+  const rewardClearance = new Set(rewardReserved);
+  for (const t of [...rewardChestArea.tiles, ...rewardChestArea.connection]) {
+    for (const [dq, dr] of NB) rewardClearance.add(key(t.q + dq, t.r + dr));
+  }
+  for (const k of rewardReserved) taken.add(k);
   if (japan) {
     toriiGates.push({ q: mkDoor.q, r: mkDoor.r, targetQ: mkSpot.q, targetR: mkSpot.r });
   }
@@ -746,12 +783,46 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
 
+  // Add the reserved clearing after island expansion, keeping the narrow approach exposed.
+  // Bridges use ordinary walkable road coordinates; their deck is rendered by the engine.
+  for (const t of rewardChestArea.tiles) put(t.q, t.r);
+  for (const t of rewardChestArea.connection) {
+    tiles.delete(key(t.q, t.r));
+    roadKeySet.add(key(t.q, t.r));
+    roads.push({
+      ...t,
+      model: getRoadModelAndRot([0, 3]).model,
+      ox: 0,
+      oz: 0,
+      rotY: getRoadModelAndRot([0, 3]).rotY,
+      group: '__start',
+    });
+  }
+  const rewardGap = new Set<string>();
+  for (const t of rewardChestArea.connection.slice(1)) {
+    for (const [dq, dr] of NB) {
+      const k = key(t.q + dq, t.r + dr);
+      if (!rewardReserved.has(k) && !roadKeySet.has(k) && !taken.has(k)) {
+        tiles.delete(k);
+        rewardGap.add(k);
+      }
+    }
+  }
+  // Removed expansion tiles must not receive scenery in later biome guarantees.
+  for (let i = blobTiles.length - 1; i >= 0; i--) {
+    if (
+      rewardReserved.has(key(blobTiles[i].q, blobTiles[i].r)) ||
+      rewardGap.has(key(blobTiles[i].q, blobTiles[i].r))
+    )
+      blobTiles.splice(i, 1);
+  }
+
   // Reserve of outer islets
   const islets: TileRef[] = [];
   const isletSeen = new Set<string>();
   const iput = (q: number, r: number): void => {
     const k = key(q, r);
-    if (tiles.has(k) || isletSeen.has(k)) return;
+    if (tiles.has(k) || isletSeen.has(k) || rewardReserved.has(k) || rewardGap.has(k)) return;
     isletSeen.add(k);
     islets.push({ q, r });
   };
@@ -816,7 +887,11 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const nR = 6 + Math.floor(rand() * 3);
   const SZ = [3, 5, 7];
   const clearOf = (q: number, r: number): boolean =>
-    !NB.some(([dq, dr]) => tiles.has(key(q + dq, r + dr)));
+    !rewardReserved.has(key(q, r)) &&
+    !rewardGap.has(key(q, r)) &&
+    !NB.some(
+      ([dq, dr]) => tiles.has(key(q + dq, r + dr)) || rewardReserved.has(key(q + dq, r + dr)),
+    );
   const isletTreeModels = zombie
     ? [ZOMBIE_MODELS.wheelsStack, ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trashBags]
     : cyber
@@ -947,6 +1022,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   // Decoration on free grass (trees and rocks)
   const busy = new Set<string>([
+    ...rewardClearance,
     ...roadKeySet,
     ...modules.map(m => key(m.q, m.r)),
     ...attachments.map(x => key(x.q, x.r)),
@@ -1089,11 +1165,15 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     if (zombie && i % 14 === 6) return;
     // A blob tile may already carry the main decoration (trees/rocks): never stack two props
     if (decor.some(d => d.q === t.q && d.r === t.r)) return;
+    const model = blobDecor[Math.floor(rand() * blobDecor.length)];
+    const ox = (rand() - 0.5) * 0.4;
+    const oz = (rand() - 0.5) * 0.4;
+    const centered = model.endsWith('/red_x.glb');
     decor.push({
       ...t,
-      model: blobDecor[Math.floor(rand() * blobDecor.length)],
-      ox: (rand() - 0.5) * 0.4,
-      oz: (rand() - 0.5) * 0.4,
+      model,
+      ox: centered ? 0 : ox,
+      oz: centered ? 0 : oz,
       rotY: rand() * Math.PI * 2,
       s: 0.8 + rand() * 0.6,
     });
@@ -1483,6 +1563,19 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   // Final water cleanup to ensure no water cell coincides with land, roads, islets or buildings
   const finalLand = new Set<string>([...tiles.keys(), ...roadKeySet, ...isletSeen, ...taken]);
   const finalWaters = waters.filter(w => !finalLand.has(key(w.q, w.r)));
+  // The spur extends beyond the old island's water budget; give its complete shore a backing.
+  const finalWaterKeys = new Set(finalWaters.map(t => key(t.q, t.r)));
+  for (const t of [...rewardChestArea.tiles, ...rewardChestArea.connection]) {
+    for (const [dq, dr] of NB) {
+      const q = t.q + dq,
+        r = t.r + dr,
+        k = key(q, r);
+      if (!finalLand.has(k) && !finalWaterKeys.has(k)) {
+        finalWaters.push({ q, r });
+        finalWaterKeys.add(k);
+      }
+    }
+  }
 
   // Zombie: the "water" is a grass field; run a street across it (pack street pieces) with
   // barricades and wrecks standing on it, and scatter junk on the rest of the field.
@@ -1562,6 +1655,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   return {
     tiles: [...tiles.values()],
+    rewardChestArea,
     waters: finalWaters,
     roads,
     castle: {
@@ -1580,7 +1674,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     hqs: [],
     modules,
     attachments,
-    decor,
+    decor: decor.filter(t => !rewardClearance.has(key(t.q, t.r))),
     clouds,
     islets,
     ridge,

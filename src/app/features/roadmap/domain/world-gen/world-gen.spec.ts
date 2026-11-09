@@ -371,7 +371,11 @@ describe('world-gen v2 (world per section)', () => {
         [0, 1],
       ];
       for (const t of [...w.tiles, ...w.roads])
-        for (const [dq, dr] of NB) expect(ok.has(`${t.q + dq},${t.r + dr}`)).toBe(true);
+        for (const [dq, dr] of NB)
+          expect(
+            ok.has(`${t.q + dq},${t.r + dr}`),
+            `${seed}: missing shore at ${t.q + dq},${t.r + dr}`,
+          ).toBe(true);
     }
   });
 
