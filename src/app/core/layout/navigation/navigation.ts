@@ -122,7 +122,7 @@ function coursesBeside(siblings: readonly NavItem[]): NavItem {
 }
 
 // ── Student: everything of the course they opened last (NAV-15), in the order of the menu ──
-/** The wallet of the student (Recursos): a global page that picks the course on its own. */
+/** The wallet of the student (Billetera): a global page that picks the course on its own. */
 const resources: NavItem = {
   path: '/accounting',
   labelKey: 'navbar.items.resources',
