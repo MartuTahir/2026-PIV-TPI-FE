@@ -53,7 +53,7 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       // The destinations of the sidebar load in the background right after the app does.
       withPreloading(ShellPreloadStrategy),
-      // Each page change zooms the content out and the next one in (see `styles.css`).
+      // Only the introduction -> launch wizard -> attempt navigations animate (see `launch-view-transition.ts`).
       withViewTransitions({
         skipInitialTransition: true,
         onViewTransitionCreated: limitViewTransition,

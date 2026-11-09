@@ -480,9 +480,9 @@ export class StudentHomeComponent {
       params.length
         ? forkJoin(
             params.map(id =>
+              // error-toast-exempt: a course whose attendance cannot be read is left out.
               this.attendanceService.getMyHistory(id).pipe(
                 map(history => ({ id, history })),
-                // error-toast-exempt: a course whose attendance cannot be read is left out.
                 catchError(() => of(null)),
               ),
             ),
