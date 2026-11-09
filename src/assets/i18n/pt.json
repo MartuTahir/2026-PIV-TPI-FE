@@ -545,6 +545,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "Não foi possível criar o repositório porque falta o material ou a seção. Crie o repositório pelo curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "O desafio não foi posicionado no roadmap. Posicione-o pelo editor do roadmap do curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "Não foi possível gerar o repositório do prático. Escreva os testes e o starter no editor de modelos.",
+      "COURSE_IMPORT_COURSE_GIT_MISSING": "O desafio prático não pôde ser criado porque o curso não tem uma organização do GitHub vinculada. Vincule-a nas configurações do curso e tente a importação novamente.",
+      "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "O desafio prático não pôde ser criado porque sua conta do GitHub não está vinculada ou falta o usuário ou o e-mail de autor. Vincule-a no seu perfil e tente a importação novamente.",
       "COURSE_IMPORT_INVALID": "O documento não é válido para criar o curso. Revise os dados e tente de novo.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "O arquivo inclui um dado que não pode ser enviado, como uma credencial. Remova-o e importe o arquivo de novo.",
       "COURSE_IMPORT_LIMIT_EXCEEDED": "O documento ultrapassa um dos limites permitidos (unidades, seções, materiais, desafios ou perguntas). Reduza-o e tente de novo.",
@@ -17864,8 +17866,10 @@
           "practicals": "Práticos",
           "practicalsHint": "Cada prático precisa dos seus testes e do starter. Escreva-os no editor de modelos.",
           "practicalRepoMissing": "não foi possível gerar o repositório",
+          "practicalWaitingGit": "é criado quando você vincular o GitHub",
           "github": "Repositórios do GitHub",
-          "roadmap": "Desafios sem posição no roadmap"
+          "roadmap": "Desafios sem posição no roadmap",
+          "git": "GitHub não vinculado"
         },
         "groups": {
           "course": "Curso",
@@ -17906,7 +17910,13 @@
           "roadmap": "Posicione o desafio no roadmap pelo editor do curso.",
           "blocked": "Resolvido quando o elemento do qual depende for criado.",
           "retry": "Tente a importação de novo para concluir esta etapa.",
+          "courseGit": "Vincule a organização do GitHub nas configurações do curso e toque em Tentar de novo.",
+          "professorGit": "Vincule sua conta do GitHub no seu perfil e toque em Tentar de novo.",
           "practicalInvalid": "Corrija a linguagem, o frontend ou o stack do prático no JSON e importe-o de novo."
+        },
+        "links": {
+          "courseGit": "Vincular o GitHub do curso",
+          "professorGit": "Vincular minha conta do GitHub"
         },
         "goToCourse": "Ir para o curso",
         "leaveTitle": "Fechar a importação?",
@@ -17924,6 +17934,7 @@
       },
       "ui": {
         "drawer": {
+          "practicalGitNote": "Os desafios práticos são criados quando o curso tem uma organização do GitHub vinculada e sua conta do GitHub também está vinculada. Se faltar alguma delas, ficam pendentes: vincule-as e tente a importação novamente.",
           "title": "Importar curso a partir de JSON",
           "subtitle": "Preenche o formulário com o conteúdo do arquivo. Nada é criado até você confirmar o curso."
         },

@@ -375,6 +375,41 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.actions.practicalInvalid');
   });
 
+  it('lists a practical waiting for its course GitHub in its own group, with a link to the course settings', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next(
+      stateOf('incomplete', [
+        { stepKey: 'course', ref: '', kind: 'course', status: 'done', resourceId: 'cohort-1' },
+        {
+          stepKey: 'challenge:p1',
+          ref: 'p1',
+          kind: 'challenge',
+          status: 'pending',
+          errorCode: 'COURSE_IMPORT_COURSE_GIT_MISSING',
+        },
+        {
+          stepKey: 'practical:p1',
+          ref: 'p1',
+          kind: 'practical',
+          status: 'blocked',
+          errorCode: 'COURSE_IMPORT_BLOCKED',
+        },
+      ]),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).toContain('courses.import.run.pending.git');
+    const hrefs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).map(
+      link => link.getAttribute('href') ?? '',
+    );
+    expect(hrefs.some(href => href.endsWith('/courses/cohort-1/settings'))).toBe(true);
+    // Its practical waits for GitHub too: it is not reported as a repository that failed.
+    expect(textOf()).toContain('courses.import.run.pending.practicalWaitingGit');
+    expect(textOf()).not.toContain('courses.import.run.pending.practicalRepoMissing');
+  });
+
   it('tells a rate limited GitHub material to retry in a few minutes', () => {
     render({ submission: SUBMISSION });
 
