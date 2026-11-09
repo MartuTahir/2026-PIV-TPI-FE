@@ -9888,7 +9888,7 @@
       "result": {
         "title": "Resultado",
         "pendingTitle": "En corrección",
-        "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección.",
+        "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección. Si este intento puso una vida en juego, queda reservada hasta entonces.",
         "noAnswersTitle": "Entregado sin respuestas",
         "noAnswersText": "El intento se cerró sin ninguna respuesta, así que no hay nada para corregir.",
         "expiredTitle": "Venció el plazo de corrección",
@@ -27718,7 +27718,7 @@
       },
       "UNDER_REVIEW": {
         "title": "En corrección por el profesor",
-        "message": "Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota cuando lo haga."
+        "message": "Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota y el resultado de tus vidas cuando lo haga. Si este intento puso una vida en juego, queda reservada hasta entonces."
       },
       "NO_ANSWERS": {
         "title": "Entregado sin respuestas",

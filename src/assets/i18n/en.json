@@ -9888,7 +9888,7 @@
       "result": {
         "title": "Result",
         "pendingTitle": "Under review",
-        "pendingText": "This challenge has questions a professor corrects, so there is no grade yet. You will see it when the correction is done.",
+        "pendingText": "This challenge has questions a professor corrects, so there is no grade yet. You will see it when the correction is done. If this attempt put a life at stake, it stays reserved until then.",
         "noAnswersTitle": "Submitted without answers",
         "noAnswersText": "The attempt closed with no answers, so there is nothing to correct.",
         "expiredTitle": "The correction period ended",
@@ -27718,7 +27718,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Being graded by the teacher",
-        "message": "This challenge has questions a teacher grades. You will see your grade when they do."
+        "message": "This challenge has questions a teacher grades. You will see your grade and the result of your lives when they do. If this attempt put a life at stake, it stays reserved until then."
       },
       "NO_ANSWERS": {
         "title": "Submitted without answers",

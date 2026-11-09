@@ -287,6 +287,53 @@ describe('AttemptReviewPageComponent', () => {
     render();
 
     expect(text()).toContain('En corrección');
+    expect(text()).toContain('queda reservada hasta entonces');
+    expect(text()).not.toContain('Tu nota');
+  });
+
+  // #2433: Motor answers the life outcome PENDING on purpose until the professor grades it, which
+  // can take days. The page shows the state of the attempt instead of a lives wait with a retry.
+  it('does not wait for the life outcome of an attempt a professor is still grading', () => {
+    const resolve = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+    resolve.mockReturnValue(
+      of({
+        kind: 'pending',
+        attemptId: ATTEMPT,
+        status: 'PENDING',
+        lifeDelta: null,
+        reason: null,
+        resultRevision: null,
+        confirmedAt: null,
+      }),
+    );
+    service.load.mockReturnValue(
+      of({ view, result: result({ status: 'UNDER_REVIEW', grade: null }) }),
+    );
+    render();
+
+    expect(resolve).not.toHaveBeenCalled();
+    expect(text()).toContain('En corrección');
+    expect(text()).not.toContain('Confirmando el resultado de tus vidas');
+    expect(text()).not.toContain('Todavía no pudimos confirmar el resultado de tus vidas');
+  });
+
+  it('waits for the life outcome again once the professor graded the attempt', () => {
+    const resolve = vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve');
+    resolve.mockReturnValue(
+      of({
+        kind: 'pending',
+        attemptId: ATTEMPT,
+        status: 'PENDING',
+        lifeDelta: null,
+        reason: null,
+        resultRevision: 1,
+        confirmedAt: null,
+      }),
+    );
+    render();
+
+    expect(resolve).toHaveBeenCalledWith(ATTEMPT);
+    expect(text()).toContain('Confirmando el resultado de tus vidas');
     expect(text()).not.toContain('Tu nota');
   });
 

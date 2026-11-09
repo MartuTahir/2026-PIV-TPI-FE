@@ -452,11 +452,23 @@ export class AttemptReviewPageComponent {
 
   /** Inside the result tabs of the attempt: no back link, no title and no breadcrumb of its own. */
   readonly embedded = input(false);
+  /**
+   * The attempt waits for a professor to grade its open answers (#2433). Motor answers the life
+   * outcome `PENDING` on purpose until then, which can take days, so the page does not wait for
+   * it: it shows the state notice of an attempt under review («En corrección»), which says the
+   * life, if one is at stake, stays reserved. Once graded, the wait comes back.
+   */
+  readonly awaitingCorrection = computed(() => {
+    const result = this.source()?.result;
+    return result?.attemptId === this.attemptId() && result.status === 'UNDER_REVIEW';
+  });
+
   private readonly lifeOutcomeNonce = signal(0);
   readonly lifeOutcome = rxResource({
     params: () =>
       this.source()?.result.submitted &&
       this.source()?.result.attemptId === this.attemptId() &&
+      !this.awaitingCorrection() &&
       !isDevAttempt(this.attemptId())
         ? { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() }
         : undefined,
@@ -465,6 +477,7 @@ export class AttemptReviewPageComponent {
   readonly feedbackConfirmed = computed(
     () =>
       isDevAttempt(this.attemptId()) ||
+      this.awaitingCorrection() ||
       (!this.lifeOutcome.isLoading() &&
         this.lifeOutcome.hasValue() &&
         this.lifeOutcome.value()?.kind === 'confirmed'),
