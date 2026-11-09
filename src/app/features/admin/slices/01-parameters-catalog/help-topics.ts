@@ -18,6 +18,7 @@ export const PARAMETER_CATALOG_HELP_TOPICS: Readonly<
       'admin.backoffice.parameters.help.catalog.step2',
       'admin.backoffice.parameters.help.catalog.step3',
     ],
+    staffKey: 'admin.backoffice.parameters.help.catalog.staff',
   },
   systemCatalog: {
     id: 'systemCatalog',
@@ -26,6 +27,7 @@ export const PARAMETER_CATALOG_HELP_TOPICS: Readonly<
       'admin.backoffice.parameters.help.systemCatalog.step1',
       'admin.backoffice.parameters.help.systemCatalog.step2',
     ],
+    staffKey: 'admin.backoffice.parameters.help.systemCatalog.staff',
   },
   validationRules: {
     id: 'validationRules',
@@ -34,5 +36,6 @@ export const PARAMETER_CATALOG_HELP_TOPICS: Readonly<
       'admin.backoffice.parameters.help.validationRules.step1',
       'admin.backoffice.parameters.help.validationRules.step2',
     ],
+    staffKey: 'admin.backoffice.parameters.help.validationRules.staff',
   },
 };

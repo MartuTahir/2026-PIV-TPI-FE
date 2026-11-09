@@ -84,6 +84,11 @@
               </ul>
             </generic-callout>
           }
+          @if (hasPractical()) {
+            <generic-callout tone="info">
+              <p>{{ 'courses.import.ui.drawer.practicalGitNote' | t }}</p>
+            </generic-callout>
+          }
         } @else {
           <generic-callout tone="danger" [title]="'courses.import.ui.report.invalid' | t">
             <ul class="issues" [attr.aria-label]="'courses.import.ui.report.errorsList' | t">

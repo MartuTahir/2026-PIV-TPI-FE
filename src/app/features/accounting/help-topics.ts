@@ -97,6 +97,7 @@ export const STAFF_ECONOMY_HELP_TOPICS: Readonly<
       'accounting.staffEconomy.help.spent.step2',
       'accounting.staffEconomy.help.spent.step3',
     ],
+    staffKey: 'accounting.staffEconomy.help.spent.staff',
   },
   reserved: {
     id: 'reserved',
