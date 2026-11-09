@@ -234,6 +234,24 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.thresholdHint()).toContain('Aprueba con 60 o más');
   });
 
+  it('says nothing about how the threshold approves while the typed value would be refused', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    for (const invalid of ['-5', '150', '60.5', '.', '']) {
+      component.approvalThreshold.set(invalid);
+      fixture.detectChanges();
+
+      expect(component.thresholdHint()).toBe('');
+      expect(root.querySelector('.threshold-hint')).toBeNull();
+    }
+
+    component.approvalThreshold.set('70');
+    fixture.detectChanges();
+
+    expect(component.thresholdHint()).toContain('Aprueba con más de 70');
+    expect(root.querySelector('.threshold-hint')).not.toBeNull();
+  });
+
   it('locks theoretical grading at automatic', () => {
     fixture.componentRef.setInput('type', 'THEORETICAL');
     component.updateGradingMode('MANUAL');
