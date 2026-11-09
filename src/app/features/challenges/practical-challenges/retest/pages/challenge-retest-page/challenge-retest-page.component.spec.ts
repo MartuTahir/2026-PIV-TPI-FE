@@ -392,6 +392,46 @@ describe('ChallengeRetestPageComponent', () => {
     expect(service.batch).toHaveBeenCalledTimes(2);
   });
 
+  it('shows "sin nota nueva" while the AI scores and the new grade when it finishes', async () => {
+    const aiRunning = wireOpenBatch({
+      summary: summary({ finished: true }),
+      items: [
+        item({
+          attemptId: 'a1',
+          aiState: 'RUNNING',
+          proposedQuality: null,
+          change: 'UNKNOWN',
+        }),
+      ],
+    });
+    const scored = wireOpenBatch({
+      summary: summary({ finished: true }),
+      items: [
+        item({
+          attemptId: 'a1',
+          aiState: 'READY',
+          proposedQuality: 33.89,
+          change: 'DOWN',
+        }),
+      ],
+    });
+    service.batch.mockReturnValueOnce(of(aiRunning)).mockReturnValue(of(scored));
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text()).toContain('Sin nota nueva');
+
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    fixture.detectChanges();
+
+    expect(text()).toContain('33.89');
+    expect(text()).not.toContain('Sin nota nueva');
+  });
+
   it('authorizes the AI spend of the batch and watches it while the AI scores', () => {
     create();
     page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 3, finished: false }) }));

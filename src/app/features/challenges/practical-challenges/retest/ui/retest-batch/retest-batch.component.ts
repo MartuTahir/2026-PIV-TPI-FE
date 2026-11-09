@@ -56,7 +56,12 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
     TPipe,
   ],
   template: `
-    @if (running()) {
+    @if (aiRunning()) {
+      <generic-callout tone="info">
+        <generic-spinner size="sm" [label]="'challengeRetest.ai.running' | t" />
+        {{ 'challengeRetest.ai.running' | t }}
+      </generic-callout>
+    } @else if (running()) {
       <generic-callout tone="info">
         <generic-spinner size="sm" [label]="'challengeRetest.batch.running' | t" />
         {{ 'challengeRetest.batch.running' | t }}
@@ -260,6 +265,9 @@ export class RetestBatchComponent {
 
   protected readonly summary = computed(() => this.batch().summary);
   protected readonly running = computed(() => isInProgress(this.batch()));
+  protected readonly aiRunning = computed(() =>
+    (this.batch().items ?? []).some(item => item.aiState === 'RUNNING'),
+  );
   protected readonly needsAiAuthorization = computed(() => awaitsAiAuthorization(this.batch()));
   protected readonly confirmable = computed(() => canConfirm(this.batch()));
 

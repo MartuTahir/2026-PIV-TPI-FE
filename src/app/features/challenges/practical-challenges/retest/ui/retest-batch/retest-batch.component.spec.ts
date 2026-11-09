@@ -111,6 +111,18 @@ describe('RetestBatchComponent', () => {
     expect(text).toContain('Sin nota nueva');
   });
 
+  it('says "Sin nota nueva" while the AI reinference runs and keeps its state visible', () => {
+    const text = render(
+      wireOpenBatch({
+        items: [item({ aiState: 'RUNNING', proposedQuality: null, change: 'UNKNOWN' })],
+      }),
+    );
+
+    expect(text).toContain('La IA está puntuando');
+    expect(text).toContain('Sin nota nueva');
+    expect(text).toContain('Sin resultado');
+  });
+
   it('shows the name, legajo and attempt of each item instead of its ids', () => {
     fixture = TestBed.createComponent(RetestBatchComponent);
     fixture.componentRef.setInput('batch', wireOpenBatch());
