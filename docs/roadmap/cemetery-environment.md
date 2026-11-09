@@ -20,7 +20,7 @@ Fetched `origin/develop` at `9af34a502c` and merged its 27 new commits without c
 
 ## Recorded validation
 
-- 54 targeted Angular tests passed across the cemetery rendering/effects and world generator.
+- 352 regression tests passed in 30 files across world rendering, biome effects and world generation after merging develop at `67dc3b96e84d`. See [regression evidence](cemetery-testing.md).
 - `npm run verify` passed, with existing repository lint warnings and no errors.
 - Chrome desktop (1600 × 900) and mobile viewport (390 × 844): no resource, shader or page errors; FX toggle, theme switch, delayed background protection and reduced motion passed.
 - Four-node preview scenery: 18 districts, five graveyards, 126 small trees, eight haunted trees, four ruined shrines and 15 additional route lanterns, rendered by 11 meshes (63,958 triangles including spirit/bat/fog instances). This measures the added scenery only, not whole-scene FPS.
@@ -39,3 +39,7 @@ The browser check now records both an overview and a closer player-camera view, 
 ## Local Docker compiler limits
 
 Hot reloading the large application exhausted the local Docker VM's available memory and interrupted `ng serve` with `SIGKILL`, leaving the edge without its frontend upstream. Local recovery recreates only `webapp` with an extra ignored override, `templates/.cache/cemetery-runtime.yml`: `GOMAXPROCS=2`, `GOMEMLIMIT=768MiB`, and `UV_THREADPOOL_SIZE=4`. It is applied after the existing compose files and local runtime override. The existing Node heap limit and Angular worker setting are retained. No database, volume or mesh service is recreated, and no application setting is committed for this machine-specific recovery.
+
+## Reviewer guide
+
+See [cemetery regression and review evidence](cemetery-testing.md) for reproducible commands, the animated culling regression, scope, review screenshots and test limitations. Motion bounds include full ghost/bat trajectories so instances remain visible at viewport edges.

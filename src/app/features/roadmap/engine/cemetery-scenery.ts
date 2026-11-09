@@ -86,6 +86,7 @@ export function buildCemeteryScenery(
   const group = new THREE.Group();
   group.name = 'cemetery-landscape';
   group.scale.setScalar(scale);
+  // All builders below use tile units. Public placements are converted back to world units for clearance checks.
   const tiles = land.length
     ? land.map(p => ({ x: p.x / scale, z: p.z / scale }))
     : [{ x: 0, z: 0 }];
@@ -107,6 +108,7 @@ export function buildCemeteryScenery(
   const nearest = (x: number, z: number): number =>
     Math.min(...tiles.map(t => Math.hypot(t.x - x, t.z - z)));
   const reserve = (x: number, z: number, r: number, kind: Placement['kind']): boolean => {
+    // Check the complete footprint against every land tile, including detached islets and branching roads.
     if (nearest(x, z) <= r + 1.3) return false;
     if (occupied.some(p => Math.hypot(p.x - x, p.z - z) < p.r + r + 0.15)) return false;
     occupied.push({ x, z, r });
@@ -496,6 +498,7 @@ export function buildCemeteryScenery(
     dispose(): void {
       if (disposed) return;
       disposed = true;
+      // The haunting owns its instance buffers; detach it before traversing the remaining static meshes.
       haunting.dispose();
       group.removeFromParent();
       group.traverse(object => {

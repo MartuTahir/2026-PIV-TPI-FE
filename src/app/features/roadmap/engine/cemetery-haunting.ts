@@ -2,9 +2,22 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface HauntingAnchor {
+  /** Coordinates in the scenery's tile-normalized space, before the parent world scale. */
   x: number;
   z: number;
   yaw: number;
+}
+
+/** Reserve the whole motion envelope once: initial-pose bounds clip moving instances at the viewport edge. */
+function motionBounds(
+  anchors: readonly HauntingAnchor[],
+  height: number,
+  padding: number,
+): THREE.Sphere {
+  if (!anchors.length) return new THREE.Sphere(new THREE.Vector3(0, height, 0), 0);
+  const bounds = new THREE.Box3();
+  for (const anchor of anchors) bounds.expandByPoint(new THREE.Vector3(anchor.x, height, anchor.z));
+  return bounds.expandByScalar(padding).getBoundingSphere(new THREE.Sphere());
 }
 export interface CemeteryHaunting {
   group: THREE.Group;
@@ -76,6 +89,7 @@ export function buildCemeteryHaunting(
   spirits.name = 'cemetery-spirits';
   spirits.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const pose = new THREE.Object3D();
+  // Every pose is derived from local time, so pausing does not accumulate movement to replay later.
   const placeSpirits = (time: number): void => {
     anchors.forEach((anchor, index) => {
       pose.position.set(
@@ -91,9 +105,10 @@ export function buildCemeteryHaunting(
     spirits.instanceMatrix.needsUpdate = true;
   };
   placeSpirits(0);
-  spirits.computeBoundingSphere();
+  spirits.boundingSphere = motionBounds(anchors, 1.2, 1.1);
   group.add(spirits);
 
+  // Soft noise stays local to reserved burial plots; no full-screen overlay obscures encounter markers.
   const fogMaterial = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -174,7 +189,8 @@ export function buildCemeteryHaunting(
     bats.instanceMatrix.needsUpdate = true;
   };
   placeBats(0);
-  bats.computeBoundingSphere();
+  // Padding includes the orbit, wing span and vertical bob, rather than only the starting formation.
+  bats.boundingSphere = motionBounds(anchors, 4.7, 2);
   group.add(bats);
 
   const moon = new THREE.Mesh(
@@ -190,6 +206,7 @@ export function buildCemeteryHaunting(
     group,
     update(dt, reducedMotion = false): void {
       if (disposed || !group.visible || reducedMotion) return;
+      // Clamp a stalled browser frame to keep the atmosphere from jumping after tab suspension.
       time += Math.min(dt, 0.1);
       placeSpirits(time);
       placeBats(time);
@@ -199,6 +216,7 @@ export function buildCemeteryHaunting(
       if (disposed) return;
       disposed = true;
       group.removeFromParent();
+      // InstancedMesh.dispose releases instance buffers in addition to the geometry/material resources.
       for (const mesh of [spirits, fog, bats, moon]) {
         mesh.geometry.dispose();
         mesh.material.dispose();

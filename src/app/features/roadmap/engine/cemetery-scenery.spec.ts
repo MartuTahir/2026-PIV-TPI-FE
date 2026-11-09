@@ -5,6 +5,34 @@ import { buildCemeteryScenery } from './cemetery-scenery';
 const land = Array.from({ length: 22 }, (_, i) => ({ x: i * 2, z: Math.sin(i / 4) * 5 }));
 
 describe('Cemetery landscape', () => {
+  it.each([1, 2, 3.5])('preserves a branched path and its input at world scale %s', scale => {
+    const path = Array.from({ length: 9 }, (_, i) => ({ x: i * scale, z: 0 })).concat(
+      Array.from({ length: 7 }, (_, i) => ({ x: 4 * scale, z: i * scale })),
+    );
+    const original = structuredClone(path);
+    const scenery = buildCemeteryScenery(path, scale);
+    expect(path).toEqual(original);
+    for (const decoration of scenery.placements) {
+      for (const tile of path) {
+        expect(
+          Math.hypot(decoration.x - tile.x, decoration.z - tile.z) - decoration.radius,
+        ).toBeGreaterThan(1.3 * scale);
+      }
+    }
+    scenery.dispose();
+  });
+
+  it('builds a finite fallback landscape for a world with no tiles', () => {
+    const scenery = buildCemeteryScenery([], 2);
+    expect(scenery.placements.length).toBeGreaterThan(0);
+    expect(scenery.placements.every(p => Number.isFinite(p.x) && Number.isFinite(p.z))).toBe(true);
+    expect(() => {
+      scenery.update(0.1);
+      scenery.dispose();
+      scenery.update(1);
+    }).not.toThrow();
+  });
+
   it('fills the surroundings without placing scenery over playable hexes', () => {
     const scenery = buildCemeteryScenery(land, 2);
     expect(scenery.placements.length).toBeGreaterThan(100);
