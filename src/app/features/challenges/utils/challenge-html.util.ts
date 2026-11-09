@@ -1,5 +1,6 @@
 // DOMPurify is a direct dependency: the sanitizer must not depend on what Monaco happens to ship.
 import DOMPurify, { type Config } from 'dompurify';
+import { Marked } from 'marked';
 
 /** Same limit as the engine's ChallengeTextLimits.DESCRIPTION_MAX_LENGTH (tpi-engine-challenge#377).
  * An engine deployed before that change refuses more than 500 and the page shows that refusal. */
@@ -312,10 +313,65 @@ export function buildPreviewDocument(title: string, descriptionHtml: string): st
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>${PREVIEW_STYLE}</style></head><body>${heading}${sanitizeDescriptionHtml(descriptionHtml)}</body></html>`;
 }
 
+const HTML_DESCRIPTION_TAGS =
+  'p|br|hr|strong|b|em|i|u|s|small|sub|sup|mark|code|pre|a|ul|ol|li|dl|dt|dd|blockquote|h[1-6]|div|span|section|article|header|footer|main|aside|nav|figure|details|table|tr|td|th';
+const STARTS_WITH_TAG = new RegExp(`^\\s*<(?:${HTML_DESCRIPTION_TAGS})\\b`, 'i');
+const HAS_TAG_PAIR = new RegExp(`<(${HTML_DESCRIPTION_TAGS})\\b[^>]*>[\\s\\S]*?</\\1\\s*>`, 'i');
+
+/**
+ * True for a description saved as HTML before descriptions became Markdown. The old editor saved
+ * the sanitized text as typed, so it may begin with plain text (`hola <strong>mundo</strong>`).
+ * It counts as HTML when it starts with an allowed tag, or holds a tag that opens and closes
+ * outside Markdown code. A tag that is never closed (`Usá <div> para **agrupar**`) is Markdown that
+ * mentions a tag, and shows as text.
+ */
 export function isHtmlDescription(text: string): boolean {
-  return /<\/?(?:p|br|hr|strong|b|em|i|u|s|small|sub|sup|mark|code|pre|a|ul|ol|li|dl|dt|dd|blockquote|h[1-6]|div|span|section|article|header|footer|main|aside|nav|figure|details|table|tr|td|th)\b[^>]*>/i.test(
-    text,
-  );
+  if (STARTS_WITH_TAG.test(text)) return true;
+  const outsideCode = text.replace(/(`{3,}|~{3,})[\s\S]*?(?:\1|$)/g, '').replace(/`[^`\n]*`/g, '');
+  return HAS_TAG_PAIR.test(outsideCode);
+}
+
+/** Beyond this many `*` and `_`, marked's emphasis parsing gets slow: the text is shown as typed. */
+const MAX_EMPHASIS_DELIMITERS = 1000;
+
+/**
+ * Own marked instance, so a `marked.use()` elsewhere never changes how a description renders.
+ * Raw HTML typed in Markdown is never read as HTML: it stays text, as the author wrote it.
+ */
+const markdown = new Marked({
+  async: false,
+  gfm: true,
+  breaks: true,
+  tokenizer: {
+    html: (): undefined => undefined,
+    tag: (): undefined => undefined,
+  },
+  renderer: {
+    // Images are not allowed in a description: the alt text (or the address) shows as a link.
+    image({ href, title, text }): string {
+      const label = text || escapeHtml(href);
+      return this.link({
+        type: 'link',
+        raw: label,
+        href,
+        title,
+        text: label,
+        tokens: [{ type: 'text', raw: label, text: label }],
+      });
+    },
+  },
+});
+
+/** Renders a Markdown description into sanitized HTML (same allow-list as an HTML description). */
+export function markdownToHtml(source: string): string {
+  if (!source.trim()) return '';
+  const delimiters = (source.match(/[*_]/g) ?? []).length;
+  if (delimiters > MAX_EMPHASIS_DELIMITERS) return legacyPlainToHtml(source);
+  try {
+    return sanitizeDescriptionHtml(markdown.parse(source, { async: false }));
+  } catch {
+    return legacyPlainToHtml(source);
+  }
 }
 
 export function legacyPlainToHtml(text: string): string {
@@ -359,15 +415,29 @@ const PLAIN_BLOCKS = new Set([
   'HR',
 ]);
 
-export function htmlToPlain(html: string): string {
-  if (!html) return '';
-  const body = new DOMParser().parseFromString(sanitizeDescriptionHtml(html), 'text/html').body;
+/** Marker a list item keeps when it is read as plain text: `1.` in an ordered list, `-` otherwise. */
+function listMarker(item: Element): string {
+  const parent = item.parentElement;
+  if (parent?.tagName !== 'OL') return '- ';
+  const start = Number(parent.getAttribute('start')) || 1;
+  const position = Array.from(parent.children).filter(child => child.tagName === 'LI');
+  return `${start + position.indexOf(item)}. `;
+}
+
+/** Text of sanitized HTML, one line per block. `markers` keeps the bullet or number of list items. */
+function sanitizedHtmlToPlain(sanitizedHtml: string, markers: boolean): string {
+  const body = new DOMParser().parseFromString(sanitizedHtml, 'text/html').body;
   const lines: string[] = [];
   const read = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? '';
+      // The line breaks a renderer leaves between blocks are not content.
+      return /^\s*$/.test(text) && text.includes('\n') ? '' : text;
+    }
     if (!(node instanceof Element)) return '';
     if (node.tagName === 'BR') return '\n';
     const value = Array.from(node.childNodes).map(read).join('');
+    if (markers && node.tagName === 'LI') return `${listMarker(node)}${value}\n`;
     if (PLAIN_BLOCKS.has(node.tagName)) return `${value}\n`;
     return value;
   };
@@ -438,6 +508,25 @@ export function ownBackgroundColor(description: string | null | undefined): stri
   return null;
 }
 
+/** Plain text of an HTML fragment. It never interprets Markdown: use it for titles and other plain fields. */
+export function htmlToPlain(html: string): string {
+  if (!html) return '';
+  return sanitizedHtmlToPlain(sanitizeDescriptionHtml(html), false);
+}
+
+/**
+ * Plain text of a stored description (Markdown, or HTML saved before Markdown). Only for
+ * descriptions: a title such as `1. Introducción` must go through `htmlToPlain`.
+ */
+export function descriptionToPlain(description: string): string {
+  if (!description) return '';
+  return sanitizedHtmlToPlain(normalizeDescription(description), true);
+}
+
+/**
+ * A stored description as sanitized HTML, ready to show. Descriptions are written in Markdown;
+ * the ones saved as HTML before that keep rendering as HTML.
+ */
 export function normalizeDescription(text: string): string {
-  return isHtmlDescription(text) ? sanitizeDescriptionHtml(text) : legacyPlainToHtml(text);
+  return isHtmlDescription(text) ? sanitizeDescriptionHtml(text) : markdownToHtml(text);
 }

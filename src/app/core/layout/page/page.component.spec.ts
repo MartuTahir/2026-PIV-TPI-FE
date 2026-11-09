@@ -18,6 +18,7 @@ import { PageComponent } from './page.component';
       [backQueryParams]="backQueryParams()"
       [focusTitle]="focusTitle()"
       [titleLevel]="titleLevel()"
+      [backHidden]="backHidden()"
       [titleInContent]="titleInContent()"
       [viewport]="viewport()"
     >
@@ -35,6 +36,7 @@ class TestHostComponent {
   readonly backQueryParams = signal<Params | null>(null);
   readonly focusTitle = signal(false);
   readonly titleLevel = signal<1 | 2>(1);
+  readonly backHidden = signal(false);
   readonly titleInContent = signal(false);
   readonly viewport = signal(false);
 }
@@ -93,6 +95,22 @@ describe('PageComponent', () => {
     const section = element.querySelector('section.page');
     expect(section).not.toBeNull();
     expect(section?.getAttribute('aria-labelledby')).toBe(titles[0].getAttribute('id'));
+  });
+
+  it('leaves the back link out only when the page asks for it', () => {
+    host.backLink.set('/courses');
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-back-link')).not.toBeNull();
+
+    host.backHidden.set(true);
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-back-link')).toBeNull();
+    // The title keeps its place and level.
+    expect(
+      element.querySelector('generic-title [role="heading"]')?.getAttribute('aria-level'),
+    ).toBe('1');
   });
 
   it('renders the title as an h2 and no h1 when the level is lowered', () => {

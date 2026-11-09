@@ -147,4 +147,29 @@ describe('CasesEditorComponent', () => {
     expect(host().querySelectorAll('.message-field')).toHaveLength(2);
     expect(fields.every(field => field.resize() === 'none')).toBe(true);
   });
+
+  it('leaves only the scores editable when adjusting scores', () => {
+    fixture.componentRef.setInput('scoresOnly', true);
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(GenericTextarea))).toHaveLength(0);
+    expect(fixture.debugElement.query(By.directive(GenericSelect))).toBeNull();
+    expect(host().querySelector('[data-testid="case-level-locked"]')?.textContent).toContain(
+      'Nivel bajo',
+    );
+    expect(host().textContent).toContain('No me anda.');
+    expect(host().textContent).toContain('Bajo');
+    const labels = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .map(item => ((item.nativeElement as HTMLElement).textContent ?? '').trim());
+    expect(labels.some(label => label.includes('⇄'))).toBe(false);
+    expect(host().querySelector('.message-head')).toBeNull();
+    (
+      fixture.debugElement.queryAll(By.directive(ScoreBarComponent))[1]
+        .componentInstance as ScoreBarComponent
+    ).valueChange.emit(35);
+    expect(changes.mock.calls.at(-1)?.[0]).toEqual({
+      index: 0,
+      value: { ...cases[0], scores: [20, 35] },
+    });
+  });
 });

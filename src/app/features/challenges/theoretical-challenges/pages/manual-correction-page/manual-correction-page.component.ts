@@ -44,13 +44,7 @@ import {
   StatementViewComponent,
 } from '../../ui/statement-view/statement-view.component';
 
-import {
-  formatCents,
-  formatInScale,
-  GradeScale,
-  toScaleCents,
-  toStoredCents,
-} from '../../data-access/grade-scale';
+import { formatInScale, GradeScale, toStoredCents } from '../../data-access/grade-scale';
 import { formatTimeLeft, isCorrectionExpired } from '../../data-access/correction-deadline';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import {
@@ -77,10 +71,7 @@ import {
   isSuspectAnswer,
   suggestionView,
 } from '../../data-access/correction-suggestion.rules';
-import {
-  CorrectionGradeFormComponent,
-  GradePreset,
-} from '../../ui/correction-grade-form/correction-grade-form.component';
+import { CorrectionGradeFormComponent } from '../../ui/correction-grade-form/correction-grade-form.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
 import {
   CORRECTION_HISTORY_AVAILABLE,
@@ -712,7 +703,6 @@ interface GroupDeadline {
                               [maxFeedbackLength]="maxFeedbackLength"
                               [reason]="reasons()[answer.item.correctionId] ?? ''"
                               [reasonError]="reasonErrors()[answer.item.correctionId] ?? ''"
-                              [presets]="presetsOf(answer.item)"
                               [saving]="submitting() === answer.item.correctionId"
                               [busy]="submitting() !== null"
                               [historyAvailable]="historyAvailable"
@@ -2381,24 +2371,6 @@ export class ManualCorrectionPageComponent {
         next: res => this.saved(item, res),
         error: (error: unknown) => this.saveFailed(item, error),
       });
-  }
-
-  /**
-   * The grades the professor can fill in with one click: none, half and all of the maximum.
-   * @param item the answer
-   * @returns the shortcuts, formatted as the grade field reads them
-   */
-  protected presetsOf(item: PendingCorrection): readonly GradePreset[] {
-    const maxCents = toScaleCents(item.points, item.gradeScale);
-    const locale = this.i18n.locale();
-    return [
-      { label: this.i18n.t('manualCorrection.presets.zero'), value: formatCents(0, locale) },
-      {
-        label: this.i18n.t('manualCorrection.presets.half'),
-        value: formatCents(Math.floor(maxCents / 2), locale),
-      },
-      { label: this.i18n.t('manualCorrection.presets.max'), value: formatCents(maxCents, locale) },
-    ];
   }
 
   /**

@@ -5,15 +5,19 @@ import {
   coinGrantRecipients,
   conceptsFor,
   draftFingerprint,
+  isNonWholeAmountKey,
+  isTypableAmount,
   keepsGrantId,
   modesOf,
   needsFreshPolicy,
   parseCoinAmount,
   recipientsProblem,
+  explainNoEligible,
   skipReasonKey,
   toCoinGrantFailure,
   toCoinGrantRequest,
   type CoinAdjustmentDraft,
+  type CoinGrantOperation,
   type CoinGrantConcept,
   type CoinGrantFailureKind,
   type CoinGrantPolicy,
@@ -94,24 +98,39 @@ describe('policy helpers', () => {
 });
 
 describe('parseCoinAmount', () => {
-  it('takes a comma or a point as decimal separator', () => {
-    expect(parseCoinAmount('50,50')).toEqual({ value: 50.5 });
-    expect(parseCoinAmount('50.5')).toEqual({ value: 50.5 });
+  it('takes whole coins only', () => {
+    expect(parseCoinAmount('50')).toEqual({ value: 50 });
     expect(parseCoinAmount(' 12 ')).toEqual({ value: 12 });
   });
 
   it('says why an amount cannot be sent', () => {
     expect(parseCoinAmount('')).toEqual({ problem: 'required' });
-    expect(parseCoinAmount('1.000,50')).toEqual({ problem: 'format' });
+    expect(parseCoinAmount('50,50')).toEqual({ problem: 'format' });
+    expect(parseCoinAmount('50.5')).toEqual({ problem: 'format' });
+    expect(parseCoinAmount('1.000')).toEqual({ problem: 'format' });
+    expect(parseCoinAmount('1e3')).toEqual({ problem: 'format' });
     expect(parseCoinAmount('abc')).toEqual({ problem: 'format' });
-    expect(parseCoinAmount('1,234')).toEqual({ problem: 'decimals' });
     expect(parseCoinAmount('0')).toEqual({ problem: 'positive' });
     expect(parseCoinAmount('-5')).toEqual({ problem: 'positive' });
   });
 
   it('compares the amount per student with the cap, inclusive', () => {
     expect(parseCoinAmount('100', 100)).toEqual({ value: 100 });
-    expect(parseCoinAmount('100,01', 100)).toEqual({ problem: 'tooLarge' });
+    expect(parseCoinAmount('101', 100)).toEqual({ problem: 'tooLarge' });
+  });
+});
+
+describe('typing a whole amount', () => {
+  it('lets the field hold nothing or whole digits that do not start with 0', () => {
+    expect(['', '1', '50', '1000'].map(isTypableAmount)).toEqual([true, true, true, true]);
+    expect(['0', '05', '5.', '5,5', '-5', '1e3', ' 5'].map(isTypableAmount)).toEqual(
+      Array(7).fill(false),
+    );
+  });
+
+  it('blocks the keys of a sign, a decimal or an exponent', () => {
+    expect(['.', ',', '-', '+', 'e', 'E'].every(isNonWholeAmountKey)).toBe(true);
+    expect(['1', '0', 'Backspace', 'ArrowUp'].some(isNonWholeAmountKey)).toBe(false);
   });
 });
 
@@ -231,5 +250,41 @@ describe('skipReasonKey', () => {
       'accounting.coinAdjustment.skipped.reason.INSUFFICIENT_AVAILABLE_BALANCE',
     );
     expect(skipReasonKey('SOMETHING_NEW')).toBe('accounting.coinAdjustment.skipped.reason.unknown');
+  });
+});
+
+describe('explainNoEligible', () => {
+  const concept = {
+    code: 'OTHER',
+    label: 'Otro motivo',
+    operations: ['CREDIT', 'DEBIT'] as CoinGrantOperation[],
+    requiresReason: true,
+  };
+  const accounts = {
+    active: new Map([
+      ['rich', { studentId: 'rich', totalBalance: 50, availableBalance: 50, reservedBalance: 0 }],
+      ['poor', { studentId: 'poor', totalBalance: 10, availableBalance: 4, reservedBalance: 6 }],
+    ]),
+    inactive: new Set(['gone']),
+  };
+  const draftOf = (mode: 'credit' | 'debit'): CoinAdjustmentDraft => ({
+    mode,
+    amount: 5,
+    concept,
+    reason: 'x',
+    recipients: { target: 'SELECTED' as const, studentIds: ['rich', 'poor', 'gone', 'none'] },
+  });
+
+  it('applies the rules Accounting leaves a student out by', () => {
+    expect(explainNoEligible(draftOf('debit'), accounts).map(item => item.reason)).toEqual([
+      'unknown',
+      'INSUFFICIENT_AVAILABLE_BALANCE',
+      'ACCOUNT_INACTIVE',
+      'ACCOUNT_NOT_FOUND',
+    ]);
+  });
+
+  it('never blames the balance of a credit', () => {
+    expect(explainNoEligible(draftOf('credit'), accounts)[1].reason).toBe('unknown');
   });
 });

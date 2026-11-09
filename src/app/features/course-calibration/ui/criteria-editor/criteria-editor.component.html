@@ -125,26 +125,32 @@
         </span>
         <app-help-hint [topic]="help.description" />
       </div>
-      <generic-textarea
-        [label]="'calibrationFlow.criteria.descriptionField' | t"
-        [placeholder]="'calibrationFlow.criteria.descriptionPlaceholder' | t"
-        [hint]="
-          descriptionMin()
-            ? ('calibrationFlow.criteria.descriptionHint' | t: { min: descriptionMin() })
-            : ''
-        "
-        [maxLength]="limits.descriptionMax"
-        [showCount]="true"
-        [rows]="5"
-        [disabled]="disabled()"
-        [error]="
-          short()
-            ? ('calibrationFlow.criteria.descriptionShort' | t: { min: descriptionMin() })
-            : ''
-        "
-        [value]="current().description"
-        (valueChange)="change('description', $event)"
-      />
+      @if (lockDescription()) {
+        <p class="description-locked" data-testid="criterion-description-locked">
+          {{ current().description }}
+        </p>
+      } @else {
+        <generic-textarea
+          [label]="'calibrationFlow.criteria.descriptionField' | t"
+          [placeholder]="'calibrationFlow.criteria.descriptionPlaceholder' | t"
+          [hint]="
+            descriptionMin()
+              ? ('calibrationFlow.criteria.descriptionHint' | t: { min: descriptionMin() })
+              : ''
+          "
+          [maxLength]="limits.descriptionMax"
+          [showCount]="true"
+          [rows]="5"
+          [disabled]="disabled()"
+          [error]="
+            short()
+              ? ('calibrationFlow.criteria.descriptionShort' | t: { min: descriptionMin() })
+              : ''
+          "
+          [value]="current().description"
+          (valueChange)="change('description', $event)"
+        />
+      }
     </div>
   </section>
 </div>
