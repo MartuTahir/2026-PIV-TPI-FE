@@ -337,7 +337,13 @@ export class HttpRankingAdapter extends RankingDataPort {
    * students of a cohort they teach. Every other staff role keeps the general profile.
    */
   private profileUrl(id: string, cohortId: string): string {
-    return this.auth.currentUser()?.role?.toUpperCase() === 'PROFESSOR' ? API.profileInCohort(id, cohortId) : API.profile(id);
+    return this.isProfessor() ? API.profileInCohort(id, cohortId) : API.profile(id);
+  }
+
+  /** The session stores a professor with the legacy role `teacher`. */
+  private isProfessor(): boolean {
+    const role = this.auth.currentUser()?.role?.toLowerCase();
+    return role === 'teacher' || role === 'professor';
   }
 
   /** The own row shows the session's name and the "My character" avatar. */
