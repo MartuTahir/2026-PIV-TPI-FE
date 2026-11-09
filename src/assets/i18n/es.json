@@ -1297,7 +1297,7 @@
           "regraded": "Nota con las sugerencias",
           "useRegrade": "Usar esta nota",
           "finalLabel": "Nota de la solución (0 a 100)",
-          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
+          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Para publicar sin cambiar la nota, dejá vacíos la nota y el motivo.",
           "reasonLabel": "Motivo de la nota (opcional)",
           "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
           "lineWaived": "Nota vigente: {{ quality }} (revisión {{ revision }}, mínimos dispensados)",
@@ -1314,7 +1314,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Ingresá la nota de la solución.",
+              "required": "Ingresá la nota de la solución, o borrá también el motivo para publicar sin cambiar la nota.",
               "invalid": "Ingresá una nota de 0 a 100 con hasta dos decimales."
             },
             "reason": {
@@ -3643,6 +3643,11 @@
       "failed": "Cerrado sin resultado",
       "unknown": "Estado no reconocido"
     },
+    "correctionProgress": {
+      "inProgress": "Corrección en proceso",
+      "ready": "Lista para corregir",
+      "readyAnnouncement": "Ya se puede corregir la entrega de {{ names }}."
+    },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
     "unknownTitle": "Desafío",
@@ -3803,7 +3808,7 @@
     "modality": "Cómo se resuelve y se corrige.",
     "language": "Catálogo del motor de desafíos.",
     "frontend": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado.",
-    "description": "Se guarda como HTML. La vista previa muestra cómo se verá en Desafíos; se quitan scripts, <style> e imágenes.",
+    "description": "Se escribe en Markdown (**negrita**, *cursiva*, listas con -, enlaces). La vista previa muestra cómo se verá en Desafíos.",
     "challengeCard": "Qué es y cuándo se entrega",
     "rulesCard": "Cómo se corrige y qué gana",
     "ariaLabel": "Ayuda sobre: {{ field }}",
@@ -9625,10 +9630,6 @@
         "own": "Criterio propio",
         "none": "Sin criterio de corrección"
       },
-      "more": {
-        "title": "Más opciones",
-        "summary": "Rúbricas predefinidas y biblioteca del curso"
-      },
       "criteria": {
         "add": "Agregar criterios",
         "addRow": "Agregar criterio",
@@ -9943,7 +9944,7 @@
         "character": "Personaje {{number}}",
         "question": "Pregunta {{number}}",
         "speed": "Velocidad del personaje: {{speed}}. Cambiar",
-        "deliver": "Entregar",
+        "deliver": "Responder",
         "skip": "Omitir",
         "skipFreeHint": "Pasá a la siguiente: podés volver a esta cuando quieras.",
         "skipWarning": "Si omitís esta pregunta, queda sin completar y vale 0. No vas a poder volver a responderla.",
@@ -10574,7 +10575,7 @@
     "sqlExclusive": "Un ejercicio de solo SQL no lleva otras tecnologías. Desmarcá SQL para elegir otras.",
     "sqlNeedsJava": "La base H2 es de apps Java: marcá Java primero. Para un ejercicio de solo SQL, desmarcá las demás tecnologías.",
     "sqlDescription": "Sola, es un ejercicio de consultas: el alumno escribe SQL sobre las tablas que vos definís y se corrige comparando resultados. Con Java, es la base de datos del proyecto.",
-    "sqlInlineDescription": "Es el lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL».",
+    "sqlInlineDescription": "Es el lenguaje del archivo que el alumno lee: SQL.",
     "h2Name": "Base H2 en la app",
     "h2Role": "Con Java",
     "h2Description": "Base H2 en memoria dentro de la app Java, cargada con tu schema.sql y data.sql.",
@@ -10643,6 +10644,7 @@
       "retry": "Reintentar"
     },
     "notResolved": "Elegí las tecnologías y esperá a que se confirme la combinación antes de crear el desafío.",
+    "modalityUnavailable": "{{ type }} (no disponible con estas tecnologías)",
     "typeReplace": {
       "cancel": "Cancelar",
       "title": "Hay que cambiar la modalidad",
@@ -22751,6 +22753,7 @@
       "risksLife": "Tu próximo intento arriesga una vida.",
       "awaitingCorrection": "Tu entrega está pendiente de corrección. Vas a poder intentarlo de nuevo cuando termine la corrección.",
       "openFromMap": "Abrí el desafío desde el mapa del curso para empezarlo.",
+      "goToMap": "Ir al mapa del curso",
       "errorTitle": "No pudimos cargar el desafío",
       "errorDescription": "Volvé a intentarlo en unos segundos.",
       "retry": "Reintentar",
@@ -23783,7 +23786,18 @@
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
       "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números enteros entre -100 y 100 %.",
-      "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %."
+      "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %.",
+      "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
+      "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
+      "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales."
+    },
+    "steps": {
+      "label": "Pasos de la pregunta",
+      "question": "Pregunta",
+      "criterion": "Qué mira la IA",
+      "criteria": "Criterios con peso",
+      "next": "Siguiente",
+      "back": "Anterior"
     },
     "optionText": "Texto de la opción {{ n }}",
     "conceptN": "Concepto {{ n }}",
@@ -24289,13 +24303,6 @@
       "gradeDecimals": "Usá hasta 2 decimales."
     },
     "gradeHint": "Enter asienta la nota y pasa a la siguiente respuesta.",
-    "presets": {
-      "label": "Atajos de nota",
-      "zero": "0",
-      "half": "Mitad",
-      "max": "Máximo",
-      "set": "Poner {{ value }} de nota"
-    },
     "errors": {
       "forbidden": "No tenés permiso para corregir esta respuesta.",
       "notAvailable": "Esta respuesta no está disponible para corregir desde esta cuenta.",
@@ -28993,6 +29000,8 @@
         "size": "El borrador supera los 512 KB que admite la prueba.",
         "java": "El borrador necesita al menos un archivo .java de producción para probarlo.",
         "privateTests": "El borrador necesita al menos un test privado en tests/src/test/java/ para probarlo.",
+        "typescript": "El borrador necesita al menos un archivo .ts de producción (fuera de visible/ y de los tests) para probarlo.",
+        "privateTestsTypescript": "El borrador necesita al menos un test privado en tests/hidden/ para probarlo.",
         "grading": "El borrador necesita un tests/grading.yml con contenido para probarlo."
       },
       "testsTitle": "Tests de la validación guardada",
@@ -29200,24 +29209,31 @@
       "confirm": "Reemplazar archivos",
       "bugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "refactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **refactorización**.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
+      "springBugFixingReadme": "# Envíos: costo de despacho\n\nMódulo de ejemplo de Spring Boot (Java 21, Maven y JUnit 5) para un desafío de **corrección de errores**.\n\n## Dónde está el código\n\nEl módulo está en `components/api`: el código en `src/main/java`, los tests visibles en `src/test/java` y los tests privados aparte, en la carpeta `tests` del repositorio. `Application` y la configuración de Spring Boot ya están listas: no hace falta tocarlas.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\ncd components/api\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "springRefactoringReadme": "# Entradas: tabla de precios\n\nMódulo de ejemplo de Spring Boot (Java 21, Maven y JUnit 5) para un desafío de **refactorización**.\n\n## Dónde está el código\n\nEl módulo está en `components/api`: el código en `src/main/java`, los tests visibles en `src/test/java` y los tests privados aparte, en la carpeta `tests` del repositorio. `Application` y la configuración de Spring Boot ya están listas: no hace falta tocarlas.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\ncd components/api\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
       "error": "No se pudo cargar el desafío de ejemplo. El borrador no cambió.",
-      "unavailableNotJava": "El desafío de ejemplo solo existe para Java: este desafío usa otro lenguaje.",
+      "typescriptBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`shippingCostCents`, en `src/shipping.ts`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `RangeError`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
+      "typescriptRefactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **refactorización**.\n\n## Qué hace\n\n`priceCents`, en `src/ticket-pricer.ts`, calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `RangeError`.\n\n## Qué se pide\n\nRefactorizá `priceCents` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
+      "unavailableNotJava": "El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript: este desafío usa otro lenguaje o tipo.",
       "unavailableComposed": "El desafío de ejemplo no se ofrece sobre un proyecto compuesto (carpeta components/), porque lo dejaría con dos árboles incompatibles.",
       "unavailablePending": "Esperá a que termine de prepararse la plantilla del repositorio: después vas a poder cargar el ejemplo.",
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
       "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
       "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
-      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar."
+      "confirmMessageRefactoring": "Se reemplazará el borrador actual por un ejemplo de refactorización, con su política en tests/refactoring.yml. No se guarda nada hasta que presiones Guardar.",
+      "untouchedTitle": "Este desafío todavía tiene el ejercicio genérico de la plantilla",
+      "untouchedBugFixing": "Un desafío de corrección de errores necesita código con un error que un test privado detecte. Cargá el desafío de ejemplo o reemplazá el ejercicio por el tuyo antes de guardar.",
+      "untouchedRefactoring": "Un desafío de refactorización necesita código correcto con margen de mejora y una política en tests/refactoring.yml. Cargá el desafío de ejemplo o reemplazá el ejercicio por el tuyo antes de guardar."
     },
     "create": "Crear",
     "openFiles": "Archivos abiertos",
     "closeFile": "Cerrar {{ path }}",
     "filePath": "Ruta del archivo",
     "folderPath": "Ruta de la carpeta",
-    "pathHint": "Ej.: Helper.java. Se crea en el directorio indicado.",
+    "pathHint": "Ej.: Helper.java o tests/refactoring.yml. Se crea en el directorio indicado.",
     "templateLabel": "Template",
     "folders": "Carpetas",
-    "invalidPath": "Ingresá solo un nombre válido, sin barras ni rutas.",
+    "invalidPath": "Ingresá una ruta relativa válida: sin barra inicial, sin «..» ni segmentos vacíos.",
     "invalidFolderPath": "Ingresá una ruta de carpeta válida.",
     "pathExists": "La ruta ya existe o entra en conflicto con un archivo.",
     "invalidTemplatePath": "Usá un nombre de clase Java válido y la extensión .java.",
@@ -32820,74 +32836,85 @@
       "flaggedCount": "{{ count }} en alerta"
     },
     "student": {
-      "hero": {
-        "levelUpTitle": "¡Subiste al nivel {{ level }} en {{ course }}!",
-        "levelUpBody": "Seguí así: cada desafío te acerca al próximo nivel.",
-        "welcomeTitle": "¡Bienvenido, {{ name }}! Te estaba esperando",
-        "welcomeIntro": "Acá vas a recorrer tus cursos, superar desafíos y juntar monedas e insignias.",
-        "welcomeBody": "Todavía no tenés cursos: pedile a tu profesor el enlace de invitación y arrancamos juntos.",
-        "firstTitle": "¡Ya estás en {{ course }}!",
-        "firstBody": "Tu primer desafío te espera. Completalo y ganás tus primeros XP y monedas.",
-        "firstAction": "Empezar",
-        "attemptTitle": "¡Hola, {{ name }}! Te quedó {{ title }} a medias",
-        "attemptBody": "Terminalo y seguís sumando XP en {{ course }}.",
-        "attemptAction": "Continuar",
-        "clearTitle": "¡Vas al día, {{ name }}! Estás a {{ xp }} XP del próximo nivel",
-        "clearBody": "No tenés nada pendiente. Seguí avanzando en {{ course }}.",
-        "clearAction": "Ir al curso"
+      "coursesTitle": "Mis cursos",
+      "summaryTitle": "Mi resumen",
+      "view": {
+        "group": "Vista de los cursos",
+        "cards": "Tarjeta",
+        "threeD": "3D"
       },
-      "tutorial": {
-        "open": "Ver cómo funciona",
-        "step": "Paso {{ step }} de {{ total }}",
-        "skip": "Saltar",
-        "next": "Siguiente",
-        "done": "Listo",
-        "title1": "Cada curso se recorre por secciones",
-        "body1": "Entrás desde Mis cursos y avanzás a tu ritmo. Yo te voy marcando qué sigue.",
-        "title2": "Los desafíos te dan XP",
-        "body2": "Cuando los superás, sumás XP y subís de nivel en ese curso.",
-        "title3": "Monedas e insignias",
-        "body3": "Con las monedas comprás en el Mercado. Las insignias quedan como tus logros.",
-        "title4": "Volvé seguido",
-        "body4": "Si tenés actividad seguida sumás racha. Acá te voy a contar siempre qué sigue."
+      "courses": {
+        "region": "Mis cursos",
+        "previous": "Ver cursos anteriores",
+        "next": "Ver cursos siguientes",
+        "level": "Nivel",
+        "lives": "Vidas",
+        "progress": "{{ percent }}% · Faltan {{ xp }} XP",
+        "progressAria": "Progreso de nivel en {{ course }}",
+        "emptyTitle": "Todavía no tenés cursos",
+        "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },
-      "remindersTitle": "Para no perderte",
-      "badgesTitle": "Tus últimas insignias",
-      "level": "Nivel {{ level }}",
-      "xpLeft": "Faltan {{ xp }} XP",
-      "reminders": {
-        "survey": "Tenés una encuesta pendiente",
-        "surveyHint": "{{ course }} · Necesaria para seguir avanzando",
-        "auction": "La subasta de {{ name }} termina en {{ hours }} h",
-        "auctionHint": "{{ course }}",
-        "goal": "La meta {{ name }} cierra en {{ hours }} h",
-        "goalHint": "{{ course }}",
-        "attendance": "Tu asistencia está en riesgo",
-        "attendanceHint": "{{ course }} · Revisá tus faltas",
-        "ranking": "Estás {{ position }}.º en el ranking",
-        "rankingHint": "{{ course }}"
-      },
-      "streak": "Racha de {{ days }} días",
-      "streakHint": "Entrá hoy para no perderla",
-      "passed": "Aprobado",
-      "failed": "Desaprobado",
-      "nearLevel": "¡A punto de subir!",
-      "subtitle": "Tus cursos, asistencias y resultados recientes en un solo lugar.",
-      "activeCourses": "Cursos activos",
-      "results": "Resultados recientes",
-      "resultsHint": "Entre los últimos intentos",
-      "inProgress": "Intentos iniciados",
-      "attendanceTitle": "Asistencia por curso",
-      "resultsTitle": "Últimos resultados",
-      "progressTitle": "Tu progreso",
-      "progressPending": "Todavía no hay datos de progreso para este curso.",
-      "progressMeta": "Nivel {{ level }} · {{ xp }} XP",
-      "noCourses": "Todavía no tenés cursos activos.",
-      "noAttempts": "Todavía no tenés intentos para mostrar.",
-      "untitled": "Desafío sin título",
-      "completed": "Intento corregido",
-      "continue": "Continuar intento",
-      "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
+      "widgets": {
+        "grid": "Widgets de mi resumen",
+        "empty": "Hacé clic acá para agregar widgets",
+        "add": "Agregar widgets",
+        "menu": "Opciones de {{ title }}",
+        "resize": "Cambiar tamaño",
+        "remove": "Quitar widget",
+        "loading": "Cargando {{ title }}",
+        "sizeGroup": "Tamaño de {{ title }}",
+        "sizes": {
+          "mini": "Chico",
+          "medium": "Mediano",
+          "large": "Grande"
+        },
+        "addOne": "Agregar",
+        "addFor": "Agregar {{ title }} en tamaño {{ size }}",
+        "allAdded": "Ya agregaste todos los widgets.",
+        "move": "Mover {{ title }}, posición {{ position }} de {{ total }}. Arrastralo o usá las flechas.",
+        "moved": "{{ title }} quedó en la posición {{ position }} de {{ total }}.",
+        "removed": "Quitaste {{ title }}.",
+        "preview": {
+          "course": "Programación IV",
+          "grade1": "Parcial de normalización",
+          "grade2": "Trabajo práctico 2",
+          "survey": "Encuesta de cursada",
+          "item1": "Poción de vida",
+          "item2": "Pergamino de pista"
+        },
+        "grades": {
+          "title": "Calificaciones",
+          "description": "Las notas de tus últimos desafíos",
+          "action": "Ver intentos",
+          "delivered": "Entregado",
+          "empty": "Todavía no tenés desafíos calificados.",
+          "untitled": "Desafío sin título"
+        },
+        "attendance": {
+          "title": "Asistencia",
+          "description": "Tu asistencia en cada curso",
+          "detail": "{{ absences }} faltas de {{ classes }} clases",
+          "barFor": "Asistencia en {{ course }}",
+          "empty": "Todavía no se tomó asistencia en tus cursos."
+        },
+        "surveys": {
+          "title": "Encuestas pendientes",
+          "description": "Las encuestas que te faltan responder",
+          "action": "Ver encuestas",
+          "pending": "Pendiente",
+          "subtitle": "Encuestas por responder",
+          "empty": "No tenés encuestas por responder."
+        },
+        "backpack": {
+          "title": "Mochila",
+          "description": "Los ítems que tenés en cada curso",
+          "action": "Ver inventario",
+          "total": "{{ count }} ítems",
+          "more": "+ {{ count }} cursos más",
+          "itemsOf": "Ítems de {{ course }}",
+          "empty": "Tu mochila está vacía."
+        }
+      }
     },
     "professor": {
       "retry": "Reintentar",
@@ -34857,7 +34884,7 @@
       "preview": "Vista previa",
       "showPreview": "Mostrar vista previa",
       "hidePreview": "Ocultar vista previa",
-      "sourcePlaceholder": "Descripción (opcional). Escribí o pegá HTML: <p>, <ul>, <strong>, estilos en línea…"
+      "sourcePlaceholder": "Descripción (opcional). Podés usar Markdown: **negrita**, *cursiva*, listas con -, [enlaces](https://…)"
     },
     "title": "Importar o exportar"
   },
@@ -37669,7 +37696,9 @@
         "CALIBRATION_CHALLENGE_LOCKED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "No se pudo lanzar la calibración. Recargá la página.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Los casos de prueba no tienen puntaje para todos los criterios de la rúbrica."
-      }
+      },
+      "rubricsError": "No se pudieron leer las rúbricas. Los casos, el modelo y el historial siguen cargando; «Lanzar» queda deshabilitado.",
+      "casesError": "No se pudieron leer los casos de prueba. Las rúbricas, el modelo y el historial siguen cargando; «Lanzar» queda deshabilitado."
     },
     "model": {
       "label": "Modelo para la calibración",
@@ -37678,11 +37707,20 @@
       "loading": "Buscando los modelos disponibles…",
       "loadFailed": "No se pudieron leer los modelos disponibles.",
       "noneTitle": "No hay un modelo para calibrar",
-      "none": "Todavía no hay ningún modelo disponible. El administrador de la plataforma tiene que dejar uno listo.",
+      "none": "Asigná un modelo evaluador en Modelos LLM del curso.",
       "needChoice": "Elegí un modelo para poder iniciar la calibración.",
       "errors": {
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
         "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
+      },
+      "nonePlatform": "Todavía no hay ningún modelo disponible. Cargá y habilitá uno en Modelos LLM.",
+      "goToModels": "Ir a Modelos LLM",
+      "defaultMissingTitle": "El modelo del curso no está disponible para calibrar todavía.",
+      "defaultMissing": "No elegimos otro por vos: elegí uno de la lista.",
+      "source": {
+        "courseAssigned": "asignado al curso",
+        "platformActive": "en uso en la plataforma",
+        "candidate": "candidato"
       }
     },
     "retire": {
@@ -37763,8 +37801,6 @@
       "gap": "Diferencia",
       "legendTitle": "¿Qué significa cada estado?",
       "openRun": "Ver la corrida completa",
-      "change": "Cambiar esta rúbrica",
-      "changeNotYet": "Cambiar esta rúbrica todavía no está disponible: el servidor aún no guarda la versión siguiente.",
       "relaunch": "Volver a lanzar",
       "relaunchModelGone": "El modelo con el que se hizo esa calibración ya no se ofrece, así que no se vuelve a lanzar con otro sin que lo elijas. Elegí un modelo y lanzala de nuevo desde acá.",
       "relaunchModelsPending": "Todavía no se leyeron los modelos disponibles. Probá de nuevo en un momento.",
@@ -37808,8 +37844,7 @@
       "attemptDetail": "Ver rúbrica: tu nota, la de la IA y la diferencia",
       "metricsError": "No pudimos cargar las notas caso por caso de esta calibración.",
       "criterion": "Criterio",
-      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio.",
-      "adjustScores": "Ajustar puntajes y recalibrar"
+      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio."
     },
     "help": {
       "calibration": {
@@ -37911,6 +37946,48 @@
         "forbidden": "No tenés permiso para cambiar el modelo evaluador de este curso.",
         "failed": "No pudimos guardar tu respuesta. Probá de nuevo en unos segundos."
       }
+    },
+    "scoreEditor": {
+      "title": "Modificar puntaje",
+      "subtitle": "Puntajes de la última corrida ({{ n }} de {{ total }}). Escala de {{ min }} a {{ max }}.",
+      "caption": "Puntajes por caso y criterio",
+      "ai": "IA",
+      "mine": "Tu puntaje",
+      "actions": "Acción",
+      "inputLabel": "Tu puntaje, {{ case }}, {{ criterion }}",
+      "useAi": "Usar IA",
+      "useAiLabel": "Usar el puntaje de la IA ({{ value }}) en {{ case }}, {{ criterion }}",
+      "useAllAi": "Usar todos los de la IA",
+      "was": "Antes: {{ value }}",
+      "noChanges": "Sin cambios respecto de tus puntajes.",
+      "changed": {
+        "one": "{{ count }} puntaje cambiado",
+        "many": "{{ count }} puntajes cambiados"
+      },
+      "accept": "Aceptar",
+      "fixErrors": "Corregí los puntajes marcados para poder aceptar.",
+      "changeOne": "Cambiá al menos un puntaje para poder aceptar.",
+      "negative": "No puede ser negativo.",
+      "invalid": "Poné un número entero de 0 a 100.",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardBody": "Se va a borrar lo que modificaste en los puntajes. Lo que ya habías aceptado se mantiene.",
+      "leaveBody": "Modificaste puntajes y todavía no lanzaste la calibración. Si seguís, se pierden.",
+      "keepEditing": "Seguir editando",
+      "discard": "Descartar",
+      "modify": "Modificar puntaje",
+      "review": "Revisar cambios",
+      "launch": "Lanzar calibración",
+      "launching": "Lanzando…",
+      "launched": "Se guardaron los puntajes y se lanzó la calibración.",
+      "publishFailed": "No se pudieron guardar los puntajes: no se lanzó nada y tus cambios siguen acá.",
+      "launchFailedAfterPublish": "Se guardaron los puntajes (casos v{{ version }}) pero no se pudo lanzar la calibración.",
+      "retryLaunch": "Reintentar lanzamiento",
+      "newerCases": "Hay casos más nuevos; lanzá desde arriba con esa versión.",
+      "needsCaseMetrics": "El servidor todavía no entrega las notas caso por caso de esta calibración, así que no se pueden modificar los puntajes desde acá.",
+      "reason": "Ajustado tras la calibración del {{ date }}: de {{ from }} a {{ to }}",
+      "draftLeft": "Quedó un borrador de casos sin publicar. Quitalo de la lista de casos de prueba antes de intentar de nuevo.",
+      "unconfirmed": "No se pudo confirmar si los casos se publicaron. Mirá la lista de casos de prueba antes de intentar de nuevo.",
+      "publishGeneric": "Probá de nuevo en un rato."
     }
   },
   "contentNodeCreate": {
@@ -38155,11 +38232,11 @@
           "csharp": "Lenguaje del servidor de .NET; puede llevar un frontend cuando la plataforma lo publica.",
           "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
           "h2": "Base de datos en memoria para una aplicación Java.",
-          "sql-query": "Desafío de consulta: se elige solo y pasa la modalidad a «Consulta SQL»."
+          "sql-query": "Desafío de consulta: es la tecnología de la modalidad «Consulta SQL» y se elige sola."
         },
         "inlineTechnologies": {
           "default": "Lenguaje del archivo que el alumno lee; no se ejecuta.",
-          "sql-query": "Lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL»."
+          "sql-query": "Lenguaje del archivo que el alumno lee: SQL."
         }
       }
     },

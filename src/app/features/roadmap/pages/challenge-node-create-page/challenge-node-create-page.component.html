@@ -688,7 +688,7 @@
                             [label]="'challengeCreate.ui.definition.modality' | t"
                             [labelHidden]="true"
                             [value]="form.practicalType()"
-                            (valueChange)="form.practicalType.set($event)"
+                            (valueChange)="form.chooseModality($event)"
                             [options]="practicalTypeOptions()"
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
                             [required]="true"
@@ -802,9 +802,9 @@
                       <!-- The web stack of the backend, when the platform offers any: what runs it
                            and where it persists, or nothing specific. -->
                       @if (offersStacks()) {
-                        @if (form.selection.stackOptions().length) {
+                        @if (form.selection.offeredStacks().length) {
                           <app-web-stack-selector
-                            [stacks]="form.selection.stackOptions()"
+                            [stacks]="form.selection.offeredStacks()"
                             [value]="form.selection.chosenStackId()"
                             [reasons]="form.selection.stackBlocks()"
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
@@ -897,6 +897,15 @@
                             'technologySelector.typeReplace.confirm'
                               | t: { type: form.typeLabel(replacement) }
                           }}
+                        </generic-button>
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="form.cancelTypeReplacement()"
+                        >
+                          {{ 'technologySelector.typeReplace.cancel' | t }}
                         </generic-button>
                       </generic-callout>
                     }

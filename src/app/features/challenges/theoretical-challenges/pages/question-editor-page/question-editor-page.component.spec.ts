@@ -2283,6 +2283,9 @@ describe('QuestionEditorPageComponent', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       updateItem.mockReturnValue(of(SAVED));
       render('7');
+      // The criteria are the last step of a question the AI corrects: it is saved from there.
+      form().goToStep(2);
+      fixture.detectChanges();
 
       typeInto(weightBoxes()[0], '60.5');
       typeInto(weightBoxes()[1], '39.5');
@@ -2722,10 +2725,50 @@ describe('QuestionEditorPageComponent', () => {
       form().statement.set('Explain dependency inversion');
       form().openInstructions.set('Use an example');
       form().aiCorrection.set(true);
+      fixture.detectChanges();
 
+      // In steps: "Siguiente" twice, then the button that creates it.
+      expect(saveButton().textContent?.trim()).toBe('Siguiente');
+      submitForm();
+      submitForm();
+      expect(createItem).not.toHaveBeenCalled();
       submitForm();
 
       expect(sentRequest(createItem)).toMatchObject({ type: 'OPEN_ANSWER', aiCorrection: true });
+    });
+
+    it('goes on with Ctrl+Enter before the last step, as "Siguiente" does', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().aiCorrection.set(true);
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true }));
+      fixture.detectChanges();
+
+      expect(form().stepIndex()).toBe(1);
+      expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('does not save while the weights of the criteria do not add up to 100', () => {
+      withCohort({ id: 'course-1', aiEnabled: true });
+      render();
+      chooseType('OPEN_ANSWER');
+      form().statement.set('Explain dependency inversion');
+      form().aiCorrection.set(true);
+      form().goToStep(2);
+      form().openCriteria.set([
+        { key: 'a', name: 'A', description: 'a', weight: 70 },
+        { key: 'b', name: 'B', description: 'b', weight: 40 },
+      ]);
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(host().textContent).toContain('Los pesos de los criterios suman 110');
     });
 
     it('edits an open answer with the saved value and sends the choice', () => {
@@ -2735,7 +2778,9 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
       expect(form().aiCorrection()).toBe(true);
 
+      // Turned off, the question is a single step again and the save button is back.
       form().aiCorrection.set(false);
+      fixture.detectChanges();
       submitForm();
 
       expect(sentRequest(updateItem)).toMatchObject({ aiCorrection: false });

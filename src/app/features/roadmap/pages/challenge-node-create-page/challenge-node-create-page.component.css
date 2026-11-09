@@ -8,8 +8,10 @@ app-challenge-node-create-page {
   /* The blocks sit close under the title bar, as on the content node page. */
   --page-gap: var(--space-2);
 
-  /* The title and the steps scroll away with the page: the window is the step's. */
-  --page-head-position: relative;
+  /* The title and the steps scroll away with the page: the window is the step's. Static, not
+     relative: app-page keeps its sticky top offset on a tall window, and a relative head would
+     move down by it and cover the cards. */
+  --page-head-position: static;
 
   display: block;
 }

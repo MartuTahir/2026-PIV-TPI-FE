@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { withoutInternalSections } from '../../data-access/statement-internal-sections';
 import { MandatoryConditionKind } from '../../data-access/mandatory-conditions';
 import { AttemptRequirementNoticeComponent } from '../attempt-requirement-notice/attempt-requirement-notice.component';
 import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
@@ -41,7 +42,7 @@ import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.comp
           <app-markdown-viewer
             class="brief-statement brief-statement-markdown"
             data-testid="statement"
-            [source]="statement() ?? ''"
+            [source]="markdownStatement()"
           />
         } @else {
           <p class="brief-statement" data-testid="statement">{{ statement() }}</p>
@@ -69,6 +70,8 @@ export class AttemptLaunchBriefComponent {
   readonly statement = input<string | null>(null);
   /** The statement is Markdown (with Mermaid diagrams) and is rendered instead of shown as typed. */
   readonly markdown = input(false);
+  /** The Markdown statement without the sections written for the generator, never shown to the student. */
+  readonly markdownStatement = computed(() => withoutInternalSections(this.statement() ?? ''));
   /** The statement is still loading. */
   readonly loading = input(false);
   /** The statement could not be read. */
