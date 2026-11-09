@@ -225,7 +225,7 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
     component.act('saveDraft');
     const error: ChestEditorSaveError = {
       action: 'saveDraft',
-      message: 'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.',
+      message: 'No pudimos conectar con la Tienda. Probá de nuevo en unos momentos.',
       recovery: 'retry',
       saved: false,
       refusedPrizes: [],
@@ -235,7 +235,7 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
 
     const callout = host().querySelector('generic-callout[tone="danger"]')!;
     expect(callout.textContent).toContain('No pudimos guardar el borrador');
-    expect(callout.textContent).toContain('No pudimos conectar con el Mercado');
+    expect(callout.textContent).toContain('No pudimos conectar con la Tienda');
     // The callout comes before the step, right under the stepper.
     expect(
       callout.compareDocumentPosition(host().querySelector('.pane')!) &
@@ -305,13 +305,13 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
   it('opens the step of the first field tpi-market refused and marks it', () => {
     toReview(1);
     fixture.componentRef.setInput('serverErrors', {
-      coinPrice: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
-      prizes: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
+      coinPrice: 'La Tienda no aceptó este valor. Revisalo y probá de nuevo.',
+      prizes: 'La Tienda no aceptó este valor. Revisalo y probá de nuevo.',
     });
     fixture.detectChanges();
 
     expect(component.step()).toBe(0);
-    expect(text()).toContain('El Mercado no aceptó este valor.');
+    expect(text()).toContain('La Tienda no aceptó este valor.');
 
     fixture.componentRef.setInput('serverErrors', { rarityWeights: 'x' });
     fixture.detectChanges();
@@ -336,8 +336,8 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
   it('drops the refusal of a field once the professor changes it', () => {
     toReview(1);
     fixture.componentRef.setInput('serverErrors', {
-      coinPrice: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
-      name: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
+      coinPrice: 'La Tienda no aceptó este valor. Revisalo y probá de nuevo.',
+      name: 'La Tienda no aceptó este valor. Revisalo y probá de nuevo.',
     });
     fixture.detectChanges();
 

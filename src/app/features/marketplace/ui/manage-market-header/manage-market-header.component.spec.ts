@@ -55,7 +55,7 @@ describe('ManageMarketHeaderComponent', () => {
     expect(elementOf(fixture).querySelector('h1')?.textContent?.trim()).toBe(
       'Subastas · Programación II · Comisión 2',
     );
-    expect(textOf(fixture)).toContain('Mercado del curso');
+    expect(textOf(fixture)).toContain('Tienda del curso');
   });
 
   function heading(): string | undefined {

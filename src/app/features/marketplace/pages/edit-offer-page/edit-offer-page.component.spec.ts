@@ -186,12 +186,12 @@ describe('EditOfferPageComponent', () => {
     // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
     // so this exercises the generic callout with a different status.
     service.catalogError.set(
-      apiError('service-unavailable', 503, 'Mercado no está disponible en este momento.'),
+      apiError('service-unavailable', 503, 'La Tienda no está disponible en este momento.'),
     );
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos cargar la oferta');
-    expect(text()).toContain('Mercado no está disponible en este momento.');
+    expect(text()).toContain('La Tienda no está disponible en este momento.');
   });
 
   describe('browser prompt and history while leaving (US-11556)', () => {

@@ -457,7 +457,7 @@ describe('CatalogManageListPageComponent', () => {
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
     fixture.detectChanges();
 
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Mercado');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
     expect(element().querySelector('.page-subtitle')?.textContent).toContain(
       'Elegí una cohorte para abrir su vitrina.',
     );

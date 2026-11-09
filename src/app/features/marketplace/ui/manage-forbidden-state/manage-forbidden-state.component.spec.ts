@@ -29,7 +29,7 @@ describe('ManageForbiddenStateComponent', () => {
 
   it('gives the page its only h1, since it replaces the market header', () => {
     const headings = Array.from(element().querySelectorAll('h1'));
-    expect(headings.map(heading => heading.textContent?.trim())).toEqual(['Gestión del mercado']);
+    expect(headings.map(heading => heading.textContent?.trim())).toEqual(['Gestión de la tienda']);
   });
 
   it('shows the forbidden title and description', () => {
@@ -53,7 +53,7 @@ describe('ManageForbiddenStateComponent', () => {
 
   it('makes the action keyboard-reachable with an accessible name', () => {
     const button = element().querySelector<HTMLAnchorElement>('generic-empty-state a');
-    expect(button?.textContent?.trim()).toBe('Volver al Mercado');
+    expect(button?.textContent?.trim()).toBe('Volver a la Tienda');
     expect(button?.tabIndex).not.toBe(-1);
   });
 });
