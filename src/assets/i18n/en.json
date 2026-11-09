@@ -18429,6 +18429,11 @@
         "all": "Every subject registered in your plan."
       },
       "tabsAria": "Filter by course cycle",
+      "card": {
+        "level": "Level",
+        "progress": "{{ percent }}% · {{ xp }} XP to go",
+        "progressAria": "Level progress in {{ course }}"
+      },
       "tabs": {
         "active": "In progress",
         "history": "History / Previous",

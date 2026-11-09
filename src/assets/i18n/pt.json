@@ -18429,6 +18429,11 @@
         "all": "Todas as disciplinas registradas no seu plano da Tecnicatura Universitária em Programação."
       },
       "tabsAria": "Filtrar por ciclo de curso",
+      "card": {
+        "level": "Nível",
+        "progress": "{{ percent }}% · Faltam {{ xp }} XP",
+        "progressAria": "Progresso de nível em {{ course }}"
+      },
       "tabs": {
         "active": "Em andamento",
         "history": "Histórico / Anteriores",

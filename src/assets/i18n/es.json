@@ -18429,6 +18429,11 @@
         "all": "Todas las asignaturas registradas en tu plan."
       },
       "tabsAria": "Filtrar por ciclo de cursada",
+      "card": {
+        "level": "Nivel",
+        "progress": "{{ percent }}% · Faltan {{ xp }} XP",
+        "progressAria": "Progreso de nivel en {{ course }}"
+      },
       "tabs": {
         "active": "En curso",
         "history": "Historial / Anteriores",
