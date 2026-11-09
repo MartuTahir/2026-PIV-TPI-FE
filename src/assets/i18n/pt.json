@@ -18448,6 +18448,7 @@
       "archived": "Arquivado",
       "statsAria": "Progresso e estatísticas do curso",
       "livesTitle": "Vidas disponíveis para tentar os desafios do curso",
+      "livesTitleReserved": "Vidas do curso. As reservadas estão em jogo em tentativas que ainda não foram resolvidas (em andamento ou aguardando a correção do professor): você não pode usá-las até que sejam resolvidas.",
       "lives": "Vidas",
       "coinsTitle": "Moedas acumuladas no curso para usar na loja",
       "coins": "Moedas",
@@ -18460,7 +18461,7 @@
       "chatAria": "Chat do curso: {{ name }}",
       "chat": "Bate-papo",
       "xp": "XP",
-      "reservedLives": "reservadas: {{ count }}"
+      "reservedLives": "Livres: {{ free }} · Reservadas: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",

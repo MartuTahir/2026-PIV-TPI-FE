@@ -18451,6 +18451,7 @@
       "archived": "Archived",
       "statsAria": "Course progress and stats",
       "livesTitle": "Lives available to attempt course challenges",
+      "livesTitleReserved": "Course lives. Reserved lives are at stake in attempts that are not resolved yet (in progress or waiting for the teacher's correction): you cannot use them until they are resolved.",
       "lives": "Lives",
       "coinsTitle": "Coins earned in the course to spend in the shop",
       "coins": "Coins",
@@ -18463,7 +18464,7 @@
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reserved: {{ count }}"
+      "reservedLives": "Free: {{ free }} · Reserved: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",

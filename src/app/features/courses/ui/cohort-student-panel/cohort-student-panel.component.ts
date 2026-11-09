@@ -130,4 +130,13 @@ export class CohortStudentPanelComponent {
     const stats = this.stats();
     return stats ? xpPercent(stats) : 0;
   });
+
+  /**
+   * Lives the student can still put in play: the current ones minus those held by attempts that
+   * are not resolved yet (open, or waiting for a correction). Never below zero.
+   */
+  protected readonly freeLives = computed(() => {
+    const stats = this.stats();
+    return stats ? Math.max(0, stats.lives - (stats.reservedLives ?? 0)) : 0;
+  });
 }

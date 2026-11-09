@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
@@ -113,9 +114,53 @@ describe('CohortStudentPanelComponent', () => {
     const lives = host().querySelector('.hud-item');
     const hearts = lives?.querySelector('.hud-hearts');
 
-    expect(lives?.querySelector('.hud-reserved')?.textContent).toContain('1');
+    expect(lives?.querySelector('.hud-reserved')?.textContent).toContain('Reservadas: 1');
     // Its own row: the panel top-aligns the items, so the stats beside it do not move.
     expect(hearts?.querySelector('.hud-reserved')).toBeNull();
+  });
+
+  describe('lives held by unresolved attempts (#2434)', () => {
+    function reservedLine(): string {
+      return host().querySelector('.hud-reserved')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    }
+
+    function livesTooltip(): string {
+      const tooltip = fixture.debugElement.query(By.css('generic-tooltip.hud-item'));
+      return (tooltip.componentInstance as { text: () => string }).text();
+    }
+
+    it('says there are no free lives when every life is held, not only «3/3»', () => {
+      fixture.componentRef.setInput('stats', { ...stats, lives: 3, maxLives: 3, reservedLives: 3 });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('3/3');
+      expect(reservedLine()).toContain('Libres: 0 · Reservadas: 3');
+    });
+
+    it('counts the free lives as the current ones minus the held ones', () => {
+      fixture.componentRef.setInput('stats', { ...stats, lives: 3, maxLives: 5, reservedLives: 1 });
+      fixture.detectChanges();
+
+      expect(reservedLine()).toContain('Libres: 2 · Reservadas: 1');
+    });
+
+    it('never shows negative free lives when the holds outnumber the current lives', () => {
+      fixture.componentRef.setInput('stats', { ...stats, lives: 1, maxLives: 3, reservedLives: 2 });
+      fixture.detectChanges();
+
+      expect(reservedLine()).toContain('Libres: 0 · Reservadas: 2');
+    });
+
+    it('explains the held lives in the tooltip only while there are some', () => {
+      fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+      fixture.detectChanges();
+      expect(livesTooltip()).toContain('esperando la corrección del profesor');
+
+      fixture.componentRef.setInput('stats', stats);
+      fixture.detectChanges();
+      expect(livesTooltip()).toBe('Vidas disponibles para intentar desafíos del curso');
+      expect(host().querySelector('.hud-reserved')).toBeNull();
+    });
   });
 
   it('keeps the links while the course economy has not answered yet', () => {
