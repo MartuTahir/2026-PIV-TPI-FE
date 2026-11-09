@@ -64,6 +64,8 @@ export class CriteriaEditorComponent {
   readonly disabled = input(false);
   /** A fixed set of criteria: no add, remove, rename nor undo. */
   readonly fixed = input(false, { transform: booleanAttribute });
+  /** The description is shown but not edited: only the weights change (adjusting scores). */
+  readonly lockDescription = input(false, { transform: booleanAttribute });
   /** Step of the exact weight field: 0.01 for the teacher, 1 for whole weights. */
   readonly weightStep = input(0.01);
   /** Shortest description accepted; 0 when the description is optional. */

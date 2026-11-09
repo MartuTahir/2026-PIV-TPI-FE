@@ -175,10 +175,11 @@ export function mergeLiveFreshness(
 }
 
 /**
- * Students whose name matches what the teacher typed. Every word typed has to be in the name, in
- * any order and without caring for case or accents ("rojo ros" finds "Rosa Rojo"). A student whose
- * name is not known yet cannot match, so while the names arrive the result grows. Without a search
- * it is everyone, with a name or not.
+ * Students whose account matches what the teacher typed: name, surname, email or legajo. Every word
+ * typed has to appear in one of those fields, in any order and without caring for case or accents
+ * ("rojo ros" finds "Rosa Rojo", "1234" finds the legajo 1234, "rosa@x" finds the email). A student
+ * with no account data yet cannot match, so while the data arrives the result grows. Without a
+ * search it is everyone, with account data or not.
  */
 export function filterByName<T extends StudentActivitySummary>(
   students: readonly T[],
@@ -192,11 +193,18 @@ export function filterByName<T extends StudentActivitySummary>(
     return [...students];
   }
   return students.filter(student => {
-    const name = identities.get(student.studentId)?.name;
-    if (!name) {
+    const identity = identities.get(student.studentId);
+    const searchable = [
+      identity?.name,
+      identity?.firstNames,
+      identity?.lastNames,
+      identity?.email,
+      identity?.legajo,
+    ].filter((value): value is string => typeof value === 'string' && value.trim() !== '');
+    if (searchable.length === 0) {
       return false;
     }
-    const haystack = foldText(name);
+    const haystack = foldText(searchable.join(' '));
     return words.every(word => haystack.includes(word));
   });
 }

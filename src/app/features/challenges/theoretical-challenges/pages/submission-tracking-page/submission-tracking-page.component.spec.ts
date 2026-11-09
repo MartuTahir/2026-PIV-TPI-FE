@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
@@ -14,6 +14,7 @@ import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingSnapshot } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../../data-access/submission-tracking.service';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
+import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
@@ -74,6 +75,7 @@ const data: TrackingSnapshot = {
     },
   ],
   rosterUnavailable: false,
+  names: new Map(),
 };
 
 describe('TheoreticalSubmissionTrackingPageComponent', () => {
@@ -90,12 +92,54 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   const pendingGroups = signal<
     { contentId: string; challengeId?: string | null; pending: number }[] | undefined
   >(undefined);
+  const queueValue = signal<PendingCorrection[] | undefined>(undefined);
+  const queueReload = vi.fn();
+  const countReload = vi.fn();
+  let courseOf: () => string | undefined = () => undefined;
   const manualCorrectionMock = {
-    pendingByContent: {
-      value: pendingGroups,
-      hasValue: (): boolean => pendingGroups() !== undefined,
-    },
+    courseCorrections: vi.fn((cohortId: () => string | undefined) => {
+      courseOf = cohortId;
+      return {
+        queue: {
+          value: queueValue,
+          hasValue: (): boolean => queueValue() !== undefined,
+          isLoading: (): boolean => false,
+          reload: queueReload,
+        },
+        pendingByContent: {
+          value: pendingGroups,
+          hasValue: (): boolean => pendingGroups() !== undefined,
+          isLoading: (): boolean => false,
+          reload: countReload,
+        },
+      };
+    }),
   };
+  /** One open answer of the course queue, written by student s1 in the tracked challenge. */
+  const queued = (
+    status: SuggestionStatus,
+    overrides: Partial<PendingCorrection> = {},
+  ): PendingCorrection =>
+    ({
+      correctionId: 'c1',
+      contentId: 'content-1',
+      challengeId: 'challenge-1',
+      studentId: 's1',
+      statement: 'Definí observabilidad',
+      instructions: null,
+      rubric: null,
+      points: 100,
+      answer: 'Es entender el sistema',
+      gradeScale: 100,
+      dueSoon: false,
+      suggestion: { status },
+      ...overrides,
+    }) as PendingCorrection;
+  /** The tracked attempt, delivered and waiting for its grade. */
+  const delivered = (status = 'PENDING_MANUAL'): TrackingSnapshot => ({
+    ...data,
+    attempts: [{ ...data.attempts[0], status, submittedAt: '2026-10-03T10:30:00' }],
+  });
   const annul = vi.fn();
   const success = vi.fn();
   const resource = {
@@ -150,6 +194,9 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     isProfessor = true;
     canCorrectTheory = true;
     pendingGroups.set(undefined);
+    queueValue.set(undefined);
+    queueReload.mockReset();
+    countReload.mockReset();
     namesOf.mockClear();
     response.set(data);
     loading.set(false);
@@ -472,6 +519,113 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(fixture.componentInstance.summary().total).toBe(1);
     expect(fixture.componentInstance.summary().solving).toBe(1);
     expect(fixture.componentInstance.summary().finished).toBe(0);
+  });
+
+  describe('progreso de la corrección', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const stateText = (fixture: ComponentFixture<unknown>): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('.attempt-state')?.textContent?.trim() ??
+      '';
+
+    it('lee la cola del curso de la URL solo para quien puede corregir', () => {
+      render();
+      expect(courseOf()).toBe('cohort-1');
+    });
+
+    it('no lee la cola a quien no puede corregir', () => {
+      canCorrectTheory = false;
+      render();
+      expect(courseOf()).toBeUndefined();
+    });
+
+    it('marca la corrección en proceso mientras la sugerencia no llegó, con un indicador', () => {
+      response.set(delivered());
+      queueValue.set([queued('REQUESTED')]);
+      const fixture = render();
+
+      expect(stateText(fixture)).toBe('Corrección en proceso');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.attempt-state generic-spinner'),
+      ).not.toBeNull();
+    });
+
+    it('marca la entrega lista para corregir cuando todas sus respuestas tienen sugerencia', () => {
+      response.set(delivered());
+      queueValue.set([queued('SUGGESTED'), queued('NO_ORIGIN', { correctionId: 'c2' })]);
+      const fixture = render();
+
+      expect(stateText(fixture)).toBe('Lista para corregir');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.attempt-state generic-spinner'),
+      ).toBeNull();
+    });
+
+    it('conserva el estado del motor mientras la cola no se conoce', () => {
+      response.set(delivered());
+      const fixture = render();
+
+      expect(stateText(fixture)).toBe('Esperando corrección');
+    });
+
+    it('vuelve a leer la cola y los pendientes mientras hay una corrección en proceso', () => {
+      vi.useFakeTimers();
+      response.set(delivered());
+      queueValue.set([queued('REQUESTED')]);
+      render();
+
+      vi.advanceTimersByTime(5_000);
+
+      expect(queueReload).toHaveBeenCalledTimes(1);
+      expect(countReload).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('no vuelve a leer nada cuando ninguna corrección está en proceso', () => {
+      vi.useFakeTimers();
+      response.set(delivered());
+      queueValue.set([queued('SUGGESTED')]);
+      render();
+
+      vi.advanceTimersByTime(15_000);
+
+      expect(queueReload).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('relee también los intentos mientras una entrega todavía no llegó a la cola', () => {
+      vi.useFakeTimers();
+      response.set(delivered('SUBMITTED'));
+      queueValue.set([]);
+      const fixture = render();
+
+      vi.advanceTimersByTime(5_000);
+
+      expect(queueReload).toHaveBeenCalledTimes(1);
+      expect(reload).toHaveBeenCalledTimes(1);
+      // The background read keeps the table on screen instead of the skeleton.
+      loading.set(true);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
+      expect(stateText(fixture)).toBe('Corrección en proceso');
+    });
+
+    it('anuncia la entrega que pasa a estar lista para corregir', () => {
+      response.set(delivered());
+      queueValue.set([queued('REQUESTED')]);
+      const fixture = render();
+      const status = (): string =>
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('[role="status"].tpi-sr-only')
+          ?.textContent?.trim() ?? '';
+      expect(status()).toBe('');
+
+      queueValue.set([queued('SUGGESTED')]);
+      fixture.detectChanges();
+
+      expect(status()).toBe('Ya se puede corregir la entrega de Test Student.');
+      expect(stateText(fixture)).toBe('Lista para corregir');
+    });
   });
 
   function render(): ComponentFixture<TheoreticalSubmissionTrackingPageComponent> {

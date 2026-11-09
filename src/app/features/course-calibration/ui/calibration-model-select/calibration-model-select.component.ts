@@ -1,18 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericSelect,
+  GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CalibrationModelOption } from '../../data-access/calibration-models';
 
 /**
  * "Modelo para la calibración": the picker of the model (provider and model) the calibration is
- * launched with. It starts on the default one and says which that is; when there is no model to
- * choose, it warns, and the screen keeps "Iniciar calibración" disabled with that reason.
+ * launched with. It starts on the default one and says which that is, and it has no empty choice:
+ * a model is required. When there is no model, or the list could not be read, it says so (with a
+ * retry) and the screen keeps its start button disabled.
  */
 @Component({
   selector: 'app-calibration-model-select',
-  imports: [GenericButton, GenericCallout, GenericSelect, TPipe],
+  imports: [GenericButton, GenericButtonStyle, GenericCallout, GenericSelect, RouterLink, TPipe],
   templateUrl: './calibration-model-select.component.html',
   styleUrl: './calibration-model-select.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,6 +33,12 @@ export class CalibrationModelSelectComponent {
   readonly value = input('');
   /** The model used when the choice is left alone. */
   readonly defaultId = input('');
+  /** The server names a default model that is not listed: nothing is preselected. */
+  readonly defaultMissing = input(false);
+  /** Where the models are assigned ("Modelos LLM"), to send the person there when none is set. */
+  readonly manageLink = input<string[] | null>(null);
+  /** The platform's picker (the admin) instead of a course's (the teacher). */
+  readonly platform = input(false);
   readonly loading = input(false);
   /** The list of models could not be read. */
   readonly error = input(false);

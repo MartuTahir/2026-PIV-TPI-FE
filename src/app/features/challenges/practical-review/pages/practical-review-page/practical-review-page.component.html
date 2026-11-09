@@ -27,34 +27,51 @@
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
-        @if (attemptNavigation().previous; as previous) {
+        <!-- Same control as the student's review: previous arrow, the attempt number, next arrow. -->
+        <div class="attempt-navigation">
+          <!-- Links while there is a neighbour (new tab, copy link); without one they stay focusable but inert. -->
           <a
             genericButton
             variant="quiet"
             size="sm"
-            [routerLink]="previous"
+            iconOnly
+            role="link"
+            tabindex="0"
+            [routerLink]="attemptNavigation().previous"
             queryParamsHandling="preserve"
+            [attr.aria-disabled]="attemptNavigation().previous ? null : 'true'"
+            [attr.aria-label]="'practicalReview.previousAttempt' | t"
           >
-            {{ 'practicalReview.previousAttempt' | t }}
+            <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
           </a>
-        }
-        @if (attemptNavigation().next; as next) {
+          <span>
+            {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
+          </span>
           <a
             genericButton
             variant="quiet"
             size="sm"
-            [routerLink]="next"
+            iconOnly
+            role="link"
+            tabindex="0"
+            [routerLink]="attemptNavigation().next"
             queryParamsHandling="preserve"
+            [attr.aria-disabled]="attemptNavigation().next ? null : 'true'"
+            [attr.aria-label]="'practicalReview.nextAttempt' | t"
           >
-            {{ 'practicalReview.nextAttempt' | t }}
+            <generic-icon name="chevron" [size]="16" label="" />
           </a>
-        }
+        </div>
         <generic-button variant="quiet" size="sm" (click)="reloadResult()">
           {{ 'practicalReview.refresh' | t }}
         </generic-button>
       </div>
     </div>
   </header>
+
+  @if (isTeacher) {
+    <app-pending-correction-bar [attemptId]="attemptId()" />
+  }
 
   @if (current()) {
     <generic-tabs

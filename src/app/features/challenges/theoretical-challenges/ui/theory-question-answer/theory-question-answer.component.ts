@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  signal,
+} from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { IntegrityCaptureDirective } from '../integrity-capture.directive';
@@ -11,6 +19,7 @@ import {
   GenericChoiceOption,
   GenericInput,
   GenericMultipleChoice,
+  GenericPopover,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -54,6 +63,9 @@ import {
   withPair,
 } from './theory-question-answer.models';
 
+/** Width in px of the popover that lists the long options of a cloze gap: wide enough for a code line. */
+const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
+
 /**
  * One theory question the student answers (HU61, HU70 #3473). The answer is a two-way
  * `response` model already in the shape the backend corrector reads, so the
@@ -69,6 +81,7 @@ import {
     GenericCheckbox,
     GenericInput,
     GenericMultipleChoice,
+    GenericPopover,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -212,6 +225,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -223,6 +237,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -234,6 +249,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -280,6 +296,14 @@ import {
                 </li>
               }
             </ol>
+            @if (!disabled() && response() === undefined) {
+              <p class="ordering-pending">
+                {{ 'theoryQuestion.orderPending' | t }}
+                <generic-button variant="secondary" size="sm" (click)="confirmOrder()">
+                  {{ 'theoryQuestion.confirmOrder' | t }}
+                </generic-button>
+              </p>
+            }
           }
           @case ('MISSING_WORD') {
             <p class="missing-word-text">
@@ -306,18 +330,46 @@ import {
                 @if (segment.blankIndex !== undefined) {
                   @switch (segment.blank?.type) {
                     @case ('MULTIPLE_CHOICE') {
-                      <generic-select
-                        class="cloze-blank"
-                        [inline]="true"
-                        [chars]="14"
-                        [placeholder]="'theoryQuestion.choose' | t"
-                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
-                        [variant]="optionVariant(indexedOptions(blankOptions(segment.blank)))"
-                        [options]="indexedOptions(blankOptions(segment.blank))"
-                        [disabled]="disabled()"
-                        [value]="clozeField(segment.blankIndex, 'selectedIndex')"
-                        (valueChange)="chooseClozeOption(segment.blankIndex, $event)"
-                      />
+                      @if (
+                        optionVariant(indexedOptions(blankOptions(segment.blank))) === 'listbox'
+                      ) {
+                        <generic-popover
+                          #picker
+                          class="cloze-blank cloze-choice"
+                          [triggerLabel]="
+                            ('theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }) +
+                            ': ' +
+                            clozeChoiceLabel(segment.blankIndex)
+                          "
+                          [width]="clozeOptionsPopoverWidth"
+                          [disabled]="disabled()"
+                        >
+                          <span popoverTrigger>{{ clozeChoiceLabel(segment.blankIndex) }}</span>
+                          <div class="cloze-options">
+                            <generic-radio-group
+                              [name]="'cloze-' + itemVersionId() + '-' + segment.blankIndex"
+                              [label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                              [options]="indexedOptions(blankOptions(segment.blank))"
+                              [value]="clozeField(segment.blankIndex, 'selectedIndex')"
+                              (valueChange)="
+                                chooseClozeOption(segment.blankIndex, $event ?? ''); picker.close()
+                              "
+                            />
+                          </div>
+                        </generic-popover>
+                      } @else {
+                        <generic-select
+                          class="cloze-blank"
+                          [inline]="true"
+                          [chars]="14"
+                          [placeholder]="'theoryQuestion.choose' | t"
+                          [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                          [options]="indexedOptions(blankOptions(segment.blank))"
+                          [disabled]="disabled()"
+                          [value]="clozeField(segment.blankIndex, 'selectedIndex')"
+                          (valueChange)="chooseClozeOption(segment.blankIndex, $event)"
+                        />
+                      }
                     }
                     @case ('TRUE_FALSE') {
                       <generic-select
@@ -429,6 +481,8 @@ export class TheoryQuestionAnswerComponent {
    * options; undefined while there is none and for the types that have no option to mark.
    */
   readonly reveal = input<unknown>(undefined);
+
+  protected readonly clozeOptionsPopoverWidth = CLOZE_OPTIONS_POPOVER_WIDTH;
 
   /** The right option id of a single choice, a true/false or a calculated choice; null without a key. */
   protected readonly correctChoice = computed<string | null>(() => {
@@ -806,9 +860,22 @@ export class TheoryQuestionAnswerComponent {
    */
   protected setNumber(raw: string): void {
     const parsed = Number(raw.replace(',', '.'));
-    this.response.set(
-      raw.trim() === '' || !Number.isFinite(parsed) ? undefined : { value: parsed },
-    );
+    const invalid = raw.trim() !== '' && !Number.isFinite(parsed);
+    this.numberInvalid.set(invalid);
+    this.response.set(raw.trim() === '' || invalid ? undefined : { value: parsed });
+  }
+
+  /** True while the numeric field holds text that is not a number, so the answer stays empty. */
+  protected readonly numberInvalid = signal(false);
+
+  /** The message under the numeric field when its text is not a number; '' when there is none. */
+  protected readonly numberError = computed(() =>
+    this.numberInvalid() ? this.i18n.t('theoryQuestion.numberInvalid') : '',
+  );
+
+  /** Confirms the order shown as the answer, for a student who leaves it as it is. */
+  protected confirmOrder(): void {
+    this.response.set({ order: this.order() });
   }
 
   /**
@@ -858,6 +925,11 @@ export class TheoryQuestionAnswerComponent {
 
   protected orderingCode(item: string): string {
     return optionLetter(((this.payload() as OrderingPayload).items ?? []).indexOf(item));
+  }
+
+  protected clozeChoiceLabel(index: number): string {
+    const value = this.clozeField(index, 'selectedIndex');
+    return value === '' ? this.i18n.t('theoryQuestion.choose') : optionLetter(Number(value));
   }
 
   protected optionVariant(options: readonly GenericSelectOption[]): 'native' | 'listbox' {

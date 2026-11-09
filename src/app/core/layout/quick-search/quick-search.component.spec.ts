@@ -103,7 +103,7 @@ describe('QuickSearchComponent', () => {
 
     expect(entries().slice(0, 2)).toEqual(['/o/tup/courses/b', '/o/tup/courses/b/dashboard']);
 
-    type('mercado');
+    type('tienda');
 
     expect(entries()).toEqual(['/o/tup/courses/b/market', '/o/tup/courses/a/market']);
   });
@@ -113,7 +113,7 @@ describe('QuickSearchComponent', () => {
     openWithShortcut();
     await flush(http, [cohort('a', 'Programación', 'PROFESSOR_READ_ONLY')]);
 
-    for (const tab of ['resumen', 'integridad', 'mercado']) {
+    for (const tab of ['resumen', 'integridad', 'tienda']) {
       type(tab);
       expect(entries()).toEqual([]);
     }

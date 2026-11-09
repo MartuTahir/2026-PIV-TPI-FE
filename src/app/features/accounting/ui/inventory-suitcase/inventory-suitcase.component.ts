@@ -14,11 +14,10 @@ import type { ItemSlotState } from '@2026-p4-fe/ui';
 
 import type {
   AccountingItem,
+  BagRowSection,
   CourseBackpack,
-  ItemScope,
-  ItemScopeSection,
 } from '../../data-access/accounting.models';
-import type { BagRow, BagSlot } from '../../data-access/equip-layout';
+import type { BagRow, BagSlot, ItemFit } from '../../data-access/equip-layout';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
@@ -41,20 +40,24 @@ export interface SuitcaseCell {
   chosen: boolean;
   /** The unit in the slot is the picked one. */
   picked: boolean;
+  /** The unit is in use in a challenge: it holds the slot and cannot be moved. */
+  locked: boolean;
 }
 
 /** A row of the backpack: one kind of challenge and its slots. */
 export interface SuitcaseRow {
   row: BagRow;
-  section: ItemScopeSection;
+  section: BagRowSection;
   filled: boolean;
   cells: SuitcaseCell[];
 }
 
-/** What can be dragged into a slot: a free unit of the list or the unit of another slot. */
+/**
+ * What can be dragged into a slot: a free unit of the list or the unit of another slot, with what
+ * decides the rows it fits (its scope and whether it goes into exams).
+ */
 export type SuitcaseDragData =
-  | { from: 'pool'; itemId: string; scope: ItemScope }
-  | { from: 'slot'; instanceId: string; scope: ItemScope };
+  ({ from: 'pool'; itemId: string } & ItemFit) | ({ from: 'slot'; instanceId: string } & ItemFit);
 
 /**
  * The suitcase of the inventory: the backpack in 3D with the slots in use, and a compartment per
@@ -82,7 +85,7 @@ export type SuitcaseDragData =
   host: { role: 'region', '[attr.aria-label]': 'label()' },
 })
 export class InventorySuitcaseComponent {
-  /** Name of the backpack, e.g. "Maleta de Angular Avanzado". */
+  /** Name of the backpack, e.g. "Mochila de Angular Avanzado". */
   readonly label = input.required<string>();
   /** Menu layout: backpack beside its compartments when the container has enough room. */
   readonly horizontal = input(false);
@@ -110,7 +113,7 @@ export class InventorySuitcaseComponent {
   readonly placed = output<BagSlot>();
   /** A free slot pressed with nothing of the list picked. */
   readonly chosen = output<BagSlot>();
-  readonly dragStarted = output<ItemScope>();
+  readonly dragStarted = output<ItemFit>();
   readonly dragEnded = output<void>();
 
   /** Tiles of the units in the slots, each marked `slot:<instance id>`, for the popup to hang from. */

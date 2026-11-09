@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { TestClass } from './test-tree.models';
 import { COMPONENT_TESTS_ROOT, TEST_SOURCE_ROOTS, testTreeFromFiles } from './test-tree-from-files';
 
 const DIJKSTRA_TEST = `package ar.edu.utn.dijkstra;
@@ -153,7 +154,7 @@ describe('sum', () => {
       },
       {
         name: 'src/sum.spec.ts',
-        methods: ['sums two numbers', 'keeps the sign'],
+        methods: ['sum > sums two numbers', 'sum > keeps the sign'],
         component: 'web',
         selectorKind: 'vitest',
       },
@@ -185,7 +186,7 @@ describe('sum', () => {
     expect(tree).toEqual([
       {
         name: 'tests/deep/sum.spec.ts',
-        methods: ['sums two numbers', 'keeps the sign'],
+        methods: ['sum > sums two numbers', 'sum > keeps the sign'],
         component: 'web',
         selectorKind: 'vitest',
       },
@@ -216,5 +217,100 @@ describe('sum', () => {
 
     expect(tree).toEqual([{ name: 'ar.edu.utn.OrdersTest', methods: ['one'] }]);
     expect('component' in tree[0]).toBe(false);
+  });
+});
+
+describe('testTreeFromFiles with plain Vitest and C# hidden tests', () => {
+  const tree = (path: string, content: string): TestClass[] =>
+    testTreeFromFiles([{ path, content }]);
+
+  it('lists a Vitest file under tests/hidden by its path below tests/', () => {
+    expect(
+      tree('tests/hidden/index.spec.js', "describe('sum', () => { it('adds', () => {}); });"),
+    ).toEqual([{ name: 'hidden/index.spec.js', methods: ['sum > adds'] }]);
+  });
+
+  it('ignores files under tests/hidden that are not Vitest or C# tests', () => {
+    expect(tree('tests/hidden/helper.js', "it('x', () => {})")).toEqual([]);
+  });
+
+  it('names a C# test class after its file-scoped namespace and lists its test methods', () => {
+    const content = `using Microsoft.VisualStudio.TestTools.UnitTesting;
+namespace Exercise.Hidden;
+
+[TestClass]
+public class AdditionTests
+{
+    [TestMethod]
+    public void AddsTwoNumbers() { Assert.AreEqual(3, 1 + 2); }
+
+    public void NotATest() {}
+
+    [TestMethod]
+    public async Task AddsAsync() {}
+}
+`;
+
+    expect(tree('tests/hidden/AdditionTests.cs', content)).toEqual([
+      { name: 'Exercise.Hidden.AdditionTests', methods: ['AddsTwoNumbers', 'AddsAsync'] },
+    ]);
+  });
+
+  it('reads a block namespace and a class without namespace', () => {
+    const block = `namespace A.B {
+  [TestClass]
+  public class OneTests { [TestMethod] public void One() {} }
+}
+[TestClass] public class Bare { [TestMethod] public void Two() {} }`;
+
+    expect(tree('tests/hidden/Block.cs', block)).toEqual([
+      { name: 'A.B.OneTests', methods: ['One'] },
+      { name: 'Bare', methods: ['Two'] },
+    ]);
+  });
+
+  it('reads TestMethod combined with DataRow, separate DataRow lines and DataTestMethod', () => {
+    const content = `namespace N;
+[TestClass]
+public class Rows
+{
+    [TestMethod, DataRow(1, "a]b"), DataRow(2, "c")]
+    public void Combined(int x, string s) {}
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void Separate(int x) {}
+
+    [DataTestMethod]
+    [DataRow(new[] { 1 })]
+    public void Legacy(int[] x) {}
+
+    [DataRow(1)]
+    public void OnlyRows(int x) {}
+}`;
+
+    expect(tree('tests/hidden/Rows.cs', content)).toEqual([
+      { name: 'N.Rows', methods: ['Combined', 'Separate', 'Legacy'] },
+    ]);
+  });
+
+  it('ignores a class without [TestClass], nested and generic classes, comments and strings', () => {
+    const content = `namespace N;
+public class Helper { [TestMethod] public void NotListed() {} }
+// [TestClass] public class Commented {}
+[TestClass]
+public class Outer
+{
+    [TestMethod] public void Kept() {}
+    var s = "[TestMethod] void InString()";
+    [TestClass] public class Inner { [TestMethod] public void InInner() {} }
+    [TestMethod] public void KeptAfterInner() {}
+}
+[TestClass] public class Generic<T> { [TestMethod] public void G() {} }`;
+
+    expect(tree('tests/hidden/Mixed.cs', content)).toEqual([
+      { name: 'N.Outer', methods: ['Kept', 'KeptAfterInner'] },
+    ]);
   });
 });

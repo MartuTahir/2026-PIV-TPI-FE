@@ -54,7 +54,7 @@ describe('StudentCoursesComponent', () => {
   }
 
   function visibleCount(): number {
-    return element().querySelectorAll('generic-content-card').length;
+    return element().querySelectorAll('generic-course-card').length;
   }
 
   beforeEach(async () => {
@@ -82,6 +82,30 @@ describe('StudentCoursesComponent', () => {
     const hintButton = element().querySelector('.title-row app-help-hint button');
     expect(hintButton?.getAttribute('aria-label')).toBe('Ayuda: Tus cursos y modos de vista');
     expect(element().querySelector('generic-title app-help-hint')).toBeNull();
+  });
+
+  it('shows the kit course card with level, XP left and lives', () => {
+    fixture.componentRef.setInput('courses', [
+      {
+        ...COURSES[0],
+        stats: {
+          lives: 2,
+          maxLives: 3,
+          coins: 0,
+          xp: 450,
+          level: 5,
+          currentXp: 450,
+          levelXp: 1000,
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const card = element().querySelector('generic-course-card');
+    expect(card?.textContent).toContain('Metodología de Sistemas II');
+    expect(card?.textContent).toContain('45% · Faltan 550 XP');
+    expect(card?.textContent).toContain('2/3');
+    expect(card?.querySelector('a')?.getAttribute('href')).toBe('/courses/c-1');
   });
 
   it('shows only the active courses by default', () => {
@@ -150,7 +174,7 @@ describe('StudentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('generic-content-card a')!.click();
+    element().querySelector<HTMLElement>('generic-course-card a')!.click();
 
     expect(opened).toEqual(['c-1']);
   });

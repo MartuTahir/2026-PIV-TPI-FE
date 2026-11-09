@@ -155,9 +155,15 @@ export class SubmissionTrackingPageComponent {
       : this.router.createUrlTree(['/courses']);
   });
   readonly resource = this.service.resource(this.context);
+  /** A read started by {@link refreshQuietly}: the table stays on screen until it answers. */
+  private readonly quietRead = signal(false);
   readonly snapshot = computed(() =>
-    this.resource.hasValue() && !this.resource.isLoading() ? this.resource.value() : undefined,
+    this.resource.hasValue() && (!this.resource.isLoading() || this.quietRead())
+      ? this.resource.value()
+      : undefined,
   );
+  /** The tracking is being read in front of the user: the first read, a retry or a new course. */
+  readonly loadingInFront = computed(() => this.resource.isLoading() && !this.quietRead());
   readonly rows = computed(() => (this.snapshot() ? trackingRows(this.snapshot()!) : []));
   readonly summary = computed(() => trackingSummary(this.rows()));
   readonly selected = signal<TrackingRow | null>(null);
@@ -239,8 +245,21 @@ export class SubmissionTrackingPageComponent {
       const wanted = this.showsEvidence();
       untracked(() => this.readBoard(wanted ? tracked : undefined));
     });
+    effect(() => {
+      if (!this.resource.isLoading()) untracked(() => this.quietRead.set(false));
+    });
     this.destroyRef.onDestroy(() => this.boardRead?.unsubscribe());
     afterNextRender(() => this.heading()?.nativeElement.focus());
+  }
+
+  /**
+   * Reads the tracking again in the background, keeping the table on screen meanwhile: for a
+   * screen that refreshes itself, where a skeleton on every read would make it blink.
+   */
+  protected refreshQuietly(): void {
+    if (!this.snapshot()) return;
+    this.quietRead.set(true);
+    this.resource.reload();
   }
 
   /** Reads the signals of the challenge in the background, so a slow read never holds the table. */

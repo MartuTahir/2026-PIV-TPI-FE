@@ -32,6 +32,7 @@ export interface PrerequisiteRow {
   readonly path: string;
   /** Requiring it would close a cycle: shown, never pickable. */
   readonly blocked: boolean;
+  readonly reason?: string;
   /** The section that holds the edited node: never picked nor expanded. */
   readonly self: boolean;
   /** Elements already in the rule inside a section, nested ones included; 0 on a node. */
@@ -214,7 +215,7 @@ export interface PrerequisiteRow {
         }
       }
       @if (row.blocked) {
-        <span class="row-note">{{ 'requirementsPicker.tree.blocked' | t }}</span>
+        <span class="row-note">{{ row.reason || ('requirementsPicker.tree.blocked' | t) }}</span>
       }
     </ng-template>
   `,
@@ -505,7 +506,7 @@ export class PrerequisitePickerComponent {
     );
     const order = this.orderOf(row.id);
     if (order) parts.push(this.i18n.t('requirementsPicker.tree.leafOrder', { n: order }));
-    if (row.blocked) parts.push(this.i18n.t('requirementsPicker.tree.blocked'));
+    if (row.blocked) parts.push(row.reason ?? this.i18n.t('requirementsPicker.tree.blocked'));
     else parts.push(this.i18n.t('requirementsPicker.tree.pickHint'));
     return parts.join(' · ');
   }
@@ -564,6 +565,7 @@ export class PrerequisitePickerComponent {
       name: option.name,
       path: option.path,
       blocked: option.blocked,
+      reason: option.reason,
       self: option.self ?? false,
       inside: 0,
       childIds: [],

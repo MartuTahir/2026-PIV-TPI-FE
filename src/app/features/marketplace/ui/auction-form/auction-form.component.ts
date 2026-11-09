@@ -27,6 +27,7 @@ import {
   GenericSelectOption,
   GenericStep,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
   GenericTimeField,
 } from '@2026-p4-fe/ui';
@@ -67,9 +68,11 @@ export interface AuctionTemplateOption {
   readonly itemType: ItemType;
   readonly name: string;
   readonly description?: string;
+  /** Exam eligibility the template starts a shield from; absent or null falls back to allowed. */
+  readonly defaultUsableInExams?: boolean | null;
 }
 
-const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as const;
+const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY'] as const;
 
 /** Minutes between the time options of the opening. */
 const START_MINUTE_STEP = 5;
@@ -106,6 +109,7 @@ let nextLegendGroup = 0;
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
     GenericTimeField,
     TPipe,
@@ -195,6 +199,12 @@ let nextLegendGroup = 0;
                         [options]="appliesOptions()"
                         [value]="value().applies"
                         (valueChange)="patchApplies($event)"
+                      />
+                      <generic-switch
+                        [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
+                        [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
+                        [checked]="value().usableInExams"
+                        (checkedChange)="patch({ usableInExams: $event })"
                       />
                     } @else {
                       <generic-input
@@ -642,7 +652,13 @@ export class AuctionFormComponent {
 
   protected pickTemplate(templateId: string | undefined): void {
     const template = this.templates().find(candidate => candidate.templateId === templateId);
-    if (template) this.patch({ templateId: template.templateId, itemType: template.itemType });
+    if (template) {
+      this.patch({
+        templateId: template.templateId,
+        itemType: template.itemType,
+        usableInExams: template.defaultUsableInExams ?? true,
+      });
+    }
   }
 
   protected patchApplies(value: string): void {

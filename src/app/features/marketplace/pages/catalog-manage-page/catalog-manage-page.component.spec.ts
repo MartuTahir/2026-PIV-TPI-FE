@@ -266,7 +266,7 @@ describe('CatalogManagePageComponent', () => {
 
     await settle();
 
-    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda · Programación IV');
+    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Catálogo · Programación IV');
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
 
     TestBed.resetTestingModule();
@@ -280,7 +280,7 @@ describe('CatalogManagePageComponent', () => {
     await renderAs('PROFESSOR');
     await settle();
 
-    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda · Curso');
+    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Catálogo · Curso');
   });
 
   it('has no back link of its own: the breadcrumb goes up to the vitrinas list', async () => {
@@ -431,15 +431,16 @@ describe('CatalogManagePageComponent', () => {
   }
 
   describe('section', () => {
-    it('sits under the market header with Tienda as the current section', async () => {
+    it('sits under the market header with Catálogo as the current section', async () => {
       await renderOffers();
 
       const current = element().querySelector('app-manage-market-header a[aria-current="page"]');
-      expect(current?.textContent?.trim()).toBe('Tienda');
-      expect(linkNamed('Movimientos')?.getAttribute('href')).toBe('/courses/C1/market/movements');
+      expect(current?.textContent?.trim()).toBe('Catálogo');
       expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
         '/courses/C1/market/goals',
       );
+      // Movimientos has its own entry in the shell sidebar, not a tab of the market header.
+      expect(linkNamed('Movimientos')).toBeUndefined();
       // The catalog totals moved to Análisis.
       expect(element().querySelector('dl.stats')).toBeNull();
     });
@@ -1036,7 +1037,7 @@ describe('CatalogManagePageComponent', () => {
         'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.',
       );
       expect(linkNamed('Publicar ítem')).toBeUndefined();
-      expect(linkNamed('Movimientos')).toBeDefined();
+      expect(linkNamed('Metas colaborativas')).toBeDefined();
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');

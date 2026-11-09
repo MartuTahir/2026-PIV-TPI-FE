@@ -318,7 +318,8 @@ describe('isNavItemActive', () => {
   it('lights the item of a course section inside any course, and not the courses', () => {
     expect(activeFor('STUDENT', '/courses/c-1/progress/attempts')).toEqual(['/courses/progress']);
     expect(activeFor('STUDENT', '/attempts/a-1/review')).toEqual(['/courses/progress']);
-    expect(activeFor('STUDENT', '/courses/c-1/inventory/equipment')).toEqual(['/accounting']);
+    // Recursos is a global page: the old course inventory only redirects to it.
+    expect(activeFor('STUDENT', '/accounting/inventory')).toEqual(['/accounting']);
     expect(activeFor('STUDENT', '/courses/c-1/market/catalog')).toEqual(['/courses/market']);
     expect(activeFor('STUDENT', '/marketplace')).toEqual(['/courses/market']);
     expect(activeFor('STUDENT', '/o/tup/courses/c-1/community')).toEqual(['/courses/community']);

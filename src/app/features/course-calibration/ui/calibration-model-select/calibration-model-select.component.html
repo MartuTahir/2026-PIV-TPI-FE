@@ -9,13 +9,34 @@
   </generic-callout>
 } @else if (options().length === 0) {
   <generic-callout tone="warning" density="compact" [title]="'calibrationFlow.model.noneTitle' | t">
-    <p>{{ 'calibrationFlow.model.none' | t }}</p>
+    <p>
+      {{ (platform() ? 'calibrationFlow.model.nonePlatform' : 'calibrationFlow.model.none') | t }}
+    </p>
+    @if (manageLink(); as link) {
+      <a genericButton variant="ghost" size="sm" [routerLink]="link">
+        {{ 'calibrationFlow.model.goToModels' | t }}
+      </a>
+    }
   </generic-callout>
 } @else {
+  @if (defaultMissing()) {
+    <generic-callout
+      tone="warning"
+      density="compact"
+      [title]="'calibrationFlow.model.defaultMissingTitle' | t"
+    >
+      <p>{{ 'calibrationFlow.model.defaultMissing' | t }}</p>
+      @if (manageLink(); as link) {
+        <a genericButton variant="ghost" size="sm" [routerLink]="link">
+          {{ 'calibrationFlow.model.goToModels' | t }}
+        </a>
+      }
+    </generic-callout>
+  }
   <generic-select
     [label]="'calibrationFlow.model.label' | t"
     [hint]="hint()"
-    [placeholder]="'calibrationFlow.model.placeholder' | t"
+    [required]="true"
     [options]="selectOptions()"
     [value]="value()"
     [disabled]="disabled()"

@@ -142,52 +142,37 @@
       />
     </div>
 
-    <!-- Markdown Content Editor with Write / Preview Tabs -->
-    <div class="field-group markdown-editor-group">
-      <generic-tabs
-        #editorTabsRef
-        idPrefix="post-editor"
-        [tabs]="editorTabs()"
-        [activeId]="activeTab()"
-        (activeIdChange)="activeTab.set($event)"
-        [ariaLabel]="'community.postEditor.tabsAriaLabel' | t"
+    <!-- One WYSIWYG area: the person edits the formatted text, and the value is still Markdown. -->
+    <div class="field-group">
+      <generic-markdown-editor
+        variant="wysiwyg"
+        [label]="'community.postEditor.contentLabel' | t"
+        [placeholder]="'community.postEditor.contentPlaceholder' | t"
+        [value]="content()"
+        (valueChange)="edit('contentMarkdown', $event)"
+        [error]="fieldError('contentMarkdown')"
+        [maxLength]="contentMaxLength"
+        [showCount]="true"
+        [hint]="bodyLocked() ? ('community.postEditor.bodyLockedHint' | t) : ''"
+        [required]="true"
+        [disabled]="isBodyDisabled()"
+        [toolbarLabel]="'community.richEditor.toolbar.label' | t"
+        [boldLabel]="'community.richEditor.toolbar.bold' | t"
+        [italicLabel]="'community.richEditor.toolbar.italic' | t"
+        [codeLabel]="'community.richEditor.toolbar.code' | t"
+        [linkLabel]="'community.richEditor.toolbar.link' | t"
+        [bulletListLabel]="'community.richEditor.toolbar.list' | t"
+        [headingLabel]="'community.richEditor.toolbar.heading' | t"
+        [quoteLabel]="'community.richEditor.toolbar.quote' | t"
+        [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
+        [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
+        [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
+        [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
+        [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
+        [countLabel]="'community.richEditor.counter.count' | t"
+        [limitLabel]="'community.richEditor.counter.limit' | t"
+        [nearLimitLabel]="'community.richEditor.counter.nearLimit' | t"
       />
-
-      <div
-        role="tabpanel"
-        [id]="editorTabsRef.panelId(activeTab())"
-        [attr.aria-labelledby]="editorTabsRef.tabId(activeTab())"
-        class="tabpanel-content"
-      >
-        @if (activeTab() === 'write') {
-          <app-markdown-toolbar
-            #markdownToolbar
-            [textareaId]="bodyTextareaId()"
-            [disabled]="isBodyDisabled()"
-          />
-          <generic-textarea
-            (keydown)="markdownToolbar.handleShortcut($event)"
-            [label]="'community.postEditor.contentLabel' | t"
-            [placeholder]="'community.postEditor.contentPlaceholder' | t"
-            [value]="content()"
-            (valueChange)="edit('contentMarkdown', $event)"
-            [error]="fieldError('contentMarkdown')"
-            [maxLength]="contentMaxLength"
-            [hint]="bodyLocked() ? ('community.postEditor.bodyLockedHint' | t) : ''"
-            [showCount]="true"
-            [required]="true"
-            [disabled]="isBodyDisabled()"
-          />
-        } @else {
-          <div class="markdown-preview">
-            @if (content().trim(); as text) {
-              <app-community-markdown [source]="text" />
-            } @else {
-              <p class="preview-empty">{{ 'community.postEditor.previewEmpty' | t }}</p>
-            }
-          </div>
-        }
-      </div>
     </div>
 
     <!-- The question must exist before the page can request a signed attachment URL. -->
@@ -207,7 +192,6 @@
         [label]="'community.postEditor.tagsLabel' | t"
         [placeholder]="'community.postEditor.tagsPlaceholder' | t"
         [hint]="'community.postEditor.tagsHint' | t"
-        [required]="true"
         [disabled]="isFormDisabled()"
         [error]="fieldError('tags')"
         [tags]="tags()"

@@ -127,9 +127,11 @@
                   }
                   @if (studentNodeState(node) === 'resolved') {
                     <span class="node-actions">
-                      <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
-                        {{ 'hexWorld.viewAttempts' | t }}
-                      </generic-button>
+                      @if (!isRecovery(node)) {
+                        <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
+                          {{ 'hexWorld.viewAttempts' | t }}
+                        </generic-button>
+                      }
                       @if (isRecovery(node)) {
                         @if (repeatRefusalOf(node); as refusal) {
                           <span class="node-repeat-reason">{{ blockReasonLabel(refusal) }}</span>

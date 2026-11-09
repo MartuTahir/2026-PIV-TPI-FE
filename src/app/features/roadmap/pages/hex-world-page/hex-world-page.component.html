@@ -330,6 +330,7 @@
               [unitName]="title()"
               [unitLockReason]="unitLockText()"
               [nextNodeId]="nextObjective()?.nodeId ?? null"
+              [freeLives]="freeLives()"
               [fogged]="foggedNodeInfo()"
               [prerequisiteIds]="prerequisiteIdsByNode()"
               [countedAttempts]="countedAttempts()"
@@ -668,7 +669,10 @@
     } @else if (nearTower()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
-          @if (towerDisplayState(nearTower()!.moduleId) === 'passed') {
+          @if (
+            towerDisplayState(nearTower()!.moduleId) === 'passed' &&
+            activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY'
+          ) {
             ✅
           } @else {
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
@@ -712,28 +716,32 @@
                 {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
               </generic-callout>
             </div>
-            <generic-button
-              block
-              variant="secondary"
-              size="sm"
-              class="hud-btn"
-              (click)="viewAttempts()"
-            >
-              {{ 'hexWorld.viewAttempts' | t }}
-            </generic-button>
+            @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {
+              <generic-button
+                block
+                variant="secondary"
+                size="sm"
+                class="hud-btn"
+                (click)="viewAttempts()"
+              >
+                {{ 'hexWorld.viewAttempts' | t }}
+              </generic-button>
+            }
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'failed') {
             <generic-callout tone="warning">
               {{ 'hexWorld.failedScore' | t: { score: countedScore(nearTower()!) ?? '—' } }}
             </generic-callout>
-            <generic-button
-              block
-              variant="secondary"
-              size="sm"
-              class="hud-btn"
-              (click)="viewAttempts()"
-            >
-              {{ 'hexWorld.viewAttempts' | t }}
-            </generic-button>
+            @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {
+              <generic-button
+                block
+                variant="secondary"
+                size="sm"
+                class="hud-btn"
+                (click)="viewAttempts()"
+              >
+                {{ 'hexWorld.viewAttempts' | t }}
+              </generic-button>
+            }
             <generic-button
               block
               variant="primary"
@@ -746,7 +754,12 @@
               "
               (click)="openChallenge(nearTower()!)"
             >
-              {{ 'hexWorld.repeat' | t }}
+              {{
+                (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY'
+                  ? 'hexWorld.recoverLife'
+                  : 'hexWorld.repeat'
+                ) | t
+              }}
             </generic-button>
             @if (livesRefusalOf(nearTower()!.moduleId); as refusal) {
               <p class="hud-hint">{{ refusal }}</p>
@@ -778,7 +791,9 @@
             }
           }
         } @else {
-          <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
+          @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {
+            <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
+          }
           @if (activityOf(nearTower()!.moduleId); as activity) {
             @if (activity.livesPolicy === 'RECOVERY' && isStudentSession()) {
               <!-- La recuperación no se consume: cada vez que el alumno se queda sin vidas puede
@@ -797,47 +812,51 @@
                 <p class="hud-hint">{{ livesRefusalOf(nearTower()!.moduleId) }}</p>
               }
             }
-            @if (
-              activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
-            ) {
-              <generic-button
-                block
-                variant="primary"
-                size="sm"
-                class="hud-btn"
-                (click)="viewFeedback(nearTower()!)"
-              >
-                {{ 'hexWorld.feedback.title' | t }}
-              </generic-button>
-            } @else if (
-              activity.type === 'theoretical-challenge' &&
-              activity.challengeId &&
-              isStudentSession()
-            ) {
-              @if (hasCountedAttemptId(nearTower()!)) {
+            @if (activity.livesPolicy !== 'RECOVERY') {
+              @if (
+                activity.type === 'practical-challenge' &&
+                activity.challengeId &&
+                isStudentSession()
+              ) {
                 <generic-button
                   block
                   variant="primary"
                   size="sm"
                   class="hud-btn"
-                  (click)="viewTheoreticalReview(nearTower()!)"
+                  (click)="viewFeedback(nearTower()!)"
                 >
-                  {{ 'hexWorld.viewReview' | t }}
+                  {{ 'hexWorld.feedback.title' | t }}
                 </generic-button>
-              }
-              @if (
-                towerDisplayState(nearTower()!.moduleId) === 'passed' &&
-                countedAttemptState(nearTower()!) === 'COUNTED'
+              } @else if (
+                activity.type === 'theoretical-challenge' &&
+                activity.challengeId &&
+                isStudentSession()
               ) {
-                <generic-button
-                  block
-                  variant="secondary"
-                  size="sm"
-                  class="hud-btn"
-                  (click)="viewAttempts()"
-                >
-                  {{ 'hexWorld.viewAttempts' | t }}
-                </generic-button>
+                @if (hasCountedAttemptId(nearTower()!)) {
+                  <generic-button
+                    block
+                    variant="primary"
+                    size="sm"
+                    class="hud-btn"
+                    (click)="viewTheoreticalReview(nearTower()!)"
+                  >
+                    {{ 'hexWorld.viewReview' | t }}
+                  </generic-button>
+                }
+                @if (
+                  towerDisplayState(nearTower()!.moduleId) === 'passed' &&
+                  countedAttemptState(nearTower()!) === 'COUNTED'
+                ) {
+                  <generic-button
+                    block
+                    variant="secondary"
+                    size="sm"
+                    class="hud-btn"
+                    (click)="viewAttempts()"
+                  >
+                    {{ 'hexWorld.viewAttempts' | t }}
+                  </generic-button>
+                }
               }
             }
           }
@@ -934,6 +953,7 @@
         [courseId]="courseId"
         [rewardCoins]="chestStatus()?.rewardCoins ?? 2"
         (closed)="closeRewardChest()"
+        (started)="markChestStarted()"
         (won)="celebrateChest()"
       />
     }

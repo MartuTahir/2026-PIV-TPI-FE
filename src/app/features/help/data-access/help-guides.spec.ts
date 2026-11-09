@@ -53,6 +53,16 @@ describe('help guide availability', () => {
     expect(visible.map(guide => guide.id)).toEqual(['create-challenge']);
   });
 
+  it('offers the community guides when course content can be read', () => {
+    const visible = availableHelpGuides(capability => capability === 'readCourseContent');
+    expect(visible.map(guide => guide.id)).toEqual([
+      'community-search-feed',
+      'community-ask-question',
+      'community-interact-thread',
+      'community-report-content',
+    ]);
+  });
+
   it('offers a Backoffice screen guide only with the entry and the permission of that screen', () => {
     const grants = new Set(['manageAlertThresholds']);
     expect(availableHelpGuides(capability => grants.has(capability))).toEqual([]);

@@ -29,10 +29,12 @@ export type TransactionPhase = 'order' | 'attempt' | 'fix' | 'undo';
 
 /** Phase of each ledger type (coins, lives and items, whose names never collide). */
 const PHASES: Readonly<Record<string, TransactionPhase>> = {
-  // A Mercado order: the coins it cost, the life, the item or the coins (of a chest) it gave.
+  // A Mercado order: the coins it cost, the life, the item or the coins (of a store chest) it gave.
   DIRECT_PURCHASE_DEBIT: 'order',
-  CHEST_REWARD_CREDIT: 'order',
+  CHEST_COIN_PRIZE_CREDIT: 'order',
   AUCTION_WIN_DEBIT: 'order',
+  // A losing bid of an auction where the losing bids pay (tpi-accounting#453).
+  AUCTION_LOSING_BID_DEBIT: 'order',
   COLLECTIVE_PURCHASE_DEBIT: 'order',
   COLLECTIVE_FORFEIT_DEBIT: 'order',
   LIFE_PURCHASE_CREDIT: 'order',
@@ -58,7 +60,10 @@ const PHASES: Readonly<Record<string, TransactionPhase>> = {
   CHARGE_RESTORED: 'undo',
 };
 
-/** Phase of a ledger type; undefined for one that joins nothing (the initial lives). */
+/**
+ * Phase of a ledger type; undefined for one that joins nothing: the initial lives, a manual
+ * adjustment, or the prize of the chest minigame of the map (`CHEST_REWARD_CREDIT`).
+ */
 export function phaseOf(type: string): TransactionPhase | undefined {
   return Object.hasOwn(PHASES, type) ? PHASES[type] : undefined;
 }
@@ -81,16 +86,18 @@ export type OrderOrigin = 'purchase' | 'auction' | 'goal' | 'chest';
 const ORIGINS: Readonly<Record<string, OrderOrigin>> = {
   DIRECT_PURCHASE_DEBIT: 'purchase',
   AUCTION_WIN_DEBIT: 'auction',
+  AUCTION_LOSING_BID_DEBIT: 'auction',
   COLLECTIVE_PURCHASE_DEBIT: 'goal',
   COLLECTIVE_FORFEIT_DEBIT: 'goal',
-  CHEST_REWARD_CREDIT: 'chest',
+  // Only a store chest gives coins: its prize tells the order is a chest without Mercado.
+  CHEST_COIN_PRIZE_CREDIT: 'chest',
 };
 
 /**
  * Origin of an order from the types of its movements. A chest is paid as a direct purchase, so
- * Accounting cannot tell it: `chestOrders` (from Mercado, lower case) names the chest orders,
- * and so does a coins prize, which only a chest gives. Undefined when nothing says it: an item
- * whose debit is not in the list.
+ * its debit cannot tell it: `chestOrders` (from Mercado, lower case) names the chest orders, and
+ * so does a coins prize, which only a chest gives. Undefined when nothing says it: an item whose
+ * debit is not in the list.
  */
 export function orderOrigin(
   ref: string | null | undefined,
@@ -98,7 +105,7 @@ export function orderOrigin(
   chestOrders: ReadonlySet<string> = new Set(),
 ): OrderOrigin | undefined {
   if (!isOrderRef(ref)) return undefined;
-  if (chestOrders.has(ref!.slice('order:'.length))) return 'chest';
+  if (chestOrders.has(ref!.slice('order:'.length).toLowerCase())) return 'chest';
   const origins = types.flatMap(type => (Object.hasOwn(ORIGINS, type) ? [ORIGINS[type]] : []));
   return origins.includes('chest') ? 'chest' : origins[0];
 }
@@ -114,12 +121,20 @@ export function isOrderRef(ref: string | null | undefined): boolean {
  */
 export const RECTIFICATION_GAP_MS = 5 * 60 * 1000;
 
-const gapOf = (ref: string): number => (ref.startsWith('fix:') ? RECTIFICATION_GAP_MS : Infinity);
+/**
+ * Longest gap inside one transaction of this reference. A rectification named by its attempt alone
+ * (`fix:<attempt>`, as the front works it out: the `/me` routes, or a deploy without
+ * tpi-accounting#481) has no revision to tell two apart, so time does. One that carries its
+ * revision (`fix:<attempt>:<revision>`, from Accounting) needs no time rule. Anything after the
+ * reference that has no `:` (the `@<student>` of the professor's list) does not count.
+ */
+const gapOf = (ref: string): number =>
+  ref.startsWith('fix:') && ref.split(':').length === 2 ? RECTIFICATION_GAP_MS : Infinity;
 
 /**
  * Joins the movements that share a transaction reference into one, at the place of its head. A
  * rectification further than {@link RECTIFICATION_GAP_MS} from the previous movement of the same
- * attempt starts another. A movement without a reference is a transaction of its own, and so is
+ * attempt starts another, when its reference carries no revision. A movement without a reference is a transaction of its own, and so is
  * one whose partners are outside the list (another period): nothing listed disappears.
  */
 export function joinTransactions<T>(
@@ -159,7 +174,7 @@ const PART_RANK: Readonly<Record<string, number>> = { xp: 0, coins: 1, lives: 3,
 
 /** Rank of a part by its resource and ledger type; lower goes first. */
 export function partRank(resource: string, type?: string | null): number {
-  return (PART_RANK[resource] ?? PART_RANK['items']) + (type === 'CHEST_REWARD_CREDIT' ? 1 : 0);
+  return (PART_RANK[resource] ?? PART_RANK['items']) + (type === 'CHEST_COIN_PRIZE_CREDIT' ? 1 : 0);
 }
 
 /**

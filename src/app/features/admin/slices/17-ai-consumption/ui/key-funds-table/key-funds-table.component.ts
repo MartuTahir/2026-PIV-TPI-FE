@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericBadge, GenericDropdown, GenericMenuItem, GenericPagination } from '@2026-p4-fe/ui';
 
@@ -144,7 +137,10 @@ export interface KeyFundsRow {
           </div>
         } @empty {
           <p class="empty">
-            {{ (query() ? 'admin.aiConsumption.keys.noResults' : 'admin.aiConsumption.keys.empty') | t }}
+            {{
+              (query() ? 'admin.aiConsumption.keys.noResults' : 'admin.aiConsumption.keys.empty')
+                | t
+            }}
           </p>
         }
       </div>

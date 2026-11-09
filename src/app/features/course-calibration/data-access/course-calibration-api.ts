@@ -500,16 +500,25 @@ export class CourseCalibrationRunsService {
     );
   }
 
-  /** The model is the server's choice (the course evaluator, else the global target). */
+  /**
+   * Starts a group of 3 runs. The model goes as `deployment_id`; without it the server uses its
+   * default (`default_deployment_id` of the calibration models). Another model needs another
+   * Idempotency-Key: the server answers 409 `LLM_IDEMPOTENCY_KEY_REUSED` otherwise.
+   */
   start(
     courseId: string,
     rubricVersionId: string,
     goldenSetVersionId: string,
     idempotencyKey?: string,
+    deploymentId?: string,
   ): Observable<CalibrationRun> {
     return this.http.post<CalibrationRun>(
       `${coursePath(courseId)}/calibrations`,
-      { rubric_version_id: rubricVersionId, golden_set_version_id: goldenSetVersionId },
+      {
+        rubric_version_id: rubricVersionId,
+        golden_set_version_id: goldenSetVersionId,
+        ...(deploymentId ? { deployment_id: deploymentId } : {}),
+      },
       idempotent(idempotencyKey, QUIET_WIRE),
     );
   }

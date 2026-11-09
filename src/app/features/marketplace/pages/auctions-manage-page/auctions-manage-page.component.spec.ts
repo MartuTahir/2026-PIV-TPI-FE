@@ -331,7 +331,11 @@ describe('AuctionsManagePageComponent', () => {
     );
     expect(create?.getAttribute('href')).toBe('/courses/C1/market/auctions/new');
     expect(
-      element().querySelector('generic-view-toggle [role="group"]')?.getAttribute('aria-label'),
+      element()
+        .querySelector(
+          'generic-view-toggle [role="radiogroup"], generic-view-toggle [role="group"]',
+        )
+        ?.getAttribute('aria-label'),
     ).toBe('Vista de las subastas');
   });
 

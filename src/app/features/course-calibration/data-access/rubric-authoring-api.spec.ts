@@ -49,6 +49,44 @@ describe('rubric authoring (wire contract)', () => {
     });
   });
 
+  it('reads the prompt saved with a rubric version, and a 404 as none saved', () => {
+    const answers: (string | null)[] = [];
+    service.detailedPrompt('c 1', 'v 1').subscribe(value => answers.push(value));
+    const read = http.expectOne('/api/llm/courses/c%201/rubrics/v%201/detailed-prompt');
+    expect(read.request.method).toBe('GET');
+    read.flush({
+      rubric_version_id: 'v 1',
+      detailed_prompt: 'Armá una rúbrica',
+      origin: 'EDITED',
+      approved_at: '2026-11-01T10:00:00Z',
+    });
+    service.detailedPrompt('c 1', 'v 2').subscribe(value => answers.push(value));
+    http
+      .expectOne('/api/llm/courses/c%201/rubrics/v%202/detailed-prompt')
+      .flush({ code: 'LLM_RESOURCE_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    expect(answers).toEqual(['Armá una rúbrica', null]);
+
+    let failed = false;
+    service.detailedPrompt('c 1', 'v 3').subscribe({ error: () => (failed = true) });
+    http
+      .expectOne('/api/llm/courses/c%201/rubrics/v%203/detailed-prompt')
+      .flush({}, { status: 500, statusText: 'Error' });
+    expect(failed).toBe(true);
+  });
+
+  it('never reads a saved prompt for the platform, which has no such endpoint yet', () => {
+    const answers: (string | null)[] = [];
+    service.detailedPrompt(PLATFORM_SCOPE, 't1').subscribe(value => answers.push(value));
+    expect(answers).toEqual([null]);
+  });
+
+  it('reads the institutional Golden Sets for the admin', () => {
+    service.platformGoldenSets().subscribe();
+    http.expectOne('/api/llm/admin/golden-sets').flush({ items: [] });
+    service.platformGoldenSet('g 1').subscribe();
+    http.expectOne('/api/llm/admin/golden-sets/g%201').flush({ id: 'g 1', cases: [] });
+  });
+
   it('validates what was pasted without saving', () => {
     service.validateExternal('c 1', dimensions, '```json {}```').subscribe();
     const request = http.expectOne(`${base}/external-validations`);

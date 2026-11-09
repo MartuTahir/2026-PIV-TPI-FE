@@ -448,7 +448,15 @@ describe('ConsumptionProvidersPageComponent', () => {
       to: '2026-09-30',
       includeNonAi: false,
     });
-    expect(keysFilters?.()).toEqual({ ...providersFilters?.(), page: 0, size: 10, q: '', sort: 'key-asc' });
+    expect(keysFilters?.()).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      includeNonAi: false,
+      page: 0,
+      size: 10,
+      q: '',
+      sort: 'key-asc',
+    });
   });
 
   it('period_inTheUrlThatIsNotADay_fallsBackToTheDefault', async () => {
@@ -521,10 +529,16 @@ describe('ConsumptionProvidersPageComponent', () => {
 
   it('keys_searchUsesTheServerQueryForTheProviderName', async () => {
     await createComponent();
-    component = await harness.navigateByUrl(`${PAGE_URL}?search=anthropic`, ConsumptionProvidersPageComponent);
+    component = await harness.navigateByUrl(
+      `${PAGE_URL}?search=anthropic`,
+      ConsumptionProvidersPageComponent,
+    );
     expect(component.credentialsQuery().q).toBe('anthropic');
 
-    component = await harness.navigateByUrl(`${PAGE_URL}?search=groq`, ConsumptionProvidersPageComponent);
+    component = await harness.navigateByUrl(
+      `${PAGE_URL}?search=groq`,
+      ConsumptionProvidersPageComponent,
+    );
     expect(component.credentialsQuery().q).toBe('groq');
   });
 

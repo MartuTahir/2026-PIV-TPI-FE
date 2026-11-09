@@ -319,9 +319,15 @@ describe('AiConsumptionService', () => {
   });
 
   it('credentialsResource_readsTheBalanceOfEveryGlobalAndCourseKey', async () => {
-    const keys = start(() => service.credentialsResource(() => ({
-      page: 0, size: 10, q: '', sort: 'key-asc', includeNonAi: false,
-    })));
+    const keys = start(() =>
+      service.credentialsResource(() => ({
+        page: 0,
+        size: 10,
+        q: '',
+        sort: 'key-asc',
+        includeNonAi: false,
+      })),
+    );
 
     const request = expectGet('/credentials');
     expect(request.request.params.get('page')).toBe('0');
@@ -381,6 +387,7 @@ describe('AiConsumptionService', () => {
     request.flush({
       period: { from: '2026-10-01', to: '2026-10-23' },
       items: [{ credential_id: 'k-1', period_spent_usd: '1.2500' }],
+      page: { number: 2, size: 12, total_items: 1, total_pages: 1 },
     });
     await TestBed.inject(ApplicationRef).whenStable();
 
