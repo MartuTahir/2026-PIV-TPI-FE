@@ -1330,7 +1330,16 @@
               {{ submitLabelKey() | t }}
             </generic-button>
           } @else {
-            <generic-button variant="primary" [disabled]="saving()" (click)="next()">
+            @if (nextBlocked()) {
+              <p class="cn-next-hint" role="status" data-testid="next-blocked-hint">
+                {{ 'challengeNodeCreate.actions.nextBlocked' | t }}
+              </p>
+            }
+            <generic-button
+              variant="primary"
+              [disabled]="saving() || nextBlocked()"
+              (click)="next()"
+            >
               {{ 'common.actions.next' | t }}
             </generic-button>
           }

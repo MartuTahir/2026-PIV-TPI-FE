@@ -6,6 +6,7 @@ export type HelpCategory =
   | 'courses'
   | 'students'
   | 'challenges'
+  | 'community'
   | 'users'
   | 'roles'
   | 'monitoring'
@@ -69,6 +70,30 @@ export const HELP_GUIDES: readonly HelpGuide[] = [
     category: 'challenges',
     capabilities: ['authorChallenges'],
     preview: 'challenge',
+  },
+  {
+    id: 'community-search-feed',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 5,
+  },
+  {
+    id: 'community-ask-question',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 5,
+  },
+  {
+    id: 'community-interact-thread',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 4,
+  },
+  {
+    id: 'community-report-content',
+    category: 'community',
+    capabilities: ['readCourseContent'],
+    steps: 4,
   },
   {
     id: 'invite-user',
