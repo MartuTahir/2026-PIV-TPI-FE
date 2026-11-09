@@ -603,13 +603,19 @@ export class TeacherPanelPageComponent {
   }
 
   /**
-   * Users-service gives the legajo and the email only to an ADMIN, the role that may read the panel of
-   * the whole platform, so those two columns follow that permission (known from the start, so they
-   * do not flicker while the accounts load) and a PROFESSOR gets no column of dashes.
+   * The legajo and the email come from users-service for the students of the course the caller
+   * teaches (cohort endpoint, tpi-users#274), and for every student on the platform panel. So the
+   * two columns follow what the screen reads, not the role: a PROFESSOR in the course sees them too.
+   * Known from the start, so they do not flicker while the accounts load.
    */
   readonly columns = computed(() => {
     this.i18n.lang();
-    return buildStudentTableColumns(this.i18n, this.isPlatform(), this.canSeePlatform());
+    const onOneCourse = this.inCourse() || this.course() !== undefined;
+    return buildStudentTableColumns(
+      this.i18n,
+      this.isPlatform(),
+      this.canSeePlatform() || onOneCourse,
+    );
   });
 
   /** A sort on a column that is no longer offered (e.g. the email after losing the role) is dropped. */
