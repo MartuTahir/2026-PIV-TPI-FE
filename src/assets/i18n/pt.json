@@ -563,7 +563,8 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "Os {{ minutes }} minutos que você tem para editar o que publicou já passaram, então não é mais possível alterá-lo. Para esclarecer algo, adicione um comentário.",
       "ROADMAP_RULE_SELF_REFERENCE": "A regra exige um elemento desta mesma seção. Remova-o e salve novamente.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "A regra exige um nó opcional, que o aluno pode ignorar. Remova-o e salve novamente.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -6594,7 +6595,8 @@
       "discountPercent": "{{ percent }} % DE DESCONTO",
       "dealWasTerm": "Preço anterior",
       "dealEndsIn": "Termina em {{ hours }} h",
-      "sold": "{{ n }} vendidas",
+      "soldOne": "{{ n }} vendida",
+      "soldMany": "{{ n }} vendidas",
       "status": {
         "ACTIVE": "Ativo",
         "INACTIVE": "Pausado",
@@ -7432,8 +7434,15 @@
         "raiseTo": "Aumentar meu lance para {{ n }} moedas",
         "raiseOne": "Aumentar meu lance para {{ n }} moeda",
         "sending": "Lance enviado",
-        "outbid": "Superaram você. Dê um novo lance para recuperar o primeiro lugar."
-      }
+        "outbid": "Superaram você. Dê um novo lance para recuperar o primeiro lugar.",
+        "excludedNotice": "Você retirou sua oferta e não pode mais dar lances nesta subasta"
+      },
+      "withdrawConfirm": {
+        "title": "Retirar sua oferta?",
+        "message": "Se retirar sua oferta, você não poderá dar lances nesta subasta novamente. O reembolso de suas moedas pode demorar alguns instantes.",
+        "confirm": "Retirar oferta"
+      },
+      "withdrawSuccessRefundPendingDetail": "Sua oferta foi retirada. O reembolso de suas moedas está em processamento e pode demorar alguns instantes."
     },
     "orders": {
       "statusLabel": "Estado",
@@ -8198,6 +8207,7 @@
           "hidden": "Oculta até o encerramento",
           "hiddenShort": "Oculto",
           "none": "Ainda sem ofertas",
+          "closedNoAmount": "Veja o resultado no detalhe",
           "deserted": "Ninguém deu lance"
         },
         "base": "Base: {{ amount }}",
@@ -15324,7 +15334,7 @@
         "noStudentsBody": "Ainda não existem alunos com atividade registrada neste curso.",
         "orderNote": "Ordenados por urgência: primeiro o de maior risco e, dentro de cada nível, quem está há mais tempo sem atividade.",
         "searchLabel": "Pesquisar aluno",
-        "searchPlaceholder": "Nome ou sobrenome",
+        "searchPlaceholder": "Nome, sobrenome, e-mail ou matrícula",
         "filterRisk": "Risco",
         "filterTrend": "Evolução",
         "searchTooShort": "Escreva pelo menos 2 letras para pesquisar.",
@@ -17093,10 +17103,12 @@
           "CHALLENGE_CREDIT": "Desafio resolvido",
           "DIRECT_PURCHASE_DEBIT": "Compra na loja",
           "AUCTION_WIN_DEBIT": "Leilão ganho na loja",
+          "AUCTION_LOSING_BID_DEBIT": "Lance perdedor cobrado em um leilão",
           "COLLECTIVE_PURCHASE_DEBIT": "Contribuição para um objetivo coletivo",
           "COLLECTIVE_FORFEIT_DEBIT": "Moedas perdidas em uma meta coletiva",
           "COINS_REVERSAL": "Reversão de um movimento",
-          "CHEST_REWARD_CREDIT": "Recompensa de um baú",
+          "CHEST_REWARD_CREDIT": "Recompensa do baú no mapa",
+          "CHEST_COIN_PRIZE_CREDIT": "Prêmio em moedas de um baú",
           "MANUAL_GRANT_CREDIT": "Crédito manual",
           "MANUAL_GRANT_DEBIT": "Débito manual"
         },
@@ -17226,7 +17238,7 @@
       "loadErrorTitle": "Não foi possível carregar os movimentos",
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
-      "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes do período. Escolha um período mais curto para ver o resto.",
+      "truncated": "Mostramos apenas as {{ count }} transações mais recentes do período. Escolha um período mais curto para ver o resto.",
       "history": {
         "open": "Ver todas as movimentações de {{ student }}",
         "subtitle": "Todas as suas movimentações no curso",
@@ -17373,6 +17385,9 @@
       "export": {
         "button": "Exportar",
         "filenamePrefix": "movimentacoes-economia",
+        "busy": "Exportando…",
+        "cut": "Foram exportadas apenas as {{ count }} transações mais recentes: o período tem mais. Escolha um período mais curto para exportar o resto.",
+        "failed": "Não foi possível exportar as movimentações. Tente novamente em alguns segundos.",
         "col": {
           "date": "Data e hora",
           "student": "Aluno",
@@ -30916,7 +30931,7 @@
         "title": "Testes",
         "step1": "Um teste agrupa os testes do desafio que são corrigidos juntos e valem uma parte dos 100 pontos.",
         "step2": "A cada entrega, o Sandbox executa os testes no código do aluno e soma a pontuação obtida em cada um.",
-        "step3": "As pontuações em todos os testes devem somar exatamente 100."
+        "step3": "Os pesos são relativos: o Sandbox os normaliza para que o total seja 100, então não precisam somar 100."
       },
       "scoring": {
         "title": "Modo de pontuação",
@@ -30988,6 +31003,7 @@
       "methodsMany": "{{ n }} métodos",
       "sandboxValidating": "Sandbox: validando…",
       "sandboxOk": "Sandbox: sem erros",
+      "sandboxLocalErrors": "Corrija os testes marcados: há pesos ou campos inválidos",
       "sandboxOne": "Sandbox: 1 teste com erros",
       "sandboxMany": "Sandbox: {{ n }} testes com erros",
       "sandboxOverlaps": "· testes repetidos entre testes: {{ n }}"
@@ -31181,7 +31197,7 @@
       },
       "emptyInitial": {
         "title": "Ainda não há testes.",
-        "subtitle": "Cada prova agrupa testes do desafio e vale uma parte dos 100 pontos.",
+        "subtitle": "Cada prova agrupa testes do desafio e vale uma parte da nota conforme o seu peso.",
         "byClass": "Criar um teste para cada {{ what }} do repo",
         "add": "Adicionar um teste",
         "import": "Importar do arquivo"
@@ -37017,13 +37033,17 @@
       "empty": "Este desafio ainda não tem tentativas entregues.",
       "loadFailed": "Não conseguimos carregar as tentativas.",
       "retry": "Tentar de novo",
+      "loading": "Carregando as tentativas…",
       "selectOutdated": "Escolher as desatualizadas",
       "clearSelection": "Limpar a seleção",
       "selectedCount": "{{ count }} escolhidas",
+      "selectedCountOne": "1 escolhida",
+      "selectAll": "Escolher todas as tentativas visíveis",
       "noneSelected": "Se você não escolher nenhuma, todas as desatualizadas são reavaliadas.",
       "column": {
         "select": "Escolher",
         "student": "Aluno",
+        "attempt": "Tentativa",
         "grade": "Nota atual",
         "tests": "Testes",
         "rubric": "Rubrica",
@@ -37034,7 +37054,9 @@
       "eligible": "Pode ser corrigida",
       "noGrade": "Sem nota",
       "selectRow": "Escolher a tentativa de {{ student }}",
-      "unknownStudent": "Aluno não identificado"
+      "selectRowAttempt": "Escolher a tentativa de {{ student }}, {{ attempt }}",
+      "unknownStudent": "Aluno não identificado",
+      "studentNumber": "Matrícula {{ number }}"
     },
     "options": {
       "reasonLabel": "Motivo da reavaliação",
@@ -37070,8 +37092,11 @@
     "batch": {
       "heading": "Resultado da reavaliação",
       "running": "Corrigindo as tentativas… Esta tela se atualiza sozinha.",
+      "ready": "O lote terminou. Você já pode confirmar as notas.",
       "loadFailed": "Não conseguimos ler o lote.",
       "retry": "Tentar novamente",
+      "retryOne": "Executar de novo a tentativa de {{ student }}",
+      "retryOneAttempt": "Executar de novo a tentativa de {{ student }}, {{ attempt }}",
       "retryFailed": "Não conseguimos reenfileirar a tentativa.",
       "confirmedBy": "Confirmado em {{ date }}.",
       "summary": {
@@ -37087,7 +37112,8 @@
         "awaitingAi": "Esperam a IA"
       },
       "column": {
-        "student": "Tentativa",
+        "student": "Aluno",
+        "attempt": "Tentativa",
         "previous": "Nota anterior",
         "proposed": "Nota nova",
         "change": "Mudança",
@@ -37125,20 +37151,38 @@
     },
     "ai": {
       "title": "Falta sua autorização para usar a IA",
-      "body": "Os resultados dos testes mudaram, então {{ attempts }} tentativas precisam que a IA pontue de novo seus critérios. São {{ calls }} chamadas no total e gastam a cota de IA do curso. Até você autorizar, nenhuma nota do lote é confirmada.",
-      "authorize": "Autorizar {{ calls }} chamadas",
+      "body": "Os resultados dos testes mudaram, então os critérios de IA de {{ attempts }} precisam ser pontuados de novo. São {{ calls }} no total e gastam a cota de IA do curso. Até você autorizar, nenhuma nota do lote é confirmada.",
+      "attempts": "{{ count }} tentativas",
+      "attemptsOne": "1 tentativa",
+      "calls": "{{ count }} chamadas",
+      "callsOne": "1 chamada",
+      "authorize": "Autorizar {{ count }} chamadas",
+      "authorizeOne": "Autorizar 1 chamada",
       "authorizing": "Autorizando…",
+      "awaiting": "A IA espera sua autorização para pontuar de novo.",
       "failed": "Não conseguimos autorizar o gasto. Tente de novo.",
       "running": "A IA está pontuando as tentativas autorizadas. Esta tela se atualiza sozinha."
     },
     "confirm": {
       "button": "Confirmar e aplicar as notas",
       "title": "Confirmar o lote",
-      "message": "Serão aplicadas {{ ready }} notas novas: {{ rising }} sobem, {{ falling }} descem e {{ unchanged }} ficam iguais. Cada uma vira uma revisão nova e os alunos verão que a nota foi revisada. Não dá para desfazer em bloco.",
+      "message": "Notas novas: {{ ready }}. Sobem: {{ rising }}. Descem: {{ falling }}. Ficam iguais: {{ unchanged }}. Cada uma vira uma revisão nova e os alunos verão que a nota foi revisada. Não dá para desfazer em bloco.",
+      "result": {
+        "applied": "Foram aplicadas {{ count }} notas novas.",
+        "appliedOne": "Foi aplicada 1 nota nova.",
+        "unchanged": "{{ count }} tentativas mantêm a nota.",
+        "unchangedOne": "1 tentativa mantém a nota.",
+        "excluded": "Você deixou de fora {{ count }} tentativas.",
+        "excludedOne": "Você deixou de fora 1 tentativa.",
+        "superseded": "{{ count }} tentativas mudaram nesse meio tempo e não foram aplicadas.",
+        "supersededOne": "1 tentativa mudou nesse meio tempo e não foi aplicada.",
+        "conflict": "{{ count }} tentativas não puderam ser aplicadas.",
+        "conflictOne": "1 tentativa não pôde ser aplicada.",
+        "revised": "Os alunos já veem que as notas foram revisadas."
+      },
       "cancel": "Ainda não",
       "submit": "Aplicar as notas",
       "submitting": "Aplicando…",
-      "done": "As notas foram aplicadas. Os alunos já veem que foram revisadas.",
       "failed": "Não conseguimos confirmar o lote. Confira o estado e tente de novo.",
       "notReady": "Ainda não dá para confirmar: há tentativas executando ou esperando a autorização da IA.",
       "nothing": "Não há notas novas para aplicar."
@@ -37150,10 +37194,34 @@
       "times": "Sua nota foi revisada {{ count }} vezes. Vale sempre a última.",
       "keepsHistory": "Sua entrega não mudou: é a mesma que você enviou. A nota anterior fica guardada no histórico."
     },
+    "attempt": {
+      "ordinal": "Tentativa {{ ordinal }}",
+      "ordinalOf": "Tentativa {{ ordinal }} de {{ total }}",
+      "submitted": "entregue em {{ date }}",
+      "countsForGrade": "Conta para a nota"
+    },
+    "batches": {
+      "heading": "Lotes de reavaliação",
+      "caption": "Lotes pedidos para este desafio, do mais novo ao mais antigo",
+      "column": {
+        "status": "Estado",
+        "requestedAt": "Pedido",
+        "reason": "Motivo",
+        "open": "Abrir"
+      },
+      "status": {
+        "open": "Aberto",
+        "confirmed": "Confirmado"
+      },
+      "openOne": "Abrir o lote de {{ date }}",
+      "current": "Você está vendo",
+      "back": "Voltar às tentativas"
+    },
     "back": "Voltar ao desafio",
     "notice": {
       "title": "Há tentativas corrigidas com versões anteriores",
       "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
+      "bodyOne": "1 tentativa entregue foi corrigida com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-la de novo; nada muda até você confirmar.",
       "action": "Reavaliar tentativas",
       "open": "Reavaliar tentativas"
     }
@@ -38088,6 +38156,7 @@
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",
+      "nextBlocked": "Preencha os campos obrigatórios desta etapa para continuar.",
       "back": "Voltar",
       "save": "Salvar"
     },

@@ -563,7 +563,8 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment.",
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -6594,7 +6595,8 @@
       "discountPercent": "{{ percent }}% OFF",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
-      "sold": "{{ n }} sold",
+      "soldOne": "{{ n }} sold",
+      "soldMany": "{{ n }} sold",
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
@@ -7432,8 +7434,15 @@
         "raiseTo": "Raise my bid to {{ n }} coins",
         "raiseOne": "Raise my bid to {{ n }} coin",
         "sending": "Bid sent",
-        "outbid": "You were outbid. Bid again to get back to first place."
-      }
+        "outbid": "You were outbid. Bid again to get back to first place.",
+        "excludedNotice": "You withdrew your bid and can no longer bid in this auction"
+      },
+      "withdrawConfirm": {
+        "title": "Withdraw your bid?",
+        "message": "If you withdraw your bid, you will not be able to bid in this auction again. The refund of your coins may take a moment.",
+        "confirm": "Withdraw bid"
+      },
+      "withdrawSuccessRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing and may take a moment."
     },
     "orders": {
       "statusLabel": "Status",
@@ -8198,6 +8207,7 @@
           "hidden": "Hidden until the end",
           "hiddenShort": "Hidden",
           "none": "No bids yet",
+          "closedNoAmount": "See the result in the detail",
           "deserted": "Nobody bid"
         },
         "base": "Base: {{ amount }}",
@@ -17093,10 +17103,12 @@
           "CHALLENGE_CREDIT": "Challenge completed",
           "DIRECT_PURCHASE_DEBIT": "Purchase in the shop",
           "AUCTION_WIN_DEBIT": "Auction won in the shop",
+          "AUCTION_LOSING_BID_DEBIT": "Losing bid charged in an auction",
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
-          "CHEST_REWARD_CREDIT": "Chest reward",
+          "CHEST_REWARD_CREDIT": "Map chest reward",
+          "CHEST_COIN_PRIZE_CREDIT": "Coins prize of a chest",
           "MANUAL_GRANT_CREDIT": "Manual credit",
           "MANUAL_GRANT_DEBIT": "Manual debit"
         },
@@ -17226,7 +17238,7 @@
       "loadErrorTitle": "We could not load the movements",
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
-      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "truncated": "Only the {{ count }} most recent transactions of the period are shown. Pick a shorter period to see the rest.",
       "history": {
         "open": "See every movement of {{ student }}",
         "subtitle": "Every movement in the course",
@@ -17373,6 +17385,9 @@
       "export": {
         "button": "Export",
         "filenamePrefix": "economy-movements",
+        "busy": "Exporting…",
+        "cut": "Only the {{ count }} most recent transactions were exported: the period has more. Pick a shorter period to export the rest.",
+        "failed": "The movements could not be exported. Try again in a few seconds.",
         "col": {
           "date": "Date and time",
           "student": "Student",
@@ -30779,7 +30794,7 @@
         "title": "Tests",
         "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
-        "step3": "The scores of all the tests must add up to exactly 100."
+        "step3": "Weights are relative: the Sandbox normalizes them so the total is 100, so they do not need to add up to 100."
       },
       "scoring": {
         "title": "Scoring mode",
@@ -30851,6 +30866,7 @@
       "methodsMany": "{{ n }} methods",
       "sandboxValidating": "Sandbox: validating…",
       "sandboxOk": "Sandbox: no errors",
+      "sandboxLocalErrors": "Fix the marked tests: some weights or fields are invalid",
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
       "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
@@ -31044,7 +31060,7 @@
       },
       "emptyInitial": {
         "title": "There are no tests yet.",
-        "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
+        "subtitle": "Each test groups suite tests and is worth a share of the grade according to its weight.",
         "byClass": "Create one test for each {{ what }} in the repo",
         "add": "Add a test",
         "import": "Import from file"
@@ -37017,13 +37033,17 @@
       "empty": "This challenge has no submitted attempts yet.",
       "loadFailed": "We could not load the attempts.",
       "retry": "Retry",
+      "loading": "Loading the attempts…",
       "selectOutdated": "Select the outdated ones",
       "clearSelection": "Clear the selection",
       "selectedCount": "{{ count }} selected",
+      "selectedCountOne": "1 selected",
+      "selectAll": "Select all visible attempts",
       "noneSelected": "If you select none, every outdated attempt is graded again.",
       "column": {
         "select": "Select",
         "student": "Student",
+        "attempt": "Attempt",
         "grade": "Current grade",
         "tests": "Tests",
         "rubric": "Rubric",
@@ -37034,7 +37054,9 @@
       "eligible": "Can be graded again",
       "noGrade": "No grade",
       "selectRow": "Select the attempt of {{ student }}",
-      "unknownStudent": "Unidentified student"
+      "selectRowAttempt": "Select the attempt of {{ student }}, {{ attempt }}",
+      "unknownStudent": "Unidentified student",
+      "studentNumber": "Student number {{ number }}"
     },
     "options": {
       "reasonLabel": "Reason for the retest",
@@ -37070,8 +37092,11 @@
     "batch": {
       "heading": "Result of the retest",
       "running": "Grading the attempts… This screen updates by itself.",
+      "ready": "The batch finished. You can confirm the grades now.",
       "loadFailed": "We could not read the batch.",
       "retry": "Run again",
+      "retryOne": "Run the attempt of {{ student }} again",
+      "retryOneAttempt": "Run the attempt of {{ student }} again, {{ attempt }}",
       "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
       "summary": {
@@ -37087,7 +37112,8 @@
         "awaitingAi": "Waiting for the AI"
       },
       "column": {
-        "student": "Attempt",
+        "student": "Student",
+        "attempt": "Attempt",
         "previous": "Previous grade",
         "proposed": "New grade",
         "change": "Change",
@@ -37125,20 +37151,38 @@
     },
     "ai": {
       "title": "Your authorization to use the AI is needed",
-      "body": "The test results changed, so {{ attempts }} attempts need the AI to score their criteria again. That is {{ calls }} calls in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
-      "authorize": "Authorize {{ calls }} calls",
+      "body": "The test results changed, so the AI criteria of {{ attempts }} must be scored again. It takes {{ calls }} in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
+      "attempts": "{{ count }} attempts",
+      "attemptsOne": "1 attempt",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call",
+      "authorize": "Authorize {{ count }} calls",
+      "authorizeOne": "Authorize 1 call",
       "authorizing": "Authorizing…",
+      "awaiting": "The AI waits for your authorization to score again.",
       "failed": "We could not authorize the spend. Try again.",
       "running": "The AI is scoring the authorized attempts. This screen updates by itself."
     },
     "confirm": {
       "button": "Confirm and apply the grades",
       "title": "Confirm the batch",
-      "message": "{{ ready }} new grades will be applied: {{ rising }} go up, {{ falling }} go down and {{ unchanged }} stay the same. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "message": "New grades: {{ ready }}. Going up: {{ rising }}. Going down: {{ falling }}. Staying the same: {{ unchanged }}. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "result": {
+        "applied": "{{ count }} new grades were applied.",
+        "appliedOne": "1 new grade was applied.",
+        "unchanged": "{{ count }} attempts keep their grade.",
+        "unchangedOne": "1 attempt keeps its grade.",
+        "excluded": "You left out {{ count }} attempts.",
+        "excludedOne": "You left out 1 attempt.",
+        "superseded": "{{ count }} attempts changed meanwhile and were not applied.",
+        "supersededOne": "1 attempt changed meanwhile and was not applied.",
+        "conflict": "{{ count }} attempts could not be applied.",
+        "conflictOne": "1 attempt could not be applied.",
+        "revised": "Students already see that their grades were revised."
+      },
       "cancel": "Not yet",
       "submit": "Apply the grades",
       "submitting": "Applying…",
-      "done": "The grades were applied. Students already see that they were revised.",
       "failed": "We could not confirm the batch. Check its state and try again.",
       "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
       "nothing": "There are no new grades to apply."
@@ -37150,10 +37194,34 @@
       "times": "Your grade was revised {{ count }} times. The latest one is the one that counts.",
       "keepsHistory": "Your submission did not change: it is the same one you sent. The previous grade is kept in the history."
     },
+    "attempt": {
+      "ordinal": "Attempt {{ ordinal }}",
+      "ordinalOf": "Attempt {{ ordinal }} of {{ total }}",
+      "submitted": "submitted on {{ date }}",
+      "countsForGrade": "Counts for the grade"
+    },
+    "batches": {
+      "heading": "Retest batches",
+      "caption": "Batches requested for this challenge, newest first",
+      "column": {
+        "status": "Status",
+        "requestedAt": "Requested",
+        "reason": "Reason",
+        "open": "Open"
+      },
+      "status": {
+        "open": "Open",
+        "confirmed": "Confirmed"
+      },
+      "openOne": "Open the batch of {{ date }}",
+      "current": "You are seeing it",
+      "back": "Back to the attempts"
+    },
     "back": "Back to the challenge",
     "notice": {
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
+      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can grade it again; nothing changes until you confirm.",
       "action": "Retest attempts",
       "open": "Retest attempts"
     }
@@ -38088,6 +38156,7 @@
     },
     "actions": {
       "addToCourse": "Add to the course",
+      "nextBlocked": "Fill in the required fields of this step to continue.",
       "back": "Back",
       "save": "Save"
     },

@@ -45,14 +45,16 @@ export class AccountingService {
   });
 
   /**
-   * Reads the balances again when they are already known.
+   * Reads the balances again when they are already known or their last read failed.
    *
    * The resource only refetches when the signed-in user changes, so a screen that is mounted again
-   * after playing (the course list, the course overview) would keep the lives it read before. On a
-   * first mount there is nothing to refresh: the resource loads on its own.
+   * after playing (the course list, the course overview) would keep the lives it read before, and
+   * a failed read would never be retried. On a first mount there is nothing to refresh: the
+   * resource loads on its own.
    */
   refresh(): void {
-    if (this.userAccounting.hasValue() && !this.userAccounting.isLoading()) {
+    const hasResult = this.userAccounting.hasValue() || this.userAccounting.error() !== undefined;
+    if (hasResult && !this.userAccounting.isLoading()) {
       this.userAccounting.reload();
     }
   }
