@@ -180,18 +180,18 @@ export class AttendanceService {
   myHistory(cohortId: () => string | undefined): HttpResourceRef<AttendanceMyHistory | undefined> {
     return this.http.resource<AttendanceMyHistory>(() => {
       const id = cohortId();
-      return id ? { url: this.myHistoryUrl(id), context: quiet() } : undefined;
+      return id ? this.myHistoryQuietRequest(id) : undefined;
     });
   }
 
   /** Same as {@link myHistory}, for a caller that reads several cohorts at once. */
   getMyHistory(cohortId: string): Observable<AttendanceMyHistory> {
-    return this.http.get<AttendanceMyHistory>(this.myHistoryUrl(cohortId), { context: quiet() });
+    const { url, context } = this.myHistoryQuietRequest(cohortId);
+    return this.http.get<AttendanceMyHistory>(url, { context });
   }
 
-  // The quiet context stays at each call: check:error-toasts reads it there, not through a helper.
-  private myHistoryUrl(cohortId: string): string {
-    return `${this.cohortUrl(cohortId)}/me`;
+  private myHistoryQuietRequest(cohortId: string): { url: string; context: HttpContext } {
+    return { url: `${this.cohortUrl(cohortId)}/me`, context: quiet() };
   }
 
   /** Students of the cohort ordered by attendance percent; for professors and students. */

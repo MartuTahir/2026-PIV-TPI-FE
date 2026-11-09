@@ -24,9 +24,17 @@
   translate: 0 calc(var(--sprite) * var(--ground, 0) / 48);
 }
 
-.sprite.facing-left,
-:host(.npc.flip) .sprite {
+:host(.npc) .sprite {
+  transform: scale(var(--npc-scale, 1));
+  transform-origin: center bottom;
+}
+
+.sprite.facing-left {
   transform: scaleX(-1);
+}
+
+:host(.npc.flip) .sprite {
+  transform: scaleX(-1) scale(var(--npc-scale, 1));
 }
 
 :host(.npc.locked) {
