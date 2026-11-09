@@ -3643,6 +3643,11 @@
       "failed": "Cerrado sin resultado",
       "unknown": "Estado no reconocido"
     },
+    "correctionProgress": {
+      "inProgress": "Corrección en proceso",
+      "ready": "Lista para corregir",
+      "readyAnnouncement": "Ya se puede corregir la entrega de {{ names }}."
+    },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
     "unknownTitle": "Desafío",
@@ -9624,10 +9629,6 @@
         "predefined": "Predefinida",
         "own": "Criterio propio",
         "none": "Sin criterio de corrección"
-      },
-      "more": {
-        "title": "Más opciones",
-        "summary": "Rúbricas predefinidas y biblioteca del curso"
       },
       "criteria": {
         "add": "Agregar criterios",
@@ -23784,7 +23785,18 @@
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
       "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números enteros entre -100 y 100 %.",
-      "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %."
+      "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %.",
+      "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
+      "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
+      "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales."
+    },
+    "steps": {
+      "label": "Pasos de la pregunta",
+      "question": "Pregunta",
+      "criterion": "Qué mira la IA",
+      "criteria": "Criterios con peso",
+      "next": "Siguiente",
+      "back": "Anterior"
     },
     "optionText": "Texto de la opción {{ n }}",
     "conceptN": "Concepto {{ n }}",
@@ -24290,13 +24302,6 @@
       "gradeDecimals": "Usá hasta 2 decimales."
     },
     "gradeHint": "Enter asienta la nota y pasa a la siguiente respuesta.",
-    "presets": {
-      "label": "Atajos de nota",
-      "zero": "0",
-      "half": "Mitad",
-      "max": "Máximo",
-      "set": "Poner {{ value }} de nota"
-    },
     "errors": {
       "forbidden": "No tenés permiso para corregir esta respuesta.",
       "notAvailable": "Esta respuesta no está disponible para corregir desde esta cuenta.",

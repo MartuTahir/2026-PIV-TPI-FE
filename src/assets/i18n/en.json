@@ -3643,6 +3643,11 @@
       "failed": "Closed without result",
       "unknown": "Unrecognized status"
     },
+    "correctionProgress": {
+      "inProgress": "Correction in progress",
+      "ready": "Ready to grade",
+      "readyAnnouncement": "The submission of {{ names }} is ready to grade."
+    },
     "viewDelivery": "View delivery",
     "viewDeliveryFor": "View delivery of {{ label }}",
     "unknownTitle": "Challenge",
@@ -9621,10 +9626,6 @@
         "predefined": "Predefined",
         "own": "Own criterion",
         "none": "No grading criterion"
-      },
-      "more": {
-        "title": "More options",
-        "summary": "Predefined rubrics and the course library"
       },
       "criteria": {
         "add": "Add criteria",
@@ -23781,7 +23782,18 @@
       "scoringCorrectRequired": "Tick at least one correct option.",
       "weightOne": "The weight of option {{ n }} must be a whole number between -100 and 100 %.",
       "weightMany": "The weights of options {{ positions }} must be whole numbers between -100 and 100 %.",
-      "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %."
+      "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
+      "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
+      "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
+      "criteriaWeight": "The weight of criterion {{ n }} must be more than 0 and at most 100, with up to two decimals."
+    },
+    "steps": {
+      "label": "Question steps",
+      "question": "Question",
+      "criterion": "What the AI looks at",
+      "criteria": "Weighted criteria",
+      "next": "Next",
+      "back": "Back"
     },
     "optionText": "Option {{ n }} text",
     "conceptN": "Concept {{ n }}",
@@ -24287,13 +24299,6 @@
       "gradeDecimals": "Use up to 2 decimals."
     },
     "gradeHint": "Enter settles the grade and moves to the next answer.",
-    "presets": {
-      "label": "Grade shortcuts",
-      "zero": "0",
-      "half": "Half",
-      "max": "Maximum",
-      "set": "Set the grade to {{ value }}"
-    },
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",

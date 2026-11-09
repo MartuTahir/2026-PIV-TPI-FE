@@ -3643,6 +3643,11 @@
       "failed": "Fechado sem resultado",
       "unknown": "Estado não reconhecido"
     },
+    "correctionProgress": {
+      "inProgress": "Correção em andamento",
+      "ready": "Pronta para corrigir",
+      "readyAnnouncement": "A entrega de {{ names }} já pode ser corrigida."
+    },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
     "unknownTitle": "Desafio",
@@ -9621,10 +9626,6 @@
         "predefined": "Predefinida",
         "own": "Critério próprio",
         "none": "Sem critério de correção"
-      },
-      "more": {
-        "title": "Mais opções",
-        "summary": "Rubricas predefinidas e biblioteca do curso"
       },
       "criteria": {
         "add": "Adicionar critérios",
@@ -23781,7 +23782,18 @@
       "scoringCorrectRequired": "Marque pelo menos uma opção correta.",
       "weightOne": "O peso da opção {{ n }} deve ser um número inteiro entre -100 e 100%.",
       "weightMany": "Os pesos das opções {{ positions }} precisam ser números inteiros entre -100 e 100%.",
-      "weightSum": "As opções corretas somam {{ sum }} % e precisam somar 100%."
+      "weightSum": "As opções corretas somam {{ sum }} % e precisam somar 100%.",
+      "criteriaSum": "Os pesos dos critérios somam {{ sum }} e devem somar 100. Corrija-os para salvar a pergunta.",
+      "criteriaIncomplete": "Falta o nome ou o que se espera no critério {{ n }}.",
+      "criteriaWeight": "O peso do critério {{ n }} deve ser maior que 0 e no máximo 100, com até duas casas decimais."
+    },
+    "steps": {
+      "label": "Etapas da pergunta",
+      "question": "Pergunta",
+      "criterion": "O que a IA observa",
+      "criteria": "Critérios com peso",
+      "next": "Próximo",
+      "back": "Anterior"
     },
     "optionText": "Texto da opção {{ n }}",
     "conceptN": "Conceito {{ n }}",
@@ -24287,13 +24299,6 @@
       "gradeDecimals": "Use até 2 casas decimais."
     },
     "gradeHint": "Enter registra a nota e passa para a próxima resposta.",
-    "presets": {
-      "label": "Atalhos de nota",
-      "zero": "0",
-      "half": "Metade",
-      "max": "Máximo",
-      "set": "Colocar {{ value }} de nota"
-    },
     "errors": {
       "forbidden": "Você não tem permissão para corrigir esta resposta.",
       "notAvailable": "Esta resposta não está disponível para correção nesta conta.",
