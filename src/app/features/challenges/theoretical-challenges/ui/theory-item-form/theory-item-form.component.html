@@ -475,27 +475,12 @@
           >
             <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
             <app-open-answer-criteria-library
-              #criteriaLibrary
               [(criteria)]="openCriteria"
               [(generalInstructions)]="openGradingInstructions"
               [(rubricRef)]="openRubricRef"
               [(savedRubricRef)]="openSavedRubricRef"
               [errors]="fieldErrors()"
             />
-            <!-- Loading a saved rubric sits with the predefined ones, in "More options". -->
-            @if (criteriaLibrary.available()) {
-              <button
-                criterionMore
-                genericButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                class="load-rubric"
-                (click)="criteriaLibrary.openPicker('rubric')"
-              >
-                {{ 'theoretical.rubric.library.loadRubric' | t }}
-              </button>
-            }
           </app-open-answer-criterion>
         }
       </fieldset>

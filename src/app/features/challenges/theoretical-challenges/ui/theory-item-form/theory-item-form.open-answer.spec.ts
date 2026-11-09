@@ -278,18 +278,21 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(element(aiForm()).querySelector('app-open-answer-criterion .load-rubric')).toBeNull();
     });
 
-    it('puts "Cargar una rúbrica guardada" in "Más opciones" inside a course', () => {
+    it('puts "Cargar una rúbrica guardada" beside "Agregar un criterio guardado" inside a course', () => {
       TestBed.overrideProvider(ActivatedRoute, {
         useValue: { pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId: 'course-1' })) }] },
       });
       TestBed.overrideProvider(SavedLibraryService, {
         useValue: { searchRubrics: () => of({ content: [], totalElements: 0 }) },
       });
-      const load = element(aiForm()).querySelector(
-        'app-open-answer-criterion generic-disclosure .load-rubric',
-      );
+      const form = element(aiForm());
+      const load = form.querySelector('app-open-answer-criterion .library-actions .load-rubric');
 
       expect(load?.textContent).toContain('Cargar una rúbrica guardada');
+      expect(load?.nextElementSibling?.classList).toContain('add-saved-criterion');
+      expect(
+        form.querySelector('app-open-answer-criterion generic-disclosure .load-rubric'),
+      ).toBeNull();
     });
   });
 
