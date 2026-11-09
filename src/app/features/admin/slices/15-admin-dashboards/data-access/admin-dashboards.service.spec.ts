@@ -19,6 +19,7 @@ import {
   CourseCatalogEntry,
 } from '../../../data-access/admin-course-catalog.service';
 import { AdminUsersService } from '../../../data-access/admin-users.service';
+import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import {
   ADMIN_ACCOUNTING_SOURCE,
   AdminAccountingSource,
@@ -39,6 +40,7 @@ describe('AdminDashboardsService', () => {
   let mockAccountingSource: AdminAccountingSource;
   let mockHttp: { get: ReturnType<typeof vi.fn> };
   let catalogEntriesSignal: ReturnType<typeof signal<CourseCatalogEntry[]>>;
+  let currentScopeSignal: ReturnType<typeof signal<string>>;
 
   beforeEach(() => {
     TestBed.resetTestingModule();
@@ -47,6 +49,8 @@ describe('AdminDashboardsService', () => {
       { id: 'c1', name: 'Angular 1', status: 'ACTIVE', startDate: '', endDate: '' },
       { id: 'c2', name: 'Angular 2', status: 'DRAFT', startDate: '', endDate: '' },
     ]);
+
+    currentScopeSignal = signal<string>('org-test|account-1');
 
     mockCourseCatalog = {
       ensureLoaded: vi.fn(),
@@ -157,6 +161,10 @@ describe('AdminDashboardsService', () => {
         { provide: AdminUsersService, useValue: mockUsersService },
         { provide: ADMIN_ACCOUNTING_SOURCE, useValue: mockAccountingSource },
         { provide: HttpGenericService, useValue: mockHttp },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: currentScopeSignal },
+        },
       ],
     });
 
@@ -713,6 +721,119 @@ describe('AdminDashboardsService', () => {
       cohortsWithAccounts: 1,
       courseBalances: [{ courseId: 'c1', courseName: 'Angular 1', coins: 120, lives: 3 }],
     });
+  });
+
+  it('getAccountingMetrics_whenCalledMultipleTimesWithinFreshness_reusesCachedObservable', () => {
+    // GIVEN
+    let callsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      callsCount++;
+      return of({
+        totalCoins: 100,
+        totalLives: 5,
+        courseBalances: [],
+        coinsEarned: 100,
+        coinsSpent: 0,
+        coinsInCirculation: 100,
+        coinsReserved: 0,
+        avgCoinsPerStudent: 10,
+        livesLost: 0,
+        studentsWithoutLives: 0,
+        cohortsWithAccounts: 1,
+      });
+    });
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    // THEN
+    expect(callsCount).toBe(1);
+  });
+
+  it('getAccountingMetrics_whenScopeChanges_fetchesFreshDataUnderDifferentKey', () => {
+    // GIVEN
+    let callsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      callsCount++;
+      return of({
+        totalCoins: 100,
+        totalLives: 5,
+        courseBalances: [],
+        coinsEarned: 100,
+        coinsSpent: 0,
+        coinsInCirculation: 100,
+        coinsReserved: 0,
+        avgCoinsPerStudent: 10,
+        livesLost: 0,
+        studentsWithoutLives: 0,
+        cohortsWithAccounts: 1,
+      });
+    });
+
+    // WHEN first scope
+    currentScopeSignal.set('org-a|account-1');
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    // THEN second scope triggers a new request
+    currentScopeSignal.set('org-b|account-2');
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    expect(callsCount).toBe(2);
+  });
+
+  it('getAccountingMetrics_whenFallbackSucceeds_cachesFallbackResultForFreshnessWindow', () => {
+    // GIVEN accounting source fails with 404
+    let sourceCallsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      sourceCallsCount++;
+      return throwError(() => ({ status: 404 }));
+    });
+    mockHttp.get.mockImplementation((url: string) => {
+      if (url.includes('/economy/summary')) {
+        return of({
+          coins: { inCirculation: 50, earned: 60, spent: 10, reserved: 0, averagePerStudent: 5 },
+          lives: { lostTotal: 1, studentsWithoutLives: 0, averagePerStudent: 3 },
+        });
+      }
+      return of({});
+    });
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+    service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();
+
+    // THEN source was only invoked once because the fallback was successfully cached
+    expect(sourceCallsCount).toBe(1);
+  });
+
+  it('getAccountingMetrics_whenForceRefreshOrInvalidateCalled_clearsCacheAndRefetches', () => {
+    // GIVEN
+    let callsCount = 0;
+    mockAccountingSource.getAccountingData = vi.fn().mockImplementation(() => {
+      callsCount++;
+      return of({
+        totalCoins: 100,
+        totalLives: 5,
+        courseBalances: [],
+        coinsEarned: 100,
+        coinsSpent: 0,
+        coinsInCirculation: 100,
+        coinsReserved: 0,
+        avgCoinsPerStudent: 10,
+        livesLost: 0,
+        studentsWithoutLives: 0,
+        cohortsWithAccounts: 1,
+      });
+    });
+
+    // WHEN
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+    service.invalidateAccountingMetrics();
+    service.getAccountingMetrics('2026-10-18', '2026-10-25').subscribe();
+
+    // THEN
+    expect(callsCount).toBe(2);
   });
 
   it('reads a selected course from its own sales summary, since the platform one ignores it', () => {

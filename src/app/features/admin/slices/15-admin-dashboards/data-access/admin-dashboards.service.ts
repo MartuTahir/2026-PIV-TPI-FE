@@ -22,6 +22,7 @@ import {
 } from '../../../data-access/admin-course-catalog.service';
 import { AdminUsersService } from '../../../data-access/admin-users.service';
 import { AdminUser } from '../../../data-access/admin-users.model';
+import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import {
   ADMIN_ACCOUNTING_SOURCE,
   AccountingMetricsData,
@@ -134,6 +135,7 @@ export class AdminDashboardsService {
   private readonly accountingSource = inject(ADMIN_ACCOUNTING_SOURCE);
   private readonly injector = inject(Injector);
   private readonly http = inject(HttpGenericService);
+  private readonly scope = inject(OrganizationScopedStorageService).scope;
 
   readonly courseCatalogState = computed(() => this.courseCatalog.state());
 
@@ -303,7 +305,7 @@ export class AdminDashboardsService {
     // Without a source it emits nothing: there is no data, and no tab asks for it.
     if (!this.accountingSource) return EMPTY;
 
-    const cacheKey = `${from ?? ''}|${to ?? ''}|${courseId ?? ''}`;
+    const cacheKey = `${this.scope()}|${from ?? ''}|${to ?? ''}|${courseId ?? ''}`;
     const now = Date.now();
     const cached = this.accountingCache.get(cacheKey);
 
@@ -315,10 +317,13 @@ export class AdminDashboardsService {
       ? this.accountingSource.getAccountingData(from, to, courseId)
       : this.accountingSource.getAccountingData(from, to);
 
-    const request$ = source$.pipe(
-      catchError(error => {
-        this.accountingCache.delete(cacheKey);
-        return this.fallbackAccountingMetrics(from, to, courseId, error);
+    const request$: Observable<AccountingMetricsData> = source$.pipe(
+      catchError((error: unknown) => this.fallbackAccountingMetrics(from, to, courseId, error)),
+      catchError((error: unknown) => {
+        if (this.accountingCache.get(cacheKey)?.observable === request$) {
+          this.accountingCache.delete(cacheKey);
+        }
+        return throwError((): unknown => error);
       }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
