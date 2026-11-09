@@ -40002,7 +40002,9 @@
             "message": "A pessoa recebe a resposta final e o pedido se encerra.",
             "button": "Marcar respondida"
           }
-        }
+        },
+        "justification": "Justificativa",
+        "justificationHint": "Explique por que o dado sem classificação não impede encerrar o pedido. É guardada cifrada e auditada."
       }
     },
     "norms": {

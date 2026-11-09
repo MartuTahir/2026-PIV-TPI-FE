@@ -20,6 +20,7 @@ import { ExportService } from '../../../../core/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { createConfirmFlow } from '../../data-access/confirm-flow';
 import { MyPrivacyStore } from '../../data-access/my-privacy.store';
+import { statusTone } from '../../data-access/status-tone';
 import { PrivacyApi } from '../../data-access/privacy.api';
 import type { DataRequest } from '../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
@@ -55,6 +56,7 @@ const WITHDRAWABLE = ['RECEIVED', 'IDENTITY_VERIFIED', 'IN_REVIEW', 'APPROVED'];
   styleUrl: './my-requests.component.css',
 })
 export class MyRequestsComponent {
+  protected readonly statusTone = statusTone;
   protected readonly store = inject(MyPrivacyStore);
   private readonly api = inject(PrivacyApi);
   private readonly i18n = inject(I18nPort);
@@ -100,8 +102,6 @@ export class MyRequestsComponent {
     const request = this.selected();
     return (
       request?.type === 'ACCESS' &&
-      request.status !== 'REJECTED' &&
-      request.status !== 'CANCELLED' &&
       request.responseChannel !== 'OFFICIAL_CHANNEL' &&
       ['CONFIRMED_BY_ALL', 'INFORMED'].includes(request.status)
     );

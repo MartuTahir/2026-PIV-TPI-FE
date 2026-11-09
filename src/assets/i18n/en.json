@@ -40002,7 +40002,9 @@
             "message": "The person gets the final answer and the request closes.",
             "button": "Mark answered"
           }
-        }
+        },
+        "justification": "Justification",
+        "justificationHint": "Explain why the unclassified datum does not stop the request from closing. It is stored encrypted and audited."
       }
     },
     "norms": {

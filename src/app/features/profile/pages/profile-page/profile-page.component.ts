@@ -372,6 +372,7 @@ export class ProfilePageComponent {
       { id: 'account', label: this.i18n.t('profile.tabs.account') },
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
+      { id: 'privacy', label: this.i18n.t('profile.tabs.privacy') },
     ];
   });
 

@@ -488,8 +488,11 @@ const PROFESSOR_PERMISSIONS = [
   'users.data-requests.intake',
 ];
 
-/** Privacy (ARCO) codes of the organization admin pack, for the back office of the privacy mock. */
+/** Backoffice entry plus the privacy (ARCO) codes of the organization admin pack, for the privacy mock. */
 const ADMIN_PRIVACY_PERMISSIONS = [
+  // The Backoffice itself opens with this code.
+  'users.users.write',
+  'users.users.read',
   'users.data-requests.read',
   'users.data-requests.resolve',
   'users.data-requests.execute',

@@ -106,6 +106,14 @@ export class PrivacyConsolePageComponent {
     ),
   );
 
+  /**
+   * The tab on screen. A tab the person cannot open shows the inbox, but the `?tab=` is not rewritten:
+   * the capability snapshot may still be loading, and a deep link must survive it.
+   */
+  protected readonly activeTab = computed(() =>
+    this.visibleTabs().some(item => item.id === this.tab()) ? this.tab() : 'inbox',
+  );
+
   protected readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return this.visibleTabs().map(item => ({
@@ -116,16 +124,12 @@ export class PrivacyConsolePageComponent {
 
   constructor() {
     this.store.setScope(this.scope);
-    // Keep the URL on the visible tab, and a tab the person cannot open falls back to the inbox.
+    // Keep the URL on the visible tab, once it is one the person may open.
     effect(() => {
       const current = this.tab();
       const allowed = this.visibleTabs().some(item => item.id === current);
       untracked(() => {
-        if (!allowed) {
-          this.tab.set('inbox');
-          return;
-        }
-        if (this.route.snapshot.queryParamMap.get('tab') !== current) {
+        if (allowed && this.route.snapshot.queryParamMap.get('tab') !== current) {
           void this.router.navigate([], { queryParams: { tab: current }, replaceUrl: true });
         }
       });

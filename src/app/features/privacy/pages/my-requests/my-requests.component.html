@@ -17,15 +17,7 @@
     (rowClick)="store.select($any($event)['id'])"
   >
     <ng-template genericTableCell="status" let-row>
-      <generic-badge
-        [tone]="
-          row['status'] === 'REJECTED' || row['status'] === 'FAILED'
-            ? 'danger'
-            : row['status'] === 'INFORMED'
-              ? 'success'
-              : 'primary'
-        "
-      >
+      <generic-badge [tone]="statusTone(row['status'])">
         {{ 'privacy.status.' + row['status'] | t }}
       </generic-badge>
     </ng-template>

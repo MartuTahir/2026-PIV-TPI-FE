@@ -16,6 +16,7 @@ import {
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { INBOX_PAGE_SIZE, PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
+import { statusTone } from '../../../data-access/status-tone';
 import { REQUEST_STATUSES } from '../../../data-access/privacy.models';
 import { DeadlineSemaphoreComponent } from '../../../ui/deadline-semaphore/deadline-semaphore.component';
 import { RequestDrawerComponent } from '../../request-drawer/request-drawer.component';
@@ -76,15 +77,7 @@ import { RequestDrawerComponent } from '../../request-drawer/request-drawer.comp
         (actionClick)="store.select($any($event).row['id'])"
       >
         <ng-template genericTableCell="status" let-row>
-          <generic-badge
-            [tone]="
-              row['status'] === 'REJECTED' || row['status'] === 'FAILED'
-                ? 'danger'
-                : row['status'] === 'INFORMED'
-                  ? 'success'
-                  : 'primary'
-            "
-          >
+          <generic-badge [tone]="statusTone(row['status'])">
             {{ 'privacy.status.' + row['status'] | t }}
           </generic-badge>
         </ng-template>
@@ -141,6 +134,7 @@ import { RequestDrawerComponent } from '../../request-drawer/request-drawer.comp
   `,
 })
 export class InboxTabComponent {
+  protected readonly statusTone = statusTone;
   protected readonly store = inject(PrivacyInboxStore);
   private readonly i18n = inject(I18nPort);
   protected readonly INBOX_PAGE_SIZE = INBOX_PAGE_SIZE;

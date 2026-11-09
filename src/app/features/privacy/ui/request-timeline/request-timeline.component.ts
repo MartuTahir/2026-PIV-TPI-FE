@@ -33,7 +33,7 @@ export class RequestTimelineComponent {
     return (this.entries() ?? []).map((entry, index) => ({
       id: `${index}-${entry.event}`,
       title: this.eventText(entry.event),
-      timestamp: entry.at,
+      timestamp: new Date(entry.at),
       description: entry.actorRole
         ? this.i18n.t('privacy.timeline.byRole', { role: this.roleText(entry.actorRole) })
         : undefined,

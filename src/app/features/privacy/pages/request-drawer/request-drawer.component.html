@@ -66,8 +66,8 @@
                 [label]="'privacy.drawer.reveal.cause' | t"
                 [rows]="2"
                 [hint]="'privacy.drawer.reveal.causeHint' | t"
-                [value]="message()"
-                (valueChange)="message.set($event)"
+                [value]="cause()"
+                (valueChange)="cause.set($event)"
               />
               <generic-button variant="secondary" (click)="revealIdentity()">
                 {{ 'privacy.drawer.reveal.button' | t }}
@@ -223,6 +223,16 @@
     </section>
 
     <ng-template #executionBody>
+      @if (needsJustification()) {
+        <generic-textarea
+          [label]="'privacy.drawer.execution.justification' | t"
+          [rows]="2"
+          [maxLength]="2000"
+          [hint]="'privacy.drawer.execution.justificationHint' | t"
+          [value]="executionJustification()"
+          (valueChange)="executionJustification.set($event)"
+        />
+      }
       <app-execution-responses-list
         [responses]="responses()"
         [canAct]="canAct()"

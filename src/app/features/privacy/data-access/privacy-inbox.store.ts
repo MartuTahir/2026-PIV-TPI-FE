@@ -54,9 +54,6 @@ export const PrivacyInboxStore = signalStore(
         .reduce((sum, [, count]) => sum + count, 0),
     ),
     pendingCount: computed(() => store.tasks.value()?.openCount ?? 0),
-    selectedRow: computed(() =>
-      store.inbox.value()?.content.find(r => r.id === store.selectedId()),
-    ),
   })),
   withMethods(store => ({
     setScope(scope: PrivacyScope): void {

@@ -23,10 +23,10 @@
   <section
     class="pane"
     role="tabpanel"
-    [id]="consoleTabs.panelId(tab())"
-    [attr.aria-labelledby]="consoleTabs.tabId(tab())"
+    [id]="consoleTabs.panelId(activeTab())"
+    [attr.aria-labelledby]="consoleTabs.tabId(activeTab())"
   >
-    @switch (tab()) {
+    @switch (activeTab()) {
       @case ('inbox') {
         <app-privacy-inbox-tab />
       }

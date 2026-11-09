@@ -12,6 +12,7 @@ import {
   usesScope,
 } from './request-form.model';
 import { validateTerms } from './retention-floors';
+import { statusTone } from './status-tone';
 
 const NOW = new Date('2026-11-10T12:00:00Z');
 const day = (offset: number): string => new Date(NOW.getTime() + offset * 86_400_000).toISOString();
@@ -154,5 +155,14 @@ describe('request form model', () => {
 
   it('refuses to build a body without a type', () => {
     expect(() => toCreateBody(EMPTY_DRAFT, { password: 'x', twoFactorCode: '1' })).toThrow();
+  });
+});
+
+describe('statusTone', () => {
+  it('marks refusals as danger, the answer as success and the rest as in progress', () => {
+    expect(statusTone('REJECTED')).toBe('danger');
+    expect(statusTone('FAILED')).toBe('danger');
+    expect(statusTone('INFORMED')).toBe('success');
+    expect(statusTone('IN_REVIEW')).toBe('primary');
   });
 });

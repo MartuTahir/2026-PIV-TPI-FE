@@ -4,6 +4,8 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
+  untracked,
   inject,
   input,
   output,
@@ -35,6 +37,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { createConfirmFlow } from '../../data-access/confirm-flow';
 import { elevationMinutesLeft } from '../../data-access/deadline';
 import { PrivacyConsoleApi } from '../../data-access/privacy-console.api';
+import { PrivacyElevationService } from '../../data-access/privacy-elevation.service';
 import type {
   PrivacyDecision,
   PrivacyScope,
@@ -100,23 +103,62 @@ export class RequestDrawerComponent {
   /** A transition happened: the inbox must refresh. */
   readonly changed = output<void>();
 
-  protected readonly detail = this.api.detailResource(this.scope, this.requestId);
-  protected readonly inventory = this.api.inventoryResource(this.scope, this.requestId);
-  protected readonly preview = this.api.previewResource(this.scope, this.requestId);
-  protected readonly execution = this.api.executionResource(this.scope, this.requestId);
-
   protected readonly tab = signal<string>('identity');
-  protected readonly elevationExpiresAt = signal<string | null>(null);
+  /**
+   * Sensitive reads are audited: each one is asked only while the tab that shows it is open (the
+   * inventory also needs the elevation), never when the drawer merely opens.
+   */
+  private readonly inventoryId = computed(() =>
+    this.tab() === 'inventory' && this.elevated() ? this.requestId() : null,
+  );
+  private readonly previewId = computed(() => (this.tab() === 'terms' ? this.requestId() : null));
+  private readonly executionId = computed(() =>
+    this.tab() === 'execution' ? this.requestId() : null,
+  );
+
+  protected readonly detail = this.api.detailResource(this.scope, this.requestId);
+  protected readonly inventory = this.api.inventoryResource(this.scope, this.inventoryId);
+  protected readonly preview = this.api.previewResource(this.scope, this.previewId);
+  protected readonly execution = this.api.executionResource(this.scope, this.executionId);
+  private readonly elevation = inject(PrivacyElevationService);
+  protected readonly elevationExpiresAt = computed(() => this.elevation.expiresAt(this.scope()));
   private readonly now = signal(new Date());
   protected readonly decision = signal<PrivacyDecision | ''>('');
   protected readonly norm = signal('');
   protected readonly justification = signal('');
-  protected readonly message = signal('');
+  /** Why the identity is unsealed: only the reveal sends it. */
+  protected readonly cause = signal('');
+  /** Why an unclassified datum may close anyway: only the justification of the execution sends it. */
+  protected readonly executionJustification = signal('');
   protected readonly reveal = signal<SealedIdentityReveal | null>(null);
 
   constructor() {
     const timer = setInterval(() => this.now.set(new Date()), 15_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+
+    // Another request, or a closed drawer, never inherits what the last one unsealed or typed.
+    effect(() => {
+      this.requestId();
+      untracked(() => {
+        this.reveal.set(null);
+        this.cause.set('');
+        this.executionJustification.set('');
+        this.decision.set('');
+        this.norm.set('');
+        this.justification.set('');
+        this.tab.set('identity');
+      });
+    });
+
+    // When the elevation runs out the identity must not stay readable in memory: ask again and
+    // the server answers without it.
+    effect(() => {
+      if (this.elevated()) return;
+      untracked(() => {
+        this.reveal.set(null);
+        if (this.detail.value()?.identity) this.detail.reload();
+      });
+    });
   }
 
   protected readonly open = computed(() => this.requestId() !== null);
@@ -126,7 +168,7 @@ export class RequestDrawerComponent {
     () => (this.detail.value()?.elevated ?? false) && this.minutesLeft() > 0,
   );
   protected readonly minutesLeft = computed(() =>
-    this.elevationExpiresAt() ? elevationMinutesLeft(this.elevationExpiresAt(), this.now()) : 10,
+    elevationMinutesLeft(this.elevationExpiresAt(), this.now()),
   );
   protected readonly status = computed(() => this.request()?.status);
 
@@ -227,6 +269,9 @@ export class RequestDrawerComponent {
     () => this.execution.value()?.externalRecipients ?? [],
   );
   protected readonly responses = computed(() => this.execution.value()?.responses ?? []);
+  protected readonly needsJustification = computed(() =>
+    this.responses().some(response => response.state === 'PARTIAL' && !response.justified),
+  );
 
   // ---- actions ---------------------------------------------------------------------------
 
@@ -241,9 +286,12 @@ export class RequestDrawerComponent {
       title: this.i18n.t('privacy.drawer.elevation.title'),
       message: this.i18n.t('privacy.drawer.elevation.message'),
       confirmLabelKey: 'privacy.drawer.elevation.button',
-      run: confirmation => this.api.elevate(this.scope(), confirmation),
+      run: confirmation =>
+        this.api
+          .elevate(this.scope(), confirmation)
+          .pipe(tap(granted => this.elevation.set(this.scope(), granted.expiresAt))),
       done: () => {
-        this.elevationExpiresAt.set(new Date(Date.now() + 10 * 60_000).toISOString());
+        this.now.set(new Date());
         this.detail.reload();
         this.inventory.reload();
       },
@@ -259,8 +307,7 @@ export class RequestDrawerComponent {
       destructive: action === 'reject-identity',
       confirmLabelKey: `privacy.drawer.steps.${action}.button`,
       successKey: 'privacy.drawer.saved',
-      run: confirmation =>
-        this.api.act(this.scope(), id, action, confirmation, this.message().trim() || undefined),
+      run: confirmation => this.api.act(this.scope(), id, action, confirmation),
       done: () => this.after(),
     });
   }
@@ -325,7 +372,7 @@ export class RequestDrawerComponent {
         this.api.executionAction(this.scope(), id, action, confirmation, {
           ...extra,
           justification:
-            action === 'justify' ? this.justification().trim() || undefined : undefined,
+            action === 'justify' ? this.executionJustification().trim() || undefined : undefined,
         }),
       done: () => this.after(),
     });
@@ -343,7 +390,7 @@ export class RequestDrawerComponent {
       confirmLabelKey: 'privacy.drawer.reveal.button',
       run: confirmation =>
         this.api
-          .reveal(this.scope(), userId, this.message().trim() || 'LEGAL_CAUSE', confirmation)
+          .reveal(this.scope(), userId, this.cause().trim() || 'LEGAL_CAUSE', confirmation)
           .pipe(tap(revealed => this.reveal.set(revealed))),
       done: () => this.after(),
     });

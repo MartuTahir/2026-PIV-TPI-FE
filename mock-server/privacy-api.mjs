@@ -69,7 +69,7 @@ function seed() {
   const now = Date.now();
   const base = (n, type, status, extra = {}) => ({
     id: `req-${n}`,
-    number: `DR-2026-00${String(100 + n)}`,
+    number: `DR-2026-${String(100 + n).padStart(6, '0')}`,
     type,
     status,
     requester_type: 'SELF',
