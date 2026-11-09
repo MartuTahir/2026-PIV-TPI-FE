@@ -105,6 +105,11 @@ import {
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
+import {
+  declaredStackComponent,
+  hasSpringBootSample,
+  springBootStarterExercisePrefix,
+} from '../../data-access/composed-stack';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { ComponentAddDialogComponent } from '../../ui/component-add-dialog/component-add-dialog.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
@@ -237,6 +242,29 @@ import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
 type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'variants';
+
+/** The prepared samples the load action can apply; the Spring Boot one belongs to a composed draft. */
+type SampleKind =
+  | 'bugFixing'
+  | 'refactoring'
+  | 'library'
+  | 'springBugFixing'
+  | 'springRefactoring'
+  | 'typescriptBugFixing'
+  | 'typescriptRefactoring';
+
+/** Languages whose bug-fixing drafts the backend can preview: the ones with a draft layout and a Sandbox profile. */
+const PREVIEWABLE_BUG_FIXING_LANGUAGES: ReadonlySet<string> = new Set(['JAVA', 'TYPESCRIPT']);
+
+/** Whether the sample is one of a bug-fixing challenge, whatever its language. */
+function isBugFixingSample(kind: SampleKind): boolean {
+  return kind === 'bugFixing' || kind === 'springBugFixing' || kind === 'typescriptBugFixing';
+}
+
+/** Whether the sample is one of a refactoring challenge, whatever its language. */
+function isRefactoringSample(kind: SampleKind): boolean {
+  return kind === 'refactoring' || kind === 'springRefactoring' || kind === 'typescriptRefactoring';
+}
 
 /** One confirmed save: its frozen commit message and the challenge/token it was started for. */
 interface SaveRequest {
@@ -823,6 +851,16 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             (keepMine)="keepConflictingChanges()"
             (useRepository)="useRepositoryConfirmOpen.set(true)"
           />
+          @if (untouchedTemplateMessage(); as untouched) {
+            <generic-callout
+              class="untouched-template-callout"
+              tone="warning"
+              data-testid="untouched-template-callout"
+              [title]="'practicalAuthoringV2.loadSample.untouchedTitle' | t"
+            >
+              <p>{{ untouched }}</p>
+            </generic-callout>
+          }
           @if (emptyFrontendWarning(); as warning) {
             <generic-callout
               class="empty-frontend-callout"
@@ -2357,14 +2395,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   /**
-   * The sample challenge is a plain Java/Maven project: it is only offered for Java, and not over a composed
-   * project (`components/...`, such as Spring Boot), which it would leave with two incompatible trees.
+   * Folder of the Spring Boot component of a bug-fixing or refactoring draft whose composition declares a Spring
+   * Boot stack (with or without the H2 database), the only composed layouts a prepared sample exists for; null for
+   * any other draft, so a challenge of another type or stack never gets one.
    */
-  readonly sampleAvailable = computed(
-    () =>
-      this.language().code === 'JAVA' &&
-      !this.draftFiles().some(file => file.path.startsWith('components/')),
-  );
+  private readonly springSampleRoot = computed(() => {
+    if (!this.isBugFixing() && !this.isRefactoring()) return null;
+    const stack = declaredStackComponent(this.draftFiles());
+    return stack && hasSpringBootSample(stack.stackId) ? stack.root : null;
+  });
+  /**
+   * The plain sample is a Java/Maven project at the repository root: it is only offered for Java, and not over a
+   * composed project (`components/...`), which it would leave with two incompatible trees. The one composed
+   * layout with its own sample is Spring Boot, which replaces the exercise inside its component.
+   */
+  readonly sampleAvailable = computed(() => {
+    const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
+    if (this.language().code === 'TYPESCRIPT') {
+      return (this.isBugFixing() || this.isRefactoring()) && !composed;
+    }
+    return this.language().code === 'JAVA' && (this.springSampleRoot() !== null || !composed);
+  });
   /**
    * Whether the template of the repository is still on its way: the repository is being created, the editor shows
    * the provisional snapshot, or its content is being compared with the real one. A sample applied now would be
@@ -2383,7 +2434,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
    */
   readonly sampleUnavailableReasonKey = computed<string | null>(() => {
-    if (this.language().code !== 'JAVA')
+    const typedTypeScript =
+      this.language().code === 'TYPESCRIPT' && (this.isBugFixing() || this.isRefactoring());
+    if (this.language().code !== 'JAVA' && !typedTypeScript)
       return 'practicalAuthoringV2.loadSample.unavailableNotJava';
     if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
     return this.sampleTemplatePending()
@@ -2394,23 +2447,69 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * Which sample the loaded challenge gets: the persisted type decides, never a title or a file name. A bug-fixing or
    * refactoring challenge has its own complete file set; any other Java challenge keeps the library sample.
    */
-  private readonly sampleKind = computed<'bugFixing' | 'refactoring' | 'library'>(() => {
+  private readonly sampleKind = computed<SampleKind>(() => {
+    if (this.springSampleRoot() !== null) {
+      return this.isRefactoring() ? 'springRefactoring' : 'springBugFixing';
+    }
+    if (this.language().code === 'TYPESCRIPT') {
+      return this.isRefactoring() ? 'typescriptRefactoring' : 'typescriptBugFixing';
+    }
     if (this.isBugFixing()) return 'bugFixing';
     return this.isRefactoring() ? 'refactoring' : 'library';
   });
+  /**
+   * Message that tells the author the challenge still holds the generic exercise of the Spring Boot base template,
+   * which is not a valid exercise for bug fixing or refactoring; null when it does not apply. It only speaks once the
+   * repository content is the real one (never over the provisional snapshot) and while a file of the template's
+   * exercise is still in the draft: loading a prepared sample, or replacing that exercise, removes it.
+   */
+  readonly untouchedTemplateMessage = computed<string | null>(() => {
+    this.i18n.lang();
+    const root = this.springSampleRoot();
+    if (this.sampleTemplatePending()) return null;
+    const holdsGenericExercise =
+      root === null
+        ? this.holdsTypeScriptBaseExercise()
+        : this.draftFiles().some(file =>
+            file.path.startsWith(springBootStarterExercisePrefix(root)),
+          );
+    if (!holdsGenericExercise) return null;
+    return this.i18n.t(
+      this.isRefactoring()
+        ? 'practicalAuthoringV2.loadSample.untouchedRefactoring'
+        : 'practicalAuthoringV2.loadSample.untouchedBugFixing',
+    );
+  });
+  /**
+   * Whether a typed TypeScript challenge still holds the generic exercise of the TypeScript base template
+   * (`add_numbers` in `src/index.ts`), which is not a valid bug-fixing or refactoring exercise. Another language, or
+   * another type, never speaks.
+   */
+  private holdsTypeScriptBaseExercise(): boolean {
+    if (this.language().code !== 'TYPESCRIPT' || !(this.isBugFixing() || this.isRefactoring())) {
+      return false;
+    }
+    return this.draftFiles().some(
+      file => file.path === 'src/index.ts' && file.content.includes('add_numbers'),
+    );
+  }
   /** Tooltip of the action: it says what the typed sample is, and never calls it validated. */
   readonly sampleTooltipKey = computed(() => {
     const kind = this.sampleKind();
-    if (kind === 'bugFixing') return 'practicalAuthoringV2.loadSample.tooltipBugFixing';
-    return kind === 'refactoring'
+    if (isBugFixingSample(kind)) {
+      return 'practicalAuthoringV2.loadSample.tooltipBugFixing';
+    }
+    return isRefactoringSample(kind)
       ? 'practicalAuthoringV2.loadSample.tooltipRefactoring'
       : 'practicalAuthoringV2.loadSample.tooltip';
   });
   /** Message of the replacement confirmation, by sample kind. */
   readonly sampleConfirmMessageKey = computed(() => {
     const kind = this.sampleKind();
-    if (kind === 'bugFixing') return 'practicalAuthoringV2.loadSample.confirmMessageBugFixing';
-    return kind === 'refactoring'
+    if (isBugFixingSample(kind)) {
+      return 'practicalAuthoringV2.loadSample.confirmMessageBugFixing';
+    }
+    return isRefactoringSample(kind)
       ? 'practicalAuthoringV2.loadSample.confirmMessageRefactoring'
       : 'practicalAuthoringV2.loadSample.confirmMessage';
   });
@@ -2511,7 +2610,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly canPreviewBugFix = computed(
     () =>
       this.isBugFixing() &&
-      this.language().code === 'JAVA' &&
+      PREVIEWABLE_BUG_FIXING_LANGUAGES.has(this.language().code) &&
       this.permissions.can('readBugFixBaseline') &&
       this.permissions.can('runBugFixBaseline'),
   );
@@ -4788,7 +4887,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const kind = this.sampleKind();
     const draftAtRequest = this.draftFiles();
     try {
-      const sample = await this.importSample(kind);
+      const sample = await this.importSample(kind, draftAtRequest);
       const unchanged =
         !this.saving() &&
         this.sampleAvailable() &&
@@ -4806,8 +4905,48 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Imports the fixture of the kind and builds a fresh copy of its files; the README comes translated. */
   private async importSample(
-    kind: 'bugFixing' | 'refactoring' | 'library',
+    kind: SampleKind,
+    draft: readonly WorkspaceFileDto[],
   ): Promise<{ files: WorkspaceFileDto[]; mainPath: string }> {
+    if (kind === 'springBugFixing') {
+      // The files of a composed draft are replaced inside their component, so the result is the whole new draft.
+      const root = declaredStackComponent(draft)?.root;
+      if (!root) throw new Error('The draft declares no stack component');
+      const sample = await import('../../data-access/sample-spring-boot-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.springBugFixingReadme');
+      return {
+        files: sample.replaceSpringBootExercise(draft, root, readme).map(file => ({ ...file })),
+        mainPath: sample.springBootSampleMainPath(root),
+      };
+    }
+    if (kind === 'springRefactoring') {
+      const root = declaredStackComponent(draft)?.root;
+      if (!root) throw new Error('The draft declares no stack component');
+      const sample = await import('../../data-access/sample-spring-boot-refactoring.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.springRefactoringReadme');
+      return {
+        files: sample
+          .replaceSpringBootRefactoringExercise(draft, root, readme)
+          .map(file => ({ ...file })),
+        mainPath: sample.springBootRefactoringMainPath(root),
+      };
+    }
+    if (kind === 'typescriptBugFixing') {
+      const sample = await import('../../data-access/sample-typescript-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.typescriptBugFixingReadme');
+      return {
+        files: sample.buildTypeScriptBugFixingSample(readme).map(file => ({ ...file })),
+        mainPath: sample.TYPESCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
+      };
+    }
+    if (kind === 'typescriptRefactoring') {
+      const sample = await import('../../data-access/sample-typescript-refactoring.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.typescriptRefactoringReadme');
+      return {
+        files: sample.buildTypeScriptRefactoringSample(readme).map(file => ({ ...file })),
+        mainPath: sample.TYPESCRIPT_REFACTORING_SAMPLE_MAIN_PATH,
+      };
+    }
     if (kind === 'bugFixing') {
       const sample = await import('../../data-access/sample-bug-fixing.fixture');
       const readme = this.i18n.t('practicalAuthoringV2.loadSample.bugFixingReadme');
@@ -4832,11 +4971,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /** Replaces the whole draft, as the editor does for any other whole-draft change, and opens the main file. */
-  private applySample(
-    kind: 'bugFixing' | 'refactoring' | 'library',
-    files: WorkspaceFileDto[],
-    mainPath: string,
-  ): void {
+  private applySample(kind: SampleKind, files: WorkspaceFileDto[], mainPath: string): void {
     this.creationMode.set(null);
     this.creationError.set('');
     this.renameTarget.set(null);
@@ -4846,7 +4981,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.componentAdd.clearAdded();
     // The refactoring preview belongs to the files it ran on; the bug-fixing one is already marked outdated by
     // its snapshot fingerprint as soon as the draft changes.
-    if (kind === 'refactoring') this.service.clearRefactoringPreview();
+    if (isRefactoringSample(kind)) {
+      this.service.clearRefactoringPreview();
+    }
     // A challenge with a frontend keeps the project under `frontend/`: the sample is the Java side only, and
     // dropping that folder leaves a composition that cannot be saved.
     const samplePaths = new Set(files.map(file => file.path));
@@ -5162,7 +5299,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.saveMessage.set('');
     this.previewRequestError.set(null);
     const files = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
-    const problem = bugFixPreviewProblem(files);
+    const problem = bugFixPreviewProblem(files, this.language().code);
     if (problem) {
       this.previewRequestError.set(problem);
       this.toast.error(this.i18n.t(problem));
@@ -6467,7 +6604,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? target.path.slice(0, target.path.lastIndexOf('/'))
       : '';
     const path = parent ? `${parent}/${name}` : name;
-    if (name.includes('/') || !isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
+    if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidPath'));
       return;
     }
@@ -6693,11 +6830,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               : this.creationDirectory()
         : this.creationDirectory();
     const path = directory ? `${directory}/${name}` : name;
-    if (
-      (mode !== 'folder' && name.includes('/')) ||
-      !isValidAuthoringPath(name) ||
-      !isValidAuthoringPath(path)
-    ) {
+    if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(
         this.i18n.t(
           mode === 'folder'

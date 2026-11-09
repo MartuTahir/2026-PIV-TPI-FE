@@ -51,6 +51,7 @@ export const SNOW_SCENE: SceneArt = {
       ribbonOutline: '#10141c',
     },
   },
+  matchingBaseHeight: 20,
   props: {
     // Two background pixels of the 324 px snow: 100 / 324 × 2.
     pixel: 0.617,
@@ -59,8 +60,8 @@ export const SNOW_SCENE: SceneArt = {
     plank: `${ART}/snow/props/plank.png`,
     bottle: `${ART}/snow/props/bottle.png`,
     anchor: `${ART}/snow/props/anchor.png`,
-    box: `${ART}/snow/props/box.png`,
-    barrel: `${ART}/snow/props/barrel.png`,
+    box: `${ART}/snow/props/matching-item.png`,
+    barrel: `${ART}/snow/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

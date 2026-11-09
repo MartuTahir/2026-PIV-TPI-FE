@@ -272,7 +272,7 @@ describe('NewCasesPageComponent', () => {
       expect(confirmCases).not.toHaveBeenCalled();
     });
 
-    it('starts on the first model, never on an empty choice, when the default is not listed', () => {
+    it('picks no other model, and asks for a choice, when the default the course names is not listed', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [NewCasesPageComponent],
@@ -304,10 +304,12 @@ describe('NewCasesPageComponent', () => {
         ],
       });
       remount();
-      expect(page.modelId()).toBe('d1');
-      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
-        'Elegí un modelo para poder iniciar la calibración.',
-      );
+      expect(page.modelId()).toBe('');
+      const text = (fixture.nativeElement as HTMLElement).textContent;
+      expect(text).toContain('El modelo del curso no está disponible para calibrar todavía.');
+      expect(text).toContain('Elegí un modelo para poder iniciar la calibración.');
+      page.save();
+      expect(confirmCases).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -376,6 +378,8 @@ describe('NewCasesPageComponent (platform)', () => {
       defaultId: signal(listFailed ? '' : 'd1'),
       loading: signal(false),
       failed: signal(listFailed),
+      defaultMissing: signal(false),
+      manageLink: signal(null),
       reload: vi.fn(),
     },
   });

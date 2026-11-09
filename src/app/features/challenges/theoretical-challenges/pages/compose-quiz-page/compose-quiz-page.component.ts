@@ -95,7 +95,7 @@ import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detai
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
-import { htmlToPlain } from '../../../utils/challenge-html.util';
+import { descriptionToPlain, htmlToPlain } from '../../../utils/challenge-html.util';
 import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
   ComposeContentRequest,
@@ -187,7 +187,10 @@ import {
 import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-row.component';
 import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
 import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
-import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import {
+  FormSteps,
+  TheoryItemFormComponent,
+} from '../../ui/theory-item-form/theory-item-form.component';
 import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question-workspace.component';
 import { QuestionTypeChoice } from '../../ui/question-type-picker/question-type-picker.component';
 import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
@@ -674,7 +677,7 @@ export class ComposeQuizPageComponent {
         : undefined);
     return {
       title: htmlToPlain(challenge?.title ?? '').trim() || this.authoringContext().title,
-      description: htmlToPlain(challenge?.description ?? '').trim(),
+      description: descriptionToPlain(challenge?.description ?? '').trim(),
       difficulty: challenge?.difficulty,
     };
   });
@@ -940,6 +943,27 @@ export class ComposeQuizPageComponent {
   private readonly editorForm = computed(() =>
     this.editorForms().find(form => form.type() === this.editor()?.type),
   );
+
+  /** Where the steps of each type's form stand, as each form tells it. */
+  private readonly stepsByType = signal<Partial<Record<TheoryItemType, FormSteps>>>({});
+
+  /** The steps of the form being written; null until it tells them. */
+  protected readonly editorSteps = computed(() => {
+    const type = this.editor()?.type;
+    return type ? (this.stepsByType()[type] ?? null) : null;
+  });
+
+  protected recordEditorSteps(type: TheoryItemType, steps: FormSteps): void {
+    this.stepsByType.update(all => ({ ...all, [type]: steps }));
+  }
+
+  protected nextEditorStep(): void {
+    this.editorForm()?.nextStep();
+  }
+
+  protected previousEditorStep(): void {
+    this.editorForm()?.previousStep();
+  }
 
   /** Options of the navigation selector, "free" first (HU74). */
   readonly navigationOptions = computed<GenericSelectOption[]>(() => {
@@ -1870,6 +1894,12 @@ export class ComposeQuizPageComponent {
     const inside = event.target instanceof Element ? event.target.closest(popup) : null;
     if (inside && inside !== drawer) return;
     event.preventDefault();
+    // Before the last step of a question in steps, the shortcut goes on as "Next" does.
+    const form = this.editorForm();
+    if (form && !form.onLastStep()) {
+      form.nextStep();
+      return;
+    }
     this.confirmEditor(true);
   }
 
@@ -1883,6 +1913,8 @@ export class ComposeQuizPageComponent {
     const state = this.editor();
     const form = this.editorForm();
     if (!state?.type || !form) return;
+    // A question in steps is added from its last step only, as its buttons are.
+    if (!form.onLastStep()) return;
     if (!form.isComplete()) {
       this.editorProblems.set(form.problems());
       return;
