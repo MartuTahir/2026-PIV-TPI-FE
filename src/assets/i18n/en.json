@@ -23674,7 +23674,10 @@
       "scoringCorrectRequired": "Tick at least one correct option.",
       "weightOne": "The weight of option {{ n }} must be a whole number between -100 and 100 %.",
       "weightMany": "The weights of options {{ positions }} must be whole numbers between -100 and 100 %.",
-      "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %."
+      "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
+      "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
+      "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
+      "criteriaWeight": "The weight of criterion {{ n }} must be more than 0 and at most 100, with up to two decimals."
     },
     "optionText": "Option {{ n }} text",
     "conceptN": "Concept {{ n }}",

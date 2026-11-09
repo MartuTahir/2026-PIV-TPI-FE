@@ -423,6 +423,61 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
+  describe('weights of the criteria before saving', () => {
+    const stepped = (): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentInstance.statement.set('Explain inheritance');
+      fixture.detectChanges();
+      return fixture;
+    };
+    const criterion = (
+      over: Partial<OpenAnswerGradingCriterion> = {},
+    ): OpenAnswerGradingCriterion => ({
+      key: 'concept',
+      name: 'Concept',
+      description: 'Explains the principle',
+      weight: 100,
+      ...over,
+    });
+
+    it('does not let the question be saved while the weights do not add up to 100', () => {
+      const fixture = stepped();
+      const form = fixture.componentInstance;
+      form.openCriteria.set([
+        criterion({ weight: 70 }),
+        criterion({ key: 'example', name: 'Example', weight: 40 }),
+      ]);
+
+      expect(form.isComplete()).toBe(false);
+      expect(form.problems()).toContain(
+        'Los pesos de los criterios suman 110 y tienen que sumar 100. Corregilos para guardar la pregunta.',
+      );
+      expect(form.validationError()).toContain('suman 110');
+
+      form.openCriteria.set([criterion({ weight: 60 }), criterion({ key: 'b', weight: 40 })]);
+      expect(form.isComplete()).toBe(true);
+      expect(form.validationError()).toBeNull();
+    });
+
+    it('asks for the name and what is expected of a criterion half written', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ description: '' })]);
+
+      expect(fixture.componentInstance.problems()).toContain(
+        'Al criterio 1 le falta el nombre o lo que se espera.',
+      );
+    });
+
+    it('does not check the criteria while the AI does not correct the question', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 70 })]);
+      fixture.componentInstance.aiCorrection.set(false);
+
+      expect(fixture.componentInstance.problems()).toEqual([]);
+    });
+  });
+
   describe('the skeleton of every type', () => {
     const types: TheoryItemType[] = [
       'MULTIPLE_CHOICE',

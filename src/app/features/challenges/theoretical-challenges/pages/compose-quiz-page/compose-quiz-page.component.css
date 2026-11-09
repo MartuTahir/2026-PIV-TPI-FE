@@ -283,6 +283,15 @@
   margin: 0;
 }
 
+/* What is missing before adding the question: one line each, with no bullets. */
+.editor-problems {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .editor-slot {
   flex: 1;
   min-height: 0;

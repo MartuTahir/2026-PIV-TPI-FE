@@ -9,6 +9,13 @@ import {
 } from '@angular/core';
 import { draftIdsFor, newDraftId } from './draft-ids';
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
+import {
+  FULL_WEIGHT_HUNDREDTHS,
+  formatWeight,
+  weightFitsHundredths,
+  weightIsValid,
+  weightsSumHundredths,
+} from '../../data-access/open-answer-criteria.rules';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
 import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
@@ -946,6 +953,44 @@ export class TheoryItemFormComponent {
   protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
 
   /**
+   * The criteria that count: a row with neither a name nor what is expected is dropped.
+   */
+  protected readonly effectiveCriteria = computed(() =>
+    this.openCriteria().filter(each => each.name.trim() !== '' || each.description.trim() !== ''),
+  );
+
+  /**
+   * What the weighted criteria still need before the question is added: each one its name and what
+   * is expected, a valid weight, and all the weights adding up to 100. Only while the AI corrects.
+   */
+  readonly criteriaProblems = computed((): string[] => {
+    const i18n = this.i18n;
+    i18n.lang();
+    const criteria = this.effectiveCriteria();
+    if (this.type() !== 'OPEN_ANSWER' || !this.aiCorrects() || criteria.length === 0) {
+      return [];
+    }
+    const rows = this.openCriteria();
+    const found: string[] = [];
+    for (const each of criteria) {
+      const n = rows.indexOf(each) + 1;
+      if (each.name.trim() === '' || each.description.trim() === '') {
+        found.push(i18n.t('theoryForm.problem.criteriaIncomplete', { n }));
+      }
+      if (!weightIsValid(each.weight) || !weightFitsHundredths(each.weight)) {
+        found.push(i18n.t('theoryForm.problem.criteriaWeight', { n }));
+      }
+    }
+    const sum = weightsSumHundredths(criteria);
+    if (sum !== FULL_WEIGHT_HUNDREDTHS) {
+      found.push(
+        i18n.t('theoryForm.problem.criteriaSum', { sum: formatWeight(sum / 100, i18n.locale()) }),
+      );
+    }
+    return found;
+  });
+
+  /**
    * Whether the request carries the switch: always on a new question, and on a saved one only when
    * its value was read or the professor changed it. A question read without the field shows it off,
    * but sending that `false` would overwrite a value nobody saw; left out, the backend keeps it.
@@ -1126,7 +1171,8 @@ export class TheoryItemFormComponent {
       openRubric: this.openRubric(),
       openGradingInstructions: this.openGradingInstructions(),
       openRubricRef: this.openRubricRef(),
-      openCriteria: this.openCriteria(),
+      // The blank row of the criteria step is not a change until the professor writes in it.
+      openCriteria: this.effectiveCriteria(),
       openSavedRubricRef: this.openSavedRubricRef(),
       aiCorrection: this.aiCorrection(),
       clozeText: this.clozeText(),
@@ -1244,6 +1290,9 @@ export class TheoryItemFormComponent {
       }
       case 'CLOZE':
         found.push(...this.clozeProblems());
+        break;
+      case 'OPEN_ANSWER':
+        found.push(...this.criteriaProblems());
         break;
       case 'CALCULATED':
       case 'CALCULATED_SIMPLE':
@@ -1835,6 +1884,8 @@ export class TheoryItemFormComponent {
         return this.calculatedProblems().join(' ') || null;
       case 'NUMERIC':
         return this.numericProblems().join(' ') || null;
+      case 'OPEN_ANSWER':
+        return this.criteriaProblems().join(' ') || null;
       default:
         return null;
     }
@@ -1945,7 +1996,7 @@ export class TheoryItemFormComponent {
         const rubricRef = this.openRubricRef();
         // Sent trimmed, as the back counts them; without criteria the key is left out (never []).
         // The library references (T-R4) are provenance: they only travel with criteria.
-        const criteria = this.openCriteria().map(each => ({
+        const criteria = this.effectiveCriteria().map(each => ({
           key: each.key,
           name: each.name.trim(),
           description: each.description.trim(),
