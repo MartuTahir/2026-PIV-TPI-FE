@@ -12,10 +12,6 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 - "Load sample challenge" now also loads a complete TypeScript sample (shipping cost for bug fixing, ticket prices for refactoring) in the layout of the TypeScript base template, with its README in es/en/pt. The editor marks the Vitest cases of a bug-fixing run in red and green like the JUnit ones, and the copilot rules say where TypeScript tests go. The untouched-template warning covers the generic `add_numbers` exercise, and the draft preview of a TypeScript bug-fixing challenge checks `tests/hidden/` and `visible/` instead of the Maven tree.
 - Search and explicitly create credential groups inside the challenge clone drawer selector.
 
-### Fixed
-
-- A TypeScript bug-fixing challenge no longer shows the "generic exercise of the template" warning: the `add_numbers` exercise of the TypeScript base template has a defect that its two private tests detect, so the draft preview accepts it and it is a valid starting point. The warning stays for TypeScript refactoring, where those tests fail on the starter.
-
 - Profile screen **Mis credenciales de Git** (`/o/:slug/profile/git-credentials`) with a menu entry
   after **Mis keys de IA**, gated by the `viewPersonalGitCredentials` read capability.
 - Data access for the personal Git credential API v1: credentials, groups, summary, audit history,
@@ -26,6 +22,8 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Fixed
 
+- A TypeScript bug-fixing challenge no longer shows the "generic exercise of the template" warning: the `add_numbers` exercise of the TypeScript base template has a defect that its two private tests detect, so the draft preview accepts it and it is a valid starting point. The warning stays for TypeScript refactoring, where those tests fail on the starter.
+- The technology selector no longer offers the Backend/Frontend control on a lone TypeScript pick. The backend only asks which function a standalone JavaScript challenge runs as and refuses one sent with TypeScript, so every choice ended in "the execution function only applies to a standalone JavaScript challenge" and blocked "Generar desafío". TypeScript alone keeps its badge and resolves as it is.
 - The practical editor now hands the challenge back as saved after a successful save, and the roadmap wizard keeps that state when the professor returns with the browser back or reloads «Contenido». A saved challenge no longer stops at “Falta guardar el contenido”.
 - The per-row **Reenviar** of the cohort invitations panel tells the person what is happening: the menu entry reads "Reenviando…" and stays disabled while the resend is in flight, and picking it while a bulk send runs shows a warning toast instead of doing nothing. Resend now has its own in-flight flag, so it no longer shares one with "Enviar pendientes". The row menu wiring and its stability across the 30 s clock refresh are covered by specs that open the real dropdown.
 - A teacher can publish the review of a practical submission without leaving a code comment (only a summary, a grade, or nothing). The "Agregá al menos un comentario" hint is gone and the publish modal says the review goes out without comments. The summary of each published round is shown above the code, to the student and the teacher, so a round with no comment still reaches the student. Re-grading uses the newest published round that has a suggestion, so a later round published only to put a grade no longer hides it. Publishing waits until the teacher's draft has been read, so the modal never announces an empty review while saved comments are still loading. Needs the practical-challenge change that accepts a publication without comments.
