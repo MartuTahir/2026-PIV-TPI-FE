@@ -35,6 +35,30 @@
       />
       <app-help-hint [topic]="helpTopics.quizNavigationMode" />
     </div>
+    @if (drawAvailable()) {
+      <!-- Question pool, beside the other ways the student gets the quiz; the detail lives in the "?". -->
+      <span class="draw-field">
+        <generic-switch
+          [label]="'myQuiz.draw.label' | t"
+          [checked]="drawMode()"
+          [disabled]="drawDisabled()"
+          (checkedChange)="drawModeChange.emit($event)"
+        />
+        <generic-tooltip [text]="drawHelp()" position="top">
+          <button
+            genericButton
+            variant="quiet"
+            size="sm"
+            iconOnly
+            type="button"
+            class="help-dot"
+            [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
+          >
+            ?
+          </button>
+        </generic-tooltip>
+      </span>
+    }
     @if (!drawMode()) {
       <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
       <div class="random-order-field">

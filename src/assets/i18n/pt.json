@@ -6404,7 +6404,12 @@
       "pending": "IA · para revisar",
       "approved": "IA · aprovada",
       "view": "Ver",
-      "hide": "Ocultar",
+      "drawerTitle": "Pergunta {{ position }} gerada com IA",
+      "close": "Fechar",
+      "previous": "Anterior",
+      "next": "Próxima",
+      "counter": "{{ current }} de {{ total }}",
+      "navLabel": "Perguntas geradas",
       "viewAria": "Ver a pergunta {{ position }} gerada com IA",
       "approve": "Aprovar",
       "approveAria": "Aprovar a pergunta {{ position }}",
@@ -14121,7 +14126,8 @@
         "tabs": {
           "label": "Fontes de auditoria",
           "parameters": "Parâmetros",
-          "users": "Usuários e acessos"
+          "users": "Usuários e acessos",
+          "coinGrants": "Ajustes de moedas"
         },
         "users": {
           "filters": {
@@ -14353,6 +14359,112 @@
           "futureDate": "Você não pode escolher uma data futura.",
           "entity": "Entidade/Tema",
           "allEntities": "Todos os tópicos"
+        },
+        "coinGrants": {
+          "intro": "Créditos e débitos de moedas feitos manualmente por docentes e administradores.",
+          "filters": {
+            "label": "Filtros de ajustes de moedas",
+            "course": "Curso",
+            "allCourses": "Todos os cursos",
+            "responsible": "Responsável",
+            "student": "Aluno",
+            "period": "Período",
+            "anyone": "Qualquer um"
+          },
+          "table": {
+            "caption": "Ajustes manuais de moedas",
+            "emptyTitle": "Não há ajustes com estes filtros",
+            "emptyDescription": "Quando um docente ou um administrador creditar ou debitar moedas, vai aparecer aqui.",
+            "viewDetail": "Ver detalhe",
+            "viewDetailOf": "Ver detalhe do ajuste de {{ name }}",
+            "columns": {
+              "when": "Data e hora",
+              "responsible": "Responsável",
+              "type": "Tipo",
+              "student": "Aluno",
+              "amount": "Valor",
+              "actions": "Ações"
+            },
+            "loading": "Carregando os ajustes de moedas…",
+            "loadErrorTitle": "Não conseguimos carregar os ajustes",
+            "loadError": "Accounting não respondeu. Tente de novo em alguns minutos.",
+            "unavailable": "Os ajustes manuais de moedas estão desligados no Accounting.",
+            "forbidden": "Você não tem permissão para ver os ajustes de moedas da organização.",
+            "range": "Ajustes {{ from }}–{{ to }} de {{ total }}",
+            "noun": "ajustes",
+            "navLabel": "Páginas de ajustes de moedas"
+          },
+          "operation": {
+            "credit": "Crédito",
+            "debit": "Débito"
+          },
+          "status": {
+            "active": "Vigente",
+            "voided": "Anulado"
+          },
+          "people": {
+            "loading": "Carregando nome…",
+            "unnamed": "Sem nome"
+          },
+          "roles": {
+            "PROFESSOR": "Professor",
+            "ADMIN": "Administrador"
+          },
+          "detail": {
+            "close": "Fechar o detalhe",
+            "reason": "Motivo",
+            "noReason": "Sem motivo registrado",
+            "statusTitle": "Estado",
+            "voidHint": "Anular registra um movimento que compensa este ajuste e o marca como anulado, sem apagá-lo. Se era um crédito, o aluno precisa ter essas moedas disponíveis.",
+            "voidReason": "Motivo da anulação (opcional)",
+            "voidReasonHint": "Fica no histórico do aluno. Sem motivo, aparece \"Anulação de um ajuste manual\".",
+            "voiding": "Anulando…",
+            "void": "Anular",
+            "voidedOn": "Anulado em {{ when }} por {{ who }}. O ajuste original continua no histórico.",
+            "voidReasonTitle": "Motivo da anulação",
+            "voidReasonLoading": "Carregando o motivo da anulação…",
+            "voidReasonUnavailable": "Não conseguimos ler o motivo da anulação. Tente abrir o detalhe de novo.",
+            "voidReasonNone": "Nenhum motivo foi registrado.",
+            "fields": {
+              "when": "Data e hora",
+              "responsible": "Responsável",
+              "student": "Aluno",
+              "course": "Curso",
+              "concept": "Conceito",
+              "amount": "Valor"
+            }
+          },
+          "void": {
+            "confirm": {
+              "title": "Anular este ajuste?",
+              "message": {
+                "credit": "Serão descontadas {{ amount }} moedas de {{ student }} para compensar o crédito. O ajuste original fica no histórico, marcado como anulado.",
+                "debit": "Serão devolvidas {{ amount }} moedas a {{ student }} para compensar o desconto. O ajuste original fica no histórico, marcado como anulado."
+              },
+              "back": "Voltar"
+            },
+            "success": "Ajuste de {{ student }} anulado.",
+            "errors": {
+              "alreadyVoided": "Este ajuste já estava anulado. Atualizamos a lista.",
+              "idConflict": "Não conseguimos anular o ajuste. Tente de novo.",
+              "insufficientBalance": "O aluno já gastou ou reservou essas moedas, então o crédito não pode ser anulado.",
+              "balanceOverflow": "Devolver essas moedas deixaria o saldo do aluno acima do máximo permitido.",
+              "notAuthor": "Você só pode anular os ajustes que fez.",
+              "notFound": "Este ajuste não existe mais nesse curso. Atualizamos a lista.",
+              "archived": "O curso está arquivado: seus ajustes não podem ser anulados.",
+              "inactive": "A conta do aluno neste curso está inativa.",
+              "forbidden": "Você não tem permissão para anular ajustes de moedas.",
+              "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
+              "retry": "O Accounting não respondeu. Tente de novo em alguns minutos."
+            }
+          },
+          "adjust": {
+            "subtitle": "Escolha o curso e depois os alunos",
+            "course": "Curso do ajuste",
+            "courseHint": "Só cursos ativos. Cada ajuste é de um só curso: seus alunos com a conta ativa são listados.",
+            "pickCourse": "Escolha um curso para ver seus alunos.",
+            "loading": "Carregando o que você pode ajustar neste curso…"
+          }
         }
       },
       "notifications": {
@@ -15771,15 +15883,12 @@
       "evaluator": "Avaliador em uso:",
       "noEvaluator": "nenhum ainda",
       "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar a plataforma.",
-      "model": "Modelo a calibrar",
-      "noModels": "Não há modelos com cartão",
       "noRubrics": "Ainda não há modelos de rubrica publicados",
       "noCases": "Ainda não há casos de teste publicados",
       "promoted": "Ao ser aprovado, este modelo passou a ser o avaliador de todos os cursos sem calibração própria.",
       "promoteFailed": "Foi aprovado, mas o modelo não pôde ser ativado como avaliador. Verifique em Modelos LLM.",
       "needsWrite": "Você precisa de permissão para editar os modelos institucionais.",
       "launchReadOnly": "Seu papel pode ver as calibrações da plataforma, mas não lançá-las.",
-      "partialSave": "Se uma etapa falhou, o modelo de rubrica e o modelo já foram salvos para toda a plataforma.",
       "relaunchTitle": "Lançar esta calibração de novo?",
       "relaunchBody": "A plataforma volta a usar o modelo de rubrica, os casos e o modelo desta execução para todos os cursos."
     },
@@ -17286,7 +17395,7 @@
         "number": "Matrícula {{ number }}",
         "loading": "Carregando os alunos do curso…",
         "loadFailed": "Não conseguimos carregar os alunos do curso.",
-        "empty": "O curso ainda não tem alunos.",
+        "empty": "O curso não tem alunos com a conta ativa.",
         "noMatch": "Nenhum aluno corresponde à busca.",
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
@@ -17304,14 +17413,13 @@
       },
       "amount": {
         "label": "Valor por aluno",
-        "hint": "Máximo por aluno: {{ max }}. Até 2 casas decimais, com vírgula ou ponto.",
+        "hint": "Máximo por aluno: {{ max }}. Só números inteiros, maiores que 0.",
         "errors": {
           "required": "Escreva o valor.",
-          "format": "Escreva apenas números, com vírgula ou ponto para os decimais.",
-          "decimals": "Use até 2 casas decimais.",
+          "format": "Escreva um número inteiro, sem vírgulas nem pontos.",
           "positive": "O valor deve ser maior que 0.",
           "tooLarge": "O valor não pode passar de {{ max }} por aluno.",
-          "server": "Revise o valor: maior que 0, até 2 casas decimais e dentro do máximo."
+          "server": "Revise o valor: um número inteiro maior que 0 e dentro do máximo."
         }
       },
       "missing": {
@@ -17346,6 +17454,8 @@
       },
       "skipped": {
         "title": "{{ count }} alunos não receberam o movimento",
+        "show": "Ver quais alunos não o receberam e por quê",
+        "hide": "Ocultar o detalhe dos alunos",
         "reason": {
           "ACCOUNT_INACTIVE": "Não está mais ativo no curso",
           "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",
@@ -21950,10 +22060,6 @@
         "corrections": "Correções no Golden Set ({{ count }})",
         "correction": "Caso {{ n }} · {{ dimension }}:",
         "removeCorrection": "Remover",
-        "publishNote": "Ao publicar, é criada uma nova versão do Golden Set com essas mudanças e seus motivos. A versão atual e as execuções anteriores não mudam. Depois é preciso calibrar de novo.",
-        "publish": "Publicar nova versão",
-        "publishing": "Publicando…",
-        "published": "A versão {{ version }} do Golden Set foi publicada. Agora você pode calibrar com ela.",
         "publishFailed": "A nova versão do Golden Set não pôde ser publicada. Não houve nenhuma alteração pela metade: você pode tentar novamente.",
         "publishConflict": "Este Golden Set já possui um rascunho ou uma versão mais recente que a usada pela execução. Revise-o na guia Golden Set antes de corrigir novamente.",
         "publishDraftLeft": "Não foi possível publicar e ficou um rascunho (versão {{ version }}) que não pôde ser excluído. Exclua-o na aba Golden Set e tente de novo.",
@@ -28344,7 +28450,7 @@
         "approveAfterSave": "Salve as alterações para poder aprovar este prompt.",
         "notStored": "O servidor não guardou o texto do seu prompt: ainda não aceita regras próprias. Suas alterações continuam aqui, sem salvar.",
         "confirmTitle": "Aprovar o prompt definitivamente",
-        "confirmBody": "As novas tentativas serão corrigidas com este prompt. Se você editá-lo depois, terá de aprová-lo novamente.",
+        "confirmBody": "As novas tentativas serão corrigidas com este prompt assim que a rubrica estiver calibrada e ativa. Se você editá-lo depois, terá de aprová-lo novamente.",
         "confirmYes": "Aprovar",
         "confirmNo": "Continuar revisando",
         "approvedToast": "Prompt aprovado",
@@ -37305,9 +37411,6 @@
       },
       "loading": "Preparando o pedido…",
       "editIntro": "Este é o pedido enviado à IA. Você pode ajustá-lo. Antes de montar qualquer coisa, a IA confere se a informação de cada critério é suficiente.",
-      "criteriaLabel": "Critérios e pesos da rubrica",
-      "criteriaLocked": "É montado a partir dos seus critérios e não é editado aqui: para mudar um peso ou um critério, volte a Critérios e gere o pedido de novo.",
-      "labelRest": "Resto do pedido",
       "label": "Pedido à IA",
       "empty": "O pedido não pode ficar vazio.",
       "attempts": "Tentativas sem informação suficiente: {{ used }} de {{ max }}.",
@@ -37345,7 +37448,37 @@
         "FORBIDDEN": "Você não tem permissão para fazer isso neste curso.",
         "NOT_ENABLED": "Esta opção ainda não está habilitada no servidor.",
         "UNKNOWN": "Algo falhou no servidor. Não é a sua rubrica: tente de novo daqui a pouco."
-      }
+      },
+      "preloaded": "É o último pedido que você salvou para esta rubrica.",
+      "staleTitle": "O pedido cita outros pesos",
+      "staleOnSend": "O texto cita pesos diferentes dos seus critérios, e a IA vai receber os dois. Você pode regenerá-lo com os pesos atuais (o que você escreveu é substituído) ou enviá-lo assim mesmo.",
+      "staleOnLoad": "É o último pedido que você salvou para esta rubrica, mas cita pesos diferentes dos atuais. Você pode regenerá-lo com os pesos atuais (o texto é substituído) ou mantê-lo.",
+      "regenerate": "Regenerar com os pesos atuais",
+      "regenerating": "Regenerando…",
+      "regenerateFailed": "Não foi possível regenerar o pedido. O texto ficou como estava: tente de novo daqui a pouco.",
+      "sendAnyway": "Enviar assim mesmo",
+      "keepText": "Manter meu texto"
+    },
+    "scores": {
+      "intro": "Você ajusta as pontuações de «{{ name }}»: o peso de cada critério, a pontuação de cada nível e as de cada caso de teste. O resto fica como está. Ao terminar, a versão {{ version }} é salva e calibrada de novo.",
+      "next": "Revisar as pontuações dos níveis",
+      "levelsIntro": "Só muda a pontuação de cada nível. O que o aluno faz e o exemplo ficam como estão.",
+      "casesIntro": "Só mudam as pontuações de cada caso. A conversa, o nível do caso e as justificativas ficam como estão.",
+      "noBase": "Não encontramos a rubrica para ajustar suas pontuações. Volte para Calibração e escolha-a de novo.",
+      "backToHub": "Voltar para Calibração",
+      "casesMissing": "Não foi possível ler os casos de teste desta rubrica, então suas pontuações não podem ser ajustadas. Tente de novo daqui a pouco.",
+      "start": "Salvar pontuações e recalibrar",
+      "promptStaleTitle": "O pedido salvo cita os pesos anteriores",
+      "promptStale": "Você mudou pesos, e o pedido salvo com a rubrica pode citar os anteriores. Você pode regenerá-lo com os pesos novos. Se não, o anterior é mantido e a calibração começa assim mesmo.",
+      "promptRegenerated": "O pedido com os pesos novos vai ser salvo.",
+      "keepPreviousPrompt": "Manter o pedido anterior",
+      "publishNote": "Ao publicar, é criada uma versão nova do conjunto de casos com estas mudanças e seus motivos, e ela é calibrada de novo, com a mesma rubrica e o mesmo modelo. A versão atual e as execuções anteriores não mudam.",
+      "publish": "Publicar e recalibrar",
+      "publishing": "Publicando…",
+      "published": "A versão {{ version }} do conjunto de casos foi publicada. Você já pode calibrar com ela.",
+      "relaunched": "A versão {{ version }} do conjunto de casos foi publicada e a nova calibração começou.",
+      "relaunchFailed": "A versão {{ version }} do conjunto de casos foi publicada, mas não foi possível iniciar a calibração. Inicie-a daqui.",
+      "waitingModels": "Aguardando a lista de modelos para publicar."
     },
     "external": {
       "title": "Use uma IA externa",
@@ -37407,6 +37540,7 @@
     },
     "cases": {
       "unchangedFromBase": "Ainda é igual à versão da qual você partiu: mude um critério, um nível ou um caso de teste para iniciar a calibração.",
+      "unchangedHint": "Você ainda não mudou nada: mude algo para continuar.",
       "baseMissing": "Não foi possível carregar os casos de teste da versão anterior; escreva os desta versão.",
       "title": "Casos de teste",
       "intro": "Escreva ou corrija a conversa e dê a pontuação que você daria. Toque em um caso ou em uma célula para abri-lo.",
@@ -37513,6 +37647,9 @@
       "noRubrics": "O curso ainda não tem rubricas publicadas",
       "noCases": "Sem casos de teste",
       "noCasesError": "Esta rubrica ainda não tem casos de teste. Crie casos novos para poder calibrá-la.",
+      "profileSaved": "O perfil institucional já ficou com esta rubrica e estes casos, mas a calibração não começou.",
+      "profileChange": "Lançar com esta rubrica e estes casos altera o perfil institucional da plataforma.",
+      "profileUnknown": "Não foi possível ler o perfil institucional atual, então nada é lançado para não substituí-lo sem vê-lo. Tente novamente.",
       "casesHint": "Só aparecem os casos de teste preparados para a rubrica escolhida.",
       "newCases": "Casos de teste novos",
       "launch": "Lançar",
@@ -37535,7 +37672,6 @@
     },
     "model": {
       "label": "Modelo para a calibração",
-      "placeholder": "Escolha um modelo",
       "hintDefault": "Se você não mudar, será usado {{ name }}.",
       "hintPick": "Escolha com qual modelo a calibração é feita.",
       "loading": "Buscando os modelos disponíveis…",
@@ -37547,6 +37683,20 @@
         "unavailable": "Não há um modelo pronto para calibrar, ou o escolhido não está disponível. Escolha outro ou avise o administrador.",
         "invalid": "O modelo escolhido não serve para calibrar. Escolha outro da lista."
       }
+    },
+    "retire": {
+      "action": "Dar baixa",
+      "actionLabel": "Dar baixa em {{ name }}",
+      "title": "Dar baixa em {{ name }}?",
+      "message": "A rubrica e seus casos de teste deixam de aparecer nas listas. Esta ação não pode ser desfeita.",
+      "confirm": "Dar baixa",
+      "retiring": "Dando baixa…",
+      "done": "{{ name }} recebeu baixa.",
+      "listTitle": "Rubricas publicadas",
+      "listEmpty": "Ainda não há rubricas publicadas.",
+      "inUseTitle": "Não é possível dar baixa",
+      "inUse": "A rubrica está em uso: está sendo calibrada, está ativa no curso ou está atribuída a um desafio.",
+      "inUsePlatform": "O modelo está em uso: está sendo calibrado ou é o do perfil de calibração da plataforma."
     },
     "newCases": {
       "title": "Casos de teste novos",
@@ -37615,6 +37765,9 @@
       "change": "Alterar esta rubrica",
       "changeNotYet": "Alterar esta rubrica ainda não está disponível: o servidor ainda não salva a versão seguinte.",
       "relaunch": "Lançar de novo",
+      "relaunchModelGone": "O modelo usado nessa calibração já não é oferecido, então ela não é lançada de novo com outro sem que você o escolha. Escolha um modelo e lance de novo daqui.",
+      "relaunchModelsPending": "Os modelos disponíveis ainda não foram lidos. Tente de novo em instantes.",
+      "relaunchModelUnknown": "Essa calibração não registrou qual modelo usou, então ela não é lançada de novo com outro por conta própria. Escolha um modelo e lance pelo formulário.",
       "status": {
         "active": "Ativa",
         "running": "Em andamento",
@@ -37654,7 +37807,8 @@
       "attemptDetail": "Ver rubrica: sua nota, a da IA e a diferença",
       "metricsError": "Não conseguimos carregar as notas caso a caso desta calibração.",
       "criterion": "Critério",
-      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério."
+      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério.",
+      "adjustScores": "Ajustar pontuações e recalibrar"
     },
     "help": {
       "calibration": {
@@ -37740,6 +37894,21 @@
         "title": "Erro individual máximo",
         "step1": "É a maior diferença aceita em uma única nota: um caso em um critério.",
         "step2": "Mesmo com uma boa média, se alguma nota se afastar mais de 10 pontos, a execução não é aprovada."
+      }
+    },
+    "notice": {
+      "title": "O modelo avaliador mudou",
+      "changedTo": "O administrador mudou o modelo avaliador para",
+      "keptWith": "Seu curso continua com",
+      "switchHint": "Se você mudar para {{ offered }}, o curso continua corrigindo com {{ kept }} até você ativar a nova calibração.",
+      "readOnly": "Só um professor que pode editar o curso escolhe se muda de modelo.",
+      "keep": "Manter {{ model }}",
+      "switch": "Mudar para {{ model }} e calibrar",
+      "saving": "Salvando…",
+      "errors": {
+        "notActivatable": "O modelo oferecido pelo administrador não pode mais ser usado para calibrar. Seu curso continua com o modelo atual.",
+        "forbidden": "Você não tem permissão para mudar o modelo avaliador deste curso.",
+        "failed": "Não conseguimos salvar sua resposta. Tente de novo em alguns segundos."
       }
     }
   },
@@ -37939,7 +38108,6 @@
       "timingLabel": "Quando o conteúdo é montado",
       "now": "Montar agora",
       "later": "Mais tarde",
-      "quizHint": "Adicione perguntas do banco ou crie novas; os pontos têm que chegar ao total.",
       "practicalHint": "Escolha a modalidade e as tecnologias e gere o desafio no editor.",
       "laterHint": "O desafio fica em rascunho e seu nó indisponível: você pode publicá-lo e habilitar o nó depois.",
       "publishRequiredTitle": "Conteúdo obrigatório",
