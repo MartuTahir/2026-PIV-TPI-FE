@@ -6532,7 +6532,10 @@
       "protectionMany": "{{ n }} proteções",
       "whereItWorks": "Onde serve",
       "examEligibility": "Uso em exames",
-      "usableInExams": { "yes": "Também permitido em exames", "no": "Não permitido em exames" },
+      "usableInExams": {
+        "yes": "Também permitido em exames",
+        "no": "Não permitido em exames"
+      },
       "effect": "Efeito",
       "targetXp": "o XP",
       "targetCoins": "as moedas",
@@ -25403,6 +25406,30 @@
         "openRubric": "Ir para a rubrica do desafio",
         "keepEditing": "Continuar editando",
         "recheck": "Verificar novamente"
+      },
+      "modeLabel": "Como a IA ajuda? (obrigatório)",
+      "levelLabel": "Até onde vai o agente? (obrigatório)",
+      "modeRequired": "Escolha como a IA ajuda para salvar o nó.",
+      "levelRequired": "Escolha o nível do agente para salvar o nó.",
+      "mode": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Guia o aluno com perguntas e dicas, sem entregar o código resolvido."
+        },
+        "AGENT": {
+          "label": "Agente",
+          "description": "Um assistente de programação dentro do IDE, no nível que você escolher."
+        }
+      },
+      "level": {
+        "ASSISTED": {
+          "label": "Assistido",
+          "description": "Responde dúvidas e pode mostrar código, mas não altera os arquivos."
+        },
+        "AGENTIC": {
+          "label": "Agêntico",
+          "description": "Também edita os arquivos do aluno por conta própria durante a tentativa."
+        }
       }
     },
     "prerequisites": {
@@ -34880,7 +34907,9 @@
       "timeLimitZero": "O tempo não pode ser 0: escolha pelo menos 1 minuto.",
       "thresholdAtLeast": "Aprova com {{ value }} ou mais.",
       "thresholdOver": "Aprova com mais de {{ value }}.",
-      "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar."
+      "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
+      "aiCeilingLabel": "Teto de IA na avaliação (obrigatório)",
+      "aiCeilingRequired": "Escolha até onde a IA pode ajudar em uma avaliação deste desafio."
     },
     "ui": {
       "difficultyCarousel": {

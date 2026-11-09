@@ -64,6 +64,14 @@ describe('versioned evidence presentation catalog', () => {
       'GIT_FETCH',
       'TUTOR_INTERACTION',
       'INGESTION_REJECTED',
+      'AI_POLICY_DENIED',
+      'AI_TOOL_CALL',
+      'AI_TURN_FINISHED',
+      'AGENT_EDIT_APPLIED',
+      'AGENT_EDIT_REVERTED',
+      'AGENT_EDIT_PROPOSED',
+      'AGENT_EDIT_RESOLVED',
+      'IDE_AI_SETTINGS_CHANGED',
     ];
     expect(Object.keys(EVIDENCE_EVENT_CATALOG).sort()).toEqual(expected.sort());
     expect(EVIDENCE_CATALOG_VERSION).toBe('1');
