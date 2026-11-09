@@ -154,7 +154,8 @@
   border: 0.6cqh solid #2f3438;
 }
 
-:host(.skinned) {
+:host(.skinned),
+.crate.skinned {
   background-color: transparent;
   background-repeat: no-repeat;
   background-position: center bottom;
@@ -239,7 +240,14 @@
 }
 
 .crate.skinned.on-pedestal {
-  bottom: calc(100% - var(--px) * 3);
+  bottom: calc(var(--px) * (var(--matching-base-height, 30) - 3));
+}
+
+:host(.pedestal.skinned) .hole-sign {
+  position: absolute;
+  bottom: calc(var(--px) * var(--matching-base-height, 30) * 0.5);
+  left: 50%;
+  transform: translate(-50%, 50%);
 }
 
 :host(.crate.skinned.carried) {

@@ -19,6 +19,7 @@ import {
   GenericChoiceOption,
   GenericInput,
   GenericMultipleChoice,
+  GenericPopover,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSelect,
@@ -77,6 +78,7 @@ import {
     GenericCheckbox,
     GenericInput,
     GenericMultipleChoice,
+    GenericPopover,
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
@@ -325,18 +327,46 @@ import {
                 @if (segment.blankIndex !== undefined) {
                   @switch (segment.blank?.type) {
                     @case ('MULTIPLE_CHOICE') {
-                      <generic-select
-                        class="cloze-blank"
-                        [inline]="true"
-                        [chars]="14"
-                        [placeholder]="'theoryQuestion.choose' | t"
-                        [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
-                        [variant]="optionVariant(indexedOptions(blankOptions(segment.blank)))"
-                        [options]="indexedOptions(blankOptions(segment.blank))"
-                        [disabled]="disabled()"
-                        [value]="clozeField(segment.blankIndex, 'selectedIndex')"
-                        (valueChange)="chooseClozeOption(segment.blankIndex, $event)"
-                      />
+                      @if (
+                        optionVariant(indexedOptions(blankOptions(segment.blank))) === 'listbox'
+                      ) {
+                        <generic-popover
+                          #picker
+                          class="cloze-blank cloze-choice"
+                          [triggerLabel]="
+                            ('theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }) +
+                            ': ' +
+                            clozeChoiceLabel(segment.blankIndex)
+                          "
+                          [width]="640"
+                          [disabled]="disabled()"
+                        >
+                          <span popoverTrigger>{{ clozeChoiceLabel(segment.blankIndex) }}</span>
+                          <div class="cloze-options">
+                            <generic-radio-group
+                              [name]="'cloze-' + itemVersionId() + '-' + segment.blankIndex"
+                              [label]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                              [options]="indexedOptions(blankOptions(segment.blank))"
+                              [value]="clozeField(segment.blankIndex, 'selectedIndex')"
+                              (valueChange)="
+                                chooseClozeOption(segment.blankIndex, $event ?? ''); picker.close()
+                              "
+                            />
+                          </div>
+                        </generic-popover>
+                      } @else {
+                        <generic-select
+                          class="cloze-blank"
+                          [inline]="true"
+                          [chars]="14"
+                          [placeholder]="'theoryQuestion.choose' | t"
+                          [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                          [options]="indexedOptions(blankOptions(segment.blank))"
+                          [disabled]="disabled()"
+                          [value]="clozeField(segment.blankIndex, 'selectedIndex')"
+                          (valueChange)="chooseClozeOption(segment.blankIndex, $event)"
+                        />
+                      }
                     }
                     @case ('TRUE_FALSE') {
                       <generic-select
@@ -890,6 +920,11 @@ export class TheoryQuestionAnswerComponent {
 
   protected orderingCode(item: string): string {
     return optionLetter(((this.payload() as OrderingPayload).items ?? []).indexOf(item));
+  }
+
+  protected clozeChoiceLabel(index: number): string {
+    const value = this.clozeField(index, 'selectedIndex');
+    return value === '' ? this.i18n.t('theoryQuestion.choose') : optionLetter(Number(value));
   }
 
   protected optionVariant(options: readonly GenericSelectOption[]): 'native' | 'listbox' {
