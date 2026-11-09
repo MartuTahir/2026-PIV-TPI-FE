@@ -3808,7 +3808,7 @@
     "modality": "How it is solved and graded.",
     "language": "Challenge engine catalog.",
     "frontend": "Frontend framework or technology used with the selected language.",
-    "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
+    "description": "Written in Markdown (**bold**, *italic*, lists with -, links). The preview shows how it will look in Challenges.",
     "challengeCard": "What it is and when it is due",
     "rulesCard": "How grading works and what students earn",
     "ariaLabel": "Help about: {{ field }}",
@@ -34883,7 +34883,7 @@
       "preview": "Preview",
       "showPreview": "Show preview",
       "hidePreview": "Hide preview",
-      "sourcePlaceholder": "Description (optional). Write or paste HTML: <p>, <ul>, <strong>, inline styles…"
+      "sourcePlaceholder": "Description (optional). You can use Markdown: **bold**, *italic*, lists with -, [links](https://…)"
     },
     "title": "Import or export"
   },

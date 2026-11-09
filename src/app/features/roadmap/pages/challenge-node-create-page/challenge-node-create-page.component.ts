@@ -130,7 +130,7 @@ import {
   nodeHandBackState,
 } from '../../../challenges/utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../../challenges/utils/challenge-authoring-destination.util';
-import { htmlToPlain } from '../../../challenges/utils/challenge-html.util';
+import { descriptionToPlain, htmlToPlain } from '../../../challenges/utils/challenge-html.util';
 import type { AiQuizContext } from '../../../challenges/theoretical-challenges/data-access/ai-quiz.rules';
 import { baseXpFor } from '../../../challenges/utils/challenge-authoring.util';
 import { courseAiPermission } from '../../../challenges/utils/course-ai-permission';
@@ -802,7 +802,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The challenge being written, as plain text: "Crear con IA" of the quiz starts from it. */
   readonly quizChallenge = computed((): AiQuizContext => ({
     title: this.nodeName(),
-    description: htmlToPlain(this.form.description()).trim(),
+    description: descriptionToPlain(this.form.description()).trim(),
     difficulty: this.form.difficulty(),
   }));
   /** «Teórico · Medio» under the node preview: what students will open. */
@@ -3077,8 +3077,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       isMandatory: this.isMandatory(),
       description:
         this.source() === 'new'
-          ? htmlToPlain(this.form.description()).trim().slice(0, NODE_DESCRIPTION_MAX_LENGTH) ||
-            undefined
+          ? descriptionToPlain(this.form.description())
+              .trim()
+              .slice(0, NODE_DESCRIPTION_MAX_LENGTH) || undefined
           : undefined,
       // The node keeps the PAR-01 key of the challenge's difficulty, as the course map reads it.
       difficulty:

@@ -3808,7 +3808,7 @@
     "modality": "Cómo se resuelve y se corrige.",
     "language": "Catálogo del motor de desafíos.",
     "frontend": "Framework o tecnología de frontend que se usa con el lenguaje seleccionado.",
-    "description": "Se guarda como HTML. La vista previa muestra cómo se verá en Desafíos; se quitan scripts, <style> e imágenes.",
+    "description": "Se escribe en Markdown (**negrita**, *cursiva*, listas con -, enlaces). La vista previa muestra cómo se verá en Desafíos.",
     "challengeCard": "Qué es y cuándo se entrega",
     "rulesCard": "Cómo se corrige y qué gana",
     "ariaLabel": "Ayuda sobre: {{ field }}",
@@ -34883,7 +34883,7 @@
       "preview": "Vista previa",
       "showPreview": "Mostrar vista previa",
       "hidePreview": "Ocultar vista previa",
-      "sourcePlaceholder": "Descripción (opcional). Escribí o pegá HTML: <p>, <ul>, <strong>, estilos en línea…"
+      "sourcePlaceholder": "Descripción (opcional). Podés usar Markdown: **negrita**, *cursiva*, listas con -, [enlaces](https://…)"
     },
     "title": "Importar o exportar"
   },

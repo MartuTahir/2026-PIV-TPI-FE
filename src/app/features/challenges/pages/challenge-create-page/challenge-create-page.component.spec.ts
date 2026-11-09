@@ -1806,7 +1806,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(component.title()).toBe('Bucles');
-      expect(component.description()).toBe('<p>Practicar for</p>');
+      expect(component.description()).toBe('Practicar for');
       expect(component.difficulty()).toBe('ADVANCED');
     });
 

@@ -1,6 +1,6 @@
 import { ChallengeXpSemantics, isXpInRange } from '../types/challenge-settings';
 import { baseXpFor, xpRangeFor } from './challenge-authoring.util';
-import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from './challenge-html.util';
+import { DESCRIPTION_HTML_MAX_LENGTH } from './challenge-html.util';
 
 /** Values held by the challenge creation form and transferred by import/export. */
 export interface ChallengeCreateFormValues {
@@ -146,11 +146,7 @@ export function parseImport(
     return value;
   };
   const title = requiredText(data.title, 100, true);
-  const description = normalizeDescription(
-    requiredText(data.description, DESCRIPTION_HTML_MAX_LENGTH),
-  );
-  if (description.length > DESCRIPTION_HTML_MAX_LENGTH)
-    errors.push('challengeCreate.io.errors.tooLong');
+  const description = requiredText(data.description, DESCRIPTION_HTML_MAX_LENGTH);
   const type = data.type;
   if (type !== 'PRACTICAL' && type !== 'THEORETICAL') errors.push('challengeCreate.io.errors.type');
   const difficulty = data.difficulty;
