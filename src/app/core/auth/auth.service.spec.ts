@@ -647,10 +647,10 @@ describe('AuthService session warnings', () => {
   }
 
   /** Signs in through a refresh and leaves the background refresh timer armed. */
-  function armSilentRefresh(): void {
+  function armSilentRefresh(me: MeResponse = meFor('STUDENT')): void {
     auth.refresh({ silent: true }).subscribe({ error: () => undefined });
     httpMock.expectOne(API.refresh).flush({ expiresIn: 61 });
-    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+    httpMock.expectOne(API.me).flush(me);
   }
 
   describe('session lost at boot', () => {
@@ -792,7 +792,7 @@ describe('AuthService session warnings', () => {
 
       expect(auth.isAuthenticated()).toBe(false);
       expect(navigate).toHaveBeenCalledTimes(1);
-      const target = router.serializeUrl(navigate.mock.calls[0]![0] as UrlTree);
+      const target = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
       expect(target).toContain('/o/tup/login');
       expect(target).toContain('reason=session-expired');
       expect(target).toContain('returnUrl=');
@@ -809,6 +809,26 @@ describe('AuthService session warnings', () => {
       httpMock.expectOne(API.refresh).flush({}, unauthorized);
 
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the organization login when another 401 already cleared the session', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/profile');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      armSilentRefresh({
+        ...meFor('STUDENT'),
+        organizationId: 'org-tup',
+        organizationSlug: 'tup',
+      });
+      TestBed.inject(TokenStoreService).clear();
+
+      vi.advanceTimersByTime(5000);
+      httpMock.expectOne(API.refresh).flush({}, unauthorized);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      const target = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
+      expect(target).toContain('/o/tup/login');
+      expect(decodeURIComponent(target)).toContain('returnUrl=/profile');
     });
 
     it('asks to check the connection when the renewal fails for another reason', () => {

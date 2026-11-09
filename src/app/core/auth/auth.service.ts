@@ -316,8 +316,11 @@ export class AuthService {
    */
   private endRejectedSession(): void {
     const router = this.router;
-    const slug = this.organizationSlugFromPath() ?? this.tokenStore.organizationSlug();
-    const url = router?.url ?? '/';
+    const slug =
+      this.organizationSlugFromPath() ??
+      this.tokenStore.organizationSlug() ??
+      this.tokenStore.rememberedOrganizationSlug();
+    const url = this.currentUrl();
     this.clearLocalSession();
     if (!router || url.split(/[?#]/, 1)[0]?.split('/').includes('login')) return;
     const tree = organizationLoginTree(router, url, slug, 'session-expired');
@@ -537,15 +540,15 @@ export class AuthService {
     return undefined;
   }
 
-  private organizationSlugFromPath(): string | null {
+  private currentUrl(): string {
     const routerUrl = this.router?.url ?? '';
-    const url =
-      routerUrl && routerUrl !== '/'
-        ? routerUrl
-        : typeof location === 'undefined'
-          ? ''
-          : `${location.pathname}${location.search}${location.hash}`;
-    return organizationSlugFromUrl(url);
+    if (routerUrl && routerUrl !== '/') return routerUrl;
+    if (typeof location === 'undefined') return routerUrl || '/';
+    return `${location.pathname}${location.search}${location.hash}`;
+  }
+
+  private organizationSlugFromPath(): string | null {
+    return organizationSlugFromUrl(this.currentUrl());
   }
 
   private refreshBody(): { organizationSlug?: string } {
