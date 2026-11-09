@@ -125,6 +125,9 @@ export class AgentChatState {
     const known = new Set(items.map(source => source.id));
     this.sources.set(items);
     this.unselected.set(new Set([...unselected].filter(id => known.has(id))));
+    // After a 422 the list comes again: once a source is ticked (or none is left to pick), the
+    // "pick at least one" notice has nothing to ask for.
+    if (this.failure() === 'noSources' && !this.noSourceSelected()) this.failure.set(null);
   }
 
   /** Ticks or unticks one source. */

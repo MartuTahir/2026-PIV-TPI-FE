@@ -258,6 +258,22 @@ describe('agentChatFailure', () => {
       expect(chat.failure()).toBeNull();
     });
 
+    it('drops the "pick at least one" notice when the reloaded list leaves a source ticked', () => {
+      const chat = state();
+      chat.loadSources(sources, ['d2']);
+      chat.setDraft('Hola');
+      chat.begin();
+      chat.fail('noSources');
+
+      // d1 is gone: d2 is still unticked, so the notice stays.
+      chat.loadSources([sources[1]]);
+      expect(chat.failure()).toBe('noSources');
+
+      // A new source comes in ticked: there is one to ask from now.
+      chat.loadSources([sources[1], { id: 'd3', name: 'arboles.pdf', unit: null }]);
+      expect(chat.failure()).toBeNull();
+    });
+
     it('forgets the sources on a change of course', () => {
       const chat = state();
       chat.loadSources(sources, ['d1']);
