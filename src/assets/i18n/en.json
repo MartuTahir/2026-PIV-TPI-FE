@@ -18427,7 +18427,6 @@
       "tabsAria": "Filter by course cycle",
       "card": {
         "level": "Level",
-        "lives": "Lives",
         "progress": "{{ percent }}% · {{ xp }} XP to go",
         "progressAria": "Level progress in {{ course }}"
       },

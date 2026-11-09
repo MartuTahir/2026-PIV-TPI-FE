@@ -37,6 +37,7 @@ import {
   StudentCourse,
   StudentCourseSort,
   StudentCourseTab,
+  courseCategoryOf,
   filterStudentCourses,
   hasXpMetrics,
   xpPercent,
@@ -131,26 +132,25 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       </div>
     } @else {
       <div class="courses-grid" aria-live="polite">
-        @for (course of visible(); track course.id; let index = $index) {
-          <!-- Same card as the home: tinted with the course colour, or a kit category by position. -->
+        @for (card of cards(); track card.course.id) {
+          <!-- Same card as the home: the course colour, or a kit category fixed by the course id. -->
           <generic-course-card
-            [class]="'category-' + ((index % 8) + 1)"
-            [style.--accent-primary-fill]="course.color | visionColor"
+            [style.--accent-primary-fill]="(card.course.color | visionColor) ?? card.fallbackColor"
             [headingLevel]="2"
-            [title]="course.subject"
-            [dates]="periodOf(course.startDate, course.endDate)"
-            [level]="course.stats?.level ?? 0"
-            [progress]="progressOf(course)"
-            [progressLabel]="progressLabelOf(course)"
-            [lives]="course.stats?.lives ?? null"
-            [maxLives]="course.stats?.maxLives ?? null"
-            [href]="'/courses/' + course.id"
+            [title]="card.course.subject"
+            [dates]="periodOf(card.course.startDate, card.course.endDate)"
+            [level]="card.course.stats?.level ?? 0"
+            [progress]="card.progress"
+            [progressLabel]="card.progressLabel"
+            [lives]="card.course.stats?.lives ?? null"
+            [maxLives]="card.course.stats?.maxLives ?? null"
+            [href]="'/courses/' + card.course.id"
             [levelLabel]="'courses.student.card.level' | t"
             [progressAriaLabel]="
-              'courses.student.card.progressAria' | t: { course: course.subject }
+              'courses.student.card.progressAria' | t: { course: card.course.subject }
             "
-            [livesLabel]="'courses.student.card.lives' | t"
-            (opened)="openCard($event, course.id)"
+            [livesLabel]="'courses.courseCard.lives' | t"
+            (opened)="openCard($event, card.course.id)"
           />
         }
       </div>
@@ -224,44 +224,11 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     }
 
     /* The grid host stretches the kit's inner card to the row height; the level text takes the
-       course colour too. */
+       course colour too (both are the kit's public card tokens). */
     .courses-grid generic-course-card {
       --accent-primary-text: var(--accent-primary-fill);
 
       display: grid;
-    }
-
-    /* Fallback course colours, by position, for a course without its own colour. */
-    .category-1 {
-      --accent-primary-fill: var(--category-1);
-    }
-
-    .category-2 {
-      --accent-primary-fill: var(--category-2);
-    }
-
-    .category-3 {
-      --accent-primary-fill: var(--category-3);
-    }
-
-    .category-4 {
-      --accent-primary-fill: var(--category-4);
-    }
-
-    .category-5 {
-      --accent-primary-fill: var(--category-5);
-    }
-
-    .category-6 {
-      --accent-primary-fill: var(--category-6);
-    }
-
-    .category-7 {
-      --accent-primary-fill: var(--category-7);
-    }
-
-    .category-8 {
-      --accent-primary-fill: var(--category-8);
     }
 
     .courses-rows {
@@ -343,21 +310,27 @@ export class StudentCoursesComponent {
     ),
   );
 
+  /** What each course card shows, worked out once per change of the list or the language. */
+  protected readonly cards = computed(() =>
+    this.visible().map(course => {
+      const stats = course.stats;
+      const metrics = stats && hasXpMetrics(stats) ? stats : null;
+      return {
+        course,
+        fallbackColor: `var(--category-${courseCategoryOf(course.id)})`,
+        progress: metrics ? xpPercent(metrics) : 0,
+        progressLabel: metrics
+          ? this.i18n.t('courses.student.card.progress', {
+              percent: xpPercent(metrics),
+              xp: Math.max(0, (metrics.levelXp ?? 0) - (metrics.currentXp ?? 0)),
+            })
+          : '',
+      };
+    }),
+  );
+
   protected periodOf(startDate: string, endDate: string): string {
     return courseTermLabel(startDate, endDate, this.i18n);
-  }
-
-  protected progressOf(course: StudentCourse): number {
-    return course.stats ? xpPercent(course.stats) : 0;
-  }
-
-  protected progressLabelOf(course: StudentCourse): string {
-    const stats = course.stats;
-    if (!stats || !hasXpMetrics(stats)) return '';
-    return this.i18n.t('courses.student.card.progress', {
-      percent: xpPercent(stats),
-      xp: Math.max(0, (stats.levelXp ?? 0) - (stats.currentXp ?? 0)),
-    });
   }
 
   protected openCard(event: MouseEvent, courseId: string): void {
