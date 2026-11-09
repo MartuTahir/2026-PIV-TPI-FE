@@ -1,0 +1,65 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { RetestCandidate } from '../../data-access/challenge-retest.models';
+import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
+import { RetestNoticeComponent } from './retest-notice.component';
+
+const outdatedCandidate = (attemptId: string): RetestCandidate => ({
+  attemptId,
+  studentId: 'student-1',
+  gradingKind: 'ENGINE',
+  courseCohortId: 'cohort-1',
+  submittedSha: 'a'.repeat(40),
+  testsShaUsed: null,
+  currentQuality: 60,
+  currentRevision: 1,
+  outdated: true,
+  eligible: true,
+  skipReason: null,
+  rubricOutdated: false,
+});
+
+describe('RetestNoticeComponent', () => {
+  let fixture: ComponentFixture<RetestNoticeComponent>;
+  let candidates: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    candidates = vi.fn(() => of({ candidates: [outdatedCandidate('a1')] }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: ChallengeRetestService, useValue: { candidates } },
+      ],
+    });
+  });
+
+  function render(): string {
+    fixture = TestBed.createComponent(RetestNoticeComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('says one outdated attempt in the singular', () => {
+    const text = render();
+
+    expect(text).toContain('1 intento entregado');
+    expect(text).not.toContain('1 intentos');
+  });
+
+  it('says several outdated attempts in the plural', () => {
+    candidates.mockReturnValue(
+      of({ candidates: [outdatedCandidate('a1'), outdatedCandidate('a2')] }),
+    );
+    const text = render();
+
+    expect(text).toContain('2 intentos entregados');
+  });
+});

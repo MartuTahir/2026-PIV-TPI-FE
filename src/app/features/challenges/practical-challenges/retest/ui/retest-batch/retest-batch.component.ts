@@ -115,19 +115,14 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
 
       @if (needsAiAuthorization()) {
         <generic-callout tone="warning" [title]="'challengeRetest.ai.title' | t">
-          {{
-            'challengeRetest.ai.body' | t: { attempts: counts.awaitingAi, calls: counts.aiCalls }
-          }}
+          {{ 'challengeRetest.ai.body' | t: { attempts: aiAttemptsText(), calls: aiCallsText() } }}
           <generic-button
             action
             variant="gold"
             [disabled]="authorizing()"
             (click)="authorize.emit()"
           >
-            {{
-              (authorizing() ? 'challengeRetest.ai.authorizing' : 'challengeRetest.ai.authorize')
-                | t: { calls: counts.aiCalls }
-            }}
+            {{ authorizing() ? ('challengeRetest.ai.authorizing' | t) : aiAuthorizeText() }}
           </generic-button>
         </generic-callout>
       }
@@ -271,6 +266,21 @@ export class RetestBatchComponent {
   protected readonly needsAiAuthorization = computed(() => awaitsAiAuthorization(this.batch()));
   protected readonly confirmable = computed(() => canConfirm(this.batch()));
 
+  /** Attempts that wait for the AI authorization, in words with their singular ("1 intento"). */
+  protected readonly aiAttemptsText = computed(() =>
+    this.countedAi('attempts', this.summary()?.awaitingAi ?? 0),
+  );
+
+  /** Calls to the AI evaluator, in words with their singular ("1 llamada"). */
+  protected readonly aiCallsText = computed(() =>
+    this.countedAi('calls', this.summary()?.aiCalls ?? 0),
+  );
+
+  /** Label of the authorize button, in words with the singular of its one call. */
+  protected readonly aiAuthorizeText = computed(() =>
+    this.countedAi('authorize', this.summary()?.aiCalls ?? 0),
+  );
+
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     const columns: GenericTableColumn[] = [
       {
@@ -337,6 +347,17 @@ export class RetestBatchComponent {
    */
   protected tone(change: string): 'success' | 'danger' | 'neutral' | 'primary' {
     return CHANGE_TONES[change as RetestChange] ?? 'neutral';
+  }
+
+  /**
+   * A count of the AI callout in words, with its singular when the count is one.
+   * @param key the key under `challengeRetest.ai`, which has a `*One` sibling
+   * @param count the amount
+   * @returns the translated text
+   */
+  private countedAi(key: 'attempts' | 'calls' | 'authorize', count: number): string {
+    this.i18n.lang();
+    return this.i18n.t(`challengeRetest.ai.${key}${count === 1 ? 'One' : ''}`, { count });
   }
 
   /**

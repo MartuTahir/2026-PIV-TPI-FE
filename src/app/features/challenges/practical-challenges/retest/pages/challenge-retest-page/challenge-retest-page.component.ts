@@ -182,7 +182,7 @@ type FailureKey =
             <span aria-live="polite">
               {{
                 selected().size > 0
-                  ? ('challengeRetest.candidates.selectedCount' | t: { count: selected().size })
+                  ? selectedCount()
                   : ('challengeRetest.candidates.noneSelected' | t)
               }}
             </span>
@@ -324,6 +324,15 @@ export class ChallengeRetestPageComponent {
       falling: counts?.falling ?? 0,
       unchanged: counts?.unchanged ?? 0,
     });
+  });
+
+  /** How many attempts the professor chose, in words with the singular when it is one. */
+  protected readonly selectedCount = computed(() => {
+    const count = this.selected().size;
+    this.i18n.lang();
+    return count === 1
+      ? this.i18n.t('challengeRetest.candidates.selectedCountOne')
+      : this.i18n.t('challengeRetest.candidates.selectedCount', { count });
   });
 
   /**

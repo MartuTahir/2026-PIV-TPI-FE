@@ -129,6 +129,7 @@ interface PageInternals {
   readonly candidates: () => readonly RetestCandidate[];
   readonly reasonError: () => string;
   readonly confirmResult: () => string;
+  readonly selectedCount: () => string;
   readonly batches: () => readonly RetestBatch[];
   loadCandidates(): void;
   selectOutdated(): void;
@@ -271,6 +272,16 @@ describe('ChallengeRetestPageComponent', () => {
 
     page.clearSelection();
     expect(page.selected().size).toBe(0);
+  });
+
+  it('counts the selection in the singular and in the plural', () => {
+    create();
+    page.selectOutdated();
+    expect(page.selectedCount()).toBe('1 elegido');
+
+    page.rubricCurrent.set(true);
+    page.selectOutdated();
+    expect(page.selectedCount()).toBe('2 elegidos');
   });
 
   it('does not ask for a batch without a reason', () => {

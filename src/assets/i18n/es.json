@@ -37085,6 +37085,7 @@
       "selectOutdated": "Elegir los desactualizados",
       "clearSelection": "Quitar la selección",
       "selectedCount": "{{ count }} elegidos",
+      "selectedCountOne": "1 elegido",
       "noneSelected": "Si no elegís ninguno, se reevalúan todos los desactualizados.",
       "column": {
         "select": "Elegir",
@@ -37193,8 +37194,13 @@
     },
     "ai": {
       "title": "Falta tu autorización para usar la IA",
-      "body": "Los resultados de los tests cambiaron, así que {{ attempts }} intentos necesitan que la IA puntúe de nuevo sus criterios. Son {{ calls }} llamadas en total y gastan cupo de IA del curso. Hasta que lo autorices no se confirma ninguna nota del lote.",
-      "authorize": "Autorizar {{ calls }} llamadas",
+      "body": "Los resultados de los tests cambiaron, así que hay que puntuar de nuevo los criterios de IA de {{ attempts }}. Son {{ calls }} en total y gastan cupo de IA del curso. Hasta que lo autorices no se confirma ninguna nota del lote.",
+      "attempts": "{{ count }} intentos",
+      "attemptsOne": "1 intento",
+      "calls": "{{ count }} llamadas",
+      "callsOne": "1 llamada",
+      "authorize": "Autorizar {{ count }} llamadas",
+      "authorizeOne": "Autorizar 1 llamada",
       "authorizing": "Autorizando…",
       "failed": "No pudimos autorizar el gasto. Probá de nuevo.",
       "running": "La IA está puntuando los intentos autorizados. Esta pantalla se actualiza sola."
@@ -37202,7 +37208,7 @@
     "confirm": {
       "button": "Confirmar y aplicar las notas",
       "title": "Confirmar el lote",
-      "message": "Se van a aplicar {{ ready }} notas nuevas: {{ rising }} suben, {{ falling }} bajan y {{ unchanged }} quedan igual. Cada una queda como una revisión nueva y los alumnos van a ver que su nota fue revisada. No se puede deshacer en bloque.",
+      "message": "Notas nuevas: {{ ready }}. Suben: {{ rising }}. Bajan: {{ falling }}. Quedan igual: {{ unchanged }}. Cada una queda como una revisión nueva y los alumnos van a ver que su nota fue revisada. No se puede deshacer en bloque.",
       "result": {
         "applied": "Se aplicaron {{ count }} notas nuevas.",
         "appliedOne": "Se aplicó 1 nota nueva.",
@@ -37257,6 +37263,7 @@
     "notice": {
       "title": "Hay intentos corregidos con versiones anteriores",
       "body": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlos; nada cambia hasta que confirmes.",
+      "bodyOne": "1 intento entregado se corrigió con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlo; nada cambia hasta que confirmes.",
       "action": "Reevaluar intentos",
       "open": "Reevaluar intentos"
     }

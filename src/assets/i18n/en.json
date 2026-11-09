@@ -37085,6 +37085,7 @@
       "selectOutdated": "Select the outdated ones",
       "clearSelection": "Clear the selection",
       "selectedCount": "{{ count }} selected",
+      "selectedCountOne": "1 selected",
       "noneSelected": "If you select none, every outdated attempt is graded again.",
       "column": {
         "select": "Select",
@@ -37193,8 +37194,13 @@
     },
     "ai": {
       "title": "Your authorization to use the AI is needed",
-      "body": "The test results changed, so {{ attempts }} attempts need the AI to score their criteria again. That is {{ calls }} calls in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
-      "authorize": "Authorize {{ calls }} calls",
+      "body": "The test results changed, so the AI criteria of {{ attempts }} must be scored again. It takes {{ calls }} in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
+      "attempts": "{{ count }} attempts",
+      "attemptsOne": "1 attempt",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call",
+      "authorize": "Authorize {{ count }} calls",
+      "authorizeOne": "Authorize 1 call",
       "authorizing": "Authorizing…",
       "failed": "We could not authorize the spend. Try again.",
       "running": "The AI is scoring the authorized attempts. This screen updates by itself."
@@ -37202,7 +37208,7 @@
     "confirm": {
       "button": "Confirm and apply the grades",
       "title": "Confirm the batch",
-      "message": "{{ ready }} new grades will be applied: {{ rising }} go up, {{ falling }} go down and {{ unchanged }} stay the same. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "message": "New grades: {{ ready }}. Going up: {{ rising }}. Going down: {{ falling }}. Staying the same: {{ unchanged }}. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
       "result": {
         "applied": "{{ count }} new grades were applied.",
         "appliedOne": "1 new grade was applied.",
@@ -37257,6 +37263,7 @@
     "notice": {
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
+      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can grade it again; nothing changes until you confirm.",
       "action": "Retest attempts",
       "open": "Retest attempts"
     }

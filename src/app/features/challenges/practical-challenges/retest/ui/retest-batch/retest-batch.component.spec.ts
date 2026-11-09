@@ -123,6 +123,28 @@ describe('RetestBatchComponent', () => {
     expect(text).toContain('Sin resultado');
   });
 
+  it('writes the AI spend in the singular when one attempt takes one call', () => {
+    const text = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
+    );
+
+    expect(text).toContain('1 intento');
+    expect(text).toContain('1 llamada');
+    expect(text).toContain('Autorizar 1 llamada');
+    expect(text).not.toContain('1 intentos');
+    expect(text).not.toContain('1 llamadas');
+  });
+
+  it('writes the AI spend in the plural when several attempts take several calls', () => {
+    const text = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 3, aiCalls: 4, finished: false }) }),
+    );
+
+    expect(text).toContain('3 intentos');
+    expect(text).toContain('4 llamadas');
+    expect(text).toContain('Autorizar 4 llamadas');
+  });
+
   it('shows the name, legajo and attempt of each item instead of its ids', () => {
     fixture = TestBed.createComponent(RetestBatchComponent);
     fixture.componentRef.setInput('batch', wireOpenBatch());
