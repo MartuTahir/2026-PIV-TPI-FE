@@ -139,6 +139,18 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     },
   );
 
+  it('tells the student when a numeric field holds text that is not a number', () => {
+    const component = render('NUMERIC', {});
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text()).not.toContain('Escribí solo un número');
+    change('generic-input', 'abc');
+    expect(component.response()).toBeUndefined();
+    expect(text()).toContain('Escribí solo un número');
+    change('generic-input', '12,5');
+    expect(component.response()).toEqual({ value: 12.5 });
+    expect(text()).not.toContain('Escribí solo un número');
+  });
+
   it('accepts a decimal comma and zero in a numeric answer', () => {
     const component = render('NUMERIC', {});
     change('generic-input', '-12,5');
@@ -165,6 +177,24 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
       .triggerEventHandler('click');
     fixture.detectChanges();
     expect(component.response()).toEqual({ order: ['First', 'Second', 'Third'] });
+  });
+
+  it('offers to confirm an untouched order, which then counts as the answer', () => {
+    const component = render('ORDERING', { items: ['First', 'Second'] });
+    expect(component.response()).toBeUndefined();
+    const confirm = fixture.debugElement.query(By.css('.ordering-pending generic-button'));
+    expect(confirm).not.toBeNull();
+    confirm.triggerEventHandler('click');
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ order: ['First', 'Second'] });
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
+  });
+
+  it('does not offer to confirm an order that is already answered or submitted', () => {
+    render('ORDERING', { items: ['First', 'Second'] }, { order: ['Second', 'First'] });
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
+    render('ORDERING', { items: ['First', 'Second'] }, undefined, true);
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
   });
 
   it('restores a complete saved ordering into the displayed rows', () => {
