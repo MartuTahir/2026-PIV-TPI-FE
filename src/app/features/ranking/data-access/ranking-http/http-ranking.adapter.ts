@@ -276,11 +276,16 @@ export class HttpRankingAdapter extends RankingDataPort {
    * reads): photo, and the file number and names when Courses did not bring them. A profile that
    * fails is skipped, so one missing user never hides the table.
    */
-  private profiles(ids: string[], cohortId: string): Observable<ReadonlyMap<string, PublicProfile>> {
+  private profiles(
+    ids: string[],
+    cohortId: string,
+  ): Observable<ReadonlyMap<string, PublicProfile>> {
     if (ids.length === 0) return of(new Map<string, PublicProfile>());
     return forkJoin(
       ids.map(id =>
-        this.http.get<PublicProfile>(this.profileUrl(id, cohortId), quiet()).pipe(catchError(() => of(null))),
+        this.http
+          .get<PublicProfile>(this.profileUrl(id, cohortId), quiet())
+          .pipe(catchError(() => of(null))),
       ),
     ).pipe(
       map(list => {
