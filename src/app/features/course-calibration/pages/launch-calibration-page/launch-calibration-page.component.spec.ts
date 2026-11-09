@@ -583,6 +583,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   let page: LaunchCalibrationPageComponent;
   let runs: Record<string, Mock | (() => unknown)>;
   let profileApi: { configure: Mock; profileResource: () => unknown };
+  let profile: ReturnType<typeof fakeHttpResource<unknown>>;
   let calls: string[];
 
   const WRITER = ['startInstitutionalCalibration', 'authorInstitutionalRubric'];
@@ -616,9 +617,9 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
         return of(null);
       }),
     };
+    profile = fakeHttpResource<unknown>({ rubric_version_id: 't1', golden_set_version_id: 'g1' });
     profileApi = {
-      profileResource: () =>
-        fakeHttpResource<unknown>({ rubric_version_id: 't1', golden_set_version_id: 'g1' }),
+      profileResource: () => profile,
       configure: vi.fn(() => {
         calls.push('profile');
         return of(undefined);
@@ -691,6 +692,19 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
 
     expect(profileApi.configure).not.toHaveBeenCalled();
     expect(calls).toEqual(['start']);
+  });
+
+  it('does not launch while the current profile could not be read, and reads it again on retry', () => {
+    render();
+    profile.error.set(new HttpErrorResponse({ status: 500 }));
+
+    expect(page.profileUnknown()).toBe(true);
+    page.launch();
+    expect(profileApi.configure).not.toHaveBeenCalled();
+    expect(runs['startRun']).not.toHaveBeenCalled();
+
+    page.retryProfile();
+    expect(profile.reload).toHaveBeenCalled();
   });
 
   it('saves the profile first when the admin changed it', () => {

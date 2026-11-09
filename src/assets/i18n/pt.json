@@ -37639,6 +37639,7 @@
       "noCasesError": "Esta rubrica ainda não tem casos de teste. Crie casos novos para poder calibrá-la.",
       "profileSaved": "O perfil institucional já ficou com esta rubrica e estes casos, mas a calibração não começou.",
       "profileChange": "Lançar com esta rubrica e estes casos altera o perfil institucional da plataforma.",
+      "profileUnknown": "Não foi possível ler o perfil institucional atual, então nada é lançado para não substituí-lo sem vê-lo. Tente novamente.",
       "casesHint": "Só aparecem os casos de teste preparados para a rubrica escolhida.",
       "newCases": "Casos de teste novos",
       "launch": "Lançar",

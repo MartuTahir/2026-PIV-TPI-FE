@@ -252,6 +252,11 @@ export class LaunchCalibrationPageComponent {
     isModelChosen(this.models.options(), this.modelId(), this.models.failed()),
   );
 
+  /**
+   * The platform's profile could not be read (not a missing one): launching would save a pair over
+   * a profile nobody saw, so it waits for a successful read.
+   */
+  readonly profileUnknown = computed(() => this.scope.platform && this.scope.state() === 'unknown');
   readonly launching = signal(false);
   readonly launchError = signal('');
   readonly newCasesOpen = signal(false);
@@ -262,7 +267,8 @@ export class LaunchCalibrationPageComponent {
 
   launch(rubricId = this.rubricId(), casesId = this.casesId(), modelId = this.modelId()): void {
     const listed = isModelChosen(this.models.options(), modelId, this.models.failed());
-    if (!this.canLaunch() || !rubricId || !casesId || !listed || this.launching()) return;
+    if (!this.canLaunch() || this.profileUnknown() || !rubricId || !casesId || !listed) return;
+    if (this.launching()) return;
     this.launching.set(true);
     this.launchError.set('');
     // The model is part of the intent: another model takes another key (409 otherwise).
@@ -305,6 +311,11 @@ export class LaunchCalibrationPageComponent {
     void this.router.navigate(this.scope.newCasesLink(), {
       queryParams: { rubric: this.rubricId(), count, who },
     });
+  }
+
+  /** Reads the platform's profile again after a failed read. */
+  retryProfile(): void {
+    this.scope.reloadState();
   }
 
   /** Asks to retire the rubric on display. */

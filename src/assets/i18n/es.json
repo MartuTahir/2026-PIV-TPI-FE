@@ -37642,6 +37642,7 @@
       "noCasesError": "Esta rúbrica todavía no tiene casos de prueba. Creale casos nuevos para poder calibrarla.",
       "profileSaved": "El perfil institucional ya quedó con esta rúbrica y estos casos, pero la calibración no arrancó.",
       "profileChange": "Lanzar con esta rúbrica y estos casos cambia el perfil institucional de la plataforma.",
+      "profileUnknown": "No se pudo leer el perfil institucional actual, así que no se lanza para no reemplazarlo sin verlo. Probá de nuevo.",
       "casesHint": "Solo aparecen los casos de prueba preparados para la rúbrica elegida.",
       "newCases": "Casos de prueba nuevos",
       "launch": "Lanzar",

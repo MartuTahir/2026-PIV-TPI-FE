@@ -37639,6 +37639,7 @@
       "noCasesError": "This rubric has no test cases yet. Create new cases for it to calibrate it.",
       "profileSaved": "The institutional profile now has this rubric and these cases, but the calibration did not start.",
       "profileChange": "Launching with this rubric and these cases changes the platform's institutional profile.",
+      "profileUnknown": "The current institutional profile could not be read, so nothing is launched to avoid replacing it unseen. Try again.",
       "casesHint": "Only the test cases prepared for the chosen rubric are listed.",
       "newCases": "New test cases",
       "launch": "Launch",
