@@ -31426,7 +31426,8 @@
           "all": "Todas",
           "none": "Ninguna",
           "noUnit": "Otras fuentes",
-          "required": "Elegí al menos una fuente para preguntarle al agente."
+          "required": "Elegí al menos una fuente para preguntarle al agente.",
+          "unavailable": "No pudimos cargar tus fuentes: el agente responde con todo el material del curso."
         }
       }
     }

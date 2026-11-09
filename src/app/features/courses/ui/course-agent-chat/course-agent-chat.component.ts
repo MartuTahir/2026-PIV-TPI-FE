@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../core/http/safe-resource';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
@@ -205,6 +206,15 @@ export class CourseAgentChatComponent {
         saveUnselectedSources(cohortId, this.state.unselected());
       });
     });
+    effect(() => {
+      const ref = this.sourcesRef;
+      const status = ref.status();
+      const failed = status === 'error' && this.sourcesFailed(httpStatusOf(ref.error()));
+      const loading = status === 'loading' && !ref.hasValue();
+      untracked(() =>
+        this.state.sourcesStatus.set(failed ? 'unavailable' : loading ? 'loading' : 'ready'),
+      );
+    });
   }
 
   /**
@@ -367,6 +377,19 @@ export class CourseAgentChatComponent {
       ? parseFloat(getComputedStyle(container).getPropertyValue('--agent-chat-floor'))
       : Number.NaN;
     return Number.isFinite(floor) ? floor : BUBBLE_MARGIN;
+  }
+
+  /**
+   * Whether a failed list must be told. A 404 means the endpoint is not there yet: all the material
+   * is the expected case. A 401/403 has its own handling, unless the student had unticked sources:
+   * asking with all of them without a word would skip that choice.
+   */
+  private sourcesFailed(status: number | null): boolean {
+    if (status === 404) return false;
+    if (status === 401 || status === 403) {
+      return loadUnselectedSources(this.cohortId()).length > 0;
+    }
+    return true;
   }
 
   /** Ticks or unticks a source, and remembers it for this course. */

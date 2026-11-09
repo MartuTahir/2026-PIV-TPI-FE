@@ -274,6 +274,17 @@ describe('agentChatFailure', () => {
       expect(chat.failure()).toBeNull();
     });
 
+    it('holds the question back while the list of sources is on its way', () => {
+      const chat = state();
+      chat.sourcesStatus.set('loading');
+      chat.setDraft('Hola');
+      expect(chat.canSend()).toBe(false);
+      expect(chat.begin()).toBeNull();
+
+      chat.sourcesStatus.set('unavailable');
+      expect(chat.canSend()).toBe(true);
+    });
+
     it('forgets the sources on a change of course', () => {
       const chat = state();
       chat.loadSources(sources, ['d1']);

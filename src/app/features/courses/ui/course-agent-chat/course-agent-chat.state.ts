@@ -18,6 +18,13 @@ export type AgentChatFailure =
   | 'noSources'
   | 'failed';
 
+/**
+ * Where the list of sources stands: `loading` holds the questions back, so a remembered choice is
+ * never skipped; `unavailable` (it failed, other than "not there yet") asks with all the material
+ * and says so.
+ */
+export type AgentChatSourcesStatus = 'loading' | 'ready' | 'unavailable';
+
 /** A question on its way, with the key that makes its retry idempotent. */
 export interface AgentChatPending {
   readonly text: string;
@@ -59,6 +66,11 @@ export class AgentChatState {
   readonly sources = signal<readonly AgentChatSource[]>([]);
   /** The sources the student unticked: kept that way round, so a new source comes in ticked. */
   readonly unselected = signal<ReadonlySet<string>>(new Set());
+  /**
+   * Set by the component from the resource of the sources. `reset()` leaves it alone: the next
+   * course's resource sets it as it loads, and a reset to 'ready' could let a question through.
+   */
+  readonly sourcesStatus = signal<AgentChatSourcesStatus>('ready');
 
   readonly selectedCount = computed(
     () => this.sources().filter(source => !this.unselected().has(source.id)).length,
@@ -85,6 +97,7 @@ export class AgentChatState {
       !this.sending() &&
       !this.outOfQuestions() &&
       !this.noSourceSelected() &&
+      this.sourcesStatus() !== 'loading' &&
       this.draft().trim().length > 0,
   );
   /** Whether the last failure offers "Reintentar" with the same key. */
@@ -173,6 +186,7 @@ export class AgentChatState {
   begin(): AgentChatPending | null {
     const text = this.draft().trim();
     if (this.sending() || this.outOfQuestions() || this.noSourceSelected() || !text) return null;
+    if (this.sourcesStatus() === 'loading') return null;
     const documentIds = this.documentIds();
     const previous = this.pending();
     const pending =

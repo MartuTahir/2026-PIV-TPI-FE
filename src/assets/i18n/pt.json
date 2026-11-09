@@ -31560,7 +31560,8 @@
           "all": "Todas",
           "none": "Nenhuma",
           "noUnit": "Outras fontes",
-          "required": "Escolha pelo menos uma fonte para perguntar ao agente."
+          "required": "Escolha pelo menos uma fonte para perguntar ao agente.",
+          "unavailable": "Não conseguimos carregar suas fontes: o agente responde com todo o material do curso."
         }
       }
     }

@@ -1071,16 +1071,41 @@ describe('CourseAgentChatComponent', () => {
       await ask('¿Qué es una pila?');
 
       expect(service.ask.mock.calls[0][3]).toBeUndefined();
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
     });
 
-    it('stores the choice pruned of the sources that are gone', async () => {
+    it('says the filter does not apply when the sources could not be read', async () => {
+      service.sourcesError.set(new HttpErrorResponse({ status: 500 }));
+      service.sourcesStatus.set('error');
+      await open();
+
+      expect(host.querySelector('generic-callout')?.textContent).toContain(
+        'No pudimos cargar tus fuentes',
+      );
+    });
+
+    it('does not send while the sources are on their way, so a remembered choice is kept', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      service.sourcesStatus.set('loading');
+      await open();
+      fixture.componentInstance.state.setDraft('¿Qué es una pila?');
+      fixture.componentInstance.send();
+      await render();
+      expect(service.ask).not.toHaveBeenCalled();
+
+      service.sourcesValue.set(sources);
+      service.sourcesStatus.set('resolved');
+      await render();
+      fixture.componentInstance.send();
+      await render();
+      expect(service.ask.mock.calls[0][3]).toEqual(['d1', 'd3']);
+    });
+
+    it('keeps the choice in memory when the list comes again, and stores it pruned', async () => {
       localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['gone']));
       await withSources();
       expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBeNull();
-    });
 
-    it('keeps the choice in memory when the list comes again', async () => {
-      await withSources();
       toggle().click();
       await render();
       await untick('colas.pdf');
@@ -1090,6 +1115,20 @@ describe('CourseAgentChatComponent', () => {
       await render();
 
       expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+    });
+
+    it('keeps "Todas" and "Ninguna" enabled, so the focus stays on them', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      const [all, none] = host.querySelectorAll<HTMLButtonElement>(
+        '.agent-chat-sources-actions button',
+      );
+
+      none.click();
+      await render();
+      expect(none.disabled).toBe(false);
+      expect(all.disabled).toBe(false);
     });
 
     it('brings the stored choice back after a trip to another course that never loaded', async () => {
@@ -1111,18 +1150,47 @@ describe('CourseAgentChatComponent', () => {
       expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBe('["d2"]');
     });
 
-    it('keeps "Todas" and "Ninguna" enabled, so the focus stays on them', async () => {
-      await withSources();
-      toggle().click();
-      await render();
-      const [all, none] = host.querySelectorAll<HTMLButtonElement>(
-        '.agent-chat-sources-actions button',
-      );
+    it('does not say the sources failed on a 403', async () => {
+      service.sourcesError.set(new HttpErrorResponse({ status: 403 }));
+      service.sourcesStatus.set('error');
+      await open();
 
-      none.click();
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
+    it('does not claim all the material when a reload fails with the old list still in use', async () => {
+      await withSources();
+      service.sourcesError.set(new HttpErrorResponse({ status: 500 }));
+      service.sourcesStatus.set('error');
       await render();
-      expect(none.disabled).toBe(false);
-      expect(all.disabled).toBe(false);
+
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
+    it('tells a 403 when the student had unticked sources, so the choice is not skipped silently', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      service.sourcesError.set(new HttpErrorResponse({ status: 403 }));
+      service.sourcesStatus.set('error');
+      await open();
+
+      expect(host.querySelector('generic-callout')?.textContent).toContain(
+        'No pudimos cargar tus fuentes',
+      );
+    });
+
+    it('keeps holding the question back when the course changes while both lists load', async () => {
+      service.sourcesStatus.set('loading');
+      await open();
+      fixture.componentRef.setInput('cohortId', 'c2');
+      await render();
+      await open();
+
+      fixture.componentInstance.state.setDraft('¿Qué es una pila?');
+      fixture.componentInstance.send();
+      await render();
+
+      expect(fixture.componentInstance.state.sourcesStatus()).toBe('loading');
+      expect(service.ask).not.toHaveBeenCalled();
     });
 
     it('does not carry the choice to another course', async () => {
