@@ -124,6 +124,14 @@ function seed() {
         resolution_tier: 'PLATFORM_PEER',
         owner_id: 'self-super',
       }),
+      // A request of the organization admin that only another super admin can resolve.
+      base(9, 'ERASURE', 'RECEIVED', {
+        resolution_tier: 'PLATFORM_PEER',
+        owner_id: '00000000-0000-4000-8000-000000000001',
+        reason: 'Quiero que borren mi cuenta de administrador.',
+      }),
+      // A request the platform resolves for an institution.
+      base(10, 'ACCESS', 'RECEIVED', { resolution_tier: 'PLATFORM' }),
     ],
     audit: [
       {

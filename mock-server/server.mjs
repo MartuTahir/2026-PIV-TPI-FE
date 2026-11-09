@@ -74,11 +74,31 @@ const challenges = new Map();
 /** sessionToken -> organization slug, for the sessions opened from `/o/<slug>/login`. */
 const sessionOrganizations = new Map();
 
+/** The platform super admin of the privacy mock (`PRIVACY_PLATFORM=1`). */
+const SUPER_ADMIN_ID = '00000000-0000-4000-8000-0000000000aa';
+
 let db;
 
 async function loadDb() {
   const raw = await readFile(DB_PATH, 'utf-8');
   db = JSON.parse(raw);
+  if (process.env.PRIVACY_PLATFORM === '1') {
+    // A super admin of the platform: `super@utn.edu.ar` / `super123` at /platform/login.
+    db.users.push({
+      id: SUPER_ADMIN_ID,
+      email: 'super@utn.edu.ar',
+      password: 'super123',
+      first_names: 'Super',
+      last_names: 'Admin',
+      role: 'ADMIN',
+      account_status: 'ACTIVE',
+      must_change_password: false,
+      first_login: false,
+      guided_tour_completed: true,
+      email_verified: true,
+      created_at: '2026-01-05T10:00:00Z',
+    });
+  }
 }
 
 function saveUser(user) {
@@ -323,7 +343,10 @@ app.get('/api/users/me', (req, res) => {
     // Only an organization session names its organization; the legacy root login keeps none.
     ...(organization
       ? { organization_id: organization.id, organization_slug: organization.slug }
-      : {}),
+      : // The platform super admin of the privacy mock is an account without an organization.
+        user.id === SUPER_ADMIN_ID
+        ? { organization_id: null }
+        : {}),
   });
 });
 
@@ -516,6 +539,26 @@ const ADMIN_PRIVACY_PERMISSIONS = [
   'users.privacy-profile.write',
 ];
 
+/** Everything a platform super admin holds in the privacy mock (`PRIVACY_PLATFORM=1`). */
+const PLATFORM_PERMISSIONS = [
+  'platform.access.read',
+  'platform.access.write',
+  'platform.account.read',
+  'platform.account.write',
+  'platform.organization.read',
+  'platform.organization.write',
+  'platform.organization.suspend',
+  'platform.user-stats.read',
+  'platform.data-requests.read',
+  'platform.data-requests.resolve',
+  'platform.data-requests.execute',
+  'platform.retention.read',
+  'platform.retention.write',
+  'platform.privacy-services.write',
+  'platform.privacy-restores.execute',
+  'platform.privacy-audit.read',
+];
+
 /** What the course calibration asks of a professor (`--calibration` profile only). */
 const CALIBRATION_PERMISSIONS = [
   'llm.calibrations.read',
@@ -546,23 +589,13 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
     const user = requireSession(req, res);
     if (!user) return;
     const organization = sessionOrganization(req);
-    if (!organization && process.env.PRIVACY_PLATFORM === '1' && user.role === 'ADMIN') {
+    if (!organization && process.env.PRIVACY_PLATFORM === '1' && user.id === SUPER_ADMIN_ID) {
       // The platform console of privacy: a platform session holds the platform codes, no organization.
       res.status(200).json({
         user_id: user.id,
         organization_id: null,
         version: 1,
-        permissions: [
-          ...ADMIN_PRIVACY_PERMISSIONS,
-          'platform.data-requests.read',
-          'platform.data-requests.resolve',
-          'platform.data-requests.execute',
-          'platform.retention.read',
-          'platform.retention.write',
-          'platform.privacy-services.write',
-          'platform.privacy-restores.execute',
-          'platform.privacy-audit.read',
-        ],
+        permissions: PLATFORM_PERMISSIONS,
       });
       return;
     }
