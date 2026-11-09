@@ -140,13 +140,19 @@ test('a wrong confirmation is told inside the dialog and nothing changes', async
   const drawer = page.getByRole('dialog').first();
   await drawer.getByRole('tab', { name: 'Decisión' }).click();
   await drawer.getByRole('button', { name: 'Verificar identidad' }).click();
-  await confirmDialog(page, 'wrong-password');
-  await expect(
-    page
-      .getByRole('dialog')
-      .last()
-      .getByText(/No pudimos confirmar que sos vos/),
-  ).toBeVisible();
+  // A wrong password is told at step 1, before any code is asked for.
+  const dialog = page.getByRole('dialog').last();
+  await dialog.getByLabel('Tu contraseña').fill('wrong-password');
+  await dialog.getByRole('button', { name: 'Enviar código' }).click();
+  await expect(dialog.getByText('La contraseña no es correcta.')).toBeVisible();
+  // A wrong code is told at step 2.
+  await dialog.getByLabel('Tu contraseña').fill('admin123');
+  await dialog.getByRole('button', { name: 'Enviar código' }).click();
+  await expect(dialog.getByText(/Te enviamos un código a tu correo/)).toBeVisible();
+  await dialog.getByLabel('Dígito 1 de 6').click();
+  await page.keyboard.type('111111');
+  await dialog.getByRole('button').last().click();
+  await expect(dialog.getByText(/No pudimos confirmar que sos vos/)).toBeVisible();
 });
 
 test('an admin places a hold that stays being placed and carries out a ready batch', async ({
