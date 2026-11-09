@@ -1,5 +1,6 @@
 import {
   buildPreviewDocument,
+  descriptionToPlain,
   looksLikeHtmlSource,
   sanitizeStyle,
   htmlToPlain,
@@ -95,8 +96,29 @@ describe('challenge HTML', () => {
     expect(isHtmlDescription('Usá `<p>` para párrafos')).toBe(false);
     expect(normalizeDescription('Usá `<p>` para párrafos')).toContain('<code>&lt;p&gt;</code>');
   });
-  it('extracts plain text from a Markdown description', () =>
-    expect(htmlToPlain('Hola **mundo**\n\n- uno\n- dos')).toBe('Hola mundo\nuno\ndos'));
+  it('treats a description as HTML only when it starts with a block tag', () => {
+    expect(isHtmlDescription('<p>x</p>')).toBe(true);
+    expect(isHtmlDescription('  \n<div>x</div>')).toBe(true);
+    expect(isHtmlDescription('Usá <div> para **agrupar**')).toBe(false);
+    expect(isHtmlDescription('Usá <p> y <ul> en tu página')).toBe(false);
+  });
+  it('keeps the Markdown of a description that mentions a tag in the middle', () => {
+    const html = normalizeDescription('Usá <div> para **agrupar**');
+    expect(html).toContain('<strong>agrupar</strong>');
+    expect(html).toContain('&lt;div&gt;');
+  });
+  it('never reads Markdown when extracting plain text from HTML', () => {
+    expect(htmlToPlain('1. Introducción')).toBe('1. Introducción');
+    expect(htmlToPlain('# Tema 3')).toBe('# Tema 3');
+  });
+  it('extracts plain text from a Markdown description, keeping the list markers', () => {
+    expect(descriptionToPlain('Hola **mundo**\n\n- uno\n- dos')).toBe('Hola mundo\n- uno\n- dos');
+    expect(descriptionToPlain('Pasos:\n\n1. Uno\n2. Dos')).toBe('Pasos:\n1. Uno\n2. Dos');
+  });
+  it('extracts plain text from an HTML description with the same markers', () =>
+    expect(descriptionToPlain('<ol><li>a</li><li>b</li></ol><ul><li>c</li></ul>')).toBe(
+      '1. a\n2. b\n\n- c',
+    ));
   it('normalizes stored HTML', () =>
     expect(normalizeDescription('<p onclick="x()">a</p>')).toBe('<p>a</p>'));
   it('extracts plain text with block boundaries', () =>

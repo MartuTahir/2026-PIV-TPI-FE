@@ -96,7 +96,7 @@ import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detai
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { courseAiPermission } from '../../../utils/course-ai-permission';
-import { htmlToPlain } from '../../../utils/challenge-html.util';
+import { descriptionToPlain, htmlToPlain } from '../../../utils/challenge-html.util';
 import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
   ComposeContentRequest,
@@ -676,7 +676,7 @@ export class ComposeQuizPageComponent {
         : undefined);
     return {
       title: htmlToPlain(challenge?.title ?? '').trim() || this.authoringContext().title,
-      description: htmlToPlain(challenge?.description ?? '').trim(),
+      description: descriptionToPlain(challenge?.description ?? '').trim(),
       difficulty: challenge?.difficulty,
     };
   });

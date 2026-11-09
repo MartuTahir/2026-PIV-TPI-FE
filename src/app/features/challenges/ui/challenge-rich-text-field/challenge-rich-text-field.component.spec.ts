@@ -235,29 +235,28 @@ describe('ChallengeRichTextFieldComponent', () => {
   });
 
   describe('manual mode', () => {
-    it('keeps the same title input and shows the description as plain text', () => {
+    it('keeps the same title input and shows the Markdown as written', () => {
       typeTitle('Mi título');
-      typeSource('<p><strong>Negrita</strong></p>');
+      typeSource('**Negrita**');
       component().setMode('manual');
       expect(titleInput().value).toBe('Mi título');
-      expect(host.querySelector<HTMLTextAreaElement>('#dm')!.value).toBe('Negrita');
+      expect(host.querySelector<HTMLTextAreaElement>('#dm')!.value).toBe('**Negrita**');
     });
 
-    it('restores the HTML when the plain text was not changed', () => {
-      typeSource('<p><strong>Negrita</strong></p>');
+    it('gives the same Markdown back when going to the rich box', () => {
+      typeSource('**Negrita**');
       component().setMode('manual');
-      expect(component().formatHidden()).toBe(true);
       component().setMode('rich');
-      expect(box.value).toBe('<p><strong>Negrita</strong></p>');
-      expect(component().description()).toBe('<p><strong>Negrita</strong></p>');
+      expect(box.value).toBe('**Negrita**');
+      expect(component().description()).toBe('**Negrita**');
     });
 
-    it('stores the changed manual text as HTML paragraphs', () => {
+    it('stores the manual text as Markdown, not as HTML', () => {
       component().setMode('manual');
       const manual = host.querySelector<HTMLTextAreaElement>('#dm')!;
       manual.value = 'uno\n\ndos <b>';
       manual.dispatchEvent(new Event('input'));
-      expect(component().description()).toBe('<p>uno</p><p>dos &lt;b&gt;</p>');
+      expect(component().description()).toBe('uno\n\ndos <b>');
     });
   });
 

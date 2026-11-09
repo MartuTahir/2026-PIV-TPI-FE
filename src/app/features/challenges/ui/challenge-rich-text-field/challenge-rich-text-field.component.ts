@@ -29,8 +29,6 @@ import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
   buildPreviewDocument,
   DESCRIPTION_HTML_MAX_LENGTH,
-  htmlToPlain,
-  legacyPlainToHtml,
   normalizeDescription,
   safeChallengeUrl,
 } from '../../utils/challenge-html.util';
@@ -113,7 +111,6 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private initialized = false;
   private ownOutput: [string, string] | null = null;
-  private snapshot: { html: string; plain: string } | null = null;
   private linkSelection: { start: number; end: number } | null = null;
 
   private readonly sync = effect(() => {
@@ -129,7 +126,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     if (this.ownOutput?.[0] === title && this.ownOutput[1] === description) return;
     this.titleInput().value = title;
     if (mode === 'manual') {
-      this.manualDescription().value = htmlToPlain(normalizeDescription(description));
+      this.manualDescription().value = description;
     } else {
       this.source().value = description;
     }
@@ -206,19 +203,12 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   setMode(mode: 'rich' | 'manual'): void {
     if (mode === this.mode()) return;
+    // Both boxes hold the same Markdown: switching only moves the text from one to the other.
     if (mode === 'manual') {
-      const plain = htmlToPlain(this.description());
-      this.snapshot = { html: this.description(), plain };
-      this.manualDescription().value = plain;
-      this.formatHidden.set(this.description() !== legacyPlainToHtml(plain));
+      this.manualDescription().value = this.description();
     } else {
-      const plain = this.manualDescription().value;
-      const html = this.snapshot?.plain === plain ? this.snapshot.html : legacyPlainToHtml(plain);
-      this.description.set(html);
-      this.ownOutput = null;
-      this.source().value = html;
-      this.snapshot = null;
-      this.formatHidden.set(false);
+      const raw = this.manualDescription().value;
+      this.source().value = raw.trim() ? raw : '';
     }
     this.mode.set(mode);
     this.showCount();
@@ -234,10 +224,10 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   onManualInput(val?: string): void {
     const raw = val ?? this.manualDescription().value;
-    const html = legacyPlainToHtml(raw);
-    this.ownOutput = [this.title(), html];
-    this.description.set(html);
-    this.updatePreview(this.title(), html);
+    const description = raw.trim() ? raw : '';
+    this.ownOutput = [this.title(), description];
+    this.description.set(description);
+    this.updatePreview(this.title(), description);
     this.showCount();
   }
 

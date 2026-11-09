@@ -285,13 +285,13 @@ export function buildPreviewDocument(title: string, descriptionHtml: string): st
 }
 
 /**
- * True for a description saved as HTML before descriptions became Markdown. Tags that sit inside a
- * Markdown code block or code span (`<p>` between backticks) do not count: they are text.
+ * True for a description saved as HTML before descriptions became Markdown. The old editor always
+ * saved HTML that began with a block tag, so only that counts: a tag in the middle of the text
+ * (`Usá <div> para **agrupar**`) is Markdown that mentions a tag, and shows as text.
  */
 export function isHtmlDescription(text: string): boolean {
-  const outsideCode = text.replace(/(`{3,}|~{3,})[\s\S]*?(?:\1|$)/g, '').replace(/`[^`\n]*`/g, '');
-  return /<\/?(?:p|br|hr|strong|b|em|i|u|s|small|sub|sup|mark|code|pre|a|ul|ol|li|dl|dt|dd|blockquote|h[1-6]|div|span|section|article|header|footer|main|aside|nav|figure|details|table|tr|td|th)\b[^>]*>/i.test(
-    outsideCode,
+  return /^\s*<(?:p|div|ul|ol|dl|h[1-6]|pre|blockquote|table|section|article|header|footer|main|aside|nav|figure|details)\b/i.test(
+    text,
   );
 }
 
@@ -379,9 +379,18 @@ const PLAIN_BLOCKS = new Set([
   'HR',
 ]);
 
-export function htmlToPlain(html: string): string {
-  if (!html) return '';
-  const body = new DOMParser().parseFromString(normalizeDescription(html), 'text/html').body;
+/** Marker a list item keeps when it is read as plain text: `1.` in an ordered list, `-` otherwise. */
+function listMarker(item: Element): string {
+  const parent = item.parentElement;
+  if (parent?.tagName !== 'OL') return '- ';
+  const start = Number(parent.getAttribute('start')) || 1;
+  const position = Array.from(parent.children).filter(child => child.tagName === 'LI');
+  return `${start + position.indexOf(item)}. `;
+}
+
+/** Text of sanitized HTML, one line per block. `markers` keeps the bullet or number of list items. */
+function sanitizedHtmlToPlain(sanitizedHtml: string, markers: boolean): string {
+  const body = new DOMParser().parseFromString(sanitizedHtml, 'text/html').body;
   const lines: string[] = [];
   const read = (node: Node): string => {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -392,6 +401,7 @@ export function htmlToPlain(html: string): string {
     if (!(node instanceof Element)) return '';
     if (node.tagName === 'BR') return '\n';
     const value = Array.from(node.childNodes).map(read).join('');
+    if (markers && node.tagName === 'LI') return `${listMarker(node)}${value}\n`;
     if (PLAIN_BLOCKS.has(node.tagName)) return `${value}\n`;
     return value;
   };
@@ -400,6 +410,21 @@ export function htmlToPlain(html: string): string {
     .join('')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** Plain text of an HTML fragment. It never interprets Markdown: use it for titles and other plain fields. */
+export function htmlToPlain(html: string): string {
+  if (!html) return '';
+  return sanitizedHtmlToPlain(sanitizeDescriptionHtml(html), false);
+}
+
+/**
+ * Plain text of a stored description (Markdown, or HTML saved before Markdown). Only for
+ * descriptions: a title such as `1. Introducción` must go through `htmlToPlain`.
+ */
+export function descriptionToPlain(description: string): string {
+  if (!description) return '';
+  return sanitizedHtmlToPlain(normalizeDescription(description), true);
 }
 
 /**
