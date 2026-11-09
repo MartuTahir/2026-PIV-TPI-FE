@@ -42,7 +42,6 @@ import {
   type GenericSelectOption,
   GenericSkeleton,
   GenericSpinner,
-  GenericStat,
   GenericSubtitle,
   GenericTable,
   GenericTableCell,
@@ -66,9 +65,7 @@ import type { CourseCohortPageResponse } from '../../../courses/data-access/cour
 import {
   readRankingScene,
   takeRankingSceneRequest,
-  readRankingViewOrder,
   storeRankingScene,
-  storeRankingViewOrder,
 } from '../../data-access/ranking-view-preference';
 import {
   RankingDataPort,
@@ -87,7 +84,9 @@ import { anonymousAlias } from '../../domain/anonymous-alias';
 import {
   activeCutoffs,
   censorRow,
+  coursePlacement,
   consecutiveCourseRows,
+  meetsPromotionRequirements,
   standingOf,
   positionGap,
   rankBy,
@@ -113,7 +112,6 @@ import { RankingGroupDetailComponent } from '../../ui/ranking-group-detail/ranki
 import { RankingGroupsComponent } from '../../ui/ranking-groups/ranking-groups.component';
 import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.component';
 import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.component';
-import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/ranking-order-selector.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { compareText } from '../../../../core/format';
@@ -378,7 +376,6 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     GenericSelect,
     GenericSkeleton,
     GenericSpinner,
-    GenericStat,
     GenericSubtitle,
     GenericTable,
     GenericTableCell,
@@ -395,7 +392,6 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     RankingGroupDetailComponent,
     RankingGroupsComponent,
     RankingDetailComponent,
-    RankingOrderSelectorComponent,
     TPipe,
   ],
   host: {
@@ -956,19 +952,9 @@ export class RankingPageComponent {
     () => this.view()?.rankingOrder ?? 'XP',
   );
 
-  /** Order a staff member picked for their own view, kept in this browser; null = the course's. */
-  private readonly viewOrder = signal<RankingOrder | null>(readRankingViewOrder());
-
-  /**
-   * Order the page shows: staff look with their own pick (it changes nothing for anyone else and
-   * never reaches the backend); a student without configured ranking settings always sees the ranking by XP.
-   */
+  /** The page follows the course's official order; an unconfigured student sees XP. */
   protected readonly currentOrder = computed<RankingOrder>(() =>
-    this.staff()
-      ? (this.viewOrder() ?? this.officialOrder())
-      : this.configuredStudentView()
-        ? this.officialOrder()
-        : 'XP',
+    this.staff() || this.configuredStudentView() ? this.officialOrder() : 'XP',
   );
 
   /** Whether staff picked the groups; it starts over with each course. */
@@ -1027,12 +1013,6 @@ export class RankingPageComponent {
     if (groups && this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected onOrderSelected(order: RankingOrder): void {
-    this.viewOrder.set(order);
-    storeRankingViewOrder(order);
-    this.page.set(0);
-  }
-
   /**
    * RF-RNK-09: with fewer than 10 enrolled there are no P90/P10 zones, so the table drops the zone
    * headers and the state column and only orders by the active criterion (XP or score).
@@ -1047,7 +1027,21 @@ export class RankingPageComponent {
     if (!this.zonesActive()) return null;
     const total = this.total();
     const decile = Math.max(1, Math.floor(total / 10));
-    return { p90: decile, p10: total - decile + 1 };
+    const view = this.view();
+    const visible = this.lines();
+    const backendP90 =
+      view?.role === 'STUDENT'
+        ? view.cutoffs?.p90 && meetsPromotionRequirements(view.cutoffs.p90)
+          ? view.cutoffs.p90.position
+          : 0
+        : view?.cutoffs?.p90;
+    return {
+      p90:
+        visible.length === total
+          ? visible.filter(line => line.row.zone === 'p90').length
+          : (backendP90 ?? 0),
+      p10: total - decile + 1,
+    };
   });
 
   protected readonly lines = computed<Line[]>(() => {
@@ -1077,7 +1071,7 @@ export class RankingPageComponent {
                 : (anonymousAlias(courseId, (index % 512) + 1, lang) ?? ''));
             return this.toLine(censorRow(r, pseudonym), pseudonym, false);
           });
-    return v.role === 'STUDENT' && v.visibility ? all : this.inViewOrder(this.withZones(all));
+    return this.withZones(this.inViewOrder(all));
   });
 
   /**
@@ -1088,7 +1082,28 @@ export class RankingPageComponent {
    */
   private withZones(lines: Line[]): Line[] {
     const total = this.total();
+    if (lines.length < total) {
+      return lines.map(line => {
+        const placement = coursePlacement(line.position, total);
+        const zone =
+          placement.zone === 'p90' && !meetsPromotionRequirements(line.row)
+            ? 'none'
+            : placement.zone;
+        const percentile =
+          !activeCutoffs(total) || zone === 'p90'
+            ? placement.percentile
+            : Math.min(placement.percentile, 89);
+        const row = { ...line.row, zone, percentile };
+        return { ...line, percentile, standing: standingOf(row), row };
+      });
+    }
+    const available = Math.min(
+      Math.max(1, Math.floor(total / 10)),
+      lines.filter(line => meetsPromotionRequirements(line.row)).length,
+    );
     return consecutiveCourseRows(lines, total).map(({ row: line, place, zone, percentile }) => {
+      if (zone === 'p90' && place > available) zone = 'none';
+      if (activeCutoffs(total) && zone !== 'p90') percentile = Math.min(percentile, 89);
       const row = { ...line.row, zone, percentile };
       return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
     });
@@ -1106,7 +1121,13 @@ export class RankingPageComponent {
     const order = this.currentOrder();
     if (order === this.officialOrder()) {
       return [...lines]
-        .sort((a, b) => a.position - b.position)
+        .sort(
+          (a, b) =>
+            (this.zonesActive() && lines.length === this.total()
+              ? Number(meetsPromotionRequirements(b.row)) -
+                Number(meetsPromotionRequirements(a.row))
+              : 0) || a.position - b.position,
+        )
         .map((line, i) => {
           const position = lines.length < this.total() ? Math.max(i + 1, line.position) : i + 1;
           const tiebreak = line.row.tiebreak === 'shared' ? null : (line.row.tiebreak ?? null);
@@ -1146,35 +1167,15 @@ export class RankingPageComponent {
   });
 
   /**
-   * XP the student needs to enter the promotion zone (P90), measured against the last row inside
-   * it. Null inside the zone, without zones or without an own row; 0 when level with the cutoff,
-   * where the tiebreak decides.
-   */
-  protected readonly meZoneGap = computed<number | null>(() => {
-    const m = this.me();
-    const cutoffs = this.cutPlaces();
-    if (this.staff() || this.currentOrder() === 'SCORE' || !m || !cutoffs || m.row.zone === 'p90')
-      return null;
-    const view = this.view();
-    if (view?.role === 'STUDENT' && view.visibility && view.cutoffs) {
-      return Math.max(0, view.cutoffs.p90.xpTotal - m.xp);
-    }
-    const last = this.lines().find(l => l.coursePlace === cutoffs.p90);
-    return last ? Math.max(0, last.xp - m.xp) : null;
-  });
-
-  /**
    * Bar of the own-position card: own primary metric against the metric of the position above.
-   * Full (`done`) when the student is first or tied, since there is nothing left to earn to move up.
+   * Only compare metrics when the place above has a higher value. Position also depends on
+   * promotion requirements, so this is a comparison, never an amount needed to move up.
    */
   protected readonly meBar = computed<{ target: number; done: boolean } | null>(() => {
     const m = this.me();
     const gap = this.meGap();
     if (!m || !gap) return null;
-    if (gap.kind !== 'behind') {
-      const current = this.currentOrder() === 'SCORE' ? (m.row.avgScore ?? 0) : m.xp;
-      return { target: Math.max(current, 1), done: true };
-    }
+    if (gap.kind !== 'behind') return null;
     if (this.currentOrder() === 'SCORE') {
       const score = m.row.avgScore ?? 0;
       return {
@@ -1315,7 +1316,8 @@ export class RankingPageComponent {
         else if (line.row.zone === 'p10' && prev.row.zone !== 'p10') cut = 'p10';
       }
       const gapBefore = i > 0 && line.position - prev.position > 1;
-      return { line, cut, gapBefore };
+      const cutoffLine = cut === 'p90' ? prev : cut === 'p10' ? line : null;
+      return { line, cut, gapBefore, cutPlace: cutoffLine?.coursePlace ?? null };
     });
   });
 
@@ -1609,14 +1611,6 @@ export class RankingPageComponent {
     });
   }
 
-  /** Students in each zone, for the summary above the cards (K-01). */
-  protected readonly standingCounts = computed(() => {
-    const counts: Record<Standing, number> = { promo: 0, regular: 0, risk: 0 };
-    // Of the whole list: a pressed stat must keep the others in sight, to compare and to switch.
-    for (const line of this.lines()) counts[line.standing] += 1;
-    return counts;
-  });
-
   protected readonly staffColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
@@ -1657,7 +1651,7 @@ export class RankingPageComponent {
 
   /** The current page for the table: plain values to sort by, and the cutoff marks between rows. */
   protected readonly tableRows = computed<GenericTableRow[]>(() =>
-    this.pageRows().flatMap(({ line, cut }) => {
+    this.pageRows().flatMap(({ line, cut, cutPlace }) => {
       const row: GenericTableRow = {
         key: this.keyOf(line),
         cut: null,
@@ -1672,7 +1666,7 @@ export class RankingPageComponent {
         percentile: line.percentile,
         standing: ZONE_ORDER.indexOf(line.standing),
       };
-      return cut ? [{ key: `cut-${cut}`, cut }, row] : [row];
+      return cut ? [{ key: `cut-${cut}`, cut, cutPlace }, row] : [row];
     }),
   );
 
@@ -1749,7 +1743,7 @@ export class RankingPageComponent {
    */
   protected readonly studentRows = computed<GenericTableRow[]>(() => {
     const view = this.configuredStudentView();
-    const rows = this.pageRows().flatMap(({ line, cut, gapBefore }) => {
+    const rows = this.pageRows().flatMap(({ line, cut, gapBefore, cutPlace }) => {
       const key = this.keyOf(line);
       const row: GenericTableRow = {
         key,
@@ -1763,7 +1757,7 @@ export class RankingPageComponent {
       };
       return [
         ...(gapBefore ? [{ key: `gap-${key}`, gap: true }] : []),
-        ...(cut && !view ? [{ key: `cut-${cut}`, cut }] : []),
+        ...(cut && !view ? [{ key: `cut-${cut}`, cut, cutPlace }] : []),
         row,
       ];
     });
@@ -1775,16 +1769,18 @@ export class RankingPageComponent {
     if (compact && Number(rows.at(-1)?.['pos']) < view.totalEnrolled) {
       rows.push({ key: 'hidden-last', pos: view.totalEnrolled, hidden: true });
     }
-    if (!view.cutoffs) return rows;
+    const cutPlaces = this.cutPlaces();
+    if (!cutPlaces) return rows;
     for (const cut of ['p90', 'p10'] as const) {
-      const cutoff = view.cutoffs[cut];
-      const boundary = cutoff.position + (cut === 'p90' ? 1 : 0);
+      const cutPlace = cutPlaces[cut];
+      if (!cutPlace) continue;
+      const boundary = cutPlace + (cut === 'p90' ? 1 : 0);
       const index = rows.findIndex(row => Number(row['pos']) >= boundary);
       if (!compact && (index < 0 || boundary < (this.pageRows()[0]?.line.position ?? 0))) continue;
       rows.splice(index < 0 ? rows.length : index, 0, {
         key: `cut-${cut}`,
         cut,
-        cutoffValue: (this.currentOrder() === 'SCORE' ? cutoff.avgScore : cutoff.xpTotal) ?? null,
+        cutPlace,
       });
     }
     return rows;

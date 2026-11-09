@@ -18,10 +18,14 @@ import {
   GenericBadge,
   GenericBadgeShowcase,
   GenericButton,
+  GenericCard,
+  GenericCoinCounter,
+  GenericDataList,
+  GenericDataValue,
   GenericEmptyState,
   GenericProgress,
-  GenericStat,
   GenericTitle,
+  type GenericDataItem,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -33,6 +37,7 @@ import {
   type CheckState,
   inRiskRegularity,
   isCandidatePromotion,
+  meetsPromotionRequirements,
   type PositionGap,
   promotionChecklist,
 } from '../../domain/ranking.rules';
@@ -75,9 +80,12 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericBadge,
     GenericBadgeShowcase,
     GenericButton,
+    GenericCard,
+    GenericCoinCounter,
+    GenericDataList,
+    GenericDataValue,
     GenericEmptyState,
     GenericProgress,
-    GenericStat,
     GenericAvatar,
     GenericTitle,
     StreakComponent,
@@ -101,6 +109,8 @@ export class RankingDetailComponent {
   }
 
   readonly total = input<number>(0);
+  /** The course opened by the ranking page, including routes nested below a course. */
+  readonly courseId = input<string | null>(null);
   readonly cinematic = input(false);
   protected readonly selectedBadgeId = signal<string | null>(null);
   protected readonly selectedBadge = computed(
@@ -161,12 +171,18 @@ export class RankingDetailComponent {
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot?.queryParamMap })
     : signal(this.route?.snapshot?.queryParamMap ?? null);
 
-  // The course comes only from the URL (/ranking/:courseId). There is no silent fallback to the
-  // seed course: the real backend would reject it. Without a course, no badges are requested.
+  // The page passes its course when the route is nested under /courses/:courseId. Direct ranking
+  // routes can still supply the id themselves. Without a course, no badges are requested.
   protected readonly courseCohortId = computed(() => {
     const params = this.paramMap();
     const query = this.queryParamMap();
-    return params?.get('courseId') ?? params?.get('id') ?? query?.get('courseId') ?? null;
+    return (
+      this.courseId() ??
+      params?.get('courseId') ??
+      params?.get('id') ??
+      query?.get('courseId') ??
+      null
+    );
   });
   protected readonly noCourse = computed(() => !this.courseCohortId());
 
@@ -188,11 +204,6 @@ export class RankingDetailComponent {
   /** Badges show on the own row, and on any row the staff opens. */
   protected readonly canSeeBadges = computed(
     () => !!this.identified() && (this.isMe() || this.isStaff()),
-  );
-
-  /** The list of earned badges, with its total, is on screen: the plain count is not needed. */
-  protected readonly showsBadgeList = computed(
-    () => this.canSeeBadges() && !this.noCourse() && !this.hasBadgesError(),
   );
 
   private readonly badgesQuery = computed(() => {
@@ -291,6 +302,21 @@ export class RankingDetailComponent {
   /** Share of the current level already earned (0..100), for the XP stat bar. */
   protected readonly xpPct = computed(() => xpLevelPct(this.row().xpTotal));
 
+  protected readonly resourceItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    const row = this.row();
+    const lives = this.livesKnown();
+    return [
+      { label: this.i18n.t('ranking.detail.badges'), value: row.badges },
+      { label: this.i18n.t('ranking.detail.coins'), value: this.coins() ?? '—', key: 'coins' },
+      {
+        label: this.i18n.t('ranking.detail.lives'),
+        value: lives ? `${lives.lives}/${lives.max}` : (row.lives ?? '—'),
+        key: 'lives',
+      },
+    ];
+  });
+
   /** Formatted average score or "Sin nota" placeholder when null/unavailable (T-45.11). */
   protected readonly scoreValue = computed<string | number>(() => {
     this.i18n.lang();
@@ -340,6 +366,16 @@ export class RankingDetailComponent {
   protected readonly checklist = computed(() => {
     const f = this.identified();
     return f ? promotionChecklist(f, this.total()) : null;
+  });
+
+  /** Explain why the general position does or does not grant a P90 place. */
+  protected readonly promotionReasonKey = computed(() => {
+    const f = this.identified();
+    if (!f || !this.zonesActive()) return 'ranking.detail.promotionReason.inactive';
+    if (!meetsPromotionRequirements(f)) return 'ranking.detail.promotionReason.requirements';
+    return f.zone === 'p90'
+      ? 'ranking.detail.promotionReason.inside'
+      : 'ranking.detail.promotionReason.outside';
   });
 
   protected toneOf(state: CheckState): 'success' | 'gold' | 'danger' | 'neutral' {

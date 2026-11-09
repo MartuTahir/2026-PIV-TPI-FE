@@ -16108,6 +16108,9 @@
       "saveChanges": "Save changes",
       "emptyPreview": "There are no students to preview.",
       "saveFailed": "Could not save the ranking settings.",
+      "loadFailed": "Could not load the ranking settings. Check your connection and try again.",
+      "studentsLoadFailed": "Could not load the course students for the preview. Check your connection and try again.",
+      "previewFailed": "Could not generate this student's preview. Choose another student or try again.",
       "saved": "Ranking changes saved.",
       "presentation": "Presentation",
       "showCutoff": "Show the top 10% cutoff",
@@ -16121,14 +16124,15 @@
       "open": "Configure ranking",
       "back": "Back to ranking",
       "title": "Ranking settings",
-      "previewHelp": "Select a student to see their ranking with the selected settings.",
+      "previewHelp": "The preview uses a student in the middle of the course to show how the ranking looks with the selected settings.",
+      "exampleStudent": "Example student:",
       "previousPosition": "Previous position",
       "nextPosition": "Next position",
       "options": "Preview options",
       "visibility": "What students see",
       "reserved": "My position and neighbors",
       "published": "Full ranking",
-      "promotion": "P90 marks the top 10%. Promotion candidates must also have lost no lives and passed all required challenges.",
+      "promotion": "The ranking places students who never lost a life and passed every mandatory challenge first. Top places among them can occupy P90.",
       "preview": "Student preview",
       "ownPosition": "Your position: 47 ·",
       "cutoff": "Top 10% cutoff:",
@@ -16295,9 +16299,9 @@
       "meXp": "{{ xp }} XP",
       "meScore": "Average grade: {{ score }}",
       "meLevel": "Level {{ level }}",
-      "meBar": "Progress to the next position",
+      "meBar": "XP compared with the position above",
       "meBarValue": "{{ xp }} of {{ target }} XP",
-      "meBarScore": "Progress to the next position",
+      "meBarScore": "Grade compared with the position above",
       "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "zoneGap": {
         "behind": "{{ xp }} XP to go to enter the promotion zone",
@@ -16322,29 +16326,36 @@
         "percentile": "Percentile"
       },
       "cut": {
-        "p90": "P90 cutoff · promotion zone",
-        "p10": "P10 cutoff · risk zone"
+        "p90": "P90 cutoff",
+        "p90Xp": "P90 · last eligible candidate",
+        "p90Score": "P90 · grade cutoff",
+        "p10": "P10 cutoff · risk zone",
+        "p90Position": "P90 · promotion candidates through position {{ position }} of {{ total }}",
+        "p10Position": "P10 · start of bottom 10% · position {{ position }} of {{ total }}"
+      },
+      "requirements": {
+        "open": "View details and promotion requirements"
       },
       "state": {
         "promo": "Candidate",
-        "regular": "Regular",
+        "regular": "Not a candidate",
         "risk": "At risk"
       },
       "you": "You",
       "noun": "positions",
       "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet.",
       "howPromo": {
-        "summary": "How is promotion calculated?",
-        "intro": "A student is a promotion candidate when they meet all three conditions:",
-        "zone": "Be in the top 10 % of the course by XP (P90 zone).",
+        "summary": "How is candidacy calculated?",
+        "intro": "Requirements come first; XP orders students within each group. A candidate must:",
+        "zone": "Occupy an available P90 place among students who meet the requirements.",
         "lives": "Not have lost any life.",
-        "mandatory": "Have passed every mandatory exercise.",
-        "risk": "Whoever is in the bottom 10 % by XP (P10 zone) with mandatory exercises pending has their regularity at risk.",
+        "mandatory": "Have passed every available mandatory challenge in the course.",
+        "risk": "Students in the last ranking places (P10 zone) with mandatory challenges pending have their regularity at risk.",
         "min": "Zones turn on when the course has 10 or more students enrolled."
       },
       "gap": {
-        "behind": "{{ xp }} XP to reach position {{ position }}",
-        "behindScore": "{{ score }} grade points to reach position {{ position }}",
+        "behind": "Position {{ position }} has {{ xp }} more XP",
+        "behindScore": "Position {{ position }} has {{ score }} more grade points",
         "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
         "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
@@ -16403,17 +16414,17 @@
         "lostLives": "Number of lives lost in challenges with limited attempts.",
         "badges": "Special badges and achievements earned in the course.",
         "level": "Level reached based on total experience points.",
-        "percentile": "Share of the course at this place or below it. The P90 zone is the top 10 %: an exact 90th percentile stays out."
+        "percentile": "The ranking places students who passed every mandatory challenge and never lost a life first. XP orders students within each group. Only top places meeting both requirements can be in P90."
       },
       "roadmap": {
         "label": "Ranking scope",
         "course": "Entire course"
       },
       "summary": {
-        "label": "Students by zone",
-        "promo": "Promoted",
-        "regular": "Regular",
-        "free": "Free"
+        "label": "Ranking candidacy and risk",
+        "promo": "Candidates",
+        "regular": "Not candidates",
+        "free": "At risk"
       }
     },
     "detail": {
@@ -16430,14 +16441,22 @@
       "noScoreHint": "No challenges attempted",
       "lives": "Lives",
       "livesOf": "{{ lives }} of {{ max }} lives",
-      "closing": "Course closing",
+      "closing": "Promotion at course close",
+      "provisional": "The teacher confirms the final academic status when the course closes.",
+      "promotionReason": {
+        "inactive": "P90 places activate when the course has at least 10 enrolled students.",
+        "requirements": "A general ranking position does not grant a P90 place: both conditions below must be met first.",
+        "inside": "Meets the conditions and occupies a P90 place.",
+        "outside": "Meets the conditions but is outside the available P90 places."
+      },
+      "progressResources": "Progress and resources",
       "badges": "Badges",
       "lostLives": "Lost lives",
       "exercises": "Exercises",
       "mandatory": "Mandatory",
       "candidate": "Promotion candidate",
       "risk": "Regularity at risk",
-      "regular": "Regular",
+      "regular": "Not a candidate",
       "noZones": "No zones yet",
       "earned": "Earned",
       "locked": "Locked",
@@ -16457,14 +16476,16 @@
         "top": "First place"
       },
       "checklist": {
-        "title": "Promotion conditions",
-        "zone": "Be in the top 10 % of the course (P90)",
-        "zoneOff": "The zones turn on with 10 or more enrolled",
+        "title": "Conditions for a P90 place",
         "lostLives": "Lose no lives",
         "lostLivesValue": "{{ n }} lost",
-        "mandatory": "Pass every mandatory item",
-        "mandatoryValue": "{{ pct }} % passed",
-        "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
+        "mandatory": "Mandatory challenges passed",
+        "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
+        "mandatoryEmptyBadge": "No challenges",
+        "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory challenges passed ({{ pct }} %)",
+        "mandatoryNote": "The remaining challenges are not recorded as passed; some may not have been attempted.",
+        "toComplete": "To complete",
         "ok": "Met",
         "pending": "Pending",
         "failed": "Not met",
@@ -16477,9 +16498,9 @@
     "help": {
       "promo": {
         "title": "Promotion requirements",
-        "step1": "Be in the top XP decile of the course (P90 zone). With the same XP, the place goes by more badges, fewer lost lives, more passed exercises and who reached that XP first, in that order.",
-        "step2": "Have 100% of the assigned mandatory activities completed.",
-        "step3": "Have 0 lost lives in challenges with attempt limits."
+        "step1": "The ranking places students who meet the promotion requirements first, then orders each group by XP and its tiebreakers. Only the top eligible places enter P90.",
+        "step2": "Complete and pass every mandatory challenge in the course.",
+        "step3": "Never lose a life during the course."
       }
     },
     "cinematic": {
