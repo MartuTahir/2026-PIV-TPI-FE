@@ -57,12 +57,15 @@ describe('community notification visuals', () => {
     });
   });
 
-  it.each(['HIDE', 'LOCK', 'CLOSE'])('marks moderation action %s as restrictive', action => {
-    expect(notificationVisual('SISTEMA', 'COMMUNITY_CONTENT_MODERATED', { action })).toEqual({
-      icon: 'chat',
-      tone: 'danger',
-    });
-  });
+  it.each(['HIDE', 'DUPLICATE', 'LOCK', 'CLOSE'])(
+    'marks moderation action %s as restrictive',
+    action => {
+      expect(notificationVisual('SISTEMA', 'COMMUNITY_CONTENT_MODERATED', { action })).toEqual({
+        icon: 'chat',
+        tone: 'danger',
+      });
+    },
+  );
 
   it.each(['RESTORE', 'UNLOCK', 'REOPEN'])('marks moderation action %s as restorative', action => {
     expect(notificationVisual('SISTEMA', 'COMMUNITY_CONTENT_MODERATED', { action })).toEqual({
@@ -71,8 +74,8 @@ describe('community notification visuals', () => {
     });
   });
 
-  it.each([{ action: 'DUPLICATE' }, { action: 'new_action' }, { action: 42 }, {}])(
-    'uses an informational moderation visual for uncertain action %o',
+  it.each([{ action: 'new_action' }, { action: 42 }, {}])(
+    'uses an informational moderation visual for unknown action %o',
     params => {
       expect(notificationVisual('SISTEMA', 'COMMUNITY_CONTENT_MODERATED', params)).toEqual({
         icon: 'chat',

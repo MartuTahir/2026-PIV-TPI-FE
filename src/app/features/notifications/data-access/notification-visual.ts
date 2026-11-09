@@ -48,6 +48,18 @@ const COMMUNITY_VISUALS: Readonly<Record<string, NotificationVisual>> = {
   COMMUNITY_MODERATOR_ASSIGNMENT_CHANGED: { icon: 'users', tone: 'info' },
 };
 
+/**
+ * Moderation actions that sanction the author. Mirrors the community service's
+ * `ModerationAction.requiresReason()`: an action that needs a written reason is restrictive.
+ * The reversible ones (RESTORE, REOPEN, UNLOCK) and any unknown action stay informational.
+ */
+const RESTRICTIVE_MODERATION_ACTIONS: ReadonlySet<string> = new Set([
+  'HIDE',
+  'DUPLICATE',
+  'CLOSE',
+  'LOCK',
+]);
+
 const COMMUNITY_FALLBACK: NotificationVisual = { icon: 'users', tone: 'info' };
 const FALLBACK_VISUAL: NotificationVisual = { icon: 'bell', tone: 'neutral' };
 
@@ -61,7 +73,7 @@ export function notificationVisual(
   if (type === 'COMMUNITY_CONTENT_MODERATED') {
     const action =
       typeof params?.['action'] === 'string' ? params['action'].trim().toUpperCase() : '';
-    return { icon: 'chat', tone: ['HIDE', 'LOCK', 'CLOSE'].includes(action) ? 'danger' : 'info' };
+    return { icon: 'chat', tone: RESTRICTIVE_MODERATION_ACTIONS.has(action) ? 'danger' : 'info' };
   }
   if (type.startsWith('COMMUNITY_')) return COMMUNITY_VISUALS[type] ?? COMMUNITY_FALLBACK;
 
