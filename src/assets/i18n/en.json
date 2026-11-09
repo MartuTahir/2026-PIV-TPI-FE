@@ -563,7 +563,8 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment.",
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -7433,8 +7434,15 @@
         "raiseTo": "Raise my bid to {{ n }} coins",
         "raiseOne": "Raise my bid to {{ n }} coin",
         "sending": "Bid sent",
-        "outbid": "You were outbid. Bid again to get back to first place."
-      }
+        "outbid": "You were outbid. Bid again to get back to first place.",
+        "excludedNotice": "You withdrew your bid and can no longer bid in this auction"
+      },
+      "withdrawConfirm": {
+        "title": "Withdraw your bid?",
+        "message": "If you withdraw your bid, you will not be able to bid in this auction again. The refund of your coins may take a moment.",
+        "confirm": "Withdraw bid"
+      },
+      "withdrawSuccessRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing and may take a moment."
     },
     "orders": {
       "statusLabel": "Status",

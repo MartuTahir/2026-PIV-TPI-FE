@@ -563,7 +563,8 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario.",
       "ROADMAP_RULE_SELF_REFERENCE": "La regla exige un elemento de esta misma sección. Quitalo y guardá de nuevo.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "La regla exige un nodo opcional, que el alumno puede saltear. Quitalo y guardá de nuevo.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones.",
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Retiraste tu oferta, ya no podés pujar en esta subasta."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -7433,8 +7434,15 @@
         "raiseTo": "Mejorar mi puja a {{ n }} monedas",
         "raiseOne": "Mejorar mi puja a {{ n }} moneda",
         "sending": "Puja enviada",
-        "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar."
-      }
+        "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar.",
+        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta"
+      },
+      "withdrawConfirm": {
+        "title": "¿Retirar tu oferta?",
+        "message": "Si retirás tu oferta no vas a poder volver a pujar en esta subasta. La devolución de tus monedas puede demorar unos instantes.",
+        "confirm": "Retirar oferta"
+      },
+      "withdrawSuccessRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso y puede demorar unos instantes."
     },
     "orders": {
       "statusLabel": "Estado",

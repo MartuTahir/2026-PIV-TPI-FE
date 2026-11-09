@@ -7,6 +7,8 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 import {
+  AUCTION_ERROR_CODES,
+  isStudentExcludedError,
   CHEST_ERROR_CODES,
   CHEST_ERROR_KEYS,
   CHEST_ERROR_SLUGS,
@@ -313,5 +315,54 @@ describe('marketErrorMessage for goals', () => {
     expect(
       marketErrorMessage(i18n, apiError('reward-item-type-not-allowed', 400, ''), 'fallback'),
     ).toBe('Solo se permiten ítems tipo escudo o potenciador por examen.');
+  });
+});
+
+describe('isStudentExcludedError', () => {
+  it('returns true for ApiError with MARKET_AUCTION_BID_STUDENT_EXCLUDED and 403', () => {
+    const error = apiError(
+      'access-denied',
+      403,
+      'No podés ofertar en esta subasta.',
+      [],
+      AUCTION_ERROR_CODES.STUDENT_EXCLUDED,
+    );
+    expect(isStudentExcludedError(error)).toBe(true);
+  });
+
+  it('returns true for HttpErrorResponse with 403 and code in body', () => {
+    const error = new HttpErrorResponse({
+      status: 403,
+      error: { code: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED' },
+    });
+    expect(isStudentExcludedError(error)).toBe(true);
+  });
+
+  it('returns true for raw error object with excluded code', () => {
+    expect(isStudentExcludedError({ code: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED' })).toBe(true);
+  });
+
+  it('returns false for 403 with different code or without code', () => {
+    const otherCode = new HttpErrorResponse({
+      status: 403,
+      error: { code: 'NOT_ENROLLED' },
+    });
+    expect(isStudentExcludedError(otherCode)).toBe(false);
+
+    const noCode = new HttpErrorResponse({ status: 403 });
+    expect(isStudentExcludedError(noCode)).toBe(false);
+  });
+
+  it('returns false for non-403 status even with matching code', () => {
+    const error500 = new HttpErrorResponse({
+      status: 500,
+      error: { code: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED' },
+    });
+    expect(isStudentExcludedError(error500)).toBe(false);
+  });
+
+  it('returns false for non-error or null', () => {
+    expect(isStudentExcludedError(null)).toBe(false);
+    expect(isStudentExcludedError(undefined)).toBe(false);
   });
 });
