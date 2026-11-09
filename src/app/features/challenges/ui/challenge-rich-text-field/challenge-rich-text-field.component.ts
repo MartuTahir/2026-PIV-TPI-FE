@@ -87,7 +87,6 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   readonly title = model('');
   readonly description = model('');
   readonly mode = model<'rich' | 'manual'>('rich');
-  readonly formatHidden = model(false);
   readonly disabled = input(false);
   readonly readOnly = input(false);
   readonly titleError = input('');

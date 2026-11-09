@@ -96,11 +96,26 @@ describe('challenge HTML', () => {
     expect(isHtmlDescription('Usá `<p>` para párrafos')).toBe(false);
     expect(normalizeDescription('Usá `<p>` para párrafos')).toContain('<code>&lt;p&gt;</code>');
   });
-  it('treats a description as HTML only when it starts with a block tag', () => {
+  it('detects HTML saved by the old editor, even when it starts with text', () => {
     expect(isHtmlDescription('<p>x</p>')).toBe(true);
     expect(isHtmlDescription('  \n<div>x</div>')).toBe(true);
+    expect(isHtmlDescription('hola <strong>mundo</strong>')).toBe(true);
+    expect(isHtmlDescription('ver la <a href="https://x.test">guía</a>')).toBe(true);
+    expect(isHtmlDescription('<strong>Atención:</strong> leé todo')).toBe(true);
+  });
+  it('renders old descriptions that start with text or a format tag as HTML', () => {
+    expect(normalizeDescription('hola <strong>mundo</strong>')).toBe('hola <strong>mundo</strong>');
+    expect(normalizeDescription('<strong>Atención:</strong> leé todo')).toBe(
+      '<strong>Atención:</strong> leé todo',
+    );
+    expect(normalizeDescription('ver la <a href="https://x.test">guía</a>')).toBe(
+      'ver la <a href="https://x.test" rel="noopener noreferrer" target="_blank">guía</a>',
+    );
+  });
+  it('keeps Markdown that only mentions a tag that is never closed', () => {
     expect(isHtmlDescription('Usá <div> para **agrupar**')).toBe(false);
     expect(isHtmlDescription('Usá <p> y <ul> en tu página')).toBe(false);
+    expect(isHtmlDescription('Usá `<b>x</b>` para negrita')).toBe(false);
   });
   it('keeps the Markdown of a description that mentions a tag in the middle', () => {
     const html = normalizeDescription('Usá <div> para **agrupar**');

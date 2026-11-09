@@ -284,15 +284,22 @@ export function buildPreviewDocument(title: string, descriptionHtml: string): st
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>${PREVIEW_STYLE}</style></head><body>${heading}${sanitizeDescriptionHtml(descriptionHtml)}</body></html>`;
 }
 
+const HTML_DESCRIPTION_TAGS =
+  'p|br|hr|strong|b|em|i|u|s|small|sub|sup|mark|code|pre|a|ul|ol|li|dl|dt|dd|blockquote|h[1-6]|div|span|section|article|header|footer|main|aside|nav|figure|details|table|tr|td|th';
+const STARTS_WITH_TAG = new RegExp(`^\\s*<(?:${HTML_DESCRIPTION_TAGS})\\b`, 'i');
+const HAS_TAG_PAIR = new RegExp(`<(${HTML_DESCRIPTION_TAGS})\\b[^>]*>[\\s\\S]*?</\\1\\s*>`, 'i');
+
 /**
- * True for a description saved as HTML before descriptions became Markdown. The old editor always
- * saved HTML that began with a block tag, so only that counts: a tag in the middle of the text
- * (`Usá <div> para **agrupar**`) is Markdown that mentions a tag, and shows as text.
+ * True for a description saved as HTML before descriptions became Markdown. The old editor saved
+ * the sanitized text as typed, so it may begin with plain text (`hola <strong>mundo</strong>`).
+ * It counts as HTML when it starts with an allowed tag, or holds a tag that opens and closes
+ * outside Markdown code. A tag that is never closed (`Usá <div> para **agrupar**`) is Markdown that
+ * mentions a tag, and shows as text.
  */
 export function isHtmlDescription(text: string): boolean {
-  return /^\s*<(?:p|div|ul|ol|dl|h[1-6]|pre|blockquote|table|section|article|header|footer|main|aside|nav|figure|details)\b/i.test(
-    text,
-  );
+  if (STARTS_WITH_TAG.test(text)) return true;
+  const outsideCode = text.replace(/(`{3,}|~{3,})[\s\S]*?(?:\1|$)/g, '').replace(/`[^`\n]*`/g, '');
+  return HAS_TAG_PAIR.test(outsideCode);
 }
 
 /** Beyond this many `*` and `_`, marked's emphasis parsing gets slow: the text is shown as typed. */
