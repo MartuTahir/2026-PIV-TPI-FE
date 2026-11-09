@@ -17,6 +17,7 @@ import {
   GenericOtpInput,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../core/i18n';
 import type { StrongConfirmation } from '../../data-access/privacy.models';
 
@@ -32,7 +33,15 @@ import type { StrongConfirmation } from '../../data-access/privacy.models';
 @Component({
   selector: 'app-strong-confirmation-dialog',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericInput, GenericModal, GenericOtpInput, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericModal,
+    GenericOtpInput,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-modal

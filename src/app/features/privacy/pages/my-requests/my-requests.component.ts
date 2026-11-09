@@ -16,6 +16,7 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ExportService } from '../../../../core/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { createConfirmFlow } from '../../data-access/confirm-flow';
@@ -48,6 +49,7 @@ const WITHDRAWABLE = ['RECEIVED', 'IDENTITY_VERIFIED', 'IN_REVIEW', 'APPROVED'];
     GenericPagination,
     GenericTable,
     GenericTableCell,
+    OverlayFocusDirective,
     RequestTimelineComponent,
     TPipe,
   ],

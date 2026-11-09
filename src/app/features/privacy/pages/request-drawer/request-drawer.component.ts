@@ -33,6 +33,7 @@ import {
 
 import { tap } from 'rxjs';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { createConfirmFlow } from '../../data-access/confirm-flow';
 import { elevationMinutesLeft } from '../../data-access/deadline';
@@ -85,6 +86,7 @@ const TAB_IDS = ['identity', 'terms', 'inventory', 'decision', 'execution'] as c
     GenericTabs,
     GenericTextarea,
     NgTemplateOutlet,
+    OverlayFocusDirective,
     RequestTimelineComponent,
     TPipe,
   ],
