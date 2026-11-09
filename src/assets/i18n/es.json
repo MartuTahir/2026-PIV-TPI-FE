@@ -559,7 +559,10 @@
       "COURSE_IMPORT_SUBJECT_CREATE_FORBIDDEN": "No tenés permiso para crear materias. Elegí una existente en el selector de materia.",
       "COURSE_IMPORT_GITHUB_RATE_LIMITED": "GitHub limitó las solicitudes por un momento. Esperá {{ retryAfterSeconds }} segundos y volvé a intentar.",
       "UNAUTHENTICATED": "Tu sesión no es válida o venció. Iniciá sesión de nuevo para continuar.",
-      "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario."
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario.",
+      "ROADMAP_RULE_SELF_REFERENCE": "La regla exige un elemento de esta misma sección. Quitalo y guardá de nuevo.",
+      "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "La regla exige un nodo opcional, que el alumno puede saltear. Quitalo y guardá de nuevo.",
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -11235,7 +11238,10 @@
         "emptyTitle": "No hay alertas registradas",
         "emptyDescription": "No se detectaron transgresiones de umbrales en los indicadores monitoreados.",
         "searchLabel": "Buscar alertas",
-        "indicatorFilter": { "label": "Indicador", "all": "Todos los indicadores" },
+        "indicatorFilter": {
+          "label": "Indicador",
+          "all": "Todos los indicadores"
+        },
         "searchPlaceholder": "Indicador, curso o detalle…",
         "status": {
           "label": "Estado",
@@ -35882,7 +35888,14 @@
       "title": "Reglas de la unidad",
       "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
       "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
-      "empty": "No hay otras unidades para elegir todavía."
+      "empty": "No hay otras unidades para elegir todavía.",
+      "blocked": {
+        "nodeContainment": "No podés elegir un nodo de esta misma sección.",
+        "sectionContainment": "No se puede elegir: contiene a esta sección o está dentro de ella.",
+        "self": "Es esta misma sección.",
+        "cycle": "No se puede elegir: ya depende de esta sección y cerraría un ciclo.",
+        "other": "No se puede elegir: {{reason}}"
+      }
     }
   },
   "challengePreview": {

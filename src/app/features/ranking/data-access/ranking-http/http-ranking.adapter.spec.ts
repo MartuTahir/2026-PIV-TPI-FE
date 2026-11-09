@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
@@ -215,6 +215,30 @@ describe('HttpRankingAdapter', () => {
 
     expect(view.rows[0]).toMatchObject({ name: 'Lucía', fileNumber: '51234' });
     expect(view.identityIncomplete).toBe(false);
+  });
+
+  it('reads the student profile through the cohort endpoint when the caller is a professor', async () => {
+    (TestBed.inject(AuthService).currentUser as unknown as WritableSignal<Record<string, unknown>>).update(
+      user => ({ ...user, role: 'PROFESSOR' }),
+    );
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: 'u1' })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http
+      .expectOne(req => req.url.endsWith(`/users/profile/u1/cohorts/${COURSE}`))
+      .flush({ id: 'u1', first_names: 'Lucía', last_names: 'Pérez', avatar_url: null });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({ name: 'Lucía' });
   });
 
   it('does not flag an empty staff view even if Courses cannot be read', async () => {
