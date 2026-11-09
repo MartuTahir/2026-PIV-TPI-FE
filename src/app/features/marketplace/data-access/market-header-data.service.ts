@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService, skipErrorToast } from '../../../core/http';
+import { HttpGenericService, skipErrorToast, valueOr } from '../../../core/http';
 import { AccountingApiService } from '../../accounting/data-access/accounting-http/accounting-api.service';
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../accounting/data-access/accounting.service';
@@ -87,10 +87,13 @@ export class MarketHeaderDataService {
     return account && { available: account.availableBalance, reserved: account.reservedBalance };
   }
 
-  /** Full account behind the course header, shared with the dashboard resources bar. */
+  /**
+   * Full account behind the course header, shared with the dashboard resources bar:
+   * `undefined` while it is loading or after it failed (see `accountErrorOf`).
+   */
   accountOf(courseId: string | undefined): BackendAccountState | undefined {
     return courseId !== undefined && courseId === this.accountCourse()
-      ? this.account.value()
+      ? valueOr(this.account, undefined)
       : undefined;
   }
 
