@@ -33,11 +33,24 @@ import { petSpec } from './mascot/help-mascot.catalog';
 import type { StageArea } from './mascot/help-mascot.renderer';
 import { StaffHintComponent } from './staff-hint.component';
 
-/** Width in px of the free column beside the pop where the mascot stands. */
-const MASCOT_COLUMN = 112;
+/** Width in px of the place where the mascot stands. */
+const MASCOT_WIDTH = 112;
+/**
+ * Free strip in px between the mascot and the pop. A wide model (the drone) is drawn wider than
+ * `MASCOT_WIDTH` and would cover the text of the pop without it.
+ */
+const MASCOT_CLEARANCE = 40;
+/** Width in px of the free column beside the pop: the place of the mascot plus the free strip. */
+const MASCOT_COLUMN = MASCOT_WIDTH + MASCOT_CLEARANCE;
 /** The pop sits this far from the button when there is a mascot, so the mascot fits between. */
 const MASCOT_GAP = MASCOT_COLUMN + 8;
 const DEFAULT_GAP = 8;
+/**
+ * Height in px of the place where the mascot stands. It is fixed: the mascot is scaled to this
+ * height, so it looks the same size whatever the height of the pop (more text, longer steps).
+ */
+const MASCOT_HEIGHT = 220;
+
 /** Below this screen width there is no room beside the pop: the help shows without mascot. */
 const MIN_WIDTH_FOR_MASCOT = 560;
 /** Width in px of the pop. */
@@ -157,6 +170,10 @@ export class HelpHintComponent {
   /** True while this hint put its mascot on stage and has not taken it down yet. */
   private mascotShown = false;
   private currentPet: HelpMascot | null = null;
+  /** The pet this hint already asked the stage to load, so it asks once per pet. */
+  private warmedPet: string | null = null;
+  /** Cancels the early load that waits for the browser to be idle, if one is waiting. */
+  private cancelIdleWarmUp: (() => void) | null = null;
   /** The pop is fading out: it closes when that finishes. */
   private closing = false;
   /** Counts the closings: a fade-out that ends late must not close a help opened again meanwhile. */
@@ -309,7 +326,51 @@ export class HelpHintComponent {
       });
     });
 
-    inject(DestroyRef).onDestroy(() => this.takeMascotDown());
+    // The 3D library and the model are heavy: they load while the browser is idle, as soon as the
+    // "i" is drawn with a pet and room for it, so the first time the help opens there is no wait.
+    effect(() => {
+      if (this.pet() === null || !this.wide()) return;
+      untracked(() => this.warmUpWhenIdle());
+    });
+
+    inject(DestroyRef).onDestroy(() => {
+      this.cancelIdleWarmUp?.();
+      this.takeMascotDown();
+    });
+  }
+
+  /**
+   * Loads the mascot now, without showing it. Called when the pointer or the focus reaches the
+   * "i" (the help is about to open) and when the browser is idle. Does nothing without a pet or
+   * without room for it, and asks the stage only once per pet.
+   */
+  protected warmUp(): void {
+    const pet = this.pet();
+    if (pet === null || !this.wide()) return;
+    const key = `${pet.kind}:${pet.variant ?? 'A'}`;
+    if (this.warmedPet === key) return;
+    this.warmedPet = key;
+    void this.stage.preload(pet.kind, pet.variant);
+  }
+
+  /** Waits for the browser to be idle (or a short delay where it cannot tell) and then warms up. */
+  private warmUpWhenIdle(): void {
+    this.cancelIdleWarmUp?.();
+    const view = this.document.defaultView;
+    if (!view) return;
+    let finished = false;
+    const run = (): void => {
+      finished = true;
+      this.cancelIdleWarmUp = null;
+      this.warmUp();
+    };
+    if (typeof view.requestIdleCallback === 'function') {
+      const id = view.requestIdleCallback(run, { timeout: 3000 });
+      if (!finished) this.cancelIdleWarmUp = (): void => view.cancelIdleCallback(id);
+    } else {
+      const id = view.setTimeout(run, 1500);
+      if (!finished) this.cancelIdleWarmUp = (): void => view.clearTimeout(id);
+    }
   }
 
   /** Reads where the button is now and keeps the side the pop should grow towards. */
@@ -497,13 +558,23 @@ export class HelpHintComponent {
     const pop = this.panelElement()?.getBoundingClientRect();
     const button = this.buttonRect();
     if (!pop || !button) return null;
-    let left: number;
-    if (pop.left >= button.right) left = pop.left - MASCOT_COLUMN;
-    else if (pop.right <= button.left) left = pop.right;
+    const popOnRight = pop.left >= button.right;
+    let columnLeft: number;
+    if (popOnRight) columnLeft = pop.left - MASCOT_COLUMN;
+    else if (pop.right <= button.left) columnLeft = pop.right;
     else return null;
-    const screen = this.document.defaultView?.innerWidth ?? Number.POSITIVE_INFINITY;
-    if (left < 0 || left + MASCOT_COLUMN > screen) return null;
-    return { left, top: pop.top, width: MASCOT_COLUMN, height: pop.height };
+    const view = this.document.defaultView;
+    const screen = view?.innerWidth ?? Number.POSITIVE_INFINITY;
+    if (columnLeft < 0 || columnLeft + MASCOT_COLUMN > screen) return null;
+    // The mascot stands at the end of the column that is far from the pop, so the free strip
+    // stays next to the pop.
+    const left = popOnRight ? columnLeft : columnLeft + MASCOT_CLEARANCE;
+    // Fixed height, centred on the pop and kept inside the screen: the size of the mascot must not
+    // follow the size of the pop.
+    const screenHeight = view?.innerHeight ?? Number.POSITIVE_INFINITY;
+    const centred = pop.top + (pop.height - MASCOT_HEIGHT) / 2;
+    const top = Math.max(0, Math.min(centred, screenHeight - MASCOT_HEIGHT));
+    return { left, top, width: MASCOT_WIDTH, height: MASCOT_HEIGHT };
   }
 
   /** True when the click fell on the column where the mascot stands. */
