@@ -353,12 +353,27 @@
           </div>
 
           <div class="answer-form">
-            <generic-textarea
+            <!-- Same WYSIWYG editor as questions (#2294); the answer is still sent as Markdown. -->
+            <generic-markdown-editor
+              variant="wysiwyg"
               [label]="'community.thread.yourAnswerTitle' | t"
               [placeholder]="'community.thread.answerPlaceholder' | t"
               [value]="answerText()"
               [disabled]="isSubmitting()"
               (valueChange)="answerText.set($event)"
+              [toolbarLabel]="'community.richEditor.toolbar.label' | t"
+              [boldLabel]="'community.richEditor.toolbar.bold' | t"
+              [italicLabel]="'community.richEditor.toolbar.italic' | t"
+              [codeLabel]="'community.richEditor.toolbar.code' | t"
+              [linkLabel]="'community.richEditor.toolbar.link' | t"
+              [bulletListLabel]="'community.richEditor.toolbar.list' | t"
+              [headingLabel]="'community.richEditor.toolbar.heading' | t"
+              [quoteLabel]="'community.richEditor.toolbar.quote' | t"
+              [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
+              [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
+              [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
+              [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
+              [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
             />
 
             <app-post-attachment-upload
@@ -522,8 +537,9 @@
                             </generic-callout>
                           }
 
-                          <generic-textarea
-                            [id]="'edit-answer-content-input-' + answer.id"
+                          <generic-markdown-editor
+                            #answerEditEditor
+                            variant="wysiwyg"
                             [label]="'community.thread.edit.contentLabel' | t"
                             [required]="true"
                             [showCount]="true"
@@ -536,6 +552,22 @@
                                 : ''
                             "
                             (valueChange)="editAnswerContent.set($event)"
+                            [toolbarLabel]="'community.richEditor.toolbar.label' | t"
+                            [boldLabel]="'community.richEditor.toolbar.bold' | t"
+                            [italicLabel]="'community.richEditor.toolbar.italic' | t"
+                            [codeLabel]="'community.richEditor.toolbar.code' | t"
+                            [linkLabel]="'community.richEditor.toolbar.link' | t"
+                            [bulletListLabel]="'community.richEditor.toolbar.list' | t"
+                            [headingLabel]="'community.richEditor.toolbar.heading' | t"
+                            [quoteLabel]="'community.richEditor.toolbar.quote' | t"
+                            [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
+                            [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
+                            [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
+                            [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
+                            [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
+                            [countLabel]="'community.richEditor.counter.count' | t"
+                            [limitLabel]="'community.richEditor.counter.limit' | t"
+                            [nearLimitLabel]="'community.richEditor.counter.nearLimit' | t"
                           />
 
                           @if (isAnswerReasonRequired()) {

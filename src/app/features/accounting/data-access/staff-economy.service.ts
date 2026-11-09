@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
@@ -12,7 +12,14 @@ import {
 } from '../../courses/data-access/cohort-participant.models';
 import { ACCOUNTING_ENDPOINTS } from './accounting-http/accounting-endpoints';
 import type { BackendHistoryPage } from './accounting-http/backend-accounting.dto';
-import type { CoinGrantPolicy, CoinGrantRequest, CoinGrantResponse } from './coin-adjustment';
+import {
+  COURSE_BALANCES_PAGE_SIZE,
+  type CoinGrantPolicy,
+  type CoinGrantRequest,
+  type CoinGrantResponse,
+  type CourseBalance,
+  type DraftAccounts,
+} from './coin-adjustment';
 import { readAllPages } from './read-all-pages';
 import {
   BackendSale,
@@ -235,6 +242,60 @@ export class StaffEconomyService {
       ACCOUNTING_ENDPOINTS.coinGrants(courseId),
       request,
       { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Students with an active account in the cohort: the only ones an adjustment can reach. Every
+   * page of `.../accounts/balances`, quiet: the panel says the list could not be read.
+   */
+  activeAccountsResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<ReadonlySet<string> | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        readAllPages(
+          page =>
+            this.http.get<{ content: CourseBalance[]; totalPages?: number }>(
+              ACCOUNTING_ENDPOINTS.courseBalances(id),
+              {
+                params: { page, size: COURSE_BALANCES_PAGE_SIZE, status: 'ACTIVE' },
+                context: skipErrorToast(),
+              },
+            ),
+          account => account.studentId,
+          first => first.totalPages,
+          (first, content) => ({ ...first, content }),
+        ).pipe(map(({ content }) => new Set(content.map(account => account.studentId)))),
+    });
+  }
+
+  /**
+   * The accounts of some students of a cohort, active and inactive, in reads of at most 100
+   * students each. Quiet: it only adds the detail of a refused adjustment, which is told anyway.
+   */
+  draftAccounts(courseId: string, studentIds: readonly string[]): Observable<DraftAccounts> {
+    const chunks: string[][] = [];
+    for (let start = 0; start < studentIds.length; start += COURSE_BALANCES_PAGE_SIZE) {
+      chunks.push(studentIds.slice(start, start + COURSE_BALANCES_PAGE_SIZE));
+    }
+    const read = (status: 'ACTIVE' | 'INACTIVE'): Observable<CourseBalance[]> =>
+      forkJoin(
+        chunks.map(ids =>
+          this.http
+            .get<{ content: CourseBalance[] }>(ACCOUNTING_ENDPOINTS.courseBalances(courseId), {
+              params: { size: COURSE_BALANCES_PAGE_SIZE, status, student_id: ids },
+              context: skipErrorToast(),
+            })
+            .pipe(map(page => page.content)),
+        ),
+      ).pipe(map(pages => pages.flat()));
+    return forkJoin({ active: read('ACTIVE'), inactive: read('INACTIVE') }).pipe(
+      map(({ active, inactive }) => ({
+        active: new Map(active.map(account => [account.studentId, account])),
+        inactive: new Set(inactive.map(account => account.studentId)),
+      })),
     );
   }
 }

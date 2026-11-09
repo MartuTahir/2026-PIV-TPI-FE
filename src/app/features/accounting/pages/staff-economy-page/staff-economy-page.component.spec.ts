@@ -811,6 +811,7 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     adjustHistoryStudent(): void;
     adjustOpen(): boolean;
     adjustPreselected(): readonly string[];
+    adjustStudents(): readonly { userId: string }[];
   }
   const page = (): AdjustApi => fixture.componentInstance as unknown as AdjustApi;
 
@@ -934,5 +935,49 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
     );
     await settle();
     expect(http.match(request => request.url.endsWith('/coin-grants/policy')).length).toBe(1);
+  });
+
+  it('offers only the students with an active account in the course', async () => {
+    await settle();
+    // In camelCase, as the case-converter interceptor hands it over: the panel renders with it.
+    http
+      .expectOne(candidate => candidate.url.endsWith('/coin-grants/policy'))
+      .flush({
+        allowedTargets: ['SINGLE', 'SELECTED'],
+        debitEnabled: true,
+        maxAmount: 100,
+        maxStudents: null,
+        concepts: [CONCEPT],
+      });
+    await settle();
+    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
+    page().adjustHistoryStudent();
+    await settle();
+    for (const request of http.match(
+      candidate =>
+        candidate.url.endsWith('/participants') && candidate.params.get('role') === 'STUDENT',
+    )) {
+      request.flush({
+        content: [
+          { userId: 's1', fullName: 'Ana Real', studentNumber: '1' },
+          { userId: 's2', fullName: 'Luis Gómez', studentNumber: '2' },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 1,
+      });
+    }
+    const accounts = http.expectOne(request =>
+      request.url.endsWith('/courses/c1/accounts/balances'),
+    );
+    expect(accounts.request.params.get('status')).toBe('ACTIVE');
+    accounts.flush({ content: [{ studentId: 's2' }], totalPages: 1 });
+    await settle();
+    expect(
+      page()
+        .adjustStudents()
+        .map(student => student.userId),
+    ).toEqual(['s2']);
   });
 });
