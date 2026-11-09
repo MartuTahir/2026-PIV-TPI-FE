@@ -14,7 +14,9 @@ import {
 } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { MascotComponent, MascotMood } from '../../../../../core/ui/mascot/mascot.component';
+import { MascotVisibilityService } from '../../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../../core/ui/mascot/mascot.component';
+import { PlatformMascotComponent } from '../../../../../core/ui/mascot/platform-mascot.component';
 
 import {
   GenericButton,
@@ -52,7 +54,7 @@ const MAX_QUESTION_LENGTH = 1000;
     GenericCheckbox,
     GenericDisclosure,
     GenericTextarea,
-    MascotComponent,
+    PlatformMascotComponent,
     TPipe,
   ],
   template: `
@@ -60,7 +62,14 @@ const MAX_QUESTION_LENGTH = 1000;
       <header class="tutor-panel-header">
         <div class="tutor-panel-brand">
           <!-- Decorative: the status, the limit and the errors have their own text. -->
-          <app-mascot inline class="tutor-panel-mascot" [mood]="mood()" />
+          @if (mascotKind() !== 'NONE') {
+            <app-platform-mascot
+              inline
+              class="tutor-panel-mascot"
+              [kind]="mascotKind()"
+              [mood]="mood()"
+            />
+          }
           <div class="tutor-panel-heading">
             <h2 class="tutor-panel-title">{{ 'practicalUi.tutor.title' | t }}</h2>
             <p class="tutor-panel-subtitle">{{ 'practicalUi.tutor.subtitle' | t }}</p>
@@ -165,6 +174,7 @@ const MAX_QUESTION_LENGTH = 1000;
 })
 export class AttemptTutorPanelComponent {
   protected readonly i18n = inject(I18nPort);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
 
   /**
    * Messages already available in the current attempt conversation.

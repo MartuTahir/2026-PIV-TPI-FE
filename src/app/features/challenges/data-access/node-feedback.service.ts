@@ -15,6 +15,8 @@ export interface NodeCountedAttempt {
   state: string;
   countedAttemptId: string | null;
   countedScore: number | null;
+  /** Top of the scale the counted score is on (`max_score`); 100 for an engine that does not send it. */
+  maxScore?: number | null;
   verdict: string | null;
   attemptsLeft: number | null;
 }

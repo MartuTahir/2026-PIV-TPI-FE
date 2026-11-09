@@ -10,6 +10,7 @@ import {
   UrlTree,
 } from '@angular/router';
 import { Observable, of } from 'rxjs';
+import { afterEach, it } from 'vitest';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -21,12 +22,15 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
+import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { studentAttendanceRedirectGuard } from './data-access/student-attendance-redirect.guard';
+import { courseTeacherPanelGuard } from './data-access/course-teacher-panel.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
@@ -63,6 +67,77 @@ function routeAt(path: string): Route {
 }
 
 describe('COURSES_ROUTES', () => {
+  describe('the course question bank (#204)', () => {
+    const bankRoute = (): Route | undefined =>
+      routeAt(':cohortId').children?.find(child => child.path === 'question-bank');
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('keeps the course membership and teaching membership checks around every bank screen', () => {
+      expect(routeAt(':cohortId').canActivate).toContain(cohortMembershipGuard);
+      expect(bankRoute()?.canActivate).toEqual([cohortProfessorGuard]);
+      expect(bankRoute()?.children?.map(child => child.path)).toEqual([
+        '',
+        'questions/new',
+        'questions/:itemId/edit',
+        'import',
+      ]);
+    });
+
+    it.each([
+      ['GESTOR', ['theoretical-challenge.item.read'], 'ready', true],
+      ['PROFESSOR', ['theoretical-challenge.item.read'], 'ready', true],
+      ['GESTOR', [], 'ready', false],
+      ['PROFESSOR', ['practical-challenge.challenge.write'], 'ready', false],
+      ['ADMIN', [], 'ready', false],
+      ['STUDENT', ['theoretical-challenge.attempt.read'], 'ready', false],
+      ['GESTOR', [], 'error', true],
+      ['PROFESSOR', [], 'error', true],
+      ['ADMIN', [], 'error', false],
+      ['STUDENT', [], 'error', false],
+    ] as const)('matches a %s with %j and a %s snapshot: %s', (role, granted, state, expected) => {
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set(role);
+      tokenStore.authenticated.set(true);
+      const grants = new Set<string>(granted);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>(state),
+              has: (permission: string): boolean => grants.has(permission),
+            },
+          },
+        ],
+      });
+
+      const result = runCanMatchGuard(bankRoute()?.canMatch?.[0]);
+      if (expected) {
+        expect(result).toBe(true);
+      } else {
+        expect(result).toBeInstanceOf(UrlTree);
+        expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
+      }
+    });
+  });
+
+  it('registers both section and roadmap node edit pages with creation guards', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const kind of ['content', 'challenge']) {
+      for (const prefix of ['general', 'general/sections/:sectionId']) {
+        const edit = children.find(route => route.path === `${prefix}/${kind}/:nodeId/edit`);
+        const create = children.find(route => route.path === `${prefix}/${kind}/new`);
+        expect(edit?.loadComponent).toBeDefined();
+        expect(edit?.canMatch?.length).toBe(create?.canMatch?.length);
+        expect(edit?.canActivate).toEqual(create?.canActivate);
+        expect(edit?.canDeactivate).toEqual([unsavedChangesGuard]);
+      }
+    }
+  });
+
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);
@@ -78,7 +153,14 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      if (subroute === 'attendance' || subroute === 'parameters') {
+      if (subroute === 'attendance') {
+        // A student goes to their own attendance first; then the professor and capability guards.
+        expect(child?.canActivate?.[0]).toBe(studentAttendanceRedirectGuard);
+        expect(child?.canActivate?.[1]).toBe(cohortProfessorGuard);
+        expect(child?.canActivate?.length).toBe(3);
+        continue;
+      }
+      if (subroute === 'parameters') {
         // The second guard is the cohortCapabilityGuard of the tab, built per route.
         expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
         expect(child?.canActivate?.length).toBe(2);
@@ -341,6 +423,99 @@ describe('COURSES_ROUTES', () => {
     expect((result as UrlTree).toString()).toBe('/dashboard');
   });
 
+  describe('teacher panel tab', () => {
+    const teacherPanelRoute = (): Route | undefined =>
+      (routeAt(':cohortId').children ?? []).find(child => child.path === 'teacher-panel');
+
+    /** A session of one role, with the snapshot in the given state and these codes granted. */
+    function sessionOf(
+      role: 'PROFESSOR' | 'GESTOR' | 'ADMIN' | 'STUDENT',
+      granted: readonly string[],
+      state: CapabilityLoadState = 'ready',
+      routes: Route[] = [],
+    ): void {
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set(role);
+      tokenStore.authenticated.set(true);
+      const grants = new Set<string>(granted);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(routes),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>(state),
+              has: (permission: string): boolean => grants.has(permission),
+              ensureLoaded: (): Observable<CapabilityLoadState> => of(state),
+            },
+          },
+        ],
+      });
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('opens the tab only after the course membership check', () => {
+      expect(teacherPanelRoute()?.canMatch).toEqual([courseTeacherPanelGuard]);
+      expect(teacherPanelRoute()?.canActivate).toEqual([cohortProfessorGuard]);
+    });
+
+    it.each([
+      ['PROFESSOR', ['backoffice.reports.read'], 'ready', true],
+      ['GESTOR', ['backoffice.reports.read'], 'ready', true],
+      // The GESTOR pack without the code: the Backoffice would answer 403, so no tab.
+      ['GESTOR', [], 'ready', false],
+      ['ADMIN', ['backoffice.reports.read'], 'ready', false],
+      // The exclusion of the ADMIN wins over the role fallback while the snapshot loads.
+      ['ADMIN', [], 'loading', false],
+      ['STUDENT', [], 'ready', false],
+    ] as const)(
+      'opens the tab to a %s with %j and a %s snapshot: %s',
+      (role, granted, state, expected) => {
+        sessionOf(role, granted, state);
+
+        expect(runCanMatchGuard(teacherPanelRoute()?.canMatch?.[0]) === true).toBe(expected);
+      },
+    );
+
+    it('sends an ADMIN who follows a link to the tab to the Backoffice panel of that course', async () => {
+      // GIVEN an ADMIN who reads the panel from the Backoffice, inside an organization
+      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', [
+        {
+          path: 'o/:slug/courses/:cohortId/teacher-panel',
+          canMatch: [courseTeacherPanelGuard],
+          component: AiRouteStub,
+        },
+        { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
+        { path: 'o/:slug/dashboard', component: AiRouteStub },
+      ]);
+      const router = TestBed.inject(Router);
+
+      // WHEN the link of the course tab is opened
+      await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
+
+      // THEN the same course opens in the Backoffice panel, never the dashboard
+      expect(router.url).toBe('/o/tup/admin/reports/teacher/cohort-1');
+    });
+
+    it('still sends a student who follows the link to the dashboard', async () => {
+      sessionOf('STUDENT', [], 'ready', [
+        {
+          path: 'o/:slug/courses/:cohortId/teacher-panel',
+          canMatch: [courseTeacherPanelGuard],
+          component: AiRouteStub,
+        },
+        { path: 'o/:slug/dashboard', component: AiRouteStub },
+      ]);
+      const router = TestBed.inject(Router);
+
+      await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
+
+      expect(router.url).toBe('/o/tup/dashboard');
+    });
+  });
+
   for (const path of ['grades/corrections', 'grades/appeals']) {
     it(`opens ${path} with the theoretical correction code its backend asks for, not the engine one`, () => {
       const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
@@ -461,8 +636,8 @@ describe('COURSES_ROUTES', () => {
   });
 
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
-    // Two routes share the path: the managing one (professor) and the embedded student one, which
-    // the `canMatch` on the catalog capability keeps apart.
+    // Two routes share the path: the managing one (professor) and the student one, shown outside
+    // the course, which the `canMatch` on the catalog capability keeps apart.
     const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
@@ -471,12 +646,12 @@ describe('COURSES_ROUTES', () => {
       market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
     const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
-    const embedded = markets.find(market => market.data?.['embedded'] === true);
+    const student = markets.find(market => market.data?.['outsideCourse'] === true);
 
     expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(student?.canActivate).toEqual([cohortStudentGuard]);
     expect(resolveOf(managing)(route)).toBe('c-7');
-    expect(resolveOf(embedded)(route)).toBe('c-7');
+    expect(resolveOf(student)(route)).toBe('c-7');
   });
 
   it('embeds the course market for students under the student guard, except for catalog managers', () => {
@@ -528,6 +703,19 @@ describe('COURSES_ROUTES', () => {
       'rubrics/:versionId',
       'golden-sets/:versionId',
     ]);
+  });
+
+  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const routes = calibration.children![0].children!;
+    for (const path of ['', 'launch']) {
+      const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
+        provide?: unknown;
+      }[];
+      expect(providers.some(provider => provider?.provide === CALIBRATION_SCOPE)).toBe(true);
+    }
   });
 
   it('keeps every calibration page and its lazy component', async () => {
@@ -732,6 +920,23 @@ describe('legacy course AI redirects', () => {
       expect(children.find(route => route.path === path)?.canActivate).toEqual([
         cohortProfessorGuard,
       ]);
+    }
+  });
+});
+
+describe('course section shortcuts of the shell menu', () => {
+  it('sends /courses/<section> to that section of the last course, before the course routes take it as an id', () => {
+    const cohort = COURSES_ROUTES.findIndex(route => route.path === ':cohortId');
+
+    for (const path of ['progress', 'community', 'market', 'movements', 'grades', 'ai']) {
+      const index = COURSES_ROUTES.findIndex(route => route.path === path);
+      const route = COURSES_ROUTES[index];
+
+      expect(index).toBeGreaterThan(-1);
+      expect(index).toBeLessThan(cohort);
+      expect(route.pathMatch).toBe('full');
+      expect(route.canActivate?.length).toBe(1);
+      expect(route.children).toEqual([]);
     }
   });
 });

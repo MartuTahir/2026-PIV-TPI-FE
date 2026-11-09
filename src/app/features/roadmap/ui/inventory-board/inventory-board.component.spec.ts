@@ -96,7 +96,7 @@ describe('InventoryBoardComponent', () => {
     const labels = Array.from(
       (render().nativeElement as HTMLElement).querySelectorAll('generic-segmented button'),
     ).map(option => option.textContent?.trim());
-    expect(labels).toEqual(['Todos', 'Prácticos', 'Teóricos', 'Solo ejercicios']);
+    expect(labels).toEqual(['Todos', 'Prácticos', 'Teóricos']);
   });
 
   it('writes the chosen type into the filter', () => {

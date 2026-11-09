@@ -12,6 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { PendingCorrectionQueue } from '../../../../courses/data-access/pending-correction-queue';
+import {
+  PendingCorrection,
+  PendingCorrectionsService,
+} from '../../../../courses/data-access/pending-corrections.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import {
@@ -564,6 +569,55 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       await answerPending();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-input')).toBeNull();
+    });
+  });
+
+  describe('pending corrections bar', () => {
+    const pending = (id: string): PendingCorrection => ({
+      attemptId: id,
+      challengeId: 'ch-1',
+      challengeTitle: 'Quiz',
+      contentType: 'THEORETICAL',
+      studentId: 'stu-1',
+      studentName: 'Ana',
+      attemptNumber: 1,
+      submittedAt: null,
+    });
+    const scope = { cohortId: 'cohort-1', challenges: [], students: new Map<string, string>() };
+    const bar = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-pending-correction-bar nav');
+
+    /** The bar re-reads the pending list; answer it from memory so no request leaves the test. */
+    const stubPendingRead = (): void => {
+      vi.spyOn(TestBed.inject(PendingCorrectionsService), 'load').mockReturnValue(
+        of({ items: [pending('att-1'), pending('att-2')], failedChallenges: 0 }),
+      );
+    };
+
+    it('is not shown when the professor did not come from the pending list', async () => {
+      await open();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('says where the attempt stands in the pending list', async () => {
+      stubPendingRead();
+      await open();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-1'), pending('att-2')]);
+      fixture.detectChanges();
+
+      expect(bar()?.textContent).toContain('Pendiente 1 de 2');
+    });
+
+    it('is not shown for an attempt that is not in the pending list', async () => {
+      stubPendingRead();
+      await open();
+
+      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-8'), pending('att-9')]);
+      fixture.detectChanges();
+
+      expect(bar()).toBeNull();
     });
   });
 

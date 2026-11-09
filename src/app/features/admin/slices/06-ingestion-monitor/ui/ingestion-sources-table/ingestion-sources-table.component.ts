@@ -33,6 +33,7 @@ import {
   errorRatePercent,
   MONITOR_KEY,
   MonitorTone,
+  SOURCE_STATUS_BADGE_TONE,
   SOURCE_STATUS_GUIDE,
   SOURCE_STATUS_ORDER,
 } from '../../data-access/ingestion-guidance';
@@ -53,14 +54,6 @@ export type SourceAction = 'failures' | 'history';
 export type SourcesView = 'cards' | 'list';
 
 /** What the table row and the card of one source show. */
-/** Tone of the state badge next to the source name in the cards. */
-const BADGE_TONE: Readonly<Record<IngestionSourceStatus, Tone>> = {
-  FAILING: 'danger',
-  DISCONNECTED: 'gold',
-  ACTIVE: 'success',
-  IDLE: 'neutral',
-  DISABLED: 'neutral',
-};
 
 interface SourceView {
   sourceTeam: string;
@@ -191,7 +184,7 @@ export class IngestionSourcesTableComponent {
           statusKind: source.status,
           status: this.i18n.t(guide.labelKey),
           tone: guide.tone,
-          badgeTone: BADGE_TONE[source.status],
+          badgeTone: SOURCE_STATUS_BADGE_TONE[source.status],
           statusDetail: this.statusDetail(source),
           // The instant sorts the column; the relative age is what the cell shows.
           lastEvent: source.lastEventAt ?? '',

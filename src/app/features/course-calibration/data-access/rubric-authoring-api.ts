@@ -1,14 +1,15 @@
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { catchError, map, Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { PLATFORM_SCOPE } from './authoring-scope';
-import { failureAnswer } from './calibration.models';
+import { failureAnswer, GoldenSetDetail, GoldenSetVersion, Page } from './calibration.models';
 import { coursePath, idempotent, QUIET_WIRE } from './course-calibration-api';
 import {
   AUTHORING_ERROR_CODES,
   AuthoringDimensionInput,
   AuthoringErrorCode,
+  DetailedPrompt,
   GoldenCasesBundle,
   GoldenCasesExternalTemplate,
   GoldenCasesExternalValidation,
@@ -138,6 +139,41 @@ export class RubricAuthoringService {
       this.path(courseId, 'confirmations'),
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
+    );
+  }
+
+  /**
+   * The last prompt saved with a course rubric version, to start its next version from it. A 404
+   * means there is none (`null`); other failures reach the caller. The platform has no such read
+   * yet (pending in llm-service), so it is never asked for `PLATFORM_SCOPE`.
+   */
+  detailedPrompt(courseId: string, rubricVersionId: string): Observable<string | null> {
+    if (courseId === PLATFORM_SCOPE) return of(null);
+    return this.http
+      .get<DetailedPrompt>(
+        `${coursePath(courseId)}/rubrics/${encodeURIComponent(rubricVersionId)}/detailed-prompt`,
+        QUIET_WIRE,
+      )
+      .pipe(
+        map(prompt => (prompt.detailed_prompt ? prompt.detailed_prompt : null)),
+        catchError((failure: unknown) =>
+          failureAnswer(failure)?.status === 404 ? of(null) : throwError(() => failure),
+        ),
+      );
+  }
+
+  /**
+   * The admin's institutional Golden Sets, to find the cases a template was calibrated with when
+   * its next version starts from it (the course reads its own with `CourseGoldenSetsService`).
+   */
+  platformGoldenSets(): Observable<Page<GoldenSetVersion>> {
+    return this.http.get<Page<GoldenSetVersion>>('/llm/admin/golden-sets', QUIET_WIRE);
+  }
+
+  platformGoldenSet(versionId: string): Observable<GoldenSetDetail> {
+    return this.http.get<GoldenSetDetail>(
+      `/llm/admin/golden-sets/${encodeURIComponent(versionId)}`,
+      QUIET_WIRE,
     );
   }
 

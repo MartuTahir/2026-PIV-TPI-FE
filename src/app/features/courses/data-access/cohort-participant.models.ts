@@ -31,6 +31,16 @@ export interface CohortParticipant {
 }
 
 /**
+ * Where the deep-linked participant landed when `focus_user_id` was sent.
+ * `found: false` means the person was not in the filtered roster; in that case `page` and `index` are null.
+ */
+export interface CohortParticipantFocus {
+  found: boolean;
+  page: number | null;
+  index: number | null;
+}
+
+/**
  * Raw Spring Boot paginated response contract returned by the
  * participants endpoint (`GET /course/course-cohorts/{cohortId}/participants`).
  */
@@ -42,6 +52,7 @@ export interface CohortParticipantPageResponse {
   total?: number;
   totalElements: number;
   totalPages: number;
+  focus?: CohortParticipantFocus;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,6 +12,7 @@ import {
   TheoryItem,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
+import { SavedLibraryService } from '../../data-access/saved-library.service';
 import { OpenAnswerCriteriaEditorComponent } from '../open-answer-criteria-editor/open-answer-criteria-editor.component';
 import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from './theory-item-form.component';
@@ -62,6 +64,8 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
 
     it('hides the criterion and its library when the professor turns the AI correction off', () => {
       const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
       expect(criterionOf(fixture)).not.toBeNull();
 
       fixture.componentInstance.aiCorrection.set(false);
@@ -96,6 +100,8 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     it('shows the statement as the only prompt: no folded corrector section, and the criterion stays', () => {
       const fixture = render('OPEN_ANSWER');
       fixture.componentInstance.statement.set('Explain dependency inversion');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
 
       expect(element(fixture).querySelector('.corrector-section')).toBeNull();
       expect(element(fixture).querySelector('app-open-answer-criterion')).not.toBeNull();
@@ -149,10 +155,10 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
 
     it('is asked with the AI correction on and off, and in a course without AI', () => {
       const fixture = render('OPEN_ANSWER');
-      expect(fixture.componentInstance.aiCorrection()).toBe(true);
+      expect(fixture.componentInstance.aiCorrection()).toBe(false);
       expect(hasModelAnswer(fixture)).toBe(true);
 
-      fixture.componentInstance.aiCorrection.set(false);
+      fixture.componentInstance.aiCorrection.set(true);
       fixture.detectChanges();
       expect(hasModelAnswer(fixture)).toBe(true);
 
@@ -228,6 +234,60 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       form.openInstructions.set('   ');
 
       expect(form.buildRequest().payload).toEqual({});
+    });
+  });
+
+  describe('structure of the criterion block', () => {
+    const aiForm = (): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    it('tells what the AI looks at, and sums the criteria once there are some', () => {
+      const fixture = aiForm();
+      const state = (): string =>
+        element(fixture).querySelector('app-open-answer-criterion .state')?.textContent ?? '';
+      expect(state()).toContain('Sin criterio de corrección');
+
+      fixture.componentInstance.openCriteria.set([
+        { key: 'a', name: 'A', description: 'a', weight: 40 },
+        { key: 'b', name: 'B', description: 'b', weight: 40 },
+      ]);
+      fixture.detectChanges();
+
+      expect(state()).toContain('2 criterios · 80 %');
+    });
+
+    it('shows the rubric reference problem of the back in the criterion, with no "Más opciones"', () => {
+      const fixture = aiForm();
+      fixture.componentRef.setInput('fieldErrors', {
+        'criterion.rubric_ref': 'La rúbrica no existe',
+      });
+      fixture.detectChanges();
+
+      const criterion = element(fixture).querySelector('app-open-answer-criterion');
+      expect(criterion?.querySelector('generic-disclosure')).toBeNull();
+      expect(criterion?.textContent).toContain('La rúbrica no existe');
+    });
+
+    it('has no "Cargar una rúbrica guardada" outside a course', () => {
+      expect(element(aiForm()).querySelector('app-open-answer-criterion .load-rubric')).toBeNull();
+    });
+
+    it('puts "Cargar una rúbrica guardada" beside "Agregar un criterio guardado" inside a course', () => {
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId: 'course-1' })) }] },
+      });
+      TestBed.overrideProvider(SavedLibraryService, {
+        useValue: { searchRubrics: () => of({ content: [], totalElements: 0 }) },
+      });
+      const form = element(aiForm());
+      const load = form.querySelector('app-open-answer-criterion .library-actions .load-rubric');
+
+      expect(load?.textContent).toContain('Cargar una rúbrica guardada');
+      expect(load?.nextElementSibling?.classList).toContain('add-saved-criterion');
     });
   });
 
@@ -357,9 +417,167 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(rows[1].textContent).toContain('El peso tiene que ser mayor que 0 y hasta 100');
       expect(rows[0].textContent).not.toContain('El peso tiene que ser mayor que 0 y hasta 100');
       const textarea = element(fixture).querySelector(
-        'app-open-answer-criterion > generic-textarea',
+        'app-open-answer-criterion > .part > generic-textarea',
       );
       expect(textarea?.textContent).toContain('Los pesos tienen que sumar 100');
+    });
+  });
+
+  describe('weights of the criteria before saving', () => {
+    const stepped = (): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentInstance.statement.set('Explain inheritance');
+      fixture.detectChanges();
+      return fixture;
+    };
+    const criterion = (
+      over: Partial<OpenAnswerGradingCriterion> = {},
+    ): OpenAnswerGradingCriterion => ({
+      key: 'concept',
+      name: 'Concept',
+      description: 'Explains the principle',
+      weight: 100,
+      ...over,
+    });
+
+    it('does not let the question be saved while the weights do not add up to 100', () => {
+      const fixture = stepped();
+      const form = fixture.componentInstance;
+      form.openCriteria.set([
+        criterion({ weight: 70 }),
+        criterion({ key: 'example', name: 'Example', weight: 40 }),
+      ]);
+
+      expect(form.isComplete()).toBe(false);
+      expect(form.problems()).toContain(
+        'Los pesos de los criterios suman 110 y tienen que sumar 100. Corregilos para guardar la pregunta.',
+      );
+      expect(form.validationError()).toContain('suman 110');
+
+      form.openCriteria.set([criterion({ weight: 60 }), criterion({ key: 'b', weight: 40 })]);
+      expect(form.isComplete()).toBe(true);
+      expect(form.validationError()).toBeNull();
+    });
+
+    it('asks for the name and what is expected of a criterion half written', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ description: '' })]);
+
+      expect(fixture.componentInstance.problems()).toContain(
+        'Al criterio 1 le falta el nombre o lo que se espera.',
+      );
+    });
+
+    it('does not check the criteria while the AI does not correct the question', () => {
+      const fixture = stepped();
+      fixture.componentInstance.openCriteria.set([criterion({ weight: 70 })]);
+      fixture.componentInstance.aiCorrection.set(false);
+
+      expect(fixture.componentInstance.problems()).toEqual([]);
+    });
+  });
+
+  describe('steps of a question the AI corrects', () => {
+    const stepped = (
+      statement = 'Explain inheritance',
+    ): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentInstance.statement.set(statement);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const go = (fixture: ComponentFixture<TheoryItemFormComponent>, steps: number): void => {
+      for (let i = 0; i < steps; i++) {
+        fixture.componentInstance.nextStep();
+        fixture.detectChanges();
+      }
+    };
+
+    it('is a single step, with no stepper, while the AI does not correct it', () => {
+      const fixture = render('OPEN_ANSWER');
+
+      expect(fixture.componentInstance.hasSteps()).toBe(false);
+      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(element(fixture).querySelector('generic-stepper')).toBeNull();
+      expect(element(fixture).getAttribute('data-step')).toBeNull();
+    });
+
+    it('shows the question, what the AI looks at and the criteria as three steps', () => {
+      const fixture = stepped();
+      const labels = [...element(fixture).querySelectorAll('generic-stepper li')].map(each =>
+        each.textContent?.trim(),
+      );
+
+      expect(fixture.componentInstance.hasSteps()).toBe(true);
+      expect(labels.join(' ')).toContain('Pregunta');
+      expect(labels.join(' ')).toContain('Qué mira la IA');
+      expect(labels.join(' ')).toContain('Criterios con peso');
+      expect(element(fixture).getAttribute('data-step')).toBe('1');
+      expect(fixture.componentInstance.onLastStep()).toBe(false);
+    });
+
+    it('does not leave the first step without a statement, and says why', () => {
+      const fixture = stepped('');
+
+      go(fixture, 1);
+
+      expect(fixture.componentInstance.stepIndex()).toBe(0);
+      expect(element(fixture).querySelector('.statement-input')?.textContent).toContain(
+        'Falta el enunciado',
+      );
+    });
+
+    it('shows what the AI looks at on the second step, apart from the criteria', () => {
+      const fixture = stepped();
+
+      go(fixture, 1);
+
+      expect(element(fixture).getAttribute('data-step')).toBe('2');
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('instruction');
+    });
+
+    it('starts the criteria step with one criterion to fill in, worth 100', () => {
+      const fixture = stepped();
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(fixture.componentInstance.openCriteria()).toEqual([
+        { key: '', name: '', description: '', weight: 100 },
+      ]);
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('criteria');
+    });
+
+    it('drops the criterion left blank: no problem, no change and nothing sent', () => {
+      const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
+
+      go(fixture, 2);
+      const form = fixture.componentInstance;
+
+      expect(form.openCriteria()).toHaveLength(1);
+      expect(form.problems()).toEqual([]);
+      expect(form.dirty()).toBe(false);
+      expect(
+        (form.buildRequest().criterion as OpenAnswerCriterion | undefined)?.criteria,
+      ).toBeUndefined();
+    });
+
+    it('goes back a step, and to the first when the AI is turned off', () => {
+      const fixture = stepped();
+      go(fixture, 2);
+
+      fixture.componentInstance.previousStep();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.stepIndex()).toBe(1);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.hasSteps()).toBe(false);
+      expect(fixture.componentInstance.stepIndex()).toBe(0);
     });
   });
 
@@ -383,7 +601,12 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       const answer = element(fixture).querySelector('.answer-section');
 
       expect(statement?.querySelector(':scope > legend.section-legend')).not.toBeNull();
-      expect(answer?.querySelector(':scope > legend.section-legend')).not.toBeNull();
+      // A choice editor shares its row with the way of grading: the heading sits in `.answers-head`.
+      expect(
+        answer?.querySelector(
+          ':scope > legend.section-legend, :scope > .answers-head .section-legend',
+        ),
+      ).not.toBeNull();
       expect(
         statement!.compareDocumentPosition(answer!) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();

@@ -28,19 +28,9 @@ import {
   transactionRef,
   type OrderOrigin,
 } from './movement-transactions';
+import { MANUAL_GRANT_TYPES, manualGrantNote, withoutIds } from './without-ids';
 
-const INTERNAL_ID =
-  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b[0-9a-f]{32}\b/gi;
-
-/**
- * A text of another service, safe to show: the screen never shows an id, and these texts are free
- * (a reversal keeps what its author wrote, as it was typed). Each id becomes an ellipsis, and a text
- * with nothing else reads as missing, so the screen uses its fallback.
- */
-export function withoutIds(text: string | null | undefined): string | null {
-  const clean = (text ?? '').replace(INTERNAL_ID, '…').trim();
-  return clean.replace(/[…\s:;,.·-]/g, '') ? clean : null;
-}
+export { withoutIds };
 
 /** One row of `GET /accounting/courses/{courseId}/economy/movements`. */
 export interface BackendStaffMovement {
@@ -49,8 +39,10 @@ export interface BackendStaffMovement {
   coins: BackendCoinsMovement | null;
   lives: BackendLivesMovement | null;
   item: BackendItemMovement | null;
-  /** Who asked for a reversal; null on every other movement. */
+  /** Role of who asked for a reversal or made a manual adjustment; null on every other movement. */
   requestedByRole: string | null;
+  /** Person (UUID) who made a manual adjustment. Never shown: the screen names them. */
+  requestedBy?: string | null;
 }
 
 /** `GET /accounting/courses/{courseId}/economy/summary`. An average is null without accounts. */
@@ -148,6 +140,8 @@ export const MOVEMENT_FILTERS = {
     ],
   },
   reversal: { movement_type: ['COINS_REVERSAL', 'LIFE_REVERSAL'] },
+  // Coins a professor of the cohort or an admin credited or debited by hand.
+  manual: { movement_type: ['MANUAL_GRANT_CREDIT', 'MANUAL_GRANT_DEBIT'] },
 } as const satisfies Record<string, Readonly<Record<string, readonly string[]>>>;
 
 /** The origin a filter of orders keeps: the others it asked for only to tell them apart. */
@@ -225,6 +219,7 @@ const CHIPS = {
   life: { label: 'life', tone: 'danger' },
   item: { label: 'item', tone: 'secondary' },
   coins: { label: 'coins', tone: 'gold' },
+  manual: { label: 'manual', tone: 'primary' },
 } as const satisfies Record<string, MovementChip>;
 
 const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
@@ -237,6 +232,8 @@ const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
   COLLECTIVE_FORFEIT_DEBIT: CHIPS.goal,
   CHEST_REWARD_CREDIT: CHIPS.chest,
   COINS_REVERSAL: CHIPS.reversal,
+  MANUAL_GRANT_CREDIT: CHIPS.manual,
+  MANUAL_GRANT_DEBIT: CHIPS.manual,
 };
 
 /** Movements of a challenge: their `sourceReferenceId` can be a Motor attempt. */
@@ -289,9 +286,14 @@ export interface StaffMovement {
   reversedBy: string | null;
   /** Row id of the movement this reversal undoes, if any. */
   reverts: string | null;
-  /** Free text of the reversal. Only a reversal: elsewhere `description` carries internal ids. */
+  /**
+   * Free text of a reversal, or the concept of a manual adjustment. Only those two: elsewhere
+   * `description` carries internal ids.
+   */
   reason: string | null;
   requestedByRole: string | null;
+  /** Person who made a manual adjustment, to name them; null on every other movement. */
+  requestedBy: string | null;
   /**
    * Transaction the movement belongs to, in any ledger (see `transactionRef`): the Mercado order
    * of a purchase, the Motor attempt of a challenge, its rectification or its reversal. It joins
@@ -305,6 +307,15 @@ export interface StaffMovement {
 /** The movement and the ones its transaction wrote in other ledgers, in that order. */
 export function staffMovementParts(movement: StaffMovement): readonly StaffMovement[] {
   return movement.legs?.length ? [movement, ...movement.legs] : [movement];
+}
+
+/**
+ * Coins balance right after a transaction, for the "Saldo" column. Looks at every part of the
+ * transaction (a purchase is the coins debit plus the item it gave) and takes the coins one.
+ * Null when no part is a coins movement (an item or lives movement alone).
+ */
+export function coinsBalanceAfter(movement: StaffMovement): number | null {
+  return staffMovementParts(movement).find(part => part.resource === 'coins')?.after ?? null;
 }
 
 /** Which movement heads a transaction (see `partRank`), the same rule the student's list uses. */
@@ -368,7 +379,10 @@ function ledgerFields(
 ): Omit<StaffMovement, 'chip' | 'titleKey' | 'amount' | 'after' | 'orderRef' | 'item'> {
   const reversal = REVERSALS.has(entry.movementType);
   const rowId = (id: string | null): string | null => (id ? `${resource}-${id}` : null);
-  const reason = withoutIds(entry.description);
+  const manual = MANUAL_GRANT_TYPES.has(entry.movementType);
+  const reason = reversal
+    ? withoutIds(entry.description)
+    : manualGrantNote(entry.movementType, entry.description);
   return {
     id: `${resource}-${entry.id}`,
     resource,
@@ -381,8 +395,9 @@ function ledgerFields(
     charges: null,
     reversedBy: rowId(entry.reversedByEntryId),
     reverts: rowId(entry.reversionOfId),
-    reason: reversal ? reason : null,
-    requestedByRole: reversal ? row.requestedByRole : null,
+    reason,
+    requestedByRole: reversal || manual ? row.requestedByRole : null,
+    requestedBy: manual ? (row.requestedBy ?? null) : null,
   };
 }
 
@@ -451,6 +466,7 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
     reverts: null,
     reason: null,
     requestedByRole: null,
+    requestedBy: null,
     // A purchase and its revocation name the order; a charge, the attempt that moved it.
     transactionRef: transactionRef(
       phaseOf(entry.movementType),
@@ -524,11 +540,30 @@ export function economyWindow(fromDay: string, toDay: string): EconomyWindow | n
   };
 }
 
-/** Period presets of the header. */
-export const ECONOMY_PERIODS = ['month', 'week', 'course', 'custom'] as const;
+/** Period presets of the filters panel. */
+export const ECONOMY_PERIODS = [
+  'today',
+  'days7',
+  'days30',
+  'month',
+  'week',
+  'course',
+  'custom',
+] as const;
 export type EconomyPeriod = (typeof ECONOMY_PERIODS)[number];
 
-/** The days a preset stands for, in Argentina: from the 1st, from Monday, or the course (open). */
+/** Days before today where each "last days" preset starts: today counts as one of them. */
+const LAST_DAYS: Readonly<Partial<Record<EconomyPeriod, number>>> = {
+  today: 0,
+  days7: 6,
+  days30: 29,
+};
+
+/**
+ * The days a preset stands for, in Argentina, all ending today: today alone, the last 7 or 30
+ * days with today included (so "last 7 days" on a Friday starts the Saturday before), from the
+ * 1st of the month, from Monday, or the course (open).
+ */
 export function periodDays(
   period: Exclude<EconomyPeriod, 'custom'>,
   now: Date = new Date(),
@@ -536,7 +571,10 @@ export function periodDays(
   if (period === 'course') return { from: '', to: '' };
   const today = onArgentinaClock(now);
   const start = new Date(today);
-  start.setUTCDate(period === 'month' ? 1 : today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+  const back = LAST_DAYS[period];
+  if (back !== undefined) start.setUTCDate(today.getUTCDate() - back);
+  else if (period === 'month') start.setUTCDate(1);
+  else start.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
   return { from: isoDay(start), to: isoDay(today) };
 }
 

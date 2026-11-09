@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButtonStyle,
   GenericDataList,
@@ -30,11 +31,13 @@ import { formatInstant } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ARGENTINA_TIME_ZONE,
+  coinsBalanceAfter,
   staffMovementParts,
   staffPartRank,
   type BackendSale,
   type StaffMovement,
 } from '../../data-access/staff-economy';
+import { MANUAL_GRANT_TYPES } from '../../data-access/without-ids';
 
 /** A movement with what other services say about it: who, and what it is called. */
 export interface StaffMovementRow extends StaffMovement {
@@ -43,6 +46,8 @@ export interface StaffMovementRow extends StaffMovement {
   title: string;
   /** What a direct purchase bought, when Mercado answered. */
   sale: BackendSale | null;
+  /** Name of who made a manual adjustment, when they take part in the course. */
+  requester?: string | null;
   /** The parts the amount column shows; all of them when missing. The detail shows them all. */
   amounts?: readonly StaffMovement[];
 }
@@ -62,6 +67,7 @@ const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']
   selector: 'app-staff-movements-table',
   imports: [
     NgTemplateOutlet,
+    GenericAvatar,
     GenericBadge,
     GenericButtonStyle,
     GenericDataList,
@@ -129,9 +135,9 @@ export class StaffMovementsTableComponent {
     return [
       { key: 'date', header: header('date') },
       ...(this.showStudent() ? [{ key: 'student', header: header('student') }] : []),
-      { key: 'type', header: header('type') },
-      { key: 'detail', header: header('detail') },
+      { key: 'movement', header: header('movement') },
       { key: 'amount', header: header('amount'), align: 'right' },
+      { key: 'balance', header: header('balance'), align: 'right' },
       // The button of each row names itself: the column needs no title on screen.
       { key: 'more', header: '', align: 'right' },
     ];
@@ -190,10 +196,17 @@ export class StaffMovementsTableComponent {
       });
     }
     if (m.reason) items.push({ label: label('reason'), value: m.reason, wide: true });
-    if (m.requestedByRole && REQUESTERS.has(m.requestedByRole)) {
+    // Who asked a reversal, or made a manual adjustment: their name when they take part in the
+    // course, else their role (an admin outside the cohort). Never their id.
+    const role =
+      m.requestedByRole && REQUESTERS.has(m.requestedByRole)
+        ? label(`role.${m.requestedByRole}`)
+        : null;
+    const author = m.requester ?? role;
+    if (author) {
       items.push({
-        label: label('requestedBy'),
-        value: label(`role.${m.requestedByRole}`),
+        label: label(MANUAL_GRANT_TYPES.has(m.movementType) ? 'madeBy' : 'requestedBy'),
+        value: author,
       });
     }
     // The balance after each ledger the transaction moved: the coins, and the lives it bought.
@@ -279,6 +292,15 @@ export class StaffMovementsTableComponent {
     return movement.studentNumber
       ? `${movement.student} (${movement.studentNumber})`
       : movement.student;
+  }
+
+  /**
+   * Coins of the student right after the transaction, formatted; null when it moved no coins. A
+   * balance of 0 reads "0", so the template can tell it from null.
+   */
+  protected balanceOf(movement: StaffMovementRow): string | null {
+    const balance = coinsBalanceAfter(movement);
+    return balance === null ? null : this.number(balance);
   }
 
   protected signed(value: number): string {

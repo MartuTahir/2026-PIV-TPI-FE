@@ -1,6 +1,7 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { GenericSegmented } from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -10,13 +11,15 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { markPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import {
   provideFakeLanguageCatalog,
   publishingOption,
@@ -44,13 +47,25 @@ import { dateTimeFieldValue } from '../../ui/entity-editor-dialog/editor-mappers
 import type {
   Challenge,
   CreateChallengeRequest,
+  UpdateChallengeRequest,
 } from '../../../challenges/types/challenge-response';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CatalogManageService } from '../../../marketplace/data-access/catalog-manage.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
-import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
-import type { Activity, NewActivity, RuleGroup } from '../../data-access/roadmap/roadmap.models';
+import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
+import { BASE_DIFFICULTY_OPTIONS } from '../../data-access/course-parameters/course-parameters.models';
+import type {
+  ChallengePoolCatalog,
+  ChallengePoolItem,
+} from '../../data-access/challenge-pool/challenge-pool.models';
+import {
+  ITEM_EFFECTS,
+  type Activity,
+  type NewActivity,
+  type ItemEffect,
+  type RuleGroup,
+} from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
 
@@ -101,6 +116,7 @@ class RoadmapStoreStub {
   ]);
   readonly connections = signal([]);
   readonly ensureOpen = vi.fn();
+  readonly open = vi.fn();
   /** Whether the next node create fails. */
   failNode = false;
   /** Error handed to the create callbacks when `failNode` is on. */
@@ -114,6 +130,18 @@ class RoadmapStoreStub {
     else onOk?.({ id: 'node-1' } as Activity);
   });
   readonly reload = vi.fn((onOk?: () => void) => onOk?.());
+  readonly requirersOf = vi.fn((_id: string): Activity[] => []);
+  readonly saveNodeEdit = vi.fn(
+    (
+      _unit: string,
+      _node: Activity,
+      _dto: NewActivity,
+      _changes: unknown,
+      onOk: () => void,
+      _onError: (error: unknown) => void,
+    ) => onOk(),
+  );
+  readonly failureMessage = (_error: unknown, fallback: string): string => fallback;
   /** Spied to prove the page enables the created node and never turns it off. */
   readonly updateAvailability = vi.fn(
     (_nodeId: string, _available: boolean, onOk?: () => void, _onError?: () => void) => onOk?.(),
@@ -151,8 +179,12 @@ const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
 const publishChallenge = vi.fn<(id: string, status: string) => Observable<Challenge>>();
 const getChallenge = vi.fn();
+const updateChallenge = vi.fn((_id: string, _payload: UpdateChallengeRequest, _options: unknown) =>
+  of(CREATED),
+);
 const urls = new DefaultUrlSerializer();
 const success = vi.fn();
+const warning = vi.fn();
 const poolEnable = vi.fn();
 
 /**
@@ -160,7 +192,9 @@ const poolEnable = vi.fn();
  * so a suite can assert what «Contenido» actually renders; by default the template is stripped
  * because the suites below drive the page's logic through its signals.
  */
-async function createPage(options: { realTemplate?: boolean } = {}): Promise<void> {
+async function createPage(
+  options: { realTemplate?: boolean; canAuthor?: boolean; query?: boolean } = {},
+): Promise<void> {
   const realTemplate = options.realTemplate ?? false;
   store = new RoadmapStoreStub();
   createChallenge = vi.fn(() => of(CREATED));
@@ -170,8 +204,10 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
   ensureFromMotor.mockClear();
   provisioningStatus.mockClear();
   publishChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
+  updateChallenge.mockClear();
   getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
+  warning.mockReset();
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -184,6 +220,7 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
             WebStackSelectorComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
+            GenericSegmented,
             TPipe,
           ],
           schemas: [NO_ERRORS_SCHEMA],
@@ -214,7 +251,12 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
       }),
       provideFakeAuthoringParameters(),
       provideSpanishI18n(),
+      { provide: PermissionsService, useValue: { can: (): boolean => options.canAuthor ?? true } },
       { provide: RoadmapStore, useValue: store },
+      {
+        provide: CourseParametersStore,
+        useValue: { difficultyOptions: signal(BASE_DIFFICULTY_OPTIONS) },
+      },
       {
         provide: ChallengePoolStore,
         useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn(), enable: poolEnable },
@@ -225,6 +267,36 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
           createChallenge,
           updateChallengeStatus: publishChallenge,
           getChallenge,
+          getChallengeResource: () => ({
+            value: signal(CREATED),
+            isLoading: signal(false),
+            error: signal(undefined),
+          }),
+          getChallengeVersionsResource: () => ({
+            value: signal([
+              {
+                id: 'version-1',
+                versionNumber: 1,
+                title: CREATED.title,
+                description: '',
+                difficulty: 'MEDIUM',
+                mandatory: true,
+                retries: 2,
+                approvalThreshold: 60,
+                changedFields: [],
+                createdBy: 'author-1',
+                createdAt: CREATED.createdAt,
+              },
+            ]),
+            isLoading: signal(false),
+            error: signal(undefined),
+          }),
+          getChallengeOpeningResource: () => ({
+            value: signal({ opensAt: null }),
+            isLoading: signal(false),
+            error: signal(undefined),
+          }),
+          updateChallenge,
         },
       },
       { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
@@ -261,7 +333,7 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
           templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
         },
       },
-      { provide: ToastService, useValue: { success } },
+      { provide: ToastService, useValue: { success, warning } },
       {
         provide: RegionalFormatService,
         useValue: { dateTime: (value: string): string => value },
@@ -284,6 +356,12 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
   fixture.componentRef.setInput('sectionId', SECTION_ID);
   fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
   fixture.componentRef.setInput('returnUrl', RETURN_URL);
+  if (options.query) {
+    fixture.componentRef.setInput('roadmapId', 'roadmap-1');
+    fixture.componentRef.setInput('type', 'PRACTICAL');
+    fixture.componentRef.setInput('prerequisiteId', 'node-a');
+    fixture.componentRef.setInput('prerequisiteKind', 'node');
+  }
   fixture.detectChanges();
   page = fixture.componentInstance;
 }
@@ -360,6 +438,411 @@ async function answerCourse(): Promise<void> {
   expect(page.aiPermission()).not.toBe('checking');
 }
 
+describe('ChallengeNodeCreatePageComponent — edit mode', () => {
+  const node: Activity = {
+    id: 'node-edit',
+    name: 'Original',
+    type: 'theoretical-challenge',
+    challengeId: CREATED.id,
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+    available: true,
+    allowedItemEffects: [ITEM_EFFECTS[0]],
+  };
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  });
+
+  it('shows the linked challenge definition pre-filled and locks its type', () => {
+    const card = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-challenge-definition-card',
+    );
+    expect(card).not.toBeNull();
+    expect(page.source()).toBe('new');
+    expect(page.form.title()).toBe(CREATED.title);
+    expect(page.form.description()).toBe('');
+    expect(page.form.difficulty()).toBe('MEDIUM');
+  });
+
+  it('shows item effects only in Rules for the linked challenge', () => {
+    page.goTo(1);
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-allowed-items-picker').length,
+    ).toBe(1);
+    expect(page.source()).toBe('new');
+  });
+
+  it('shows read-only challenge parameters beside the editable node rules', () => {
+    page.step.set('rules');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
+    expect(root.querySelector('app-allowed-items-picker')).not.toBeNull();
+    expect(page.nodeEditableFields).toEqual(new Set(['retries', 'timeLimit', 'ai']));
+  });
+
+  it('preserves a saved node item override while editing its own challenge without resending it', async () => {
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toBeUndefined();
+  });
+
+  it('shows node item effects and the locked challenge rules card in the same Rules grid', () => {
+    page.setSource('existing');
+    page.step.set('rules');
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-allowed-items-picker').length,
+    ).toBe(1);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-challenge-rules-card'),
+    ).not.toBeNull();
+  });
+
+  it('prefills null as active without an override, an empty list as inactive, and a list as selected', () => {
+    expect(page.nodeEffects()).toEqual([ITEM_EFFECTS[0]]);
+    const nullNode = { ...node, id: 'node-null', allowedItemEffects: null };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [nullNode] }]);
+    fixture.componentRef.setInput('nodeId', nullNode.id);
+    fixture.detectChanges();
+    expect(page.nodeEffects()).toEqual([...ITEM_EFFECTS]);
+    expect(page.nodeEffectsTouched()).toBe(false);
+    const emptyNode = { ...node, id: 'node-empty', allowedItemEffects: [] };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [emptyNode] }]);
+    fixture.componentRef.setInput('nodeId', emptyNode.id);
+    fixture.detectChanges();
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsTouched()).toBe(false);
+  });
+
+  it('sends an empty list when items are turned off for this node', async () => {
+    page.setSource('existing');
+    page.setNodeItemsAllowed('off');
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toEqual([]);
+  });
+
+  it('sends only the selected effects when a subset is active for this node', async () => {
+    page.setSource('existing');
+    page.setNodeItemEffects([ITEM_EFFECTS[1]]);
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toEqual([ITEM_EFFECTS[1]]);
+  });
+
+  it('does not change item effects when the node card is untouched', async () => {
+    page.setSource('existing');
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toBeUndefined();
+  });
+
+  it('changes the node type and challenge together when linking an existing challenge', async () => {
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+    pool.catalog.set({
+      ...EMPTY_POOL,
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'practical-1',
+            type: 'PRACTICAL',
+            title: 'Práctico',
+            difficulty: 'MEDIUM',
+            authorId: 'author-2',
+          },
+        ],
+      },
+    });
+    page.setSource('existing');
+    page.poolFilter.set('PRACTICAL');
+    expect(page.poolOptions().map(option => option.value)).toEqual(['practical-1']);
+    page.chooseExisting('practical-1');
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'practical-challenge',
+      challengeId: 'practical-1',
+    });
+    expect(updateChallenge).not.toHaveBeenCalled();
+  });
+
+  it('filters the existing pool by challenge type and follows the selected challenge type', () => {
+    const pool = TestBed.inject(ChallengePoolStore) as unknown as {
+      catalog: ReturnType<typeof signal<ChallengePoolCatalog>>;
+    };
+    const theoretical: ChallengePoolItem = {
+      challengeId: 'theory-1',
+      type: 'THEORETICAL',
+      title: 'Teórico',
+      difficulty: 'EASY',
+      authorId: 'author-2',
+    };
+    const practical: ChallengePoolItem = {
+      challengeId: 'practical-1',
+      type: 'PRACTICAL',
+      title: 'Práctico',
+      difficulty: 'MEDIUM',
+      authorId: 'author-2',
+    };
+    pool.catalog.set({
+      ...EMPTY_POOL,
+      THEORETICAL: { status: 'ready', challenges: [theoretical] },
+      PRACTICAL: { status: 'ready', challenges: [practical] },
+    });
+
+    expect(page.poolOptions().map(option => option.value)).toEqual(['theory-1', 'practical-1']);
+    page.poolFilter.set('THEORETICAL');
+    expect(page.poolOptions().map(option => option.value)).toEqual(['theory-1']);
+    page.poolFilter.set('PRACTICAL');
+    expect(page.poolOptions().map(option => option.value)).toEqual(['practical-1']);
+    page.poolFilter.set('ALL');
+    page.chooseExisting('theory-1');
+    expect(page.form.type()).toBe('THEORETICAL');
+  });
+
+  it('shows inherited rule settings and resets node-only rule drafts without editing challenge settings', () => {
+    page.form.retries.set('4');
+    page.form.settings.update(current => ({ ...current, timeLimitMinutes: 40 }));
+    expect(page.effectiveNodeRetries()).toBe('4');
+    expect(page.nodeRuleSettings().timeLimitMinutes).toBe(40);
+
+    page.setNodeRetries('2');
+    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), timeLimitMinutes: 25 });
+    expect(page.nodeRetries()).toBe('2');
+    expect(page.nodeTimeLimit()).toBe('25');
+    expect(page.form.settings().timeLimitMinutes).toBe(40);
+    page.inheritNodeRules();
+    expect(page.nodeRetries()).toBe('');
+    expect(page.nodeTimeLimit()).toBe('');
+    expect(page.nodeRuleSettings().timeLimitMinutes).toBe(40);
+    expect(page.form.settings().timeLimitMinutes).toBe(40);
+  });
+
+  it('creates a replacement challenge before putting the node with its new type', async () => {
+    createChallenge.mockReturnValue(of({ ...CREATED, id: 'replacement-1', type: 'PRACTICAL' }));
+    expect(page.sourceOptions().map(option => option.value)).toEqual([
+      'new',
+      'existing',
+      'replacement',
+    ]);
+    page.setSource('replacement');
+    page.form.type.set('PRACTICAL');
+    page.submit();
+    await settle();
+    expect(createChallenge).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'practical-challenge',
+      challengeId: 'replacement-1',
+    });
+    expect(createChallenge.mock.invocationCallOrder[0]).toBeLessThan(
+      store.saveNodeEdit.mock.invocationCallOrder[0],
+    );
+    expect(updateChallenge).not.toHaveBeenCalled();
+  });
+
+  it('sends the edited title in the challenge update', async () => {
+    page.setRuleScope('challenge');
+    page.form.title.set('Updated challenge');
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(updateChallenge.mock.calls[0][1].title).toBe('Updated challenge');
+  });
+
+  it('unlocks every step and returns to the first invalid one on save', () => {
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+    page.goTo(4);
+    page.form.retries.set('-1');
+    page.submit();
+    expect(page.step()).toBe('rules');
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+  });
+
+  it('jumps to the course step if its node overrides are invalid', () => {
+    page.goTo(4);
+    page.nodeRetries.set('-1');
+    page.submit();
+    expect(page.step()).toBe('course');
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+  });
+
+  it('saves the node and returns with selection without updating an unchanged challenge', async () => {
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
+  });
+
+  it('updates the challenge when its rules changed', async () => {
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(updateChallenge.mock.calls[0][0]).toBe(CREATED.id);
+    expect(updateChallenge.mock.calls[0][1].retries).toBe(3);
+    expect(updateChallenge.mock.calls[0][1].baseVersion).toBe(1);
+    expect(updateChallenge.mock.invocationCallOrder[0]).toBeLessThan(
+      store.saveNodeEdit.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('saves a node-only time limit on the node and not on the challenge', async () => {
+    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), timeLimitMinutes: 60 });
+    page.submit();
+    await settle();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      timeLimitMinutes: 60,
+      replaceBoundaries: true,
+    });
+  });
+
+  it('keeps the general rule edits after switching back to this node', async () => {
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+    page.setRuleScope('node');
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(updateChallenge.mock.calls[0][1].retries).toBe(3);
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+
+  it('does not save the node when the general challenge update fails', async () => {
+    page.setRuleScope('challenge');
+    page.form.title.set('Broken update');
+    updateChallenge.mockReturnValueOnce(throwError(() => new Error('rejected')));
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(page.errorMessage()).not.toBe('');
+  });
+
+  it('reports a node failure after the general challenge has already been saved', async () => {
+    page.setRuleScope('challenge');
+    page.form.title.set('General change');
+    store.saveNodeEdit.mockImplementation((_unit, _node, _dto, _changes, _ok, onError) =>
+      onError(new Error('node rejected')),
+    );
+    page.submit();
+    await settle();
+    expect(updateChallenge).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(page.errorMessage()).not.toBe('');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not render node overrides twice in Course', () => {
+    page.goTo(2);
+    fixture.detectChanges();
+    const course = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-challenge-node-create-page',
+    );
+    expect(course?.querySelectorAll('generic-input').length ?? 0).toBe(0);
+    expect(course?.querySelectorAll('app-allowed-items-picker').length ?? 0).toBe(0);
+  });
+
+  it('keeps the page and reports a node-save error', () => {
+    store.saveNodeEdit.mockImplementation((_unit, _node, _dto, _changes, _ok, onError) =>
+      onError(new Error('rejected')),
+    );
+    page.submit();
+    expect(page.errorMessage()).not.toBe('');
+    expect(page.saving()).toBe(false);
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('asks before turning off a required node and saves only after confirmation', async () => {
+    store.requirersOf.mockReturnValue([{ ...node, id: 'dependent', name: 'Dependent' }]);
+    page.publishVisible.set(false);
+    page.submit();
+    expect(page.pendingTurnOff()).toBe(true);
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    page.confirmTurnOff();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — change challenge', () => {
+  it('opens the existing challenge picker', async () => {
+    await createPage({ realTemplate: true });
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'node-change',
+            name: 'Original',
+            type: 'theoretical-challenge',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('stepStart', 'challenge');
+    fixture.componentRef.setInput('nodeId', 'node-change');
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(page.step()).toBe('challenge');
+    expect(page.source()).toBe('existing');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-searchable-select'),
+    ).not.toBeNull();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — route context and authoring permission', () => {
+  it('offers only existing challenges without authoring permission', async () => {
+    await createPage({ canAuthor: false });
+    expect(page.source()).toBe('existing');
+    expect(page.sourceOptions().map(option => option.value)).toEqual(['existing']);
+    page.setSource('new');
+    expect(page.source()).toBe('existing');
+  });
+
+  it('applies the roadmap, challenge type and prerequisite from the route', async () => {
+    await createPage({ query: true });
+    expect(store.open).toHaveBeenCalledWith(COHORT_ID, 'roadmap-1');
+    expect(page.form.type()).toBe('PRACTICAL');
+    expect(page.prerequisiteIds()).toEqual(['node-a']);
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent', () => {
   beforeEach(async () => {
     await createPage();
@@ -394,6 +877,18 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const back = new DefaultUrlSerializer().serialize(page.backLink());
 
     expect(back).toBe(`${RETURN_URL}?roadmap=roadmap-2`);
+  });
+
+  it('hands the challenge being written to the quiz, so "Crear con IA" starts from it', () => {
+    fillTheoretical();
+    page.form.description.set('<p>Casos base y <strong>recursivos</strong>.</p>');
+    page.form.difficulty.set('BASIC');
+
+    expect(page.quizChallenge()).toEqual({
+      title: 'Recursión',
+      description: 'Casos base y recursivos.',
+      difficulty: 'BASIC',
+    });
   });
 
   it('keeps the teacher on the first step until the challenge has a title', () => {
@@ -455,6 +950,34 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Parcial"');
   });
 
+  it('leaves the first-trip browser back on «Contenido» generated without creating another challenge', async () => {
+    reachPracticalContent();
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+    TestBed.inject(Location).replaceState('/', '', {});
+
+    page.generatePractical();
+    await settle();
+
+    const resumedFrom = new URLSearchParams(
+      TestBed.inject(Location).path(true).split('?')[1] ?? '',
+    );
+    const resume = resumedFrom.get('resume') ?? '';
+    expect(resume).toBe('content');
+    markPracticalContentSaved(CREATED.id);
+
+    // The browser back opens this same history entry: no navigation state, only the tab marker.
+    fixture.componentRef.setInput('resume', resume);
+    page.ngOnInit();
+
+    expect(page.step()).toBe('content');
+    expect(page.practicalGeneration()).toBe('ready');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+  });
+
   it('opens «Contenido» from its draft when the editor hands the challenge back generated', () => {
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.componentRef.setInput('resume', 'content');
@@ -466,7 +989,64 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.challengeLocked()).toBe(true);
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(page.practicalGeneration()).toBe('ready');
+    // The repository only holds the starting template: nothing was saved in the editor yet.
+    expect(page.contentState()).toBe('unsaved');
+  });
+
+  it('does not let a generated challenge go on while its content was never saved in the editor', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+
+    expect(page.contentReady()).toBe(false);
+    expect(page.mustPublish()).toBe(true);
+    expect(page.contentStepValid()).toBe(false);
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentError()).toContain('editor');
+    expect(page.contentTiming()).toBe('now');
+  });
+
+  it('resumes a saved practical challenge when the browser back dropped the hand-back state', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved(CREATED.id);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.practicalGeneration()).toBe('ready');
     expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
+    // A browser back only unlocks the step: the wizard never submits by itself.
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('does not use the saved marker of another challenge', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved('another-challenge');
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.contentState()).toBe('unsaved');
+    expect(page.contentStepValid()).toBe(false);
+    expect(sessionStorage.getItem(DRAFT_KEY)).not.toContain('"contentSaved":true');
+  });
+
+  it('keeps that the editor saved the content, so a reload of «Contenido» still lets it go on', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
   });
 
   it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {
@@ -483,7 +1063,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge).not.toHaveBeenCalled();
     expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
     expect(store.addActivityAfterPrevious.mock.calls[0][0]).toBe(UNIT_ID);
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, {
       state: {
         [CREATED_CHALLENGE_STATE_KEY]: {
           nodeUnitId: UNIT_ID,
@@ -536,14 +1116,44 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.nodeNameError()).not.toBe('');
   });
 
-  it('skips the rules of an existing challenge: they are the Motor’s, already set', () => {
+  it('keeps Rules available for an existing challenge', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
 
     page.next();
 
-    expect(page.step()).toBe('course');
-    expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(true);
+    expect(page.step()).toBe('rules');
+    expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(false);
+  });
+
+  it('defaults the scope to this node and keeps the selector hidden for a new challenge', () => {
+    expect(page.ruleScope()).toBe('node');
+    expect(page.ruleScopeOptions().map(option => option.value)).toEqual(['node', 'challenge']);
+    page.goTo(1);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-segmented')).toBeNull();
+    page.setSource('existing');
+    expect(page.ruleScope()).toBe('node');
+  });
+
+  it('disables general scope when the person cannot author challenges', () => {
+    vi.spyOn(TestBed.inject(PermissionsService), 'can').mockReturnValue(false);
+    expect(page.ruleScopeOptions().find(option => option.value === 'challenge')?.disabled).toBe(
+      true,
+    );
+  });
+
+  it('keeps the node override draft when the scope changes and can restore inheritance', () => {
+    page.nodeRetries.set('2');
+    page.setRuleScope('challenge');
+    page.setRuleScope('node');
+    expect(page.nodeRetries()).toBe('2');
+    page.nodeRetries.set('');
+    page.nodeTimeLimit.set('');
+    page.nodeAi.set('inherit');
+    page.nodeAiRoles.set(undefined);
+    page.nodeEffectsTouched.set(false);
+    expect(page.nodeOverrideInherited()).toBe(true);
   });
 
   it('creates the challenge, then its node linked and not startable, then goes back to the course', async () => {
@@ -585,7 +1195,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     // A theoretical challenge has its content in «Contenido»: no other editor opens. The course
     // gets it back as the content editors hand it, to report it and keep its node not startable.
     expect(navigate).not.toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, {
       state: {
         [CREATED_CHALLENGE_STATE_KEY]: {
           nodeUnitId: UNIT_ID,
@@ -821,11 +1431,24 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
       challengeId: 'existing-1',
       available: true,
+      allowedItemEffects: null,
     });
     expect(store.updateAvailability).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+    expect(navigateByUrl).toHaveBeenCalledWith(urls.parse(`${RETURN_URL}?select=node-1`));
     expect(success).toHaveBeenCalled();
+  });
+
+  it('sends the selected subset for a newly linked challenge', async () => {
+    page.setSource('existing');
+    page.existingId.set('existing-1');
+    page.setNodeItemEffects([ITEM_EFFECTS[0]]);
+    reachReview();
+    page.submit();
+    await settle();
+    expect(store.addActivityAfterPrevious.mock.calls[0][1].allowedItemEffects).toEqual([
+      ITEM_EFFECTS[0],
+    ]);
   });
 
   it('shows the engine refusal and creates no node when the challenge is refused', async () => {
@@ -1032,11 +1655,11 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(lives()).not.toMatch(/\d/);
   });
 
-  it('goes back a step, skipping the rules of an existing challenge', () => {
+  it('goes back from Rules to the existing challenge selector', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
     page.next();
-    expect(page.step()).toBe('course');
+    expect(page.step()).toBe('rules');
 
     page.back();
 
@@ -1061,7 +1684,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     return composer;
   }
 
-  it('goes through five steps, and an existing challenge skips its rules and its content', () => {
+  it('goes through five steps, and an existing challenge skips only its content', () => {
     fillTheoretical();
     expect(page.steps().map(step => step.id)).toEqual([
       'challenge',
@@ -1078,6 +1701,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
     page.goTo(0);
+    page.next();
+    expect(page.step()).toBe('rules');
     page.next();
     expect(page.step()).toBe('course');
     page.next();
@@ -1096,7 +1721,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     await settle();
 
     expect(navigate).not.toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
   });
 
   it('saves the quiz written in «Contenido» after the node, and retries only it when it failed', async () => {
@@ -1167,7 +1792,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await settle();
 
       expect(publishChallenge).toHaveBeenCalledWith(CREATED.id, 'PUBLISHED');
-      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
     });
 
     it('keeps the challenge a draft when the teacher unchecks the box', async () => {
@@ -1179,7 +1804,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
       expect(publishChallenge).not.toHaveBeenCalled();
       expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({ available: false });
-      expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, expect.anything());
+      expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
     });
 
     it('shows the refusal and retries the publication without creating anything twice', async () => {
@@ -1327,7 +1952,11 @@ describe('ChallengeNodeCreatePageComponent', () => {
       positionX: 0,
       positionY: 0,
     } as Activity;
-    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+    // The node shows up once the challenge exists (a name already taken before is refused up front).
+    createChallenge.mockImplementation(() => {
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [existing] }]);
+      return of(CREATED);
+    });
     reachReview();
 
     page.submit();
@@ -1340,6 +1969,66 @@ describe('ChallengeNodeCreatePageComponent', () => {
       CreatedChallengeForNode
     >;
     expect(state[CREATED_CHALLENGE_STATE_KEY]?.nodeId).toBe('existing-node');
+  });
+
+  describe('node name already taken in the unit', () => {
+    const nodeNamed = (name: string, id = 'other-node'): Activity =>
+      ({ id, name, type: 'theoretical-challenge', positionX: 0, positionY: 0 }) as Activity;
+
+    it('refuses a title equal (ignoring case) to an active node of the unit and creates nothing', async () => {
+      fillTheoretical();
+      store.sections.set([
+        { id: UNIT_ID, name: 'Unidad 1', activities: [nodeNamed(' recursión ')] },
+      ]);
+
+      expect(page.nodeNameError()).not.toBe('');
+      expect(page.titleError()).toBe(page.nodeNameError());
+      expect(page.challengeStepValid()).toBe(false);
+
+      page.submit();
+      await settle();
+
+      expect(createChallenge).not.toHaveBeenCalled();
+      expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    });
+
+    it('accepts a title that no node of the unit uses, whatever another unit holds', () => {
+      fillTheoretical();
+      store.sections.set([
+        { id: UNIT_ID, name: 'Unidad 1', activities: [nodeNamed('Punteros')] },
+        { id: 'unit-2', name: 'Unidad 2', activities: [nodeNamed('Recursión')] },
+      ]);
+
+      expect(page.nodeNameError()).toBe('');
+      expect(page.challengeStepValid()).toBe(true);
+    });
+
+    it('does not flag its own node once the challenge is saved', async () => {
+      fillTheoretical();
+      reachReview();
+      store.failNode = true;
+
+      page.submit();
+      await settle();
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [nodeNamed('Recursión')] }]);
+
+      expect(page.nodeNameError()).toBe('');
+    });
+  });
+
+  it('keeps the draft with the challenge id when a later step fails', async () => {
+    fillTheoretical();
+    reachReview();
+    store.failNode = true;
+
+    page.submit();
+    await settle();
+
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as {
+      progress?: { challenge?: { id?: string }; nodeId?: string };
+    };
+    expect(draft.progress?.challenge?.id).toBe(CREATED.id);
+    expect(draft.progress?.nodeId ?? null).toBeNull();
   });
 
   it('recovers the node after a duplicate-name refusal and goes on with it', async () => {
@@ -1909,9 +2598,7 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
         description: 'Lenguaje del archivo que el alumno lee; no se ejecuta.',
       });
     }
-    expect(row('sql-query')?.description).toBe(
-      'Lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL».',
-    );
+    expect(row('sql-query')?.description).toBe('Lenguaje del archivo que el alumno lee: SQL.');
   });
 
   it('draws the SQL row as a query exercise on its own', () => {
@@ -1956,5 +2643,230 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     selection().h2RemovedWithJava.set(true);
 
     expect(draw().textContent).toContain('Se desmarcó la base H2 porque requiere Java.');
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent: the notice that proposes another modality', () => {
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const notice = (): HTMLElement | null =>
+    root().querySelector('generic-callout[tone="warning"][density="compact"]');
+  const actions = (): HTMLElement[] =>
+    Array.from(notice()?.querySelectorAll<HTMLElement>('generic-button') ?? []);
+  const text = (key: string): string => TestBed.inject(I18nPort).t(key);
+
+  /** Walks to «Contenido» and makes the form propose a modality, as it does for a pick that does not take it. */
+  function propose(type: string): void {
+    reachPracticalContent();
+    fixture.detectChanges();
+    page.form.pendingType.set(type);
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('is not shown while nothing is proposed', () => {
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    expect(page.form.pendingType()).toBeNull();
+    expect(notice()).toBeNull();
+  });
+
+  it('offers to confirm and to cancel, like the challenge creation page does', () => {
+    propose('SQL_QUERY');
+
+    expect(notice()).not.toBeNull();
+    expect(actions()).toHaveLength(2);
+    expect(actions()[1]?.textContent?.trim()).toBe(text('technologySelector.typeReplace.cancel'));
+    expect(actions()[0]?.textContent?.trim()).not.toBe(
+      text('technologySelector.typeReplace.cancel'),
+    );
+  });
+
+  it('marks the cancel action as the quiet one and the confirm action as the main one', () => {
+    propose('SQL_QUERY');
+
+    expect(actions()[0]?.getAttribute('variant')).toBe('secondary');
+    expect(actions()[1]?.getAttribute('variant')).toBe('ghost');
+    for (const button of actions()) expect(button.getAttribute('type')).toBe('button');
+  });
+
+  it('keeps the modality the teacher chose when the proposal is cancelled', () => {
+    page.form.practicalType.set('BUG_FIXING');
+    propose('SQL_QUERY');
+
+    actions()[1]?.click();
+    fixture.detectChanges();
+
+    expect(page.form.practicalType()).toBe('BUG_FIXING');
+    expect(page.form.pendingType()).toBeNull();
+    expect(notice()).toBeNull();
+  });
+
+  it('moves to the proposed modality only when it is confirmed', () => {
+    page.form.practicalType.set('BUG_FIXING');
+    propose('SQL_QUERY');
+    expect(page.form.practicalType()).toBe('BUG_FIXING');
+
+    actions()[0]?.click();
+    fixture.detectChanges();
+
+    // The test catalogue does not publish the query modality, so the form may propose another one again:
+    // what this case pins is that confirming is what moves the modality.
+    expect(page.form.practicalType()).toBe('SQL_QUERY');
+  });
+
+  it('says in the notice that the modality has to change and which one is proposed', () => {
+    propose('SQL_QUERY');
+
+    expect(notice()?.textContent).toContain(page.form.typeLabel('SQL_QUERY'));
+    expect(text('technologySelector.typeReplace.title').length).toBeGreaterThan(0);
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Contenido»', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  /** A new theoretical challenge, three steps on: the quiz composer is the step. */
+  function reachQuizContent(): void {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    for (let step = 0; step < 3; step++) page.next();
+    fixture.detectChanges();
+    expect(page.step()).toBe('content');
+  }
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({}));
+  });
+
+  it('puts now-or-later at the start of the questions head instead of a line of its own', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+
+    expect(
+      host().querySelector('app-compose-quiz-page [quizHeadStart] generic-segmented'),
+    ).not.toBeNull();
+    expect(host().querySelector('.cn-content-head')).toBeNull();
+
+    // Left for later the composer hides, so the choice goes back above, with what it means.
+    page.setContentTiming('later');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.cn-content-head generic-segmented')).not.toBeNull();
+    expect(host().querySelector('[quizHeadStart]')).toBeNull();
+  });
+
+  it('keeps the focus on the choice when it moves from the questions head to the step', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+    const projected = host().querySelectorAll<HTMLButtonElement>(
+      '[quizHeadStart] generic-segmented button',
+    );
+    projected[1].focus();
+
+    projected[1].click();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    const pressed = host().querySelector(
+      '.cn-content-head generic-segmented [aria-pressed="true"]',
+    );
+    expect(pressed?.textContent).toContain('Más tarde');
+    expect(document.activeElement).toBe(pressed);
+  });
+
+  it('keeps now-or-later while the challenge will be published, with «Más tarde» off: it cannot wait', () => {
+    page.setPublishVisible(true);
+    reachQuizContent();
+
+    const buttons = [
+      ...host().querySelectorAll<HTMLButtonElement>('[quizHeadStart] generic-segmented button'),
+    ];
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Armar ahora', 'Más tarde']);
+    expect(buttons[0].disabled).toBe(false);
+    expect(buttons[1].disabled).toBe(true);
+    expect(host().querySelector('.cn-content-head')).toBeNull();
+  });
+
+  it('says in a passing notice, not a fixed one, that a challenge to publish needs its quiz', () => {
+    page.setPublishVisible(true);
+    reachQuizContent();
+
+    page.next();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('content');
+    expect(host().querySelector('generic-callout[tone="warning"]')).toBeNull();
+    expect(warning).toHaveBeenCalledWith(
+      'Contenido obligatorio',
+      expect.stringContaining('quiz configurado'),
+    );
+  });
+
+  it('says in a passing notice why a quiz that does not add up cannot go on', () => {
+    page.publishVisible.set(false);
+    reachQuizContent();
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        selected: signal([{}]),
+        contentProblem: signal({ text: 'Faltan 20 puntos', position: null }),
+        totalLabel: signal('80'),
+        hasUnsavedComposition: () => true,
+      }),
+    });
+
+    page.next();
+
+    expect(page.step()).toBe('content');
+    expect(warning).toHaveBeenCalledWith('Faltan 20 puntos');
+  });
+
+  it('keeps the steps beside the title and the way on under the step, as every screen', () => {
+    reachQuizContent();
+
+    expect(host().querySelector('[actions].cn-head .cn-steps')).not.toBeNull();
+    const buttons = [...host().querySelectorAll('footer.cn-actions generic-button')];
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Atrás',
+      'Cancelar',
+      'Siguiente',
+    ]);
+  });
+
+  it('names the page after the challenge once it has a name, with no back link above it', () => {
+    expect(page.pageTitle()).toBe('Nuevo desafío');
+
+    page.form.title.set('  Recursión  ');
+
+    expect(page.pageTitle()).toBe('Recursión');
+    expect(host().querySelector('app-page')?.hasAttribute('backhidden')).toBe(true);
+  });
+
+  it('lets the whole page scroll in the quiz and the review, so nothing is held in a box', () => {
+    reachQuizContent();
+    expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
+
+    // The review grows with its cards too: on a short window none of them ends under the bar.
+    page.step.set('review');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-grid-review')).not.toBeNull();
+    expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
   });
 });

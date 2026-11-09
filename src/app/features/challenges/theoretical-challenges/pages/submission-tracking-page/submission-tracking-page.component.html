@@ -4,7 +4,8 @@
   [backLink]="courseTree()"
   [backLabel]="'submissionTracking.backToCourse' | t"
 >
-  <section class="tracking" [attr.aria-busy]="resource.isLoading()">
+  <section class="tracking" [attr.aria-busy]="loadingInFront()">
+    <p class="tpi-sr-only" role="status" aria-live="polite">{{ progressAnnouncement() }}</p>
     <header>
       @if (snapshot(); as data) {
         <div class="context">
@@ -28,7 +29,7 @@
       <generic-callout tone="warning" [title]="'submissionTracking.missingContextTitle' | t">
         {{ 'submissionTracking.missingContext' | t }}
       </generic-callout>
-    } @else if (resource.isLoading()) {
+    } @else if (loadingInFront()) {
       <generic-skeleton variant="card" />
     } @else if (resource.error()) {
       <generic-callout tone="danger" [title]="'submissionTracking.loadErrorTitle' | t">
@@ -156,6 +157,9 @@
                   <!-- ui-review: @let declara una variable del template; no es texto visible -->
                   @let row = rowFor(value);
                   <generic-badge [tone]="stateTone(row)" [appearance]="stateAppearance(row)">
+                    @if (progressOf(row) === 'inProgress') {
+                      <generic-spinner size="sm" label="" />
+                    }
                     {{ stateLabel(row) }}
                   </generic-badge>
                 </div>

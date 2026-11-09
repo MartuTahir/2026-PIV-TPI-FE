@@ -27,16 +27,19 @@ import {
   isNavItemActive,
   navigationFor,
   navigationForRole,
+  NavItem,
   platformNavigation,
   primaryRole,
 } from '../navigation/navigation';
 
 const HOME_PATHS = new Set(Object.values(NAVIGATION_BY_ROLE).map(nav => nav.primary[0]?.path));
 
+/** Where a page puts its crumbs (see `bindPageCrumbs`). */
+type CrumbPlacement = 'before' | 'after' | 'section';
+
 interface CrumbSource {
   crumbs: () => readonly PageCrumb[];
-  leading: boolean;
-  replacesSection: boolean;
+  placement: () => CrumbPlacement;
 }
 
 /**
@@ -97,7 +100,21 @@ export class BreadcrumbService {
       : role === 'ADMIN' || role === 'GESTOR'
         ? navigationFor(this.tokenStore.roles(), can)
         : navigationForRole(role, can);
-    const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
+    const items = [...menu.primary, ...menu.secondary];
+    const path = stripOrganizationRoutePrefix(url);
+    // A page of a course belongs to the courses in the trail, whatever menu item lights up for it
+    // (Mi progreso, Mercado, Calificaciones...): the course layout names the course and the section.
+    // Outside the courses, an item that stands for a course section is a shortcut: it lights up on
+    // the pages it also matches (/attempts, /marketplace), but it is not their section in the trail.
+    const ownsPath = (item: NavItem): boolean =>
+      path === item.path || path.startsWith(`${item.path}/`);
+    const section = /^\/courses\/[^/]+(?:\/|$)/.test(path)
+      ? (items.find(item => item.path === '/courses') ??
+        items.find(item => isNavItemActive(item, url)))
+      : items.find(
+          item =>
+            isNavItemActive(item, url) && (item.courseSection === undefined || ownsPath(item)),
+        );
     // The home page itself: the home crumb of the trail would only repeat it.
     if (
       section &&
@@ -115,14 +132,14 @@ export class BreadcrumbService {
             path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
           }
         : null;
-    if (sectionCrumb && !sources.some(s => s.replacesSection)) trail.push(sectionCrumb);
+    if (sectionCrumb && !sources.some(s => s.placement() === 'section')) trail.push(sectionCrumb);
 
-    trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
+    trail.push(...sources.filter(s => s.placement() !== 'after').flatMap(s => s.crumbs()));
 
     const root = this.router.routerState.snapshot.root;
     const routes = this.withPageParent(this.routeCrumbs(root));
     trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
-    trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
+    trail.push(...sources.filter(s => s.placement() === 'after').flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
     return trail.filter((crumb, index) => crumb.label !== trail[index - 1]?.label);
@@ -148,16 +165,17 @@ export class BreadcrumbService {
   /**
    * Adds the crumbs of `crumbs` after the route ones, kept in sync and removed when the caller is
    * destroyed. `before` puts them ahead of the route titles; `section` also replaces the shell
-   * section for pages whose hierarchy belongs elsewhere. Call in an injection context.
+   * section for pages whose hierarchy belongs elsewhere. The placement may be a function, for a
+   * layout whose screens differ (a course section shown outside the course). Call in an injection
+   * context.
    */
   bindPageCrumbs(
     crumbs: () => readonly PageCrumb[],
-    placement: 'before' | 'after' | 'section' = 'after',
+    placement: CrumbPlacement | (() => CrumbPlacement) = 'after',
   ): void {
     const source: CrumbSource = {
       crumbs,
-      leading: placement !== 'after',
-      replacesSection: placement === 'section',
+      placement: typeof placement === 'function' ? placement : (): CrumbPlacement => placement,
     };
     this.sources.update(list => [...list, source]);
     inject(DestroyRef).onDestroy(() => this.sources.update(list => list.filter(s => s !== source)));

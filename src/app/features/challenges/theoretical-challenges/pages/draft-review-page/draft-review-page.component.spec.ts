@@ -588,14 +588,14 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
   });
 
-  it('HU120 - closes the summary of the import with its X, and the focus goes to the top', () => {
-    importItem.mockReturnValueOnce(of({ item: { itemId: 10 }, created: true }));
+  it('HU120 - closes the summary of an import with failures with its X, and the focus goes to the top', () => {
+    importItem.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
     const fixture = render(
       draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
     );
     click(fixture, 'Añadir');
     answer(fixture, 'Añadir 1');
-    expect(text(fixture)).toContain('1 nueva');
+    expect(text(fixture)).toContain('Pregunta 1:');
 
     const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       'button[aria-label="Cerrar el resumen"]',
@@ -603,10 +603,25 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     close?.click();
     fixture.detectChanges();
 
-    expect(text(fixture)).not.toContain('1 creada en tu banco.');
+    expect(text(fixture)).not.toContain('Pregunta 1:');
     expect(document.activeElement).toBe(
       (fixture.nativeElement as HTMLElement).querySelector('header.header'),
     );
+  });
+
+  it('keeps the way to the bank after a clean import, with no X that would offer to add them again', () => {
+    // Imported again: every question was already in the bank and nothing new was created.
+    importItem.mockReturnValue(of({ item: { itemId: 10 }, created: false }));
+    const fixture = render(
+      draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+    );
+    click(fixture, 'Añadir');
+    answer(fixture, 'Añadir 1');
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text(fixture)).toContain('Ir al banco de preguntas');
+    expect(host.querySelector('button[aria-label="Cerrar el resumen"]')).toBeNull();
+    expect(host.querySelector('.add-to-bank')).toBeNull();
   });
 
   it('HU87 CA2, CA3 - importing again only creates what was missing', () => {
@@ -927,7 +942,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(bankLink(fixture)?.getAttribute('href')).toBe('/courses/cohort-1/question-bank');
     });
 
-    it('does not offer the bank when nothing was created', () => {
+    it('offers the bank also when nothing new was created: it is the way back after importing', () => {
       importItem.mockReturnValue(
         of({ item: { itemId: 10 }, created: false, outsideCourse: false }),
       );
@@ -935,7 +950,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
 
       importAll(fixture);
 
-      expect(bankLink(fixture)).toBeUndefined();
+      expect(bankLink(fixture)).toBeDefined();
     });
   });
 

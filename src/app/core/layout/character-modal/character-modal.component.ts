@@ -25,6 +25,11 @@ import { AvatarModularService } from '../../../features/harbor/data-access/avata
 import { HarborAvatarHudComponent } from '../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-preview/mentor-preview.component';
 import { ProfessorCharacterService } from '../../../features/roadmap/data-access/professor-character/professor-character.service';
+import {
+  customProfessorLines,
+  defaultProfessorGreeting,
+  localizedProfessorLines,
+} from '../../../features/roadmap/domain/npc/professor-greeting';
 
 /**
  * Rapid-access character editor modal allowing teachers (and authorized users)
@@ -174,10 +179,8 @@ export class CharacterModalComponent {
               this.draft.set(remoteConfig);
             }
           }
-          const dialogues =
-            profData.dialogues && profData.dialogues.length > 0
-              ? profData.dialogues
-              : [defaultFirstLine];
+          // A default greeting stored translated by an older version shows in today's language.
+          const dialogues = localizedProfessorLines(this.i18n, profData.dialogues, this.name());
           this.savedDialogues.set([...dialogues]);
           if (!this.dirty()) {
             this.draftDialogues.set([...dialogues]);
@@ -209,11 +212,7 @@ export class CharacterModalComponent {
   }
 
   private getDefaultGreeting(): string {
-    const profName = this.name();
-    if (profName) {
-      return this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: profName }) ?? '';
-    }
-    return this.i18n.t('courses.harbor.hud.defaultGreeting') ?? '';
+    return defaultProfessorGreeting(this.i18n, this.name());
   }
 
   save(): void {
@@ -229,16 +228,18 @@ export class CharacterModalComponent {
       return;
     }
 
-    const dialoguesToSave = this.draftDialogues()
-      .map(d => d.trim())
-      .filter(Boolean);
-    const fallbackDialogues =
-      dialoguesToSave.length > 0 ? dialoguesToSave : [this.getDefaultGreeting()];
-    this.draftDialogues.set(fallbackDialogues);
+    // The default greeting is never stored: with no lines of their own the professor saves an
+    // empty list, and the greeting is translated whenever it is shown (here and on the map).
+    const dialoguesToSave = customProfessorLines(
+      this.draftDialogues().map(d => d.trim()),
+      this.name(),
+    );
+    const shown = localizedProfessorLines(this.i18n, dialoguesToSave, this.name());
+    this.draftDialogues.set(shown);
 
-    this.professorCharacter.saveMyCharacter(config, fallbackDialogues).subscribe({
+    this.professorCharacter.saveMyCharacter(config, dialoguesToSave).subscribe({
       next: () => {
-        this.savedDialogues.set([...fallbackDialogues]);
+        this.savedDialogues.set([...shown]);
         this.applied.set(true);
       },
       error: () => {

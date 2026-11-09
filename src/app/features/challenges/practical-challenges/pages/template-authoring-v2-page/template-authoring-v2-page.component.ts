@@ -82,6 +82,10 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import {
+  isPracticalContentSaved,
+  markPracticalContentSaved,
+} from '../../data-access/practical-content-saved.store';
+import {
   BaselineReconciliation,
   reconcileBaseline,
 } from '../../data-access/authoring-baseline-reconcile';
@@ -101,6 +105,11 @@ import {
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
+import {
+  declaredStackComponent,
+  hasSpringBootSample,
+  springBootStarterExercisePrefix,
+} from '../../data-access/composed-stack';
 import { AuthoringContextMenuComponent } from '../../ui/authoring-context-menu/authoring-context-menu.component';
 import { ComponentAddDialogComponent } from '../../ui/component-add-dialog/component-add-dialog.component';
 import { AuthoringOpenFilesComponent } from '../../ui/authoring-open-files/authoring-open-files.component';
@@ -211,7 +220,11 @@ import {
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { EDITED_CHALLENGE_PARAM } from '../../../../courses/ui/edited-challenge-notice/edited-challenge-notice.component';
 import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
-import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
+import {
+  buildTestsScope,
+  sameTestsScope,
+} from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
@@ -229,6 +242,29 @@ import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { isCohortAuthoringAvailable } from '../../../../courses/data-access/course-cohort.models';
 
 type AuthoringTab = 'content' | 'preview' | 'rubric' | 'execution' | 'variants';
+
+/** The prepared samples the load action can apply; the Spring Boot one belongs to a composed draft. */
+type SampleKind =
+  | 'bugFixing'
+  | 'refactoring'
+  | 'library'
+  | 'springBugFixing'
+  | 'springRefactoring'
+  | 'typescriptBugFixing'
+  | 'typescriptRefactoring';
+
+/** Languages whose bug-fixing drafts the backend can preview: the ones with a draft layout and a Sandbox profile. */
+const PREVIEWABLE_BUG_FIXING_LANGUAGES: ReadonlySet<string> = new Set(['JAVA', 'TYPESCRIPT']);
+
+/** Whether the sample is one of a bug-fixing challenge, whatever its language. */
+function isBugFixingSample(kind: SampleKind): boolean {
+  return kind === 'bugFixing' || kind === 'springBugFixing' || kind === 'typescriptBugFixing';
+}
+
+/** Whether the sample is one of a refactoring challenge, whatever its language. */
+function isRefactoringSample(kind: SampleKind): boolean {
+  return kind === 'refactoring' || kind === 'springRefactoring' || kind === 'typescriptRefactoring';
+}
 
 /** One confirmed save: its frozen commit message and the challenge/token it was started for. */
 interface SaveRequest {
@@ -815,6 +851,16 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             (keepMine)="keepConflictingChanges()"
             (useRepository)="useRepositoryConfirmOpen.set(true)"
           />
+          @if (untouchedTemplateMessage(); as untouched) {
+            <generic-callout
+              class="untouched-template-callout"
+              tone="warning"
+              data-testid="untouched-template-callout"
+              [title]="'practicalAuthoringV2.loadSample.untouchedTitle' | t"
+            >
+              <p>{{ untouched }}</p>
+            </generic-callout>
+          }
           @if (emptyFrontendWarning(); as warning) {
             <generic-callout
               class="empty-frontend-callout"
@@ -860,7 +906,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             <section
               class="editor-layout"
               #editorLayout
-              [class.explorer-collapsed]="explorerCollapsed()"
+              [class.explorer-collapsed]="explorerHidden()"
               [class.copilot-open]="copilotOpen()"
               [style.--explorer-width.px]="explorerWidth()"
               [style.--copilot-width.px]="copilotWidth()"
@@ -870,7 +916,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                 id="authoring-explorer"
                 class="explorer"
                 #explorer
-                [style.display]="explorerCollapsed() ? 'none' : null"
+                [style.display]="explorerHidden() ? 'none' : null"
                 tabindex="0"
                 (contextmenu)="openContextMenu($event)"
                 (keydown)="onExplorerKeydown($event)"
@@ -923,7 +969,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     >
                       <i class="codicon codicon-package" aria-hidden="true"></i>
                     </button>
-                    <!-- The sample is a Java/Maven project: it is offered only for Java. -->
+                    <!-- The sample is a Java/Maven project: it is offered only for Java; otherwise a note says why. -->
                     @if (sampleAvailable()) {
                       <button
                         genericIconButton
@@ -951,6 +997,11 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     </button>
                   </div>
                 </div>
+                @if (sampleUnavailableReasonKey(); as reasonKey) {
+                  <p class="group-note" data-testid="sample-unavailable-reason">
+                    {{ reasonKey | t }}
+                  </p>
+                }
                 @if (draftFiles().length === 0) {
                   <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
                 }
@@ -1026,7 +1077,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                 [attr.aria-valuemin]="224"
                 [attr.aria-valuemax]="explorerMaximumWidth()"
                 [attr.aria-valuenow]="explorerWidth()"
-                [style.display]="explorerCollapsed() ? 'none' : null"
+                [style.display]="explorerHidden() ? 'none' : null"
                 (pointerdown)="startExplorerResize($event, editorLayout)"
                 (keydown)="resizeExplorerWithKeyboard($event)"
               ></div>
@@ -1036,7 +1087,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     [files]="openFiles()"
                     [selectedPath]="selectedPath()"
                     [modifiedPaths]="dirtyPaths()"
-                    [explorerCollapsed]="explorerCollapsed()"
+                    [explorerCollapsed]="explorerCollapsed() && !editorWait()"
                     (selected)="selectFile($event)"
                     (closed)="closeFile($event)"
                     (explorerToggled)="toggleExplorer()"
@@ -1057,7 +1108,25 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                     </button>
                   }
                 </div>
-                @if (centralPreview(); as preview) {
+                @if (editorWait(); as wait) {
+                  <!-- Monaco opens only on the real repository content, never on the snapshot. -->
+                  <!-- Level 2: the explorer heading is hidden too, so this follows the page h1. -->
+                  <div
+                    class="code-editor editor-wait"
+                    data-testid="editor-repository-wait"
+                    [attr.aria-busy]="wait === 'loading' ? 'true' : null"
+                  >
+                    @if (wait === 'loading') {
+                      <generic-page-loading
+                        [title]="'practicalAuthoringV2.editorWait.loadingTitle' | t"
+                        [description]="'practicalAuthoringV2.editorWait.loadingBody' | t"
+                        [level]="2"
+                      />
+                    } @else {
+                      <p role="status">{{ 'practicalAuthoringV2.editorWait.unavailable' | t }}</p>
+                    }
+                  </div>
+                } @else if (centralPreview(); as preview) {
                   <div class="diff-review" data-testid="copilot-central-diff">
                     <div class="diff-review-header">
                       <div class="diff-review-title">
@@ -1306,10 +1375,12 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
               [addBlock]="variantsAddBlock()"
               [creating]="variants.creating()"
               [retryingId]="variants.retryingId()"
+              [removingId]="variants.removingId()"
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
               (addRequested)="variants.createVariant($event)"
               (retryRequested)="variants.retryVariant($event)"
+              (removeRequested)="variants.removeVariant($event)"
               (reloadRequested)="variants.reload()"
             />
           </section>
@@ -1469,7 +1540,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
     </div>
   `,
   styleUrl: './template-authoring-v2-page.component.css',
-  providers: [ChallengeProvisioningPoller, PracticalAuthoringPoller],
+  providers: [ChallengeProvisioningPoller, PracticalAuthoringPoller, ExecutionTargetStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
@@ -1524,6 +1595,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
+  private readonly executionTarget = inject(ExecutionTargetStore);
   private readonly storage = inject(DRAFT_STORAGE);
   readonly permissions = inject(PermissionsService);
   private readonly teacherGitAuthorizations = inject(TeacherGitAuthorizationService);
@@ -1569,7 +1641,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
   readonly backState = computed(() =>
-    nodeHandBackState(this.authoringContext(), this.challengeId()),
+    nodeHandBackState(this.authoringContext(), this.challengeId(), this.savedContent()),
   );
 
   /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
@@ -2239,6 +2311,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly creationDirectory = signal('');
   readonly explorerWidth = signal(288);
   readonly explorerCollapsed = signal(false);
+  /**
+   * Whether the file explorer is off screen: collapsed by the professor, or held back with the
+   * code editor while the repository is not ready. The professor's choice is kept for later.
+   */
+  readonly explorerHidden = computed(() => this.explorerCollapsed() || this.editorWait() !== null);
   readonly copilotWidth = signal(416);
   readonly worktree = computed(() => buildAuthoringTree(this.worktreeFiles()));
   readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
@@ -2318,14 +2395,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   /**
-   * The sample challenge is a plain Java/Maven project: it is only offered for Java, and not over a composed
-   * project (`components/...`, such as Spring Boot), which it would leave with two incompatible trees.
+   * Folder of the Spring Boot component of a bug-fixing or refactoring draft whose composition declares a Spring
+   * Boot stack (with or without the H2 database), the only composed layouts a prepared sample exists for; null for
+   * any other draft, so a challenge of another type or stack never gets one.
    */
-  readonly sampleAvailable = computed(
-    () =>
-      this.language().code === 'JAVA' &&
-      !this.draftFiles().some(file => file.path.startsWith('components/')),
-  );
+  private readonly springSampleRoot = computed(() => {
+    if (!this.isBugFixing() && !this.isRefactoring()) return null;
+    const stack = declaredStackComponent(this.draftFiles());
+    return stack && hasSpringBootSample(stack.stackId) ? stack.root : null;
+  });
+  /**
+   * The plain sample is a Java/Maven project at the repository root: it is only offered for Java, and not over a
+   * composed project (`components/...`), which it would leave with two incompatible trees. The one composed
+   * layout with its own sample is Spring Boot, which replaces the exercise inside its component.
+   */
+  readonly sampleAvailable = computed(() => {
+    const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
+    if (this.language().code === 'TYPESCRIPT') {
+      return (this.isBugFixing() || this.isRefactoring()) && !composed;
+    }
+    return this.language().code === 'JAVA' && (this.springSampleRoot() !== null || !composed);
+  });
   /**
    * Whether the template of the repository is still on its way: the repository is being created, the editor shows
    * the provisional snapshot, or its content is being compared with the real one. A sample applied now would be
@@ -2340,26 +2430,86 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
   });
   /**
+   * Why the sample cannot be loaded right now, as the i18n key of a short note; `null` when it can. The
+   * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
+   */
+  readonly sampleUnavailableReasonKey = computed<string | null>(() => {
+    const typedTypeScript =
+      this.language().code === 'TYPESCRIPT' && (this.isBugFixing() || this.isRefactoring());
+    if (this.language().code !== 'JAVA' && !typedTypeScript)
+      return 'practicalAuthoringV2.loadSample.unavailableNotJava';
+    if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
+    return this.sampleTemplatePending()
+      ? 'practicalAuthoringV2.loadSample.unavailablePending'
+      : null;
+  });
+  /**
    * Which sample the loaded challenge gets: the persisted type decides, never a title or a file name. A bug-fixing or
    * refactoring challenge has its own complete file set; any other Java challenge keeps the library sample.
    */
-  private readonly sampleKind = computed<'bugFixing' | 'refactoring' | 'library'>(() => {
+  private readonly sampleKind = computed<SampleKind>(() => {
+    if (this.springSampleRoot() !== null) {
+      return this.isRefactoring() ? 'springRefactoring' : 'springBugFixing';
+    }
+    if (this.language().code === 'TYPESCRIPT') {
+      return this.isRefactoring() ? 'typescriptRefactoring' : 'typescriptBugFixing';
+    }
     if (this.isBugFixing()) return 'bugFixing';
     return this.isRefactoring() ? 'refactoring' : 'library';
   });
+  /**
+   * Message that tells the author the challenge still holds the generic exercise of the Spring Boot base template,
+   * which is not a valid exercise for bug fixing or refactoring; null when it does not apply. It only speaks once the
+   * repository content is the real one (never over the provisional snapshot) and while a file of the template's
+   * exercise is still in the draft: loading a prepared sample, or replacing that exercise, removes it.
+   */
+  readonly untouchedTemplateMessage = computed<string | null>(() => {
+    this.i18n.lang();
+    const root = this.springSampleRoot();
+    if (this.sampleTemplatePending()) return null;
+    const holdsGenericExercise =
+      root === null
+        ? this.holdsTypeScriptBaseExercise()
+        : this.draftFiles().some(file =>
+            file.path.startsWith(springBootStarterExercisePrefix(root)),
+          );
+    if (!holdsGenericExercise) return null;
+    return this.i18n.t(
+      this.isRefactoring()
+        ? 'practicalAuthoringV2.loadSample.untouchedRefactoring'
+        : 'practicalAuthoringV2.loadSample.untouchedBugFixing',
+    );
+  });
+  /**
+   * Whether a typed TypeScript challenge still holds the generic exercise of the TypeScript base template
+   * (`add_numbers` in `src/index.ts`), which is not a valid bug-fixing or refactoring exercise. Another language, or
+   * another type, never speaks.
+   */
+  private holdsTypeScriptBaseExercise(): boolean {
+    if (this.language().code !== 'TYPESCRIPT' || !(this.isBugFixing() || this.isRefactoring())) {
+      return false;
+    }
+    return this.draftFiles().some(
+      file => file.path === 'src/index.ts' && file.content.includes('add_numbers'),
+    );
+  }
   /** Tooltip of the action: it says what the typed sample is, and never calls it validated. */
   readonly sampleTooltipKey = computed(() => {
     const kind = this.sampleKind();
-    if (kind === 'bugFixing') return 'practicalAuthoringV2.loadSample.tooltipBugFixing';
-    return kind === 'refactoring'
+    if (isBugFixingSample(kind)) {
+      return 'practicalAuthoringV2.loadSample.tooltipBugFixing';
+    }
+    return isRefactoringSample(kind)
       ? 'practicalAuthoringV2.loadSample.tooltipRefactoring'
       : 'practicalAuthoringV2.loadSample.tooltip';
   });
   /** Message of the replacement confirmation, by sample kind. */
   readonly sampleConfirmMessageKey = computed(() => {
     const kind = this.sampleKind();
-    if (kind === 'bugFixing') return 'practicalAuthoringV2.loadSample.confirmMessageBugFixing';
-    return kind === 'refactoring'
+    if (isBugFixingSample(kind)) {
+      return 'practicalAuthoringV2.loadSample.confirmMessageBugFixing';
+    }
+    return isRefactoringSample(kind)
       ? 'practicalAuthoringV2.loadSample.confirmMessageRefactoring'
       : 'practicalAuthoringV2.loadSample.confirmMessage';
   });
@@ -2397,6 +2547,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return block ? this.i18n.t(`${prefix}${block}`) : null;
   });
   readonly saving = signal(false);
+  /** The editor saved this challenge at least once in this tab. */
+  private readonly savedContent = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
   private readonly feedbackAction = signal<'preview' | 'save'>('preview');
@@ -2411,15 +2563,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Identifies the current save so a late result from an old challenge cannot clear a new one. */
   private saveToken = 0;
   private readonly commitMessageField = viewChild<ElementRef<HTMLElement>>('commitMessageField');
-  /** Where the tests of this challenge live, which the execution target is assigned to. */
-  readonly testsScope = computed(() =>
-    buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+  /**
+   * Where the tests of this challenge live, which the execution target is assigned to. A reload
+   * of the challenge rebuilds the scope, so it only changes when the repository or path do.
+   */
+  readonly testsScope = computed(
+    () => buildTestsScope(this.service.challenge.value()?.repositoryUrl),
+    { equal: sameTestsScope },
   );
   private readonly baseline = signal<WorkspaceFileDto[]>([]);
   /** Where the current baseline came from; SNAPSHOT until the repository content is verified. */
   private readonly seededSource = signal<TemplateSource>('REPOSITORY');
   readonly verifyingBaseline = signal(false);
   readonly verifyFailed = signal(false);
+  /**
+   * Why the code editor is not shown yet, or null when it is. Monaco only opens on the real
+   * repository content: while the repository is being created (on the first visit or because a
+   * save found it provisioning), failed, or its content is still compared with the snapshot,
+   * the editor area holds a loading notice and the rest of the page stays usable.
+   */
+  readonly editorWait = computed<'loading' | 'unavailable' | null>(() => {
+    const status = this.provisioning.status();
+    if (status === 'FAILED' || this.verifyFailed()) return 'unavailable';
+    return status !== 'READY' || this.seededSource() === 'SNAPSHOT' || this.verifyingBaseline()
+      ? 'loading'
+      : null;
+  });
   /** Paths where the repository and the local draft differ and the professor must review. */
   readonly conflictPaths = signal<string[]>([]);
   /**
@@ -2441,7 +2610,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly canPreviewBugFix = computed(
     () =>
       this.isBugFixing() &&
-      this.language().code === 'JAVA' &&
+      PREVIEWABLE_BUG_FIXING_LANGUAGES.has(this.language().code) &&
       this.permissions.can('readBugFixBaseline') &&
       this.permissions.can('runBugFixBaseline'),
   );
@@ -2971,6 +3140,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    // The targets load as soon as the repository is known, so the Execution tab opens with them.
+    effect(() => {
+      const scope = this.testsScope();
+      untracked(() =>
+        scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
+      );
+    });
     // `?tab=rubric` opens the rubric directly: the roadmap node editor links here when the AI
     // corrector it asks for still has no rubric to grade with.
     if (this.route.snapshot.queryParamMap.get('tab') === 'rubric') {
@@ -3136,6 +3312,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.previousRefactoringBaselineId = null;
         this.expectedRefactoringTemplateCommit.set(undefined);
         this.rerunningRefactoringBaseline.set(false);
+        this.savedContent.set(id ? isPracticalContentSaved(id) : false);
         this.resetComponentAdd();
         this.resetCopilot();
       }
@@ -4710,7 +4887,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const kind = this.sampleKind();
     const draftAtRequest = this.draftFiles();
     try {
-      const sample = await this.importSample(kind);
+      const sample = await this.importSample(kind, draftAtRequest);
       const unchanged =
         !this.saving() &&
         this.sampleAvailable() &&
@@ -4728,8 +4905,48 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Imports the fixture of the kind and builds a fresh copy of its files; the README comes translated. */
   private async importSample(
-    kind: 'bugFixing' | 'refactoring' | 'library',
+    kind: SampleKind,
+    draft: readonly WorkspaceFileDto[],
   ): Promise<{ files: WorkspaceFileDto[]; mainPath: string }> {
+    if (kind === 'springBugFixing') {
+      // The files of a composed draft are replaced inside their component, so the result is the whole new draft.
+      const root = declaredStackComponent(draft)?.root;
+      if (!root) throw new Error('The draft declares no stack component');
+      const sample = await import('../../data-access/sample-spring-boot-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.springBugFixingReadme');
+      return {
+        files: sample.replaceSpringBootExercise(draft, root, readme).map(file => ({ ...file })),
+        mainPath: sample.springBootSampleMainPath(root),
+      };
+    }
+    if (kind === 'springRefactoring') {
+      const root = declaredStackComponent(draft)?.root;
+      if (!root) throw new Error('The draft declares no stack component');
+      const sample = await import('../../data-access/sample-spring-boot-refactoring.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.springRefactoringReadme');
+      return {
+        files: sample
+          .replaceSpringBootRefactoringExercise(draft, root, readme)
+          .map(file => ({ ...file })),
+        mainPath: sample.springBootRefactoringMainPath(root),
+      };
+    }
+    if (kind === 'typescriptBugFixing') {
+      const sample = await import('../../data-access/sample-typescript-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.typescriptBugFixingReadme');
+      return {
+        files: sample.buildTypeScriptBugFixingSample(readme).map(file => ({ ...file })),
+        mainPath: sample.TYPESCRIPT_BUG_FIXING_SAMPLE_MAIN_PATH,
+      };
+    }
+    if (kind === 'typescriptRefactoring') {
+      const sample = await import('../../data-access/sample-typescript-refactoring.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.typescriptRefactoringReadme');
+      return {
+        files: sample.buildTypeScriptRefactoringSample(readme).map(file => ({ ...file })),
+        mainPath: sample.TYPESCRIPT_REFACTORING_SAMPLE_MAIN_PATH,
+      };
+    }
     if (kind === 'bugFixing') {
       const sample = await import('../../data-access/sample-bug-fixing.fixture');
       const readme = this.i18n.t('practicalAuthoringV2.loadSample.bugFixingReadme');
@@ -4754,11 +4971,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /** Replaces the whole draft, as the editor does for any other whole-draft change, and opens the main file. */
-  private applySample(
-    kind: 'bugFixing' | 'refactoring' | 'library',
-    files: WorkspaceFileDto[],
-    mainPath: string,
-  ): void {
+  private applySample(kind: SampleKind, files: WorkspaceFileDto[], mainPath: string): void {
     this.creationMode.set(null);
     this.creationError.set('');
     this.renameTarget.set(null);
@@ -4768,7 +4981,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.componentAdd.clearAdded();
     // The refactoring preview belongs to the files it ran on; the bug-fixing one is already marked outdated by
     // its snapshot fingerprint as soon as the draft changes.
-    if (kind === 'refactoring') this.service.clearRefactoringPreview();
+    if (isRefactoringSample(kind)) {
+      this.service.clearRefactoringPreview();
+    }
     // A challenge with a frontend keeps the project under `frontend/`: the sample is the Java side only, and
     // dropping that folder leaves a composition that cannot be saved.
     const samplePaths = new Set(files.map(file => file.path));
@@ -5084,7 +5299,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.saveMessage.set('');
     this.previewRequestError.set(null);
     const files = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
-    const problem = bugFixPreviewProblem(files);
+    const problem = bugFixPreviewProblem(files, this.language().code);
     if (problem) {
       this.previewRequestError.set(problem);
       this.toast.error(this.i18n.t(problem));
@@ -5992,6 +6207,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Refreshes what a landed save affects and reports it. */
   private completeSave(commitSha: string | undefined, onSettled?: (saved: boolean) => void): void {
+    this.savedContent.set(true);
+    const savedChallengeId = this.challengeId();
+    if (savedChallengeId) markPracticalContentSaved(savedChallengeId);
     // The resource is shared by every page instance: keep it fresh so a later visit does not
     // seed from the pre-save files. The editor refs come from the baseline read, never from it.
     this.filesResource.reload();
@@ -6386,7 +6604,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? target.path.slice(0, target.path.lastIndexOf('/'))
       : '';
     const path = parent ? `${parent}/${name}` : name;
-    if (name.includes('/') || !isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
+    if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidPath'));
       return;
     }
@@ -6579,7 +6797,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const rootFontSize = this.rootFontSizePx();
     const minimum = 18 * rootFontSize;
     const editorMinimum = 20 * rootFontSize;
-    const explorer = this.explorerCollapsed() ? 0 : this.explorerWidth() + 12;
+    const explorer = this.explorerHidden() ? 0 : this.explorerWidth() + 12;
     const available = layout
       ? layout.clientWidth - explorer - editorMinimum - 12
       : Number.POSITIVE_INFINITY;
@@ -6612,11 +6830,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               : this.creationDirectory()
         : this.creationDirectory();
     const path = directory ? `${directory}/${name}` : name;
-    if (
-      (mode !== 'folder' && name.includes('/')) ||
-      !isValidAuthoringPath(name) ||
-      !isValidAuthoringPath(path)
-    ) {
+    if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(
         this.i18n.t(
           mode === 'folder'

@@ -51,6 +51,7 @@ import { tooltipOf } from '../../../../testing/tooltip.testing';
  */
 function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
   return {
+    setInStore: vi.fn().mockResolvedValue(undefined),
     refreshAvatar: vi.fn().mockResolvedValue(undefined),
     setControlsBlocked: vi.fn(),
     focusNode: vi.fn(),
@@ -281,6 +282,8 @@ describe('PlayComponent', () => {
       reservedLife?: { count: number; title: string };
       /** Lives the student owns, for the tests that depend on the gate's lives rule. */
       lives?: number;
+      /** Simulates progress that has not arrived yet: the free lives are still unknown. */
+      livesUnknown?: boolean;
     } = {},
   ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
@@ -358,6 +361,13 @@ describe('PlayComponent', () => {
       TestBed.inject(RoadmapDataPort)
         .registerProgress('student-1', COURSE_SEED_ID, 0, undefined, options.lives)
         .subscribe();
+    }
+
+    if (options.livesUnknown) {
+      // No progress yet: the screen must not decide anything that depends on the free lives.
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'getProgress').mockReturnValue(
+        of(undefined) as never,
+      );
     }
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
@@ -463,6 +473,88 @@ describe('PlayComponent', () => {
     const panel = html(fixture).querySelector('aside.hud-panel-center');
     expect(panel?.textContent).toContain('Recuperar vida');
     expect(panel?.textContent).not.toContain('Repetir');
+    expect(panel?.textContent).not.toContain('Torre superada');
+    expect(panel?.textContent).not.toContain('Ver intentos');
+    expect(panel?.textContent).not.toContain('Ver feedback');
+  });
+
+  it('offers the recovery again after a failed attempt, without its attempts list', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', { lives: 0 });
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('failed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Recuperar vida');
+    expect(panel?.textContent).not.toContain('Ver intentos');
+    expect(panel?.textContent).not.toContain('Repetir');
+  });
+
+  it('waits for the free lives before offering the recovery of a passed tower', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+      livesUnknown: true,
+    });
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('passed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Cargando tus vidas');
+    expect(panel?.textContent).not.toContain('Recuperar vida');
+    expect(panel?.textContent).not.toContain('Solo sin vidas');
+  });
+
+  it('keeps the recovery of a failed tower disabled until the free lives are known', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+      livesUnknown: true,
+    });
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    vi.spyOn(comp, 'towerDisplayState').mockReturnValue('failed');
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: 'u1-a3',
+      name: 'Recuperación de vida',
+      type: 'practical-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+      challengeId: 'chal-recovery',
+      livesPolicy: 'RECOVERY',
+    } as never);
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+
+    const panel = html(fixture).querySelector('aside.hud-panel-center');
+    expect(panel?.textContent).toContain('Cargando tus vidas');
+    expect(panel?.textContent).not.toContain('Solo sin vidas');
+    const recover = [...(panel?.querySelectorAll('generic-button') ?? [])].find(button =>
+      button.textContent?.includes('Recuperar vida'),
+    );
+    expect(recover?.querySelector('button')?.disabled).toBe(true);
   });
 
   it('explains a recovery tower before entry and disables it while the student still has lives', async () => {
@@ -617,6 +709,7 @@ describe('PlayComponent', () => {
       unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const opening = signal(false);
+    const checkingEntry = signal(false);
 
     await TestBed.configureTestingModule({
       imports: [HexWorldPageComponent],
@@ -627,8 +720,9 @@ describe('PlayComponent', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening,
+            checkingEntry,
             open: vi.fn(),
-            isLocked: (): boolean => opening(),
+            isLocked: (): boolean => opening() || checkingEntry(),
             entryConfirmation: signal(null),
             entryConfirmationItems: signal([]),
             entryConfirmationBlocked: signal([]),
@@ -665,13 +759,24 @@ describe('PlayComponent', () => {
     const fixture = TestBed.createComponent(HexWorldPageComponent);
     fixture.detectChanges();
     await settle();
+    // The live region is there before the text, so a screen reader announces it when it comes.
+    const status = html(fixture).querySelector('[data-testid="challenge-opening-status"]');
+    expect(status?.getAttribute('role')).toBe('status');
     expect(html(fixture).querySelector('[data-testid="challenge-opening"]')).toBeNull();
 
     opening.set(true);
     fixture.detectChanges();
 
-    const status = html(fixture).querySelector('[data-testid="challenge-opening"]');
-    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.isConnected).toBe(true);
+    expect(status?.textContent).toContain('Abriendo el desafío');
+
+    // The read of the gate and the items, before any question, says it too.
+    opening.set(false);
+    fixture.detectChanges();
+    expect(status?.textContent).not.toContain('Abriendo el desafío');
+
+    checkingEntry.set(true);
+    fixture.detectChanges();
     expect(status?.textContent).toContain('Abriendo el desafío');
   });
 
@@ -794,6 +899,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       towerButton(fixture).click();
+      // The gate read next to the items, before the question, lets the student in.
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
       await Promise.resolve();
@@ -827,8 +934,11 @@ describe('PlayComponent', () => {
       comp.nearTower.set(layout.modules.find(m => m.moduleId === 'u1-a3')!);
       fixture.detectChanges();
       towerButton(fixture).click();
+      // The gate read next to the items, before the question, lets the student in.
+      http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
       // The student confirms the entry question.
       TestBed.inject(ChallengeAttemptService).confirmEntry();
+      await Promise.resolve();
       http.expectOne(req => req.url.endsWith('/eligibility'));
       TestBed.inject(PracticalLaunchHandoff).leave();
 
@@ -2869,6 +2979,17 @@ describe('PlayComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
       ).toBeTruthy();
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('switches the world interior only on explicit shop entry and exit', async () => {
+      const fixture = await openSection('u1');
+      const world = fixture.debugElement.injector.get(World3dService);
+      await walkUpToMarket(fixture);
+      expect(world.setInStore).not.toHaveBeenCalled();
+      fixture.componentInstance.enterShop();
+      expect(world.setInStore).toHaveBeenCalledWith(true);
+      fixture.componentInstance.closeShop();
+      expect(world.setInStore).toHaveBeenLastCalledWith(false);
     });
 
     it('opens this course market showcase from the shop, not every course showcase', async () => {

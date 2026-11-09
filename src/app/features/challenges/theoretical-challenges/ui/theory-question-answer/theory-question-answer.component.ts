@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  signal,
+} from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { IntegrityCaptureDirective } from '../integrity-capture.directive';
@@ -212,6 +220,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -223,6 +232,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -234,6 +244,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -280,6 +291,14 @@ import {
                 </li>
               }
             </ol>
+            @if (!disabled() && response() === undefined) {
+              <p class="ordering-pending">
+                {{ 'theoryQuestion.orderPending' | t }}
+                <generic-button variant="secondary" size="sm" (click)="confirmOrder()">
+                  {{ 'theoryQuestion.confirmOrder' | t }}
+                </generic-button>
+              </p>
+            }
           }
           @case ('MISSING_WORD') {
             <p class="missing-word-text">
@@ -806,9 +825,22 @@ export class TheoryQuestionAnswerComponent {
    */
   protected setNumber(raw: string): void {
     const parsed = Number(raw.replace(',', '.'));
-    this.response.set(
-      raw.trim() === '' || !Number.isFinite(parsed) ? undefined : { value: parsed },
-    );
+    const invalid = raw.trim() !== '' && !Number.isFinite(parsed);
+    this.numberInvalid.set(invalid);
+    this.response.set(raw.trim() === '' || invalid ? undefined : { value: parsed });
+  }
+
+  /** True while the numeric field holds text that is not a number, so the answer stays empty. */
+  protected readonly numberInvalid = signal(false);
+
+  /** The message under the numeric field when its text is not a number; '' when there is none. */
+  protected readonly numberError = computed(() =>
+    this.numberInvalid() ? this.i18n.t('theoryQuestion.numberInvalid') : '',
+  );
+
+  /** Confirms the order shown as the answer, for a student who leaves it as it is. */
+  protected confirmOrder(): void {
+    this.response.set({ order: this.order() });
   }
 
   /**

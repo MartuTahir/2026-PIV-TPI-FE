@@ -183,8 +183,8 @@ describe('InventoryHudComponent', () => {
       const fixture = render(view());
       boardOf(fixture).filter.set('PRACTICAL_ONLY');
       fixture.detectChanges();
-      // The backpack lists a general item and the practical one...
-      expect(tiles(fixture)).toHaveLength(2);
+      // The backpack lists the two general items and the practical one...
+      expect(tiles(fixture)).toHaveLength(3);
       // ...but the equipped theoretical item stays in the team, where it can be taken out.
       expect(teamTiles(fixture)).toHaveLength(1);
       expect(text(fixture)).toContain('Teóricos');
@@ -241,17 +241,17 @@ describe('InventoryHudComponent', () => {
     it('does not let the team go past what fits the backpack, and says so', () => {
       const fixture = render(view({ items: generalItems(10) }));
       for (const tile of tiles(fixture)) press(fixture, tile);
-      // General units fit only in Prácticos and Teóricos: six, never the third row.
-      expect(text(fixture)).toContain('Tu equipo · 6');
+      // General units fit every row: nine, three per row.
+      expect(text(fixture)).toContain('Tu equipo · 9');
       expect(text(fixture)).toContain('Tu equipo está lleno');
-      expect(equipButton(fixture).textContent).toContain('Equipar (6)');
+      expect(equipButton(fixture).textContent).toContain('Equipar (9)');
     });
 
     it('lets a unit in again once another one is taken out', () => {
       const fixture = render(view({ items: generalItems(10) }));
       for (const tile of tiles(fixture)) press(fixture, tile);
       press(fixture, teamTiles(fixture)[0]);
-      expect(text(fixture)).toContain('Tu equipo · 5');
+      expect(text(fixture)).toContain('Tu equipo · 8');
       expect(text(fixture)).not.toContain('Tu equipo está lleno');
     });
 
@@ -269,10 +269,11 @@ describe('InventoryHudComponent', () => {
       const fixture = render(view({ items: [...practical, ...items] }));
       boardOf(fixture).filter.set('THEORETICAL_ONLY');
       fixture.detectChanges();
-      // Three general units fit beside the three practical ones (in Teóricos), the fourth does not.
+      // Six general units fit beside the three practical ones (Teóricos and Todos los desafíos),
+      // the seventh does not.
       for (const tile of tiles(fixture)) press(fixture, tile);
-      // The team lists the three practical ones too, so it reads six and full.
-      expect(text(fixture)).toContain('Tu equipo · 6');
+      // The team lists the three practical ones too, so it reads nine and full.
+      expect(text(fixture)).toContain('Tu equipo · 9');
       expect(text(fixture)).toContain('Tu equipo está lleno');
     });
 

@@ -12,10 +12,11 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCard,
+  GenericDropdown,
   GenericIcon,
   GenericItemIcon,
+  GenericMenuItem,
   GenericProgress,
   ItemKind,
 } from '@2026-p4-fe/ui';
@@ -34,6 +35,10 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { itemIconOf } from '../../data-access/item-icon';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { ItemArtComponent } from '../item-art/item-art.component';
+
+/** Last stretch before a goal closes, shown in the warning colour. */
+const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
 
 /**
  * Presentational card representing a single collective goal in the course listing (US-9480).
@@ -45,15 +50,16 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     RouterLink,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCard,
+    GenericDropdown,
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
     TPipe,
+    ItemArtComponent,
   ],
   template: `
-    <generic-card [attr.data-status]="goal().status">
+    <generic-card [attr.data-status]="goal().status" [topAccent]="cardAccent()">
       <div class="goal-card">
         <div class="card-header">
           <div class="badges">
@@ -85,15 +91,28 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
                 {{ 'marketplace.goals.manage.overTarget.label' | t }}
               </generic-badge>
             }
+            <!-- Seeing, editing and discarding: the "more" menu in the top right corner. -->
+            @if (menuItems().length > 0) {
+              <div class="card-menu">
+                <generic-dropdown
+                  iconOnly
+                  align="right"
+                  [disabled]="busy()"
+                  [label]="'marketplace.professor.auctions.moreActions' | t: { name: goal().title }"
+                  [items]="menuItems()"
+                  (itemSelect)="pick($event)"
+                />
+              </div>
+            }
           </div>
 
           <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
             @if (rewardKind(); as kind) {
-              <generic-item-icon
+              <app-item-art
                 class="goal-icon"
                 [kind]="kind"
                 [tier]="rewardIcon().shape"
-                [variant]="rewardIcon().variant"
+                [color]="rewardIcon().variant"
                 [size]="40"
               />
             } @else {
@@ -125,7 +144,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [value]="displayPercent()"
             [max]="100"
             [tone]="overTargetPercent() === null ? 'gold' : 'success'"
-            [label]="'marketplace.goals.progress.label' | t"
+            [ariaLabel]="'marketplace.goals.progress.label' | t"
             [valueText]="displayPercent() + '%'"
           />
         </div>
@@ -137,7 +156,8 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             <strong>{{ goal().contributorsCount }}</strong>
           </span>
 
-          <span class="deadline">
+          <!-- Coloured by the time left (calm, near, closing); the clock blinks in the last day. -->
+          <span class="deadline" [attr.data-tone]="timeTone()">
             <generic-icon name="clock" [size]="14" />
             {{ deadlineDate() }}
             @if (remainingLabel(); as remaining) {
@@ -146,20 +166,10 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           </span>
         </div>
 
+        <!-- Only the decisive action stays in view (publish a draft, cancel an open goal). -->
         <div class="card-actions">
-          @for (action of actions(); track action) {
+          @for (action of visibleActions(); track action) {
             @switch (action) {
-              @case ('viewDetail') {
-                <a
-                  class="detail-link"
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  [routerLink]="link(courseId(), 'goals', goal().goalId)"
-                >
-                  {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
-                </a>
-              }
               @case ('publish') {
                 <generic-button
                   variant="primary"
@@ -171,31 +181,6 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
                     (running() === 'publish'
                       ? 'marketplace.goals.manage.actions.publishing'
                       : 'marketplace.goals.manage.actions.publish'
-                    ) | t
-                  }}
-                </generic-button>
-              }
-              @case ('edit') {
-                <a
-                  genericButton
-                  variant="ghost"
-                  size="sm"
-                  [routerLink]="link(courseId(), 'goals', goal().goalId, 'edit')"
-                >
-                  {{ 'marketplace.goals.manage.actions.edit' | t }}
-                </a>
-              }
-              @case ('discardDraft') {
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  [disabled]="busy()"
-                  (click)="request('discard', goal().goalId)"
-                >
-                  {{
-                    (running() === 'discard'
-                      ? 'marketplace.goals.manage.actions.discarding'
-                      : 'marketplace.goals.manage.actions.discardDraft'
                     ) | t
                   }}
                 </generic-button>
@@ -238,6 +223,8 @@ export class GoalCardComponent {
   /** Clock the closing state is resolved against; the page ticks it so the card updates on its own. */
   readonly now = input(new Date());
 
+  readonly viewDetail = output<number>();
+  readonly edit = output<number>();
   readonly publish = output<number>();
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
@@ -288,12 +275,70 @@ export class GoalCardComponent {
 
   readonly deadlineState = computed(() => goalDeadlineState(this.goal(), this.now()));
 
+  /**
+   * Colour of the deadline of an OPEN goal: calm while more than three days are left, near in the
+   * last three, closing in the last day (when the clock also blinks). Other states have none.
+   */
+  readonly timeTone = computed((): 'success' | 'gold' | 'danger' | null => {
+    const state = this.deadlineState();
+    if (state === null) return null;
+    if (state !== 'RUNNING') return 'danger';
+    const left = Date.parse(this.goal().closesAt) - this.now().getTime();
+    return Number.isFinite(left) && left <= NEAR_DEADLINE_MS ? 'gold' : 'success';
+  });
+
+  /**
+   * Strip of colour on top of the card: green once funded, the deadline colour while it closes
+   * soon. Decorative: the status badge and the deadline text say the same in words.
+   */
+  readonly cardAccent = computed((): 'success' | 'gold' | 'danger' | null => {
+    if (this.goal().status === 'FUNDED') return 'success';
+    const tone = this.timeTone();
+    return tone === 'success' ? null : tone;
+  });
+
   readonly overTargetPercent = computed(() => goalOverTargetPercent(this.goal()));
 
   /** The real percentage once the target is passed; tpi-market caps `progressPercent` at 100. */
   readonly displayPercent = computed(() => this.overTargetPercent() ?? this.goal().progressPercent);
 
   readonly actions = computed(() => goalActionsFor(this.goal().status, this.readOnly()));
+
+  /** The decisive actions, kept as buttons: publishing a draft and cancelling an open goal. */
+  protected readonly visibleActions = computed(() =>
+    this.actions().filter(action => action === 'publish' || action === 'cancel'),
+  );
+
+  /** The rest, in the "more" menu: see, edit and, last and in red, discard a draft. */
+  readonly menuItems = computed((): GenericMenuItem[] => {
+    this.i18n.lang();
+    const items: GenericMenuItem[] = [];
+    const actions = this.actions();
+    if (actions.includes('viewDetail')) {
+      items.push({
+        id: 'viewDetail',
+        label: this.i18n.t('marketplace.goals.manage.actions.viewDetail'),
+      });
+    }
+    if (actions.includes('edit')) {
+      items.push({ id: 'edit', label: this.i18n.t('marketplace.goals.manage.actions.edit') });
+    }
+    if (actions.includes('discardDraft')) {
+      items.push({
+        id: 'discardDraft',
+        label: this.i18n.t('marketplace.goals.manage.actions.discardDraft'),
+        danger: true,
+      });
+    }
+    return items;
+  });
+
+  pick(item: GenericMenuItem): void {
+    const id = this.goal().goalId;
+    if (item.id === 'viewDetail') this.viewDetail.emit(id);
+    else if (item.id === 'edit') this.edit.emit(id);
+    else if (item.id === 'discardDraft') this.request('discard', id);
+  }
 
   coins(amount: number): string {
     return formatCoinAmount(this.i18n, amount);

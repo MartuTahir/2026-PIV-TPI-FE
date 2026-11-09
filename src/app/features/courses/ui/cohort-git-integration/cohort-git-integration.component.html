@@ -28,7 +28,22 @@
     </generic-callout>
   }
 
-  @if (!isLinked()) {
+  @if (isLinked()) {
+    <div class="git-action">
+      <generic-button
+        variant="secondary"
+        type="button"
+        [disabled]="linkDisabled()"
+        (click)="link()"
+      >
+        {{ 'courses.settingsForm.gitChangeOrganization' | t }}
+      </generic-button>
+      <p class="hint">{{ 'courses.settingsForm.gitChangeOrganizationHint' | t }}</p>
+      @if (unsavedChanges()) {
+        <p class="hint warn">{{ 'courses.settingsForm.gitUnsaved' | t }}</p>
+      }
+    </div>
+  } @else {
     <div class="git-action">
       <generic-button variant="primary" type="button" [disabled]="linkDisabled()" (click)="link()">
         {{ (linking() ? 'courses.settingsForm.gitLinking' : 'courses.settingsForm.gitLink') | t }}

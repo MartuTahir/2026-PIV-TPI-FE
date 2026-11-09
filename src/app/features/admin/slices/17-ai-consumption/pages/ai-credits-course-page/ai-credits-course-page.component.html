@@ -94,6 +94,9 @@
                   [hint]="'admin.aiConsumption.credits.budget.distributableHint' | t"
                 />
               </div>
+              @if (budgetRevision(); as revision) {
+                <p class="meta">{{ revision }}</p>
+              }
             }
             @if (!budgetEditorOpen()) {
               @if (budgetPool()?.configured) {

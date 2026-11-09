@@ -30,12 +30,24 @@ describe('CohortProfessorHeaderComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('cohort', mockCohort);
     fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('canOpenQuestionBank', true);
     fixture.detectChanges();
   });
 
   function compiled(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('takes the compact form only when the tab on screen asks for it', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('compact')).toBe(false);
+
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    expect(host.classList.contains('compact')).toBe(true);
+    expect(compiled().querySelector('.course-title')).not.toBeNull();
+  });
 
   it('renders the course title', () => {
     expect(compiled().querySelector('.course-title')?.textContent).toContain(
@@ -120,6 +132,13 @@ describe('CohortProfessorHeaderComponent', () => {
       expect(opened).toBe(1);
     });
 
+    it('hides the bank button while the bank is on screen: it would only open the same page', () => {
+      fixture.componentRef.setInput('questionBankOpen', true);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
+    });
+
     it('puts the bank first and Adventure Mode right before the admin menu', () => {
       fixture.componentRef.setInput('hasGitOrganization', true);
       fixture.detectChanges();
@@ -153,6 +172,20 @@ describe('CohortProfessorHeaderComponent', () => {
       fixture.detectChanges();
 
       expect(bankButton()).toBeNull();
+    });
+
+    it('hides the bank when the account lacks its capability, even with course write access', () => {
+      fixture.componentRef.setInput('canOpenQuestionBank', false);
+      fixture.detectChanges();
+
+      expect(bankButton()).toBeNull();
+    });
+
+    it('offers the bank to a manager with its capability', () => {
+      fixture.componentRef.setInput('isGestor', true);
+      fixture.detectChanges();
+
+      expect(bankButton()?.textContent).toContain('Banco de preguntas');
     });
   });
 

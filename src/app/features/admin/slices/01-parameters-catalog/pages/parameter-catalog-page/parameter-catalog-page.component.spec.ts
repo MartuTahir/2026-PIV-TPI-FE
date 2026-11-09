@@ -1835,27 +1835,23 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
     });
 
-    it('hides the create parameter button when active tab is course', async () => {
+    it('shows an enabled create parameter button in the course tab and opens the drawer from it', async () => {
       // GIVEN
       await createFixture();
       fixture.componentInstance.activeTab.set('course');
       fixture.detectChanges();
 
-      // WHEN / THEN
-      expect(element().querySelector('.head-actions generic-button')).toBeNull();
-
-      // openCreateDrawer does not open when tab is course
-      fixture.componentInstance.openCreateDrawer();
-      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
-
-      // Switching to system tab shows it
-      fixture.componentInstance.activeTab.set('system');
-      fixture.detectChanges();
+      // WHEN
       const createBtn = element().querySelector<HTMLButtonElement>(
         '.head-actions generic-button button',
       );
+
+      // THEN
       expect(createBtn?.disabled).toBe(false);
       expect(createBtn?.textContent).toContain('Crear parámetro');
+
+      fixture.componentInstance.openCreateDrawer();
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
 
     it('submits create parameter definition and reloads catalog on success', async () => {

@@ -90,8 +90,21 @@ export class AuthoringFlowStore {
   /** Levels and cases under review, made for `draftFor`. */
   readonly draft = signal<BundleDraft | null>(null);
   private readonly draftFor = signal<string | null>(null);
-  /** The prompt the draft was made from; it is saved with the rubric. */
+  /**
+   * Who made the levels and cases of the draft: the AI proposal, a pasted answer or the base they
+   * were taken from (none). A prompt written later for a draft nobody generated does not change it.
+   */
+  private readonly draftOrigin = signal<AuthoringOrigin | null>(null);
+  /**
+   * The prompt the draft was made from, exactly as it was sent: it is saved with the rubric. Empty
+   * when nothing was asked to an AI (by hand, or the levels and cases of the base as loaded).
+   */
   readonly userPrompt = signal('');
+  /**
+   * The prompt saved with the base rubric: undefined while unknown (not read, failed, or the
+   * platform, which cannot read it yet), null when the base has none.
+   */
+  readonly savedPrompt = signal<string | null | undefined>(undefined);
   /** One Idempotency-Key per reviewed draft, so a double click or a retry starts one run. */
   readonly confirmKey = signal(crypto.randomUUID());
   /** The teacher already accepted the list of changes of an existing rubric. */
@@ -117,8 +130,18 @@ export class AuthoringFlowStore {
   /** Published rubrics of the course, to tell when the criteria repeat one of them. */
   readonly courseRubrics = signal<RubricStart[]>([]);
 
-  readonly origin = computed(() => ORIGIN[this.mode()]);
+  /**
+   * How the draft was made. Without a prompt nothing was asked to an AI (a next version that kept
+   * the levels and cases of its base): it is saved as MANUAL, which the server takes without one.
+   */
+  readonly origin = computed<AuthoringOrigin>(() =>
+    this.userPrompt() ? (this.draftOrigin() ?? 'MANUAL') : 'MANUAL',
+  );
   readonly total = computed(() => weightTotal(this.criteria()));
+  /**
+   * What a draft of levels and cases depends on: the criteria (names and descriptions, in order)
+   * and the number of cases. Weights are not part of it, so changing only a weight keeps the draft.
+   */
   readonly signature = computed(
     () => `${criteriaOrderSignature(this.criteria())}#${this.caseCount()}`,
   );
@@ -215,6 +238,7 @@ export class AuthoringFlowStore {
     this.history.set(emptyHistory());
     this.clearDraft();
     this.baseSnapshot.set(null);
+    this.savedPrompt.set(undefined);
     this.changesAccepted.set(false);
   }
 
@@ -233,6 +257,7 @@ export class AuthoringFlowStore {
     };
     this.draft.set(draft);
     this.draftFor.set(this.signature());
+    this.draftOrigin.set(null);
     this.userPrompt.set('');
     this.confirmKey.set(crypto.randomUUID());
     this.serverProblems.set([]);
@@ -375,9 +400,14 @@ export class AuthoringFlowStore {
   }
 
   /** Keeps the levels and cases the server proposed or validated for the current criteria. */
-  setDraft(bundle: RubricBundle, userPrompt: string): void {
+  setDraft(
+    bundle: RubricBundle,
+    userPrompt: string,
+    origin: AuthoringOrigin = ORIGIN[this.mode()],
+  ): void {
     this.draft.set(draftFromBundle(bundle, this.criteria()));
     this.draftFor.set(this.signature());
+    this.draftOrigin.set(origin);
     this.userPrompt.set(userPrompt);
     this.confirmKey.set(crypto.randomUUID());
     this.serverProblems.set([]);
@@ -385,11 +415,15 @@ export class AuthoringFlowStore {
     this.caseIndex.set(0);
   }
 
-  /** By hand: blank levels and cases for the current criteria, unless they are already there. */
+  /**
+   * By hand: blank levels and cases for the current criteria, unless there is already a draft for
+   * them (changing only weights or scores keeps it).
+   */
   startManualDraft(): void {
     if (this.draftReady()) return;
     this.draft.set(blankDraft(this.criteria().length, this.caseCount()));
     this.draftFor.set(this.signature());
+    this.draftOrigin.set(null);
     this.userPrompt.set('');
     this.confirmKey.set(crypto.randomUUID());
     this.serverProblems.set([]);
@@ -400,6 +434,7 @@ export class AuthoringFlowStore {
   clearDraft(): void {
     this.draft.set(null);
     this.draftFor.set(null);
+    this.draftOrigin.set(null);
     this.userPrompt.set('');
     this.serverProblems.set([]);
   }

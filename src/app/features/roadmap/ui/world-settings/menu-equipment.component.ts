@@ -27,7 +27,8 @@ import { EconomyInventoryComponent } from '../../../accounting/ui/economy-invent
   template: `
     @if (!courseId()) {
       <p>{{ 'worldMenu.noCourse' | t }}</p>
-    } @else if (accounting.isLoading()) {
+    } @else if (accounting.isLoading() && !accounting.value()) {
+      <!-- Only the first load: a reload keeps the inventory, with its filters and picked item. -->
       <generic-spinner [label]="'worldMenu.loading' | t" />
     } @else if (accounting.error()) {
       <app-error-state
@@ -79,6 +80,8 @@ export class MenuEquipmentComponent {
             result.rejected.length ? equipmentRejectionKey(result.rejected) : null,
           );
           this.accounting.applyEquipped(result.items);
+          // A rejected unit means this screen was behind: a challenge may have spent it.
+          if (result.rejected.length) this.accounting.reloadItems();
         },
         error: (error: unknown) => {
           this.saving.set(false);

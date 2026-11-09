@@ -67,3 +67,29 @@ describe('auction bid rules', () => {
     expect(bidStep(blind)).toBe(1);
   });
 });
+
+describe('auction deadlines without an offset', () => {
+  // tpi-market sends `ends_at` as UTC without offset. 22:27Z is 19:27 in Argentina.
+  const now = Date.parse('2026-11-06T22:27:00Z');
+  const zoneless: StudentAuctionItem = {
+    ...visible,
+    endsAt: '2026-11-07T02:42:26.764754',
+    finalPhaseMinutes: 15,
+  };
+
+  it('reads the deadline as UTC to find the final phase', () => {
+    // 10 minutes before 02:42Z. Read as local time (UTC-3) it would still be 3 h away.
+    expect(isFinalPhase(zoneless, Date.parse('2026-11-07T02:32:26Z'))).toBe(true);
+    expect(isFinalPhase(zoneless, now)).toBe(false);
+  });
+
+  it('is not in the final phase once the UTC deadline has passed', () => {
+    expect(isFinalPhase(zoneless, Date.parse('2026-11-07T02:43:00Z'))).toBe(false);
+  });
+
+  it('gives the same answer with an explicit offset', () => {
+    const withZ = { ...zoneless, endsAt: '2026-11-07T02:42:26Z' };
+    expect(isFinalPhase(withZ, Date.parse('2026-11-07T02:32:26Z'))).toBe(true);
+    expect(isFinalPhase(withZ, now)).toBe(false);
+  });
+});
