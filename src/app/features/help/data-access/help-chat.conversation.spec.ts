@@ -92,9 +92,10 @@ describe('HelpChatConversation', () => {
     expect(chat.messages().length).toBe(2);
   });
 
-  it('maps 403 and 400, and a 404 with no session to "unavailable"', () => {
+  it('maps 403 and 400, a 401 to "failed" and a 404 with no session to "unavailable"', () => {
     for (const [status, expected] of [
       [403, 'forbidden'],
+      [401, 'failed'],
       [400, 'blocked'],
       [404, 'unavailable'],
     ] as const) {

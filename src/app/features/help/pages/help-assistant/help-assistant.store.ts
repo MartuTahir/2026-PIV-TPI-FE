@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy, computed, inject } from '@angular/core';
+import { Injectable, OnDestroy, computed, effect, inject, untracked } from '@angular/core';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
@@ -29,6 +29,21 @@ export class HelpAssistantStore implements AssistantHelpOffer, OnDestroy {
   private readonly auth = inject(AuthService);
 
   readonly chat = new HelpChatConversation(inject(HelpChatService));
+
+  /** Who the conversation belongs to: `undefined` until the first session is read. */
+  private owner: string | null | undefined;
+
+  constructor() {
+    // The store outlives the session: a log (and a server session) must never pass to the next
+    // person who signs in without reloading, and a `forbidden` of the old session must not stick.
+    effect(() => {
+      const id = this.auth.currentUser()?.id ?? null;
+      untracked(() => {
+        if (this.owner !== undefined && id !== this.owner) this.chat.reset();
+        this.owner = id;
+      });
+    });
+  }
 
   readonly visible = computed(
     () => this.permissions.can('useHelpChat') && this.chat.failure() !== 'forbidden',
