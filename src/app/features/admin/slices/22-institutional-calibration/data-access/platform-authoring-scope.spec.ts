@@ -189,6 +189,40 @@ describe('platformCalibrationScope', () => {
     expect(profile.reload).toHaveBeenCalledOnce();
   });
 
+  it('says the profile was saved when the run then fails, and only then', () => {
+    const { runs, profileApi } = services();
+    const fail = (): void => {
+      (runs['startRun'] as Mock).mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+    };
+    const failing = (rubric: string, cases: string): void => {
+      scope()
+        .start(rubric, cases, 'd1', 'key-1')
+        .subscribe({ error: () => undefined });
+    };
+    expect(scope().profileSavedWithoutRun?.()).toBe(false);
+    fail();
+    failing('t3', 'g2');
+    expect(scope().profileSavedWithoutRun?.()).toBe(true);
+    // The same pair as the profile: nothing was saved, so there is nothing to say.
+    fail();
+    failing('t1', 'g1');
+    expect(scope().profileSavedWithoutRun?.()).toBe(false);
+    // The profile could not be saved: it did not change either.
+    profileApi.configure.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    failing('t3', 'g2');
+    expect(scope().profileSavedWithoutRun?.()).toBe(false);
+    // A start that works clears it.
+    fail();
+    failing('t3', 'g2');
+    expect(scope().profileSavedWithoutRun?.()).toBe(true);
+    scope().start('t3', 'g2', 'd1', 'key-2').subscribe();
+    expect(scope().profileSavedWithoutRun?.()).toBe(false);
+  });
+
   it('does not read the profile again when the run starts', () => {
     const { profile } = services();
     scope().start('t3', 'g2', 'd1', 'key-1').subscribe();

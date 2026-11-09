@@ -1,5 +1,5 @@
 import { computed, inject, Provider, signal } from '@angular/core';
-import { catchError, defer, map, Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, defer, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
 
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import {
@@ -145,6 +145,8 @@ function platformCalibration(): CalibrationScope {
   const canAuthor = computed(() => permissions.can('authorInstitutionalRubric'));
   const canLaunch = computed(() => permissions.can('startInstitutionalCalibration'));
 
+  const savedWithoutRun = signal(false);
+
   /** The run uses the saved profile: a changed pair is saved first (it is global). */
   const saveProfile = (rubricVersionId: string, goldenSetVersionId: string): Observable<unknown> =>
     pair()?.rubricId === rubricVersionId && pair()?.goldenSetId === goldenSetVersionId
@@ -183,16 +185,24 @@ function platformCalibration(): CalibrationScope {
           }),
         ),
     },
-    start: (rubricId, casesId, deploymentId, key) =>
-      saveProfile(rubricId, casesId).pipe(
+    start: (rubricId, casesId, deploymentId, key) => {
+      savedWithoutRun.set(false);
+      const changes = pair()?.rubricId !== rubricId || pair()?.goldenSetId !== casesId;
+      let saved = false;
+      return saveProfile(rubricId, casesId).pipe(
+        tap(() => (saved = changes)),
         switchMap(() => runsApi.startRun(deploymentId, key)),
         map(run => (run?.id ? { id: run.id } : null)),
-        // The profile may already be saved when the run fails: read it again so the pair is real.
+        // The profile may already be saved when the run fails: read it again so the pair is real,
+        // and let the screen say that it changed.
         catchError((failure: unknown) => {
           profile.reload();
+          savedWithoutRun.set(saved);
           return throwError(() => failure);
         }),
-      ),
+      );
+    },
+    profileSavedWithoutRun: savedWithoutRun.asReadonly(),
     retireRubric: versionId => templatesApi.retire(versionId),
     // Active once the profile is set and a calibrated evaluator grades the platform.
     state: computed(() => {

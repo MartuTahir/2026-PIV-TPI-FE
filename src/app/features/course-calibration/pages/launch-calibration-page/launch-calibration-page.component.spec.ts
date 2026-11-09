@@ -355,6 +355,23 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'd1');
     });
 
+    it('does not relaunch a run that did not record its model, nor while the models are unread', () => {
+      const [group] = history(['r1']).items;
+      historyResource.value.set({
+        items: [{ ...group, runs: [{ ...group.runs[0], model_deployment_id: undefined }] }],
+      });
+      page.openRun('r1');
+      page.relaunchSelected();
+      expect(start).not.toHaveBeenCalled();
+      expect(page.launchError()).toContain('no registró con qué modelo');
+      historyResource.value.set(history(['r1']));
+      models.value.set({ default_deployment_id: null, items: [] });
+      page.relaunchSelected();
+      expect(start).not.toHaveBeenCalled();
+      expect(page.launchError()).toContain('Todavía no se leyeron los modelos');
+      expect(toast.warning).toHaveBeenCalledTimes(2);
+    });
+
     it('does not relaunch with another model when the one of the run is no longer offered', () => {
       models.value.set({
         default_deployment_id: 'd2',

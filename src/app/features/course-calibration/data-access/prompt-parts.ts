@@ -23,13 +23,16 @@ export function agreesWithCriteria(text: string, criteria: readonly Criterion[])
   return !!block && text.includes(block);
 }
 
-const WEIGHT_LINE = /^- .+ \(clave \S+, peso [\d.]+ %\)$/m;
+const WEIGHT_MENTION = /\(clave ([^\s,)]+), peso ([\d.]+) %\)/g;
 
 /**
- * @returns whether the prompt tells weights (the lines of a criteria block) that are not the ones
- *   of these criteria: it was made for other weights. A prompt without such lines says nothing
- *   about weights and is never stale.
+ * @returns whether the prompt tells a weight, by criterion key, that is not the one of these
+ *   criteria (or names a criterion they no longer have): it was made for other weights. The words
+ *   around the weights do not matter, and a prompt that names none says nothing about them.
  */
 export function hasStaleWeights(text: string, criteria: readonly Criterion[]): boolean {
-  return !agreesWithCriteria(text, criteria) && WEIGHT_LINE.test(text);
+  const current = new Map(toDimensionInputs(criteria).map(item => [item.key, item.weight]));
+  return [...text.matchAll(WEIGHT_MENTION)].some(
+    ([, key, weight]) => current.get(key) !== Number(weight),
+  );
 }

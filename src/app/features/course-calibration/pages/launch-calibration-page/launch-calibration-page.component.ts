@@ -260,13 +260,17 @@ export class LaunchCalibrationPageComponent {
           const modelKey = modelFailureKey(failure);
           if (modelKey) this.models.reload();
           const code = calibrationErrorCode(failure);
+          const message = this.i18n.t(
+            modelKey ??
+              (code
+                ? `calibrationFlow.launch.errors.${code}`
+                : 'calibrationFlow.launch.errors.generic'),
+          );
+          // The platform saves its profile first: a failed run leaves it changed, and it is said.
           this.launchError.set(
-            this.i18n.t(
-              modelKey ??
-                (code
-                  ? `calibrationFlow.launch.errors.${code}`
-                  : 'calibrationFlow.launch.errors.generic'),
-            ),
+            this.scope.profileSavedWithoutRun?.()
+              ? `${message} ${this.i18n.t('calibrationFlow.launch.profileSaved')}`
+              : message,
           );
         },
       });
@@ -675,47 +679,38 @@ export class LaunchCalibrationPageComponent {
   relaunchSelected(): void {
     const run = this.selected();
     if (!this.canLaunch() || !run?.rubric_version_id) return;
-    if (this.modelGone(run)) {
-      this.refuseRelaunch();
-      return;
-    }
+    if (!this.relaunchModel(run)) return;
     if (this.scope.capabilities.confirmRelaunch) this.relaunchOpen.set(true);
     else this.confirmRelaunch();
   }
 
-  /** The model of the run is known and no longer offered: a relaunch would use another one. */
-  private modelGone(run: HistoryRun): boolean {
-    return (
-      !!run.model_deployment_id &&
-      this.models.options().length > 0 &&
-      !this.offered(run.model_deployment_id)
-    );
+  /**
+   * @returns the model a relaunch uses: the one of the run, while it is still offered. Never
+   *   another one in its place: when it cannot be known or is gone, it says why and returns null.
+   */
+  private relaunchModel(run: HistoryRun): string | null {
+    const model = run.model_deployment_id;
+    const options = this.models.options();
+    if (this.models.failed() || options.length === 0) return this.refuseRelaunch('ModelsPending');
+    if (!model) return this.refuseRelaunch('ModelUnknown');
+    if (!options.some(item => item.id === model)) return this.refuseRelaunch('ModelGone');
+    return model;
   }
 
-  private offered(model: string | undefined): model is string {
-    return !!model && this.models.options().some(item => item.id === model);
-  }
-
-  /** Says why it was not relaunched: it never changes the model without the person choosing it. */
-  private refuseRelaunch(): void {
-    const message = this.i18n.t('calibrationFlow.history.relaunchModelGone');
+  /** Tells why it was not relaunched; the person launches it from the form with the model chosen. */
+  private refuseRelaunch(reason: 'ModelsPending' | 'ModelUnknown' | 'ModelGone'): null {
+    const message = this.i18n.t(`calibrationFlow.history.relaunch${reason}`);
     this.launchError.set(message);
     this.toast.warning(message);
+    return null;
   }
 
   /** The same rubric, cases and model of the run, never another model in its place. */
   confirmRelaunch(): void {
     const run = this.selected();
     if (!run?.rubric_version_id || !run.golden_set_version_id) return;
-    if (this.modelGone(run)) {
-      this.refuseRelaunch();
-      return;
-    }
-    this.launch(
-      run.rubric_version_id,
-      run.golden_set_version_id,
-      this.offered(run.model_deployment_id) ? run.model_deployment_id : this.modelId(),
-    );
+    const model = this.relaunchModel(run);
+    if (model) this.launch(run.rubric_version_id, run.golden_set_version_id, model);
   }
 
   /** Whether "Cambiar rúbrica" and "Ajustar puntajes" can open the creation flow. */

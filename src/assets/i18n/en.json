@@ -37522,6 +37522,7 @@
       "noRubrics": "The course has no published rubrics yet",
       "noCases": "No test cases",
       "noCasesError": "This rubric has no test cases yet. Create new cases for it to calibrate it.",
+      "profileSaved": "The institutional profile now has this rubric and these cases, but the calibration did not start.",
       "casesHint": "Only the test cases prepared for the chosen rubric are listed.",
       "newCases": "New test cases",
       "launch": "Launch",
@@ -37638,6 +37639,8 @@
       "changeNotYet": "Changing this rubric is not available yet: the server does not save the next version yet.",
       "relaunch": "Launch again",
       "relaunchModelGone": "The model that calibration used is no longer offered, so it is not launched again with another one unless you pick it. Choose a model and launch it again from here.",
+      "relaunchModelsPending": "The available models have not been read yet. Try again in a moment.",
+      "relaunchModelUnknown": "That calibration did not record which model it used, so it is not launched again with another one on its own. Choose a model and launch it from the form.",
       "status": {
         "active": "Active",
         "running": "Running",

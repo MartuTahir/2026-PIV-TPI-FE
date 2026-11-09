@@ -429,6 +429,17 @@ describe('PlatformAiRequest', () => {
       expect(request.regenerating()).toBe(false);
     });
 
+    it('does not regenerate while the AI works on the text', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.send(true);
+      expect(request.phase()).not.toBe('edit');
+      api['previewPrompt'].mockClear();
+      request.regenerate();
+      expect(api['previewPrompt']).not.toHaveBeenCalled();
+      expect(request.regenerating()).toBe(false);
+    });
+
     it('keeps the text and says so when it cannot be regenerated', () => {
       serve();
       request.open({ ...input, criteria: two(30, 70) });

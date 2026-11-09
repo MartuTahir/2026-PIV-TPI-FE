@@ -37522,6 +37522,7 @@
       "noRubrics": "O curso ainda não tem rubricas publicadas",
       "noCases": "Sem casos de teste",
       "noCasesError": "Esta rubrica ainda não tem casos de teste. Crie casos novos para poder calibrá-la.",
+      "profileSaved": "O perfil institucional já ficou com esta rubrica e estes casos, mas a calibração não começou.",
       "casesHint": "Só aparecem os casos de teste preparados para a rubrica escolhida.",
       "newCases": "Casos de teste novos",
       "launch": "Lançar",
@@ -37638,6 +37639,8 @@
       "changeNotYet": "Alterar esta rubrica ainda não está disponível: o servidor ainda não salva a versão seguinte.",
       "relaunch": "Lançar de novo",
       "relaunchModelGone": "O modelo usado nessa calibração já não é oferecido, então ela não é lançada de novo com outro sem que você o escolha. Escolha um modelo e lance de novo daqui.",
+      "relaunchModelsPending": "Os modelos disponíveis ainda não foram lidos. Tente de novo em instantes.",
+      "relaunchModelUnknown": "Essa calibração não registrou qual modelo usou, então ela não é lançada de novo com outro por conta própria. Escolha um modelo e lance pelo formulário.",
       "status": {
         "active": "Ativa",
         "running": "Em andamento",

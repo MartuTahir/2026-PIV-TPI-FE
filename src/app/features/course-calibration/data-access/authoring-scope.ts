@@ -138,6 +138,8 @@ export interface CalibrationScope extends AuthoringScope {
   ): Observable<{ id: string } | null>;
   /** Retires a published rubric and its prepared cases; 409 `LLM_RESOURCE_IN_USE` when in use. */
   retireRubric(versionId: string): Observable<void>;
+  /** The platform only: the last start saved the global profile and then failed to run. */
+  readonly profileSavedWithoutRun?: Signal<boolean>;
   readonly state: Signal<CalibrationState>;
   /** "Entrega TP1 · v2", the calibration in use; empty while unknown. */
   readonly currentName: Signal<string>;

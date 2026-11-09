@@ -35,4 +35,19 @@ describe('prompt parts', () => {
     const typed = edited.replace('peso 40.5 %', 'peso 45 %');
     expect(hasStaleWeights(typed, criteria)).toBe(true);
   });
+
+  it('reads the weights by criterion key, whatever the words around them', () => {
+    const reworded = text.replace('- Claridad (clave', '- Qué tan clara es la explicación (clave');
+    expect(hasStaleWeights(reworded, criteria)).toBe(false);
+    expect(hasStaleWeights(reworded, [{ ...criteria[0], weight: 50 }, criteria[1]])).toBe(true);
+  });
+
+  it('is stale when old lines with other weights stay next to the new block', () => {
+    const mixed = `${block}\nAntes:\n- Claridad (clave claridad, peso 30 %)`;
+    expect(hasStaleWeights(mixed, criteria)).toBe(true);
+  });
+
+  it('is stale when it names a criterion the rubric no longer has', () => {
+    expect(hasStaleWeights(text, [criteria[0]])).toBe(true);
+  });
 });

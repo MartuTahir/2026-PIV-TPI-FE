@@ -173,7 +173,7 @@ export class PlatformAiRequest {
    */
   regenerate(): void {
     const input = this.input;
-    if (!input || this.regenerating()) return;
+    if (!input || this.regenerating() || this.phase() !== 'edit') return;
     this.regenerating.set(true);
     this.regenerateFailed.set(false);
     // error-toast-exempt: the warning callout says the text could not be regenerated and stays as it was.
@@ -182,6 +182,7 @@ export class PlatformAiRequest {
       .pipe(finalize(() => this.regenerating.set(false)))
       .subscribe({
         next: preview => {
+          if (this.phase() !== 'edit') return;
           this.prompt.set(preview.user_prompt);
           this.preloaded.set(false);
           this.resetWarning();
