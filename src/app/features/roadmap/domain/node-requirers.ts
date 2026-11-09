@@ -67,9 +67,9 @@ export interface NodeDependent {
 }
 
 /**
- * Everything that needs `nodeId` to open, in course order: the nodes that require it (simple
- * prerequisites or inside a group of their rule), then the units whose rule names it as a node
- * leaf. This is the order the removal dialog lists them in.
+ * Everything that needs `nodeId` to open: the nodes that require it (simple prerequisites or
+ * inside a group of their rule), then the units whose rule names it as a node leaf. This is the
+ * order the removal dialog lists them in.
  *
  * @param sections the units of the roadmap, zones included
  * @param connections the connections of the roadmap

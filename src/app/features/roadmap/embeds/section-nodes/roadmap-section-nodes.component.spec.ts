@@ -965,6 +965,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(second.queryParams['returnUrl']).toBe(here);
   });
 
+  it('opens a unit requirement with the unit as the rule owner', () => {
+    const { fixture } = unitWhere(section => section.activities.some(isEditableActivity));
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const row = component.rows().find(candidate => candidate.kind === 'node');
+    if (row?.kind !== 'node') throw new Error('no node row');
+    const node = row.node;
+    vi.spyOn(component, 'dependentsOf').mockReturnValue([
+      { owner: 'section', id: 'unit-2', name: 'Unidad 2' },
+    ]);
+
+    component.editDependents({ kind: 'node', node });
+
+    const first = router.parseUrl(navigate.mock.calls[0][0] as string);
+    expect(first.queryParams['owner']).toBe('section');
+    expect(first.queryParams['id']).toBe('unit-2');
+  });
+
   it('reorders a node by dragging it before another one', () => {
     const { fixture, section } = unitWhere(() => true);
     const component = fixture.componentInstance;
