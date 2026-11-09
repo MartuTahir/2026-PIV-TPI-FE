@@ -7,6 +7,9 @@ import { ToastService } from '../../../core/services/toast.service';
 import { CALIBRATION_SCOPE } from './authoring-scope';
 import { failureAnswer } from './calibration.models';
 
+/** Code of the 409 when the rubric is calibrating, active in the course or assigned. */
+export const RESOURCE_IN_USE_CODE = 'LLM_RESOURCE_IN_USE';
+
 /** The rubric the person asked to retire. */
 export interface RetireTarget {
   id: string;
@@ -72,7 +75,8 @@ export class RubricRetirement {
             retired?.(target.id);
             return;
           }
-          if (failureAnswer(failure)?.status === 409) {
+          const answer = failureAnswer(failure);
+          if (answer?.status === 409 && answer.body?.['code'] === RESOURCE_IN_USE_CODE) {
             this.conflict.set(
               this.i18n.t(
                 this.scope.platform

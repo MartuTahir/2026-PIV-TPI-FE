@@ -68,7 +68,9 @@ export function platformCalibrationModels(): CalibrationModelChoice {
       startingModelId(options(), targetId(), list().find(item => item.state === 'ACTIVE')?.id),
     ),
     loading: computed(() => candidates.isLoading() || target.isLoading()),
-    failed: computed(() => !!candidates.error() || !!target.error()),
+    // The target only says where the picker starts: without it the picker starts on the evaluator
+    // in use or the first candidate, so only the candidates can make the choice fail.
+    failed: computed(() => !!candidates.error()),
     reload: (): void => {
       candidates.reload();
       target.reload();

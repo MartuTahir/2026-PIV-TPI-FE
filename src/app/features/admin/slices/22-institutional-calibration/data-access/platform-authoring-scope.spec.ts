@@ -53,11 +53,16 @@ function services(
   target: unknown = { id: 'd1' },
   history: unknown[] = [],
   profileError?: unknown,
+  targetError?: unknown,
 ): Mounted {
   const calls: string[] = [];
   const runs = {
     candidatesResource: () => fakeHttpResource<unknown>(CANDIDATES),
-    calibrationTargetResource: () => fakeHttpResource<unknown>(target),
+    calibrationTargetResource: () => {
+      const resource = fakeHttpResource<unknown>(target);
+      if (targetError) resource.error.set(targetError);
+      return resource;
+    },
     activeEvaluatorResource: () => fakeHttpResource<unknown>({ id: 'd2', model_id: 'gpt-b' }),
     runsResource: () => fakeHttpResource<unknown>({ items: history }),
     run: vi.fn(() =>
@@ -111,12 +116,18 @@ function services(
   return { runs, profileApi, profile, templatesApi, calls };
 }
 
-function models(target: unknown): CalibrationModelChoice {
-  services(target);
+function models(target: unknown, targetError?: unknown): CalibrationModelChoice {
+  services(target, [], undefined, targetError);
   return TestBed.runInInjectionContext(() => platformCalibrationModels());
 }
 
 describe('platformCalibrationModels', () => {
+  it('starts on the evaluator in use when the target cannot be read, and does not fail', () => {
+    const choice = models(null, new HttpErrorResponse({ status: 503 }));
+    expect(choice.failed()).toBe(false);
+    expect(choice.defaultId()).toBe('d2');
+  });
+
   it('lists the usable candidates as "provider · model" and starts on the target', () => {
     const choice = models({ id: 'd1' });
     expect(choice.options().map(item => item.label)).toEqual([

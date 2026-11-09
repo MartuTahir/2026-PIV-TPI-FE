@@ -191,6 +191,9 @@ export class AuthoringFlowPageComponent {
   /** The cases of the base could not be read: the next version starts with blank ones. */
   readonly baseCasesMissing = signal(false);
   private beginning = false;
+  /** The prompt saved with the base is being read: the AI request waits for it. */
+  private readonly savedPromptPending = signal(false);
+  private openWhenSaved = false;
   /** Platform templates a new course rubric may start from; the admin has none. */
   private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
@@ -377,14 +380,29 @@ export class AuthoringFlowPageComponent {
    */
   private loadSavedPrompt(courseId: string, baseId: string): void {
     if (this.scope.platform) return;
+    this.savedPromptPending.set(true);
     // error-toast-exempt: a convenience; without it the dialog starts from the suggested prompt.
     this.api
       .detailedPrompt(courseId, baseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: text => this.store.savedPrompt.set(text),
-        error: () => this.store.savedPrompt.set(undefined),
+        next: text => {
+          this.store.savedPrompt.set(text);
+          this.savedPromptRead();
+        },
+        // Unreadable is not "not read yet": nothing is known of it, so none is offered to refresh.
+        error: () => {
+          this.store.savedPrompt.set(null);
+          this.savedPromptRead();
+        },
       });
+  }
+
+  private savedPromptRead(): void {
+    this.savedPromptPending.set(false);
+    if (!this.openWhenSaved) return;
+    this.openWhenSaved = false;
+    this.openRequest();
   }
 
   // ---- Platform template proposal --------------------------------------------------------
@@ -669,6 +687,11 @@ export class AuthoringFlowPageComponent {
   openRequest(): void {
     const courseId = this.courseId();
     if (!courseId) return;
+    if (this.savedPromptPending()) {
+      // The saved prompt is still being read: opening now would ignore it, so it opens on arrival.
+      this.openWhenSaved = true;
+      return;
+    }
     this.now.set(Date.now());
     const typed = this.request.prompt().trim() ? this.request.prompt() : null;
     const saved = this.store.savedPrompt() ?? null;

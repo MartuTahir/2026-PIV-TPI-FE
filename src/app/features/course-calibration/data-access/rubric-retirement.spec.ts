@@ -119,12 +119,27 @@ describe('RubricRetirement', () => {
 
   it('words the conflict for the platform on its own', () => {
     platform = true;
-    retire.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+    retire.mockReturnValueOnce(
+      throwError(
+        () => new HttpErrorResponse({ status: 409, error: { code: 'LLM_RESOURCE_IN_USE' } }),
+      ),
+    );
     const retirement = build();
     retirement.ask(TARGET);
     retirement.confirm();
     expect(retirement.conflict()).not.toBe('');
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('shows any other 409 as the error it is, not as a rubric in use', () => {
+    retire.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'CONFLICT' } })),
+    );
+    const retirement = build();
+    retirement.ask(TARGET);
+    retirement.confirm();
+    expect(retirement.conflict()).toBe('');
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
   it('takes a rubric already gone (404) as retired, silently, and refreshes the lists', () => {

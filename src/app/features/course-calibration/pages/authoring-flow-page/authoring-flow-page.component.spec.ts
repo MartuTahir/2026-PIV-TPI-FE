@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -740,9 +740,10 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     cases: unknown[],
     mode: 'manual' | 'scores' | 'ai' = 'manual',
     saved: string | null = null,
+    savedSource?: Observable<string | null>,
   ) => {
     const api = {
-      detailedPrompt: vi.fn(() => of(saved)),
+      detailedPrompt: vi.fn(() => savedSource ?? of(saved)),
       lock: vi.fn(() => of({ blocked: false, attempts_used: 0 })),
       previewPrompt: vi.fn(() =>
         of({ user_prompt: 'Sugerido', template_version: 'v1', case_count: 3 }),
@@ -822,6 +823,30 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(page.request.prompt()).toBe('Mi pedido guardado');
     expect(page.request.preloaded()).toBe(true);
     expect(api.previewPrompt).not.toHaveBeenCalled();
+  });
+
+  it('waits for the saved prompt before it opens the AI request', () => {
+    const source = new Subject<string | null>();
+    const { page } = mount([goldenSet], baseCases, 'ai', null, source);
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace, y por qué.');
+    page.acceptChanges();
+    expect(page.request.phase()).toBe('closed');
+    source.next('Mi pedido guardado');
+    expect(page.request.prompt()).toBe('Mi pedido guardado');
+    expect(page.request.preloaded()).toBe(true);
+  });
+
+  it('does not offer to refresh a prompt that could not be read, and opens on the suggested one', () => {
+    const { page } = mount(
+      [goldenSet],
+      baseCases,
+      'scores',
+      null,
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    page.store.editCriterion(0, 'weight', 80);
+    expect(page.store.savedPrompt()).toBeNull();
+    expect(page.promptStale()).toBe(false);
   });
 
   it('falls back to the suggested prompt when the base has no saved one', () => {
