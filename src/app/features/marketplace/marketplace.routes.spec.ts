@@ -438,37 +438,34 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   });
 
   it.each([
-    ['/marketplace/manage/c-1', ['Mis cursos', 'Mercado']],
-    ['/marketplace/manage/c-1/publish', ['Mis cursos', 'Mercado', 'Publicar ítem']],
-    ['/marketplace/manage/c-1/goals', ['Mis cursos', 'Mercado', 'Metas colectivas']],
+    ['/marketplace/manage/c-1', ['Mis cursos', 'Tienda']],
+    ['/marketplace/manage/c-1/publish', ['Mis cursos', 'Tienda', 'Publicar ítem']],
+    ['/marketplace/manage/c-1/goals', ['Mis cursos', 'Tienda', 'Metas colectivas']],
     [
       '/marketplace/manage/c-1/goals/g-1',
-      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta'],
+      ['Mis cursos', 'Tienda', 'Metas colectivas', 'Detalle de la meta'],
     ],
     [
       '/marketplace/manage/c-1/goals/g-1/edit',
-      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
+      ['Mis cursos', 'Tienda', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
     ],
-    ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Mercado', 'Movimientos']],
-    ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Mercado', 'Subastas']],
-    [
-      '/marketplace/manage/c-1/auctions/new',
-      ['Mis cursos', 'Mercado', 'Subastas', 'Nueva subasta'],
-    ],
+    ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Tienda', 'Movimientos']],
+    ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Tienda', 'Subastas']],
+    ['/marketplace/manage/c-1/auctions/new', ['Mis cursos', 'Tienda', 'Subastas', 'Nueva subasta']],
     [
       '/marketplace/manage/c-1/auctions/a-1/edit',
-      ['Mis cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+      ['Mis cursos', 'Tienda', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
     ],
-    ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Mercado', 'Cofres']],
-    ['/marketplace/manage/c-1/chests/new', ['Mis cursos', 'Mercado', 'Cofres', 'Crear cofre']],
-    ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Mercado', 'Cofres', 'Crear cofre']],
+    ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Tienda', 'Cofres']],
+    ['/marketplace/manage/c-1/chests/new', ['Mis cursos', 'Tienda', 'Cofres', 'Crear cofre']],
+    ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Tienda', 'Cofres', 'Crear cofre']],
     [
       '/marketplace/manage/c-1/chests/ch-1',
-      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre'],
+      ['Mis cursos', 'Tienda', 'Cofres', 'Detalle del cofre'],
     ],
     [
       '/marketplace/manage/c-1/chests/ch-1/edit',
-      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
+      ['Mis cursos', 'Tienda', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);

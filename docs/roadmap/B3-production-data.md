@@ -21,10 +21,9 @@ entry. Do not add a fallback organization or select the demo student to make a
 request succeed after the platform's empty-database cutover.
 
 To check a deployment, sign in through the intended organization and open a
-course where that student is enrolled. Compare Roadmap's progress and inventory
-with the corresponding service responses, then change course and repeat. An
-empty inventory is a valid result; it must not trigger a switch to the mock.
-Likewise, an unavailable origin must retain the existing recovery state instead
+course where that student is enrolled. Compare Roadmap's progress with the
+corresponding service response, then change course and repeat. An unavailable
+origin must retain the existing recovery state instead
 of supplying local lives, coins or XP. Confirm the deployed revision separately:
 a reachable login page or a successful public ping does not identify its code.
 
@@ -33,22 +32,21 @@ a reachable login page or a successful public ping does not identify its code.
 The following are the default course routes. Identifiers are supplied by the
 caller; they are not recovered from a mock bank key or a fixture student.
 
-| Read                                   | Production port and adapter                          | Gateway endpoint                                                    |
-| -------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- |
-| Student progress and course XP         | `RoadmapDataPort` / `HttpRoadmapAdapter`             | `GET /api/roadmap/courses/{courseId}/students/{studentId}/progress` |
-| Inventory, lives and available balance | `InventoryDataPort` / `HttpInventoryAdapter`         | `GET /api/roadmap/courses/{courseId}/inventory`                     |
-| Badge catalog                          | `BadgesDataPort` / `HttpBadgesAdapter`               | `GET /api/roadmap/courses/{courseId}/badges`                        |
-| Teacher group progress                 | `GroupProgressDataPort` / `HttpGroupProgressAdapter` | `GET /api/roadmap/courses/{courseId}/groups/{groupId}/progress`     |
+| Read                           | Production port and adapter                          | Gateway endpoint                                                    |
+| ------------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------- |
+| Student progress and course XP | `RoadmapDataPort` / `HttpRoadmapAdapter`             | `GET /api/roadmap/courses/{courseId}/students/{studentId}/progress` |
+| Badge catalog                  | `BadgesDataPort` / `HttpBadgesAdapter`               | `GET /api/roadmap/courses/{courseId}/badges`                        |
+| Teacher group progress         | `GroupProgressDataPort` / `HttpGroupProgressAdapter` | `GET /api/roadmap/courses/{courseId}/groups/{groupId}/progress`     |
 
-Roadmap records the XP reported by Motor. Inventory balances come from Accounting
-through the Roadmap inventory endpoint. The browser's old bank cache cannot
-replace either source. The inventory response identifies the authenticated
-student; the inventory port takes a course ID, not a locally chosen student ID.
+Roadmap records the XP reported by Motor. The browser's old bank cache cannot
+replace it. Roadmap has no inventory port any more: the student's backpack lives
+in Economía (`/accounting/inventory`), which reads Accounting directly, and the
+old `/roadmap/student/inventory` route only redirects there (#2097).
 
 At the HTTP boundary, the existing case converter handles `snake_case` response
 keys. The adapter-facing TypeScript models use their existing camelCase fields.
 The provider tests now install that interceptor and supply wire-shaped fixtures,
-so `xp_total`, `current_lives` and `available_balance` are exercised across the
+so `xp_total` and `current_lives` are exercised across the
 same conversion boundary as production.
 
 ## Session and course context

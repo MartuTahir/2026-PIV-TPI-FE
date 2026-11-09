@@ -932,7 +932,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                       [disabled]="saving()"
                       [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
                       [title]="'practicalAuthoringV2.newFile' | t"
-                      (click)="beginCreation('file')"
+                      (click)="beginCreation('file', selectedFolder())"
                     >
                       <i class="codicon codicon-new-file" aria-hidden="true"></i>
                     </button>
@@ -943,7 +943,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                       [disabled]="saving()"
                       [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
                       [title]="'practicalAuthoringV2.newFolder' | t"
-                      (click)="beginCreation('folder')"
+                      (click)="beginCreation('folder', selectedFolder())"
                     >
                       <i class="codicon codicon-new-folder" aria-hidden="true"></i>
                     </button>
@@ -954,7 +954,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                       [disabled]="saving()"
                       [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
                       [title]="'practicalAuthoringV2.fromTemplate' | t"
-                      (click)="beginCreation('template')"
+                      (click)="beginCreation('template', selectedFolder())"
                     >
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
                     </button>
@@ -1608,7 +1608,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
-  /** Evaluator intention carried from the creation flow (`aiEvaluator=LLM`). */
+  /** Evaluator intention carried from the creation flow (`aiEvaluator=LLM`); only `LLM` preselects the evaluator. */
   readonly evaluatorIntention = computed<string | undefined>(() => {
     const value = this.queryParams()?.get('aiEvaluator')?.trim();
     return value ? value.toUpperCase() : undefined;
@@ -2291,8 +2291,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * field or a stored `false` keep the institutional editor exactly as before.
    */
   readonly rubricAiEnabled = computed<boolean | undefined>(() => {
-    // The Evaluator was left unchecked when the challenge was created: no AI criterion to write.
-    if (!this.nodeAllowsAi() || this.evaluatorIntention() === 'INTERNAL') return false;
+    // `aiEvaluator=INTERNAL` is only a hint of the creation flow and is never persisted: it must not
+    // hide the evaluator control, or a challenge made without the AI evaluator could never get it.
+    // The persisted evaluator (read by the rubric tab) and the node/course AI setting decide.
+    if (!this.nodeAllowsAi()) return false;
     const courseId = this.calibrationCourseId();
     if (!courseId) {
       // The course comes with the challenge: until it answers there is no way to know.
@@ -2404,17 +2406,27 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const stack = declaredStackComponent(this.draftFiles());
     return stack && hasSpringBootSample(stack.stackId) ? stack.root : null;
   });
+  /** Java has every sample; TypeScript has the bug-fixing and refactoring ones; C# only the refactoring one. */
+  private readonly sampleLanguageSupported = computed(() => {
+    const code = this.language().code;
+    const typed = this.isBugFixing() || this.isRefactoring();
+    return (
+      code === 'JAVA' ||
+      (code === 'TYPESCRIPT' && typed) ||
+      (code === 'CSHARP' && this.isRefactoring())
+    );
+  });
   /**
-   * The plain sample is a Java/Maven project at the repository root: it is only offered for Java, and not over a
-   * composed project (`components/...`), which it would leave with two incompatible trees. The one composed
-   * layout with its own sample is Spring Boot, which replaces the exercise inside its component.
+   * The plain sample is a project at the repository root: it is not offered over a composed project
+   * (`components/...`), which it would leave with two incompatible trees. The one composed layout with its own
+   * sample is Spring Boot, which replaces the exercise inside its component.
    */
   readonly sampleAvailable = computed(() => {
+    if (!this.sampleLanguageSupported()) return false;
     const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
-    if (this.language().code === 'TYPESCRIPT') {
-      return (this.isBugFixing() || this.isRefactoring()) && !composed;
-    }
-    return this.language().code === 'JAVA' && (this.springSampleRoot() !== null || !composed);
+    return this.language().code === 'JAVA'
+      ? this.springSampleRoot() !== null || !composed
+      : !composed;
   });
   /**
    * Whether the template of the repository is still on its way: the repository is being created, the editor shows
@@ -2434,9 +2446,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
    */
   readonly sampleUnavailableReasonKey = computed<string | null>(() => {
-    const typedTypeScript =
-      this.language().code === 'TYPESCRIPT' && (this.isBugFixing() || this.isRefactoring());
-    if (this.language().code !== 'JAVA' && !typedTypeScript)
+    if (!this.sampleLanguageSupported())
       return 'practicalAuthoringV2.loadSample.unavailableNotJava';
     if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
     return this.sampleTemplatePending()
@@ -4956,6 +4966,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       };
     }
     if (kind === 'refactoring') {
+      if (this.language().code === 'CSHARP') {
+        const csharp = await import('../../data-access/sample-refactoring-csharp.fixture');
+        const readme = this.i18n.t('practicalAuthoringV2.loadSample.refactoringReadmeCsharp');
+        return {
+          files: csharp.replaceCsharpExercise(draft, readme).map(file => ({ ...file })),
+          mainPath: csharp.CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
+        };
+      }
       const sample = await import('../../data-access/sample-refactoring.fixture');
       const readme = this.i18n.t('practicalAuthoringV2.loadSample.refactoringReadme');
       return {
