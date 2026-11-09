@@ -5,6 +5,7 @@ import { I18nParams, I18nPort } from '../../../core/i18n';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
 import { ItemType } from './catalog-manage.models';
 import {
+  AuctionDetail,
   AuctionListItem,
   AuctionLot,
   AuctionResponse,
@@ -260,7 +261,7 @@ export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): str
 export function toAuctionCardView(
   i18n: I18nPort,
   format: Pick<RegionalFormatService, 'dateTime'>,
-  auction: AuctionListItem,
+  auction: AuctionListItem | AuctionDetail,
 ): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
     i18n.t(`marketplace.professor.auctions.${key}`, params);
@@ -272,7 +273,11 @@ export function toAuctionCardView(
   const blind = auction.mode === 'BLIND';
   // Staff always receive the best bid; a blind one is only kept back while it can still run.
   const bidHidden = blind && group !== 'ENDED' && group !== 'CANCELLED';
-  const bidShown = !bidHidden && auction.bestBid != null;
+  const closed = auction.status === 'CLOSED';
+  // The list does not carry the best bid of a closed auction; the detail carries its result.
+  const result = 'result' in auction ? auction.result : null;
+  const bidValue = auction.bestBid ?? (closed ? (result?.finalAmount ?? null) : null);
+  const bidShown = !bidHidden && bidValue != null;
   const bidLabel =
     auction.status === 'CLOSED'
       ? t('bid.winning')
@@ -283,7 +288,9 @@ export function toAuctionCardView(
     ? t('bid.hidden')
     : auction.status === 'MARKED_DESERTED'
       ? t('bid.deserted')
-      : t('bid.none');
+      : closed
+        ? t('bid.closedNoAmount')
+        : t('bid.none');
   const timeText =
     group === 'SCHEDULED'
       ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt, format) })
@@ -309,7 +316,7 @@ export function toAuctionCardView(
     blind,
     inFinalPhase: open && auction.inFinalPhase === true,
     bidLabel,
-    bidAmount: bidShown ? (auction.bestBid ?? null) : null,
+    bidAmount: bidShown ? bidValue : null,
     bidHidden,
     bidText,
     baseAmount: auction.baseAmount ?? null,

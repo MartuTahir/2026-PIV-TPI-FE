@@ -16,9 +16,12 @@ import {
   parseAmountBound,
 } from './staff-filters';
 
+/** A coins row; a direct purchase carries the reference of its order, as Accounting sends it. */
 const coinsRow = (
   over: Partial<NonNullable<BackendStaffMovement['coins']>>,
 ): BackendStaffMovement => ({
+  transactionRef:
+    over.movementType === 'DIRECT_PURCHASE_DEBIT' ? `order:${over.sourceReferenceId}` : null,
   resource: 'COINS',
   studentId: 's1',
   coins: {
@@ -39,6 +42,7 @@ const coinsRow = (
 });
 
 const itemRow = (id: string, order: string): BackendStaffMovement => ({
+  transactionRef: `order:${order}`,
   resource: 'ITEMS',
   studentId: 's1',
   coins: null,

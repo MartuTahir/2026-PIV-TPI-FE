@@ -172,22 +172,24 @@ describe('OpenAnswerCriteriaLibraryComponent (D24 T-R4)', () => {
     expect(host(fixture).querySelector('.criteria-header .save-rubric')).not.toBeNull();
   });
 
-  it('puts "Guardar como rúbrica" at the right end, with "Agregar un criterio guardado" on its left and no icon', () => {
+  it('puts "Guardar como rúbrica" at the right end, with "Cargar una rúbrica guardada" and "Agregar un criterio guardado" on its left and no icon', () => {
     const fixture = render([row('a', 100)]);
     const actions = [...host(fixture).querySelectorAll('.library-actions > button')];
 
     expect(actions.map(button => button.className)).toEqual([
+      expect.stringContaining('load-rubric'),
       expect.stringContaining('add-saved-criterion'),
       expect.stringContaining('save-rubric'),
     ]);
     expect(actions.every(button => button.querySelector('generic-icon') === null)).toBe(true);
   });
 
-  it('opens the picker of rubrics when the host asks for it', () => {
+  it('opens the picker of rubrics from "Cargar una rúbrica guardada", beside the saved criterion', () => {
     const fixture = render();
+    const load = host(fixture).querySelector('.criteria-header .load-rubric');
 
-    fixture.componentInstance.openPicker('rubric');
-    fixture.detectChanges();
+    expect(load?.textContent).toContain('Cargar una rúbrica guardada');
+    click(fixture, '.load-rubric');
 
     expect(picker(fixture).open()).toBe(true);
     expect(picker(fixture).kind()).toBe('rubric');

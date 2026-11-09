@@ -1,7 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nPort } from '../../../core/i18n';
-import { ApiError, problemTypeSlug } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  httpStatusOf,
+  problemTypeSlug,
+} from '../../../core/models/problem-details.model';
 
 /** One field-level error of a tpi-market problem+json response. */
 export interface MarketFieldError {
@@ -273,6 +277,25 @@ export const CHEST_ERROR_MAP: Record<string, string> = {
   [CHEST_ERROR_CODES.INSUFFICIENT_FUNDS]: CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS,
   [CHEST_ERROR_SLUGS.INSUFFICIENT_FUNDS]: CHEST_ERROR_KEYS.INSUFFICIENT_FUNDS,
 };
+
+/** Known error codes for auctions in tpi-market (MarketErrorCode). */
+export const AUCTION_ERROR_CODES = {
+  STUDENT_EXCLUDED: 'MARKET_AUCTION_BID_STUDENT_EXCLUDED',
+} as const;
+
+export const AUCTION_BID_STUDENT_EXCLUDED_CODE = AUCTION_ERROR_CODES.STUDENT_EXCLUDED;
+
+/**
+ * True when the error indicates the student was permanently excluded from bidding in this auction.
+ * Distinguishes by code (MARKET_AUCTION_BID_STUDENT_EXCLUDED) under a 403 response.
+ */
+export function isStudentExcludedError(error: unknown): boolean {
+  if (extractMarketCode(error) !== AUCTION_BID_STUDENT_EXCLUDED_CODE) {
+    return false;
+  }
+  const status = httpStatusOf(error);
+  return status === null || status === 403;
+}
 
 /**
  * Resolves a chest error (by code or slug) to its user-facing translated message.

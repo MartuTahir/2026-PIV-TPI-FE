@@ -86,7 +86,9 @@ export function toCatalogOfferView<Price extends number | null>(
   state: OfferPublicationState,
 ): CatalogOfferView<Price> {
   const stock = stockOf(i18n, offer);
-  const sold = i18n.t('marketplace.shop.sold', { n: offer.unitsSold });
+  const sold = i18n.t(`marketplace.shop.${offer.unitsSold === 1 ? 'soldOne' : 'soldMany'}`, {
+    n: offer.unitsSold,
+  });
   return {
     id: offer.id,
     name: offer.customName,

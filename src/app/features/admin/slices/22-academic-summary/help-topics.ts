@@ -13,5 +13,6 @@ export const ACADEMIC_SUMMARY_HELP_TOPICS: Readonly<Record<'academicSummary', He
       'admin.academicSummary.help.summary.step2',
       'admin.academicSummary.help.summary.step3',
     ],
+    staffKey: 'admin.academicSummary.help.summary.staff',
   },
 };

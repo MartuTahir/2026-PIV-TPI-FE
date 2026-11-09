@@ -8,8 +8,10 @@ app-challenge-node-create-page {
   /* The blocks sit close under the title bar, as on the content node page. */
   --page-gap: var(--space-2);
 
-  /* The title and the steps scroll away with the page: the window is the step's. */
-  --page-head-position: relative;
+  /* The title and the steps scroll away with the page: the window is the step's. Static, not
+     relative: app-page keeps its sticky top offset on a tall window, and a relative head would
+     move down by it and cover the cards. */
+  --page-head-position: static;
 
   display: block;
 }
@@ -972,6 +974,13 @@ app-challenge-node-create-page .cn-actions {
   padding-block: var(--space-3);
   border-top: 1px solid var(--tpi-border);
   background: var(--tpi-bg);
+}
+
+app-challenge-node-create-page .cn-actions .cn-next-hint {
+  align-self: center;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 app-challenge-node-create-page .cn-actions .cn-back {

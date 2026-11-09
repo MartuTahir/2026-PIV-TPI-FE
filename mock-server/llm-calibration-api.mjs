@@ -169,7 +169,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       stage: 'COURSE',
       rubric_version_id: run.rubricId,
       golden_set_version_id: run.goldenSetId,
-      model_deployment_id: run.deploymentId ?? MODEL,
+      // Like llm-service, a run always records the model it used: the first candidate by default.
+      model_deployment_id: run.deploymentId ?? candidateIds()?.[0] ?? MODEL,
       reason: 'MANUAL',
       created_at: run.createdAt,
     };
@@ -239,7 +240,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       );
       return true;
     }
-    const ids = candidateIds();
+    // A course accepts any model of its own list (B1); the platform, the evaluator candidates.
+    const ids =
+      (req.params.courseId && app.locals.calibrationModelIds?.(req.params.courseId)) ||
+      candidateIds();
     if (deploymentId != null && ids && !ids.includes(deploymentId)) {
       problem(res, 422, 'VALIDATION_ERROR', 'Hay campos inválidos.', {
         errors: [{ field: 'deployment_id', code: 'VALIDATION_INVALID_VALUE' }],
@@ -908,6 +912,25 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     }),
   );
 
+  // The case by case numbers of an institutional run (llm-service B1), same schema as a course's.
+  // `MOCK_NO_INSTITUTIONAL_METRICS=1` leaves it out, like a back that does not have it yet (404).
+  app.get(
+    '/api/llm/admin/institutional-calibration/runs/:runId/metrics',
+    templateAdminRoute((req, res) => {
+      const run = institutional.runs.find(item => item.id === req.params.runId);
+      if (!run || process.env.MOCK_NO_INSTITUTIONAL_METRICS === '1')
+        return problem(res, 404, 'not-found', 'La corrida no existe');
+      const view = institutionalRun(run);
+      return send(res, 200, {
+        run_id: run.id,
+        metrics:
+          view.state === 'RUNNING' || view.state === 'QUEUED'
+            ? []
+            : metricsOf(run, findPlatformSet(run.goldenSetId)),
+      });
+    }),
+  );
+
   // ---- Platform authoring (ADMIN, llm-service P8) -----------------------------------------
   // The same confirmation as a course's, over the institutional pieces: it publishes the template
   // and its golden set, points the profile at them and starts an institutional run. The steps
@@ -1403,37 +1426,42 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         : problem(res, 404, 'not_found', 'La corrida no existe.');
     }),
   );
+  /** The case by case numbers of a run: the reference score, the model's and the gap. */
+  const metricsOf = (run, goldenSet) => {
+    const keys = goldenSet?.prepared_dimension_keys ?? DIMENSIONS;
+    return (goldenSet?.cases ?? []).flatMap((item, caseIndex) =>
+      keys.map((dimension, i) => {
+        const human = item.reference_scores[dimension] ?? 0;
+        const error = run.outOfTolerance
+          ? caseIndex === 0 && i === 0
+            ? 14
+            : 7
+          : (caseIndex + i + run.seed) % 6;
+        return {
+          run_id: run.id,
+          case_id: item.id,
+          subcriterion_id: null,
+          dimension,
+          human_score: human,
+          model_score: Math.min(100, human + error),
+          absolute_error: error,
+          threshold: 10,
+        };
+      }),
+    );
+  };
   app.get(
     '/api/llm/courses/:courseId/calibrations/:runId/metrics',
     route((req, res, state) => {
       const run = findRun(state, req.params.runId);
       if (!run) return problem(res, 404, 'not_found', 'La corrida no existe.');
-      const goldenSet = findSet(state, run.goldenSetId);
       const view = runView(run);
-      const keys = goldenSet?.prepared_dimension_keys ?? DIMENSIONS;
-      const metrics = (goldenSet?.cases ?? []).flatMap((item, caseIndex) =>
-        keys.map((dimension, i) => {
-          const human = item.reference_scores[dimension] ?? 0;
-          const error = run.outOfTolerance
-            ? caseIndex === 0 && i === 0
-              ? 14
-              : 7
-            : (caseIndex + i + run.seed) % 6;
-          return {
-            run_id: run.id,
-            case_id: item.id,
-            subcriterion_id: null,
-            dimension,
-            human_score: human,
-            model_score: Math.min(100, human + error),
-            absolute_error: error,
-            threshold: 10,
-          };
-        }),
-      );
       return send(res, 200, {
         run_id: run.id,
-        metrics: view.state === 'RUNNING' || view.state === 'QUEUED' ? [] : metrics,
+        metrics:
+          view.state === 'RUNNING' || view.state === 'QUEUED'
+            ? []
+            : metricsOf(run, findSet(state, run.goldenSetId)),
       });
     }),
   );

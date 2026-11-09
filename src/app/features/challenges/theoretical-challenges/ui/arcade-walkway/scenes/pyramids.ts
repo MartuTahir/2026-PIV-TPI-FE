@@ -52,6 +52,7 @@ export const DESERT_SCENE: SceneArt = {
       ribbonOutline: '#ffffff',
     },
   },
+  matchingBaseHeight: 16,
   props: {
     // One art pixel is 2 background pixels of the 250 px desert, as the desert's own grain: 100 / 250 × 2.
     pixel: 0.8,
@@ -60,8 +61,8 @@ export const DESERT_SCENE: SceneArt = {
     plank: `${ART}/pyramids/props/plank.png`,
     bottle: `${ART}/pyramids/props/bottle.png`,
     anchor: `${ART}/pyramids/props/anchor.png`,
-    box: `${ART}/pyramids/props/box.png`,
-    barrel: `${ART}/pyramids/props/barrel.png`,
+    box: `${ART}/pyramids/props/matching-item.png`,
+    barrel: `${ART}/pyramids/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

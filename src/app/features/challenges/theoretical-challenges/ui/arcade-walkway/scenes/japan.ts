@@ -53,6 +53,7 @@ export const JAPAN_SCENE: SceneArt = {
       ribbonOutline: '#10141c',
     },
   },
+  matchingBaseHeight: 14,
   props: {
     // One background pixel of the 180 px village: 100 / 180.
     pixel: 0.556,
@@ -61,8 +62,8 @@ export const JAPAN_SCENE: SceneArt = {
     plank: `${ART}/japan/props/plank.png`,
     bottle: `${ART}/japan/props/bottle.png`,
     anchor: `${ART}/japan/props/anchor.png`,
-    box: `${ART}/japan/props/box.png`,
-    barrel: `${ART}/japan/props/barrel.png`,
+    box: `${ART}/japan/props/matching-item.png`,
+    barrel: `${ART}/japan/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

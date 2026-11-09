@@ -38,7 +38,7 @@ export interface WalletMovement {
   /** Signed change: positive credits, negative debits; 0 for an item movement of unknown type. */
   amount: number;
   /**
-   * What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". It already says
+   * What the movement was, from its kind: "Compra en la tienda", "Desafío resuelto". It already says
    * where the movement comes from, so the detail does not repeat it.
    */
   title: string;
@@ -232,11 +232,13 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   CHALLENGE_CREDIT: 'accounting.movements.kinds.coins.CHALLENGE_CREDIT',
   DIRECT_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.DIRECT_PURCHASE_DEBIT',
   AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
+  AUCTION_LOSING_BID_DEBIT: 'accounting.movements.kinds.coins.AUCTION_LOSING_BID_DEBIT',
   COLLECTIVE_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_PURCHASE_DEBIT',
   COLLECTIVE_FORFEIT_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_FORFEIT_DEBIT',
   CHALLENGE_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
   CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
   CHEST_REWARD_CREDIT: 'accounting.movements.kinds.coins.CHEST_REWARD_CREDIT',
+  CHEST_COIN_PRIZE_CREDIT: 'accounting.movements.kinds.coins.CHEST_COIN_PRIZE_CREDIT',
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
   MANUAL_GRANT_CREDIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_CREDIT',
   MANUAL_GRANT_DEBIT: 'accounting.movements.kinds.coins.MANUAL_GRANT_DEBIT',
@@ -457,7 +459,9 @@ export function toWalletMovements(
         CHALLENGE_COIN_KINDS,
         entry,
       ),
-      auction: entry.movementType === 'AUCTION_WIN_DEBIT',
+      auction:
+        entry.movementType === 'AUCTION_WIN_DEBIT' ||
+        entry.movementType === 'AUCTION_LOSING_BID_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
       correction: correctsGrade(entry),
       reversed: Boolean(entry.reversedByEntryId),
@@ -640,8 +644,8 @@ function joinLegs(legs: readonly WalletMovement[]): WalletMovement[] {
 }
 
 /**
- * Title of a joined transaction: the kind of the debit and what it bought, "Compra en Mercado -
- * Escudo ×2". A life purchase already says it in its own title, "Vida comprada en Mercado".
+ * Title of a joined transaction: the kind of the debit and what it bought, "Compra en la tienda -
+ * Escudo ×2". A life purchase already says it in its own title, "Vida comprada en la tienda".
  */
 function transactionTitle(
   head: WalletMovement,

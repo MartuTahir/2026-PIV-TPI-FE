@@ -33,12 +33,12 @@ describe('WalletInventoryPanelComponent', () => {
     expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('puts Mercado first and Ver equipamiento last', () => {
+  it('puts Tienda first and Ver mochila last', () => {
     const labels = Array.from(host.querySelectorAll('footer generic-button')).map(b =>
       b.textContent?.trim(),
     );
 
-    expect(labels).toEqual(['Mercado', 'Ver equipamiento']);
+    expect(labels).toEqual(['Tienda', 'Ver mochila']);
   });
 
   it('asks the page to open the market and the inventory instead of linking by itself', () => {
@@ -51,8 +51,8 @@ describe('WalletInventoryPanelComponent', () => {
         .find(button => button.textContent?.includes(label))
         ?.click();
 
-    press('Mercado');
-    press('Ver equipamiento');
+    press('Tienda');
+    press('Ver mochila');
 
     expect(market).toHaveBeenCalledTimes(1);
     expect(manage).toHaveBeenCalledTimes(1);

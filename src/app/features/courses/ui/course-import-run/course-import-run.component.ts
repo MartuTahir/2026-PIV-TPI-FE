@@ -99,10 +99,24 @@ type ActionKey =
   | 'githubRateLimited'
   | 'roadmap'
   | 'blocked'
+  | 'courseGit'
+  | 'professorGit'
   | 'retry';
 
 /** Code of a GitHub material that GitHub kept limiting after the retries: another run may work. */
 const GITHUB_RATE_LIMITED_CODE = 'COURSE_IMPORT_GITHUB_RATE_LIMITED';
+
+/** Code of a practical whose course has no GitHub organization linked: the professor links it. */
+const COURSE_GIT_MISSING_CODE = 'COURSE_IMPORT_COURSE_GIT_MISSING';
+
+/** Code of a practical whose professor's GitHub account is not linked: the professor links it. */
+const PROFESSOR_GIT_MISSING_CODE = 'COURSE_IMPORT_PROFESSOR_GIT_MISSING';
+
+/** Codes of the elements that wait for GitHub to be linked, shown in their own pending group. */
+const GIT_MISSING_CODES: ReadonlySet<string> = new Set([
+  COURSE_GIT_MISSING_CODE,
+  PROFESSOR_GIT_MISSING_CODE,
+]);
 
 /** One element of the report, with its texts already resolved. */
 interface ElementView {
@@ -120,6 +134,12 @@ interface ElementView {
   /** Untranslated backend detail, shown as plain text under the message; empty when none. */
   readonly detail: string;
   readonly action: string;
+  /** Link to the screen where the blocker is fixed; absent when the element has none. */
+  readonly link?: {
+    readonly commands: unknown[];
+    readonly queryParams?: Record<string, string>;
+    readonly label: string;
+  };
 }
 
 interface ElementGroupView {
@@ -272,6 +292,14 @@ export class CourseImportRunComponent implements OnInit {
     this.pendingElements().filter(element => element.kind === 'github'),
   );
 
+  /** Practicals waiting for GitHub to be linked, by the course or by the professor's account. */
+  readonly gitPending = computed(() =>
+    this.pendingElements().filter(element => GIT_MISSING_CODES.has(element.errorCode ?? '')),
+  );
+
+  /** Refs of the challenges waiting for GitHub: their practical is not a repository failure. */
+  readonly gitWaitingRefs = computed(() => new Set(this.gitPending().map(element => element.ref)));
+
   /** Every practical challenge needs its tests and starter, so all of them are listed. */
   readonly practicalElements = computed(() =>
     this.elements().filter(element => element.kind === 'practical'),
@@ -283,6 +311,7 @@ export class CourseImportRunComponent implements OnInit {
 
   /** The pending list of each kind, as report rows. */
   readonly githubViews = computed(() => this.githubPending().map(element => this.viewOf(element)));
+  readonly gitViews = computed(() => this.gitPending().map(element => this.viewOf(element)));
   readonly practicalViews = computed(() =>
     this.practicalElements().map(element => this.viewOf(element)),
   );
@@ -453,6 +482,7 @@ export class CourseImportRunComponent implements OnInit {
 
   private viewOf(element: CourseImportElementState): ElementView {
     this.i18n.lang();
+    const link = this.linkOf(element);
     return {
       stepKey: element.stepKey,
       kindLabel: this.i18n.t(`${RUN_KEYS}.kinds.${element.kind}`),
@@ -465,7 +495,26 @@ export class CourseImportRunComponent implements OnInit {
       message: this.messageOfElement(element),
       detail: element.status === 'blocked' ? '' : (element.errorDetail ?? ''),
       action: this.actionOf(element),
+      ...(link ? { link } : {}),
     };
+  }
+
+  /** The screen that links GitHub for a practical waiting for it; none for any other element. */
+  private linkOf(element: CourseImportElementState): ElementView['link'] {
+    if (element.errorCode === COURSE_GIT_MISSING_CODE) {
+      return {
+        commands: ['/courses', this.cohortId(), 'settings'],
+        label: this.i18n.t(`${RUN_KEYS}.links.courseGit`),
+      };
+    }
+    if (element.errorCode === PROFESSOR_GIT_MISSING_CODE) {
+      return {
+        commands: ['/profile'],
+        queryParams: { tab: 'account' },
+        label: this.i18n.t(`${RUN_KEYS}.links.professorGit`),
+      };
+    }
+    return undefined;
   }
 
   /** The text of a `COURSE_IMPORT_*` code; a code without a text gets the generic one. */
@@ -510,6 +559,8 @@ export class CourseImportRunComponent implements OnInit {
 /** Suggested action of an element that is not done, by the kind of work it is. */
 function actionKeyOf(element: CourseImportElementState): ActionKey {
   if (element.status === 'blocked') return 'blocked';
+  if (element.errorCode === COURSE_GIT_MISSING_CODE) return 'courseGit';
+  if (element.errorCode === PROFESSOR_GIT_MISSING_CODE) return 'professorGit';
   if (element.errorCode === 'COURSE_IMPORT_PRACTICAL_INVALID') return 'practicalInvalid';
   if (element.kind === 'practical') return 'practical';
   if (element.errorCode === GITHUB_RATE_LIMITED_CODE) return 'githubRateLimited';
