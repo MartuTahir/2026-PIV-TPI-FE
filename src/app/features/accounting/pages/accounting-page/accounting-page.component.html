@@ -31,18 +31,16 @@
           [label]="'accounting.page.backToWallet' | t"
         />
       </div>
-      <!-- The picker of the course (global hub only) and the switch between the two sections of
+      <!-- The picker of the course and the switch between the two sections of
            Economía, side by side: the switch sits next to the title it changes. -->
       @if (!cohorts.isLoading() && !coursesError() && selected(); as current) {
         <div class="title-tools">
-          @if (!embeddedCourseId()) {
-            <app-course-switcher
-              [courses]="switchableCourses()"
-              [courseId]="current.courseId"
-              [currentName]="switcherName()"
-              (courseChange)="onCourseChange($event)"
-            />
-          }
+          <app-course-switcher
+            [courses]="switchableCourses()"
+            [courseId]="current.courseId"
+            [currentName]="switcherName()"
+            (courseChange)="onCourseChange($event)"
+          />
           <generic-nav-tabs
             [items]="sectionItems()"
             [activeId]="economySection()"

@@ -540,6 +540,7 @@
       "COURSE_IMPORT_STEP_RECORD_FAILED": "The progress of a step could not be recorded. Retry to continue from there.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "This step was already sent with different data. Check the element in the course before retrying.",
       "COURSE_IMPORT_STEP_FAILED": "The step could not be completed. Check the document data and try again.",
+      "COURSE_IMPORT_STEP_FORBIDDEN": "You do not have permission to create this element or your session expired. Sign in again and retry.",
       "COURSE_IMPORT_PRACTICAL_INVALID": "The practical challenge is not valid for that combination of language, frontend or stack. Check those fields in the JSON.",
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
@@ -1297,7 +1298,7 @@
           "regraded": "Grade with the suggestions",
           "useRegrade": "Use this grade",
           "finalLabel": "Solution grade (0 to 100)",
-          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
+          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. To publish without changing the grade, leave both the grade and the reason empty.",
           "reasonLabel": "Reason for the grade (optional)",
           "line": "Grade in force: {{ quality }} (revision {{ revision }})",
           "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
@@ -1314,7 +1315,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Enter the solution grade.",
+              "required": "Enter the solution grade, or also clear the reason to publish without changing the grade.",
               "invalid": "Enter a grade from 0 to 100 with up to two decimals."
             },
             "reason": {
@@ -3643,6 +3644,11 @@
       "failed": "Closed without result",
       "unknown": "Unrecognized status"
     },
+    "correctionProgress": {
+      "inProgress": "Correction in progress",
+      "ready": "Ready to grade",
+      "readyAnnouncement": "The submission of {{ names }} is ready to grade."
+    },
     "viewDelivery": "View delivery",
     "viewDeliveryFor": "View delivery of {{ label }}",
     "unknownTitle": "Challenge",
@@ -3803,7 +3809,7 @@
     "modality": "How it is solved and graded.",
     "language": "Challenge engine catalog.",
     "frontend": "Frontend framework or technology used with the selected language.",
-    "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
+    "description": "Written in Markdown (**bold**, *italic*, lists with -, links). The preview shows how it will look in Challenges.",
     "challengeCard": "What it is and when it is due",
     "rulesCard": "How grading works and what students earn",
     "ariaLabel": "Help about: {{ field }}",
@@ -6404,7 +6410,12 @@
       "pending": "AI · to review",
       "approved": "AI · approved",
       "view": "View",
-      "hide": "Hide",
+      "drawerTitle": "Question {{ position }} generated with AI",
+      "close": "Close",
+      "previous": "Previous",
+      "next": "Next",
+      "counter": "{{ current }} of {{ total }}",
+      "navLabel": "Generated questions",
       "viewAria": "View AI-generated question {{ position }}",
       "approve": "Approve",
       "approveAria": "Approve question {{ position }}",
@@ -6527,7 +6538,10 @@
       "protectionMany": "{{ n }} protections",
       "whereItWorks": "Where it works",
       "examEligibility": "Exam eligibility",
-      "usableInExams": { "yes": "Also allowed in exams", "no": "Not allowed in exams" },
+      "usableInExams": {
+        "yes": "Also allowed in exams",
+        "no": "Not allowed in exams"
+      },
       "effect": "Effect",
       "targetXp": "the XP",
       "targetCoins": "the coins",
@@ -9617,10 +9631,6 @@
         "own": "Own criterion",
         "none": "No grading criterion"
       },
-      "more": {
-        "title": "More options",
-        "summary": "Predefined rubrics and the course library"
-      },
       "criteria": {
         "add": "Add criteria",
         "addRow": "Add criterion",
@@ -10566,7 +10576,7 @@
     "sqlExclusive": "A SQL-only exercise does not use other technologies. Untick SQL to choose others.",
     "sqlNeedsJava": "The H2 database is for Java apps: select Java first. For a SQL-only exercise, untick the other technologies.",
     "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
-    "sqlInlineDescription": "It is the language of the file the student reads: SQL, without moving to «SQL query».",
+    "sqlInlineDescription": "It is the language of the file the student reads: SQL.",
     "h2Name": "H2 database in the app",
     "h2Role": "With Java",
     "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
@@ -10635,6 +10645,7 @@
       "retry": "Try again"
     },
     "notResolved": "Pick the technologies and wait for the combination to be confirmed before creating the challenge.",
+    "modalityUnavailable": "{{ type }} (not available with these technologies)",
     "typeReplace": {
       "cancel": "Cancel",
       "title": "The modality has to change",
@@ -14120,7 +14131,8 @@
         "tabs": {
           "label": "Audit sources",
           "parameters": "Parameters",
-          "users": "Users and access"
+          "users": "Users and access",
+          "coinGrants": "Coin adjustments"
         },
         "users": {
           "filters": {
@@ -14352,6 +14364,112 @@
           "futureDate": "You cannot choose a future date.",
           "entity": "Entity / Topic",
           "allEntities": "All topics"
+        },
+        "coinGrants": {
+          "intro": "Coins credited or debited by hand by teachers and administrators.",
+          "filters": {
+            "label": "Coin adjustment filters",
+            "course": "Course",
+            "allCourses": "All courses",
+            "responsible": "Responsible",
+            "student": "Student",
+            "period": "Period",
+            "anyone": "Anyone"
+          },
+          "table": {
+            "caption": "Manual coin adjustments",
+            "emptyTitle": "No adjustments with these filters",
+            "emptyDescription": "When a teacher or an administrator credits or debits coins, it shows here.",
+            "viewDetail": "View detail",
+            "viewDetailOf": "View detail of the adjustment of {{ name }}",
+            "columns": {
+              "when": "Date and time",
+              "responsible": "Responsible",
+              "type": "Type",
+              "student": "Student",
+              "amount": "Amount",
+              "actions": "Actions"
+            },
+            "loading": "Loading the coin adjustments…",
+            "loadErrorTitle": "We could not load the adjustments",
+            "loadError": "Accounting did not answer. Try again in a few minutes.",
+            "unavailable": "Manual coin adjustments are turned off in Accounting.",
+            "forbidden": "You are not allowed to see the coin adjustments of the organization.",
+            "range": "Adjustments {{ from }}–{{ to }} of {{ total }}",
+            "noun": "adjustments",
+            "navLabel": "Coin adjustment pages"
+          },
+          "operation": {
+            "credit": "Credit",
+            "debit": "Debit"
+          },
+          "status": {
+            "active": "In force",
+            "voided": "Voided"
+          },
+          "people": {
+            "loading": "Loading name…",
+            "unnamed": "Unnamed"
+          },
+          "roles": {
+            "PROFESSOR": "Professor",
+            "ADMIN": "Administrator"
+          },
+          "detail": {
+            "close": "Close the detail",
+            "reason": "Reason",
+            "noReason": "No reason recorded",
+            "statusTitle": "Status",
+            "voidHint": "Voiding writes a movement that offsets this adjustment and marks it as voided, without deleting it. If it was a credit, the student must still have those coins available.",
+            "voidReason": "Reason for voiding (optional)",
+            "voidReasonHint": "It stays in the student's history. Without one, it reads \"Voided manual adjustment\".",
+            "voiding": "Voiding…",
+            "void": "Void",
+            "voidedOn": "Voided on {{ when }} by {{ who }}. The original adjustment stays in the history.",
+            "voidReasonTitle": "Reason for voiding",
+            "voidReasonLoading": "Loading the reason for voiding…",
+            "voidReasonUnavailable": "We could not read the reason for voiding. Try opening the detail again.",
+            "voidReasonNone": "No reason was recorded.",
+            "fields": {
+              "when": "Date and time",
+              "responsible": "Responsible",
+              "student": "Student",
+              "course": "Course",
+              "concept": "Concept",
+              "amount": "Amount"
+            }
+          },
+          "void": {
+            "confirm": {
+              "title": "Void this adjustment?",
+              "message": {
+                "credit": "{{ amount }} coins will be taken from {{ student }} to offset the credit. The original adjustment stays in the history, marked as voided.",
+                "debit": "{{ amount }} coins will be given back to {{ student }} to offset the debit. The original adjustment stays in the history, marked as voided."
+              },
+              "back": "Go back"
+            },
+            "success": "Adjustment of {{ student }} voided.",
+            "errors": {
+              "alreadyVoided": "This adjustment was already voided. We refreshed the list.",
+              "idConflict": "We couldn't void the adjustment. Try again.",
+              "insufficientBalance": "The student already spent or reserved those coins, so the credit can't be voided.",
+              "balanceOverflow": "Giving those coins back would push the student's balance over the allowed maximum.",
+              "notAuthor": "You can only void the adjustments you made.",
+              "notFound": "This adjustment no longer exists in that course. We refreshed the list.",
+              "archived": "The course is archived: its adjustments can't be voided.",
+              "inactive": "The student's account in this course is inactive.",
+              "forbidden": "You don't have permission to void coin adjustments.",
+              "session": "Your session expired. Sign in again and retry.",
+              "retry": "Accounting didn't respond. Try again in a few minutes."
+            }
+          },
+          "adjust": {
+            "subtitle": "Pick the course, then the students",
+            "course": "Course of the adjustment",
+            "courseHint": "Active courses only. Each adjustment belongs to one course: its students with an active account are listed.",
+            "pickCourse": "Pick a course to see its students.",
+            "loading": "Loading what you can adjust in this course…"
+          }
         }
       },
       "notifications": {
@@ -15770,15 +15888,12 @@
       "evaluator": "Evaluator in use:",
       "noEvaluator": "none yet",
       "launchIntro": "Pick a template, its test cases and the model to calibrate. The calibration takes a few minutes; if it passes, that model grades the platform.",
-      "model": "Model to calibrate",
-      "noModels": "There are no models with a card",
       "noRubrics": "There are no published templates yet",
       "noCases": "There are no published test cases yet",
       "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
       "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models.",
       "needsWrite": "You need permission to edit the institutional templates.",
       "launchReadOnly": "Your role can see the platform calibrations but not launch them.",
-      "partialSave": "If a step failed, the template and the model were already saved for the whole platform.",
       "relaunchTitle": "Launch this calibration again?",
       "relaunchBody": "The platform goes back to this run’s template, test cases and model for every course."
     },
@@ -17285,7 +17400,7 @@
         "number": "Student number {{ number }}",
         "loading": "Loading the students of the course…",
         "loadFailed": "We could not load the students of the course.",
-        "empty": "The course has no students yet.",
+        "empty": "The course has no students with an active account.",
         "noMatch": "No student matches the search.",
         "required": "Check the chosen students: they must be students of the course.",
         "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
@@ -17303,14 +17418,13 @@
       },
       "amount": {
         "label": "Amount per student",
-        "hint": "Maximum per student: {{ max }}. Up to 2 decimals, with a comma or a point.",
+        "hint": "Maximum per student: {{ max }}. Whole numbers only, more than 0.",
         "errors": {
           "required": "Write the amount.",
-          "format": "Write numbers only, with a comma or a point for decimals.",
-          "decimals": "Use up to 2 decimals.",
+          "format": "Write a whole number, without commas or points.",
           "positive": "The amount must be more than 0.",
           "tooLarge": "The amount cannot exceed {{ max }} per student.",
-          "server": "Check the amount: more than 0, up to 2 decimals and within the maximum."
+          "server": "Check the amount: a whole number more than 0 and within the maximum."
         }
       },
       "missing": {
@@ -17345,6 +17459,8 @@
       },
       "skipped": {
         "title": "{{ count }} students did not get the movement",
+        "show": "See which students did not get it and why",
+        "hide": "Hide the details of the students",
         "reason": {
           "ACCOUNT_INACTIVE": "No longer active in the course",
           "ACCOUNT_NOT_FOUND": "Has no account in this course",
@@ -21949,10 +22065,6 @@
         "corrections": "Golden Set corrections ({{ count }})",
         "correction": "Case {{ n }} · {{ dimension }}:",
         "removeCorrection": "Remove",
-        "publishNote": "Publishing creates a new version of the Golden Set with these changes and their reasons. The current version and the previous runs do not change. Calibrate again afterwards.",
-        "publish": "Publish new version",
-        "publishing": "Publishing…",
-        "published": "Version {{ version }} of the Golden Set was published. You can calibrate with it now.",
         "publishFailed": "The new version of the Golden Set could not be published. Nothing was left half done: you can try again.",
         "publishConflict": "This Golden Set already has a draft or a newer version than the one the run used. Check it in the Golden Set tab before correcting again.",
         "publishDraftLeft": "Publishing failed and a draft (version {{ version }}) was left that could not be removed. Remove it from the Golden Set tab and try again.",
@@ -22642,6 +22754,7 @@
       "risksLife": "Your next attempt risks a life.",
       "awaitingCorrection": "Your submission is pending correction. You will be able to try again once the correction finishes.",
       "openFromMap": "Open the challenge from the course map to start it.",
+      "goToMap": "Go to the course map",
       "errorTitle": "We could not load the challenge",
       "errorDescription": "Try again in a few seconds.",
       "retry": "Retry",
@@ -23674,7 +23787,18 @@
       "scoringCorrectRequired": "Tick at least one correct option.",
       "weightOne": "The weight of option {{ n }} must be a whole number between -100 and 100 %.",
       "weightMany": "The weights of options {{ positions }} must be whole numbers between -100 and 100 %.",
-      "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %."
+      "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
+      "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
+      "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
+      "criteriaWeight": "The weight of criterion {{ n }} must be more than 0 and at most 100, with up to two decimals."
+    },
+    "steps": {
+      "label": "Question steps",
+      "question": "Question",
+      "criterion": "What the AI looks at",
+      "criteria": "Weighted criteria",
+      "next": "Next",
+      "back": "Back"
     },
     "optionText": "Option {{ n }} text",
     "conceptN": "Concept {{ n }}",
@@ -24180,13 +24304,6 @@
       "gradeDecimals": "Use up to 2 decimals."
     },
     "gradeHint": "Enter settles the grade and moves to the next answer.",
-    "presets": {
-      "label": "Grade shortcuts",
-      "zero": "0",
-      "half": "Half",
-      "max": "Maximum",
-      "set": "Set the grade to {{ value }}"
-    },
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",
@@ -27574,6 +27691,9 @@
     "answerShort": "Your answer",
     "answerOpen": "Write your answer",
     "answerNumeric": "Your numeric answer",
+    "numberInvalid": "Type a number only, for example 12.5. Until then the question stays unanswered.",
+    "orderPending": "This order does not count as an answer yet. Move an element or confirm it.",
+    "confirmOrder": "Confirm this order",
     "choose": "Choose",
     "number": "Number",
     "choosePair": "Choose the match",
@@ -28340,7 +28460,7 @@
         "approveAfterSave": "Save the changes to be able to approve this prompt.",
         "notStored": "The server did not store your prompt text: it does not support your own rules yet. Your changes are still here, unsaved.",
         "confirmTitle": "Approve the prompt for good",
-        "confirmBody": "New attempts will be graded with this prompt. If you edit it later, you will have to approve it again.",
+        "confirmBody": "New attempts will be graded with this prompt once the rubric is calibrated and active. If you edit it later, you will have to approve it again.",
         "confirmYes": "Approve",
         "confirmNo": "Keep reviewing",
         "approvedToast": "Prompt approved",
@@ -28881,6 +29001,8 @@
         "size": "The draft exceeds the 512 KB the test accepts.",
         "java": "The draft needs at least one production .java file to be tested.",
         "privateTests": "The draft needs at least one private test under tests/src/test/java/ to be tested.",
+        "typescript": "The draft needs at least one production .ts file (outside visible/ and the tests) to be tested.",
+        "privateTestsTypescript": "The draft needs at least one private test under tests/hidden/ to be tested.",
         "grading": "The draft needs a non-empty tests/grading.yml to be tested."
       },
       "testsTitle": "Tests of the saved validation",
@@ -29088,24 +29210,31 @@
       "confirm": "Replace files",
       "bugFixingReadme": "# Shipping: delivery cost\n\nSample project in Java 21, Maven and JUnit 5 for a **bug-fixing** challenge.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
       "refactoringReadme": "# Tickets: price table\n\nSample project in Java 21, Maven and JUnit 5 for a **refactoring** challenge.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
+      "springBugFixingReadme": "# Shipping: delivery cost\n\nSample Spring Boot module (Java 21, Maven and JUnit 5) for a **bug-fixing** challenge.\n\n## Where the code is\n\nThe module is in `components/api`: the code in `src/main/java`, the visible tests in `src/test/java` and the private tests apart, in the `tests` folder of the repository. `Application` and the Spring Boot configuration are already set up: you do not need to touch them.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\ncd components/api\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
+      "springRefactoringReadme": "# Tickets: price table\n\nSample Spring Boot module (Java 21, Maven and JUnit 5) for a **refactoring** challenge.\n\n## Where the code is\n\nThe module is in `components/api`: the code in `src/main/java`, the visible tests in `src/test/java` and the private tests apart, in the `tests` folder of the repository. `Application` and the Spring Boot configuration are already set up: you do not need to touch them.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\ncd components/api\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
       "error": "The sample challenge could not be loaded. The draft was not changed.",
-      "unavailableNotJava": "The sample challenge only exists for Java: this challenge uses another language.",
+      "typescriptBugFixingReadme": "# Shipping: delivery cost\n\nSample TypeScript project (Node 22 and Vitest) for a **bug fixing** challenge.\n\n## What it does\n\n`shippingCostCents`, in `src/shipping.ts`, computes what the customer pays for shipping. Amounts are in cents (integers), so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `RangeError`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a bug those tests do not catch. Find it and fix it without breaking the rest of the behavior. The tests of the fix, which you cannot see, check the rules above.\n\n## How to check\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nA TypeScript compile error, or an `npm` that does not start, is a different problem from the bug you have to fix: check your code before going on.",
+      "typescriptRefactoringReadme": "# Tickets: price table\n\nSample TypeScript project (Node 22 and Vitest) for a **refactoring** challenge.\n\n## What it does\n\n`priceCents`, in `src/ticket-pricer.ts`, computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is the weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `RangeError`.\n\n## What is asked\n\nRefactor `priceCents` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to check\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nA TypeScript compile error, or an `npm` that does not start, is not part of the exercise: check your code before going on.",
+      "unavailableNotJava": "The sample challenge exists for Java and, for bug fixing and refactoring, also for TypeScript: this challenge uses another language or type.",
       "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
       "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
       "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
       "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
-      "confirmMessageRefactoring": "The current draft will be replaced by a refactoring sample, with its policy in tests/refactoring.yml. Nothing is saved until you press Save."
+      "confirmMessageRefactoring": "The current draft will be replaced by a refactoring sample, with its policy in tests/refactoring.yml. Nothing is saved until you press Save.",
+      "untouchedTitle": "This challenge still has the template's generic exercise",
+      "untouchedBugFixing": "A bug-fixing challenge needs code with a defect that a private test detects. Load the sample challenge or replace the exercise with your own before saving.",
+      "untouchedRefactoring": "A refactoring challenge needs correct code with room to improve and a policy in tests/refactoring.yml. Load the sample challenge or replace the exercise with your own before saving."
     },
     "create": "Create",
     "openFiles": "Open files",
     "closeFile": "Close {{ path }}",
     "filePath": "File path",
     "folderPath": "Folder path",
-    "pathHint": "E.g.: Helper.java. Created in the indicated directory.",
+    "pathHint": "E.g.: Helper.java or tests/refactoring.yml. Created in the indicated directory.",
     "templateLabel": "Template",
     "folders": "Folders",
-    "invalidPath": "Enter a valid name without slashes or paths.",
+    "invalidPath": "Enter a valid relative path: no leading slash, no .. segments and no empty segments.",
     "invalidFolderPath": "Enter a valid folder path.",
     "pathExists": "This path already exists or conflicts with a file.",
     "invalidTemplatePath": "Use a valid Java class name and the .java extension.",
@@ -32474,25 +32603,11 @@
       "titleInputPlaceholder": "What is your question or the objective of your resolution?",
       "titleHint": "Between 10 and 255 characters.",
       "contentLabel": "Content",
-      "contentPlaceholder": "Describe the problem in detail or explain your resolution in Markdown...",
-      "tabWrite": "Write",
-      "tabPreview": "Preview",
-      "tabsAriaLabel": "Content editor",
+      "contentPlaceholder": "Describe the problem in detail or explain your resolution...",
       "backToThread": "Back to the post",
       "editNotAllowed": "You cannot edit this post. It may be closed or deleted, or belong to someone else.",
       "lockedHint": "The type and the forum of a post cannot be changed while editing it.",
       "bodyLockedHint": "Only the author or the teaching staff can change the text. You can edit the title and the tags.",
-      "toolbar": {
-        "label": "Text formatting",
-        "bold": "Bold (Ctrl+B)",
-        "italic": "Italic (Ctrl+I)",
-        "code": "Code",
-        "link": "Link (Ctrl+K)",
-        "list": "List",
-        "heading": "Heading",
-        "quote": "Quote"
-      },
-      "previewEmpty": "No content to preview.",
       "challengeSelectLabel": "Select challenge",
       "challengeSelectPlaceholder": "Choose the corresponding challenge",
       "tagsLabel": "Tags",
@@ -32685,6 +32800,28 @@
         "title": "No tag matches",
         "description": "Try another text."
       }
+    },
+    "richEditor": {
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold",
+        "italic": "Italic",
+        "code": "Inline code",
+        "link": "Link",
+        "list": "Bulleted list",
+        "heading": "Heading",
+        "quote": "Quote",
+        "codeBlock": "Code block",
+        "linkUrl": "Link address",
+        "linkApply": "Apply",
+        "linkCancel": "Cancel",
+        "linkInvalid": "Enter a valid address that starts with http://, https:// or mailto:"
+      },
+      "counter": {
+        "count": "{used} of {max} characters",
+        "limit": "Character limit reached",
+        "nearLimit": "You are close to the character limit"
+      }
     }
   },
   "homeSummary": {
@@ -32700,74 +32837,85 @@
       "flaggedCount": "{{ count }} at risk"
     },
     "student": {
-      "hero": {
-        "levelUpTitle": "You reached level {{ level }} in {{ course }}!",
-        "levelUpBody": "Keep going: every challenge gets you closer to the next level.",
-        "welcomeTitle": "Welcome, {{ name }}! I was waiting for you",
-        "welcomeIntro": "Here you will go through your courses, beat challenges and collect coins and badges.",
-        "welcomeBody": "You have no courses yet: ask your teacher for the invitation link and we start together.",
-        "firstTitle": "You are in {{ course }}!",
-        "firstBody": "Your first challenge is waiting. Finish it to earn your first XP and coins.",
-        "firstAction": "Start",
-        "attemptTitle": "Hi, {{ name }}! You left {{ title }} halfway",
-        "attemptBody": "Finish it and keep earning XP in {{ course }}.",
-        "attemptAction": "Continue",
-        "clearTitle": "You're up to date, {{ name }}! You are {{ xp }} XP from the next level",
-        "clearBody": "Nothing pending. Keep going in {{ course }}.",
-        "clearAction": "Go to course"
+      "coursesTitle": "My courses",
+      "summaryTitle": "My summary",
+      "view": {
+        "group": "Courses view",
+        "cards": "Cards",
+        "threeD": "3D"
       },
-      "tutorial": {
-        "open": "See how it works",
-        "step": "Step {{ step }} of {{ total }}",
-        "skip": "Skip",
-        "next": "Next",
-        "done": "Done",
-        "title1": "Every course is made of sections",
-        "body1": "Open it from My courses and go at your own pace. I will show you what comes next.",
-        "title2": "Challenges give you XP",
-        "body2": "Beat them to earn XP and level up in that course.",
-        "title3": "Coins and badges",
-        "body3": "Spend coins in the Market. Badges stay as your achievements.",
-        "title4": "Come back often",
-        "body4": "Regular activity builds your streak. I will always tell you what comes next here."
+      "courses": {
+        "region": "My courses",
+        "previous": "Show previous courses",
+        "next": "Show next courses",
+        "level": "Level",
+        "lives": "Lives",
+        "progress": "{{ percent }}% · {{ xp }} XP to go",
+        "progressAria": "Level progress in {{ course }}",
+        "emptyTitle": "You have no courses yet",
+        "emptyDescription": "When you enroll in a course, it will show up here."
       },
-      "remindersTitle": "Don't miss",
-      "badgesTitle": "Your latest badges",
-      "level": "Level {{ level }}",
-      "xpLeft": "{{ xp }} XP to go",
-      "reminders": {
-        "survey": "You have a pending survey",
-        "surveyHint": "{{ course }} · Needed to keep going",
-        "auction": "The {{ name }} auction ends in {{ hours }} h",
-        "auctionHint": "{{ course }}",
-        "goal": "The {{ name }} goal closes in {{ hours }} h",
-        "goalHint": "{{ course }}",
-        "attendance": "Your attendance is at risk",
-        "attendanceHint": "{{ course }} · Check your absences",
-        "ranking": "You are #{{ position }} in the ranking",
-        "rankingHint": "{{ course }}"
-      },
-      "streak": "{{ days }}-day streak",
-      "streakHint": "Come in today to keep it",
-      "passed": "Passed",
-      "failed": "Failed",
-      "nearLevel": "About to level up!",
-      "subtitle": "Your courses, attendance and recent results in one place.",
-      "activeCourses": "Active courses",
-      "results": "Recent results",
-      "resultsHint": "Among your latest attempts",
-      "inProgress": "Started attempts",
-      "attendanceTitle": "Attendance by course",
-      "resultsTitle": "Latest results",
-      "progressTitle": "Your progress",
-      "progressPending": "There is no progress data for this course yet.",
-      "progressMeta": "Level {{ level }} · {{ xp }} XP",
-      "noCourses": "You have no active courses yet.",
-      "noAttempts": "You have no attempts to show yet.",
-      "untitled": "Untitled challenge",
-      "completed": "Graded attempt",
-      "continue": "Continue attempt",
-      "scoreNote": "These are attempt scores, not your final course grade."
+      "widgets": {
+        "grid": "My summary widgets",
+        "empty": "Click here to add widgets",
+        "add": "Add widgets",
+        "menu": "{{ title }} options",
+        "resize": "Change size",
+        "remove": "Remove widget",
+        "loading": "Loading {{ title }}",
+        "sizeGroup": "{{ title }} size",
+        "sizes": {
+          "mini": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        },
+        "addOne": "Add",
+        "addFor": "Add {{ title }} in {{ size }} size",
+        "allAdded": "You have added every widget.",
+        "move": "Move {{ title }}, position {{ position }} of {{ total }}. Drag it or use the arrow keys.",
+        "moved": "{{ title }} is now in position {{ position }} of {{ total }}.",
+        "removed": "{{ title }} removed.",
+        "preview": {
+          "course": "Programming IV",
+          "grade1": "Normalization exam",
+          "grade2": "Assignment 2",
+          "survey": "Course survey",
+          "item1": "Health potion",
+          "item2": "Hint scroll"
+        },
+        "grades": {
+          "title": "Grades",
+          "description": "Scores of your latest challenges",
+          "action": "View attempts",
+          "delivered": "Delivered",
+          "empty": "You have no graded challenges yet.",
+          "untitled": "Untitled challenge"
+        },
+        "attendance": {
+          "title": "Attendance",
+          "description": "Your attendance in each course",
+          "detail": "{{ absences }} absences out of {{ classes }} classes",
+          "barFor": "Attendance in {{ course }}",
+          "empty": "No attendance has been taken in your courses yet."
+        },
+        "surveys": {
+          "title": "Pending surveys",
+          "description": "Surveys you still have to answer",
+          "action": "View surveys",
+          "pending": "Pending",
+          "subtitle": "Surveys to answer",
+          "empty": "You have no surveys to answer."
+        },
+        "backpack": {
+          "title": "Backpack",
+          "description": "The items you own in each course",
+          "action": "View inventory",
+          "total": "{{ count }} items",
+          "more": "+ {{ count }} more courses",
+          "itemsOf": "Items of {{ course }}",
+          "empty": "Your backpack is empty."
+        }
+      }
     },
     "professor": {
       "retry": "Try again",
@@ -34737,7 +34885,7 @@
       "preview": "Preview",
       "showPreview": "Show preview",
       "hidePreview": "Hide preview",
-      "sourcePlaceholder": "Description (optional). Write or paste HTML: <p>, <ul>, <strong>, inline styles…"
+      "sourcePlaceholder": "Description (optional). You can use Markdown: **bold**, *italic*, lists with -, [links](https://…)"
     },
     "title": "Import or export"
   },
@@ -37292,9 +37440,6 @@
       },
       "loading": "Preparing the request…",
       "editIntro": "This is the request sent to the AI. You can adjust it. Before building anything, the AI checks there is enough information for each criterion.",
-      "criteriaLabel": "Rubric criteria and weights",
-      "criteriaLocked": "It is built from your criteria and cannot be edited here: to change a weight or a criterion, go back to Criteria and generate the request again.",
-      "labelRest": "Rest of the request",
       "label": "Request to the AI",
       "empty": "The request cannot be empty.",
       "attempts": "Attempts without enough information: {{ used }} of {{ max }}.",
@@ -37332,7 +37477,37 @@
         "FORBIDDEN": "You are not allowed to do this in this course.",
         "NOT_ENABLED": "This option is not enabled on the server yet.",
         "UNKNOWN": "Something failed on the server. It is not your rubric: try again in a while."
-      }
+      },
+      "preloaded": "This is the last request you saved for this rubric.",
+      "staleTitle": "The request names other weights",
+      "staleOnSend": "The text names weights that differ from your criteria, and the AI will get both. You can regenerate it with the current weights (what you wrote is replaced) or send it anyway.",
+      "staleOnLoad": "This is the last request you saved for this rubric, but it names weights that differ from the current ones. You can regenerate it with the current weights (the text is replaced) or keep it.",
+      "regenerate": "Regenerate with the current weights",
+      "regenerating": "Regenerating…",
+      "regenerateFailed": "The request could not be regenerated. The text stayed as it was: try again in a while.",
+      "sendAnyway": "Send anyway",
+      "keepText": "Keep my text"
+    },
+    "scores": {
+      "intro": "You adjust the scores of “{{ name }}”: the weight of each criterion, the score of each level and those of each test case. Everything else stays as it is. When you finish, version {{ version }} is saved and calibrated again.",
+      "next": "Review the level scores",
+      "levelsIntro": "Only the score of each level changes. What the student does and the example stay as they are.",
+      "casesIntro": "Only the scores of each case change. The conversation, the level of the case and the justifications stay as they are.",
+      "noBase": "We could not find the rubric to adjust its scores. Go back to Calibration and choose it again.",
+      "backToHub": "Back to Calibration",
+      "casesMissing": "The test cases of this rubric could not be read, so their scores cannot be adjusted. Try again in a while.",
+      "start": "Save scores and recalibrate",
+      "promptStaleTitle": "The saved request names the previous weights",
+      "promptStale": "You changed weights, and the request saved with the rubric may name the old ones. You can regenerate it with the new weights. If not, the previous one is kept and the calibration starts anyway.",
+      "promptRegenerated": "The request with the new weights will be saved.",
+      "keepPreviousPrompt": "Keep the previous request",
+      "publishNote": "Publishing creates a new version of the test-case set with these changes and their reasons, and calibrates again with it, with the same rubric and the same model. The current version and the previous runs do not change.",
+      "publish": "Publish and recalibrate",
+      "publishing": "Publishing…",
+      "published": "Version {{ version }} of the test-case set was published. You can calibrate with it now.",
+      "relaunched": "Version {{ version }} of the test-case set was published and the new calibration started.",
+      "relaunchFailed": "Version {{ version }} of the test-case set was published, but the calibration could not start. Launch it from here.",
+      "waitingModels": "Waiting for the list of models before publishing."
     },
     "external": {
       "title": "Use an external AI",
@@ -37394,6 +37569,7 @@
     },
     "cases": {
       "unchangedFromBase": "It is still the same as the version you started from: change a criterion, a level or a test case to start the calibration.",
+      "unchangedHint": "You have not changed anything yet: change something to continue.",
       "baseMissing": "The test cases of the previous version could not be loaded; write the ones for this version.",
       "title": "Test cases",
       "intro": "Write or fix the conversation and give the score you would give. Tap a case or a cell to open it.",
@@ -37500,6 +37676,9 @@
       "noRubrics": "The course has no published rubrics yet",
       "noCases": "No test cases",
       "noCasesError": "This rubric has no test cases yet. Create new cases for it to calibrate it.",
+      "profileSaved": "The institutional profile now has this rubric and these cases, but the calibration did not start.",
+      "profileChange": "Launching with this rubric and these cases changes the platform's institutional profile.",
+      "profileUnknown": "The current institutional profile could not be read, so nothing is launched to avoid replacing it unseen. Try again.",
       "casesHint": "Only the test cases prepared for the chosen rubric are listed.",
       "newCases": "New test cases",
       "launch": "Launch",
@@ -37518,22 +37697,46 @@
         "CALIBRATION_CHALLENGE_LOCKED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
-      }
+      },
+      "rubricsError": "The rubrics could not be read. The cases, the model and the history keep loading; \"Launch\" stays disabled.",
+      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled."
     },
     "model": {
       "label": "Model for the calibration",
-      "placeholder": "Choose a model",
       "hintDefault": "If you do not change it, {{ name }} is used.",
       "hintPick": "Choose which model the calibration runs with.",
       "loading": "Looking for the available models…",
       "loadFailed": "The available models could not be read.",
       "noneTitle": "There is no model to calibrate",
-      "none": "There is no model available yet. The platform administrator has to leave one ready.",
+      "none": "Assign an evaluator model in the course LLM Models.",
       "needChoice": "Choose a model to be able to start the calibration.",
       "errors": {
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
         "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
+      },
+      "nonePlatform": "There is no model available yet. Add and enable one in LLM Models.",
+      "goToModels": "Go to LLM Models",
+      "defaultMissingTitle": "The course model is not available to calibrate yet.",
+      "defaultMissing": "We did not pick another one for you: choose one from the list.",
+      "source": {
+        "courseAssigned": "assigned to the course",
+        "platformActive": "in use on the platform",
+        "candidate": "candidate"
       }
+    },
+    "retire": {
+      "action": "Retire",
+      "actionLabel": "Retire {{ name }}",
+      "title": "Retire {{ name }}?",
+      "message": "The rubric and its test cases will no longer appear in the lists. This cannot be undone.",
+      "confirm": "Retire",
+      "retiring": "Retiring…",
+      "done": "{{ name }} was retired.",
+      "listTitle": "Published rubrics",
+      "listEmpty": "There are no published rubrics yet.",
+      "inUseTitle": "It cannot be retired",
+      "inUse": "The rubric is in use: it is being calibrated, it is active in the course or it is assigned to a challenge.",
+      "inUsePlatform": "The template is in use: it is being calibrated or it is the one in the platform calibration profile."
     },
     "newCases": {
       "title": "New test cases",
@@ -37599,9 +37802,10 @@
       "gap": "Difference",
       "legendTitle": "What does each state mean?",
       "openRun": "See the whole run",
-      "change": "Change this rubric",
-      "changeNotYet": "Changing this rubric is not available yet: the server does not save the next version yet.",
       "relaunch": "Launch again",
+      "relaunchModelGone": "The model that calibration used is no longer offered, so it is not launched again with another one unless you pick it. Choose a model and launch it again from here.",
+      "relaunchModelsPending": "The available models have not been read yet. Try again in a moment.",
+      "relaunchModelUnknown": "That calibration did not record which model it used, so it is not launched again with another one on its own. Choose a model and launch it from the form.",
       "status": {
         "active": "Active",
         "running": "Running",
@@ -37728,6 +37932,63 @@
         "step1": "The largest gap accepted in a single score: one case in one criterion.",
         "step2": "Even with a good average, if any score is more than 10 points away, the run does not pass."
       }
+    },
+    "notice": {
+      "title": "The evaluator model changed",
+      "changedTo": "The administrator changed the evaluator model to",
+      "keptWith": "Your course keeps",
+      "switchHint": "If you switch to {{ offered }}, the course keeps grading with {{ kept }} until you activate the new calibration.",
+      "readOnly": "Only a teacher who can edit the course chooses whether to switch models.",
+      "keep": "Keep {{ model }}",
+      "switch": "Switch to {{ model }} and calibrate",
+      "saving": "Saving…",
+      "errors": {
+        "notActivatable": "The model the administrator offered can no longer be used for calibration. Your course keeps its current model.",
+        "forbidden": "You are not allowed to change the evaluator model of this course.",
+        "failed": "We could not save your answer. Try again in a few seconds."
+      }
+    },
+    "scoreEditor": {
+      "title": "Modify scores",
+      "subtitle": "Scores of the last run ({{ n }} of {{ total }}). Scale from {{ min }} to {{ max }}.",
+      "caption": "Scores by case and criterion",
+      "ai": "AI",
+      "mine": "Your score",
+      "actions": "Action",
+      "inputLabel": "Your score, {{ case }}, {{ criterion }}",
+      "useAi": "Use AI",
+      "useAiLabel": "Use the AI score ({{ value }}) for {{ case }}, {{ criterion }}",
+      "useAllAi": "Use all the AI scores",
+      "was": "Before: {{ value }}",
+      "noChanges": "No changes from your scores.",
+      "changed": {
+        "one": "{{ count }} score changed",
+        "many": "{{ count }} scores changed"
+      },
+      "accept": "Accept",
+      "fixErrors": "Fix the marked scores to be able to accept.",
+      "changeOne": "Change at least one score to be able to accept.",
+      "negative": "It cannot be negative.",
+      "invalid": "Enter a whole number from 0 to 100.",
+      "discardTitle": "Discard the changes?",
+      "discardBody": "What you modified in the scores will be erased. What you already accepted is kept.",
+      "leaveBody": "You modified scores and have not launched the calibration yet. If you go on, they are lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard",
+      "modify": "Modify scores",
+      "review": "Review changes",
+      "launch": "Launch calibration",
+      "launching": "Launching…",
+      "launched": "The scores were saved and the calibration was launched.",
+      "publishFailed": "The scores could not be saved: nothing was launched and your changes are still here.",
+      "launchFailedAfterPublish": "The scores were saved (cases v{{ version }}) but the calibration could not be launched.",
+      "retryLaunch": "Retry launch",
+      "newerCases": "There are newer cases; launch from above with that version.",
+      "needsCaseMetrics": "The server does not deliver the case by case scores of this calibration yet, so the scores cannot be modified from here.",
+      "reason": "Adjusted after the calibration of {{ date }}: from {{ from }} to {{ to }}",
+      "draftLeft": "A draft of cases was left unpublished. Remove it from the list of test cases before trying again.",
+      "unconfirmed": "It could not be confirmed whether the cases were published. Check the list of test cases before trying again.",
+      "publishGeneric": "Try again in a moment."
     }
   },
   "contentNodeCreate": {
@@ -37926,7 +38187,6 @@
       "timingLabel": "When the content is written",
       "now": "Write now",
       "later": "Later",
-      "quizHint": "Add questions from the bank or write new ones; the points must add up to the total.",
       "practicalHint": "Choose the modality and the technologies, then generate the challenge in its editor.",
       "laterHint": "The challenge stays a draft and its node unavailable: you can publish it and enable the node later.",
       "publishRequiredTitle": "Content required",
@@ -37973,11 +38233,11 @@
           "csharp": ".NET server language; it can carry a frontend when the platform publishes one.",
           "angular": "Web interface in TypeScript; it needs a backend to serve it.",
           "h2": "In-memory database for a Java application.",
-          "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
+          "sql-query": "A query challenge: it is the technology of the «SQL query» modality and is picked alone."
         },
         "inlineTechnologies": {
           "default": "Language of the file the student reads; it is not run.",
-          "sql-query": "Language of the file the student reads: SQL, without moving to «SQL query»."
+          "sql-query": "Language of the file the student reads: SQL."
         }
       }
     },

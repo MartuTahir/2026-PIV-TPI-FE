@@ -1003,8 +1003,8 @@
   <!-- The region exists before its text, so a screen reader announces the answer left. -->
   <div arcadeSentMark class="sent-mark" role="status" [shown]="sentMark()"></div>
 
-  <!-- With a question open only the question is on screen: no counter, chips or speed. -->
-  @if (interactive() && openIndex() === null) {
+  <!-- Also under an open question: the speed and the chips are the quick way between questions. -->
+  @if (interactive()) {
     <app-arcade-hud
       [attr.inert]="art().key === 'LAVA' && rescueActive() ? '' : null"
       [disabled]="disabled()"

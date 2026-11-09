@@ -10,12 +10,13 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { catchError, finalize, interval, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericSegmented,
@@ -50,10 +51,11 @@ import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
-import { modelFailureKey } from '../../data-access/calibration-models';
+import { isModelChosen, modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
+import { hasStaleWeights } from '../../data-access/prompt-parts';
 import {
   authoringErrorCode,
   bundleErrorsOf,
@@ -125,6 +127,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericSegmented,
@@ -135,6 +138,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
     LevelsEditorComponent,
     PageComponent,
     PromptDialogComponent,
+    RouterLink,
     RubricNameFieldComponent,
     TPipe,
   ],
@@ -163,8 +167,15 @@ export class AuthoringFlowPageComponent {
   protected readonly limits = AUTHORING_LIMITS;
   protected readonly shownProblems = SHOWN_PROBLEMS;
   readonly courseId = this.scope.id;
+  /**
+   * "Ajustar puntajes y recalibrar" (`mode=scores&from=`): the next version of a rubric where only
+   * the scores change (weights, the score of each level and those of each case). It is a version
+   * made by hand, so the flow runs as `manual` with the rest of the draft read only.
+   */
+  readonly scoresMode = computed(() => this.query().get('mode') === 'scores');
   readonly mode = computed<AuthoringMode>(() => {
     const mode = this.query().get('mode');
+    if (mode === 'scores') return 'manual';
     return mode === 'external' || mode === 'manual' ? mode : 'ai';
   });
 
@@ -180,6 +191,9 @@ export class AuthoringFlowPageComponent {
   /** The cases of the base could not be read: the next version starts with blank ones. */
   readonly baseCasesMissing = signal(false);
   private beginning = false;
+  /** The prompt saved with the base is being read: the AI request waits for it. */
+  private readonly savedPromptPending = signal(false);
+  private openWhenSaved = false;
   /** Platform templates a new course rubric may start from; the admin has none. */
   private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
@@ -235,25 +249,31 @@ export class AuthoringFlowPageComponent {
   readonly models = this.scope.models;
   readonly modelId = linkedSignal(() => this.models.defaultId());
   readonly modelReady = computed(() =>
-    this.models.options().some(item => item.id === this.modelId()),
+    isModelChosen(this.models.options(), this.modelId(), this.models.failed()),
   );
   /** There are models, but none is chosen: the reason the start is disabled. */
-  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  readonly modelPending = computed(
+    () => !this.modelReady() && !this.models.failed() && this.models.options().length > 0,
+  );
   /**
-   * No model can be sent. A read that failed does not block: without `deployment_id` the server uses
-   * its default model, so the teacher is not stopped by a transient failure of an optional list.
+   * The model is required: without one chosen from the list nothing starts, also when the list
+   * could not be read (the selector offers to read it again).
    */
-  readonly modelBlocked = computed(() => !this.modelReady() && !this.models.failed());
+  readonly modelBlocked = computed(() => !this.modelReady());
 
   /** Ticks every second while the prompt dialog is open (elapsed time and countdown). */
   readonly now = signal(Date.now());
 
   constructor() {
+    // A rubric made or calibrated in this session may not be in the list the scope kept: read it
+    // again before starting from one of them (`from`), and wait for it.
+    if (this.query().get('from')) this.packs.reload();
     effect(() => {
       const courseId = this.courseId();
       if (
         !courseId ||
         !this.packs.value() ||
+        this.packs.isLoading?.() ||
         (this.templates && !this.templates.value()) ||
         this.catalogError() ||
         this.waitingForGoldenSets() ||
@@ -314,25 +334,73 @@ export class AuthoringFlowPageComponent {
     const keys = start?.keys?.every(Boolean)
       ? start.keys
       : criterionKeys((start?.criteria ?? []).map(item => item.name));
-    const golden = goldenSetPreparedFor(this.goldenSets?.value()?.items ?? [], baseId);
+    this.loadSavedPrompt(courseId, baseId);
     const done = (cases: ReturnType<typeof casesFromGoldenSet> | null): void => {
       this.store.loadBaseDraft(levels, cases);
       this.baseCasesMissing.set(!cases?.length);
       this.beginning = false;
       this.finishBegin(false);
     };
-    if (!golden) {
-      done(null);
-      return;
-    }
+    // "Ajustar puntajes" names the cases of the run (`cases=`): those are the ones it calibrated,
+    // whatever the newest set prepared for the rubric is. Without it the newest one is used.
+    const wanted = this.query().get('cases');
+    const read = (id: string): Observable<ReturnType<typeof casesFromGoldenSet>> =>
+      (this.scope.platform
+        ? this.api.platformGoldenSet(id)
+        : this.goldenSetsApi.detail(courseId, id)
+      ).pipe(map(detail => casesFromGoldenSet(detail.cases, keys)));
+    const source: Observable<ReturnType<typeof casesFromGoldenSet> | null> = wanted
+      ? read(wanted)
+      : this.scope.platform
+        ? this.api.platformGoldenSets().pipe(
+            switchMap(page => {
+              const prepared = goldenSetPreparedFor(page.items ?? [], baseId);
+              return prepared ? read(prepared.id) : of(null);
+            }),
+          )
+        : (() => {
+            const golden = goldenSetPreparedFor(this.goldenSets?.value()?.items ?? [], baseId);
+            return golden ? read(golden.id) : of(null);
+          })();
     // error-toast-exempt: the base cases are a convenience; without them the levels are kept and the screen says the cases start blank.
-    this.goldenSetsApi
-      .detail(courseId, golden.id)
+    source
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(cases => done(cases));
+  }
+
+  /**
+   * Reads the prompt saved with the base, so the platform AI request starts from what the teacher
+   * sent last time instead of a new suggestion. The platform cannot read it yet (pending in
+   * llm-service): the admin starts from the suggested prompt.
+   */
+  private loadSavedPrompt(courseId: string, baseId: string): void {
+    if (this.scope.platform) return;
+    this.savedPromptPending.set(true);
+    // error-toast-exempt: a convenience; without it the dialog starts from the suggested prompt.
+    this.api
+      .detailedPrompt(courseId, baseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: detail => done(casesFromGoldenSet(detail.cases, keys)),
-        error: () => done(null),
+        next: text => {
+          this.store.savedPrompt.set(text);
+          this.savedPromptRead();
+        },
+        // Unreadable is not "not read yet": nothing is known of it, so none is offered to refresh.
+        error: () => {
+          this.store.savedPrompt.set(null);
+          this.savedPromptRead();
+        },
       });
+  }
+
+  private savedPromptRead(): void {
+    this.savedPromptPending.set(false);
+    if (!this.openWhenSaved) return;
+    this.openWhenSaved = false;
+    this.openRequest();
   }
 
   // ---- Platform template proposal --------------------------------------------------------
@@ -471,8 +539,10 @@ export class AuthoringFlowPageComponent {
     if (step === 'request') {
       // With the platform AI the "Prompt" step is its dialog: the copy-and-paste template would
       // start an EXTERNAL_AI draft inside an AI_ASSISTED flow.
-      if (this.mode() === 'ai') this.next();
-      else this.openExternal();
+      // Going to the prompt on purpose asks the AI again, even with a draft ready.
+      if (this.mode() === 'ai') {
+        if (!this.store.block()) this.openRequest();
+      } else this.openExternal();
       return;
     }
     this.store.step.set(step);
@@ -565,8 +635,14 @@ export class AuthoringFlowPageComponent {
   });
 
   readonly criteriaIntro = computed<{ key: string; params: Record<string, string | number> }>(
-    () => {
+    (): { key: string; params: Record<string, string | number> } => {
       const base = this.store.base();
+      if (base && this.scoresMode()) {
+        return {
+          key: 'calibrationFlow.scores.intro',
+          params: { name: base.name, version: base.version + 1 },
+        };
+      }
       return base
         ? { key: 'calibrationFlow.criteria.introNext', params: { version: base.version + 1 } }
         : { key: 'calibrationFlow.criteria.intro', params: { version: '' } };
@@ -590,19 +666,44 @@ export class AuthoringFlowPageComponent {
       return;
     }
     if (this.mode() === 'ai') {
-      const courseId = this.courseId();
-      if (!courseId) return;
-      this.now.set(Date.now());
-      this.request.open({
+      // A draft that still fits the criteria (only weights or scores changed) is kept: nothing is
+      // asked to the AI again. The "Prompt" step of the stepper asks it on purpose.
+      if (this.store.draftReady()) {
+        this.store.step.set('levels');
+        return;
+      }
+      this.openRequest();
+      return;
+    }
+    this.openExternal();
+  }
+
+  /**
+   * Opens the platform AI request with the text the teacher already has in it, or else the prompt
+   * saved with the base rubric, or else (`null`) the one the server suggests.
+   */
+  openRequest(): void {
+    const courseId = this.courseId();
+    if (!courseId) return;
+    if (this.savedPromptPending()) {
+      // The saved prompt is still being read: opening now would ignore it, so it opens on arrival.
+      this.openWhenSaved = true;
+      return;
+    }
+    this.now.set(Date.now());
+    const typed = this.request.prompt().trim() ? this.request.prompt() : null;
+    const saved = this.store.savedPrompt() ?? null;
+    this.request.open(
+      {
         courseId,
         rubricName: this.store.rubricName(),
         criteria: this.store.criteria(),
         caseCount: this.store.caseCount(),
         templateId: this.store.templateId(),
-      });
-      return;
-    }
-    this.openExternal();
+      },
+      typed ?? saved,
+      !typed && !!saved,
+    );
   }
 
   readonly changesMessage = computed(() => {
@@ -652,16 +753,92 @@ export class AuthoringFlowPageComponent {
   reviewProposal(): void {
     const bundle = this.request.proposal();
     if (!bundle) return;
-    this.store.setDraft(bundle, this.request.prompt().trim());
+    this.store.setDraft(bundle, this.request.prompt().trim(), 'AI_ASSISTED');
+    // The prompt before "Regenerar" belonged to the draft that was just replaced.
+    this.promptBefore.set(null);
     this.request.finish();
     this.store.step.set('levels');
   }
 
+  // ---- Prompt saved with the next version ------------------------------------------------
+
+  private readonly weightsChanged = computed(() =>
+    this.store.changes().some(change => change.kind === 'weight'),
+  );
+
+  /**
+   * A next version whose weights changed keeps the prompt of its base (the server inherits it when
+   * none is sent), and that prompt may name the old weights. The teacher is offered to save one
+   * made for the new weights; without an answer nothing is sent and nothing blocks. A prompt that
+   * was sent to an AI is never offered: what is saved is what was sent. The platform cannot read
+   * the saved prompt yet, so the offer is made whenever its weights changed.
+   */
+  readonly promptStale = computed(() => {
+    if (!this.store.base() || !this.weightsChanged()) return false;
+    const criteria = this.store.criteria();
+    const own = this.store.userPrompt();
+    if (own) return this.promptBefore() !== null && hasStaleWeights(own, criteria);
+    const saved = this.store.savedPrompt();
+    return saved === undefined || (saved !== null && hasStaleWeights(saved, criteria));
+  });
+  readonly promptRegenerating = signal(false);
+  readonly promptRegenerateFailed = signal(false);
+  /** What was going to be saved before "Regenerar", to go back to it; null when not regenerated. */
+  readonly promptBefore = signal<string | null>(null);
+
+  /** Saves with the rubric the prompt the server suggests for the current weights. */
+  regeneratePrompt(): void {
+    const courseId = this.courseId();
+    if (!courseId || this.promptRegenerating() || this.confirmationLocked()) return;
+    this.promptRegenerating.set(true);
+    this.promptRegenerateFailed.set(false);
+    // error-toast-exempt: the warning callout says the prompt could not be regenerated.
+    this.api
+      .previewPrompt(courseId, toDimensionInputs(this.store.criteria()), this.store.caseCount())
+      .pipe(
+        finalize(() => this.promptRegenerating.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: preview => {
+          if (this.promptBefore() === null) this.promptBefore.set(this.store.userPrompt());
+          this.store.userPrompt.set(preview.user_prompt);
+          this.store.confirmKey.set(crypto.randomUUID());
+        },
+        error: () => this.promptRegenerateFailed.set(true),
+      });
+  }
+
+  /** Goes back to the prompt there was before "Regenerar" (none: the server keeps the base's). */
+  keepPreviousPrompt(): void {
+    const before = this.promptBefore();
+    if (before === null || this.confirmationLocked()) return;
+    this.store.userPrompt.set(before);
+    this.promptBefore.set(null);
+    this.store.confirmKey.set(crypto.randomUUID());
+  }
+
+  // ---- Adjusting scores ------------------------------------------------------------------
+
+  /** "Ajustar puntajes" needs the rubric it starts from: without it there is nothing to adjust. */
+  readonly scoresUnavailable = computed(
+    () => this.scoresMode() && this.ready() && !this.store.base(),
+  );
+  /** The cases of the base could not be read: their scores cannot be adjusted. */
+  readonly scoresCasesMissing = computed(() => this.scoresMode() && this.baseCasesMissing());
+
   // ---- Another AI ------------------------------------------------------------------------
+
+  /** The suggested text last copied to the other AI. */
+  private externalPrompt = '';
 
   openExternal(): void {
     this.store.step.set('request');
-    const signature = this.store.signature();
+    // The text to copy names the weights: unlike the draft, it is made again when one changes.
+    const signature = JSON.stringify([
+      toDimensionInputs(this.store.criteria()),
+      this.store.caseCount(),
+    ]);
     if (this.externalFor === signature && this.copyText()) return;
     this.externalFor = signature;
     this.loadExternal();
@@ -677,7 +854,9 @@ export class AuthoringFlowPageComponent {
     this.pasteCheck.set(null);
     this.api.previewPrompt(courseId, dimensions, caseCount).subscribe({
       next: preview => {
-        this.store.userPrompt.set(preview.user_prompt);
+        // The text the teacher copies to the other AI; it is not the prompt of the rubric unless
+        // that AI's answer is pasted (a draft made by hand keeps no prompt it never received).
+        this.externalPrompt = preview.user_prompt;
         this.api
           .externalTemplate(courseId, { dimensions, userPrompt: preview.user_prompt, caseCount })
           .subscribe({
@@ -714,7 +893,8 @@ export class AuthoringFlowPageComponent {
         next: result => {
           if (!isCurrent()) return;
           if (result.valid && result.bundle) {
-            this.store.setDraft(result.bundle, this.store.userPrompt());
+            this.store.setDraft(result.bundle, this.externalPrompt, 'EXTERNAL_AI');
+            this.promptBefore.set(null);
             this.pasteCheck.set({ valid: true });
             return;
           }
@@ -785,14 +965,16 @@ export class AuthoringFlowPageComponent {
     const courseId = this.courseId();
     const draft = this.store.draft();
     if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
-    if (this.modelBlocked()) return;
+    if (this.modelBlocked() || this.scoresCasesMissing()) return;
     if (this.confirming() || this.store.unchangedFromBase()) return;
     this.confirming.set(true);
     this.confirmError.set('');
     const base = this.store.base();
     const prompt = this.store.userPrompt().trim();
     const body: RubricBundleConfirmationInput = this.pendingConfirmation ?? {
-      origin: this.store.origin(),
+      // Adjusting scores is always by hand: no AI wrote the draft, and with a base an AI_ASSISTED
+      // origin without a prompt is a 422. A regenerated prompt travels with it as `user_prompt`.
+      origin: this.scoresMode() ? 'MANUAL' : this.store.origin(),
       // A next version (P2) keeps the family's name; a new rubric names itself.
       ...(base
         ? { base_rubric_version_id: base.id }
