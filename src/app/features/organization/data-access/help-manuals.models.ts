@@ -67,8 +67,8 @@ export const HELP_MANUAL_AUDIENCES: readonly HelpManualAudience[] = [
   'ADMIN',
 ];
 
-/** Tamaño máximo del PDF subido: 50 MB. */
-export const HELP_MANUAL_MAX_FILE_SIZE_MB = 50;
+/** Tamaño máximo del PDF subido: 25 MB (igual que el backend). */
+export const HELP_MANUAL_MAX_FILE_SIZE_MB = 25;
 export const HELP_MANUAL_MAX_FILE_SIZE_BYTES = HELP_MANUAL_MAX_FILE_SIZE_MB * 1024 * 1024;
 
 /** Extensión y tipo de medio aceptados para el PDF. */

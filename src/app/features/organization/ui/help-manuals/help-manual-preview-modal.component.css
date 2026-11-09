@@ -60,6 +60,10 @@
   margin-top: var(--space-3);
 }
 
+.preview-loading generic-skeleton {
+  inline-size: 100%;
+}
+
 .preview-loading {
   display: flex;
   flex-direction: column;

@@ -1,3 +1,4 @@
+<!-- ui-review: el visor de PDF necesita ancho; un drawer ocuparía lo mismo y aquí solo se mira un documento (UI-046) -->
 <generic-modal
   size="xl"
   [attr.aria-modal]="true"
@@ -17,8 +18,8 @@
   </div>
   <div class="preview-stage">
     @if (loading()) {
-      <div class="preview-loading" role="status">
-        <generic-spinner />
+      <div class="preview-loading" role="status" aria-busy="true">
+        <generic-skeleton variant="card" aria-hidden="true" />
         <p>{{ 'organization.helpManuals.preview.loading' | t }}</p>
       </div>
     } @else if (errorMessage()) {
@@ -37,6 +38,7 @@
         </div>
       </generic-callout>
     } @else {
+      <!-- ui-review: el title del iframe es su nombre accesible (WCAG 4.1.2), no una ayuda emergente (UI-058) -->
       <iframe class="preview-frame" [src]="safeSource()" [title]="fileName()"></iframe>
     }
   </div>

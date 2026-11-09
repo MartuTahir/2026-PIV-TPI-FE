@@ -6,14 +6,12 @@
     {{ 'organization.helpManuals.actions.upload' | t }}
   </generic-button>
   @if (manualsResource.error()) {
-    <generic-empty-state
+    <app-error-state
       [title]="'organization.helpManuals.empty.title' | t"
       [description]="listErrorMessage()"
-    >
-      <generic-button action variant="ghost" size="sm" (click)="retry()">
-        {{ 'common.actions.retry' | t }}
-      </generic-button>
-    </generic-empty-state>
+      [retryLabel]="'common.actions.retry' | t"
+      (retry)="retry()"
+    />
   } @else if (!manualsResource.hasValue()) {
     <div class="loading" role="status" aria-busy="true">
       <span class="visually-hidden">{{ 'organization.helpManuals.loading' | t }}</span>
@@ -71,10 +69,11 @@
           }
         </div>
       </ng-template>
+      <!-- ui-review: las acciones dependen de cada fila (sin manual no hay ninguna; Borrar solo con un intento fallido) y el `actions` de la tabla es igual para todas las filas (UI-044) -->
       <ng-template genericTableCell="actions" let-row>
         <div class="actions-cell">
           @if (row['hasFile']) {
-            <generic-button (click)="openPreview(row)">
+            <generic-button variant="secondary" (click)="openPreview(row)">
               {{ 'organization.helpManuals.actions.preview' | t }}
             </generic-button>
           }

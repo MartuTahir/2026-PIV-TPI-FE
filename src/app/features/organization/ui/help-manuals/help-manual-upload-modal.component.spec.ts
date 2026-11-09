@@ -24,7 +24,6 @@ interface Internals {
   dragging: WritableSignal<boolean>;
   audienceOptions: () => { value: HelpManualAudience; label: string }[];
   audienceDisplayName: (audience: HelpManualAudience) => string;
-  onAudienceChange: (audience: HelpManualAudience) => void;
   pickFile: (file: File) => void;
   chooseAnother: () => void;
   previewSelected: () => void;
@@ -74,7 +73,7 @@ describe('HelpManualUploadModalComponent', () => {
       'Administradores',
     ]);
     expect(instance.selectedAudience()).toBe('STUDENT');
-    instance.onAudienceChange('GESTOR');
+    instance.selectedAudience.set('GESTOR');
     expect(instance.selectedAudience()).toBe('GESTOR');
   });
 
@@ -99,12 +98,12 @@ describe('HelpManualUploadModalComponent', () => {
     expect(instance.fileError()).toBe('El archivo tiene que ser un PDF.');
   });
 
-  it('rechaza un PDF que supera los 50 MB', () => {
+  it('rechaza un PDF que supera los 25 MB', () => {
     const instance = internals();
     const file = bigPdfFile();
     instance.pickFile(file);
     expect(instance.selectedFile()).toBeNull();
-    expect(instance.fileError()).toBe('El PDF supera los 50 MB. Elegí un archivo más liviano.');
+    expect(instance.fileError()).toBe('El PDF supera los 25 MB. Elegí un archivo más liviano.');
   });
 
   it('descartar el archivo vuelve al estado inicial', () => {
@@ -121,7 +120,7 @@ describe('HelpManualUploadModalComponent', () => {
     instance.uploadRequested.subscribe(request => requests.push(request));
     const file = pdfFile('manual.pdf', 1_000);
     instance.pickFile(file);
-    instance.onAudienceChange('ADMIN');
+    instance.selectedAudience.set('ADMIN');
     instance.upload();
     expect(requests).toEqual([{ file, audience: 'ADMIN' }]);
   });

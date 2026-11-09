@@ -1,5 +1,5 @@
 <generic-modal
-  size="lg"
+  size="md"
   [(open)]="open"
   [title]="'organization.helpManuals.upload.title' | t"
   [closeLabel]="'common.actions.close' | t"
@@ -12,7 +12,6 @@
         [label]="'organization.helpManuals.upload.audience.label' | t"
         [options]="audienceOptions()"
         [(value)]="selectedAudience"
-        (valueChange)="onAudienceChange($event)"
       />
     </div>
 

@@ -13,7 +13,6 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericIcon,
   GenericImportButton,
   GenericModal,
   GenericSelect,
@@ -26,6 +25,7 @@ import {
   HelpManual,
   HelpManualAudience,
   HELP_MANUAL_AUDIENCES,
+  formatFileSize,
   UploadHelpManualRequest,
   validateHelpManualFile,
 } from '../../data-access/help-manuals.models';
@@ -49,7 +49,6 @@ import {
   imports: [
     GenericButton,
     GenericCallout,
-    GenericIcon,
     GenericImportButton,
     GenericModal,
     GenericSelect,
@@ -101,11 +100,6 @@ export class HelpManualUploadModalComponent {
   /** Etiqueta traducida de una audiencia, para el selector y los avisos. */
   audienceDisplayName(audience: HelpManualAudience): string {
     return this.i18n.t(`organization.helpManuals.audience.${audience}.name`);
-  }
-
-  /** Elegir audiencia: se revalida el archivo ya elegido contra la nueva audiencia. */
-  onAudienceChange(audience: string): void {
-    this.selectedAudience.set(audience as HelpManualAudience);
   }
 
   /** Arrastrar sobre la zona de soltar. */
@@ -196,12 +190,4 @@ export class HelpManualUploadModalComponent {
     this.fileError.set(null);
     this.uploadRequested.emit({ file, audience: this.selectedAudience() });
   }
-}
-
-/** Formatea una cantidad de bytes para leerla en pantalla (B, KB o MB). */
-function formatFileSize(bytes: number | null | undefined): string {
-  if (bytes == null || isNaN(bytes) || bytes < 0) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

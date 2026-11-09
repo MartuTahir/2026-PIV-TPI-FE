@@ -36623,13 +36623,13 @@
           "label": "Arquivo PDF",
           "dropzone": "Arraste um PDF aqui ou clique para escolher",
           "format": "Formato: PDF",
-          "limit": "Limite: 50 MB.",
+          "limit": "Limite: 25 MB.",
           "ready": "Pronto para enviar",
           "chooseAnother": "Escolher outro arquivo",
           "preview": "Pré-visualizar arquivo",
           "errors": {
             "invalidType": "O arquivo deve ser um PDF.",
-            "tooLarge": "O PDF excede 50 MB. Escolha um arquivo mais leve."
+            "tooLarge": "O PDF excede 25 MB. Escolha um arquivo mais leve."
           }
         },
         "info": {
@@ -36643,7 +36643,7 @@
         "toast": {
           "success": "O manual de {{ audience }} foi enviado. Está sendo indexado.",
           "invalidType": "O arquivo deve ser um PDF.",
-          "tooLarge": "O PDF é pesado demais. O limite é 50 MB.",
+          "tooLarge": "O PDF é pesado demais. O limite é 25 MB.",
           "conflict": "Já há uma indexação em andamento para esta audiência. Aguarde terminar e tente novamente.",
           "unprocessable": "Não foi possível extrair texto do PDF. Está digitalizado? Envie um PDF com texto selecionável.",
           "forbidden": "Você não tem permissão para enviar manuais de ajuda.",

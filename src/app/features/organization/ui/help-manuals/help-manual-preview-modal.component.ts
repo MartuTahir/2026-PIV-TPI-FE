@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
-import { GenericButton, GenericCallout, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericModal, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -40,7 +40,7 @@ import { formatFileSize } from '../../data-access/help-manuals.models';
     GenericButton,
     GenericCallout,
     GenericModal,
-    GenericSpinner,
+    GenericSkeleton,
     OverlayFocusDirective,
     TPipe,
   ],

@@ -13,7 +13,6 @@ import {
   GenericButton,
   GenericConfirmModal,
   GenericDropdown,
-  GenericEmptyState,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -22,6 +21,7 @@ import type { GenericMenuItem, GenericTableColumn, GenericTableRow } from '@2026
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -41,16 +41,17 @@ import { HelpManualPreviewModalComponent } from '../../ui/help-manuals/help-manu
  * sin pertenencia a organización. Solo la usa PLATFORM_SUPER_ADMIN.
  *
  * Siempre muestra las cuatro filas fijas, una por audiencia, con su versión, estado y
- * archivo. Las acciones por fila son vista previa, subir nueva versión y retirar. Mientras
+ * archivo. Las acciones por fila son vista previa, actualizar y borrar (solo un intento fallido). Mientras
  * alguna fila está indexando, la lista se refresca periódicamente hasta que termine.
  */
+// ui-review: son 4 filas fijas, una por audiencia: no hay cambio de vista (UI-070) ni listado que centrar (UI-071)
 @Component({
   selector: 'app-help-manuals-page',
   standalone: true,
   imports: [
+    ErrorStateComponent,
     GenericButton,
     GenericConfirmModal,
-    GenericEmptyState,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
