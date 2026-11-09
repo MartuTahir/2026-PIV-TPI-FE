@@ -3,11 +3,15 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
+  GenericDisclosure,
   GenericIcon,
   GenericIconName,
+  GenericListItem,
   GenericSkeleton,
   GenericViewToggle,
   ViewMode,
@@ -15,37 +19,21 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CourseAiHeaderComponent } from '../../../courses/ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-section-nav/course-ai-section-nav.component';
+import { EvaluatorChangeNoticeHostComponent } from '../evaluator-change-notice-host/evaluator-change-notice-host.component';
 import { AuthoringMode } from '../../data-access/authoring-flow.store';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
-import { isNotFound } from '../../data-access/calibration.models';
-import { CourseRubricPacksService } from '../../data-access/catalogs-api';
-import {
-  ChallengeCalibrationService,
-  CourseCalibrationRunsService,
-  QUIET_WIRE,
-} from '../../data-access/course-calibration-api';
 import { pendingJobStorage, readPendingJob } from '../../data-access/pending-job';
+import { RubricRetirement } from '../../data-access/rubric-retirement';
 import { CALIBRATION_HELP } from '../../help-topics';
 import {
   AuthoringStartModalComponent,
   ExistingRubricOption,
   StartSource,
 } from '../../ui/authoring-start-modal/authoring-start-modal.component';
-
-const VIEW_KEY = 'tpi.view.courseCalibration.hub';
-
-function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
-}
 
 /** One of the four ways in, as a card or a row. */
 interface HubOption {
@@ -56,21 +44,27 @@ interface HubOption {
 }
 
 /**
- * Curso → IA → Calibración: the state of the course's calibration, the course AI choices (saved
- * with the fixed bar) and the four ways to calibrate: by hand, with the platform AI, with another
- * AI, or launching a rubric that is ready.
+ * Calibración, for a course (Curso → IA) and for the platform (Backoffice → IA): the state of the
+ * calibration, the four ways to calibrate (by hand, with the platform AI, with another AI, or
+ * launching a rubric that is ready) and the published rubrics, which can be retired. The scope
+ * (`CALIBRATION_SCOPE`) decides the data and what applies: the course header only for a course.
  */
 @Component({
   selector: 'app-calibration-hub-page',
   imports: [
     AuthoringStartModalComponent,
     CourseAiSectionNavComponent,
+    EvaluatorChangeNoticeHostComponent,
     CourseAiHeaderComponent,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
+    GenericDisclosure,
     GenericIcon,
+    GenericListItem,
     GenericSkeleton,
     GenericViewToggle,
     HelpHintComponent,
@@ -82,47 +76,25 @@ interface HubOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationHubPageComponent {
-  private readonly facade = inject(CohortContextFacade);
-  private readonly permissions = inject(PermissionsService);
+  readonly scope = inject(CALIBRATION_SCOPE);
   private readonly router = inject(Router);
-  private readonly runs = inject(CourseCalibrationRunsService);
-  private readonly packsApi = inject(CourseRubricPacksService);
   private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
 
   protected readonly help = CALIBRATION_HELP;
-  readonly courseId = computed<string | undefined>(() => this.facade.cohort()?.id);
-  /** Read-only teachers and archived cohorts see everything and change nothing. */
-  readonly canWrite = this.facade.canWrite;
-  readonly canAuthor = computed(
-    () => this.canWrite() && this.permissions.can('createCourseRubric'),
-  );
+  readonly scopeId = this.scope.id;
+  readonly state = this.scope.state;
+  readonly currentName = this.scope.currentName;
+  readonly canAuthor = this.scope.canAuthor;
+  readonly readOnly = this.scope.readOnly;
+  readonly retirement = new RubricRetirement();
+  private readonly viewKey = this.scope.platform
+    ? 'tpi.view.adminCalibration.hub'
+    : 'tpi.view.courseCalibration.hub';
 
-  private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);
-  private readonly activeRun = inject(ChallengeCalibrationService).runResource(() => {
-    const courseId = this.courseId();
-    const runId = this.active.value()?.calibration_run_id;
-    return courseId && runId ? { courseId, runId } : undefined;
-  }, QUIET_WIRE);
-  private readonly packs = this.packsApi.packsResource(this.courseId);
-
-  /** `loading` until the server answers; a 404 means the course has no active calibration. */
-  readonly state = computed<'loading' | 'active' | 'inactive' | 'unknown'>(() => {
-    if (this.active.value()) return 'active';
-    const error = this.active.error();
-    if (error) return isNotFound(error) ? 'inactive' : 'unknown';
-    return this.active.isLoading() || !this.courseId() ? 'loading' : 'inactive';
-  });
-
-  /** "Entrega TP1 · Recursión · v2", once the run and the rubric are known. */
-  readonly currentName = computed(() => {
-    const rubricId = this.activeRun.value()?.rubric_version_id;
-    const pack = this.packs.value()?.items.find(item => item.id === rubricId);
-    return pack ? `${pack.name} · v${pack.version}` : '';
-  });
-
+  /** The published rubrics of the scope, the one in use marked. */
   readonly publishedRubrics = computed<ExistingRubricOption[]>(() => {
-    const activeRubric = this.activeRun.value()?.rubric_version_id;
-    return (this.packs.value()?.items ?? [])
+    const activeRubric = this.scope.activeRubricId();
+    return (this.scope.rubrics.value()?.items ?? [])
       .filter(item => item.state === 'PUBLISHED')
       .map(item => ({
         id: item.id,
@@ -134,13 +106,17 @@ export class CalibrationHubPageComponent {
 
   /** A platform AI request left running in this browser, to resume it. */
   readonly pending = computed(() => {
-    const id = this.courseId();
+    const id = this.scopeId();
     return id ? readPendingJob(id, this.storage) : null;
   });
 
-  readonly view = signal<ViewMode>(savedView());
+  readonly view = signal<ViewMode>(this.savedView());
   readonly options = computed<HubOption[]>(() => {
-    const author = this.canAuthor() ? '' : 'calibrationFlow.hub.needsWrite';
+    const author = this.canAuthor()
+      ? ''
+      : this.scope.platform
+        ? 'admin.institutionalCalibration.needsWrite'
+        : 'calibrationFlow.hub.needsWrite';
     return [
       {
         id: 'manual',
@@ -149,6 +125,7 @@ export class CalibrationHubPageComponent {
       },
       { id: 'ai', icon: 'bot', unavailable: author },
       { id: 'external', icon: 'link', unavailable: author },
+      // The launch screen is also the history: it stays open to whoever can only read.
       { id: 'launch', icon: 'play', unavailable: '' },
     ];
   });
@@ -157,20 +134,28 @@ export class CalibrationHubPageComponent {
   readonly startOpen = signal(false);
   protected readonly nextVersionAvailable = AUTHORING_SERVER_SUPPORT.nextVersion;
 
+  private savedView(): ViewMode {
+    try {
+      return localStorage.getItem(this.viewKey) === 'list' ? 'list' : 'cards';
+    } catch {
+      return 'cards';
+    }
+  }
+
   setView(mode: ViewMode): void {
     this.view.set(mode);
     try {
-      localStorage.setItem(VIEW_KEY, mode);
+      localStorage.setItem(this.viewKey, mode);
     } catch {
       // The view is a preference: without storage it simply is not remembered.
     }
   }
 
-  /** @param option the card the teacher picked */
+  /** @param option the card the person picked */
   choose(option: HubOption): void {
     if (option.unavailable) return;
     if (option.id === 'launch') {
-      void this.router.navigate(this.base('launch'));
+      void this.router.navigate(this.scope.launchLink());
       return;
     }
     this.startMode.set(option.id);
@@ -179,13 +164,13 @@ export class CalibrationHubPageComponent {
 
   /** The starting point was chosen: the creation flow opens on the criteria. */
   start(choice: { source: StartSource; baseId: string | null }): void {
-    void this.router.navigate(this.base('create'), {
+    void this.router.navigate(this.scope.createLink(), {
       queryParams: { mode: this.startMode(), from: choice.baseId ?? undefined },
     });
   }
 
-  /** @returns the route of a calibration page of this course */
-  base(...rest: string[]): string[] {
-    return ['/courses', this.courseId() ?? '', 'ai-consumption', 'calibration', ...rest];
+  /** @param rubric a published rubric of the list, to retire once confirmed */
+  askRetire(rubric: ExistingRubricOption): void {
+    this.retirement.ask({ id: rubric.id, label: `${rubric.name} · v${rubric.version}` });
   }
 }

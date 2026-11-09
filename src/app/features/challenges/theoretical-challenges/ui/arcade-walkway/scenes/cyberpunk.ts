@@ -52,6 +52,7 @@ export const CYBERPUNK_SCENE: SceneArt = {
       ribbonOutline: '#10141c',
     },
   },
+  matchingBaseHeight: 10,
   props: {
     // One background pixel of the 224 px city: 100 / 224 (as the island does).
     pixel: 0.446,
@@ -60,8 +61,8 @@ export const CYBERPUNK_SCENE: SceneArt = {
     plank: `${ART}/cyberpunk/props/plank.png`,
     bottle: `${ART}/cyberpunk/props/bottle.png`,
     anchor: `${ART}/cyberpunk/props/anchor.png`,
-    box: `${ART}/cyberpunk/props/box.png`,
-    barrel: `${ART}/cyberpunk/props/barrel.png`,
+    box: `${ART}/cyberpunk/props/matching-item.png`,
+    barrel: `${ART}/cyberpunk/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

@@ -288,8 +288,10 @@ function registerPresetsPacksAndShadow(
   { route, send, problem, replay, remember, findRun, course },
 ) {
   const packsOf = state => (state.packs ??= []);
+  // Retired packs (DELETE of a published one) are logically gone: lists and lookups skip them.
+  const liveOf = state => packsOf(state).filter(pack => !pack.retired);
   const shadowOf = state => (state.shadowRuns ??= []);
-  const findPack = (state, id) => packsOf(state).find(pack => pack.id === id);
+  const findPack = (state, id) => liveOf(state).find(pack => pack.id === id);
   const newPack = (state, name, dimensions, basedOn = null) => {
     const family = basedOn?.family_id ?? randomUUID();
     const pack = {
@@ -395,7 +397,7 @@ function registerPresetsPacksAndShadow(
     '/api/llm/courses/:courseId/rubric-packs',
     route((req, res, state) =>
       send(res, 200, {
-        items: [...packsOf(state)]
+        items: [...liveOf(state)]
           .sort((a, b) => a.name.localeCompare(b.name) || b.version - a.version)
           .map(packView),
       }),
@@ -527,10 +529,26 @@ function registerPresetsPacksAndShadow(
     route((req, res, state) => {
       const pack = findPack(state, req.params.versionId);
       if (!pack) return problem(res, 404, 'not_found', 'El pack no existe');
-      const family = packsOf(state).filter(item => item.family_id === pack.family_id);
-      if (family.some(item => item.state !== 'DRAFT'))
-        return problem(res, 409, 'conflict', 'El pack tiene versiones publicadas');
-      state.packs = packsOf(state).filter(item => item.family_id !== pack.family_id);
+      // A draft is thrown away; a published (or superseded) pack is retired, with its prepared
+      // test cases, unless something still depends on it.
+      if (pack.state === 'DRAFT') {
+        state.packs = packsOf(state).filter(item => item.id !== pack.id);
+        return send(res, 204);
+      }
+      const activeRun = state.active && findRun(state, state.active.calibration_run_id);
+      const inUse =
+        activeRun?.rubricId === pack.id ||
+        state.runs.some(run => run.rubricId === pack.id && Date.now() - run.startedAt < RUN_MS);
+      if (inUse)
+        return problem(
+          res,
+          409,
+          'LLM_RESOURCE_IN_USE',
+          'La rúbrica está en uso: calibrándose, activa en el curso o asignada a un desafío',
+          { params: { resourceType: 'RUBRIC_PACK' } },
+        );
+      pack.retired = true;
+      (state.retiredRubrics ??= new Set()).add(pack.id);
       return send(res, 204);
     }),
   );

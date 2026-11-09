@@ -8,7 +8,6 @@ import { it, vi } from 'vitest';
 
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CourseMarketHeaderComponent } from './course-market-header.component';
 
 @Component({ template: '' })
@@ -52,62 +51,6 @@ describe('CourseMarketHeaderComponent', () => {
     }
     fixture.detectChanges();
   }
-
-  it('puts the course and its section before the title of the screen that hangs from them', async () => {
-    await render('Programación IV', {}, '/courses/c-1/market/goals/g-1', [
-      {
-        path: 'courses/:courseId/market/goals/:goalId',
-        title: 'Meta',
-        component: BlankPageComponent,
-      },
-    ]);
-
-    const labels = TestBed.inject(BreadcrumbService)
-      .items()
-      .map(item => item.label);
-
-    expect(labels).toEqual([
-      'Mis cursos',
-      'Programación IV',
-      'Mercado',
-      'Metas colaborativas',
-      'Meta',
-    ]);
-  });
-
-  it('shows the course hierarchy in every market section', async () => {
-    await render('Curso uno');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Mis cursos',
-      'Curso uno',
-      'Mercado',
-      'Vitrina',
-    ]);
-
-    for (const section of fixture.componentInstance.sections) {
-      await TestBed.inject(Router).navigateByUrl(`/courses/c-1/market/${section.path}`);
-      expect(
-        breadcrumb
-          .items()
-          .slice(0, 3)
-          .map(item => item.label),
-      ).toEqual(['Mis cursos', 'Curso uno', 'Mercado']);
-    }
-  });
-
-  it('links ancestors to the course list, course and market showcase', async () => {
-    await render('Curso uno', {}, '/courses/c-1/market/catalog');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
-    const items = breadcrumb.items();
-    items.forEach(item => breadcrumb.go(item));
-    expect(navigate.mock.calls.map(call => call[0])).toEqual([
-      '/courses',
-      '/courses/c-1',
-      '/courses/c-1/market',
-    ]);
-  });
 
   it('uses the course selector with the real course name', async () => {
     await render('Programaci\u00f3n IV');

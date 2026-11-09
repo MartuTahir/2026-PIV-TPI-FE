@@ -92,6 +92,7 @@ import {
   type MovementDirection,
 } from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
+import { studentFigures } from '../../data-access/staff-student-summary';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
@@ -613,14 +614,7 @@ export class StaffEconomyPageComponent {
       const courseId = this.course();
       const student = this.historyStudent();
       return courseId && student
-        ? {
-            courseId,
-            window: {},
-            filter: 'all',
-            studentIds: [student.id],
-            page: this.historyPage(),
-            size: PAGE_SIZE,
-          }
+        ? { courseId, window: {}, filter: 'all', studentIds: [student.id] }
         : undefined;
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
@@ -628,7 +622,10 @@ export class StaffEconomyPageComponent {
 
   protected readonly history = this.economy.movementsResource(this.historyQuery);
 
-  /** The last page of the student read: another page keeps it in place while it loads. */
+  /**
+   * The whole course of the student, read at once: its figures add up every transaction, so the
+   * panel pages on screen. A reload keeps the last read in place while it loads.
+   */
   private readonly historyRead = linkedSignal<
     { student: string | undefined; read: StaffMovementsRead | undefined },
     StaffMovementsRead | undefined
@@ -668,22 +665,36 @@ export class StaffEconomyPageComponent {
     applyFilter(this.historyTransactions(), 'all', chestOrdersOf(this.historySalesByOrder())),
   );
 
-  /** Transactions of the student in the course, as the server counts them. */
-  protected readonly historyTotal = computed(() => this.historyRead()?.totalElements ?? 0);
+  /** Transactions of the student the panel read: the whole course, or its most recent part. */
+  protected readonly historyTotal = computed(() => this.historyFiltered().length);
+
+  /**
+   * The read left transactions out (the student has more than a read takes): how many it did
+   * read, the same count as the figures and the status, or null when nothing was left out.
+   */
+  protected readonly historyTruncatedAt = computed(() =>
+    this.historyRead()?.cut ? this.historyTotal() : null,
+  );
 
   protected readonly historyShownPage = computed(() =>
     Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / PAGE_SIZE) - 1, 0)),
   );
 
-  /** The page of the server as it came: one row per transaction. */
+  /** Transactions of the page of the panel, one row each. */
   private readonly historyRows = computed<StaffMovementRow[]>(() => {
+    const start = this.historyShownPage() * PAGE_SIZE;
     const sales = this.historySalesByOrder();
-    return this.toRows(this.historyFiltered(), sales, chestOrdersOf(sales));
+    return this.toRows(
+      this.historyFiltered().slice(start, start + PAGE_SIZE),
+      sales,
+      chestOrdersOf(sales),
+    );
   });
 
   /**
-   * What the panel shows, from one read as the table does: another page keeps the one shown,
-   * dimmed, until it and its sales arrive. Another student starts over, with the skeleton.
+   * What the panel shows, from one read as the table does: another student, or a reload after an
+   * adjustment, keeps what is shown until it and its sales arrive. Another student starts over,
+   * with the skeleton.
    */
   protected readonly historyView = linkedSignal<
     { student: string | undefined; loading: boolean; next: ListView },
@@ -705,10 +716,13 @@ export class StaffEconomyPageComponent {
     },
   });
 
-  /** A page of the student, or the sales that name its purchases, is on its way. */
+  /** The course of the student, or the sales that name its purchases, is on its way. */
   protected readonly historyLoading = computed(
     () => this.history.isLoading() || this.historySales.isLoading(),
   );
+
+  /** Balance and coins credited and used of the student, out of the transactions the panel read. */
+  protected readonly historyFigures = computed(() => studentFigures(this.historyTransactions()));
 
   /** The first read of a student: the skeleton, not the list of the one shown before. */
   protected readonly historyFirstLoad = computed(
@@ -872,10 +886,6 @@ export class StaffEconomyPageComponent {
     effect(() => {
       const last = lastPageOf(valueOr(this.movements, undefined));
       if (last !== null && untracked(this.page) > last) this.page.set(last);
-    });
-    effect(() => {
-      const last = lastPageOf(valueOr(this.history, undefined));
-      if (last !== null && untracked(this.historyPage) > last) this.historyPage.set(last);
     });
     effect(() => {
       const breakdown = valueOr(this.breakdown, undefined);

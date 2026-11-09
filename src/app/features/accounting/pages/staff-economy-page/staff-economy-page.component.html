@@ -299,6 +299,14 @@
           }
         </p>
 
+        @if (historyTruncatedAt(); as count) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.history.truncated' | t: { count }"
+          />
+        }
+
         @if (historySalesFailed()) {
           <generic-callout
             tone="warning"
@@ -329,9 +337,16 @@
             [description]="'accounting.staffEconomy.history.emptyDescription' | t"
           />
         } @else {
-          <p class="history-count" aria-hidden="true">
-            {{ 'accounting.staffEconomy.history.count' | t: { count: historyView().total } }}
-          </p>
+          <!-- The figures of what the panel read of the student: the whole course, or its most
+               recent part when the notice above says it was cut. The balance is always the
+               current one. The same totals as the period above the table, with the balance. -->
+          <app-staff-economy-totals
+            class="history-totals"
+            [balance]="historyFigures().balance"
+            [movements]="historyView().total"
+            [earned]="historyFigures().earned"
+            [spent]="historyFigures().spent"
+          />
           <app-staff-movements-table
             idPrefix="history-"
             [showStudent]="false"
