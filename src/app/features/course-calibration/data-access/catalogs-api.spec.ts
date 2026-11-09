@@ -70,6 +70,15 @@ describe('calibration catalog services (wire contract)', () => {
     http.expectOne('/api/llm/courses/c1/rubric-packs/p1').flush({});
   });
 
+  it('retires a published pack with DELETE, quiet: the screen explains a refusal', () => {
+    TestBed.inject(CourseRubricPacksService).retire('c1', 'p 1').subscribe();
+
+    const request = http.expectOne('/api/llm/courses/c1/rubric-packs/p%201');
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('queues a shadow run with the key of its intent', () => {
     TestBed.inject(CourseShadowRunsService)
       .start(

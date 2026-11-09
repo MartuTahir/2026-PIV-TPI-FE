@@ -4,10 +4,13 @@ import { HttpGenericService, SafeResource, safeResource } from '../../../core/ht
 import { failureAnswer } from './calibration.models';
 import { coursePath, QUIET_WIRE } from './course-calibration-api';
 
+/** Why a model is in the list of a course: assigned to it, in use on the platform, or a candidate. */
+export type CalibrationModelSource = 'COURSE_ASSIGNED' | 'PLATFORM_ACTIVE' | 'CANDIDATE';
+
 /** One model the calibration can be launched with, as the picker shows it. */
 export interface CalibrationModelOption {
   id: string;
-  /** "provider · model". */
+  /** "provider · model", with a suffix that says its source when the server sends it. */
   label: string;
 }
 
@@ -20,6 +23,8 @@ export interface CourseCalibrationModels {
     credential_name?: string | null;
     model_id?: string | null;
     candidate_slot?: number | null;
+    /** Absent in the answer of an older back. */
+    source?: CalibrationModelSource | null;
   }[];
 }
 
@@ -33,21 +38,48 @@ export interface CalibrationModelChoice {
   readonly defaultId: Signal<string>;
   readonly loading: Signal<boolean>;
   readonly failed: Signal<boolean>;
+  /**
+   * The server names a default model that is not in the list (an older back lists only the
+   * candidates): nothing is preselected and the picker says why.
+   */
+  readonly defaultMissing: Signal<boolean>;
+  /** Where the models of the scope are assigned ("Modelos LLM"); null when there is no such screen. */
+  readonly manageLink: Signal<string[] | null>;
   reload(): void;
 }
 
 /**
  * @param candidate a model of the picker
- * @returns "Anthropic · claude-sonnet-5-5", or the id when it has neither
+ * @param sourceLabels the words that say where each source comes from, already translated
+ * @returns "Anthropic · claude-sonnet-5-5", or the id when it has neither; followed by
+ *   " — asignado al curso" (or the label of its source) when the server says which it is
  */
-export function modelOptionLabel(candidate: {
-  id: string;
-  provider_key?: string | null;
-  credential_name?: string | null;
-  model_id?: string | null;
-}): string {
+export function modelOptionLabel(
+  candidate: {
+    id: string;
+    provider_key?: string | null;
+    credential_name?: string | null;
+    model_id?: string | null;
+    source?: CalibrationModelSource | null;
+  },
+  sourceLabels?: Readonly<Record<CalibrationModelSource, string>>,
+): string {
   const name = [candidate.provider_key, candidate.credential_name].find(value => !!value);
-  return [name, candidate.model_id].filter(part => !!part).join(' · ') || candidate.id;
+  const base = [name, candidate.model_id].filter(part => !!part).join(' · ') || candidate.id;
+  const suffix = candidate.source ? sourceLabels?.[candidate.source] : '';
+  return suffix ? `${base} — ${suffix}` : base;
+}
+
+/**
+ * @param defaultId the default model the server names for the scope, if any
+ * @param options the models of the picker
+ * @returns whether the default is named but not listed, so it cannot be preselected
+ */
+export function isDefaultMissing(
+  defaultId: string | null | undefined,
+  options: readonly { id: string }[],
+): boolean {
+  return !!defaultId && !options.some(item => item.id === defaultId);
 }
 
 /**
@@ -101,10 +133,66 @@ export function modelFailureKey(failure: unknown): string | null {
   if (typeof code === 'string' && MODEL_UNAVAILABLE_CODES.includes(code)) {
     return 'calibrationFlow.model.errors.unavailable';
   }
+  // llm-service names the field in `field` (VALIDATION_ERROR); older answers used `path`.
   const errors = answer.body?.['errors'];
   const onModel =
     answer.status === 422 &&
     Array.isArray(errors) &&
-    errors.some(error => (error as { path?: unknown } | null)?.path === 'deployment_id');
+    errors.some(error => {
+      const item = error as { field?: unknown; path?: unknown } | null;
+      return item?.field === 'deployment_id' || item?.path === 'deployment_id';
+    });
   return onModel ? 'calibrationFlow.model.errors.invalid' : null;
+}
+
+/**
+ * The model a picker starts on: there is never an empty choice while there are models.
+ *
+ * @param options the models of the picker
+ * @param preferred the ids to start on, in order (e.g. the course default, the target)
+ * @returns the first preferred id that is listed, else the first model, else ''
+ */
+export function startingModelId(
+  options: readonly { id: string }[],
+  ...preferred: (string | null | undefined)[]
+): string {
+  const listed = preferred.find(id => !!id && options.some(item => item.id === id));
+  return listed ?? options[0]?.id ?? '';
+}
+
+/** Why a relaunch cannot reuse the model of a run. */
+export type RelaunchRefusal = 'ModelsPending' | 'ModelUnknown' | 'ModelGone';
+
+/**
+ * The model a relaunch uses: the one of the run, while it is still offered. Never another one in
+ * its place.
+ *
+ * @param model the model the run used, when known
+ * @param options the models offered now
+ * @param failed the list of models could not be read
+ * @returns the model to relaunch with, or the reason there is none
+ */
+export function relaunchModelOf(
+  model: string | undefined | null,
+  options: readonly { id: string }[],
+  failed: boolean,
+): { id: string } | { refusal: RelaunchRefusal } {
+  if (failed || options.length === 0) return { refusal: 'ModelsPending' };
+  if (!model) return { refusal: 'ModelUnknown' };
+  if (!options.some(item => item.id === model)) return { refusal: 'ModelGone' };
+  return { id: model };
+}
+
+/**
+ * @param options the models of the picker
+ * @param modelId the model chosen
+ * @param failed the list of models could not be read
+ * @returns whether a model of the list is chosen; never when the list could not be read
+ */
+export function isModelChosen(
+  options: readonly { id: string }[],
+  modelId: string,
+  failed: boolean,
+): boolean {
+  return !failed && options.some(item => item.id === modelId);
 }
