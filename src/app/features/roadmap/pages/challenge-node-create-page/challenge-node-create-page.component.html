@@ -62,13 +62,7 @@
         <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
       </generic-callout>
     } @else {
-      <div
-        #wizard
-        class="cn-wizard"
-        [class.is-fit]="fitsWindow()"
-        [style.min-height.px]="wizardHeight()"
-        [style.--cn-fit-height]="(wizardHeight() ?? 0) + 'px'"
-      >
+      <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
         @if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ message }}</p>
@@ -631,7 +625,7 @@
               <!-- Now or later; a theoretical quiz is written right below (the composer after the
                    steps), a practical one in its editor once saved. While the quiz is written now,
                    the choice sits in the head of its questions instead (see the composer below).
-                   A challenge that will be published cannot wait, so there is no choice to offer;
+                   A challenge that will be published cannot wait: «Más tarde» shows switched off;
                    trying to go on without its content says so in a passing notice. -->
               @if (!quizNow()) {
                 <div class="cn-content-head">

@@ -2650,11 +2650,16 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(document.activeElement).toBe(pressed);
   });
 
-  it('offers no now-or-later while the challenge will be published: it cannot wait', () => {
+  it('keeps now-or-later while the challenge will be published, with «Más tarde» off: it cannot wait', () => {
     page.setPublishVisible(true);
     reachQuizContent();
 
-    expect(host().querySelector('[quizHeadStart]')).toBeNull();
+    const buttons = [
+      ...host().querySelectorAll<HTMLButtonElement>('[quizHeadStart] generic-segmented button'),
+    ];
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Armar ahora', 'Más tarde']);
+    expect(buttons[0].disabled).toBe(false);
+    expect(buttons[1].disabled).toBe(true);
     expect(host().querySelector('.cn-content-head')).toBeNull();
   });
 
@@ -2712,11 +2717,14 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(host().querySelector('app-page')?.hasAttribute('backhidden')).toBe(true);
   });
 
-  it('lets the whole page scroll in the quiz, so the questions are not held in a box', () => {
+  it('lets the whole page scroll in the quiz and the review, so nothing is held in a box', () => {
     reachQuizContent();
+    expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
 
-    // The review still fits the window; the quiz grows with its questions.
-    expect(page.fitsWindow()).toBe(false);
+    // The review grows with its cards too: on a short window none of them ends under the bar.
+    page.step.set('review');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-grid-review')).not.toBeNull();
     expect(host().querySelector('.cn-wizard')?.classList.contains('is-fit')).toBe(false);
   });
 });

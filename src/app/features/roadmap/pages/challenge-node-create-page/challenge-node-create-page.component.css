@@ -183,31 +183,6 @@ app-challenge-node-create-page .cn-step {
 }
 
 /*
- * The quiz and the review do not grow past the window: the wizard keeps its height and what is
- * long scrolls inside (the list of questions, the body of a review card), so the bar stays put.
- * On narrow screens the page scrolls as on every other step.
- */
-@media (width > 64rem) {
-  app-challenge-node-create-page .cn-wizard.is-fit {
-    height: var(--cn-fit-height);
-  }
-
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review {
-    flex: 1;
-    min-height: 0;
-  }
-
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review generic-section-card,
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-grid-review generic-card {
-    min-height: 0;
-  }
-
-  app-challenge-node-create-page .cn-wizard.is-fit .cn-review-body {
-    overflow-y: auto;
-  }
-}
-
-/*
  * The title is the challenge's name, typed in the first step: it takes the room the steps leave and
  * ends in an ellipsis, so typing it never moves the steps, which keep their place at the right.
  */
@@ -750,9 +725,16 @@ app-challenge-node-create-page .cn-stats {
   }
 }
 
-/* One line per header, so the three values start at the same height. */
-app-challenge-node-create-page .cn-stats .tpi-k {
-  white-space: nowrap;
+/* A long header wraps instead of hiding under the next figure; the values sit at the foot of
+   their boxes, so the three still line up. */
+app-challenge-node-create-page .cn-stats .tpi-stat-strip > div {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+app-challenge-node-create-page .cn-stats .tpi-v {
+  margin-top: auto;
 }
 
 /* The coins it pays, highlighted on a line of their own: name on the left, the counter large. */

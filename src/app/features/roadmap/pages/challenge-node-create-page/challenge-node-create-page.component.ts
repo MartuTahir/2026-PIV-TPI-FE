@@ -687,12 +687,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The wizard fills what the window leaves, so its bar sits at the same height on every step. */
   private readonly wizard = viewChild<ElementRef<HTMLElement>>('wizard');
   readonly wizardHeight = elementFitHeight(() => this.wizard());
-  /**
-   * Steps held to the window's height instead of growing: the review (a long card scrolls inside),
-   * so the bar never moves down. The quiz is not: its questions take the page and the page
-   * scrolls, with the score bar and the wizard bar held at the window's foot.
-   */
-  readonly fitsWindow = computed(() => this.step() === 'review');
   readonly poolItems = computed<ChallengePoolItem[]>(() => {
     const catalog = this.pool.catalog();
     return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
@@ -1200,10 +1194,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   readonly quizNow = computed(() => this.composesQuiz() && this.contentTiming() === 'now');
   /**
-   * Now or later is a choice only for a new challenge that will not be published yet: one that will
-   * be published needs its content now, so the step offers no choice it cannot take.
+   * Now or later is offered for every new challenge. One that will be published needs its content
+   * now: «Más tarde» stays in sight but switched off (see `contentTimingOptions`).
    */
-  readonly offersTiming = computed(() => !this.nodeId() && !this.mustPublish());
+  readonly offersTiming = computed(() => !this.nodeId());
   private readonly composer = viewChild(ComposeQuizPageComponent);
   /** Questions of the quiz, and its points out of the full score, for the review. */
   readonly quizQuestionCount = computed(() => this.composer()?.selected().length ?? 0);
