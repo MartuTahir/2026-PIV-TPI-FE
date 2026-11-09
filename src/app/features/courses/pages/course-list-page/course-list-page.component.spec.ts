@@ -50,6 +50,7 @@ const es = spanishI18n();
 
 class AccountingServiceStub {
   readonly userAccounting = {
+    hasValue: (): boolean => true,
     value: signal({
       userId: 'user-student-1',
       name: 'Ana A.',
