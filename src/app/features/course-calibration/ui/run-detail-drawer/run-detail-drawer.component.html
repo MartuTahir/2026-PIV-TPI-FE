@@ -145,6 +145,11 @@
           {{ 'calibrationFlow.history.activate' | t }}
         </generic-button>
       }
+      @if (run.status === 'notPassed' && canAdjustScores()) {
+        <generic-button variant="secondary" (click)="adjustScores.emit()">
+          {{ 'calibrationFlow.history.adjustScores' | t }}
+        </generic-button>
+      }
       @if (run.status === 'notPassed') {
         <generic-button variant="primary" [disabled]="!canChange()" (click)="changeRubric.emit()">
           {{ 'calibrationFlow.history.change' | t }}

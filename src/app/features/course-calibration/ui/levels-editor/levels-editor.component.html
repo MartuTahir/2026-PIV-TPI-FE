@@ -36,40 +36,51 @@
         <span class="swatch" [attr.data-zone]="levels[$index]" aria-hidden="true"></span>
         {{ 'calibrationFlow.levels.levelName.' + levels[$index] | t }}
       </h3>
-      <generic-textarea
-        [attr.data-field]="levels[$index] + '.behavior'"
-        [label]="'calibrationFlow.levels.behavior' | t"
-        [placeholder]="'calibrationFlow.levels.required' | t"
-        [maxLength]="maxText"
-        [rows]="3"
-        [disabled]="disabled()"
-        [error]="
-          level.behavior.trim()
-            ? errorOf($index, 'behavior')
-            : ('calibrationFlow.levels.behaviorMissing' | t)
-        "
-        [value]="level.behavior"
-        (valueChange)="change($index, { behavior: $event })"
-      />
-      <generic-textarea
-        [label]="'calibrationFlow.levels.example' | t"
-        [placeholder]="
-          (exampleOptional()
-            ? 'calibrationFlow.levels.optional'
-            : 'calibrationFlow.levels.required'
-          ) | t
-        "
-        [maxLength]="maxText"
-        [rows]="3"
-        [disabled]="disabled()"
-        [error]="
-          level.example.trim() || exampleOptional()
-            ? ''
-            : ('calibrationFlow.levels.exampleMissing' | t)
-        "
-        [value]="level.example"
-        (valueChange)="change($index, { example: $event })"
-      />
+      @if (scoresOnly()) {
+        <div class="readonly" [attr.data-field]="levels[$index] + '.behavior'">
+          <span class="readonly-label">{{ 'calibrationFlow.levels.behavior' | t }}</span>
+          <p class="readonly-text">{{ level.behavior }}</p>
+        </div>
+        <div class="readonly">
+          <span class="readonly-label">{{ 'calibrationFlow.levels.example' | t }}</span>
+          <p class="readonly-text">{{ level.example || '—' }}</p>
+        </div>
+      } @else {
+        <generic-textarea
+          [attr.data-field]="levels[$index] + '.behavior'"
+          [label]="'calibrationFlow.levels.behavior' | t"
+          [placeholder]="'calibrationFlow.levels.required' | t"
+          [maxLength]="maxText"
+          [rows]="3"
+          [disabled]="disabled()"
+          [error]="
+            level.behavior.trim()
+              ? errorOf($index, 'behavior')
+              : ('calibrationFlow.levels.behaviorMissing' | t)
+          "
+          [value]="level.behavior"
+          (valueChange)="change($index, { behavior: $event })"
+        />
+        <generic-textarea
+          [label]="'calibrationFlow.levels.example' | t"
+          [placeholder]="
+            (exampleOptional()
+              ? 'calibrationFlow.levels.optional'
+              : 'calibrationFlow.levels.required'
+            ) | t
+          "
+          [maxLength]="maxText"
+          [rows]="3"
+          [disabled]="disabled()"
+          [error]="
+            level.example.trim() || exampleOptional()
+              ? ''
+              : ('calibrationFlow.levels.exampleMissing' | t)
+          "
+          [value]="level.example"
+          (valueChange)="change($index, { example: $event })"
+        />
+      }
       <div class="score" [attr.data-field]="levels[$index] + '.reference_score'">
         <div class="score-label">
           <span>{{ 'calibrationFlow.levels.score' | t }}</span>

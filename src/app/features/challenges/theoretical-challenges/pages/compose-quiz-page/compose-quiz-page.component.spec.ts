@@ -49,6 +49,7 @@ import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
 } from '../../ui/quiz-composer/quiz-composer.models';
+import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
@@ -109,6 +110,17 @@ const savedDetail: TheoryItem = {
 
 @Component({ template: '' })
 class QuizListStubComponent {}
+
+/** A page that embeds the composer and puts its own control at the start of the questions head. */
+@Component({
+  imports: [ComposeQuizPageComponent],
+  template: `
+    <app-compose-quiz-page [embedded]="true">
+      <span quizHeadStart class="head-probe">Armar ahora</span>
+    </app-compose-quiz-page>
+  `,
+})
+class EmbeddingHostComponent {}
 
 describe('ComposeQuizPageComponent', () => {
   let fixture: ComponentFixture<ComposeQuizPageComponent>;
@@ -840,6 +852,29 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.bankChecked().size).toBe(0);
     });
 
+    it('closes the bank once a single question is added', async () => {
+      await start();
+      page.bankOpen.set(true);
+
+      page.addItem(firstQuestion);
+
+      expect(page.selected().length).toBe(1);
+      expect(page.bankOpen()).toBe(false);
+    });
+
+    it('keeps the bank open while other questions are marked, and closes it on confirming them', async () => {
+      await start();
+      page.bankOpen.set(true);
+      page.onBankCheck(secondQuestion, true);
+
+      page.addItem(firstQuestion);
+      expect(page.bankOpen()).toBe(true);
+
+      page.addChecked();
+      expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-20']);
+      expect(page.bankOpen()).toBe(false);
+    });
+
     it('loads the detail of a bank question only when its preview opens', async () => {
       await start();
       expect(getItem).not.toHaveBeenCalled();
@@ -1066,6 +1101,17 @@ describe('ComposeQuizPageComponent', () => {
       const jump = vi.spyOn(page, 'jumpToQuestion');
       reason?.querySelector('button')!.click();
       expect(jump).toHaveBeenCalledWith(1);
+    });
+
+    it('embedded, leaves the reason out of the footer: the page that holds it says it on going on', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      page.addItem(firstQuestion);
+      page.setSelectionPoints('bank-10', '40');
+      fixture.detectChanges();
+
+      expect(page.contentProblem()).not.toBeNull();
+      expect(element.querySelector('.page-footer .footer-message')).toBeNull();
     });
 
     it('flags an invalid score on its own row', async () => {
@@ -2040,6 +2086,29 @@ describe('ComposeQuizPageComponent', () => {
       expect(cohortOf()).toBeUndefined();
     });
 
+    it('embedded, it shows what the page that holds it puts at the start of the questions head', () => {
+      const host = TestBed.createComponent(EmbeddingHostComponent);
+      host.detectChanges();
+
+      const head = (host.nativeElement as HTMLElement).querySelector('.quiz-head');
+      expect(head?.querySelector('.head-probe')?.textContent).toContain('Armar ahora');
+    });
+
+    it('takes the draw switch out of the questions head and hands it to the score bar', async () => {
+      await start();
+
+      expect(element.querySelector('.quiz-head generic-switch')).toBeNull();
+      const footer = fixture.debugElement.query(By.directive(QuizScoreFooterComponent))
+        .componentInstance as QuizScoreFooterComponent;
+      expect(footer.drawAvailable()).toBe(true);
+      expect(footer.drawDisabled()).toBe(false);
+      expect(footer.drawHelp()).not.toBe('');
+
+      footer.drawModeChange.emit(true);
+
+      expect(page.randomDraw()).toBe(true);
+    });
+
     it('standalone, it asks for the recalculation conflicts of its course', async () => {
       await start();
 
@@ -2687,7 +2756,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       const toggle = element.querySelector<HTMLInputElement>(
-        'app-quiz-score-footer generic-switch input[role="switch"]',
+        'app-quiz-score-footer .random-order-field input[role="switch"]',
       );
       expect(toggle?.checked).toBe(false);
       toggle?.click();
@@ -2973,7 +3042,7 @@ describe('ComposeQuizPageComponent', () => {
         await startEditing(poolQuiz({ quizMode: 'WIZARD', drawRules: undefined }));
 
         expect(page.drawBlocked()).toBe('wizard');
-        expect(element.querySelector('.draw-toggle')).toBeNull();
+        expect(element.querySelector('.draw-field')).toBeNull();
       });
     });
   });
@@ -3676,6 +3745,18 @@ describe('ComposeQuizPageComponent', () => {
         row.querySelector('.question-number')?.textContent?.trim(),
       );
       expect(numbers).toEqual(['1', '2', '3']);
+    });
+
+    it('shows the generated questions as cards too when the list is in cards view', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.onAiDraftGenerated(aiDraft());
+      page.listView.set('cards');
+      fixture.detectChanges();
+
+      const rows = [...element.querySelectorAll('.quiz-list-frame li[app-quiz-question-row]')];
+      expect(rows).toHaveLength(3);
+      expect(rows.every(row => row.classList.contains('is-compact'))).toBe(true);
     });
 
     it('shows the generated questions even before the quiz has any question', async () => {

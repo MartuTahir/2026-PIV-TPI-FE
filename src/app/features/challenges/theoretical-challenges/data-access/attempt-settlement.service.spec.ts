@@ -1126,6 +1126,73 @@ describe('AttemptSettlementService', () => {
         expect(steps.at(-1)).toMatchObject({ lifeOutcome: 'unknown' });
       });
     });
+
+    describe('with Accounting’s answer on the liquidation, as Motor reports it (Motor #491)', () => {
+      const UNANSWERED: Partial<MotorAttemptResult> = {
+        accountingSettlement: null,
+        accountingRejection: null,
+      };
+      const SETTLED: Partial<MotorAttemptResult> = {
+        accountingSettlement: { receivedAt: '2026-10-27T10:00:05' },
+        accountingRejection: null,
+      };
+      const REJECTED: Partial<MotorAttemptResult> = {
+        accountingSettlement: null,
+        accountingRejection: { reason: 'INVALID_PAYLOAD', receivedAt: '2026-10-27T10:00:05' },
+      };
+
+      it('ends the wait on the first pass when Motor reports the liquidation, ledgers still empty', async () => {
+        routes[MOTOR_PATH] = sequence(
+          motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50, ...SETTLED }),
+        );
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+        expect(calls(COINS_PATH)).toBe(1);
+        expect(calls(MOTOR_PATH)).toBe(1);
+        // The outcome still comes from the ledgers: the announced coins are missing, so no 0 coins.
+        expect(steps.at(-1)).toMatchObject({ kind: 'timeout', verdict: 'passed', xp: 12 });
+        expect(steps.at(-1)).not.toHaveProperty('reason');
+      });
+
+      it('reads Motor again for a passed attempt and ends the wait once the liquidation arrives', async () => {
+        routes[MOTOR_PATH] = sequence(
+          motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50, ...UNANSWERED }),
+          motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50, ...UNANSWERED }),
+          motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50, ...SETTLED }),
+        );
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(steps.at(-1)).toEqual({ kind: 'settling' });
+
+        // Well before the window: only Motor's answer can end the wait with the ledger empty.
+        await vi.advanceTimersByTimeAsync(2 * SETTLEMENT_RETRY_MS);
+        expect(steps.at(-1)).toMatchObject({ kind: 'timeout', verdict: 'passed' });
+        expect(calls(MOTOR_PATH)).toBe(3);
+      });
+
+      it('ends the wait as unconfirmed when Motor reports a rejection, without waiting for the window', async () => {
+        routes[MOTOR_PATH] = sequence(
+          motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50, ...REJECTED }),
+        );
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(calls(COINS_PATH)).toBe(1);
+        expect(steps.at(-1)).toMatchObject({
+          kind: 'timeout',
+          reason: 'unconfirmed',
+          verdict: 'passed',
+          xp: 12,
+        });
+      });
+    });
   });
 
   describe('a reopened attempt', () => {
