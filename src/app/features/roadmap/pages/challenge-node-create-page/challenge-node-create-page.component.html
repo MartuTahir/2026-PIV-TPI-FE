@@ -1,44 +1,44 @@
-<app-page
-  [title]="(nodeId() ? 'challengeNodeCreate.editTitle' : 'challengeNodeCreate.title') | t"
-  [backLink]="backLink()"
-  [backLabel]="'challengeNodeCreate.backToCourse' | t"
->
+<!-- No back link: «Cancelar» leads out to where the teacher came from, and the breadcrumb stays
+     the way up, so the step keeps that height for its work. -->
+<app-page [title]="pageTitle()" backHidden>
   <!--
-    The steps sit beside the title: each number is a button that goes to its step; the name is
-    only its caption. GenericStepper makes the whole step one button, number and name together.
+    The steps beside the title: each number is a button that goes to its step; the name is only its
+    caption. GenericStepper makes the whole step one button, number and name together.
   -->
-  @if (!loading() && canWrite() && !unitMissing()) {
-    <nav actions class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
-      <ol>
-        @for (item of steps(); track item.id; let i = $index; let last = $last) {
-          <li
-            class="cn-step-item"
-            [class.is-active]="i === stepIndex()"
-            [class.is-done]="i < stepIndex()"
-          >
-            <button
-              type="button"
-              genericButton
-              size="sm"
-              [iconOnly]="true"
-              [variant]="i === stepIndex() ? 'primary' : i < stepIndex() ? 'secondary' : 'ghost'"
-              [disabled]="item.locked || saving()"
-              [attr.aria-current]="i === stepIndex() ? 'step' : null"
-              [attr.aria-label]="
-                'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
-              "
-              (click)="goTo(i)"
+  @if (!loading() && canWrite() && !unitMissing() && !nodeMissing()) {
+    <div actions class="cn-head">
+      <nav class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
+        <ol>
+          @for (item of steps(); track item.id; let i = $index; let last = $last) {
+            <li
+              class="cn-step-item"
+              [class.is-active]="i === stepIndex()"
+              [class.is-done]="i < stepIndex()"
             >
-              {{ i + 1 }}
-            </button>
-            <span class="cn-step-label" aria-hidden="true">{{ item.label }}</span>
-          </li>
-          @if (!last) {
-            <li class="cn-step-line" aria-hidden="true"></li>
+              <button
+                type="button"
+                genericButton
+                size="sm"
+                [iconOnly]="true"
+                [variant]="i === stepIndex() ? 'primary' : i < stepIndex() ? 'secondary' : 'ghost'"
+                [disabled]="item.locked || saving()"
+                [attr.aria-current]="i === stepIndex() ? 'step' : null"
+                [attr.aria-label]="
+                  'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
+                "
+                (click)="goTo(i)"
+              >
+                {{ i + 1 }}
+              </button>
+              <span class="cn-step-label" aria-hidden="true">{{ item.label }}</span>
+            </li>
+            @if (!last) {
+              <li class="cn-step-line" aria-hidden="true"></li>
+            }
           }
-        }
-      </ol>
-    </nav>
+        </ol>
+      </nav>
+    </div>
   }
 
   <generic-page-loading
@@ -62,13 +62,7 @@
         <p>{{ 'challengeNodeCreate.errors.unitMissing' | t }}</p>
       </generic-callout>
     } @else {
-      <div
-        #wizard
-        class="cn-wizard"
-        [class.is-fit]="fitsWindow()"
-        [style.min-height.px]="wizardHeight()"
-        [style.--cn-fit-height]="(wizardHeight() ?? 0) + 'px'"
-      >
+      <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
         @if (errorMessage(); as message) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ message }}</p>
@@ -629,38 +623,26 @@
 
             @case ('content') {
               <!-- Now or later; a theoretical quiz is written right below (the composer after the
-                   steps), a practical one in its editor once saved. -->
-              <div class="cn-content-head">
-                @if (!nodeId()) {
-                  <div class="create-page cn-cards cn-source">
-                    <generic-segmented
-                      class="type-seg"
-                      [label]="'challengeNodeCreate.content.timingLabel' | t"
-                      [options]="contentTimingOptions()"
-                      [value]="contentTiming()"
-                      (valueChange)="setContentTiming($event)"
-                    />
-                  </div>
-                }
-                <p class="cn-content-hint">
-                  {{
-                    (contentTiming() === 'later'
-                      ? 'challengeNodeCreate.content.laterHint'
-                      : composesQuiz()
-                        ? 'challengeNodeCreate.content.quizHint'
+                   steps), a practical one in its editor once saved. While the quiz is written now,
+                   the choice sits in the head of its questions instead (see the composer below).
+                   A challenge that will be published cannot wait: «Más tarde» shows switched off;
+                   trying to go on without its content says so in a passing notice. -->
+              @if (!quizNow()) {
+                <div class="cn-content-head">
+                  @if (offersTiming()) {
+                    <div class="create-page cn-cards cn-source cn-timing">
+                      <ng-container [ngTemplateOutlet]="contentTimingChoice" />
+                    </div>
+                  }
+                  <p class="cn-content-hint">
+                    {{
+                      (contentTiming() === 'later'
+                        ? 'challengeNodeCreate.content.laterHint'
                         : 'challengeNodeCreate.content.practicalHint'
-                    ) | t
-                  }}
-                </p>
-              </div>
-              @if (mustPublish() && !contentReady()) {
-                <generic-callout
-                  tone="warning"
-                  density="compact"
-                  [title]="'challengeNodeCreate.content.publishRequiredTitle' | t"
-                >
-                  {{ 'challengeNodeCreate.content.publishRequiredBody' | t }}
-                </generic-callout>
+                      ) | t
+                    }}
+                  </p>
+                </div>
               }
               @if (nodeId() && form.type() === 'PRACTICAL') {
                 <generic-button
@@ -706,7 +688,7 @@
                             [label]="'challengeCreate.ui.definition.modality' | t"
                             [labelHidden]="true"
                             [value]="form.practicalType()"
-                            (valueChange)="form.practicalType.set($event)"
+                            (valueChange)="form.chooseModality($event)"
                             [options]="practicalTypeOptions()"
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
                             [required]="true"
@@ -820,9 +802,9 @@
                       <!-- The web stack of the backend, when the platform offers any: what runs it
                            and where it persists, or nothing specific. -->
                       @if (offersStacks()) {
-                        @if (form.selection.stackOptions().length) {
+                        @if (form.selection.offeredStacks().length) {
                           <app-web-stack-selector
-                            [stacks]="form.selection.stackOptions()"
+                            [stacks]="form.selection.offeredStacks()"
                             [value]="form.selection.chosenStackId()"
                             [reasons]="form.selection.stackBlocks()"
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
@@ -915,6 +897,15 @@
                             'technologySelector.typeReplace.confirm'
                               | t: { type: form.typeLabel(replacement) }
                           }}
+                        </generic-button>
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="form.cancelTypeReplacement()"
+                        >
+                          {{ 'technologySelector.typeReplace.cancel' | t }}
                         </generic-button>
                       </generic-callout>
                     }
@@ -1294,10 +1285,29 @@
                 [hostChallenge]="quizChallenge()"
                 (saved)="onContentSaved()"
                 (saveFailed)="onContentFailed()"
-              />
+              >
+                @if (quizNow() && offersTiming()) {
+                  <div quizHeadStart class="cn-timing">
+                    <ng-container [ngTemplateOutlet]="contentTimingChoice" />
+                  </div>
+                }
+              </app-compose-quiz-page>
             </div>
           }
         </section>
+
+        <!-- One choice, two places: above the step, or in the head of the questions while the
+             quiz is written now. Only one of them is on the page at a time. -->
+        <ng-template #contentTimingChoice>
+          <generic-segmented
+            class="type-seg"
+            size="sm"
+            [label]="'challengeNodeCreate.content.timingLabel' | t"
+            [options]="contentTimingOptions()"
+            [value]="contentTiming()"
+            (valueChange)="setContentTiming($event)"
+          />
+        </ng-template>
 
         <footer class="cn-actions">
           <!-- Back on the far left (from the second step); cancel and go on on the right. -->

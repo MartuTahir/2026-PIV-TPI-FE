@@ -20,7 +20,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
-  GenericDisclosure,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -57,10 +56,10 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
  * is used from several pages; the form only owns the two values it saves, `text` and `rubricRef`.
  * The criterion is never shown to the student: it is written for the person who grades.
  *
- * The block opens with what the AI looks at (a status line), then the text and the assistant. The
- * weighted criteria of D24 are projected after them; the assistant and the predefined rubrics keep
- * touching only the text, which then reads as the general instruction. The predefined rubrics sit in
- * "More options", with whatever the host projects as `criterionMore` (the course library).
+ * The block opens with what the AI looks at (a status line) and the predefined rubric it starts
+ * from, then the text and the assistant. The weighted criteria of D24 are projected after them; the
+ * assistant and the predefined rubrics keep touching only the text, which then reads as the general
+ * instruction.
  */
 @Component({
   selector: 'app-open-answer-criterion',
@@ -69,7 +68,6 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
-    GenericDisclosure,
     GenericSelect,
     GenericSpinner,
     GenericTextarea,
@@ -104,8 +102,14 @@ export class OpenAnswerCriterionComponent {
   /** The weighted criteria the host holds, only to sum them in the status line. */
   readonly criteria = input<readonly OpenAnswerGradingCriterion[]>([]);
 
-  /** A message of the backend about the predefined rubric reference; it opens "More options". */
+  /** A message of the backend about the predefined rubric reference, shown under the select. */
   readonly presetError = input('');
+
+  /**
+   * What the block shows: all of it, only what the AI looks at, or only the projected criteria. A
+   * form in steps shows each part on its own step; the hidden part stays rendered.
+   */
+  readonly view = input<'all' | 'instruction' | 'criteria'>('all');
 
   /** The criterion text, up to 4000 characters. Two-way with the form. */
   readonly text = model('');
@@ -168,20 +172,27 @@ export class OpenAnswerCriterionComponent {
     };
   });
 
-  /** "More options" opens by itself when something in it needs the professor's eyes. */
-  private readonly moreNeedsAttention = computed(
-    () => this.presetError() !== '' || this.catalogFailed(),
+  /**
+   * The width of the select, in characters: its longest option or the placeholder, so it takes only
+   * the room it needs and does not resize when the professor picks another rubric.
+   */
+  protected readonly presetChars = computed(() =>
+    Math.max(
+      this.i18n.t('theoretical.rubric.presetPlaceholder').length,
+      ...this.options().map(option => option.label.length),
+    ),
   );
-  /** Opens on the false-to-true transition only; the professor can close it afterwards. */
-  protected readonly moreOpen = linkedSignal<boolean, boolean>({
-    source: this.moreNeedsAttention,
-    computation: (needs, previous) => needs || (previous?.value ?? false),
-  });
 
   /** The description of the chosen predefined rubric, as a hint. */
   protected readonly chosenDescription = computed(
     () => this.catalog().find(rubric => rubric.id === this.rubricRef()?.id)?.description ?? '',
   );
+
+  /**
+   * The option the select shows. It follows the applied rubric, and goes back to it when the
+   * professor cancels a replacement, so the select never shows a rubric that was not applied.
+   */
+  protected readonly selectedPreset = linkedSignal(() => this.rubricRef()?.id ?? '');
 
   /** The rubric waiting for the professor to confirm replacing what they wrote. */
   protected readonly pendingRubric = signal<OpenAnswerRubric | null>(null);
@@ -276,7 +287,8 @@ export class OpenAnswerCriterionComponent {
   }
 
   /**
-   * The professor picked a predefined rubric. Replacing text they wrote asks first.
+   * The professor picked a predefined rubric. Replacing text they wrote asks first; an empty field,
+   * or a predefined rubric they did not edit (it still has its reference), is replaced at once.
    * @param id the rubric picked; empty when they picked the placeholder
    */
   protected choose(id: string | undefined): void {
@@ -284,7 +296,11 @@ export class OpenAnswerCriterionComponent {
     if (!rubric || rubric.id === this.rubricRef()?.id) {
       return;
     }
-    if (this.text().trim() === '' || this.text() === rubric.gradingInstructions) {
+    if (
+      this.text().trim() === '' ||
+      this.rubricRef() !== null ||
+      this.text() === rubric.gradingInstructions
+    ) {
       this.apply(rubric);
       return;
     }
@@ -300,8 +316,10 @@ export class OpenAnswerCriterionComponent {
     this.pendingRubric.set(null);
   }
 
+  /** The professor kept what they wrote: the select goes back to the rubric still applied. */
   protected cancelReplace(): void {
     this.pendingRubric.set(null);
+    this.selectedPreset.set(this.rubricRef()?.id ?? '');
   }
 
   /** Asks the assistant. It takes around 15 seconds; "Cancel" gives up the wait. */

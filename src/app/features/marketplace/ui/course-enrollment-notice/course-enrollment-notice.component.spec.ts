@@ -32,7 +32,7 @@ describe('CourseEnrollmentNoticeComponent (US-1036 · Task #1041)', () => {
 
       const text = element.querySelector('.notice-description')?.textContent?.trim();
       expect(text).toContain(
-        'El mercado está reservado exclusivamente para estudiantes matriculados en este curso',
+        'La tienda está reservada exclusivamente para estudiantes matriculados en este curso',
       );
     });
 

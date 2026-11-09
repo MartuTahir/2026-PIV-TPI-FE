@@ -96,7 +96,9 @@ describe('AdminAuditPageComponent refreshes only the tab on screen', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: Capability): boolean =>
-              capability === 'readUsersAudit' ? usersAuditGranted() : true,
+              capability === 'readUsersAudit'
+                ? usersAuditGranted()
+                : capability !== 'viewOrganizationEconomy',
           },
         },
       ],

@@ -272,13 +272,13 @@ describe('NewCasesPageComponent', () => {
       expect(confirmCases).not.toHaveBeenCalled();
     });
 
-    it('asks to pick a model when the server has no default', () => {
+    it('picks no other model, and asks for a choice, when the default the course names is not listed', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [NewCasesPageComponent],
         providers: [
           courseAuthoringScope(),
-          modelsOf({ ...twoModels, default_deployment_id: null }),
+          modelsOf({ ...twoModels, default_deployment_id: 'gone' }),
           provideSpanishI18n(),
           provideRouter([]),
           {
@@ -304,11 +304,12 @@ describe('NewCasesPageComponent', () => {
         ],
       });
       remount();
+      expect(page.modelId()).toBe('');
+      const text = (fixture.nativeElement as HTMLElement).textContent;
+      expect(text).toContain('El modelo del curso no está disponible para calibrar todavía.');
+      expect(text).toContain('Elegí un modelo para poder iniciar la calibración.');
       page.save();
       expect(confirmCases).not.toHaveBeenCalled();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'Elegí un modelo para poder iniciar la calibración.',
-      );
     });
 
     it.each([
@@ -377,6 +378,8 @@ describe('NewCasesPageComponent (platform)', () => {
       defaultId: signal(listFailed ? '' : 'd1'),
       loading: signal(false),
       failed: signal(listFailed),
+      defaultMissing: signal(false),
+      manageLink: signal(null),
       reload: vi.fn(),
     },
   });
@@ -455,7 +458,7 @@ describe('NewCasesPageComponent (platform)', () => {
     expect(api['confirmCases'].mock.calls[0][2]).toMatchObject({ deployment_id: 'd2' });
   });
 
-  it('saves the cases without deployment_id when the list of models could not be read', () => {
+  it('blocks the save when the list of models could not be read: the model is required', () => {
     const page = setup('manual', true);
     page.cases.update(list =>
       list.map(item => ({
@@ -465,8 +468,9 @@ describe('NewCasesPageComponent (platform)', () => {
         scores: item.scores.map(() => 50),
       })),
     );
+    expect(page.modelBlocked()).toBe(true);
     page.save();
-    expect(api['confirmCases'].mock.calls[0][2]).not.toHaveProperty('deployment_id');
+    expect(api['confirmCases']).not.toHaveBeenCalled();
   });
 });
 

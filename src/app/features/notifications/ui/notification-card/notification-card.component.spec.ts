@@ -1,6 +1,9 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+
+import { GenericIcon } from '@2026-p4-fe/ui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -13,6 +16,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserNotificationItem } from '../../data-access/notifications.models';
 import { NotificationsService } from '../../data-access/services/notifications.service';
+import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
 import { NotificationCardComponent } from './notification-card.component';
 
 describe('NotificationCardComponent (FE-01, FE-02)', () => {
@@ -253,6 +257,49 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
         'accent',
       );
     });
+  });
+
+  it.each([
+    {
+      type: 'COMMUNITY_CONTENT_MODERATED',
+      params: { action: 'UNLOCK' },
+      icon: 'chat',
+      tone: 'info',
+    },
+    { type: 'COMMUNITY_REPORT_CREATED', params: null, icon: 'chat', tone: 'danger' },
+    { type: 'COMMUNITY_REPORT_REVIEWED', params: null, icon: 'chat', tone: 'info' },
+    {
+      type: 'COMMUNITY_CHALLENGE_RESOLUTIONS_RELEASED',
+      params: null,
+      icon: 'check',
+      tone: 'success',
+    },
+    { type: undefined, params: null, icon: 'users', tone: 'info' },
+  ])('renders community notice $type with its visual', ({ type, params, icon, tone }) => {
+    const item = {
+      ...normalItem,
+      category: 'COMUNIDAD',
+      title: 'Aviso de comunidad',
+      body: 'Hay novedades en comunidad.',
+      notificationType: type,
+      params,
+    };
+    fixture.componentRef.setInput('item', item);
+    fixture.detectChanges();
+
+    const debug = fixture.debugElement.query(By.directive(NotificationIconComponent));
+    const child = debug.componentInstance as NotificationIconComponent;
+    const drawing = debug.query(By.directive(GenericIcon)).componentInstance as GenericIcon;
+    expect(child.notificationType()).toBe(type);
+    expect(child.params()).toEqual(params);
+    expect(drawing.name()).toBe(icon);
+    expect(compiled.querySelector('app-notification-icon .tile')?.getAttribute('data-tone')).toBe(
+      tone,
+    );
+    expect(compiled.querySelector('app-notification-icon .tile')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+    expect(compiled.textContent).toContain(item.title);
   });
 
   describe('Card menu', () => {

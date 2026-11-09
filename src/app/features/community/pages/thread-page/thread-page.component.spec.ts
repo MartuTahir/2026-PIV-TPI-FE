@@ -13,8 +13,9 @@ import {
   provideRouter,
   type ParamMap,
 } from '@angular/router';
+import { GenericMarkdownEditor } from '@2026-p4-fe/ui';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -23,6 +24,10 @@ try {
 }
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  WYSIWYG_ENGINE_WARM_UP_TIMEOUT,
+  warmUpWysiwygEngine,
+} from '../../../../testing/wysiwyg-engine.testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -45,6 +50,9 @@ import { ReportButtonComponent } from '../../ui/report-button/report-button.comp
 import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
+  // The answer editors are the kit WYSIWYG editor: load its engine once, outside each test's timeout.
+  beforeAll(warmUpWysiwygEngine, WYSIWYG_ENGINE_WARM_UP_TIMEOUT);
+
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
@@ -798,7 +806,9 @@ describe('ThreadPageComponent', () => {
       const composer = host.querySelector('.your-answer-section');
 
       expect(composer?.querySelector('h2')?.textContent?.trim()).toBe('Sumate a la conversación');
-      expect(composer?.querySelector('generic-textarea')?.textContent).toContain('Tu respuesta');
+      expect(composer?.querySelector('generic-markdown-editor')?.textContent).toContain(
+        'Tu respuesta',
+      );
       expect(follows(composer, host.querySelector('.answers-list'))).toBe(true);
     });
   });
@@ -1758,6 +1768,95 @@ describe('ThreadPageComponent', () => {
       expect(host.querySelector('#edit-post-title-input')).toBeNull();
       expect(host.querySelector('.post-content-col .inline-edit-form')).toBeNull();
       expect(host.querySelector('app-page generic-title')).not.toBeNull();
+    });
+  });
+
+  describe('#2294: answer editors', () => {
+    /** The kit editor inside the element that matches `selector`. */
+    const editorIn = (selector: string): GenericMarkdownEditor =>
+      fixture.debugElement
+        .query(By.css(selector))
+        .query(By.directive(GenericMarkdownEditor))
+        .injector.get(GenericMarkdownEditor);
+
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    it('writes a new answer in the WYSIWYG editor and sends the Markdown it emits', () => {
+      const composer = editorIn('.your-answer-section');
+      expect(composer.variant()).toBe('wysiwyg');
+      expect(composer.label()).toBe('Tu respuesta');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '.your-answer-section generic-textarea',
+        ),
+      ).toBeNull();
+      communityService.createAnswer.mockReturnValue(
+        of({ ...mockPost.answers[0], id: 'answer-new', contentMarkdown: 'Uso **signals**' }),
+      );
+
+      composer.value.set('Uso **signals** y `List<String>`');
+      fixture.detectChanges();
+      component.onSubmitAnswer();
+      fixture.detectChanges();
+
+      expect(communityService.createAnswer).toHaveBeenCalledWith(
+        'post-1',
+        'Uso **signals** y `List<String>`',
+      );
+      expect(composer.value()).toBe('');
+    });
+
+    it('treats a draft typed in the editor as unsaved when leaving the thread', () => {
+      editorIn('.your-answer-section').value.set('Mi respuesta a medio escribir');
+
+      expect(component.canLeave()).toBeInstanceOf(Promise);
+    });
+
+    it('loads an existing answer into the WYSIWYG editor with its limit, and keeps the reason as plain text', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      const editor = editorIn('.inline-edit-form');
+      expect(editor.variant()).toBe('wysiwyg');
+      expect(editor.value()).toBe(answer.contentMarkdown);
+      expect(editor.maxLength()).toBe(30000);
+      expect(editor.showCount()).toBe(true);
+      expect(editor.required()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.inline-edit-form generic-textarea'),
+      ).not.toBeNull();
+    });
+
+    it('sends the Markdown the edit editor emits', () => {
+      const answer = mockPost.answers[0];
+      communityService.updateAnswer.mockReturnValue(
+        of({ ...answer, contentMarkdown: 'Respuesta **editada**' }),
+      );
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      editorIn('.inline-edit-form').value.set('Respuesta **editada**');
+      component.editAnswerReason.set('Corrección de formato');
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
+        contentMarkdown: 'Respuesta **editada**',
+        reason: 'Corrección de formato',
+      });
+    });
+
+    it('moves the focus to the edit editor when editing starts', () => {
+      const focus = vi.spyOn(GenericMarkdownEditor.prototype, 'focus');
+      component.startEditAnswer(mockPost.answers[0]);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(focus).toHaveBeenCalled();
+      focus.mockRestore();
     });
   });
 

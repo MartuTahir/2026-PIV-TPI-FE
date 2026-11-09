@@ -32,8 +32,9 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
-import { InstitutionalCalibrationHubPageComponent } from './slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component';
-import { InstitutionalLaunchPageComponent } from './slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component';
+import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
+import { CalibrationHubPageComponent } from '../course-calibration/pages/calibration-hub-page/calibration-hub-page.component';
+import { LaunchCalibrationPageComponent } from '../course-calibration/pages/launch-calibration-page/launch-calibration-page.component';
 import { AcademicSummaryPageComponent } from './slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component';
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
@@ -175,8 +176,8 @@ describe('ADMIN_ROUTES', () => {
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
     ['alerts', AlertsPageComponent],
-    ['llm/golden-set', InstitutionalCalibrationHubPageComponent],
-    ['llm/golden-set/launch', InstitutionalLaunchPageComponent],
+    ['llm/golden-set', CalibrationHubPageComponent],
+    ['llm/golden-set/launch', LaunchCalibrationPageComponent],
     ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
     ['reports/academic-summary', AcademicSummaryPageComponent],
     ['reports/kpis', KpiDashboardPageComponent],
@@ -699,6 +700,14 @@ function findAnyRoute(path: string): Route {
 
 describe('admin route guards (05-N3)', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  // The teacher's hub and launch, over the platform scope: same screens, other data.
+  for (const path of ['llm/golden-set', 'llm/golden-set/launch']) {
+    it(`gives "${path}" the platform's calibration scope`, () => {
+      const providers = (findAnyRoute(path).providers ?? []).flat(2) as { provide?: unknown }[];
+      expect(providers.some(provider => provider?.provide === CALIBRATION_SCOPE)).toBe(true);
+    });
+  }
 
   // Confirming a rubric or new cases also starts the calibration: both capabilities are needed.
   for (const path of ['llm/golden-set/create', 'llm/golden-set/new-cases']) {
