@@ -223,4 +223,52 @@ describe('MultiSelectDropdownComponent', () => {
       expect(host().querySelector('.dropdown-popover')).not.toBeNull();
     });
   });
+
+  describe('focus', () => {
+    const TYPES = [
+      { value: 'coins', label: 'Monedas' },
+      { value: 'lives', label: 'Vidas' },
+    ];
+
+    /** Presses the mouse on `element`; true when the dropdown kept the focus where it was. */
+    function press(element: Element): boolean {
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    it('mousedown_onTheTextOfAnOption_keepsTheFocusSoTheClickChecksTheBox', () => {
+      setInputs({ label: 'Tipo', options: TYPES, selected: [] });
+      open();
+      const option = host().querySelector('.popover-body .checkbox-option')!;
+
+      expect(press(option.querySelector('span')!)).toBe(true);
+      expect(press(host().querySelector('.popover-body')!)).toBe(true);
+    });
+
+    it('mousedown_onACheckboxOrAButton_focusesItAsUsual', () => {
+      setInputs({ label: 'Tipo', options: TYPES, selected: [] });
+      open();
+
+      expect(press(host().querySelector('.popover-body input')!)).toBe(false);
+      expect(press(host().querySelector('.clear-link-btn')!)).toBe(false);
+    });
+
+    it('focusOut_toAnotherControl_closesThePopover', () => {
+      const other = document.createElement('button');
+      document.body.append(other);
+      try {
+        setInputs({ label: 'Tipo', options: TYPES, selected: [] });
+        open();
+
+        host()
+          .querySelector('.dropdown-trigger')
+          ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: other }));
+        fixture.detectChanges();
+        expect(host().querySelector('.dropdown-popover')).toBeNull();
+      } finally {
+        other.remove();
+      }
+    });
+  });
 });

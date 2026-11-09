@@ -90,7 +90,11 @@
                 }
                 @if (item.status !== 'done') {
                   <span class="sep" aria-hidden="true">·</span>
-                  <span>{{ 'courses.import.run.pending.practicalRepoMissing' | t }}</span>
+                  @if (gitWaitingRefs().has(item.ref)) {
+                    <span>{{ 'courses.import.run.pending.practicalWaitingGit' | t }}</span>
+                  } @else {
+                    <span>{{ 'courses.import.run.pending.practicalRepoMissing' | t }}</span>
+                  }
                 }
               </li>
             }
@@ -108,6 +112,33 @@
                 }
                 <span class="sep" aria-hidden="true">·</span>
                 <span>{{ item.message }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (gitViews().length > 0) {
+          <p class="pending-heading">{{ 'courses.import.run.pending.git' | t }}</p>
+          <ul class="pending-list">
+            @for (item of gitViews(); track item.stepKey) {
+              <li class="pending-item">
+                <span class="item-title">{{ item.title || item.ref }}</span>
+                @if (item.title) {
+                  <span class="ref">{{ item.ref }}</span>
+                }
+                <span class="sep" aria-hidden="true">·</span>
+                <span>{{ item.message }}</span>
+                @if (item.link) {
+                  <a
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [routerLink]="item.link.commands"
+                    [queryParams]="item.link.queryParams"
+                  >
+                    {{ item.link.label }}
+                  </a>
+                }
               </li>
             }
           </ul>
@@ -167,6 +198,19 @@
                   @if (item.action) {
                     <p class="element-action">
                       {{ 'courses.import.run.actionLabel' | t }}: {{ item.action }}
+                    </p>
+                  }
+                  @if (item.link) {
+                    <p class="element-link">
+                      <a
+                        genericButton
+                        variant="secondary"
+                        size="sm"
+                        [routerLink]="item.link.commands"
+                        [queryParams]="item.link.queryParams"
+                      >
+                        {{ item.link.label }}
+                      </a>
                     </p>
                   }
                 }

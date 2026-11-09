@@ -97,3 +97,27 @@ export function amountRangeOf(min: string, max: string): AmountRange {
   if (amountRangeProblem(min, max)) return OPEN_AMOUNT_RANGE;
   return { min: parseAmountBound(min) ?? null, max: parseAmountBound(max) ?? null };
 }
+
+/** What the list filters on screen, taken at once so a read and its export agree. */
+export interface ListFilters {
+  types: readonly MovementFilter[];
+  direction: MovementDirection;
+  range: AmountRange;
+}
+
+/**
+ * The transactions the filters show, with the amounts each one shows: the type first (it decides
+ * which parts the amount column shows), then the direction and the amount of the coins. The list
+ * and its export go through here, so the file always has the rows the list would.
+ */
+export function applyListFilters(
+  transactions: readonly StaffMovement[],
+  filters: ListFilters,
+  chestOrders: ReadonlySet<string>,
+): FilteredMovement[] {
+  return applyDirectionAndAmount(
+    applyTypes(transactions, filters.types, chestOrders),
+    filters.direction,
+    filters.range,
+  );
+}
