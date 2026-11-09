@@ -48,6 +48,10 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       ?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
   };
+  const modalButton = (label: string): HTMLElement | undefined =>
+    [...host().querySelectorAll<HTMLElement>('generic-confirm-modal button')].find(
+      button => button.textContent?.trim() === label,
+    );
   const improve = (): HTMLElement | undefined =>
     [...host().querySelectorAll<HTMLElement>('generic-button')].find(element =>
       element.textContent?.includes('Mejorar con IA'),
@@ -150,6 +154,54 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
 
     expect(fixture.componentInstance.text()).toBe('Mi criterio');
     expect(text()).toContain('¿Reemplazar tu criterio?');
+  });
+
+  it('swaps a predefined rubric the professor did not edit without asking', () => {
+    setup({ applyDefault: true });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('¿Reemplazar tu criterio?');
+    expect(fixture.componentInstance.text()).toBe('Criterio de comparison');
+    expect(fixture.componentInstance.rubricRef()).toEqual({ id: 'comparison', version: 1 });
+  });
+
+  it('asks again once the professor edited the predefined rubric', () => {
+    setup({ applyDefault: true });
+    textarea().value.set('Criterio de general, ajustado');
+    fixture.detectChanges();
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Criterio de general, ajustado');
+    expect(text()).toContain('¿Reemplazar tu criterio?');
+  });
+
+  it('replaces what the professor wrote once they confirm', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    modalButton('Reemplazar')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Criterio de comparison');
+    expect(select()?.value()).toBe('comparison');
+  });
+
+  it('puts the select back on the applied rubric when the professor cancels', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    modalButton('Cancelar')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Mi criterio');
+    expect(fixture.componentInstance.rubricRef()).toBeNull();
+    expect(select()?.value()).toBe('');
   });
 
   it('marks the replace confirmation as destructive, since it drops what was written', () => {
@@ -395,10 +447,6 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
   describe('structure of the section', () => {
     const status = (): string =>
       [...host().querySelectorAll('.state > *')].map(each => each.textContent?.trim()).join(' ');
-    const disclosure = (): HTMLElement | null => host().querySelector('generic-disclosure');
-    const opened = (): boolean =>
-      disclosure()?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
-      'true';
 
     it('does not announce the summary on its own: the sum of the criteria already does', () => {
       const state = host().querySelector('.state');
@@ -408,12 +456,13 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(state?.getAttribute('aria-live')).toBeNull();
     });
 
-    it('puts the text first, then the assistant, then the options', () => {
+    it('puts the predefined rubric first, then the text, then the assistant', () => {
       setup();
       const order = [
+        host().querySelector('.section-head'),
+        host().querySelector('generic-select'),
         host().querySelector('generic-textarea'),
         host().querySelector('.assistant'),
-        disclosure(),
       ];
 
       expect(order.every(each => each !== null)).toBe(true);
@@ -467,40 +516,41 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(status()).toBe('2 criterios · 90 %');
     });
 
-    it('folds the predefined rubrics into "Más opciones", closed by default', () => {
+    it('shows the predefined rubrics without a "Más opciones" to open', () => {
       setup();
 
-      expect(disclosure()?.textContent).toContain('Más opciones');
-      expect(disclosure()?.textContent).toContain('Rúbricas predefinidas y biblioteca del curso');
-      expect(disclosure()?.querySelector('generic-select')).not.toBeNull();
-      expect(opened()).toBe(false);
+      expect(host().querySelector('generic-disclosure')).toBeNull();
+      expect(text()).not.toContain('Más opciones');
+      expect(select()).toBeDefined();
     });
 
-    it('opens "Más opciones" when the catalog failed, so the warning is seen', () => {
+    it('sizes the select to its longest option, not to the whole block', () => {
+      setup();
+
+      expect(select()?.chars()).toBe('Rúbrica general (recomendada)'.length);
+    });
+
+    it('warns when the catalog failed, where the select would be', () => {
       setup({}, null, true);
 
-      expect(disclosure()?.textContent).toContain('No pudimos traer las rúbricas predefinidas');
-      expect(opened()).toBe(true);
+      expect(select()).toBeUndefined();
+      expect(text()).toContain('No pudimos traer las rúbricas predefinidas');
     });
 
-    it('keeps "Más opciones" as the professor left it once the preset error clears', () => {
+    it('shows the problem of the back with the rubric reference under the select', () => {
       setup();
       fixture.componentRef.setInput('presetError', 'La rúbrica no existe');
       fixture.detectChanges();
-      expect(opened()).toBe(true);
 
-      fixture.componentRef.setInput('presetError', '');
-      fixture.detectChanges();
-      expect(opened()).toBe(true);
+      expect(select()?.error()).toBe('La rúbrica no existe');
     });
 
-    it('opens "Más opciones" when the back rejects the rubric reference, even with no catalog', () => {
+    it('shows the problem of the back with the rubric reference even with no catalog', () => {
       setup({}, null, true);
       fixture.componentRef.setInput('presetError', 'La rúbrica no existe');
       fixture.detectChanges();
 
-      expect(opened()).toBe(true);
-      expect(disclosure()?.textContent).toContain('La rúbrica no existe');
+      expect(text()).toContain('La rúbrica no existe');
     });
   });
 });

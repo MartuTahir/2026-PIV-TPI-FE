@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, filter, of, switchMap, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -117,7 +117,7 @@ export class AdminDashboardsPageComponent {
   readonly usersLoading = signal(true);
   readonly usersError = signal<string | null>(null);
 
-  readonly accountingLoading = signal(true);
+  readonly accountingLoading = signal(this.initialTab() === 'accounting');
   readonly accountingError = signal<string | null>(null);
 
   readonly marketLoading = signal(true);
@@ -224,6 +224,18 @@ export class AdminDashboardsPageComponent {
 
   private readonly queryRange$ = toObservable(this.queryRange);
 
+  /**
+   * Evaluates queryRange and tab together so accounting metrics load lazily only when
+   * the active tab is 'accounting', avoiding unnecessary requests on other tabs.
+   */
+  private readonly accountingQueryRange = computed(() => {
+    const range = this.queryRange();
+    if (!range || this.selectedTab() !== 'accounting') return null;
+    return range;
+  });
+
+  private readonly accountingQueryRange$ = toObservable(this.accountingQueryRange);
+
   readonly courseMetrics = toSignal(
     this.queryRange$.pipe(
       filter((range): range is DashboardQueryRange => range !== null),
@@ -281,8 +293,12 @@ export class AdminDashboardsPageComponent {
   );
 
   readonly accountingMetrics = toSignal(
-    this.queryRange$.pipe(
-      filter((range): range is DashboardQueryRange => range !== null),
+    this.accountingQueryRange$.pipe(
+      filter((query): query is NonNullable<typeof query> => query !== null),
+      distinctUntilChanged(
+        (prev, curr) =>
+          prev.from === curr.from && prev.to === curr.to && prev.courseId === curr.courseId,
+      ),
       tap(() => {
         this.accountingLoading.set(true);
         this.accountingError.set(null);

@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryQuestionAnswerComponent } from './theory-question-answer.component';
@@ -36,18 +36,20 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     fixture.detectChanges();
   };
 
-  it('keeps a CLOZE field compact while allowing its long-option popup to expand', () => {
+  it('keeps a long CLOZE choice inline and uses a wide floating option panel', () => {
     render('CLOZE', {
-      text: 'Java ___',
+      text: 'Java ___ works',
       blanks: [
         { type: 'MULTIPLE_CHOICE', payload: { options: ['long option '.repeat(100), 'second'] } },
       ],
     });
-    const control = fixture.debugElement.query(By.directive(GenericSelect))
-      .componentInstance as GenericSelect;
-    expect(control.inline()).toBe(true);
-    expect(control.chars()).toBe(14);
-    expect(control.variant()).toBe('listbox');
+    const picker = fixture.debugElement.query(By.directive(GenericPopover))
+      .componentInstance as GenericPopover;
+    expect(picker.width()).toBe(640);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.cloze-blank-wide')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-popover.cloze-choice'),
+    ).not.toBeNull();
   });
 
   it('selects multiple long answers through actual checkbox clicks', () => {

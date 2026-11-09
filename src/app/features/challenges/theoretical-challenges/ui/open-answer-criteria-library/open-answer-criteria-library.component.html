@@ -10,6 +10,17 @@
   @if (available()) {
     <!-- "Guardar como rúbrica" closes the toolbar on the right, the strongest action at the end. -->
     <div criteriaActions class="library-actions">
+      <!-- The saved rubrics sit with the saved criteria: both bring something from the library. -->
+      <button
+        genericButton
+        variant="ghost"
+        size="sm"
+        type="button"
+        class="load-rubric"
+        (click)="openPicker('rubric')"
+      >
+        {{ 'theoretical.rubric.library.loadRubric' | t }}
+      </button>
       <button
         genericButton
         variant="ghost"

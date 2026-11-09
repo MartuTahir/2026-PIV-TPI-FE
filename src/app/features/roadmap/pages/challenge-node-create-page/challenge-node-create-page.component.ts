@@ -130,7 +130,7 @@ import {
   nodeHandBackState,
 } from '../../../challenges/utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../../challenges/utils/challenge-authoring-destination.util';
-import { htmlToPlain } from '../../../challenges/utils/challenge-html.util';
+import { descriptionToPlain, htmlToPlain } from '../../../challenges/utils/challenge-html.util';
 import type { AiQuizContext } from '../../../challenges/theoretical-challenges/data-access/ai-quiz.rules';
 import { baseXpFor } from '../../../challenges/utils/challenge-authoring.util';
 import { courseAiPermission } from '../../../challenges/utils/course-ai-permission';
@@ -802,7 +802,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The challenge being written, as plain text: "Crear con IA" of the quiz starts from it. */
   readonly quizChallenge = computed((): AiQuizContext => ({
     title: this.nodeName(),
-    description: htmlToPlain(this.form.description()).trim(),
+    description: descriptionToPlain(this.form.description()).trim(),
     difficulty: this.form.difficulty(),
   }));
   /** «Teórico · Medio» under the node preview: what students will open. */
@@ -1269,7 +1269,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private readonly technologyPick = computed(() =>
     technologyPickRows({
-      options: this.form.selection.options(),
+      options: this.form.selection.offeredOptions(),
       selection: this.form.selection.selection(),
       single: this.form.selection.singleTechnology(),
       reasons: this.technologyReasons(),
@@ -1767,6 +1767,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- Saving.
   readonly saving = signal(false);
+  /** Navigations the route guard held while a save was running; they settle when it ends. */
+  private readonly saveWaiters: (() => void)[] = [];
+  private readonly releaseSaveWaiters = effect(() => {
+    if (this.saving()) return;
+    for (const resolve of this.saveWaiters.splice(0)) resolve();
+  });
   readonly pendingTurnOff = signal(false);
   private openingPractical = false;
   /**
@@ -3077,8 +3083,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       isMandatory: this.isMandatory(),
       description:
         this.source() === 'new'
-          ? htmlToPlain(this.form.description()).trim().slice(0, NODE_DESCRIPTION_MAX_LENGTH) ||
-            undefined
+          ? descriptionToPlain(this.form.description())
+              .trim()
+              .slice(0, NODE_DESCRIPTION_MAX_LENGTH) || undefined
           : undefined,
       // The node keeps the PAR-01 key of the challenge's difficulty, as the course map reads it.
       difficulty:
@@ -3348,9 +3355,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     void this.router.navigateByUrl(this.backLink());
   }
 
-  /** Asked by the route guard: a draft holds the navigation and opens the confirmation. */
-  canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+  /**
+   * Asked by the route guard: a draft holds the navigation and opens the confirmation. While a save
+   * is running the navigation is held until it settles, without asking: leaving would cancel the
+   * publish and the node enabling that follow the save, and the node would stay hidden for the
+   * students. The save flow navigates on success; a held navigation is released when it ends.
+   */
+  canLeave(targetUrl: string): boolean | Promise<boolean> {
+    if (this.leaveConfirmed) return true;
+    if (this.saving()) {
+      return new Promise<boolean>(resolve => this.saveWaiters.push(() => resolve(false)));
+    }
+    if (!this.hasUnsavedChanges()) return true;
     if (!this.pendingNavigation()) this.pendingNavigation.set({ url: targetUrl });
     return false;
   }
@@ -3371,7 +3387,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.hasUnsavedChanges()) return;
+    if (!this.hasUnsavedChanges() && !this.saving()) return;
     event.preventDefault();
     event.returnValue = '';
   }

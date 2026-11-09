@@ -803,10 +803,10 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
-        // HU111: the professor's question bank of this course, with its editor, inside the course shell.
+        // #204: the course bank has its own permission; practical authoring does not open it.
         path: 'question-bank',
         title: () => inject(I18nPort).t('theoryBankUi.title'),
-        canMatch: [permissionGuard('authorChallenges')],
+        canMatch: [permissionGuard('readTheoreticalBank')],
         canActivate: [cohortProfessorGuard],
         children: [
           {
@@ -1039,6 +1039,8 @@ export const COURSES_ROUTES: Routes = [
                 canActivate: [
                   cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
                 ],
+                // Scores modified in the drawer and not launched are asked about before leaving.
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
                     m => m.LaunchCalibrationPageComponent,

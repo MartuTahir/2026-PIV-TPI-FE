@@ -54,6 +54,7 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     setInStore: vi.fn().mockResolvedValue(undefined),
     refreshAvatar: vi.fn().mockResolvedValue(undefined),
     setControlsBlocked: vi.fn(),
+    setRewardChestAvailable: vi.fn(),
     focusNode: vi.fn(),
     setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
@@ -89,6 +90,7 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
   const mockWorld3d = {
     refreshAvatar: vi.fn().mockResolvedValue(undefined),
     setControlsBlocked: vi.fn(),
+    setRewardChestAvailable: vi.fn(),
     focusNode: vi.fn(),
     setSelectedNode: vi.fn(),
     init: vi.fn().mockResolvedValue(undefined),
@@ -292,6 +294,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn(init),
@@ -696,6 +699,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -955,6 +959,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1014,6 +1019,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1075,6 +1081,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1139,6 +1146,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi
@@ -1204,6 +1212,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1281,6 +1290,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1394,6 +1404,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1503,6 +1514,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1564,6 +1576,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1633,6 +1646,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1694,6 +1708,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -1759,6 +1774,7 @@ describe('PlayComponent', () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
       focusNode: vi.fn(),
       setSelectedNode: vi.fn(),
       init: vi.fn().mockResolvedValue(undefined),
@@ -4304,6 +4320,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       const mockWorld3d = {
         refreshAvatar: vi.fn().mockResolvedValue(undefined),
         setControlsBlocked: vi.fn(),
+        setRewardChestAvailable: vi.fn(),
         focusNode: vi.fn(),
         setSelectedNode: vi.fn(),
         init: vi.fn().mockResolvedValue(undefined),
@@ -4372,6 +4389,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       const mockWorld3d = {
         refreshAvatar: vi.fn().mockResolvedValue(undefined),
         setControlsBlocked: vi.fn(),
+        setRewardChestAvailable: vi.fn(),
         focusNode: vi.fn(),
         setSelectedNode: vi.fn(),
         init: vi.fn().mockResolvedValue(undefined),
