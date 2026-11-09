@@ -12,6 +12,10 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 - "Load sample challenge" now also loads a complete TypeScript sample (shipping cost for bug fixing, ticket prices for refactoring) in the layout of the TypeScript base template, with its README in es/en/pt. The editor marks the Vitest cases of a bug-fixing run in red and green like the JUnit ones, and the copilot rules say where TypeScript tests go. The untouched-template warning covers the generic `add_numbers` exercise, and the draft preview of a TypeScript bug-fixing challenge checks `tests/hidden/` and `visible/` instead of the Maven tree.
 - Search and explicitly create credential groups inside the challenge clone drawer selector.
 
+### Fixed
+
+- A TypeScript bug-fixing challenge no longer shows the "generic exercise of the template" warning: the `add_numbers` exercise of the TypeScript base template has a defect that its two private tests detect, so the draft preview accepts it and it is a valid starting point. The warning stays for TypeScript refactoring, where those tests fail on the starter.
+
 - Profile screen **Mis credenciales de Git** (`/o/:slug/profile/git-credentials`) with a menu entry
   after **Mis keys de IA**, gated by the `viewPersonalGitCredentials` read capability.
 - Data access for the personal Git credential API v1: credentials, groups, summary, audit history,
