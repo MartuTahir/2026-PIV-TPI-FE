@@ -193,6 +193,60 @@ describe('privacy console API', () => {
     req.flush({ content: [], page: 0, size: 8, total_elements: 0, total_pages: 0 });
   });
 
+  it('places a hold, answers a hold request and builds a batch with the contract bodies', () => {
+    api
+      .placeHold(
+        'admin',
+        { userId: 'u-1', reasonCode: 'CLAIM', justification: 'texto' },
+        confirmation,
+      )
+      .subscribe();
+    const hold = http.expectOne('/api/users/admin/privacy/retention-holds');
+    expect(hold.request.body).toMatchObject({
+      user_id: 'u-1',
+      reason_code: 'CLAIM',
+      justification: 'texto',
+    });
+    hold.flush({
+      id: 'h1',
+      status: 'PLACING',
+      expected_services: ['users', 'course'],
+      acknowledged: ['users'],
+    });
+
+    api.decideHoldRequest('platform', 'hr-1', true, confirmation).subscribe();
+    http.expectOne('/api/users/platform/privacy/retention-hold-requests/hr-1/accept').flush({});
+    api.decideHoldRequest('platform', 'hr-1', false, confirmation).subscribe();
+    http.expectOne('/api/users/platform/privacy/retention-hold-requests/hr-1/reject').flush({});
+
+    api.createBatch({ userIds: ['u-1', 'u-2'], reason: 'Egresados' }, confirmation).subscribe();
+    const batch = http.expectOne('/api/users/admin/privacy/data-batches');
+    expect(batch.request.body).toMatchObject({ user_ids: ['u-1', 'u-2'], reason: 'Egresados' });
+    batch.flush({ id: 'b1', number: 'LOT-1', approvals: 0, approvals_required: 2, members: [] });
+  });
+
+  it('reads the inactivity preview only for a number of days and sends sweeps in snake_case', () => {
+    TestBed.runInInjectionContext(() => api.inactivePreviewResource(() => null));
+    TestBed.tick();
+    http.expectNone(r => r.url.includes('inactivity'));
+
+    api.sweep(false, confirmation).subscribe();
+    const sweep = http.expectOne('/api/users/platform/privacy/retention-sweeps');
+    expect(sweep.request.body).toMatchObject({ dry_run: false });
+    sweep.flush({ dry_run: false, counts: {} });
+
+    api
+      .truncateChain({ table: 'audit', scopeKey: 'PLATFORM', upToSeq: 9 }, confirmation)
+      .subscribe();
+    const truncate = http.expectOne('/api/users/platform/privacy/chains/truncate');
+    expect(truncate.request.body).toMatchObject({
+      table: 'audit',
+      scope_key: 'PLATFORM',
+      up_to_seq: 9,
+    });
+    truncate.flush({ removed: 2 });
+  });
+
   it('never sends an organization header from the platform console', () => {
     api.elevate('platform', confirmation).subscribe();
     const req = http.expectOne('/api/users/platform/privacy/elevation');

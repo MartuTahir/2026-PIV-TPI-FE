@@ -19,6 +19,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ExportService } from '../../../../core/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { createConfirmFlow } from '../../data-access/confirm-flow';
 import { MyPrivacyStore } from '../../data-access/my-privacy.store';
 import { statusTone } from '../../data-access/status-tone';
@@ -169,6 +170,9 @@ export class MyRequestsComponent {
       title: this.i18n.t('privacy.requests.downloadTitle'),
       message: this.i18n.t('privacy.requests.downloadMessage'),
       confirmLabelKey: 'privacy.requests.download',
+      // The file lives 7 days and only for its owner: after that, or for anyone else, it is a 404.
+      errorText: error =>
+        httpStatusOf(error) === 404 ? this.i18n.t('privacy.requests.downloadExpired') : null,
       run: confirmation =>
         this.api
           .exportAccess(request.id, confirmation)

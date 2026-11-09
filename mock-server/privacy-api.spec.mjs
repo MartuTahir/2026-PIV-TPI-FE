@@ -157,4 +157,164 @@ describe('Privacy mock API', () => {
     });
     assert.equal(refused.json.code, 'USERS_RETENTION_SECOND_APPROVER_REQUIRED');
   });
+
+  it('keeps a new hold PLACING until every service acknowledged it', async () => {
+    current = resolver;
+    const placed = await call('POST', '/admin/privacy/retention-holds', {
+      user_id: '44444444-4444-4444-8444-444444444444',
+      reason_code: 'CLAIM',
+      confirmation: confirmation(),
+    });
+    assert.equal(placed.status, 201);
+    assert.equal(placed.json.status, 'PLACING');
+    let hold = placed.json;
+    for (let i = 0; i < 6 && hold.status !== 'ACTIVE'; i += 1) {
+      const list = (await call('GET', '/admin/privacy/retention-holds')).json;
+      hold = list.find(h => h.id === placed.json.id);
+    }
+    assert.equal(hold.status, 'ACTIVE');
+    assert.deepEqual(hold.acknowledged, hold.expected_services);
+  });
+
+  it('needs two different approvers and the quarantine before a batch runs', async () => {
+    current = resolver;
+    const created = await call('POST', '/admin/privacy/data-batches', {
+      user_ids: ['55555555-5555-4555-8555-555555555555'],
+      reason: 'Egresados',
+      confirmation: confirmation(),
+    });
+    const { id, number } = created.json;
+    assert.equal(created.json.approvals_required, 2);
+    assert.equal(
+      (
+        await call('POST', `/admin/privacy/data-batches/${id}/approve`, {
+          confirmation: confirmation(),
+        })
+      ).json.approvals,
+      1,
+    );
+    // The same person cannot approve twice.
+    const twice = await call('POST', `/admin/privacy/data-batches/${id}/approve`, {
+      confirmation: confirmation(),
+    });
+    assert.equal(twice.json.code, 'USERS_DATA_BATCH_INVALID_STATE');
+    current = { id: 'admin-2' };
+    const second = await call('POST', `/admin/privacy/data-batches/${id}/approve`, {
+      confirmation: confirmation(),
+    });
+    assert.equal(second.json.status, 'APPROVED');
+    // The quarantine has not ended: it cannot run, and it asks to type the number.
+    const early = await call('POST', `/admin/privacy/data-batches/${id}/execute`, {
+      confirmation: confirmation(number),
+    });
+    assert.equal(early.json.code, 'USERS_DATA_BATCH_INVALID_STATE');
+    const wrong = await call('POST', '/admin/privacy/data-batches/batch-1/execute', {
+      confirmation: confirmation('nope'),
+    });
+    assert.equal(wrong.json.code, 'USERS_PRIVACY_SCOPE_MISMATCH');
+    const ran = await call('POST', '/admin/privacy/data-batches/batch-1/execute', {
+      confirmation: confirmation('LOT-2026-000001'),
+    });
+    assert.equal(ran.json.status, 'EXECUTED');
+    // The platform has no batches.
+    assert.equal((await call('GET', '/platform/privacy/data-batches')).status, 403);
+  });
+
+  it('asks 30 days or more for the inactivity preview', async () => {
+    current = resolver;
+    assert.equal((await call('GET', '/admin/privacy/inactivity/preview?days=10')).status, 400);
+    const ok = await call('GET', '/admin/privacy/inactivity/preview?days=180');
+    assert.equal(ok.status, 200);
+    assert.ok(ok.json.length > 0);
+  });
+
+  it('asks the typed word for a real sweep, a restore and a chain truncation', async () => {
+    current = resolver;
+    const dry = await call('POST', '/platform/privacy/retention-sweeps', {
+      confirmation: confirmation(),
+    });
+    assert.equal(dry.json.dry_run, true);
+    const real = await call('POST', '/platform/privacy/retention-sweeps', {
+      dry_run: false,
+      confirmation: confirmation(),
+    });
+    assert.equal(real.json.code, 'USERS_PRIVACY_SCOPE_MISMATCH');
+    assert.equal(
+      (
+        await call('POST', '/platform/privacy/retention-sweeps', {
+          dry_run: false,
+          confirmation: confirmation('SWEEP'),
+        })
+      ).json.dry_run,
+      false,
+    );
+    assert.equal(
+      (await call('POST', '/platform/privacy/restores', { confirmation: confirmation('RESTORE') }))
+        .status,
+      200,
+    );
+    const wrongKey = await call('POST', '/platform/privacy/chains/truncate', {
+      table: 'audit',
+      scope_key: 'PLATFORM',
+      up_to_seq: 5,
+      confirmation: confirmation('audit'),
+    });
+    assert.equal(wrongKey.json.code, 'USERS_PRIVACY_SCOPE_MISMATCH');
+    assert.equal(
+      (
+        await call('POST', '/platform/privacy/chains/truncate', {
+          table: 'audit',
+          scope_key: 'PLATFORM',
+          up_to_seq: 5,
+          confirmation: confirmation('audit:PLATFORM'),
+        })
+      ).status,
+      200,
+    );
+  });
+
+  it('requires rectification items and gives the download only to its owner', async () => {
+    current = person;
+    const noItems = await call('POST', '/me/data-requests', {
+      type: 'RECTIFICATION',
+      confirmation: confirmation(),
+    });
+    assert.equal(noItems.status, 400);
+    const made = await call('POST', '/me/data-requests', {
+      type: 'RECTIFICATION',
+      items: [
+        {
+          data_key: 'users.identity',
+          field_name: 'first_names',
+          new_value: 'Ana',
+          evidence_ref: 'DNI',
+        },
+      ],
+      confirmation: confirmation(),
+    });
+    assert.equal(made.status, 201);
+    // Not an access request, not answered: the download is a 404.
+    assert.equal(
+      (
+        await call('POST', `/me/data-requests/${made.json.id}/export`, {
+          confirmation: confirmation(),
+        })
+      ).status,
+      404,
+    );
+  });
+
+  it('keeps the seeded objections apart and applies them at once', async () => {
+    current = person;
+    assert.equal(
+      (await call('GET', '/me/privacy/objections/RANKING_VISIBILITY')).json.active,
+      false,
+    );
+    const on = await call('PUT', '/me/privacy/objections/RANKING_VISIBILITY', {
+      active: true,
+      confirmation: confirmation(),
+    });
+    assert.equal(on.json.active, true);
+    assert.equal((await call('GET', '/me/privacy/objections/NO_SUCH_FUNCTION')).status, 404);
+  });
 });

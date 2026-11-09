@@ -116,7 +116,6 @@ describe('MyPrivacyStore', () => {
           { id: 'b', type: 'ACCESS', status: 'INFORMED' },
         ]),
       );
-    http.expectOne('/api/users/me/privacy/objections').flush([]);
     http.expectOne('/api/users/me/privacy/ai-consent').flush({ granted: false });
 
     await vi.waitFor(() => {

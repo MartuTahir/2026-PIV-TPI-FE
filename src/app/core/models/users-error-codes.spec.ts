@@ -12,6 +12,9 @@ import es from '../../../assets/i18n/es.json';
  * `USERS_GOOGLE_UNLINK_REQUIRED`, client-side confirmation flags the person cannot act on.
  */
 const USERS_CODES_WITH_TEXT = [
+  'USERS_SEALED_IDENTITY_UNAVAILABLE',
+  'USERS_DATA_BATCH_INVALID_STATE',
+  'USERS_DATA_BATCH_DAILY_LIMIT',
   'USERS_DATA_REQUEST_NOT_FOUND',
   'USERS_DATA_REQUEST_ALREADY_OPEN',
   'USERS_DATA_REQUEST_INVALID_STATE',

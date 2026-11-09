@@ -1,16 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCheckbox,
-  GenericInput,
-  GenericOptionCards,
   GenericStepper,
   GenericTable,
   GenericTableCell,
-  type GenericOptionCard,
+  GenericTextarea,
   type GenericStep,
   type GenericTableColumn,
   type GenericTableRow,
@@ -21,17 +18,18 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
-import type { BatchScope, DataBatch, PrivacyScope } from '../../../data-access/privacy.models';
+import type { DataBatch } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { MaskedPersonListComponent } from '../../../ui/masked-person-list/masked-person-list.component';
 
-const SCOPES: readonly BatchScope[] = ['COHORT', 'COURSE', 'GROUP', 'INSTITUTION'];
-const STEP_IDS = ['scope', 'preview', 'review', 'confirm', 'approval', 'quarantine'] as const;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarantine'] as const;
 
 /**
- * Batch erasure in six steps: scope, preview, review, confirmation, second approval and quarantine.
- * The first four are the creation wizard; the last two follow in the list. "Whole institution" asks
- * to type the institution name, and a batch of ten people or with category C needs a second admin.
- * TODO(PR 3): the batch contract and its numbers are mocked.
+ * Batch erasure in six steps: people, preview, reason and confirmation make the batch; the second
+ * approval and the quarantine follow in the list. A batch always needs two different approvers,
+ * then a quarantine (72 h by default), and only then it can run: executing asks to type its number.
+ * People are told apart by id and shown only as short codes, never with a name.
  */
 @Component({
   selector: 'app-privacy-batches-tab',
@@ -42,12 +40,11 @@ const STEP_IDS = ['scope', 'preview', 'review', 'confirm', 'approval', 'quaranti
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCheckbox,
-    GenericInput,
-    GenericOptionCards,
     GenericStepper,
     GenericTable,
     GenericTableCell,
+    GenericTextarea,
+    MaskedPersonListComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,44 +55,38 @@ const STEP_IDS = ['scope', 'preview', 'review', 'confirm', 'approval', 'quaranti
 
     @switch (step()) {
       @case (0) {
-        <generic-option-cards
-          name="privacy-batch-scope"
-          [label]="'privacy.batches.scope' | t"
-          [options]="scopeCards()"
-          [value]="batchScope()"
-          (valueChange)="batchScope.set($any($event ?? 'COHORT'))"
+        <generic-textarea
+          [label]="'privacy.batches.people' | t"
+          [rows]="5"
+          [hint]="'privacy.batches.peopleHint' | t"
+          [error]="
+            invalid().length > 0
+              ? ('privacy.batches.peopleInvalid' | t: { count: invalid().length })
+              : ''
+          "
+          [value]="rawIds()"
+          (valueChange)="rawIds.set($event)"
         />
       }
       @case (1) {
-        <p>{{ 'privacy.batches.previewLead' | t: { members: previewMembers() } }}</p>
+        <p>{{ 'privacy.batches.previewLead' | t: { members: ids().length } }}</p>
         <p class="note">{{ 'privacy.batches.maskedNote' | t }}</p>
+        <app-masked-person-list [ids]="ids()" [label]="'privacy.batches.person' | t" />
       }
       @case (2) {
-        <generic-checkbox
-          [label]="'privacy.batches.includesC' | t"
-          [description]="'privacy.batches.includesCHint' | t"
-          [checked]="includesC()"
-          (checkedChange)="includesC.set($event)"
+        <generic-textarea
+          [label]="'privacy.batches.reason' | t"
+          [required]="true"
+          [rows]="3"
+          [maxLength]="2000"
+          [hint]="'privacy.batches.reasonHint' | t"
+          [value]="reason()"
+          (valueChange)="reason.set($event)"
         />
-        <p>
-          {{
-            (needsSecond() ? 'privacy.batches.needsSecond' : 'privacy.batches.singleApproval') | t
-          }}
-        </p>
-        @if (batchScope() === 'INSTITUTION') {
-          <generic-callout tone="danger">
-            {{ 'privacy.batches.institutionWarning' | t }}
-          </generic-callout>
-        }
+        <generic-callout tone="info">{{ 'privacy.batches.twoApprovers' | t }}</generic-callout>
       }
       @case (3) {
-        <generic-input
-          [label]="'privacy.batches.name' | t"
-          [required]="true"
-          [hint]="'privacy.batches.nameHint' | t"
-          [value]="name()"
-          (valueChange)="name.set($event)"
-        />
+        <p>{{ 'privacy.batches.createMessage' | t: { members: ids().length } }}</p>
       }
     }
 
@@ -104,15 +95,11 @@ const STEP_IDS = ['scope', 'preview', 'review', 'confirm', 'approval', 'quaranti
         {{ 'privacy.batches.back' | t }}
       </generic-button>
       @if (step() < 3) {
-        <generic-button variant="secondary" (click)="step.set(step() + 1)">
+        <generic-button variant="secondary" [disabled]="!canNext()" (click)="step.set(step() + 1)">
           {{ 'privacy.batches.next' | t }}
         </generic-button>
       } @else {
-        <generic-button
-          variant="danger"
-          [disabled]="!canWrite() || !name().trim()"
-          (click)="create()"
-        >
+        <generic-button variant="danger" [disabled]="!canWrite()" (click)="create()">
           {{ 'privacy.batches.create' | t }}
         </generic-button>
       }
@@ -143,36 +130,36 @@ const STEP_IDS = ['scope', 'preview', 'review', 'confirm', 'approval', 'quaranti
                   : 'primary'
             "
           >
-            {{ 'privacy.batches.states.' + row['status'] | t }}
+            {{ row['statusText'] }}
           </generic-badge>
         </ng-template>
         <ng-template genericTableCell="act" let-row>
-          @if (row['status'] === 'AWAITING_APPROVAL') {
+          @if (row['canApprove']) {
             <generic-button
               size="sm"
               variant="secondary"
               [disabled]="!canWrite()"
-              (click)="act(row['id'], row['batchName'], 'approve')"
+              (click)="act(row['id'], row['number'], 'approve')"
             >
               {{ 'privacy.batches.approve' | t }}
             </generic-button>
           }
-          @if (row['status'] === 'QUARANTINE') {
+          @if (row['canExecute']) {
             <generic-button
               size="sm"
               variant="danger"
               [disabled]="!canWrite()"
-              (click)="act(row['id'], row['batchName'], 'execute')"
+              (click)="act(row['id'], row['number'], 'execute')"
             >
               {{ 'privacy.batches.execute' | t }}
             </generic-button>
           }
-          @if (row['status'] === 'AWAITING_APPROVAL' || row['status'] === 'QUARANTINE') {
+          @if (row['canCancel']) {
             <generic-button
               size="sm"
               variant="ghost"
               [disabled]="!canWrite()"
-              (click)="act(row['id'], row['batchName'], 'cancel')"
+              (click)="act(row['id'], row['number'], 'cancel')"
             >
               {{ 'privacy.batches.cancel' | t }}
             </generic-button>
@@ -203,89 +190,107 @@ export class BatchesTabComponent {
   private readonly permissions = inject(PermissionsService);
   protected readonly flow = createConfirmFlow();
 
-  readonly scope = input<PrivacyScope>('admin');
-  protected readonly batches = this.api.batchesResource(this.scope);
+  protected readonly batches = this.api.batchesResource();
 
   protected readonly step = signal(0);
-  protected readonly batchScope = signal<BatchScope>('COHORT');
-  protected readonly includesC = signal(false);
-  protected readonly name = signal('');
+  protected readonly rawIds = signal('');
+  protected readonly reason = signal('');
 
   protected readonly canWrite = computed(() => this.permissions.can('executeDataBatches'));
-  // TODO(PR 3): the preview counts come from the back end; these mirror the mock.
-  protected readonly previewMembers = computed(() =>
-    this.batchScope() === 'INSTITUTION' ? 480 : 24,
-  );
-  protected readonly needsSecond = computed(() => this.previewMembers() >= 10 || this.includesC());
+
+  /** One id per line or separated by commas or spaces; repeats are dropped. */
+  private readonly tokens = computed(() => [
+    ...new Set(
+      this.rawIds()
+        .split(/[\s,;]+/)
+        .map(token => token.trim())
+        .filter(token => token !== ''),
+    ),
+  ]);
+  protected readonly ids = computed(() => this.tokens().filter(token => UUID.test(token)));
+  protected readonly invalid = computed(() => this.tokens().filter(token => !UUID.test(token)));
+  protected readonly canNext = computed(() => {
+    if (this.step() === 0) return this.ids().length > 0 && this.invalid().length === 0;
+    if (this.step() === 2) return this.reason().trim().length >= 5;
+    return true;
+  });
 
   protected readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
     return STEP_IDS.map(id => ({ id, label: this.i18n.t(`privacy.batches.steps.${id}`) }));
   });
-  protected readonly scopeCards = computed<GenericOptionCard[]>(() => {
-    this.i18n.lang();
-    return SCOPES.map(value => ({
-      value,
-      title: this.i18n.t(`privacy.batches.scopes.${value}.title`),
-      description: this.i18n.t(`privacy.batches.scopes.${value}.description`),
-    }));
-  });
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'batchName', header: this.i18n.t('privacy.batches.name'), priority: 'primary' },
-      { key: 'scopeName', header: this.i18n.t('privacy.batches.scope') },
+      { key: 'number', header: this.i18n.t('privacy.batches.number'), priority: 'primary' },
       { key: 'members', header: this.i18n.t('privacy.batches.members') },
+      { key: 'approvalsText', header: this.i18n.t('privacy.batches.approvals') },
       { key: 'stateName', header: this.i18n.t('privacy.requests.status'), priority: 'primary' },
+      { key: 'quarantine', header: this.i18n.t('privacy.batches.quarantineUntil') },
       { key: 'act', header: this.i18n.t('privacy.execution.actions') },
     ];
   });
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.batches.value() ?? []).map((batch: DataBatch) => ({
-      id: batch.id,
-      batchName: batch.name,
-      scopeName: this.i18n.t(`privacy.batches.scopes.${batch.scope}.title`),
-      members: batch.members,
-      status: batch.status,
-      stateName: '',
-      act: '',
-    }));
+    const now = Date.now();
+    return (this.batches.value() ?? []).map((batch: DataBatch) => {
+      const closed = batch.status === 'EXECUTED' || batch.status === 'CANCELLED';
+      const approved = batch.approvals >= batch.approvalsRequired;
+      const waiting = batch.quarantineUntil
+        ? new Date(batch.quarantineUntil).getTime() > now
+        : false;
+      return {
+        id: batch.id,
+        number: batch.number,
+        members: batch.members.length,
+        approvalsText: `${batch.approvals}/${batch.approvalsRequired}`,
+        status: batch.status,
+        statusText: this.statusText(batch.status),
+        stateName: '',
+        quarantine: batch.quarantineUntil
+          ? new Date(batch.quarantineUntil).toLocaleString(this.i18n.locale())
+          : '',
+        act: '',
+        canApprove: !closed && !approved,
+        // After the second approval the quarantine runs; only when it ends the batch can run.
+        canExecute: !closed && approved && !waiting,
+        canCancel: !closed,
+      };
+    });
   });
 
+  private statusText(status: string): string {
+    const key = `privacy.batches.states.${status}`;
+    const text = this.i18n.t(key);
+    return text === key ? status : text;
+  }
+
   protected create(): void {
-    const scope = this.scope();
-    const body = {
-      name: this.name().trim(),
-      scope: this.batchScope(),
-      includesCategoryC: this.includesC(),
-    };
+    const body = { userIds: this.ids(), reason: this.reason().trim() };
     this.flow.ask({
       title: this.i18n.t('privacy.batches.create'),
-      message: this.i18n.t('privacy.batches.createMessage', { members: this.previewMembers() }),
-      scopeToType: body.name,
+      message: this.i18n.t('privacy.batches.createMessage', { members: body.userIds.length }),
       destructive: true,
       successKey: 'privacy.batches.created',
-      run: confirmation => this.api.createBatch(scope, body, confirmation),
+      run: confirmation => this.api.createBatch(body, confirmation),
       done: () => {
         this.step.set(0);
-        this.name.set('');
-        this.includesC.set(false);
+        this.rawIds.set('');
+        this.reason.set('');
         this.batches.reload();
       },
     });
   }
 
-  protected act(id: unknown, name: unknown, action: 'approve' | 'cancel' | 'execute'): void {
-    const scope = this.scope();
+  protected act(id: unknown, number: unknown, action: 'approve' | 'cancel' | 'execute'): void {
     this.flow.ask({
       title: this.i18n.t(`privacy.batches.${action}`),
       message: this.i18n.t(`privacy.batches.${action}Message`),
-      // Approving is a step; cancelling and executing are the irreversible ones.
-      scopeToType: action === 'approve' ? undefined : String(name),
+      // Executing is the irreversible one: the batch number must be typed.
+      scopeToType: action === 'execute' ? String(number) : undefined,
       destructive: action !== 'approve',
       successKey: 'privacy.batches.updated',
-      run: confirmation => this.api.batchAction(scope, String(id), action, confirmation),
+      run: confirmation => this.api.batchAction(String(id), action, confirmation),
       done: () => this.batches.reload(),
     });
   }

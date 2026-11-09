@@ -350,7 +350,8 @@ export class RequestDrawerComponent {
       message: this.i18n.t(
         `privacy.drawer.execute.message.${request.type === 'ERASURE' ? 'erasure' : 'other'}`,
       ),
-      scopeToType: request.number,
+      // Executing an access request only exports data: the typed scope is for the irreversible ones.
+      scopeToType: request.type === 'ACCESS' ? undefined : request.number,
       destructive: request.type === 'ERASURE',
       confirmLabelKey: 'privacy.drawer.execute.button',
       successKey: 'privacy.drawer.saved',

@@ -29,7 +29,6 @@ export const MyPrivacyStore = signalStore(
   withProps((store, api = inject(PrivacyApi)) => ({
     overview: api.overviewResource(),
     requests: api.myRequestsResource(() => ({ page: store.page(), size: store.size() })),
-    objections: api.objectionsResource(),
     aiConsent: api.aiConsentResource(),
   })),
   withComputed(store => ({

@@ -155,42 +155,66 @@ function seed() {
       { category: 'D', min_days: 1, recommended_days: null },
     ],
     calendar: [{ day: '2026-11-23', description: 'Día de la Soberanía Nacional (trasladado)' }],
-    objections: [
-      { function: 'STUDY_RHYTHM', active: false },
-      { function: 'RANKING', active: false },
-      { function: 'NON_ESSENTIAL_NOTICES', active: false },
-    ],
+    objections: {
+      STUDY_RHYTHM: { function_code: 'STUDY_RHYTHM', active: false, updated_at: null },
+      RANKING_VISIBILITY: { function_code: 'RANKING_VISIBILITY', active: false, updated_at: null },
+      NON_ESSENTIAL_NOTIFICATIONS: {
+        function_code: 'NON_ESSENTIAL_NOTIFICATIONS',
+        active: false,
+        updated_at: null,
+      },
+    },
     ai_consent: { granted: false, updated_at: null },
     holds: [
       {
         id: 'hold-1',
-        user_ref: 'person-9',
+        user_id: '11111111-1111-4111-8111-111111111109',
         reason_code: 'GRADE_REVIEW',
-        state: 'ACTIVE',
-        acknowledged: 5,
-        expected: 5,
+        status: 'ACTIVE',
+        expected_services: MICROS,
+        acknowledged: MICROS,
+        placed_at: iso(now - 4 * DAY),
+        activated_at: iso(now - 4 * DAY),
+        released_at: null,
       },
     ],
     hold_requests: [
-      { id: 'hr-1', service: 'course', reason_code: 'DISCIPLINARY', status: 'PENDING' },
+      {
+        id: 'hr-1',
+        service: 'course',
+        user_id: '11111111-1111-4111-8111-111111111110',
+        reason_code: 'DISCIPLINARY',
+        status: 'PENDING',
+        hold_id: null,
+        requested_at: iso(now - DAY),
+        expires_at: iso(now + 6 * DAY),
+      },
     ],
-    batches: [],
-    inactivity: {
-      id: 'in-1',
-      preview_count: 12,
-      warnings_sent: 0,
-      warnings_bounced: 0,
-      status: 'PREVIEW',
-    },
-    services: [
-      { service: 'users', integrated: true, enabled: true },
-      { service: 'course', integrated: true, enabled: true },
-      { service: 'community', integrated: true, enabled: true },
-      { service: 'llm', integrated: true, enabled: true },
-      { service: 'accounting', integrated: true, enabled: true },
-      { service: 'market', integrated: false, enabled: false },
+    // One batch already approved twice whose quarantine ended: it can be carried out.
+    batches: [
+      {
+        id: 'batch-1',
+        number: 'LOT-2026-000001',
+        kind: 'MANUAL',
+        status: 'APPROVED',
+        approvals: 2,
+        approvals_required: 2,
+        approvers: ['approver-a', 'approver-b'],
+        members: [1, 2, 3].map(n => ({
+          user_id: `22222222-2222-4222-8222-22222222222${n}`,
+          status: 'PENDING',
+          request_id: null,
+          detail: null,
+          under_hold: false,
+        })),
+        quarantine_until: iso(now - DAY),
+        executed_at: null,
+      },
     ],
-    restores: [],
+    inactive: [1, 2, 3, 4].map(n => ({
+      user_id: `33333333-3333-4333-8333-33333333333${n}`,
+      last_login: iso(now - (200 + n) * DAY),
+    })),
   };
 }
 
@@ -376,6 +400,9 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     '/api/users/me/data-requests',
     withSession((req, res, user) => {
       if (!confirmed(req, res, user)) return;
+      if (['RECTIFICATION', 'UPDATE'].includes(req.body.type) && !(req.body.items ?? []).length) {
+        return problem(res, 400, 'VALIDATION_ERROR', 'Items are required.');
+      }
       const open = state.requests.find(
         r => r.owner_id === user.id && r.type === req.body.type && !CLOSED.includes(r.status),
       );
@@ -401,6 +428,18 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
   app.post(
     '/api/users/me/data-requests/:id/export',
     withSession((req, res, user) => {
+      const request = state.requests.find(r => r.id === req.params.id);
+      // Only the owner, only an access request that is answered, and only for 7 days.
+      const expired = request && Date.now() - Date.parse(request.created_at) > 7 * DAY;
+      if (
+        !request ||
+        request.owner_id !== user.id ||
+        request.type !== 'ACCESS' ||
+        !['CONFIRMED_BY_ALL', 'INFORMED'].includes(request.status) ||
+        expired
+      ) {
+        return problem(res, 404, 'ROUTE_NOT_FOUND', 'Not found.');
+      }
       if (!confirmed(req, res, user)) return;
       res.type('application/zip').send(Buffer.from('mock export'));
     }),
@@ -417,16 +456,21 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     }),
   );
   app.get(
-    '/api/users/me/privacy/objections',
-    withSession((_req, res) => res.json(state.objections)),
+    '/api/users/me/privacy/objections/:fn',
+    withSession((req, res) => {
+      const objection = state.objections[req.params.fn];
+      if (!objection) return problem(res, 404, 'ROUTE_NOT_FOUND', 'Unknown function.');
+      res.json(objection);
+    }),
   );
   app.put(
     '/api/users/me/privacy/objections/:fn',
     withSession((req, res, user) => {
       if (!confirmed(req, res, user)) return;
-      const objection = state.objections.find(o => o.function === req.params.fn);
-      if (!objection) return problem(res, 404, 'USERS_DATA_REQUEST_NOT_FOUND', 'Unknown function.');
+      const objection = state.objections[req.params.fn];
+      if (!objection) return problem(res, 404, 'ROUTE_NOT_FOUND', 'Unknown function.');
       objection.active = req.body.active === true;
+      objection.updated_at = iso(Date.now());
       res.json(objection);
     }),
   );
@@ -665,7 +709,8 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
         if (!request) return;
         if (request.owner_id === user.id)
           return problem(res, 403, 'USERS_DATA_REQUEST_OWN', 'Own request.');
-        if (!confirmed(req, res, user, { scope: request.number })) return;
+        if (!confirmed(req, res, user, request.type === 'ACCESS' ? {} : { scope: request.number }))
+          return;
         if (request.status !== 'APPROVED')
           return problem(res, 409, 'USERS_DATA_REQUEST_INVALID_STATE', 'Invalid state.');
         step(request, user, 'USER_ERASURE_REQUESTED', 'IN_EXECUTION');
@@ -887,22 +932,40 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
       }),
     );
 
-    // TODO(PR 3): holds, batches, inactivity
+    // retention holds (PR 3 contract): PLACING until every expected service acknowledged
     app.get(
       `${base}/retention-holds`,
-      withSession((_req, res) => res.json(state.holds)),
-    );
-    app.get(
-      `${base}/retention-hold-requests`,
-      withSession((_req, res) => res.json(state.hold_requests)),
+      withSession((_req, res) => {
+        for (const hold of state.holds) {
+          if (hold.status !== 'PLACING') continue;
+          // The services answer one by one: each read lets one more acknowledge.
+          const next = hold.expected_services.find(service => !hold.acknowledged.includes(service));
+          if (next) hold.acknowledged = [...hold.acknowledged, next];
+          if (hold.acknowledged.length === hold.expected_services.length) {
+            hold.status = 'ACTIVE';
+            hold.activated_at = iso(Date.now());
+          }
+        }
+        res.json(state.holds);
+      }),
     );
     app.post(
-      `${base}/retention-hold-requests/:id/decision`,
+      `${base}/retention-holds`,
       withSession((req, res, user) => {
         if (!confirmed(req, res, user)) return;
-        const hr = state.hold_requests.find(h => h.id === req.params.id);
-        if (hr) hr.status = req.body.accept ? 'ACCEPTED' : 'REJECTED';
-        res.json(hr ?? {});
+        const hold = {
+          id: randomUUID(),
+          user_id: req.body.user_id,
+          reason_code: req.body.reason_code,
+          status: 'PLACING',
+          expected_services: MICROS,
+          acknowledged: ['users'],
+          placed_at: iso(Date.now()),
+          activated_at: null,
+          released_at: null,
+        };
+        state.holds.unshift(hold);
+        res.status(201).json(hold);
       }),
     );
     app.post(
@@ -910,95 +973,169 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
       withSession((req, res, user) => {
         if (!confirmed(req, res, user)) return;
         const hold = state.holds.find(h => h.id === req.params.id);
-        if (hold) hold.state = 'RELEASED';
-        res.json(hold ?? {});
+        if (!hold) return problem(res, 404, 'ROUTE_NOT_FOUND', 'Not found.');
+        hold.status = 'RELEASED';
+        hold.released_at = iso(Date.now());
+        res.json(hold);
       }),
     );
     app.get(
+      `${base}/retention-hold-requests`,
+      withSession((_req, res) => res.json(state.hold_requests)),
+    );
+    for (const action of ['accept', 'reject']) {
+      app.post(
+        `${base}/retention-hold-requests/:id/${action}`,
+        withSession((req, res, user) => {
+          if (!confirmed(req, res, user)) return;
+          const request = state.hold_requests.find(h => h.id === req.params.id);
+          if (!request) return problem(res, 404, 'ROUTE_NOT_FOUND', 'Not found.');
+          request.status = action === 'accept' ? 'ACCEPTED' : 'REJECTED';
+          res.json(request);
+        }),
+      );
+    }
+
+    // batches and inactivity are the organization's: the platform answers 403
+    const organizationOnly = handler => (req, res) => {
+      if (platform) return problem(res, 403, 'FORBIDDEN', 'Not available on the platform.');
+      return withSession(handler)(req, res);
+    };
+    const publicBatch = ({ approvers, ...batch }) => batch;
+    const quarantineMs = Number(process.env.MOCK_QUARANTINE_MS ?? 72 * 60 * 60 * 1000);
+    app.get(
       `${base}/data-batches`,
-      withSession((_req, res) => res.json(state.batches)),
+      organizationOnly((_req, res) => res.json(state.batches.map(publicBatch))),
     );
     app.post(
       `${base}/data-batches`,
-      withSession((req, res, user) => {
-        if (!confirmed(req, res, user, { scope: req.body.name })) return;
-        const members = req.body.scope === 'INSTITUTION' ? 480 : 24;
+      organizationOnly((req, res, user) => {
+        if (!confirmed(req, res, user)) return;
+        const ids = req.body.user_ids ?? [];
         const batch = {
           id: randomUUID(),
-          name: req.body.name,
-          scope: req.body.scope,
-          members,
-          includes_category_c: req.body.includes_category_c === true,
-          status: 'AWAITING_APPROVAL',
-          approvals: 1,
-          approvals_needed: members >= 10 || req.body.includes_category_c ? 2 : 1,
-          quarantine_ends_at: null,
+          number: `LOT-2026-${String(state.batches.length + 1).padStart(6, '0')}`,
+          kind: req.body.kind ?? 'MANUAL',
+          status: 'PENDING_APPROVAL',
+          approvals: 0,
+          approvals_required: 2,
+          approvers: [],
+          members: ids.map(id => ({
+            user_id: id,
+            status: 'PENDING',
+            request_id: null,
+            detail: null,
+            under_hold: false,
+          })),
+          quarantine_until: null,
+          executed_at: null,
         };
         state.batches.unshift(batch);
-        res.status(201).json(batch);
+        res.status(201).json(publicBatch(batch));
+      }),
+    );
+    for (const action of ['approve', 'cancel', 'execute']) {
+      app.post(
+        `${base}/data-batches/:id/${action}`,
+        organizationOnly((req, res, user) => {
+          const batch = state.batches.find(b => b.id === req.params.id);
+          if (!batch) return problem(res, 404, 'ROUTE_NOT_FOUND', 'Not found.');
+          if (!confirmed(req, res, user, action === 'execute' ? { scope: batch.number } : {}))
+            return;
+          const closed = ['EXECUTED', 'CANCELLED'].includes(batch.status);
+          if (closed) return problem(res, 409, 'USERS_DATA_BATCH_INVALID_STATE', 'Invalid state.');
+          if (action === 'approve') {
+            // Two different approvers, never the same person twice.
+            if (batch.approvers.includes(user.id) || batch.approvals >= batch.approvals_required) {
+              return problem(res, 409, 'USERS_DATA_BATCH_INVALID_STATE', 'Invalid state.');
+            }
+            batch.approvers.push(user.id);
+            batch.approvals += 1;
+            if (batch.approvals >= batch.approvals_required) {
+              batch.status = 'APPROVED';
+              batch.quarantine_until = iso(Date.now() + quarantineMs);
+            }
+          } else if (action === 'cancel') {
+            batch.status = 'CANCELLED';
+          } else {
+            const ready =
+              batch.approvals >= batch.approvals_required &&
+              Date.parse(batch.quarantine_until) <= Date.now();
+            if (!ready)
+              return problem(res, 409, 'USERS_DATA_BATCH_INVALID_STATE', 'Invalid state.');
+            batch.status = 'EXECUTED';
+            batch.executed_at = iso(Date.now());
+          }
+          log(`DATA_BATCH_${action.toUpperCase()}`, user, null);
+          res.json(publicBatch(batch));
+        }),
+      );
+    }
+    app.get(
+      `${base}/inactivity/preview`,
+      organizationOnly((req, res) => {
+        if (!(Number(req.query.days) >= 30)) {
+          return problem(res, 400, 'VALIDATION_ERROR', 'days must be 30 or more.');
+        }
+        res.json(state.inactive);
       }),
     );
     app.post(
-      `${base}/data-batches/:id/:action`,
-      withSession((req, res, user) => {
-        const batch = state.batches.find(b => b.id === req.params.id);
-        if (
-          !batch ||
-          !confirmed(
-            req,
-            res,
-            user,
-            req.params.action === 'approve' ? undefined : { scope: batch.name },
-          )
-        )
-          return;
-        if (req.params.action === 'approve') {
-          batch.approvals += 1;
-          if (batch.approvals >= batch.approvals_needed) {
-            batch.status = 'QUARANTINE';
-            batch.quarantine_ends_at = iso(Date.now() + 3 * DAY);
-          }
-        } else if (req.params.action === 'cancel') batch.status = 'CANCELLED';
-        else if (batch.status === 'QUARANTINE') batch.status = 'EXECUTED';
-        res.json(batch);
+      `${base}/inactivity/warnings`,
+      organizationOnly((req, res, user) => {
+        if (!confirmed(req, res, user)) return;
+        res.json({ warned: state.inactive.length });
       }),
     );
-    app.get(
-      `${base}/inactivity`,
-      withSession((_req, res) => res.json(state.inactivity)),
+    app.post(
+      `${base}/inactivity/batches`,
+      organizationOnly((req, res, user) => {
+        if (!confirmed(req, res, user)) return;
+        const batch = {
+          id: randomUUID(),
+          number: `LOT-2026-${String(state.batches.length + 1).padStart(6, '0')}`,
+          kind: 'INACTIVITY',
+          status: 'PENDING_APPROVAL',
+          approvals: 0,
+          approvals_required: 2,
+          approvers: [],
+          members: state.inactive.map(a => ({
+            user_id: a.user_id,
+            status: 'PENDING',
+            request_id: null,
+            detail: null,
+            under_hold: false,
+          })),
+          quarantine_until: null,
+          executed_at: null,
+        };
+        state.batches.unshift(batch);
+        res.status(201).json(publicBatch(batch));
+      }),
     );
   }
 
-  // platform only
-  app.get(
-    '/api/users/platform/privacy/services',
-    withSession((_req, res) => res.json(state.services)),
-  );
-  app.put(
-    '/api/users/platform/privacy/services/:service',
+  // platform maintenance (PR 3 contract)
+  app.post(
+    '/api/users/platform/privacy/retention-sweeps',
     withSession((req, res, user) => {
-      if (!confirmed(req, res, user)) return;
-      const service = state.services.find(s => s.service === req.params.service);
-      if (service) service.enabled = req.body.enabled === true;
-      res.json(service ?? {});
+      const dryRun = req.body.dry_run !== false;
+      if (!confirmed(req, res, user, dryRun ? {} : { scope: 'SWEEP' })) return;
+      res.json({ dry_run: dryRun, counts: { users: 12, community: 4, course: 0 } });
     }),
-  );
-  app.get(
-    '/api/users/platform/privacy/restores',
-    withSession((_req, res) => res.json(state.restores)),
   );
   app.post(
     '/api/users/platform/privacy/restores',
     withSession((req, res, user) => {
-      if (!confirmed(req, res, user, { scope: req.body.service })) return;
-      const run = {
-        id: randomUUID(),
-        service: req.body.service,
-        status: 'REAPPLYING',
-        started_at: iso(Date.now()),
-      };
-      state.restores.unshift(run);
-      res.status(201).json(run);
+      if (!confirmed(req, res, user, { scope: 'RESTORE' })) return;
+      res.json({ reapplied: state.requests.filter(r => r.status === 'CONFIRMED_BY_ALL').length });
+    }),
+  );
+  app.post(
+    '/api/users/platform/privacy/chains/truncate',
+    withSession((req, res, user) => {
+      if (!confirmed(req, res, user, { scope: `${req.body.table}:${req.body.scope_key}` })) return;
+      res.json({ removed: 0 });
     }),
   );
 

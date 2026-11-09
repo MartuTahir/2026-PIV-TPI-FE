@@ -283,11 +283,8 @@ export const API = {
     `${API_BASE}/api/users/me/data-requests/${encodeURIComponent(id)}`,
   privacyMyRequestCancel: (id: string) =>
     `${API_BASE}/api/users/me/data-requests/${encodeURIComponent(id)}/cancel`,
-  // TODO(PR 3): evidence upload, export, objections and AI consent are not in the contract yet.
   privacyMyRequestExport: (id: string) =>
     `${API_BASE}/api/users/me/data-requests/${encodeURIComponent(id)}/export`,
-  privacyMyEvidence: `${API_BASE}/api/users/me/data-requests/evidence`,
-  privacyMyObjections: `${API_BASE}/api/users/me/privacy/objections`,
   privacyMyObjection: (fn: string) =>
     `${API_BASE}/api/users/me/privacy/objections/${encodeURIComponent(fn)}`,
   privacyMyAiConsent: `${API_BASE}/api/users/me/privacy/ai-consent`,

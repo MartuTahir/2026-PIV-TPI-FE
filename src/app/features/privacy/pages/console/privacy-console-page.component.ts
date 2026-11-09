@@ -19,12 +19,11 @@ import { AuditTabComponent } from './tabs/audit-tab.component';
 import { BatchesTabComponent } from './tabs/batches-tab.component';
 import { CalendarTabComponent } from './tabs/calendar-tab.component';
 import { InactivityTabComponent } from './tabs/inactivity-tab.component';
+import { MaintenanceTabComponent } from './tabs/maintenance-tab.component';
 import { InboxTabComponent } from './tabs/inbox-tab.component';
 import { PendingTabComponent } from './tabs/pending-tab.component';
 import { ProfileTabComponent } from './tabs/profile-tab.component';
-import { RestoresTabComponent } from './tabs/restores-tab.component';
 import { RetentionTabComponent } from './tabs/retention-tab.component';
-import { ServicesTabComponent } from './tabs/services-tab.component';
 import { TemplatesTabComponent } from './tabs/templates-tab.component';
 
 interface ConsoleTab {
@@ -37,7 +36,8 @@ interface ConsoleTab {
 /**
  * Tabs of the privacy consoles. The organization back office (`admin`) and the platform console
  * (`platform`) share the page: the route says which one, the capabilities say which tabs it opens.
- * Services and restores are infrastructure, so only the platform has them.
+ * Batches and inactivity belong to the organization (the platform answers 403); the sweep, the
+ * restore and the chain truncation are infrastructure, so only the platform has them.
  */
 const TABS: readonly ConsoleTab[] = [
   { id: 'inbox', scopes: ['admin', 'platform'] },
@@ -49,17 +49,17 @@ const TABS: readonly ConsoleTab[] = [
   { id: 'profile', capability: 'writePrivacyProfile', scopes: ['admin'] },
   { id: 'profile', capability: 'readPlatformRetention', scopes: ['platform'] },
   { id: 'retention', capability: 'manageRetentionHolds', scopes: ['admin'] },
+  { id: 'retention', capability: 'readPlatformRetention', scopes: ['platform'] },
   { id: 'batches', capability: 'executeDataBatches', scopes: ['admin'] },
   { id: 'inactivity', capability: 'readRetention', scopes: ['admin'] },
-  { id: 'services', capability: 'managePlatformPrivacyServices', scopes: ['platform'] },
-  { id: 'restores', capability: 'executePlatformPrivacyRestores', scopes: ['platform'] },
+  { id: 'maintenance', capability: 'executePlatformPrivacyRestores', scopes: ['platform'] },
   { id: 'audit', capability: 'readPrivacyAudit', scopes: ['admin'] },
   { id: 'audit', capability: 'readPlatformPrivacyAudit', scopes: ['platform'] },
 ];
 
 /**
  * Privacy console of a resolver: inbox, "my pending", templates, calendar, profile, holds, batches,
- * inactivity and audit (and, on the platform, expected services and restores). The tab lives in the
+ * inactivity and audit (and, on the platform, maintenance: sweep, restore and chain truncation). The tab lives in the
  * `?tab=` query, so a link or a reload lands on the same screen.
  */
 @Component({
@@ -75,9 +75,8 @@ const TABS: readonly ConsoleTab[] = [
     InboxTabComponent,
     PendingTabComponent,
     ProfileTabComponent,
-    RestoresTabComponent,
     RetentionTabComponent,
-    ServicesTabComponent,
+    MaintenanceTabComponent,
     TPipe,
     TemplatesTabComponent,
   ],

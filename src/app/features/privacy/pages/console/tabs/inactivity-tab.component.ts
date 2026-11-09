@@ -1,63 +1,133 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericCallout,
-  GenericDataList,
-  type GenericDataItem,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
-import type { PrivacyScope } from '../../../data-access/privacy.models';
+import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { MaskedPersonListComponent } from '../../../ui/masked-person-list/masked-person-list.component';
+
+/** The least days of inactivity the back end accepts. */
+const MIN_DAYS = 30;
 
 /**
- * Inactivity with notice: the preview of who would receive a warning and how the warnings went. No
- * account is removed for inactivity without a delivered warning. TODO(PR 3): read-only and mocked;
- * the run is started by the back end, never from here.
+ * Inactivity with notice: who has not signed in for N days (a preview, never names), sending the
+ * warnings, and the batch of the accounts whose warning was delivered. No account is removed for
+ * inactivity without a delivered warning, and the batch still needs two approvers and a quarantine.
  */
 @Component({
   selector: 'app-privacy-inactivity-tab',
   standalone: true,
-  imports: [ErrorStateComponent, GenericBadge, GenericCallout, GenericDataList, TPipe],
+  imports: [
+    ConfirmFlowDialogComponent,
+    ErrorStateComponent,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    MaskedPersonListComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-callout tone="info">{{ 'privacy.inactivity.lead' | t }}</generic-callout>
-    @if (run.error()) {
+
+    <div class="bar">
+      <generic-input
+        type="number"
+        [label]="'privacy.inactivity.days' | t"
+        [hint]="'privacy.inactivity.daysHint' | t: { min: minDays }"
+        [error]="daysValid() ? '' : ('privacy.inactivity.daysInvalid' | t: { min: minDays })"
+        [value]="rawDays()"
+        (valueChange)="rawDays.set($event)"
+      />
+      <generic-button variant="secondary" [disabled]="!daysValid()" (click)="queried.set(days())">
+        {{ 'privacy.inactivity.preview' | t }}
+      </generic-button>
+    </div>
+
+    @if (preview.error()) {
       <app-error-state
         [description]="'privacy.inactivity.loadError' | t"
         [retryLabel]="'common.actions.retry' | t"
-        (retry)="run.reload()"
+        (retry)="preview.reload()"
       />
-    } @else if (run.value(); as value) {
-      <generic-badge tone="primary">
-        {{ 'privacy.inactivity.states.' + value.status | t }}
-      </generic-badge>
-      <generic-data-list [items]="items()" [columns]="2" />
-      @if (value.warningsBounced > 0) {
-        <generic-callout tone="warning">
-          {{ 'privacy.inactivity.bounced' | t: { count: value.warningsBounced } }}
-        </generic-callout>
-      }
+    } @else if (queried() !== null) {
+      <p>
+        {{ 'privacy.inactivity.found' | t: { count: accounts().length, days: queried() ?? 0 } }}
+      </p>
+      <p class="note">{{ 'privacy.inactivity.maskedNote' | t }}</p>
+      <app-masked-person-list [ids]="ids()" [label]="'privacy.batches.person' | t" />
+      <div class="actions">
+        <generic-button
+          variant="primary"
+          [disabled]="!canWrite() || accounts().length === 0"
+          (click)="warn()"
+        >
+          {{ 'privacy.inactivity.warn' | t }}
+        </generic-button>
+        <generic-button variant="danger" [disabled]="!canWrite()" (click)="batch()">
+          {{ 'privacy.inactivity.batch' | t }}
+        </generic-button>
+      </div>
+      <p class="note">{{ 'privacy.inactivity.noWarningNoRemoval' | t }}</p>
+    }
+    <app-confirm-flow-dialog [flow]="flow" />
+  `,
+  styles: `
+    .bar,
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3, 0.75rem);
+      align-items: end;
+      margin-block: var(--space-4, 1rem);
+    }
+    .note {
+      color: var(--tpi-text-secondary);
     }
   `,
 })
 export class InactivityTabComponent {
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+  protected readonly flow = createConfirmFlow();
+  protected readonly minDays = MIN_DAYS;
 
-  readonly scope = input.required<PrivacyScope>();
-  protected readonly run = this.api.inactivityResource(this.scope);
+  protected readonly rawDays = signal('180');
+  /** The days the preview was asked for; nothing is read before the person asks. */
+  protected readonly queried = signal<number | null>(null);
+  protected readonly preview = this.api.inactivePreviewResource(this.queried);
 
-  protected readonly items = computed<GenericDataItem[]>(() => {
-    this.i18n.lang();
-    const value = this.run.value();
-    if (!value) return [];
-    return [
-      { label: this.i18n.t('privacy.inactivity.preview'), value: value.previewCount },
-      { label: this.i18n.t('privacy.inactivity.sent'), value: value.warningsSent },
-      { label: this.i18n.t('privacy.inactivity.bouncedLabel'), value: value.warningsBounced },
-    ];
-  });
+  protected readonly days = computed(() => Number(this.rawDays()));
+  protected readonly daysValid = computed(
+    () => Number.isInteger(this.days()) && this.days() >= MIN_DAYS,
+  );
+  protected readonly accounts = computed(() => this.preview.value() ?? []);
+  protected readonly ids = computed(() => this.accounts().map(account => account.userId));
+  protected readonly canWrite = computed(() => this.permissions.can('executeDataBatches'));
+
+  protected warn(): void {
+    const days = this.queried();
+    if (days === null) return;
+    this.flow.ask({
+      title: this.i18n.t('privacy.inactivity.warn'),
+      message: this.i18n.t('privacy.inactivity.warnMessage', { count: this.accounts().length }),
+      successKey: 'privacy.inactivity.warned',
+      run: confirmation => this.api.warnInactive(days, confirmation),
+    });
+  }
+
+  protected batch(): void {
+    this.flow.ask({
+      title: this.i18n.t('privacy.inactivity.batch'),
+      message: this.i18n.t('privacy.inactivity.batchMessage'),
+      destructive: true,
+      successKey: 'privacy.inactivity.batched',
+      run: confirmation => this.api.batchInactive(confirmation),
+    });
+  }
 }

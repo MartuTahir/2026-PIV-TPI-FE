@@ -576,7 +576,10 @@
       "USERS_PRIVACY_TOTP_REQUIRED": "To resolve requests you need two-step verification turned on. Turn it on from your profile, under Security.",
       "USERS_RETENTION_TERM_REFUSED": "That term is under the minimum allowed. Raise it or ask the platform.",
       "USERS_RETENTION_TEMPLATE_INVALID_STATE": "The terms already changed status and that action does not apply. Refresh the screen.",
-      "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "These terms need approval from another admin of the institution before being published."
+      "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "These terms need approval from another admin of the institution before being published.",
+      "USERS_SEALED_IDENTITY_UNAVAILABLE": "There is no sealed identity for that person: it was not removed or it was already deleted when its term ended.",
+      "USERS_DATA_BATCH_INVALID_STATE": "The batch changed status and that action no longer applies. A batch that covers the whole institution is not accepted for now. Refresh the screen.",
+      "USERS_DATA_BATCH_DAILY_LIMIT": "This institution reached the limit of people in batches for today (200 per day). Try again tomorrow."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -39481,7 +39484,8 @@
       "title": "My data and privacy",
       "lead": "Here you can see, correct or delete your data, or ask us to stop using it for something. It is free and you can do it whenever you want.",
       "loadError": "We could not load the privacy information. Try again in a moment.",
-      "loading": "Loading…"
+      "loading": "Loading…",
+      "underReview": "You have an open correction or update request: that data shows as “under review” until we resolve it."
     },
     "legend": {
       "title": "Who looks after your data",
@@ -39526,12 +39530,15 @@
         "reason": "Tell us the reason (a few words at least).",
         "newValue": "Write the correct value.",
         "evidence": "Say how you will prove it.",
-        "acknowledged": "Check that you understood what will happen."
+        "acknowledged": "Check that you understood what will happen.",
+        "field": "Choose which data to correct."
       },
       "review": "Review and send",
       "confirmTitle": "Confirm your request",
       "send": "Send request",
-      "sent": "We received your request. We will tell you at every step."
+      "sent": "We received your request. We will tell you at every step.",
+      "field": "Which data do you want to correct?",
+      "fieldHint": "For now your first and last name can be corrected."
     },
     "types": {
       "ACCESS": {
@@ -39710,7 +39717,8 @@
       "withdrawn": "You withdrew the request.",
       "download": "Download my data",
       "downloadTitle": "Download your data",
-      "downloadMessage": "We will download a ZIP file with your data. It is personal information: keep it somewhere safe."
+      "downloadMessage": "We will download a ZIP file with your data. It is personal information: keep it somewhere safe.",
+      "downloadExpired": "The download expired: the file is available for 7 days. Ask for access again if you still need it."
     },
     "timeline": {
       "label": "Request history",
@@ -39745,11 +39753,11 @@
           "title": "Do not use my study rhythm",
           "hint": "We do not analyze when and how much you study to suggest things."
         },
-        "RANKING": {
+        "RANKING_VISIBILITY": {
           "title": "Do not appear in the ranking",
           "hint": "Others do not see you on the leaderboards."
         },
-        "NON_ESSENTIAL_NOTICES": {
+        "NON_ESSENTIAL_NOTIFICATIONS": {
           "title": "Do not get non-essential notices",
           "hint": "You still get the important ones, like those about your account."
         }
@@ -39836,9 +39844,8 @@
         "retention": "Holds",
         "batches": "Batches",
         "inactivity": "Inactivity",
-        "services": "Expected services",
-        "restores": "Restores",
-        "audit": "Audit"
+        "audit": "Audit",
+        "maintenance": "Maintenance"
       }
     },
     "inbox": {
@@ -40039,18 +40046,7 @@
       "community": "Community",
       "llm": "Artificial intelligence",
       "accounting": "Economy",
-      "market": "Market",
-      "title": "Expected services",
-      "lead": "A request closes when every expected service answers. Those not integrated yet are told to the person as “pending”.",
-      "empty": "No services loaded.",
-      "loadError": "We could not load the services.",
-      "integration": "Integration",
-      "integrated": "Integrated",
-      "pending": "Pending integration",
-      "enable": "Wait for its answer",
-      "disable": "Stop waiting for it",
-      "toggleMessage": "Changes which services must answer before requests close.",
-      "saved": "We saved the change."
+      "market": "Market"
     },
     "templates": {
       "title": "Institution terms",
@@ -40151,46 +40147,21 @@
         "REJECTED": "Rejected"
       },
       "decideMessage": "Your answer is sent to the service.",
-      "decided": "We recorded your answer."
+      "decided": "We recorded your answer.",
+      "personId": "Person identifier",
+      "personIdHint": "It is the identifier shown on the person profile.",
+      "personInvalid": "The identifier does not have the right format.",
+      "reasonRequired": "Choose a reason.",
+      "justification": "Justification",
+      "justificationHint": "It is stored encrypted and audited.",
+      "place": "Place a hold",
+      "placeMessage": "The hold stops the deletion of this person. It is “being placed” until every service confirms it.",
+      "placed": "We asked the services for the hold."
     },
     "batches": {
-      "lead": "A batch deletes the data of many people at once and cannot be undone. It has a safety wait before it runs.",
-      "steps": {
-        "scope": "Scope",
-        "preview": "Preview",
-        "review": "Review",
-        "confirm": "Confirmation",
-        "approval": "Second approval",
-        "quarantine": "Safety wait"
-      },
-      "scope": "Scope",
-      "scopes": {
-        "COHORT": {
-          "title": "A cohort",
-          "description": "The people of one cohort."
-        },
-        "COURSE": {
-          "title": "A course",
-          "description": "The people of one course."
-        },
-        "GROUP": {
-          "title": "A group",
-          "description": "The people of one group."
-        },
-        "INSTITUTION": {
-          "title": "The whole institution",
-          "description": "Everyone in the institution."
-        }
-      },
+      "lead": "A batch deletes the data of several people at once and cannot be undone. Two different admins always approve it and it waits out a quarantine before it runs.",
       "previewLead": "This batch reaches {{ members }} people.",
       "maskedNote": "We do not show names: each person is just a code.",
-      "includesC": "Includes data kept blocked",
-      "includesCHint": "If checked, a second admin is needed.",
-      "needsSecond": "A second admin of the institution must approve.",
-      "singleApproval": "Your approval is enough.",
-      "institutionWarning": "It is the whole institution: members and the platform are told beforehand.",
-      "name": "Batch name",
-      "nameHint": "You will have to type it again to confirm.",
       "back": "Back",
       "next": "Next",
       "create": "Create batch",
@@ -40200,50 +40171,56 @@
       "empty": "No batches.",
       "loadError": "We could not load the batches.",
       "members": "People",
-      "states": {
-        "PREVIEW": "Preview",
-        "AWAITING_APPROVAL": "Awaiting approval",
-        "QUARANTINE": "In safety wait",
-        "EXECUTED": "Carried out",
-        "CANCELLED": "Cancelled"
-      },
       "approve": "Approve",
       "approveMessage": "You confirm you reviewed the batch.",
       "execute": "Carry out",
       "executeMessage": "The data of the people in the batch is deleted. It cannot be undone.",
       "cancel": "Cancel",
       "cancelMessage": "The batch is cancelled and nothing is deleted.",
-      "updated": "We updated the batch."
+      "updated": "We updated the batch.",
+      "steps": {
+        "people": "People",
+        "preview": "Preview",
+        "reason": "Reason",
+        "confirm": "Confirmation",
+        "approval": "Second approval",
+        "quarantine": "Quarantine"
+      },
+      "people": "People of the batch",
+      "peopleHint": "Paste one identifier per line (or separated by commas).",
+      "peopleInvalid": "{{ count }} identifiers do not have the right format.",
+      "person": "Person",
+      "reason": "Reason for the batch",
+      "reasonHint": "It is stored encrypted and audited.",
+      "twoApprovers": "Two different approvers are needed; after the second approval the quarantine starts (72 hours by default).",
+      "number": "Number",
+      "approvals": "Approvals",
+      "quarantineUntil": "Quarantine until",
+      "states": {
+        "PENDING_APPROVAL": "Awaiting approval",
+        "AWAITING_APPROVAL": "Awaiting approval",
+        "APPROVED": "Approved, in quarantine",
+        "QUARANTINE": "In quarantine",
+        "EXECUTED": "Carried out",
+        "CANCELLED": "Cancelled"
+      }
     },
     "inactivity": {
       "lead": "An inactive account is warned by e-mail before removal. Without a delivered warning there is no removal.",
       "loadError": "We could not load inactivity.",
-      "states": {
-        "PREVIEW": "Preview",
-        "WARNING_ISSUED": "Warnings sent",
-        "EXPIRED": "Term elapsed",
-        "CANCELLED": "Cancelled"
-      },
-      "preview": "People who would get a warning",
-      "sent": "Warnings sent",
-      "bouncedLabel": "Bounced warnings",
-      "bounced": "{{ count }} warnings did not arrive: follow them up by hand."
-    },
-    "restores": {
-      "title": "Restores",
-      "lead": "After restoring a backup, deletions already done are applied again so nobody comes back from an old copy.",
-      "start": "Start restore",
-      "confirmMessage": "Deletions are applied again on this service. Type its name to confirm.",
-      "started": "Started",
-      "started_ok": "The restore started.",
-      "empty": "No restores.",
-      "loadError": "We could not load the restores.",
-      "states": {
-        "STARTED": "Started",
-        "REAPPLYING": "Reapplying deletions",
-        "COMPLETED": "Complete",
-        "FAILED": "Failed"
-      }
+      "preview": "See preview",
+      "days": "Days without signing in",
+      "daysHint": "At least {{ min }} days.",
+      "daysInvalid": "Enter a whole number of {{ min }} or more.",
+      "found": "{{ count }} accounts without signing in for {{ days }} days or more.",
+      "maskedNote": "We do not show names: each person is just a code.",
+      "warn": "Send warnings",
+      "warnMessage": "{{ count }} people are told by e-mail that they will be removed if they do not sign in.",
+      "warned": "We sent the warnings.",
+      "batch": "Build the removal batch",
+      "batchMessage": "It builds a batch only with the accounts whose warning arrived. It then needs two approvers and the quarantine.",
+      "batched": "We built the batch.",
+      "noWarningNoRemoval": "Without a delivered warning there is no removal for inactivity."
     },
     "audit": {
       "view": "View",
@@ -40281,6 +40258,51 @@
     },
     "masked": {
       "empty": "There are no people to show."
+    },
+    "fields": {
+      "users": {
+        "identity": {
+          "first_names": "First name",
+          "last_names": "Last name"
+        }
+      }
+    },
+    "maintenance": {
+      "sweep": {
+        "title": "Retention sweep",
+        "lead": "Deletes or anonymizes what already reached its term. Always start with a dry run: it changes nothing and counts what would happen.",
+        "dryRun": "Dry run",
+        "run": "Run the sweep",
+        "dryMessage": "It changes nothing: it only counts what would be deleted.",
+        "message": "What is expired in every institution is deleted or anonymized. It cannot be undone.",
+        "dryResult": "Dry run result (nothing was changed):",
+        "result": "Sweep carried out:"
+      },
+      "restore": {
+        "title": "Backup restore",
+        "lead": "After restoring a backup, deletions already done must be applied again so nobody comes back from an old copy.",
+        "start": "Re-apply the deletions",
+        "message": "Every recorded deletion is applied again on the restored database.",
+        "result": "{{ count }} deletions were applied again."
+      },
+      "truncate": {
+        "title": "Truncate an audit chain",
+        "lead": "Only entries older than 1826 days (5 years) can be removed. A control anchor is left, with no personal data.",
+        "table": "Chain",
+        "tables": {
+          "audit": "Actions",
+          "access_log": "Sensitive reads",
+          "request_log": "Requests",
+          "erasure_ledger": "Erasure ledger"
+        },
+        "scopeKey": "Key",
+        "scopeKeyHint": "For example PLATFORM or the institution identifier.",
+        "upToSeq": "Up to entry number",
+        "upToSeqHint": "Entries up to that number are removed, if they are old enough.",
+        "run": "Truncate the chain",
+        "message": "The expired entries of this chain are removed for good.",
+        "result": "{{ count }} entries were removed."
+      }
     }
   }
 }

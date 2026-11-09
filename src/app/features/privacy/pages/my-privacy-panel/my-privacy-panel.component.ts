@@ -9,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { CLOSED_STATUSES } from '../../data-access/privacy.models';
 import { MyPrivacyStore } from '../../data-access/my-privacy.store';
 import { AaipLegendComponent } from '../../ui/aaip-legend/aaip-legend.component';
 import { AppliedTermsTableComponent } from '../../ui/applied-terms-table/applied-terms-table.component';
@@ -48,5 +49,15 @@ export class MyPrivacyPanelComponent {
 
   protected readonly overview = computed(() => this.store.overview.value());
   protected readonly overviewFailed = computed(() => this.store.overview.error() !== undefined);
+  /** While a rectification or an update is open, the data it touches is marked "under review". */
+  protected readonly underReview = computed(() =>
+    this.store
+      .rows()
+      .some(
+        request =>
+          (request.type === 'RECTIFICATION' || request.type === 'UPDATE') &&
+          !CLOSED_STATUSES.includes(request.status),
+      ),
+  );
   protected readonly loading = computed(() => this.store.overview.isLoading() && !this.overview());
 }

@@ -17,6 +17,10 @@
     <app-aaip-legend [profile]="overview()?.profile" [notice]="overview()?.aaipNotice" />
   }
 
+  @if (underReview()) {
+    <generic-callout tone="warning">{{ 'privacy.panel.underReview' | t }}</generic-callout>
+  }
+
   <generic-card>
     <section aria-labelledby="privacy-form-title" class="section">
       <h3 id="privacy-form-title">{{ 'privacy.form.title' | t }}</h3>

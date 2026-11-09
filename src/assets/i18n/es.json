@@ -576,7 +576,10 @@
       "USERS_PRIVACY_TOTP_REQUIRED": "Para resolver pedidos necesitás tener activada la verificación en dos pasos. Activala desde tu perfil, en Seguridad.",
       "USERS_RETENTION_TERM_REFUSED": "Ese plazo está por debajo del mínimo permitido. Subilo o consultá con la plataforma.",
       "USERS_RETENTION_TEMPLATE_INVALID_STATE": "Los plazos ya cambiaron de estado y esa acción no corresponde. Actualizá la pantalla.",
-      "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "Estos plazos necesitan la aprobación de otro admin de la institución antes de publicarse."
+      "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "Estos plazos necesitan la aprobación de otro admin de la institución antes de publicarse.",
+      "USERS_SEALED_IDENTITY_UNAVAILABLE": "No hay una identidad sellada para esa persona: o no fue dada de baja, o ya se eliminó al vencer su plazo.",
+      "USERS_DATA_BATCH_INVALID_STATE": "El lote cambió de estado y esa acción ya no corresponde. Si cubre a toda la institución, por ahora no se acepta. Actualizá la pantalla.",
+      "USERS_DATA_BATCH_DAILY_LIMIT": "Esta institución llegó al máximo de personas en lotes para hoy (200 por día). Probá de nuevo mañana."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -39481,7 +39484,8 @@
       "title": "Mis datos y privacidad",
       "lead": "Acá podés ver, corregir o borrar tus datos, o pedir que dejemos de usarlos para algo. Es gratis y podés hacerlo cuando quieras.",
       "loadError": "No pudimos cargar los datos de privacidad. Probá de nuevo en un rato.",
-      "loading": "Cargando…"
+      "loading": "Cargando…",
+      "underReview": "Tenés un pedido abierto de corrección o actualización: ese dato figura “en revisión” hasta que lo resolvamos."
     },
     "legend": {
       "title": "Quién cuida tus datos",
@@ -39526,12 +39530,15 @@
         "reason": "Contanos el motivo (al menos unas palabras).",
         "newValue": "Escribí el dato correcto.",
         "evidence": "Indicá cómo lo vas a demostrar.",
-        "acknowledged": "Marcá que entendiste lo que va a pasar."
+        "acknowledged": "Marcá que entendiste lo que va a pasar.",
+        "field": "Elegí qué dato querés corregir."
       },
       "review": "Revisar y enviar",
       "confirmTitle": "Confirmá tu pedido",
       "send": "Enviar pedido",
-      "sent": "Recibimos tu pedido. Te avisamos en cada paso."
+      "sent": "Recibimos tu pedido. Te avisamos en cada paso.",
+      "field": "¿Qué dato querés corregir?",
+      "fieldHint": "Por ahora se pueden corregir tu nombre y tu apellido."
     },
     "types": {
       "ACCESS": {
@@ -39710,7 +39717,8 @@
       "withdrawn": "Desististe del pedido.",
       "download": "Descargar mis datos",
       "downloadTitle": "Descargar tus datos",
-      "downloadMessage": "Vamos a descargar un archivo ZIP con tus datos. Es información personal: guardala en un lugar seguro."
+      "downloadMessage": "Vamos a descargar un archivo ZIP con tus datos. Es información personal: guardala en un lugar seguro.",
+      "downloadExpired": "La descarga venció: el archivo está disponible 7 días. Pedí el acceso de nuevo si todavía lo necesitás."
     },
     "timeline": {
       "label": "Historial del pedido",
@@ -39745,11 +39753,11 @@
           "title": "No usar mi ritmo de estudio",
           "hint": "No analizamos cuándo y cuánto estudiás para sugerirte cosas."
         },
-        "RANKING": {
+        "RANKING_VISIBILITY": {
           "title": "No aparecer en el ranking",
           "hint": "Los demás no te ven en las tablas de posiciones."
         },
-        "NON_ESSENTIAL_NOTICES": {
+        "NON_ESSENTIAL_NOTIFICATIONS": {
           "title": "No recibir avisos que no son necesarios",
           "hint": "Seguís recibiendo los avisos importantes, como los de tu cuenta."
         }
@@ -39836,9 +39844,8 @@
         "retention": "Retenciones",
         "batches": "Lotes",
         "inactivity": "Inactividad",
-        "services": "Servicios esperados",
-        "restores": "Restauraciones",
-        "audit": "Auditoría"
+        "audit": "Auditoría",
+        "maintenance": "Mantenimiento"
       }
     },
     "inbox": {
@@ -40039,18 +40046,7 @@
       "community": "Comunidad",
       "llm": "Inteligencia artificial",
       "accounting": "Economía",
-      "market": "Mercado",
-      "title": "Servicios esperados",
-      "lead": "Un pedido se cierra cuando responden todos los servicios esperados. Los que todavía no están integrados se avisan a la persona como “pendientes”.",
-      "empty": "No hay servicios cargados.",
-      "loadError": "No pudimos cargar los servicios.",
-      "integration": "Integración",
-      "integrated": "Integrado",
-      "pending": "Pendiente de integración",
-      "enable": "Esperar su respuesta",
-      "disable": "Dejar de esperarlo",
-      "toggleMessage": "Cambia qué servicios hay que esperar para cerrar los pedidos.",
-      "saved": "Guardamos el cambio."
+      "market": "Mercado"
     },
     "templates": {
       "title": "Plazos de la institución",
@@ -40151,46 +40147,21 @@
         "REJECTED": "Rechazado"
       },
       "decideMessage": "Tu respuesta se le informa al servicio.",
-      "decided": "Registramos tu respuesta."
+      "decided": "Registramos tu respuesta.",
+      "personId": "Identificador de la persona",
+      "personIdHint": "Es el identificador que figura en la ficha de la persona.",
+      "personInvalid": "El identificador no tiene el formato correcto.",
+      "reasonRequired": "Elegí un motivo.",
+      "justification": "Justificación",
+      "justificationHint": "Se guarda cifrada y queda auditada.",
+      "place": "Poner una retención",
+      "placeMessage": "La retención frena el borrado de esta persona. Está “poniéndose” hasta que todos los servicios la confirmen.",
+      "placed": "Pedimos la retención a los servicios."
     },
     "batches": {
-      "lead": "Un lote borra los datos de muchas personas a la vez y no se puede deshacer. Tiene una espera de seguridad antes de ejecutarse.",
-      "steps": {
-        "scope": "Alcance",
-        "preview": "Vista previa",
-        "review": "Revisión",
-        "confirm": "Confirmación",
-        "approval": "Segunda aprobación",
-        "quarantine": "Espera de seguridad"
-      },
-      "scope": "Alcance",
-      "scopes": {
-        "COHORT": {
-          "title": "Una cohorte",
-          "description": "Las personas de una cohorte."
-        },
-        "COURSE": {
-          "title": "Un curso",
-          "description": "Las personas de un curso."
-        },
-        "GROUP": {
-          "title": "Un grupo",
-          "description": "Las personas de un grupo."
-        },
-        "INSTITUTION": {
-          "title": "Toda la institución",
-          "description": "Todas las personas de la institución."
-        }
-      },
+      "lead": "Un lote borra los datos de varias personas a la vez y no se puede deshacer. Siempre lo aprueban dos admins distintos y espera una cuarentena antes de ejecutarse.",
       "previewLead": "Este lote alcanza a {{ members }} personas.",
       "maskedNote": "No mostramos nombres: cada persona es solo un código.",
-      "includesC": "Incluye datos que se guardan bloqueados",
-      "includesCHint": "Si lo marcás, hace falta un segundo admin.",
-      "needsSecond": "Hace falta la aprobación de un segundo admin de la institución.",
-      "singleApproval": "Alcanza con tu aprobación.",
-      "institutionWarning": "Es toda la institución: se avisa antes a los miembros y a la plataforma.",
-      "name": "Nombre del lote",
-      "nameHint": "Vas a tener que escribirlo de nuevo para confirmar.",
       "back": "Atrás",
       "next": "Siguiente",
       "create": "Crear lote",
@@ -40200,50 +40171,56 @@
       "empty": "No hay lotes.",
       "loadError": "No pudimos cargar los lotes.",
       "members": "Personas",
-      "states": {
-        "PREVIEW": "Vista previa",
-        "AWAITING_APPROVAL": "Espera aprobación",
-        "QUARANTINE": "En espera de seguridad",
-        "EXECUTED": "Ejecutado",
-        "CANCELLED": "Cancelado"
-      },
       "approve": "Aprobar",
       "approveMessage": "Confirmás que revisaste el lote.",
       "execute": "Ejecutar",
       "executeMessage": "Se borran los datos de las personas del lote. No se puede deshacer.",
       "cancel": "Cancelar",
       "cancelMessage": "El lote se cancela y no se borra nada.",
-      "updated": "Actualizamos el lote."
+      "updated": "Actualizamos el lote.",
+      "steps": {
+        "people": "Personas",
+        "preview": "Vista previa",
+        "reason": "Motivo",
+        "confirm": "Confirmación",
+        "approval": "Segunda aprobación",
+        "quarantine": "Cuarentena"
+      },
+      "people": "Personas del lote",
+      "peopleHint": "Pegá un identificador por línea (o separados por comas).",
+      "peopleInvalid": "{{ count }} identificadores no tienen el formato correcto.",
+      "person": "Persona",
+      "reason": "Motivo del lote",
+      "reasonHint": "Se guarda cifrado y queda auditado.",
+      "twoApprovers": "Hacen falta dos aprobadores distintos; después de la segunda aprobación empieza la cuarentena (72 horas por defecto).",
+      "number": "Número",
+      "approvals": "Aprobaciones",
+      "quarantineUntil": "Cuarentena hasta",
+      "states": {
+        "PENDING_APPROVAL": "Espera aprobación",
+        "AWAITING_APPROVAL": "Espera aprobación",
+        "APPROVED": "Aprobado, en cuarentena",
+        "QUARANTINE": "En cuarentena",
+        "EXECUTED": "Ejecutado",
+        "CANCELLED": "Cancelado"
+      }
     },
     "inactivity": {
       "lead": "Antes de dar de baja una cuenta inactiva se avisa por correo. Sin aviso entregado no hay baja.",
       "loadError": "No pudimos cargar la inactividad.",
-      "states": {
-        "PREVIEW": "Vista previa",
-        "WARNING_ISSUED": "Avisos enviados",
-        "EXPIRED": "Plazo cumplido",
-        "CANCELLED": "Cancelado"
-      },
-      "preview": "Personas que recibirían aviso",
-      "sent": "Avisos enviados",
-      "bouncedLabel": "Avisos rebotados",
-      "bounced": "{{ count }} avisos no llegaron: hay que seguirlos a mano."
-    },
-    "restores": {
-      "title": "Restauraciones",
-      "lead": "Después de restaurar una copia se vuelven a aplicar los borrados ya hechos, para que nadie vuelva desde una copia vieja.",
-      "start": "Iniciar restauración",
-      "confirmMessage": "Se reaplican los borrados sobre este servicio. Escribí su nombre para confirmar.",
-      "started": "Inicio",
-      "started_ok": "Empezó la restauración.",
-      "empty": "No hay restauraciones.",
-      "loadError": "No pudimos cargar las restauraciones.",
-      "states": {
-        "STARTED": "Iniciada",
-        "REAPPLYING": "Reaplicando borrados",
-        "COMPLETED": "Completa",
-        "FAILED": "Falló"
-      }
+      "preview": "Ver vista previa",
+      "days": "Días sin ingresar",
+      "daysHint": "Mínimo {{ min }} días.",
+      "daysInvalid": "Poné un número entero de {{ min }} o más.",
+      "found": "{{ count }} cuentas sin ingresar hace {{ days }} días o más.",
+      "maskedNote": "No mostramos nombres: cada persona es solo un código.",
+      "warn": "Enviar avisos",
+      "warnMessage": "Se avisa por correo a {{ count }} personas que se las va a dar de baja si no ingresan.",
+      "warned": "Enviamos los avisos.",
+      "batch": "Armar el lote de bajas",
+      "batchMessage": "Arma un lote solo con las cuentas a las que el aviso llegó. Después necesita dos aprobadores y la cuarentena.",
+      "batched": "Armamos el lote.",
+      "noWarningNoRemoval": "Sin aviso entregado no hay baja por inactividad."
     },
     "audit": {
       "view": "Ver",
@@ -40281,6 +40258,51 @@
     },
     "masked": {
       "empty": "No hay personas para mostrar."
+    },
+    "fields": {
+      "users": {
+        "identity": {
+          "first_names": "Nombre",
+          "last_names": "Apellido"
+        }
+      }
+    },
+    "maintenance": {
+      "sweep": {
+        "title": "Barrido por vencimiento",
+        "lead": "Borra o anonimiza lo que ya cumplió su plazo. Empezá siempre con una corrida de prueba: no cambia nada y cuenta qué pasaría.",
+        "dryRun": "Corrida de prueba",
+        "run": "Ejecutar el barrido",
+        "dryMessage": "No cambia nada: solo cuenta lo que se borraría.",
+        "message": "Se borra o anonimiza lo vencido de todas las instituciones. No se puede deshacer.",
+        "dryResult": "Resultado de la prueba (no se cambió nada):",
+        "result": "Barrido ejecutado:"
+      },
+      "restore": {
+        "title": "Restauración de copias",
+        "lead": "Después de restaurar una copia hay que volver a aplicar los borrados ya hechos, para que nadie vuelva desde una copia vieja.",
+        "start": "Reaplicar los borrados",
+        "message": "Se reaplican todos los borrados registrados sobre la base restaurada.",
+        "result": "Se reaplicaron {{ count }} borrados."
+      },
+      "truncate": {
+        "title": "Truncar una cadena de auditoría",
+        "lead": "Solo se pueden quitar entradas de más de 1826 días (5 años). Queda un ancla de control, sin datos de nadie.",
+        "table": "Cadena",
+        "tables": {
+          "audit": "Acciones",
+          "access_log": "Lecturas sensibles",
+          "request_log": "Solicitudes",
+          "erasure_ledger": "Libro de bajas"
+        },
+        "scopeKey": "Clave",
+        "scopeKeyHint": "Por ejemplo, PLATFORM o el identificador de la institución.",
+        "upToSeq": "Hasta la entrada número",
+        "upToSeqHint": "Se quitan las entradas hasta ese número, si son lo bastante viejas.",
+        "run": "Truncar la cadena",
+        "message": "Se quitan para siempre las entradas vencidas de esta cadena.",
+        "result": "Se quitaron {{ count }} entradas."
+      }
     }
   }
 }

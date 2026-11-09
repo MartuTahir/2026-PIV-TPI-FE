@@ -46,16 +46,13 @@
         <app-privacy-retention-tab [scope]="scope" />
       }
       @case ('batches') {
-        <app-privacy-batches-tab [scope]="scope" />
+        <app-privacy-batches-tab />
       }
       @case ('inactivity') {
-        <app-privacy-inactivity-tab [scope]="scope" />
+        <app-privacy-inactivity-tab />
       }
-      @case ('services') {
-        <app-privacy-services-tab />
-      }
-      @case ('restores') {
-        <app-privacy-restores-tab />
+      @case ('maintenance') {
+        <app-privacy-maintenance-tab />
       }
       @case ('audit') {
         <app-privacy-audit-tab [scope]="scope" />

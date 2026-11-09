@@ -15,21 +15,22 @@ import type {
   CalendarDay,
   ChainVerification,
   DataBatch,
+  InactiveAccount,
   DataRequest,
   DecisionBody,
   Elevation,
   ExecutionStatus,
-  ExpectedService,
   Floor,
   HoldRequest,
-  InactivityRun,
   InboxQuery,
   InboxSummary,
   InventoryItem,
   Page,
   PrivacyProfile,
   PrivacyScope,
-  RestoreRun,
+  RestoreResult,
+  SweepResult,
+  TruncateResult,
   RetentionHold,
   RetentionTemplate,
   SealedIdentityReveal,
@@ -328,10 +329,34 @@ export class PrivacyConsoleApi {
     );
   }
 
-  // ---- TODO(PR 3): holds, batches, inactivity, services, restores ------------------------------
+  // ---- retention holds (PR 3 contract) -------------------------------------------------------
 
   holdsResource(scope: () => PrivacyScope): HttpResourceRef<readonly RetentionHold[] | undefined> {
     return this.read<readonly RetentionHold[]>(scope, () => 'retention-holds');
+  }
+
+  placeHold(
+    scope: PrivacyScope,
+    body: { userId: string; reasonCode: string; justification?: string },
+    confirmation: StrongConfirmation,
+  ): Observable<RetentionHold> {
+    return this.http.post<RetentionHold, Confirmed & typeof body>(
+      this.url(scope, 'retention-holds'),
+      { ...body, confirmation },
+      { context: skipErrorToast() },
+    );
+  }
+
+  releaseHold(
+    scope: PrivacyScope,
+    id: string,
+    confirmation: StrongConfirmation,
+  ): Observable<RetentionHold> {
+    return this.http.post<RetentionHold, Confirmed>(
+      this.url(scope, `retention-holds/${encodeURIComponent(id)}/release`),
+      { confirmation },
+      { context: skipErrorToast() },
+    );
   }
 
   holdRequestsResource(
@@ -345,89 +370,106 @@ export class PrivacyConsoleApi {
     id: string,
     accept: boolean,
     confirmation: StrongConfirmation,
-  ): Observable<unknown> {
-    return this.http.post<unknown, Confirmed & { accept: boolean }>(
-      this.url(scope, `retention-hold-requests/${encodeURIComponent(id)}/decision`),
-      { accept, confirmation },
-      { context: skipErrorToast() },
-    );
-  }
-
-  releaseHold(
-    scope: PrivacyScope,
-    id: string,
-    confirmation: StrongConfirmation,
-  ): Observable<unknown> {
-    return this.http.post<unknown, Confirmed>(
-      this.url(scope, `retention-holds/${encodeURIComponent(id)}/release`),
+  ): Observable<HoldRequest> {
+    return this.http.post<HoldRequest, Confirmed>(
+      this.url(
+        scope,
+        `retention-hold-requests/${encodeURIComponent(id)}/${accept ? 'accept' : 'reject'}`,
+      ),
       { confirmation },
       { context: skipErrorToast() },
     );
   }
 
-  batchesResource(scope: () => PrivacyScope): HttpResourceRef<readonly DataBatch[] | undefined> {
-    return this.read<readonly DataBatch[]>(scope, () => 'data-batches');
+  // ---- batches and inactivity (organization only, PR 3 contract) -----------------------------
+
+  batchesResource(): HttpResourceRef<readonly DataBatch[] | undefined> {
+    return this.read<readonly DataBatch[]>(
+      () => 'admin',
+      () => 'data-batches',
+    );
   }
 
   createBatch(
-    scope: PrivacyScope,
-    body: { name: string; scope: string; includesCategoryC: boolean },
+    body: { userIds: readonly string[]; reason: string; kind?: string },
     confirmation: StrongConfirmation,
   ): Observable<DataBatch> {
     return this.http.post<DataBatch, Confirmed & typeof body>(
-      this.url(scope, 'data-batches'),
+      this.url('admin', 'data-batches'),
       { ...body, confirmation },
       { context: skipErrorToast() },
     );
   }
 
+  /** `execute` asks to type the batch number in `typedScope`. */
   batchAction(
-    scope: PrivacyScope,
     id: string,
     action: 'approve' | 'cancel' | 'execute',
     confirmation: StrongConfirmation,
   ): Observable<DataBatch> {
     return this.http.post<DataBatch, Confirmed>(
-      this.url(scope, `data-batches/${encodeURIComponent(id)}/${action}`),
+      this.url('admin', `data-batches/${encodeURIComponent(id)}/${action}`),
       { confirmation },
       { context: skipErrorToast() },
     );
   }
 
-  inactivityResource(scope: () => PrivacyScope): HttpResourceRef<InactivityRun | undefined> {
-    return this.read<InactivityRun>(scope, () => 'inactivity');
-  }
-
-  servicesResource(): HttpResourceRef<readonly ExpectedService[] | undefined> {
-    return this.read<readonly ExpectedService[]>(
-      () => 'platform',
-      () => 'services',
+  /** Accounts without a login for `days` (30 or more); `days` null asks nothing. */
+  inactivePreviewResource(
+    days: () => number | null,
+  ): HttpResourceRef<readonly InactiveAccount[] | undefined> {
+    return this.read<readonly InactiveAccount[]>(
+      () => 'admin',
+      () => (days() === null ? null : 'inactivity/preview'),
+      () => ({ days: days() ?? 0 }),
     );
   }
 
-  setService(
-    service: string,
-    enabled: boolean,
-    confirmation: StrongConfirmation,
-  ): Observable<unknown> {
-    return this.http.put<unknown, Confirmed & { enabled: boolean }>(
-      this.url('platform', `services/${encodeURIComponent(service)}`),
-      { enabled, confirmation },
+  warnInactive(days: number, confirmation: StrongConfirmation): Observable<unknown> {
+    return this.http.post<unknown, Confirmed & { days: number }>(
+      this.url('admin', 'inactivity/warnings'),
+      { days, confirmation },
       { context: skipErrorToast() },
     );
   }
 
-  restoresResource(): HttpResourceRef<readonly RestoreRun[] | undefined> {
-    return this.read<readonly RestoreRun[]>(
-      () => 'platform',
-      () => 'restores',
+  /** Builds a batch from the accounts whose warning was delivered: no removal without a notice. */
+  batchInactive(confirmation: StrongConfirmation): Observable<DataBatch> {
+    return this.http.post<DataBatch, Confirmed>(
+      this.url('admin', 'inactivity/batches'),
+      { confirmation },
+      { context: skipErrorToast() },
     );
   }
 
-  startRestore(service: string, confirmation: StrongConfirmation): Observable<RestoreRun> {
-    return this.http.post<RestoreRun, Confirmed & { service: string }>(
+  // ---- platform maintenance (PR 3 contract) --------------------------------------------------
+
+  /** `dry_run` is the default; a real run asks to type `SWEEP`. */
+  sweep(dryRun: boolean, confirmation: StrongConfirmation): Observable<SweepResult> {
+    return this.http.post<SweepResult, Confirmed & { dryRun: boolean }>(
+      this.url('platform', 'retention-sweeps'),
+      { dryRun, confirmation },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** Re-applies the erasures already made after a backup restore; asks to type `RESTORE`. */
+  restore(confirmation: StrongConfirmation): Observable<RestoreResult> {
+    return this.http.post<RestoreResult, Confirmed>(
       this.url('platform', 'restores'),
-      { service, confirmation },
+      { confirmation },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** Truncates the expired prefix of a chain; asks to type `<table>:<scopeKey>`. */
+  truncateChain(
+    body: { table: string; scopeKey: string; upToSeq: number },
+    confirmation: StrongConfirmation,
+  ): Observable<TruncateResult> {
+    return this.http.post<TruncateResult, Confirmed & typeof body>(
+      this.url('platform', 'chains/truncate'),
+      { ...body, confirmation },
       { context: skipErrorToast() },
     );
   }

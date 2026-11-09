@@ -1,10 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericInput,
+  GenericSelect,
   GenericTable,
   GenericTableCell,
+  GenericTextarea,
+  type GenericSelectOption,
   type GenericTableColumn,
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -17,10 +21,13 @@ import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { PrivacyScope } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as const;
+
 /**
- * Retention holds and the hold requests of other services (TODO(PR 3): mocked). A hold is active
- * only when every expected service acknowledged it: while some are missing it shows "placing" and
- * no erasure goes out. Releasing and answering a request ask the double confirmation.
+ * Retention holds and the hold requests of other services. A hold is ACTIVE only when every
+ * expected service acknowledged it: until then it shows "being placed" with how many answered, and
+ * no erasure goes out. Placing, releasing and answering a request ask the double confirmation.
  */
 @Component({
   selector: 'app-privacy-retention-tab',
@@ -30,14 +37,46 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
+    GenericInput,
+    GenericSelect,
     GenericTable,
     GenericTableCell,
+    GenericTextarea,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3>{{ 'privacy.retention.holds' | t }}</h3>
     <p class="lead">{{ 'privacy.retention.holdsLead' | t }}</p>
+
+    <div class="place">
+      <generic-input
+        [label]="'privacy.retention.personId' | t"
+        [hint]="'privacy.retention.personIdHint' | t"
+        [error]="showErrors() && !personValid() ? ('privacy.retention.personInvalid' | t) : ''"
+        [value]="userId()"
+        (valueChange)="userId.set($event.trim())"
+      />
+      <generic-select
+        [label]="'privacy.retention.reason' | t"
+        [options]="reasonOptions()"
+        [value]="reasonCode()"
+        [error]="showErrors() && !reasonCode() ? ('privacy.retention.reasonRequired' | t) : ''"
+        (valueChange)="reasonCode.set($event)"
+      />
+      <generic-textarea
+        [label]="'privacy.retention.justification' | t"
+        [rows]="2"
+        [maxLength]="2000"
+        [hint]="'privacy.retention.justificationHint' | t"
+        [value]="justification()"
+        (valueChange)="justification.set($event)"
+      />
+      <generic-button variant="primary" [disabled]="!canWrite()" (click)="place()">
+        {{ 'privacy.retention.place' | t }}
+      </generic-button>
+    </div>
+
     @if (holds.error()) {
       <app-error-state
         [description]="'privacy.retention.loadError' | t"
@@ -55,18 +94,19 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
         <ng-template genericTableCell="stateName" let-row>
           <generic-badge
             [tone]="
-              row['state'] === 'ACTIVE'
+              row['status'] === 'ACTIVE'
                 ? 'gold'
-                : row['state'] === 'PLACING'
+                : row['status'] === 'PLACING'
                   ? 'primary'
                   : 'neutral'
             "
           >
-            {{ 'privacy.retention.states.' + row['state'] | t }} {{ row['ack'] }}
+            {{ 'privacy.retention.states.' + row['status'] | t }}
+            {{ row['answers'] }}
           </generic-badge>
         </ng-template>
         <ng-template genericTableCell="act" let-row>
-          @if (row['state'] !== 'RELEASED') {
+          @if (row['status'] !== 'RELEASED') {
             <generic-button
               size="sm"
               variant="secondary"
@@ -130,6 +170,13 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
       margin: 0 0 var(--space-3, 0.75rem);
       color: var(--tpi-text-secondary);
     }
+    .place {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      gap: var(--space-3, 0.75rem);
+      align-items: end;
+      margin-bottom: var(--space-4, 1rem);
+    }
   `,
 })
 export class RetentionTabComponent {
@@ -141,7 +188,25 @@ export class RetentionTabComponent {
   readonly scope = input.required<PrivacyScope>();
   protected readonly holds = this.api.holdsResource(this.scope);
   protected readonly requests = this.api.holdRequestsResource(this.scope);
-  protected readonly canWrite = computed(() => this.permissions.can('manageRetentionHolds'));
+  protected readonly canWrite = computed(() =>
+    this.permissions.can(
+      this.scope() === 'platform' ? 'writePlatformRetention' : 'manageRetentionHolds',
+    ),
+  );
+
+  protected readonly userId = signal('');
+  protected readonly reasonCode = signal('');
+  protected readonly justification = signal('');
+  protected readonly showErrors = signal(false);
+  protected readonly personValid = computed(() => UUID.test(this.userId()));
+
+  protected readonly reasonOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return REASONS.map(value => ({
+      value,
+      label: this.i18n.t(`privacy.retention.reasons.${value}`),
+    }));
+  });
 
   protected readonly holdColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -157,11 +222,15 @@ export class RetentionTabComponent {
     return (this.holds.value() ?? []).map(hold => ({
       id: hold.id,
       // A person is only ever a pseudonym here.
-      ref: `#${hold.userRef.slice(-6)}`,
-      reasonName: this.i18n.t(`privacy.retention.reasons.${hold.reasonCode}`),
-      state: hold.state,
+      ref: `#${hold.userId.slice(-6)}`,
+      reasonName: this.reasonName(hold.reasonCode),
+      status: hold.status,
       stateName: '',
-      ack: hold.state === 'PLACING' ? `${hold.acknowledged}/${hold.expected}` : '',
+      // While some services have not answered, say how many did.
+      answers:
+        hold.status === 'PLACING'
+          ? `${hold.acknowledged.length}/${hold.expectedServices.length}`
+          : '',
       act: '',
     }));
   });
@@ -178,11 +247,42 @@ export class RetentionTabComponent {
     return (this.requests.value() ?? []).map(request => ({
       id: request.id,
       serviceName: this.i18n.t(`privacy.services.${request.service}`),
-      reasonName: this.i18n.t(`privacy.retention.reasons.${request.reasonCode}`),
+      reasonName: this.reasonName(request.reasonCode),
       status: request.status,
       act: '',
     }));
   });
+
+  /** A reason code the dictionary does not know is shown as it is, never as a missing key. */
+  private reasonName(code: string): string {
+    const key = `privacy.retention.reasons.${code}`;
+    const text = this.i18n.t(key);
+    return text === key ? code : text;
+  }
+
+  protected place(): void {
+    this.showErrors.set(true);
+    if (!this.personValid() || !this.reasonCode()) return;
+    const scope = this.scope();
+    const body = {
+      userId: this.userId(),
+      reasonCode: this.reasonCode(),
+      justification: this.justification().trim() || undefined,
+    };
+    this.flow.ask({
+      title: this.i18n.t('privacy.retention.place'),
+      message: this.i18n.t('privacy.retention.placeMessage'),
+      successKey: 'privacy.retention.placed',
+      run: confirmation => this.api.placeHold(scope, body, confirmation),
+      done: () => {
+        this.userId.set('');
+        this.reasonCode.set('');
+        this.justification.set('');
+        this.showErrors.set(false);
+        this.holds.reload();
+      },
+    });
+  }
 
   protected release(id: unknown): void {
     const scope = this.scope();

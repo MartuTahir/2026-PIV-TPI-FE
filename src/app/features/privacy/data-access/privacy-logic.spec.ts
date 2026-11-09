@@ -118,6 +118,7 @@ describe('request form model', () => {
       'reason',
     ]);
     expect(draftProblems({ ...EMPTY_DRAFT, type: 'RECTIFICATION', acknowledged: true })).toEqual([
+      'field',
       'newValue',
       'evidence',
     ]);
@@ -138,7 +139,7 @@ describe('request form model', () => {
       confirmation,
     );
     expect(access.scopeDataKeys).toBeUndefined();
-    expect(access.newValue).toBeUndefined();
+    expect(access.items).toBeUndefined();
     const erasure = toCreateBody(
       {
         ...EMPTY_DRAFT,
@@ -151,6 +152,23 @@ describe('request form model', () => {
     );
     expect(erasure.scopeDataKeys).toEqual(['users.profile']);
     expect(erasure.reason).toBe('motivo');
+  });
+
+  it('sends a rectification as one item with the field, the value and the proof', () => {
+    const body = toCreateBody(
+      {
+        ...EMPTY_DRAFT,
+        type: 'RECTIFICATION',
+        field: 'users.identity:first_names',
+        newValue: ' Ana ',
+        evidenceRef: ' DNI ',
+        acknowledged: true,
+      },
+      { password: 'x', twoFactorCode: '123456' },
+    );
+    expect(body.items).toEqual([
+      { dataKey: 'users.identity', fieldName: 'first_names', newValue: 'Ana', evidenceRef: 'DNI' },
+    ]);
   });
 
   it('refuses to build a body without a type', () => {

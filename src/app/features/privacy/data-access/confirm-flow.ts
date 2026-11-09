@@ -20,6 +20,8 @@ export interface ConfirmRequest {
   readonly run: (confirmation: StrongConfirmation) => Observable<unknown>;
   /** Called once the action succeeded, after the dialog closed. */
   readonly done?: () => void;
+  /** A text of this screen for a failure it knows (e.g. an expired download); `null` uses the common one. */
+  readonly errorText?: (error: unknown) => string | null;
   /** Called when the person closes the dialog without confirming. */
   readonly cancelled?: () => void;
   /** Translation key of the success toast. */
@@ -69,7 +71,8 @@ export class ConfirmFlow {
       error: (error: unknown) => {
         this.busy.set(false);
         this.error.set(
-          error instanceof ApiError ? error.message : this.i18n.t('privacy.errors.generic'),
+          request.errorText?.(error) ??
+            (error instanceof ApiError ? error.message : this.i18n.t('privacy.errors.generic')),
         );
       },
     });

@@ -1,6 +1,7 @@
 import type {
   CreateRequestBody,
   PrivacyRequestType,
+  RectificationItem,
   RequesterType,
   ResponseChannel,
   StrongConfirmation,
@@ -35,8 +36,11 @@ export interface RequestDraft {
   readonly requesterType: RequesterType;
   readonly scopeDataKeys: readonly string[];
   readonly reason: string;
+  /** Which field of the person to correct, as `<data_key>:<field_name>`. */
+  readonly field: string;
   readonly newValue: string;
-  readonly evidenceNote: string;
+  /** A note about the proof; the proof itself is shown to the staff. */
+  readonly evidenceRef: string;
   readonly responseChannel: ResponseChannel;
   /** The person confirmed the summary ("I understand what will happen"). */
   readonly acknowledged: boolean;
@@ -47,8 +51,9 @@ export const EMPTY_DRAFT: RequestDraft = {
   requesterType: 'SELF',
   scopeDataKeys: [],
   reason: '',
+  field: '',
   newValue: '',
-  evidenceNote: '',
+  evidenceRef: '',
   responseChannel: 'SCREEN',
   acknowledged: false,
 };
@@ -74,7 +79,7 @@ export function requesterAllowed(type: PrivacyRequestType | '', requester: Reque
 }
 
 export type DraftProblem =
-  'type' | 'requester' | 'reason' | 'newValue' | 'evidence' | 'acknowledged';
+  'type' | 'requester' | 'reason' | 'field' | 'newValue' | 'evidence' | 'acknowledged';
 
 /** What still blocks sending the request, in the order the form shows it. */
 export function draftProblems(draft: RequestDraft): DraftProblem[] {
@@ -82,10 +87,34 @@ export function draftProblems(draft: RequestDraft): DraftProblem[] {
   if (!draft.type) problems.push('type');
   if (!requesterAllowed(draft.type, draft.requesterType)) problems.push('requester');
   if (needsReason(draft.type) && draft.reason.trim().length < 5) problems.push('reason');
+  if (needsValue(draft.type) && draft.field === '') problems.push('field');
   if (needsValue(draft.type) && draft.newValue.trim().length === 0) problems.push('newValue');
-  if (needsValue(draft.type) && draft.evidenceNote.trim().length === 0) problems.push('evidence');
+  if (needsValue(draft.type) && draft.evidenceRef.trim().length === 0) problems.push('evidence');
   if (!draft.acknowledged) problems.push('acknowledged');
   return problems;
+}
+
+/** Fields of the person that can be corrected today: `users.identity`. */
+export const RECTIFIABLE_FIELDS: readonly {
+  readonly dataKey: string;
+  readonly fieldName: string;
+}[] = [
+  { dataKey: 'users.identity', fieldName: 'first_names' },
+  { dataKey: 'users.identity', fieldName: 'last_names' },
+];
+
+export function fieldId(field: { dataKey: string; fieldName: string }): string {
+  return `${field.dataKey}:${field.fieldName}`;
+}
+
+function toItem(draft: RequestDraft): RectificationItem {
+  const [dataKey, fieldName] = draft.field.split(':');
+  return {
+    dataKey,
+    fieldName,
+    newValue: draft.newValue.trim(),
+    evidenceRef: draft.evidenceRef.trim(),
+  };
 }
 
 /** The body of the request; the strong confirmation is added by the dialog. */
@@ -101,8 +130,7 @@ export function toCreateBody(
       usesScope(draft.type) && draft.scopeDataKeys.length > 0 ? draft.scopeDataKeys : undefined,
     reason: draft.reason.trim() || undefined,
     responseChannel: draft.responseChannel,
-    newValue: needsValue(draft.type) ? draft.newValue.trim() : undefined,
-    evidenceNote: needsValue(draft.type) ? draft.evidenceNote.trim() : undefined,
+    items: needsValue(draft.type) ? [toItem(draft)] : undefined,
     confirmation,
   };
 }

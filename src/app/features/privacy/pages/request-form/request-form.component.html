@@ -57,6 +57,15 @@
     }
 
     @if (needsValue()) {
+      <generic-select
+        [label]="'privacy.form.field' | t"
+        [required]="true"
+        [options]="fieldOptions()"
+        [value]="draft().field"
+        [hint]="'privacy.form.fieldHint' | t"
+        [error]="problem('field')"
+        (valueChange)="patch({ field: $event })"
+      />
       <generic-textarea
         [label]="'privacy.form.newValue' | t"
         [required]="true"
@@ -67,7 +76,7 @@
         [value]="draft().newValue"
         (valueChange)="patch({ newValue: $event })"
       />
-      <!-- TODO(PR 3): swap this note for the evidence upload once the endpoint exists. -->
+      <!-- The contract keeps a reference to the proof (`evidence_ref`); there is no upload yet. -->
       <generic-textarea
         [label]="'privacy.form.evidence' | t"
         [required]="true"
@@ -75,8 +84,8 @@
         [maxLength]="500"
         [hint]="'privacy.form.evidenceHint' | t"
         [error]="problem('evidence')"
-        [value]="draft().evidenceNote"
-        (valueChange)="patch({ evidenceNote: $event })"
+        [value]="draft().evidenceRef"
+        (valueChange)="patch({ evidenceRef: $event })"
       />
     }
 

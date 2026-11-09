@@ -26,6 +26,8 @@ import { PrivacyApi } from '../../data-access/privacy.api';
 import {
   DEADLINE_BY_TYPE,
   EMPTY_DRAFT,
+  RECTIFIABLE_FIELDS,
+  fieldId,
   FORM_TYPES,
   draftProblems,
   needsReason,
@@ -118,6 +120,14 @@ export class RequestFormComponent {
       value,
       label: this.i18n.t(`privacy.requesters.${value}`),
       disabled: value === 'HEIR' && this.draft().type !== 'ACCESS',
+    }));
+  });
+
+  protected readonly fieldOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return RECTIFIABLE_FIELDS.map(field => ({
+      value: fieldId(field),
+      label: this.i18n.t(`privacy.fields.${field.dataKey}.${field.fieldName}`),
     }));
   });
 

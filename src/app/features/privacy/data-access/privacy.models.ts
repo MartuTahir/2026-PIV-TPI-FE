@@ -1,8 +1,8 @@
 /**
  * Wire models of the privacy (ARCO) API of tpi-users, in camelCase: the global case-converter
  * interceptor translates the snake_case wire. The contract is `docs/privacy/openapi-privacy.json`
- * of tpi-users (branch `feature/privacy-requests`). Types marked `TODO(PR 3)` are provisional
- * and mocked: tpi-users PR 3 owns their contract.
+ * of tpi-users (branches `feature/privacy-requests` and `feature/privacy-erasure`). Types marked
+ * `TODO(PR 3)` are provisional and mocked: they have no endpoint in the contract yet.
  */
 
 export const REQUEST_TYPES = [
@@ -131,11 +131,17 @@ export interface CreateRequestBody {
   readonly scopeDataKeys?: readonly string[];
   readonly reason?: string;
   readonly responseChannel?: ResponseChannel;
-  /** TODO(PR 3): the rectification value travels encrypted in a request item. */
-  readonly newValue?: string;
-  /** TODO(PR 3): replaced by an evidence upload (`POST /me/data-requests/evidence`). */
-  readonly evidenceNote?: string;
+  /** One item per data point to correct; required in RECTIFICATION and UPDATE. */
+  readonly items?: readonly RectificationItem[];
   readonly confirmation: StrongConfirmation;
+}
+
+/** A data point to correct (`RectificationItemBody`). `evidenceRef` is a note about the proof. */
+export interface RectificationItem {
+  readonly dataKey: string;
+  readonly fieldName: string;
+  readonly newValue: string;
+  readonly evidenceRef?: string;
 }
 
 export interface IntakeBody extends CreateRequestBody {
@@ -274,70 +280,93 @@ export interface AppliedTerm {
   readonly termDays: number | null;
 }
 
-/** TODO(PR 3): seeded objections applied instantly (study rhythm, ranking, notices). */
+/** The functions a person may object to at once; any other objection goes through a request. */
+export const SEEDED_OBJECTIONS = [
+  'STUDY_RHYTHM',
+  'RANKING_VISIBILITY',
+  'NON_ESSENTIAL_NOTIFICATIONS',
+] as const;
+export type SeededObjection = (typeof SEEDED_OBJECTIONS)[number];
+
 export interface Objection {
-  readonly function: string;
+  readonly functionCode: string;
   readonly active: boolean;
+  readonly updatedAt?: string | null;
 }
 
-/** TODO(PR 3): single source of truth of the AI transfer; starts without consent. */
+/** Single source of truth of the AI transfer; starts without consent. */
 export interface AiConsent {
   readonly granted: boolean;
   readonly updatedAt?: string | null;
 }
 
+/** The states a hold goes through; the wire carries the code as text. */
+export type HoldStatus = 'PLACING' | 'ACTIVE' | 'RELEASED';
+
+/** A hold is ACTIVE only when every expected service acknowledged it; until then it is PLACING. */
 export interface RetentionHold {
   readonly id: string;
-  readonly userRef: string;
+  readonly userId: string;
   readonly reasonCode: string;
-  readonly state: 'PLACING' | 'ACTIVE' | 'RELEASED';
-  readonly acknowledged: number;
-  readonly expected: number;
+  readonly status: string;
+  readonly expectedServices: readonly string[];
+  readonly acknowledged: readonly string[];
+  readonly placedAt?: string;
+  readonly activatedAt?: string | null;
+  readonly releasedAt?: string | null;
 }
 
 export interface HoldRequest {
   readonly id: string;
   readonly service: string;
+  readonly userId?: string;
   readonly reasonCode: string;
-  readonly status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  readonly status: string;
+  readonly holdId?: string | null;
+  readonly requestedAt?: string;
+  readonly expiresAt?: string | null;
 }
 
-export type BatchScope = 'COHORT' | 'COURSE' | 'GROUP' | 'INSTITUTION';
+export interface BatchMember {
+  readonly userId: string;
+  readonly status?: string;
+  readonly requestId?: string | null;
+  readonly detail?: string | null;
+  readonly underHold?: boolean;
+}
 
+/** Always needs two different approvers, then a quarantine, and only then it runs. */
 export interface DataBatch {
   readonly id: string;
-  readonly name: string;
-  readonly scope: BatchScope;
-  readonly members: number;
-  readonly includesCategoryC: boolean;
-  readonly status: 'PREVIEW' | 'AWAITING_APPROVAL' | 'QUARANTINE' | 'EXECUTED' | 'CANCELLED';
+  readonly number: string;
+  readonly kind?: string;
+  readonly status: string;
   readonly approvals: number;
-  readonly approvalsNeeded: number;
-  readonly quarantineEndsAt?: string | null;
+  readonly approvalsRequired: number;
+  readonly members: readonly BatchMember[];
+  readonly quarantineUntil?: string | null;
+  readonly executedAt?: string | null;
 }
 
-export interface InactivityRun {
-  readonly id: string;
-  readonly previewCount: number;
-  readonly warningsSent: number;
-  readonly warningsBounced: number;
-  readonly status: 'PREVIEW' | 'WARNING_ISSUED' | 'EXPIRED' | 'CANCELLED';
+export interface InactiveAccount {
+  readonly userId: string;
+  readonly lastLogin?: string | null;
 }
 
-export interface ExpectedService {
-  readonly service: string;
-  readonly integrated: boolean;
-  readonly enabled: boolean;
+export interface SweepResult {
+  readonly dryRun: boolean;
+  readonly counts: Readonly<Record<string, number>>;
 }
 
-export interface RestoreRun {
-  readonly id: string;
-  readonly service: string;
-  readonly status: 'STARTED' | 'REAPPLYING' | 'COMPLETED' | 'FAILED';
-  readonly startedAt: string;
+export interface RestoreResult {
+  readonly reapplied: number;
 }
 
-/** Identity unsealed on a legal cause (`RevealedIdentityResponse`, PR 3 contract). */
+export interface TruncateResult {
+  readonly removed: number;
+}
+
+/** Identity unsealed on a legal cause (`RevealedIdentityResponse`). */
 export interface SealedIdentityReveal {
   readonly identity: IdentityBlock;
   readonly retainUntil?: string;

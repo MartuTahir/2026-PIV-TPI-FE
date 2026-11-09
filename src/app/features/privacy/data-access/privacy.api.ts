@@ -27,9 +27,6 @@ import type {
   Term,
 } from './privacy.models';
 
-/** Wire name of the seeded objections that apply at once (study rhythm, ranking, notices). */
-export const SEEDED_OBJECTIONS = ['STUDY_RHYTHM', 'RANKING', 'NON_ESSENTIAL_NOTICES'] as const;
-
 /**
  * Calls of the person who exercises their own rights. Every command is quiet (`skipErrorToast`)
  * because the dialog or the form that sent it explains the failure; every read is a resource whose
@@ -95,7 +92,7 @@ export class PrivacyApi {
     );
   }
 
-  /** TODO(PR 3): the access export (ZIP) is not in the contract yet. */
+  /** The ZIP of an approved access request, available for 7 days; later or for anyone else: 404. */
   exportAccess(id: string, confirmation: StrongConfirmation): Observable<Blob> {
     return mapBlobProblem(
       this.client.post(
@@ -114,10 +111,10 @@ export class PrivacyApi {
     });
   }
 
-  /** TODO(PR 3): objections apply at once. */
-  objectionsResource(): HttpResourceRef<readonly Objection[] | undefined> {
-    return this.http.resource<readonly Objection[]>(() => ({
-      url: API.privacyMyObjections,
+  /** One seeded function: the contract reads and writes them one by one. */
+  objectionResource(functionCode: string): HttpResourceRef<Objection | undefined> {
+    return this.http.resource<Objection>(() => ({
+      url: API.privacyMyObjection(functionCode),
       context: this.quiet(),
     }));
   }
@@ -134,7 +131,7 @@ export class PrivacyApi {
     );
   }
 
-  /** TODO(PR 3): the AI transfer consent starts withdrawn until the person grants it. */
+  /** The AI transfer consent starts withdrawn until the person grants it. */
   aiConsentResource(): HttpResourceRef<AiConsent | undefined> {
     return this.http.resource<AiConsent>(() => ({
       url: API.privacyMyAiConsent,
