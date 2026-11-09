@@ -3348,9 +3348,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     void this.router.navigateByUrl(this.backLink());
   }
 
-  /** Asked by the route guard: a draft holds the navigation and opens the confirmation. */
+  /**
+   * Asked by the route guard: a draft holds the navigation and opens the confirmation. While a save
+   * is running the navigation is held without asking: leaving would cancel the publish and the
+   * node enabling that follow the save, and the node would stay hidden for the students.
+   */
   canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+    if (this.leaveConfirmed) return true;
+    if (this.saving()) return false;
+    if (!this.hasUnsavedChanges()) return true;
     if (!this.pendingNavigation()) this.pendingNavigation.set({ url: targetUrl });
     return false;
   }
@@ -3371,7 +3377,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.hasUnsavedChanges()) return;
+    if (!this.hasUnsavedChanges() && !this.saving()) return;
     event.preventDefault();
     event.returnValue = '';
   }
