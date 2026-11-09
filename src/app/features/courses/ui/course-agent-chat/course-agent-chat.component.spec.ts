@@ -1111,6 +1111,20 @@ describe('CourseAgentChatComponent', () => {
       expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBe('["d2"]');
     });
 
+    it('keeps "Todas" and "Ninguna" enabled, so the focus stays on them', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      const [all, none] = host.querySelectorAll<HTMLButtonElement>(
+        '.agent-chat-sources-actions button',
+      );
+
+      none.click();
+      await render();
+      expect(none.disabled).toBe(false);
+      expect(all.disabled).toBe(false);
+    });
+
     it('does not carry the choice to another course', async () => {
       await withSources();
       toggle().click();

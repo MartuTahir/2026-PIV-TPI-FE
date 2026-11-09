@@ -70,7 +70,6 @@
                     type="button"
                     variant="link"
                     size="sm"
-                    [disabled]="state.selectedCount() === state.sources().length"
                     (click)="setAllSources(true)"
                   >
                     {{ 'agent.chat.widget.sources.all' | t }}
@@ -80,7 +79,6 @@
                     type="button"
                     variant="link"
                     size="sm"
-                    [disabled]="state.noSourceSelected()"
                     (click)="setAllSources(false)"
                   >
                     {{ 'agent.chat.widget.sources.none' | t }}
