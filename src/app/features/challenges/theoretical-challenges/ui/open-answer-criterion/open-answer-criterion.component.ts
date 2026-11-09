@@ -6,7 +6,6 @@ import {
   effect,
   inject,
   input,
-  linkedSignal,
   model,
   output,
   signal,
@@ -20,7 +19,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
-  GenericDisclosure,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -57,10 +55,10 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
  * is used from several pages; the form only owns the two values it saves, `text` and `rubricRef`.
  * The criterion is never shown to the student: it is written for the person who grades.
  *
- * The block opens with what the AI looks at (a status line), then the text and the assistant. The
- * weighted criteria of D24 are projected after them; the assistant and the predefined rubrics keep
- * touching only the text, which then reads as the general instruction. The predefined rubrics sit in
- * "More options", with whatever the host projects as `criterionMore` (the course library).
+ * The block opens with what the AI looks at (a status line) and the predefined rubric it starts
+ * from, then the text and the assistant. The weighted criteria of D24 are projected after them; the
+ * assistant and the predefined rubrics keep touching only the text, which then reads as the general
+ * instruction.
  */
 @Component({
   selector: 'app-open-answer-criterion',
@@ -69,7 +67,6 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
-    GenericDisclosure,
     GenericSelect,
     GenericSpinner,
     GenericTextarea,
@@ -104,7 +101,7 @@ export class OpenAnswerCriterionComponent {
   /** The weighted criteria the host holds, only to sum them in the status line. */
   readonly criteria = input<readonly OpenAnswerGradingCriterion[]>([]);
 
-  /** A message of the backend about the predefined rubric reference; it opens "More options". */
+  /** A message of the backend about the predefined rubric reference, shown under the select. */
   readonly presetError = input('');
 
   /** The criterion text, up to 4000 characters. Two-way with the form. */
@@ -168,15 +165,16 @@ export class OpenAnswerCriterionComponent {
     };
   });
 
-  /** "More options" opens by itself when something in it needs the professor's eyes. */
-  private readonly moreNeedsAttention = computed(
-    () => this.presetError() !== '' || this.catalogFailed(),
+  /**
+   * The width of the select, in characters: its longest option or the placeholder, so it takes only
+   * the room it needs and does not resize when the professor picks another rubric.
+   */
+  protected readonly presetChars = computed(() =>
+    Math.max(
+      this.i18n.t('theoretical.rubric.presetPlaceholder').length,
+      ...this.options().map(option => option.label.length),
+    ),
   );
-  /** Opens on the false-to-true transition only; the professor can close it afterwards. */
-  protected readonly moreOpen = linkedSignal<boolean, boolean>({
-    source: this.moreNeedsAttention,
-    computation: (needs, previous) => needs || (previous?.value ?? false),
-  });
 
   /** The description of the chosen predefined rubric, as a hint. */
   protected readonly chosenDescription = computed(

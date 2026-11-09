@@ -260,18 +260,16 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(state()).toContain('2 criterios · 80 %');
     });
 
-    it('opens "Más opciones" with the rubric reference problem of the back', () => {
+    it('shows the rubric reference problem of the back in the criterion, with no "Más opciones"', () => {
       const fixture = aiForm();
       fixture.componentRef.setInput('fieldErrors', {
         'criterion.rubric_ref': 'La rúbrica no existe',
       });
       fixture.detectChanges();
 
-      const more = element(fixture).querySelector('app-open-answer-criterion generic-disclosure');
-      expect(more?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
-        'true',
-      );
-      expect(more?.textContent).toContain('La rúbrica no existe');
+      const criterion = element(fixture).querySelector('app-open-answer-criterion');
+      expect(criterion?.querySelector('generic-disclosure')).toBeNull();
+      expect(criterion?.textContent).toContain('La rúbrica no existe');
     });
 
     it('has no "Cargar una rúbrica guardada" outside a course', () => {
@@ -290,9 +288,6 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
 
       expect(load?.textContent).toContain('Cargar una rúbrica guardada');
       expect(load?.nextElementSibling?.classList).toContain('add-saved-criterion');
-      expect(
-        form.querySelector('app-open-answer-criterion generic-disclosure .load-rubric'),
-      ).toBeNull();
     });
   });
 

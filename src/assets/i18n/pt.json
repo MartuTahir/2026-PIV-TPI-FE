@@ -9621,10 +9621,6 @@
         "own": "Critério próprio",
         "none": "Sem critério de correção"
       },
-      "more": {
-        "title": "Mais opções",
-        "summary": "Rubricas predefinidas e biblioteca do curso"
-      },
       "criteria": {
         "add": "Adicionar critérios",
         "addRow": "Adicionar critério",

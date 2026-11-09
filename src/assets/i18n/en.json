@@ -9621,10 +9621,6 @@
         "own": "Own criterion",
         "none": "No grading criterion"
       },
-      "more": {
-        "title": "More options",
-        "summary": "Predefined rubrics and the course library"
-      },
       "criteria": {
         "add": "Add criteria",
         "addRow": "Add criterion",

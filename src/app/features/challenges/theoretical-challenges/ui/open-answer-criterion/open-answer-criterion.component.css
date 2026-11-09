@@ -74,14 +74,3 @@ p {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
-
-.more-body {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-}
-
-.more-body > generic-select,
-.more-body > generic-callout {
-  justify-self: stretch;
-}

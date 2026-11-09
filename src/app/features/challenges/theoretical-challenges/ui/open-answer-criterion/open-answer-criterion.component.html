@@ -12,6 +12,33 @@
   </p>
 </div>
 
+<!-- The predefined rubric the criterion starts from, as wide as its longest option. -->
+@if (catalog().length > 0) {
+  <generic-select
+    class="preset"
+    [label]="'theoretical.rubric.presetLabel' | t"
+    [placeholder]="'theoretical.rubric.presetPlaceholder' | t"
+    [hint]="chosenDescription()"
+    [options]="options()"
+    [chars]="presetChars()"
+    [value]="rubricRef()?.id ?? ''"
+    [error]="presetError()"
+    (valueChange)="choose($event)"
+  />
+} @else {
+  @if (catalogFailed()) {
+    <generic-callout tone="warning" [title]="'theoretical.rubric.catalogFailedTitle' | t">
+      <p>{{ 'theoretical.rubric.catalogFailedBody' | t }}</p>
+    </generic-callout>
+  }
+  <!-- Without a catalog there is no select to carry the back's message about the reference. -->
+  @if (presetError()) {
+    <generic-callout tone="danger" density="compact">
+      <p>{{ presetError() }}</p>
+    </generic-callout>
+  }
+}
+
 <!-- With criteria the text is their general instruction; the editor below counts the whole text. -->
 <generic-textarea
   [label]="
@@ -106,42 +133,6 @@
 
 <!-- The weighted criteria (D24), when the host form projects them. -->
 <ng-content />
-
-<!-- The predefined rubrics and the course library only load text: they are not the main path. -->
-<generic-disclosure
-  class="more-options"
-  flush
-  [(open)]="moreOpen"
-  [title]="'theoretical.rubric.more.title' | t"
-  [summary]="'theoretical.rubric.more.summary' | t"
->
-  <div class="more-body">
-    @if (catalog().length > 0) {
-      <generic-select
-        [label]="'theoretical.rubric.presetLabel' | t"
-        [placeholder]="'theoretical.rubric.presetPlaceholder' | t"
-        [hint]="chosenDescription()"
-        [options]="options()"
-        [value]="rubricRef()?.id ?? ''"
-        [error]="presetError()"
-        (valueChange)="choose($event)"
-      />
-    } @else {
-      @if (catalogFailed()) {
-        <generic-callout tone="warning" [title]="'theoretical.rubric.catalogFailedTitle' | t">
-          <p>{{ 'theoretical.rubric.catalogFailedBody' | t }}</p>
-        </generic-callout>
-      }
-      <!-- Without a catalog there is no select to carry the back's message about the reference. -->
-      @if (presetError()) {
-        <generic-callout tone="danger" density="compact">
-          <p>{{ presetError() }}</p>
-        </generic-callout>
-      }
-    }
-    <ng-content select="[criterionMore]" />
-  </div>
-</generic-disclosure>
 
 <generic-confirm-modal
   [(open)]="confirmOpen"
