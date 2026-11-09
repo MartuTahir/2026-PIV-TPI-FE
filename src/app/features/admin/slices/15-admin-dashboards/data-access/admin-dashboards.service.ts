@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, Injector, computed, inject } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { HttpContext, HttpParams } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
@@ -109,6 +109,14 @@ function extractIsoDate(dateStr?: string | null): string {
   return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : '';
 }
 
+/** Freshness window (5 minutes) for accounting metrics to prevent excessive requests. */
+export const ACCOUNTING_METRICS_FRESHNESS_MS = 5 * 60 * 1000;
+
+interface CachedAccountingEntry {
+  readonly timestamp: number;
+  readonly observable: Observable<AccountingMetricsData>;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AdminDashboardsService {
   private readonly courseCatalog = inject(AdminCourseCatalogService);
@@ -121,6 +129,21 @@ export class AdminDashboardsService {
 
   /** Whether a real accounting source exists; without one the accounting tab is not offered. */
   readonly hasAccountingSource = this.accountingSource !== null;
+
+  /** Cache for accounting metrics with 5-minute freshness window. */
+  private readonly accountingCache = new Map<string, CachedAccountingEntry>();
+
+  /** Signal used to trigger reactive invalidation of accounting metrics across all sessions/signals. */
+  readonly accountingRefreshSignal = signal<number>(0);
+
+  /**
+   * Invalidates the accounting metrics cache and bumps the refresh signal,
+   * forcing all active consumers and signals to re-fetch fresh data immediately.
+   */
+  invalidateAccountingMetrics(): void {
+    this.accountingCache.clear();
+    this.accountingRefreshSignal.update(n => n + 1);
+  }
 
   /**
    * The courses tab shows a failed course read itself, with a retry: while the screen is on
@@ -265,15 +288,33 @@ export class AdminDashboardsService {
     from?: string,
     to?: string,
     courseId?: string,
+    forceRefresh = false,
   ): Observable<AccountingMetricsData> {
     // Without a source it emits nothing: there is no data, and no tab asks for it.
     if (!this.accountingSource) return EMPTY;
+
+    const cacheKey = `${from ?? ''}|${to ?? ''}|${courseId ?? ''}`;
+    const now = Date.now();
+    const cached = this.accountingCache.get(cacheKey);
+
+    if (!forceRefresh && cached && now - cached.timestamp < ACCOUNTING_METRICS_FRESHNESS_MS) {
+      return cached.observable;
+    }
+
     const source$ = courseId
       ? this.accountingSource.getAccountingData(from, to, courseId)
       : this.accountingSource.getAccountingData(from, to);
-    return source$.pipe(
+
+    const request$ = source$.pipe(
       catchError(error => this.fallbackAccountingMetrics(from, to, courseId, error)),
     );
+
+    this.accountingCache.set(cacheKey, {
+      timestamp: now,
+      observable: request$,
+    });
+
+    return request$;
   }
 
   getMarketMetrics(from?: string, to?: string, courseId?: string): Observable<MarketMetricsData> {

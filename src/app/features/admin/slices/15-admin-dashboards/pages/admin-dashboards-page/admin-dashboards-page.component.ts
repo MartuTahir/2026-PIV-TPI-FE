@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, filter, of, switchMap, tap } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -224,6 +224,23 @@ export class AdminDashboardsPageComponent {
 
   private readonly queryRange$ = toObservable(this.queryRange);
 
+  /**
+   * Evaluates queryRange and tab together so accounting metrics load lazily only when
+   * the 'accounting' tab is or has been visited, or when explicitly requested,
+   * listening also to dashboardsService.accountingRefreshSignal for instant invalidation.
+   */
+  private readonly accountingQueryRange = computed(() => {
+    const range = this.queryRange();
+    if (!range) return null;
+    const tab = this.selectedTab();
+    const refreshKey = this.dashboardsService.accountingRefreshSignal
+      ? this.dashboardsService.accountingRefreshSignal()
+      : 0;
+    return { ...range, tab, refreshKey };
+  });
+
+  private readonly accountingQueryRange$ = toObservable(this.accountingQueryRange);
+
   readonly courseMetrics = toSignal(
     this.queryRange$.pipe(
       filter((range): range is DashboardQueryRange => range !== null),
@@ -281,26 +298,36 @@ export class AdminDashboardsPageComponent {
   );
 
   readonly accountingMetrics = toSignal(
-    this.queryRange$.pipe(
-      filter((range): range is DashboardQueryRange => range !== null),
+    this.accountingQueryRange$.pipe(
+      filter((query): query is NonNullable<typeof query> => query !== null),
+      distinctUntilChanged(
+        (prev, curr) =>
+          prev.from === curr.from &&
+          prev.to === curr.to &&
+          prev.courseId === curr.courseId &&
+          prev.tab === curr.tab &&
+          prev.refreshKey === curr.refreshKey,
+      ),
       tap(() => {
         this.accountingLoading.set(true);
         this.accountingError.set(null);
       }),
       switchMap(range =>
-        this.dashboardsService.getAccountingMetrics(range.from, range.to, range.courseId).pipe(
-          tap({
-            next: () => {
-              this.accountingLoading.set(false);
-              this.accountingError.set(null);
-            },
-            error: () => {
-              this.accountingLoading.set(false);
-              this.accountingError.set(this.i18n.t('admin.dashboards.accounting.error'));
-            },
-          }),
-          catchError(() => of(this.initialAccountingMetrics)),
-        ),
+        this.dashboardsService
+          .getAccountingMetrics(range.from, range.to, range.courseId, range.refreshKey > 0)
+          .pipe(
+            tap({
+              next: () => {
+                this.accountingLoading.set(false);
+                this.accountingError.set(null);
+              },
+              error: () => {
+                this.accountingLoading.set(false);
+                this.accountingError.set(this.i18n.t('admin.dashboards.accounting.error'));
+              },
+            }),
+            catchError(() => of(this.initialAccountingMetrics)),
+          ),
       ),
     ),
     {

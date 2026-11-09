@@ -16,7 +16,6 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
-  GenericDateField,
   GenericNavTabItem,
   GenericNavTabLink,
   GenericNavTabs,
@@ -44,13 +43,7 @@ import {
   IngestionPeriodKey,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import {
-  IngestionDateRangeProblem,
-  ingestionDateRangeProblem,
-  IngestionWindow,
-  pageOfQuery,
-  resolveCustomWindow,
-} from '../../data-access/ingestion-paging';
+import { pageOfQuery } from '../../data-access/ingestion-paging';
 import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 import { IngestionFailuresPanelComponent } from '../../ui/ingestion-failures-panel/ingestion-failures-panel.component';
 import { IngestionHistoryPanelComponent } from '../../ui/ingestion-history-panel/ingestion-history-panel.component';
@@ -103,7 +96,6 @@ function periodOf(param: string): IngestionPeriodKey {
   imports: [
     GenericButton,
     GenericCallout,
-    GenericDateField,
     GenericNavTabLink,
     GenericNavTabs,
     GenericSegmented,
@@ -151,13 +143,8 @@ export class IngestionMonitorPageComponent {
 
   /** Period on screen: the URL's at first, then the one the admin picks. */
   readonly selectedPeriod = linkedSignal<IngestionPeriodKey>(() => periodOf(this.period()));
-  /** Custom date range filters (`YYYY-MM-DD` in SYS-02) at the top of the monitor. */
-  readonly dateFrom = signal('');
-  readonly dateTo = signal('');
-
   /** Instant the period ends at; each refresh moves it to now. */
   private readonly now = signal(Date.now());
-  private readonly timeZone = computed(() => this.systemSettings.settings().timeZone);
 
   /** End of the preset period (exclusive), to the second, as the backend reads it. */
   private readonly presetTo = computed(() =>
@@ -171,55 +158,19 @@ export class IngestionMonitorPageComponent {
       : new Date(Date.parse(this.presetTo()) - length).toISOString();
   });
 
-  readonly dateRangeProblem = computed<IngestionDateRangeProblem | null>(() =>
-    ingestionDateRangeProblem(this.dateFrom(), this.dateTo(), this.presetTo(), this.timeZone()),
-  );
-
-  readonly dateToError = computed<string>(() => {
-    this.i18n.lang();
-    const problem = this.dateRangeProblem();
-    return problem ? this.i18n.t(`${MONITOR_KEY}.filters.dateRangeProblem.${problem}`) : '';
-  });
-
-  readonly hasCustomDates = computed(
-    () => this.dateFrom().trim() !== '' || this.dateTo().trim() !== '',
-  );
-
-  /** Effective window resolved from the preset period or custom dates. */
-  private readonly resolvedWindow = linkedSignal<IngestionWindow | null, IngestionWindow>({
-    source: () =>
-      resolveCustomWindow(
-        this.dateFrom(),
-        this.dateTo(),
-        { from: this.presetFrom(), to: this.presetTo() },
-        this.timeZone(),
-      ),
-    computation: (current, previous) =>
-      current ?? previous?.value ?? { from: this.presetFrom(), to: this.presetTo() },
-  });
-
   /** End of the active period (exclusive). */
-  readonly to = computed(() => this.resolvedWindow().to);
+  readonly to = computed(() => this.presetTo());
   /** Start of the active period (inclusive). */
-  readonly from = computed(() => this.resolvedWindow().from);
-  /** Explicit `to` parameter for the overview request when a custom end date is active. */
-  private readonly overviewTo = computed(() =>
-    this.dateRangeProblem() === null && this.dateTo().trim() !== '' ? this.to() : undefined,
-  );
+  readonly from = computed(() => this.presetFrom());
 
   /** Source the lists are filtered by: the URL's at first, then the one the admin picks. */
   readonly sourceTeam = linkedSignal(() => this.source() || this.team());
 
-  readonly overviewResource = this.service.overviewResource(
-    () => this.from(),
-    () => this.overviewTo(),
-  );
+  readonly overviewResource = this.service.overviewResource(() => this.from());
 
   private readonly overviewQueryKey = computed(() =>
     JSON.stringify({
       period: this.selectedPeriod(),
-      dateFrom: this.dateRangeProblem() === null ? this.dateFrom().trim() : undefined,
-      dateTo: this.dateRangeProblem() === null ? this.dateTo().trim() : undefined,
     }),
   );
 
@@ -310,24 +261,9 @@ export class IngestionMonitorPageComponent {
 
   protected setPeriod(value: string): void {
     if (value in INGESTION_PERIODS) {
-      this.dateFrom.set('');
-      this.dateTo.set('');
       this.selectedPeriod.set(value as IngestionPeriodKey);
       this.refresh();
     }
-  }
-
-  protected setDateFrom(value: string): void {
-    this.dateFrom.set(value);
-  }
-
-  protected setDateTo(value: string): void {
-    this.dateTo.set(value);
-  }
-
-  protected clearCustomDates(): void {
-    this.dateFrom.set('');
-    this.dateTo.set('');
   }
 
   /** A source row asks for its failures or its events: that view opens filtered by it. */
