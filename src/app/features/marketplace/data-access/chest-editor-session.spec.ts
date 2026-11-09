@@ -237,8 +237,8 @@ describe('ChestEditorSession', () => {
     session.submit(submit('saveDraft', true, ['Escudo', 'Vida extra']));
 
     expect(session.serverErrors()).toEqual({
-      coinPrice: 'La Tienda no aceptó este valor. Revisalo y probá de nuevo.',
-      prizes: 'La Tienda no aceptó este valor. Revisalo y probá de nuevo.',
+      coinPrice: 'La tienda no aceptó este valor. Revisalo y probá de nuevo.',
+      prizes: 'La tienda no aceptó este valor. Revisalo y probá de nuevo.',
     });
     expect(session.error()).toEqual(
       expect.objectContaining({ recovery: null, refusedPrizes: ['Vida extra'] }),

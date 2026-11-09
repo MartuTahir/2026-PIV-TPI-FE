@@ -551,7 +551,7 @@ describe('WalletMovementsComponent', () => {
       open();
 
       expect(more()?.getAttribute('aria-expanded')).toBe('true');
-      // The title already names the kind and where it comes from ("Compra en la Tienda"): the
+      // The title already names the kind and where it comes from ("Compra en la tienda"): the
       // detail does not repeat them.
       expect(field('Tipo')).toBeUndefined();
       expect(field('Origen')).toBeUndefined();
@@ -591,7 +591,7 @@ describe('WalletMovementsComponent', () => {
       fixture.componentRef.setInput('openItem', { name: null, kind: 'chest' });
       open();
 
-      expect(field('Ítem adquirido')).toBe('Ítem de la Tienda');
+      expect(field('Ítem adquirido')).toBe('Ítem de la tienda');
     });
 
     it('holds the place of the item while it loads, and leaves it out when it cannot be read', () => {
@@ -656,7 +656,7 @@ describe('WalletMovementsComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelectorAll('li.row').length).toBe(1);
-      expect(host.querySelector('.name')?.textContent).toContain('Compra en la Tienda - Escudo');
+      expect(host.querySelector('.name')?.textContent).toContain('Compra en la tienda - Escudo');
       const parts = Array.from(host.querySelectorAll('.line .amount .part')).map(part =>
         part.textContent?.replace(/\s+/g, ' ').trim(),
       );

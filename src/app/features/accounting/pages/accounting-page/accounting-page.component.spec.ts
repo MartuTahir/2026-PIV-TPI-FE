@@ -905,7 +905,7 @@ describe('AccountingPageComponent', () => {
       // The amount carries the coin instead of the word "monedas".
       expect(auctions.querySelectorAll('.recent-amount generic-item-icon').length).toBe(2);
       // The backend description is free text that may carry ids: the row is named by its kind.
-      expect(auctions.textContent).toContain('Subasta ganada en la Tienda');
+      expect(auctions.textContent).toContain('Subasta ganada en la tienda');
       expect(auctions.textContent).not.toContain('Espada');
     });
 

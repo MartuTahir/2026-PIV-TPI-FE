@@ -35,7 +35,7 @@ describe('ManageMarketHeaderComponent', () => {
   it('links the four sections of the professor market, in order; the movements live in the sidebar', async () => {
     await render('store');
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
-      'Tienda',
+      'Catálogo',
       'Metas colaborativas',
       'Subastas',
       'Cofres',

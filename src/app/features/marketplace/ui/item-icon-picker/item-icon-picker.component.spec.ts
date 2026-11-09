@@ -194,7 +194,7 @@ describe('ItemIconPickerComponent', () => {
     await openPanel();
 
     expect(panel()?.querySelector('.panel-note')?.textContent?.trim()).toBe(
-      'Se guarda con el cofre y es el que ven los alumnos en la Tienda.',
+      'Se guarda con el cofre y es el que ven los alumnos en la tienda.',
     );
   });
 

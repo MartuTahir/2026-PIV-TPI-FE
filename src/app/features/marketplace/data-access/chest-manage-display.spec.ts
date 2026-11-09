@@ -150,7 +150,7 @@ describe('chest manage display', () => {
     it('offers to retry without connection', () => {
       const failure = chestEditorFailure(i18n, 'publish', new HttpErrorResponse({ status: 0 }));
       expect(failure).toEqual({
-        message: 'No pudimos conectar con la Tienda. Probá de nuevo en unos momentos.',
+        message: 'No pudimos conectar con la tienda. Probá de nuevo en unos momentos.',
         recovery: 'retry',
       });
     });

@@ -6810,7 +6810,7 @@
         "label": "Ícone",
         "changeAria": "Alterar ícone (atual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Escolha o ícone",
-        "panelNote": "Salva-se com a oferta e aparece igual em toda a Loja.",
+        "panelNote": "Salva-se com a oferta e aparece igual em toda a loja.",
         "shapeTitle": "Forma",
         "colorTitle": "Cor",
         "shapeOption": "Forma {{ n }}",
@@ -6872,7 +6872,7 @@
         "RETRY": "Tentar novamente a verificação"
       },
       "market": {
-        "connect": "Não conseguimos nos conectar com a Loja. Tente novamente em alguns instantes.",
+        "connect": "Não conseguimos nos conectar com a loja. Tente novamente em alguns instantes.",
         "status": "A solicitação falhou (status {{ status }})."
       },
       "closedNotice": {
@@ -6897,7 +6897,7 @@
       },
       "error": {
         "accessDenied": "Seu papel não tem acesso à vitrine dos alunos. Se você é docente, gerencie o catálogo a partir do curso.",
-        "serviceUnavailable": "A Loja não está disponível neste momento. Tente mais tarde.",
+        "serviceUnavailable": "A loja não está disponível neste momento. Tente mais tarde.",
         "generic": "Não conseguimos abrir a vitrine. Tente novamente."
       },
       "thisCourse": "este curso",
@@ -6927,7 +6927,7 @@
         "typeLabel": "Tipo",
         "priceLabel": "Preço",
         "affordable": "Isso me alcança",
-        "searchLabel": "Pesquisar na loja",
+        "searchLabel": "Pesquisar no catálogo",
         "clearSearch": "Limpar pesquisa",
         "results": "{{ n }} objetos",
         "viewCards": "Cartões",
@@ -7212,7 +7212,7 @@
     },
     "header": {
       "tabs": {
-        "store": "Loja",
+        "store": "Catálogo",
         "chests": "Baús"
       },
       "wallet": {
@@ -7241,7 +7241,7 @@
       "next": "Próximo destaque",
       "noFeaturedTitle": "Ainda não há destaques",
       "noFeaturedDescription": "Destaque um item da loja para exibi-lo aqui.",
-      "viewStore": "Ver a loja completa",
+      "viewStore": "Ver o catálogo completo",
       "goalMiniEyebrow": "Juntos chegamos mais longe",
       "chestMiniEyebrow": "Um pouco de surpresa",
       "chestMiniTitle": "O que há no seu próximo baú?",
@@ -8053,7 +8053,7 @@
       "nav": {
         "eyebrow": "Loja do curso",
         "aria": "Seções da loja do curso",
-        "store": "Loja",
+        "store": "Catálogo",
         "goals": "Metas colaborativas",
         "auctions": "Leilões",
         "movements": "Movimentos",
@@ -8069,7 +8069,7 @@
         "sortLabel": "Classificar ofertas",
         "publish": "Publicar item",
         "noMatchHint": "Experimente outro tipo ou estado ou limpe os filtros.",
-        "backToSection": "Voltar para a loja",
+        "backToSection": "Voltar ao catálogo",
         "type": {
           "all": "Tudo",
           "SHIELD": "Escudos",
@@ -8448,7 +8448,7 @@
       }
     },
     "chests": {
-      "iconNote": "Salva-se com o baú e é o que os alunos veem na Loja.",
+      "iconNote": "Salva-se com o baú e é o que os alunos veem na loja.",
       "iconChangeAria": "Alterar ícone (atual: {{ shape }}, {{ color }})",
       "iconShapes": {
         "classic": "Baú Clássico",
@@ -8904,8 +8904,8 @@
           "versionConflict": "Alguém salvou alterações neste baú enquanto você o editava. Recarregue-o para ver a versão atual: o que você mudou aqui não foi salvo.",
           "stateConflict": "Alguém publicou, desativou ou reativou o baú enquanto você o tinha aberto. Recarregue-o para ver como ficou: se você tinha mudado algo aqui, não foi salvo.",
           "savedNote": "As alterações, sim, foram salvas.",
-          "fieldsRejected": "A Loja não aceitou alguns dados. Marcamos na sua etapa: corrija-os e tente de novo.",
-          "fieldRejected": "A Loja não aceitou este valor. Revise-o e tente de novo.",
+          "fieldsRejected": "A loja não aceitou alguns dados. Marcamos na sua etapa: corrija-os e tente de novo.",
+          "fieldRejected": "A loja não aceitou este valor. Revise-o e tente de novo.",
           "refusedPrizes": "Prêmios que não podem ser dados: {{ names }}.",
           "reloadedTitle": "Carregamos a versão salva do baú",
           "reloadedMessage": "O que você tinha mudado não foi salvo. Revise o baú e salve-o de novo.",
@@ -15864,7 +15864,7 @@
         }
       },
       "market": {
-        "title": "Métricas da Loja",
+        "title": "Métricas da loja",
         "caption": "Resumo de vendas e pedidos da loja institucional",
         "coursesWithSales": "Cursos com vendas",
         "coinsSpent": "Moedas gastas",
@@ -16095,10 +16095,10 @@
   },
   "market": {
     "pressAction": "Pressione",
-    "enterShop": "ou toque para entrar na Loja",
-    "openMarket": "ou toque para abrir a Loja",
+    "enterShop": "ou toque para entrar na loja",
+    "openMarket": "ou toque para abrir a loja",
     "enterCta": "Entrar na loja",
-    "openCta": "Ir para a Loja"
+    "openCta": "Ir para a loja"
   },
   "ranking": {
     "settings": {
@@ -17082,14 +17082,14 @@
         }
       },
       "kinds": {
-        "chest": "Baú da Loja",
+        "chest": "Baú da loja",
         "gradeCorrection": "Correção de nota",
         "otherCoins": "Outro movimento de moeda",
         "otherLives": "Outro movimento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafio resolvido",
-          "DIRECT_PURCHASE_DEBIT": "Compra na Loja",
-          "AUCTION_WIN_DEBIT": "Leilão ganho na Loja",
+          "DIRECT_PURCHASE_DEBIT": "Compra na loja",
+          "AUCTION_WIN_DEBIT": "Leilão ganho na loja",
           "COLLECTIVE_PURCHASE_DEBIT": "Contribuição para um objetivo coletivo",
           "COLLECTIVE_FORFEIT_DEBIT": "Moedas perdidas em uma meta coletiva",
           "COINS_REVERSAL": "Reversão de um movimento",
@@ -17101,7 +17101,7 @@
           "INITIAL_CREDIT": "Vidas iniciais",
           "CHALLENGE_DEDUCT": "Vida perdida em um desafio",
           "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada em um desafio",
-          "LIFE_PURCHASE_CREDIT": "Vida comprada na Loja",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada na loja",
           "LIFE_REVERSAL": "Reversão de um movimento"
         },
         "xp": {
@@ -17120,7 +17120,7 @@
       "coins": {
         "title": "Moedas",
         "step1": "Moedas são o que você ganha na plataforma e usa para comprar. O número que você vê é o que pode gastar agora.",
-        "step2": "Você ganha moedas ao passar nos desafios e as gasta em compras da Loja.",
+        "step2": "Você ganha moedas ao passar nos desafios e as gasta em compras da loja.",
         "step3": "Se você tem uma compra em andamento, essas moedas ficam reservadas: você não pode gastá-las e elas não são contabilizadas na quantidade que você vê."
       },
       "auctionCoins": {
@@ -17233,7 +17233,7 @@
         "emptyTitle": "Ainda não há movimentações",
         "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
       },
-      "salesFailed": "Não conseguimos ler as vendas da Loja: alguns baús podem aparecer como compras.",
+      "salesFailed": "Não conseguimos ler as vendas da loja: alguns baús podem aparecer como compras.",
       "salesCut": "O período tem mais vendas do que é possível ler: alguns baús podem aparecer como compras. Escolha um período mais curto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimentos do curso",
@@ -17321,7 +17321,7 @@
         "seeCoins": "Ver movimentos de moedas",
         "seeLives": "Ver movimentos de vidas",
         "seeItems": "Ver movimentos de itens",
-        "seeMarket": "Ver compras da Loja"
+        "seeMarket": "Ver compras da loja"
       },
       "help": {
         "spent": {

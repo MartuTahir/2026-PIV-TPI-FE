@@ -186,12 +186,12 @@ describe('EditOfferPageComponent', () => {
     // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
     // so this exercises the generic callout with a different status.
     service.catalogError.set(
-      apiError('service-unavailable', 503, 'La Tienda no está disponible en este momento.'),
+      apiError('service-unavailable', 503, 'La tienda no está disponible en este momento.'),
     );
     fixture.detectChanges();
 
     expect(text()).toContain('No pudimos cargar la oferta');
-    expect(text()).toContain('La Tienda no está disponible en este momento.');
+    expect(text()).toContain('La tienda no está disponible en este momento.');
   });
 
   describe('browser prompt and history while leaving (US-11556)', () => {
@@ -548,8 +548,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with a way back to Tienda, the title and the subtitle', () => {
-    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
+  it('heads the page with a way back to the catalog, the title and the subtitle', () => {
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver al catálogo');
     expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });

@@ -109,7 +109,7 @@ describe('catalogErrorMessage', () => {
 
   it('asks to try later when Tienda is unavailable', () => {
     expect(catalogErrorMessage(i18n, apiError('service-unavailable', 503))).toBe(
-      'La Tienda no está disponible en este momento. Probá más tarde.',
+      'La tienda no está disponible en este momento. Probá más tarde.',
     );
   });
 

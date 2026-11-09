@@ -189,7 +189,7 @@ describe('ChestEditManagePageComponent', () => {
       editor().submitted.emit(event('saveChanges'));
       fixture.detectChanges();
 
-      expect(host().textContent).toContain('No pudimos conectar con la Tienda');
+      expect(host().textContent).toContain('No pudimos conectar con la tienda');
       expect(button('Reintentar')).toBeDefined();
     });
   });

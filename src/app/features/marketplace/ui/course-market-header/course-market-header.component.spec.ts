@@ -81,7 +81,7 @@ describe('CourseMarketHeaderComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/courses/c-1/market/offers/42');
     fixture.detectChanges();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
+    expect(element().querySelector('h1')?.textContent).toContain('Catálogo · Curso uno');
     expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
   });
 
@@ -226,7 +226,7 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.textContent?.trim())).toEqual([
         'Vitrina',
-        'Tienda',
+        'Catálogo',
         'Subastas',
         'Metas colaborativas',
         'Cofres',

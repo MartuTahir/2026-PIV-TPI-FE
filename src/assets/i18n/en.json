@@ -6813,7 +6813,7 @@
         "label": "Icon",
         "changeAria": "Change icon (current: shape {{ shape }}, {{ color }})",
         "panelTitle": "Choose the icon",
-        "panelNote": "It is saved with the offer and looks the same across the Shop.",
+        "panelNote": "It is saved with the offer and looks the same across the shop.",
         "shapeTitle": "Shape",
         "colorTitle": "Colour",
         "shapeOption": "Shape {{ n }}",
@@ -6875,7 +6875,7 @@
         "RETRY": "Retry verification"
       },
       "market": {
-        "connect": "We could not reach the Shop. Try again in a few moments.",
+        "connect": "We could not reach the shop. Try again in a few moments.",
         "status": "The request failed (status {{ status }})."
       },
       "closedNotice": {
@@ -6886,7 +6886,7 @@
       "forbidden": {
         "title": "You do not have permission to manage this storefront",
         "description": "Only course teachers, managers and administrators can manage its catalog.",
-        "back": "Back to the Shop",
+        "back": "Back to the shop",
         "heading": "Shop management"
       }
     },
@@ -6900,7 +6900,7 @@
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
-        "serviceUnavailable": "The Shop is not available right now. Try again later.",
+        "serviceUnavailable": "The shop is not available right now. Try again later.",
         "generic": "We could not open the storefront. Please try again."
       },
       "thisCourse": "this course",
@@ -6930,7 +6930,7 @@
         "typeLabel": "Type",
         "priceLabel": "Price",
         "affordable": "I can afford it",
-        "searchLabel": "Search the store",
+        "searchLabel": "Search the catalog",
         "clearSearch": "Clear search",
         "results": "{{ n }} items",
         "viewCards": "Cards",
@@ -7215,7 +7215,7 @@
     },
     "header": {
       "tabs": {
-        "store": "Store",
+        "store": "Catalog",
         "chests": "Chests"
       },
       "wallet": {
@@ -7244,7 +7244,7 @@
       "next": "Next highlight",
       "noFeaturedTitle": "No highlights yet",
       "noFeaturedDescription": "Feature a shop item to show it here.",
-      "viewStore": "View the full shop",
+      "viewStore": "View the full catalog",
       "goalMiniEyebrow": "Together we get there",
       "chestMiniEyebrow": "A little surprise",
       "chestMiniTitle": "What’s in your next chest?",
@@ -8056,7 +8056,7 @@
       "nav": {
         "eyebrow": "Course shop",
         "aria": "Course shop sections",
-        "store": "Store",
+        "store": "Catalog",
         "goals": "Collective goals",
         "auctions": "Auctions",
         "movements": "Movements",
@@ -8072,7 +8072,7 @@
         "sortLabel": "Sort offers",
         "publish": "Publish item",
         "noMatchHint": "Try another type or status, or clear the filters.",
-        "backToSection": "Back to Store",
+        "backToSection": "Back to catalog",
         "type": {
           "all": "All",
           "SHIELD": "Shields",
@@ -8451,7 +8451,7 @@
       }
     },
     "chests": {
-      "iconNote": "It is saved with the chest and is what students see in the Shop.",
+      "iconNote": "It is saved with the chest and is what students see in the shop.",
       "iconChangeAria": "Change icon (current: {{ shape }}, {{ color }})",
       "iconShapes": {
         "classic": "Classic Chest",
@@ -8907,8 +8907,8 @@
           "versionConflict": "Someone saved changes to this chest while you were editing it. Reload it to see the current version: what you changed here was not saved.",
           "stateConflict": "Someone published, deactivated or reactivated the chest while you had it open. Reload it to see how it is now: if you had changed something here, it was not saved.",
           "savedNote": "The changes were saved, though.",
-          "fieldsRejected": "The Shop did not accept some of the data. We marked it on its step: fix it and try again.",
-          "fieldRejected": "The Shop did not accept this value. Check it and try again.",
+          "fieldsRejected": "The shop did not accept some of the data. We marked it on its step: fix it and try again.",
+          "fieldRejected": "The shop did not accept this value. Check it and try again.",
           "refusedPrizes": "Prizes that cannot be given: {{ names }}.",
           "reloadedTitle": "We loaded the saved version of the chest",
           "reloadedMessage": "What you had changed was not saved. Check the chest and save it again.",
@@ -16098,10 +16098,10 @@
   },
   "market": {
     "pressAction": "Press",
-    "enterShop": "or tap to enter the Shop",
-    "openMarket": "or tap to open the Shop",
+    "enterShop": "or tap to enter the shop",
+    "openMarket": "or tap to open the shop",
     "enterCta": "Enter the shop",
-    "openCta": "Go to the Shop"
+    "openCta": "Go to the shop"
   },
   "ranking": {
     "settings": {
@@ -17091,8 +17091,8 @@
         "otherLives": "Other lives movement",
         "coins": {
           "CHALLENGE_CREDIT": "Challenge completed",
-          "DIRECT_PURCHASE_DEBIT": "Purchase in the Shop",
-          "AUCTION_WIN_DEBIT": "Auction won in the Shop",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in the shop",
+          "AUCTION_WIN_DEBIT": "Auction won in the shop",
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
@@ -17104,7 +17104,7 @@
           "INITIAL_CREDIT": "Starting lives",
           "CHALLENGE_DEDUCT": "Life lost in a challenge",
           "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
-          "LIFE_PURCHASE_CREDIT": "Life bought in the Shop",
+          "LIFE_PURCHASE_CREDIT": "Life bought in the shop",
           "LIFE_REVERSAL": "Reversal of a movement"
         },
         "xp": {

@@ -207,12 +207,12 @@ describe('PublishOfferPageComponent', () => {
       // A 403 gets its own forbidden state instead (professor-catalog-entry ext. 1),
       // so this exercises the generic callout with a different status.
       service.templatesError.set(
-        apiError('service-unavailable', 503, 'La Tienda no está disponible en este momento.'),
+        apiError('service-unavailable', 503, 'La tienda no está disponible en este momento.'),
       );
       fixture.detectChanges();
 
       expect(text()).toContain('No pudimos cargar las plantillas');
-      expect(text()).toContain('La Tienda no está disponible en este momento.');
+      expect(text()).toContain('La tienda no está disponible en este momento.');
       expect(host.querySelector('app-offer-form')).toBeNull();
     });
 
@@ -404,8 +404,8 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with a way back to Tienda, the title and the subtitle', () => {
-    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
+  it('heads the page with a way back to the catalog, the title and the subtitle', () => {
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver al catálogo');
     expect(host().querySelector('h1')?.textContent).toBe('Publicar ítem');
     expect(text()).toContain('Sumá una oferta nueva a la vitrina de Cohorte 2026.');
   });

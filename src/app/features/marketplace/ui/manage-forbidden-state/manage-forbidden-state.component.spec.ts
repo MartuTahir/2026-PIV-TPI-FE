@@ -53,7 +53,7 @@ describe('ManageForbiddenStateComponent', () => {
 
   it('makes the action keyboard-reachable with an accessible name', () => {
     const button = element().querySelector<HTMLAnchorElement>('generic-empty-state a');
-    expect(button?.textContent?.trim()).toBe('Volver a la Tienda');
+    expect(button?.textContent?.trim()).toBe('Volver a la tienda');
     expect(button?.tabIndex).not.toBe(-1);
   });
 });

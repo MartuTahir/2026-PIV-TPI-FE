@@ -6813,7 +6813,7 @@
         "label": "Ícono",
         "changeAria": "Cambiar ícono (actual: forma {{ shape }}, {{ color }})",
         "panelTitle": "Elegí el ícono",
-        "panelNote": "Se guarda con la oferta y se ve igual en toda la Tienda.",
+        "panelNote": "Se guarda con la oferta y se ve igual en toda la tienda.",
         "shapeTitle": "Forma",
         "colorTitle": "Color",
         "shapeOption": "Forma {{ n }}",
@@ -6875,7 +6875,7 @@
         "RETRY": "Reintentar verificación"
       },
       "market": {
-        "connect": "No pudimos conectar con la Tienda. Probá de nuevo en unos momentos.",
+        "connect": "No pudimos conectar con la tienda. Probá de nuevo en unos momentos.",
         "status": "La solicitud falló (estado {{ status }})."
       },
       "closedNotice": {
@@ -6886,7 +6886,7 @@
       "forbidden": {
         "title": "No tenés permisos para gestionar esta vitrina",
         "description": "Solo docentes del curso, gestores y administradores pueden gestionar su catálogo.",
-        "back": "Volver a la Tienda",
+        "back": "Volver a la tienda",
         "heading": "Gestión de la tienda"
       }
     },
@@ -6900,7 +6900,7 @@
       },
       "error": {
         "accessDenied": "Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.",
-        "serviceUnavailable": "La Tienda no está disponible en este momento. Probá más tarde.",
+        "serviceUnavailable": "La tienda no está disponible en este momento. Probá más tarde.",
         "generic": "No pudimos abrir la vitrina. Volvé a intentarlo."
       },
       "thisCourse": "este curso",
@@ -6930,7 +6930,7 @@
         "typeLabel": "Tipo",
         "priceLabel": "Precio",
         "affordable": "Me alcanza",
-        "searchLabel": "Buscar en la tienda",
+        "searchLabel": "Buscar en el catálogo",
         "clearSearch": "Borrar búsqueda",
         "results": "{{ n }} objetos",
         "viewCards": "Tarjetas",
@@ -7215,7 +7215,7 @@
     },
     "header": {
       "tabs": {
-        "store": "Tienda",
+        "store": "Catálogo",
         "chests": "Cofres"
       },
       "wallet": {
@@ -7244,7 +7244,7 @@
       "next": "Siguiente destacado",
       "noFeaturedTitle": "Todavía no hay destacados",
       "noFeaturedDescription": "Marcá un ítem de la tienda como destacado para que aparezca acá.",
-      "viewStore": "Ver toda la tienda",
+      "viewStore": "Ver todo el catálogo",
       "goalMiniEyebrow": "Juntos llegamos más lejos",
       "chestMiniEyebrow": "Un poco de sorpresa",
       "chestMiniTitle": "¿Qué hay en tu próximo cofre?",
@@ -8056,7 +8056,7 @@
       "nav": {
         "eyebrow": "Tienda del curso",
         "aria": "Secciones de la tienda del curso",
-        "store": "Tienda",
+        "store": "Catálogo",
         "goals": "Metas colaborativas",
         "auctions": "Subastas",
         "movements": "Movimientos",
@@ -8072,7 +8072,7 @@
         "sortLabel": "Ordenar ofertas",
         "publish": "Publicar ítem",
         "noMatchHint": "Probá con otro tipo o estado, o limpiá los filtros.",
-        "backToSection": "Volver a Tienda",
+        "backToSection": "Volver al catálogo",
         "type": {
           "all": "Todo",
           "SHIELD": "Escudos",
@@ -8451,7 +8451,7 @@
       }
     },
     "chests": {
-      "iconNote": "Se guarda con el cofre y es el que ven los alumnos en la Tienda.",
+      "iconNote": "Se guarda con el cofre y es el que ven los alumnos en la tienda.",
       "iconChangeAria": "Cambiar ícono (actual: {{ shape }}, {{ color }})",
       "iconShapes": {
         "classic": "Cofre Clásico",
@@ -8907,8 +8907,8 @@
           "versionConflict": "Alguien guardó cambios en este cofre mientras lo editabas. Recargalo para ver la versión actual: lo que cambiaste acá no se guardó.",
           "stateConflict": "Alguien publicó, desactivó o reactivó el cofre mientras lo tenías abierto. Recargalo para ver cómo quedó: si habías cambiado algo acá, no se guardó.",
           "savedNote": "Los cambios sí quedaron guardados.",
-          "fieldsRejected": "La Tienda no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
-          "fieldRejected": "La Tienda no aceptó este valor. Revisalo y probá de nuevo.",
+          "fieldsRejected": "La tienda no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
+          "fieldRejected": "La tienda no aceptó este valor. Revisalo y probá de nuevo.",
           "refusedPrizes": "Premios que no se pueden dar: {{ names }}.",
           "reloadedTitle": "Cargamos la versión guardada del cofre",
           "reloadedMessage": "Lo que habías cambiado no se guardó. Revisá el cofre y volvé a guardarlo.",
@@ -15867,7 +15867,7 @@
         }
       },
       "market": {
-        "title": "Métricas de la Tienda",
+        "title": "Métricas de la tienda",
         "caption": "Resumen de ventas y órdenes de la tienda institucional",
         "coursesWithSales": "Cursos con ventas",
         "coinsSpent": "Monedas gastadas",
@@ -16098,10 +16098,10 @@
   },
   "market": {
     "pressAction": "Pulsa",
-    "enterShop": "o pulsa para entrar a la Tienda",
-    "openMarket": "o pulsa para abrir la Tienda",
+    "enterShop": "o pulsa para entrar a la tienda",
+    "openMarket": "o pulsa para abrir la tienda",
     "enterCta": "Entrar a la tienda",
-    "openCta": "Ir a la Tienda"
+    "openCta": "Ir a la tienda"
   },
   "ranking": {
     "settings": {
@@ -17001,7 +17001,7 @@
         "status": "Estado",
         "reversed": "Revertido",
         "item": "Ítem adquirido",
-        "itemFallback": "Ítem de la Tienda",
+        "itemFallback": "Ítem de la tienda",
         "itemLoading": "Cargando el ítem adquirido",
         "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
@@ -17085,14 +17085,14 @@
         }
       },
       "kinds": {
-        "chest": "Cofre de la Tienda",
+        "chest": "Cofre de la tienda",
         "gradeCorrection": "Corrección de nota",
         "otherCoins": "Otro movimiento de monedas",
         "otherLives": "Otro movimiento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafío resuelto",
-          "DIRECT_PURCHASE_DEBIT": "Compra en la Tienda",
-          "AUCTION_WIN_DEBIT": "Subasta ganada en la Tienda",
+          "DIRECT_PURCHASE_DEBIT": "Compra en la tienda",
+          "AUCTION_WIN_DEBIT": "Subasta ganada en la tienda",
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
           "COINS_REVERSAL": "Reversión de un movimiento",
@@ -17104,7 +17104,7 @@
           "INITIAL_CREDIT": "Vidas iniciales",
           "CHALLENGE_DEDUCT": "Vida perdida en un desafío",
           "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada en un desafío",
-          "LIFE_PURCHASE_CREDIT": "Vida comprada en la Tienda",
+          "LIFE_PURCHASE_CREDIT": "Vida comprada en la tienda",
           "LIFE_REVERSAL": "Reversión de un movimiento"
         },
         "xp": {
@@ -17123,7 +17123,7 @@
       "coins": {
         "title": "Monedas",
         "step1": "Las monedas son lo que ganás en la plataforma y usás para comprar. El número que ves son las que podés gastar ahora.",
-        "step2": "Ganás monedas al aprobar desafíos y las gastás en compras de la Tienda.",
+        "step2": "Ganás monedas al aprobar desafíos y las gastás en compras de la tienda.",
         "step3": "Si tenés una compra en curso, esas monedas quedan reservadas: no las podés gastar y no se cuentan en el número que ves."
       },
       "auctionCoins": {
@@ -17236,7 +17236,7 @@
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
-      "salesFailed": "No pudimos leer las ventas de la Tienda: algunos cofres pueden figurar como compras.",
+      "salesFailed": "No pudimos leer las ventas de la tienda: algunos cofres pueden figurar como compras.",
       "salesCut": "Hay más ventas en el período de las que se pueden leer: algunos cofres pueden figurar como compras. Elegí un período más corto.",
       "revertedMark": "revertido",
       "tableCaption": "Movimientos del curso",
@@ -17324,7 +17324,7 @@
         "seeCoins": "Ver movimientos de monedas",
         "seeLives": "Ver movimientos de vidas",
         "seeItems": "Ver movimientos de ítems",
-        "seeMarket": "Ver compras de la Tienda"
+        "seeMarket": "Ver compras de la tienda"
       },
       "help": {
         "spent": {
