@@ -5,12 +5,14 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   DestroyRef,
 } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericConfirmModal,
   GenericDropdown,
   GenericSkeleton,
@@ -35,22 +37,29 @@ import { HelpManualsService } from '../../data-access/help-manuals.service';
 import { HelpManualUploadModalComponent } from '../../ui/help-manuals/help-manual-upload-modal.component';
 import { HelpManualPreviewModalComponent } from '../../ui/help-manuals/help-manual-preview-modal.component';
 
+/** Polling of the list while a manual indexes: first delay, longest delay and attempts allowed. */
+const POLL_BASE_MS = 3000;
+const POLL_MAX_MS = 15000;
+const POLL_MAX_ATTEMPTS = 40;
+
 /**
- * Pantalla de administración de manuales de ayuda del chatbot (`/platform/help-manuals`).
- * Catálogo global: un manual por audiencia (Alumnos, Docentes, Gestores, Administradores),
- * sin pertenencia a organización. Solo la usa PLATFORM_SUPER_ADMIN.
+ * Admin screen of the help chatbot manuals (`/platform/help-manuals`).
+ * Global catalog: one manual per audience (students, teachers, managers, administrators), owned
+ * by no organization. Only PLATFORM_SUPER_ADMIN uses it.
  *
- * Siempre muestra las cuatro filas fijas, una por audiencia, con su versión, estado y
- * archivo. Las acciones por fila son vista previa, actualizar y borrar (solo un intento fallido). Mientras
- * alguna fila está indexando, la lista se refresca periódicamente hasta que termine.
+ * It always shows the four fixed rows, one per audience, with their version, status and file.
+ * The actions per row are preview, update and delete (only a failed attempt). While some row is
+ * indexing, the list is refreshed periodically (with backoff, paused on a hidden tab and with a
+ * limit) until it finishes.
  */
-// ui-review: son 4 filas fijas, una por audiencia: no hay cambio de vista (UI-070) ni listado que centrar (UI-071)
+// ui-review: there are 4 fixed rows, one per audience: no view switch (UI-070) nor list to center (UI-071)
 @Component({
   selector: 'app-help-manuals-page',
   standalone: true,
   imports: [
     ErrorStateComponent,
     GenericButton,
+    GenericCallout,
     GenericConfirmModal,
     GenericSkeleton,
     GenericTable,
@@ -72,14 +81,13 @@ export class HelpManualsPageComponent {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Lectura declarativa del catálogo; la pantalla muestra sus fallos, así que es callada. */
+  /** Declarative read of the catalog; the screen shows its failures, so it is silent. */
   protected readonly manualsResource = this.service.manuals();
   protected readonly manuals = computed(() =>
     this.manualsResource.hasValue() ? this.manualsResource.value() : [],
   );
-  protected readonly loading = this.manualsResource.isLoading();
 
-  /** Mensaje del fallo de lectura, traducido; la pantalla lo muestra en su estado de error. */
+  /** Translated message of the read failure; the screen shows it in its error state. */
   protected readonly listErrorMessage = computed(() => {
     const error = this.manualsResource.error();
     if (!error) return '';
@@ -110,28 +118,35 @@ export class HelpManualsPageComponent {
     },
   ]);
 
-  /** Cuatro filas fijas, una por audiencia, siempre en el mismo orden. */
+  /** Four fixed rows, one per audience, always in the same order. */
   protected readonly rows = computed<GenericTableRow[]>(() =>
     HELP_MANUAL_AUDIENCES.map(audience => this.rowFor(audience)),
   );
 
-  /** Mientras al menos una fila indexa, la lista se vuelve a leer cada cierto tiempo. */
-  private pollingInterval: ReturnType<typeof setInterval> | null = null;
+  /** While at least one row indexes, the list is read again: see `ensurePolling`. */
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  private pollAttempts = 0;
+  /** The polling gave up: the list no longer refreshes by itself until the operator retries. */
+  protected readonly pollingStalled = signal(false);
 
   constructor() {
     effect(() => {
       if (this.rows().some(row => row['indexing'] === true)) this.ensurePolling();
       else this.stopPolling();
     });
+    // A manual that is no longer shown (preview closed) must not keep its dead object URL.
+    effect(() => {
+      if (!this.previewOpen()) this.previewSource.set(null);
+    });
     this.destroyRef.onDestroy(() => this.stopPolling());
   }
 
-  /** Nombre visible de una audiencia, para celdas, menús y avisos. */
+  /** Visible name of an audience, for cells, menus and notices. */
   audienceName(audience: HelpManualAudience): string {
     return this.i18n.t(`organization.helpManuals.audience.${audience}.name`);
   }
 
-  /** El manual de una fila, cuando lo tiene (cualquier estado). */
+  /** The manual of a row, when it has one (any state). */
   manualForRow(row: GenericTableRow): HelpManual | null {
     const audience = row['audience'] as HelpManualAudience;
     const ofAudience = this.manuals().filter(manual => manual.audience === audience);
@@ -143,20 +158,20 @@ export class HelpManualsPageComponent {
     );
   }
 
-  /** El intento fallido de una fila: es el único manual que el backend deja borrar. */
+  /** The failed attempt of a row: the only manual the backend lets be deleted. */
   failedForRow(row: GenericTableRow): HelpManual | null {
     const audience = row['audience'] as HelpManualAudience;
     return this.manuals().find(m => m.audience === audience && m.status === 'FAILED') ?? null;
   }
 
-  /** Etiqueta accesible del menú de acciones de una fila. */
+  /** Accessible label of the actions menu of a row. */
   menuLabel(row: GenericTableRow): string {
     return this.i18n.t('organization.helpManuals.actions.menu', {
       audience: this.audienceName(row['audience'] as HelpManualAudience),
     });
   }
 
-  /** Opciones del menú de tres puntíos de una fila. */
+  /** Options of the three-dots menu of a row. */
   menuItems(row: GenericTableRow): GenericMenuItem[] {
     const disabled = row['indexing'] === true;
     const items: GenericMenuItem[] = [];
@@ -179,7 +194,7 @@ export class HelpManualsPageComponent {
     return items;
   }
 
-  /** Elige una acción del menú de una fila. */
+  /** Runs an action chosen in the menu of a row. */
   runMenu(row: GenericTableRow, item: GenericMenuItem): void {
     const manual = this.manualForRow(row);
     if (item.id === 'update') {
@@ -199,7 +214,12 @@ export class HelpManualsPageComponent {
     const file = active?.file ?? indexing?.file ?? failed?.file ?? null;
     const status = active
       ? {
-          label: this.i18n.t('organization.helpManuals.status.active'),
+          // A new version indexing next to the active one is shown, not hidden behind "Active".
+          label: this.i18n.t(
+            indexing
+              ? 'organization.helpManuals.status.activeIndexing'
+              : 'organization.helpManuals.status.active',
+          ),
           tone: 'success',
           hint: failed?.failureReason ?? null,
         }
@@ -224,6 +244,7 @@ export class HelpManualsPageComponent {
       statusTone: status.tone,
       failureHint: status.hint,
       fileName: file ? file.name : this.i18n.t('organization.helpManuals.file.none'),
+      fileSizeBytes: file ? file.size : null,
       fileSize: file ? formatFileSize(file.size) : null,
       hasFile: !!file,
       failed: !!failed,
@@ -233,13 +254,13 @@ export class HelpManualsPageComponent {
     };
   }
 
-  /** Abre la vista previa del PDF guardado de una fila, pidiéndolo al backend como blob. */
+  /** Opens the preview of the saved PDF of a row, requesting it from the backend as a blob. */
   openPreview(row: GenericTableRow): void {
     const id = row['fileManualId'] as string | null;
     this.previewFileName.set(row['fileName'] as string);
     this.previewAudience.set(row['audienceName'] as string);
     this.previewAudienceCode.set(row['audienceCode'] as string);
-    this.previewFileSize.set(row['fileSize'] as number | null);
+    this.previewFileSize.set(row['fileSizeBytes'] as number | null);
     this.previewSource.set(null);
     this.previewError.set('');
     this.previewOpen.set(true);
@@ -251,7 +272,7 @@ export class HelpManualsPageComponent {
       next: blob => {
         if (request !== this.previewRequest) return;
         this.previewLoading.set(false);
-        // Si el diálogo ya se cerró, no queda nadie que revoque la URL: no se crea.
+        // If the dialog is already closed nobody is left to revoke the URL: it is not created.
         if (this.previewOpen()) this.previewSource.set(URL.createObjectURL(blob));
       },
       error: error => {
@@ -263,12 +284,12 @@ export class HelpManualsPageComponent {
     });
   }
 
-  /** Vuelve a subir el manual de una fila cuyo último intento falló. */
+  /** Uploads again the manual of a row whose last attempt failed. */
   reupload(row: GenericTableRow): void {
     this.openUpload(this.manualForRow(row));
   }
 
-  /** Abre el diálogo de subida con la audiencia de la fila preseleccionada. */
+  /** Opens the upload dialog with the audience of the row preselected. */
   openUpload(manual: HelpManual | null): void {
     this.uploadAudience.set(manual ? manual.audience : 'STUDENT');
     this.uploadManual.set(manual ?? null);
@@ -276,18 +297,18 @@ export class HelpManualsPageComponent {
     this.uploadOpen.set(true);
   }
 
-  /** Pide descartar un intento fallido, con su diálogo de confirmación. */
+  /** Asks to discard a failed attempt, with its confirmation dialog. */
   discard(manual: HelpManual): void {
     this.discardTarget.set(manual);
     this.discardOpen.set(true);
   }
 
-  /** Reintenta la lectura de la lista tras un fallo. */
+  /** Tries to read the list again after a failure. */
   retry(): void {
     this.manualsResource.reload();
   }
 
-  // ── Diálogo de subida ──────────────────────────────────────────────
+  // ── Upload dialog ──────────────────────────────────────────────────
 
   protected readonly uploadOpen = signal(false);
   protected readonly uploadAudience = signal<HelpManualAudience>('STUDENT');
@@ -304,7 +325,7 @@ export class HelpManualsPageComponent {
       : '';
   });
 
-  /** Antes de publicar se confirma archivo y audiencia: el servicio no puede validarlo. */
+  /** File and audience are confirmed before publishing: the service cannot validate them. */
   protected readonly confirmUploadOpen = signal(false);
   protected readonly pendingUpload = signal<{ file: File; audience: HelpManualAudience } | null>(
     null,
@@ -358,7 +379,7 @@ export class HelpManualsPageComponent {
     });
   }
 
-  /** Previsualiza el archivo elegido con el visor de la pantalla 2 (URL de objeto). */
+  /** Previews the chosen file with the screen's viewer (object URL). */
   protected onPreviewFile(file: File): void {
     this.previewRequest++;
     this.previewLoading.set(false);
@@ -369,7 +390,7 @@ export class HelpManualsPageComponent {
     this.previewOpen.set(true);
   }
 
-  // ── Diálogo de vista previa ────────────────────────────────────────
+  // ── Preview dialog ─────────────────────────────────────────────────
 
   protected readonly previewOpen = signal(false);
   protected readonly previewSource = signal<string | null>(null);
@@ -379,24 +400,23 @@ export class HelpManualsPageComponent {
   protected readonly previewFileSize = signal<number | null>(null);
   protected readonly previewLoading = signal(false);
   protected readonly previewError = signal('');
-  /** Identifica el último pedido de archivo: una respuesta tardía de otro no pisa la actual. */
+  /** Identifies the last file request: a late answer of another one does not overwrite it. */
   private previewRequest = 0;
 
-  // ── Diálogo de retiro ──────────────────────────────────────────────
+  // ── Discard dialog ─────────────────────────────────────────────────
 
   protected readonly discardOpen = signal(false);
   protected readonly discardTarget = signal<HelpManual | null>(null);
   protected readonly discarding = signal(false);
 
+  /** The dialog stays open (buttons disabled) until the backend answers. */
   protected confirmDiscard(): void {
     const manual = this.discardTarget();
-    this.discardOpen.set(false);
-    this.discardTarget.set(null);
-    if (!manual) return;
+    if (!manual || this.discarding()) return;
     this.discarding.set(true);
     this.service.discard(manual.id).subscribe({
       next: () => {
-        this.discarding.set(false);
+        this.closeDiscard();
         this.toast.success(
           this.i18n.t('organization.helpManuals.discard.toast.success', {
             audience: this.audienceName(manual.audience),
@@ -405,13 +425,19 @@ export class HelpManualsPageComponent {
         this.manualsResource.reload();
       },
       error: error => {
-        this.discarding.set(false);
+        this.closeDiscard();
         this.toast.error(this.mapError(error));
       },
     });
   }
 
-  // ── Errores ────────────────────────────────────────────────────────
+  private closeDiscard(): void {
+    this.discarding.set(false);
+    this.discardOpen.set(false);
+    this.discardTarget.set(null);
+  }
+
+  // ── Errors ─────────────────────────────────────────────────────────
 
   private mapPreviewError(error: unknown): string {
     switch (httpStatusOf(error)) {
@@ -445,16 +471,42 @@ export class HelpManualsPageComponent {
     }
   }
 
-  /** Detiene el refresco periódico al salir de la pantalla. */
+  /**
+   * Reads the list again while something indexes: every 3 s at first, backing off to 15 s, and
+   * giving up after `POLL_MAX_ATTEMPTS` (a manual stuck in INDEXING must not be polled forever).
+   * A hidden tab does not ask: the timer keeps ticking but sends nothing and spends no attempt.
+   */
   private ensurePolling(): void {
-    if (this.pollingInterval) return;
-    this.pollingInterval = setInterval(() => this.manualsResource.reload(), 3000);
+    if (this.pollTimer || untracked(() => this.pollingStalled())) return;
+    this.schedulePoll();
+  }
+
+  private schedulePoll(): void {
+    const delay = Math.min(POLL_BASE_MS * 1.5 ** this.pollAttempts, POLL_MAX_MS);
+    this.pollTimer = setTimeout(() => {
+      this.pollTimer = null;
+      if (document.hidden) return this.schedulePoll();
+      if (++this.pollAttempts > POLL_MAX_ATTEMPTS) {
+        this.pollingStalled.set(true);
+        return;
+      }
+      this.manualsResource.reload();
+      this.schedulePoll();
+    }, delay);
+  }
+
+  /** The operator asks to keep watching after the polling gave up. */
+  protected retryPolling(): void {
+    this.pollingStalled.set(false);
+    this.pollAttempts = 0;
+    this.manualsResource.reload();
+    this.ensurePolling();
   }
 
   private stopPolling(): void {
-    if (this.pollingInterval) {
-      clearInterval(this.pollingInterval);
-      this.pollingInterval = null;
-    }
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
+    this.pollAttempts = 0;
+    if (untracked(() => this.pollingStalled())) this.pollingStalled.set(false);
   }
 }

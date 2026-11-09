@@ -72,6 +72,16 @@ describe('HelpManualPreviewModalComponent', () => {
     URL.revokeObjectURL(url);
   });
 
+  it('revokes the object URL when the component is destroyed while open', () => {
+    const url = URL.createObjectURL(new File(['%PDF-1.4'], 'x.pdf', { type: 'application/pdf' }));
+    fixture.componentRef.setInput('pdfSource', url);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    revokeSpy.mockClear();
+    fixture.destroy();
+    expect(revokeSpy).toHaveBeenCalledWith(url);
+  });
+
   it('muestra el indicador de carga mientras se pide el PDF', () => {
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('loading', true);

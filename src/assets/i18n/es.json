@@ -35728,6 +35728,8 @@
         "helpManuals": "Manuales de ayuda"
       },
       "table": {
+        "empty": "No hay manuales para mostrar.",
+        "stalled": "La indexación está tardando más de lo esperado, así que dejamos de actualizar la lista sola.",
         "caption": "Manuales de ayuda por audiencia",
         "audience": "Audiencia",
         "version": "Versión",
@@ -35759,6 +35761,7 @@
       },
       "status": {
         "active": "Activo",
+        "activeIndexing": "Activo · indexando nueva versión",
         "activeVersion": "v{{ version }}",
         "indexing": "Indexando…",
         "indexingTooltip": "Una versión se está indexando para esta audiencia. Mientras tanto sigue respondiendo la actual.",
@@ -35802,6 +35805,7 @@
           "chooseAnother": "Elegir otro archivo",
           "preview": "Vista previa del archivo",
           "errors": {
+            "empty": "El archivo está vacío.",
             "invalidType": "El archivo tiene que ser un PDF.",
             "tooLarge": "El PDF supera los 25 MB. Elegí un archivo más liviano."
           }

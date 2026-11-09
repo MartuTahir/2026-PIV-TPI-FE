@@ -2,7 +2,7 @@ import { signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -223,6 +223,43 @@ describe('HelpManualsPageComponent', () => {
     const instance = internals();
     instance.retry();
     expect(resource.reload).toHaveBeenCalled();
+  });
+
+  it('shows the indexing of a new version next to the active one', () => {
+    manualsValue([sampleManual('STUDENT'), indexingManual('STUDENT')]);
+    expect(root().textContent).toContain('Activo · indexando nueva versión');
+  });
+
+  describe('polling while a manual indexes', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the list again with a growing delay', () => {
+      manualsValue([indexingManual('STUDENT')]);
+      vi.advanceTimersByTime(3000);
+      expect(resource.reload).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(4500);
+      expect(resource.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not ask while the tab is hidden', () => {
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      manualsValue([indexingManual('STUDENT')]);
+      vi.advanceTimersByTime(60_000);
+      expect(resource.reload).not.toHaveBeenCalled();
+      hidden.mockRestore();
+    });
+
+    it('gives up after the attempt limit and offers a retry', () => {
+      manualsValue([indexingManual('STUDENT')]);
+      vi.advanceTimersByTime(60 * 60_000);
+      fixture.detectChanges();
+      const calls = resource.reload.mock.calls.length;
+      expect(calls).toBe(40);
+      expect(root().textContent).toContain('dejamos de actualizar la lista sola');
+      vi.advanceTimersByTime(60_000);
+      expect(resource.reload).toHaveBeenCalledTimes(calls);
+    });
   });
 
   it('muestra el estado de carga mientras lee la lista', () => {

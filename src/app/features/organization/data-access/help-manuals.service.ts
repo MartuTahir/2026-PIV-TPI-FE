@@ -12,18 +12,18 @@ import {
 } from './help-manuals.models';
 
 /**
- * Los manuales de ayuda del chatbot: un PDF por audiencia en un catálogo global.
- * Todas las peticiones van por el gateway (`environment.apiUrl`) bajo `/api/llm/v1/help`.
+ * The help manuals of the chatbot: one PDF per audience in a global catalog.
+ * Every request goes through the gateway (`environment.apiUrl`) under `/api/llm/v1/help`.
  *
- * Las lecturas y las mutaciones son "calladas" (`skipErrorToast`): la pantalla muestra cada
- * fallo ella misma (estado de error de la lista o error mapeado en el diálogo de subida), así
- * que el interceptor no debe tostar nada que el operador ya ve.
+ * Reads and mutations are silent (`skipErrorToast`): the screen shows each failure itself (the
+ * error state of the list or the error mapped in the upload dialog), so the interceptor must
+ * not toast what the operator already sees.
  */
 @Injectable({ providedIn: 'root' })
 export class HelpManualsService {
   private readonly http = inject(HttpGenericService);
 
-  /** Lista de manuales del catálogo global, una por audiencia. Se re-lee tras cada cambio. */
+  /** Manuals of the global catalog, one per audience. Read again after every change. */
   manuals(): HttpResourceRef<HelpManual[] | undefined> {
     return this.http.resource<HelpManual[]>(
       () => ({
@@ -34,7 +34,7 @@ export class HelpManualsService {
     );
   }
 
-  /** Sube una nueva versión (multipart: `file` + `audience`). El backend indexa y activa. */
+  /** Uploads a new version (multipart: `file` + `audience`). The backend indexes and activates it. */
   upload(request: UploadHelpManualRequest): Observable<HelpManual> {
     const body = new FormData();
     body.append('file', request.file);
@@ -45,15 +45,15 @@ export class HelpManualsService {
   }
 
   /**
-   * El PDF original de un manual, en cualquier estado. Se pide como `blob` por el cliente HTTP
-   * (lleva la sesión del gateway, que una navegación del navegador no manda) y se muestra con una
-   * URL de objeto. Es callada: la vista previa muestra su propio fallo.
+   * The original PDF of a manual, in any state. Requested as a `blob` through the HTTP client
+   * (it carries the gateway session, which a browser navigation does not send) and shown through
+   * an object URL. Silent: the preview shows its own failure.
    */
   file(id: string): Observable<Blob> {
     return this.http.getBlob(API.helpManualFile(id), { context: skipErrorToast() });
   }
 
-  /** Descarta un intento `FAILED`. Un manual activo no se borra: el backend responde 409. */
+  /** Discards a `FAILED` attempt. An active manual is not deleted: the backend answers 409. */
   discard(id: string): Observable<void> {
     return this.http.delete<void>(API.helpManual(id), { context: skipErrorToast() });
   }

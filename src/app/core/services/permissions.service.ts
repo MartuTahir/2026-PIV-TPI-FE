@@ -450,9 +450,9 @@ const RULES = {
   manageBasePacks: ['ADMIN'],
   managePlatformOrganizationDomains: ['ADMIN'],
   /**
-   * El ABM de manuales de ayuda del chatbot (`/platform/help-manuals`): un catálogo global de un
-   * PDF por audiencia, gestionado solo desde la consola de plataforma. Los manuales no pertenecen
-   * a ninguna organización, así que es una capacidad de plataforma.
+   * The help chatbot manuals screen (`/platform/help-manuals`): a global catalog of one PDF per
+   * audience, managed only from the platform console. The manuals belong to no organization, so
+   * this is a platform capability.
    */
   manageHelpManuals: ['ADMIN'],
   /**
@@ -609,7 +609,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   managePlatformPacks: ['platform.pack.write'],
   manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
-  /** Subir y retirar manuales de ayuda: lectura para ver el catálogo, escritura para subir/retirar. */
+  /** Uploading and retiring help manuals: read to see the catalog, write to upload/retire. */
   manageHelpManuals: ['llm.help-manual.read', 'llm.help-manual.write'],
   // Any one of the four audiences' grants opens the chat (the permission check is "some").
   useHelpChat: [

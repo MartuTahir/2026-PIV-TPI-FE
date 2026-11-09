@@ -35728,6 +35728,8 @@
         "helpManuals": "Help manuals"
       },
       "table": {
+        "empty": "There are no manuals to show.",
+        "stalled": "Indexing is taking longer than expected, so the list stopped refreshing by itself.",
         "caption": "Help manuals by audience",
         "audience": "Audience",
         "version": "Version",
@@ -35759,6 +35761,7 @@
       },
       "status": {
         "active": "Active",
+        "activeIndexing": "Active · indexing a new version",
         "activeVersion": "v{{ version }}",
         "indexing": "Indexing…",
         "indexingTooltip": "A version is being indexed for this audience. Meanwhile it keeps answering with the current one.",
@@ -35802,6 +35805,7 @@
           "chooseAnother": "Choose another file",
           "preview": "Preview file",
           "errors": {
+            "empty": "The file is empty.",
             "invalidType": "The file must be a PDF.",
             "tooLarge": "The PDF exceeds 25 MB. Choose a lighter file."
           }

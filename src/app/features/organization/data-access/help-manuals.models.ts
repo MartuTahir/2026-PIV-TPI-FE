@@ -1,35 +1,35 @@
 /**
- * Audiencias para las que existe un manual de ayuda del chatbot.
- * Un manual es global: no pertenece a ninguna organización.
+ * Audiences a help-chatbot manual exists for.
+ * A manual is global: it belongs to no organization.
  */
 export type HelpManualAudience = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
 
-/** Estados posibles de un manual, tal como los devuelve el backend. */
+/** Possible states of a manual, as the backend returns them. */
 export type HelpManualStatus = 'INDEXING' | 'ACTIVE' | 'RETIRED' | 'FAILED';
 
-/** Datos del archivo indexado de un manual. */
+/** Data of the indexed file of a manual. */
 export interface HelpManualFile {
-  /** Nombre original del PDF, sin número de versión. */
+  /** Original PDF name, without version number. */
   readonly name: string;
-  /** Tamaño en bytes. */
+  /** Size in bytes. */
   readonly size: number;
 }
 
-/** Un manual del catálogo global de ayuda. */
+/** A manual of the global help catalog. */
 export interface HelpManual {
   readonly id: string;
   readonly audience: HelpManualAudience;
-  /** Número de versión asignado por el sistema (v1, v2, ...). */
+  /** Version number assigned by the system (v1, v2, ...). */
   readonly version: string;
   readonly status: HelpManualStatus;
   readonly file: HelpManualFile | null;
-  /** Motivo del último fallo de indexación, cuando lo hay. */
+  /** Reason of the last indexing failure, when there is one. */
   readonly failureReason: string | null;
 }
 
 /**
- * Forma que devuelve el backend (`HelpManualResponse`), ya en camelCase por el interceptor.
- * `version` es un entero y el archivo llega en campos planos.
+ * Shape the backend returns (`HelpManualResponse`), already in camelCase through the interceptor.
+ * `version` is an integer and the file arrives in flat fields.
  */
 export interface HelpManualDto {
   readonly id: string;
@@ -41,7 +41,7 @@ export interface HelpManualDto {
   readonly failureReason?: string | null;
 }
 
-/** Adapta la respuesta del backend al modelo de la pantalla (`v1`, archivo anidado). */
+/** Adapts the backend answer to the screen model (`v1`, nested file). */
 export function toHelpManual(dto: HelpManualDto): HelpManual {
   return {
     id: dto.id,
@@ -53,13 +53,13 @@ export function toHelpManual(dto: HelpManualDto): HelpManual {
   };
 }
 
-/** Cuerpo de `POST /help/manuals`: el archivo y la audiencia a la que pertenece. */
+/** Body of `POST /help/manuals`: the file and the audience it belongs to. */
 export interface UploadHelpManualRequest {
   readonly file: File;
   readonly audience: HelpManualAudience;
 }
 
-/** Orden de exhibición de las filas de la tabla: una por audiencia, siempre las cuatro. */
+/** Display order of the table rows: one per audience, always the four. */
 export const HELP_MANUAL_AUDIENCES: readonly HelpManualAudience[] = [
   'STUDENT',
   'PROFESSOR',
@@ -67,15 +67,15 @@ export const HELP_MANUAL_AUDIENCES: readonly HelpManualAudience[] = [
   'ADMIN',
 ];
 
-/** Tamaño máximo del PDF subido: 25 MB (igual que el backend). */
+/** Maximum size of the uploaded PDF: 25 MB (same as the backend). */
 export const HELP_MANUAL_MAX_FILE_SIZE_MB = 25;
 export const HELP_MANUAL_MAX_FILE_SIZE_BYTES = HELP_MANUAL_MAX_FILE_SIZE_MB * 1024 * 1024;
 
-/** Extensión y tipo de medio aceptados para el PDF. */
+/** Extension and media type accepted for the PDF. */
 export const HELP_MANUAL_ACCEPT = '.pdf';
 export const HELP_MANUAL_FILE_TYPES = ['application/pdf'];
 
-/** Formatea una cantidad de bytes para leerla en pantalla (B, KB o MB). */
+/** Formats a byte count for the screen (B, KB or MB). */
 export function formatFileSize(bytes: number | null | undefined): string {
   if (bytes == null || isNaN(bytes) || bytes < 0) return '—';
   if (bytes < 1024) return `${bytes} B`;
@@ -83,13 +83,18 @@ export function formatFileSize(bytes: number | null | undefined): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Valida en el cliente antes de enviar: tipo PDF y tamaño máximo. */
+/** Why a file is refused before it is sent. */
+export type HelpManualFileRejection = 'type' | 'size' | 'empty';
+
+/**
+ * Validates on the client before sending: a `.pdf` name (the media type alone is not enough:
+ * the browser guesses it), a non-empty file and the maximum size.
+ */
 export function validateHelpManualFile(
   file: File,
-): { ok: true } | { ok: false; reason: 'type' | 'size' } {
-  const isPdf =
-    HELP_MANUAL_FILE_TYPES.includes(file.type) || file.name.toLowerCase().endsWith('.pdf');
-  if (!isPdf) return { ok: false, reason: 'type' };
+): { ok: true } | { ok: false; reason: HelpManualFileRejection } {
+  if (!file.name.toLowerCase().endsWith('.pdf')) return { ok: false, reason: 'type' };
+  if (file.size === 0) return { ok: false, reason: 'empty' };
   if (file.size > HELP_MANUAL_MAX_FILE_SIZE_BYTES) return { ok: false, reason: 'size' };
   return { ok: true };
 }

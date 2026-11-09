@@ -36,6 +36,24 @@
           <span class="chosen-name">{{ file.name }}</span>
           <span class="chosen-size">{{ file.size }}</span>
           <span class="chosen-ready">{{ 'organization.helpManuals.upload.file.ready' | t }}</span>
+          <div class="chosen-actions">
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="uploading()"
+              (click)="previewSelected()"
+            >
+              {{ 'organization.helpManuals.upload.file.preview' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="uploading()"
+              (click)="chooseAnother()"
+            >
+              {{ 'organization.helpManuals.upload.file.chooseAnother' | t }}
+            </generic-button>
+          </div>
         </div>
         <p class="limits">
           {{ 'organization.helpManuals.upload.file.format' | t }} ·

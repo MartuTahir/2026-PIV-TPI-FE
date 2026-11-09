@@ -19,13 +19,21 @@
       <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     </div>
   } @else {
+    @if (pollingStalled()) {
+      <generic-callout tone="warning" density="compact">
+        {{ 'organization.helpManuals.table.stalled' | t }}
+        <generic-button action variant="secondary" size="sm" (click)="retryPolling()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     <generic-table
       [columns]="columns()"
       [rows]="rows()"
       [rowKey]="'audience'"
       [searchable]="false"
       [striped]="true"
-      [emptyMessage]="'organization.helpManuals.table.caption' | t"
+      [emptyMessage]="'organization.helpManuals.table.empty' | t"
       [caption]="'organization.helpManuals.table.caption' | t"
     >
       <ng-template genericTableCell="audience" let-row>

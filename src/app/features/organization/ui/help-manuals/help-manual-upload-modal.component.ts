@@ -19,11 +19,11 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   HelpManual,
   HelpManualAudience,
+  HelpManualFileRejection,
   HELP_MANUAL_AUDIENCES,
   formatFileSize,
   UploadHelpManualRequest,
@@ -31,30 +31,20 @@ import {
 } from '../../data-access/help-manuals.models';
 
 /**
- * Diálogo "Subir nueva versión" de un manual de ayuda.
+ * "Upload new version" dialog of a help manual.
  *
- * Recibe la audiencia preseleccionada (la de la fila desde la que se abrió), el
- * manual vigente de esa audiencia para el texto informativo, y el estado de subida
- * y el error (si los hay), que la pantalla administra. Valida tipo y tamaño del PDF
- * en el cliente antes de emitir la subida; mientras sube e indexa, el botón de subir
- * queda en estado de carga y el diálogo no se puede cerrar.
+ * It takes the preselected audience (the one of the row it was opened from), the current manual
+ * of that audience for the informative text, and the upload state and error (if any), which the
+ * screen manages. It validates the type, size and content of the PDF on the client before
+ * emitting the upload; while it uploads and indexes, the upload button is disabled and the
+ * dialog cannot be dismissed. The chosen file can be previewed before uploading, or replaced.
  *
- * El foco queda atrapado mientras está abierto y vuelve al botón que lo abrió al
- * cerrarse (`OverlayFocusDirective`); cierra con el botón de cerrar, Escape o clic
- * en el fondo cuando no hay una subida en curso.
+ * The kit modal traps the focus while open and gives it back to the button that opened it.
  */
 @Component({
   selector: 'app-help-manual-upload-modal',
   standalone: true,
-  imports: [
-    GenericButton,
-    GenericCallout,
-    GenericImportButton,
-    GenericModal,
-    GenericSelect,
-    OverlayFocusDirective,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericCallout, GenericImportButton, GenericModal, GenericSelect, TPipe],
   templateUrl: './help-manual-upload-modal.component.html',
   styleUrl: './help-manual-upload-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,20 +52,20 @@ import {
 export class HelpManualUploadModalComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** Estado abierto/cerrado del diálogo (vinculado desde la pantalla). */
+  /** Open/closed state of the dialog (bound from the screen). */
   readonly open = model<boolean>(false);
-  /** Audiencia con la que se abre el diálogo; el operador puede cambiarla. */
+  /** Audience the dialog opens with; the operator can change it. */
   readonly audience = input.required<HelpManualAudience>();
-  /** Manual vigente de esa audiencia, para el texto informativo. */
+  /** Current manual of that audience, for the informative text. */
   readonly manual = input<HelpManual | null>(null);
-  /** Mientras se sube e indexa: botón deshabilitado y diálogo sin salida. */
+  /** While uploading and indexing: button disabled and no way out of the dialog. */
   readonly uploading = input<boolean>(false);
-  /** Error de subida ya mapeado a texto de usuario, o null. */
+  /** Upload error already mapped to user text, or null. */
   readonly uploadError = input<string | null>(null);
 
-  /** Emite la petición de subida (archivo + audiencia). */
+  /** Emits the upload request (file + audience). */
   readonly uploadRequested = output<UploadHelpManualRequest>();
-  /** Emite el archivo elegido para previsualizarlo con el visor de la pantalla 2. */
+  /** Emits the chosen file so the screen previews it with its viewer. */
   readonly previewRequested = output<File>();
 
   readonly selectedAudience = signal<HelpManualAudience>('STUDENT');
@@ -91,29 +81,29 @@ export class HelpManualUploadModalComponent {
   );
 
   constructor() {
-    // Cada vez que se abre el diálogo para otra audiencia, el selector la refleja.
+    // Each time the dialog opens for another audience, the selector reflects it.
     effect(() => {
       this.selectedAudience.set(this.audience());
     });
   }
 
-  /** Etiqueta traducida de una audiencia, para el selector y los avisos. */
+  /** Translated label of an audience, for the selector and the notices. */
   audienceDisplayName(audience: HelpManualAudience): string {
     return this.i18n.t(`organization.helpManuals.audience.${audience}.name`);
   }
 
-  /** Arrastrar sobre la zona de soltar. */
+  /** Dragging over the drop zone. */
   onDragOver(event: Event): void {
     event.preventDefault();
     this.dragging.set(true);
   }
 
-  /** Salir de la zona de soltar. */
+  /** Leaving the drop zone. */
   onDragLeave(): void {
     this.dragging.set(false);
   }
 
-  /** Soltar uno o más archivos: se toma el primero y se valida. */
+  /** Dropping one or more files: the first is taken and validated. */
   onDrop(event: DragEvent): void {
     event.preventDefault();
     this.dragging.set(false);
@@ -121,70 +111,62 @@ export class HelpManualUploadModalComponent {
     if (files?.length) this.pickFile(files[0]);
   }
 
-  /** Elige un archivo desde el selector nativo. */
+  /** Picks a file from the native picker. */
   pickFiles(files: File[]): void {
     if (files.length) this.pickFile(files[0]);
   }
 
-  /** Valida y guarda el archivo elegido, limpiando errores previos. */
+  /** Validates and keeps the chosen file, clearing previous errors. */
   private pickFile(file: File): void {
-    this.fileError.set(null);
     const validation = validateHelpManualFile(file);
-    if (validation.ok) {
-      this.selectedFile.set(file);
-    } else {
-      this.selectedFile.set(null);
-      this.fileError.set(
-        validation.reason === 'size'
-          ? this.i18n.t('organization.helpManuals.upload.file.errors.tooLarge')
-          : this.i18n.t('organization.helpManuals.upload.file.errors.invalidType'),
-      );
-    }
+    this.selectedFile.set(validation.ok ? file : null);
+    this.fileError.set(validation.ok ? null : this.rejectionText(validation.reason));
   }
 
-  /** Descarta el archivo elegido y vuelve al estado inicial. */
+  private rejectionText(reason: HelpManualFileRejection): string {
+    const key = { size: 'tooLarge', type: 'invalidType', empty: 'empty' }[reason];
+    return this.i18n.t(`organization.helpManuals.upload.file.errors.${key}`);
+  }
+
+  /** Drops the chosen file and goes back to the initial state. */
   chooseAnother(): void {
     this.selectedFile.set(null);
     this.fileError.set(null);
   }
 
-  /** Abre la vista previa del archivo elegido con el visor de la pantalla 2. */
+  /** Opens the preview of the chosen file with the screen's viewer. */
   previewSelected(): void {
     const file = this.selectedFile();
     if (file) this.previewRequested.emit(file);
   }
 
-  /** Nombre y tamaño del archivo elegido, o null cuando no lo hay. */
+  /** Name and size of the chosen file, or null when there is none. */
   readonly chosenFile = computed(() => {
     const file = this.selectedFile();
     return file ? { name: file.name, size: formatFileSize(file.size) } : null;
   });
 
-  /** Etiqueta del botón de elegir archivo. */
+  /** Label of the choose-file button. */
   readonly chooseLabel = computed(() =>
     this.selectedFile()
       ? this.i18n.t('organization.helpManuals.upload.file.chooseAnother')
       : this.i18n.t('organization.helpManuals.upload.file.dropzone'),
   );
 
-  /** Texto informativo: el sistema asigna la versión y la actual sigue respondiendo. */
+  /** Informative text: the system assigns the version and the current one keeps answering. */
   readonly currentKeepsWorking = computed(() =>
     this.i18n.t('organization.helpManuals.upload.info.currentKeepsWorking', {
       audience: this.audienceDisplayName(this.selectedAudience()),
     }),
   );
 
-  /** Valida el archivo y emite la petición de subida a la pantalla. */
+  /** Validates the file and emits the upload request to the screen. */
   upload(): void {
     const file = this.selectedFile();
     if (!file) return;
     const validation = validateHelpManualFile(file);
     if (!validation.ok) {
-      this.fileError.set(
-        validation.reason === 'size'
-          ? this.i18n.t('organization.helpManuals.upload.file.errors.tooLarge')
-          : this.i18n.t('organization.helpManuals.upload.file.errors.invalidType'),
-      );
+      this.fileError.set(this.rejectionText(validation.reason));
       return;
     }
     this.fileError.set(null);

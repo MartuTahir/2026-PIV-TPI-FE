@@ -56,6 +56,13 @@
   color: var(--tpi-success);
 }
 
+.chosen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
 .limits {
   margin: 0;
   font-size: var(--fs-micro);
