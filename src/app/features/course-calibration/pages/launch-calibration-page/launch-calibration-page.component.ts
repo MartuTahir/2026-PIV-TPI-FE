@@ -534,8 +534,11 @@ export class LaunchCalibrationPageComponent {
   constructor() {
     // Scores modified for one start mean nothing for another.
     effect(() => {
-      this.selectedGroupId();
+      const group = this.selectedGroupId();
       untracked(() => {
+        // No group while the history reloads is not another start: a failed launch keeps its retry.
+        if (!group || !this.editsGroup || this.editsGroup === group) return;
+        this.editsGroup = null;
         this.acceptedEdits.set({});
         this.editsFailure.set(null);
         this.savedCases = null;
@@ -766,6 +769,8 @@ export class LaunchCalibrationPageComponent {
   /** Test cases saved by a launch that then failed: a retry only launches, it never saves twice. */
   private savedCases: { version: GoldenSetVersion; rubricId: string; modelId: string } | null =
     null;
+  /** The start the accepted scores belong to. */
+  private editsGroup: string | null = null;
 
   /** The last run of the open start that ended: its scores are the ones the editor shows. */
   private readonly editRun = computed<{ run: HistoryRun; n: number; total: number } | null>(() => {
@@ -773,7 +778,10 @@ export class LaunchCalibrationPageComponent {
     const ended = [...runs]
       .filter(run => isFinalRun(run.state))
       .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0];
-    return ended ? { run: ended, n: runs.indexOf(ended) + 1, total: runs.length } : null;
+    const position = [...runs]
+      .sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))
+      .indexOf(ended);
+    return ended ? { run: ended, n: position + 1, total: runs.length } : null;
   });
 
   /** One row per case and criterion of the last ended run: the teacher's score and the AI's. */
@@ -785,6 +793,7 @@ export class LaunchCalibrationPageComponent {
     const labels = this.criterionLabels(last.run);
     const caseOrder = this.caseOrder(last.run);
     return metrics
+      .filter(metric => !!(metric.dimension ?? metric.subcriterion_id))
       .map(metric => {
         const key = metric.dimension ?? metric.subcriterion_id ?? '';
         return {
@@ -829,9 +838,14 @@ export class LaunchCalibrationPageComponent {
   });
 
   /** Scores that were changed and not launched, or a draft in the editor. */
-  readonly pendingEdits = computed(
-    () => this.editorDirty() || acceptedChanges(this.editRows(), this.acceptedEdits()) > 0,
-  );
+  readonly pendingEdits = computed(() => {
+    if (this.editorDirty()) return true;
+    const rows = this.editRows();
+    // Without the rows (the numbers are reloading) whatever was accepted still counts.
+    return rows.length
+      ? acceptedChanges(rows, this.acceptedEdits()) > 0
+      : Object.keys(this.acceptedEdits()).length > 0;
+  });
 
   /** @returns whether the cases the run used were published again since (a launch would be a 409) */
   private hasNewerCases(run: HistoryRun): boolean {
@@ -851,6 +865,7 @@ export class LaunchCalibrationPageComponent {
   /** A new accepted set of scores: whatever a failed launch left is about the old one. */
   acceptEdits(scores: Readonly<Record<string, number>>): void {
     this.acceptedEdits.set(scores);
+    this.editsGroup = this.selectedGroupId() ?? null;
     this.savedCases = null;
     this.editsFailure.set(null);
   }

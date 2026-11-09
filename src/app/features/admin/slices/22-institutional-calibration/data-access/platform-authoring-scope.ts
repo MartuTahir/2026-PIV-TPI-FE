@@ -18,7 +18,6 @@ import {
 import {
   GoldenSetVersion,
   HistoryRun,
-  isNotFound,
   StabilityState,
 } from '../../../../course-calibration/data-access/calibration.models';
 import { publishCorrectedVersion } from '../../../../course-calibration/data-access/golden-set-correction';
@@ -182,15 +181,10 @@ function platformCalibration(): CalibrationScope {
       numbers: runId =>
         forkJoin({
           detail: runsApi.run(runId),
-          // A back without the endpoint answers 404: the run then shows only its error per
-          // criterion, and the scores cannot be edited from it.
-          metrics: runsApi
-            .metrics(runId)
-            .pipe(
-              catchError((failure: unknown) =>
-                isNotFound(failure) ? of([]) : throwError(() => failure),
-              ),
-            ),
+          // Without the case by case numbers (a back that lacks the endpoint, or any failure
+          // reading them) the run shows only its error per criterion and its scores cannot be
+          // edited: the rest of the detail still loads.
+          metrics: runsApi.metrics(runId).pipe(catchError(() => of([]))),
         }).pipe(
           map(({ detail, metrics }) => {
             return {

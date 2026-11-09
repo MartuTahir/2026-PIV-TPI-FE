@@ -332,16 +332,20 @@ describe('platformCalibrationScope', () => {
     });
   });
 
-  it('fails the numbers of a run when the case by case endpoint fails another way', () => {
+  it('keeps the numbers per criterion when the case by case endpoint fails another way', () => {
     const { runs } = services();
     (runs['metrics'] as Mock).mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 500 })),
     );
-    let failure: unknown;
+    let numbers: unknown;
     scope()
       .runs.numbers('r1')
-      .subscribe({ error: (cause: unknown) => (failure = cause) });
-    expect((failure as HttpErrorResponse).status).toBe(500);
+      .subscribe(value => (numbers = value));
+    expect(numbers).toEqual({
+      metrics: [],
+      byCriterion: [{ key: 'CLARITY', points: 1.2 }],
+      promotion: 'PROMOTED',
+    });
   });
 
   it('saves the corrected scores as the next version of the institutional cases', () => {

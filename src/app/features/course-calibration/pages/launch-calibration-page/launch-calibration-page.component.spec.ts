@@ -682,6 +682,20 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(page.acceptedEdits()).toEqual({});
     });
 
+    it('keeps the retry of a failed launch while the history is reloading', () => {
+      start.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+      page.acceptEdits({ 'c1|claridad': 62 });
+      page.launchEdits([CORRECTION]);
+      historyResource.value.set(undefined);
+      fixture.detectChanges();
+      historyResource.value.set(history(['r1']));
+      fixture.detectChanges();
+
+      page.retryEditsLaunch();
+      expect(publishCorrections).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(2);
+    });
+
     it('does not launch with another model when the one of the run is gone', () => {
       models.value.set({ default_deployment_id: 'd2', items: [{ id: 'd2', model_id: 'gpt-b' }] });
       page.launchEdits([CORRECTION]);
