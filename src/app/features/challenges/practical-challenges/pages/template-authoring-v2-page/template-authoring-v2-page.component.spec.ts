@@ -4066,6 +4066,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
     );
   });
 
+  it('creates a file at a nested relative path and derives the missing folders', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+    const page = fixture.componentInstance;
+    page.beginCreation('file');
+    page.newName.set('tests/refactoring.yml');
+    page.createEntry();
+    expect(page.creationError()).toBe('');
+    expect(page.draftFiles()).toEqual([{ path: 'tests/refactoring.yml', content: '' }]);
+    expect(page.selectedPath()).toBe('tests/refactoring.yml');
+    expect(page.worktree()).toEqual([{ name: 'tests', content: [{ name: 'refactoring.yml' }] }]);
+    expect(page.folderPaths()).toEqual([]);
+  });
+
   it('uses the filename and package path when creating from a Java template', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([]);

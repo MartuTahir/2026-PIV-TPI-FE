@@ -21,7 +21,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { ActivatedRoute, Router, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -86,6 +86,7 @@ interface IntroFact {
     GenericCard,
     GenericIcon,
     GenericSkeleton,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './challenge-intro-page.component.html',

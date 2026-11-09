@@ -3808,7 +3808,7 @@
     "modality": "How it is solved and graded.",
     "language": "Challenge engine catalog.",
     "frontend": "Frontend framework or technology used with the selected language.",
-    "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
+    "description": "Written in Markdown (**bold**, *italic*, lists with -, links). The preview shows how it will look in Challenges.",
     "challengeCard": "What it is and when it is due",
     "rulesCard": "How grading works and what students earn",
     "ariaLabel": "Help about: {{ field }}",
@@ -9944,7 +9944,7 @@
         "character": "Character {{number}}",
         "question": "Question {{number}}",
         "speed": "Character speed: {{speed}}. Change",
-        "deliver": "Submit",
+        "deliver": "Answer",
         "skip": "Skip",
         "skipFreeHint": "Move on: you can come back to this one whenever you want.",
         "skipWarning": "If you skip this question it stays incomplete and is worth 0. You won't be able to come back to it.",
@@ -22754,6 +22754,7 @@
       "awaitingCorrection": "Your submission is pending correction. You will be able to try again once the correction finishes.",
       "locatingNode": "Finding this challenge on the course map…",
       "openFromMap": "Open the challenge from the course map to start it.",
+      "goToMap": "Go to the course map",
       "errorTitle": "We could not load the challenge",
       "errorDescription": "Try again in a few seconds.",
       "retry": "Retry",
@@ -29236,10 +29237,10 @@
     "closeFile": "Close {{ path }}",
     "filePath": "File path",
     "folderPath": "Folder path",
-    "pathHint": "E.g.: Helper.java. Created in the indicated directory.",
+    "pathHint": "E.g.: Helper.java or tests/refactoring.yml. Created in the indicated directory.",
     "templateLabel": "Template",
     "folders": "Folders",
-    "invalidPath": "Enter a valid name without slashes or paths.",
+    "invalidPath": "Enter a valid relative path: no leading slash, no .. segments and no empty segments.",
     "invalidFolderPath": "Enter a valid folder path.",
     "pathExists": "This path already exists or conflicts with a file.",
     "invalidTemplatePath": "Use a valid Java class name and the .java extension.",
@@ -34890,7 +34891,7 @@
       "preview": "Preview",
       "showPreview": "Show preview",
       "hidePreview": "Hide preview",
-      "sourcePlaceholder": "Description (optional). Write or paste HTML: <p>, <ul>, <strong>, inline styles…"
+      "sourcePlaceholder": "Description (optional). You can use Markdown: **bold**, *italic*, lists with -, [links](https://…)"
     },
     "title": "Import or export"
   },
@@ -37702,7 +37703,9 @@
         "CALIBRATION_CHALLENGE_LOCKED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "The calibration could not be launched. Reload the page.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
-      }
+      },
+      "rubricsError": "The rubrics could not be read. The cases, the model and the history keep loading; \"Launch\" stays disabled.",
+      "casesError": "The test cases could not be read. The rubrics, the model and the history keep loading; \"Launch\" stays disabled."
     },
     "model": {
       "label": "Model for the calibration",
@@ -37711,11 +37714,20 @@
       "loading": "Looking for the available models…",
       "loadFailed": "The available models could not be read.",
       "noneTitle": "There is no model to calibrate",
-      "none": "There is no model available yet. The platform administrator has to leave one ready.",
+      "none": "Assign an evaluator model in the course LLM Models.",
       "needChoice": "Choose a model to be able to start the calibration.",
       "errors": {
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
         "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
+      },
+      "nonePlatform": "There is no model available yet. Add and enable one in LLM Models.",
+      "goToModels": "Go to LLM Models",
+      "defaultMissingTitle": "The course model is not available to calibrate yet.",
+      "defaultMissing": "We did not pick another one for you: choose one from the list.",
+      "source": {
+        "courseAssigned": "assigned to the course",
+        "platformActive": "in use on the platform",
+        "candidate": "candidate"
       }
     },
     "retire": {
@@ -37796,8 +37808,6 @@
       "gap": "Difference",
       "legendTitle": "What does each state mean?",
       "openRun": "See the whole run",
-      "change": "Change this rubric",
-      "changeNotYet": "Changing this rubric is not available yet: the server does not save the next version yet.",
       "relaunch": "Launch again",
       "relaunchModelGone": "The model that calibration used is no longer offered, so it is not launched again with another one unless you pick it. Choose a model and launch it again from here.",
       "relaunchModelsPending": "The available models have not been read yet. Try again in a moment.",
@@ -37841,8 +37851,7 @@
       "attemptDetail": "See rubric: your score, the AI score and the gap",
       "metricsError": "We couldn't load the case by case scores of this calibration.",
       "criterion": "Criterion",
-      "onlyByCriterion": "For this run the server only reports the difference per criterion.",
-      "adjustScores": "Adjust scores and recalibrate"
+      "onlyByCriterion": "For this run the server only reports the difference per criterion."
     },
     "help": {
       "calibration": {
@@ -37944,6 +37953,48 @@
         "forbidden": "You are not allowed to change the evaluator model of this course.",
         "failed": "We could not save your answer. Try again in a few seconds."
       }
+    },
+    "scoreEditor": {
+      "title": "Modify scores",
+      "subtitle": "Scores of the last run ({{ n }} of {{ total }}). Scale from {{ min }} to {{ max }}.",
+      "caption": "Scores by case and criterion",
+      "ai": "AI",
+      "mine": "Your score",
+      "actions": "Action",
+      "inputLabel": "Your score, {{ case }}, {{ criterion }}",
+      "useAi": "Use AI",
+      "useAiLabel": "Use the AI score ({{ value }}) for {{ case }}, {{ criterion }}",
+      "useAllAi": "Use all the AI scores",
+      "was": "Before: {{ value }}",
+      "noChanges": "No changes from your scores.",
+      "changed": {
+        "one": "{{ count }} score changed",
+        "many": "{{ count }} scores changed"
+      },
+      "accept": "Accept",
+      "fixErrors": "Fix the marked scores to be able to accept.",
+      "changeOne": "Change at least one score to be able to accept.",
+      "negative": "It cannot be negative.",
+      "invalid": "Enter a whole number from 0 to 100.",
+      "discardTitle": "Discard the changes?",
+      "discardBody": "What you modified in the scores will be erased. What you already accepted is kept.",
+      "leaveBody": "You modified scores and have not launched the calibration yet. If you go on, they are lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard",
+      "modify": "Modify scores",
+      "review": "Review changes",
+      "launch": "Launch calibration",
+      "launching": "Launching…",
+      "launched": "The scores were saved and the calibration was launched.",
+      "publishFailed": "The scores could not be saved: nothing was launched and your changes are still here.",
+      "launchFailedAfterPublish": "The scores were saved (cases v{{ version }}) but the calibration could not be launched.",
+      "retryLaunch": "Retry launch",
+      "newerCases": "There are newer cases; launch from above with that version.",
+      "needsCaseMetrics": "The server does not deliver the case by case scores of this calibration yet, so the scores cannot be modified from here.",
+      "reason": "Adjusted after the calibration of {{ date }}: from {{ from }} to {{ to }}",
+      "draftLeft": "A draft of cases was left unpublished. Remove it from the list of test cases before trying again.",
+      "unconfirmed": "It could not be confirmed whether the cases were published. Check the list of test cases before trying again.",
+      "publishGeneric": "Try again in a moment."
     }
   },
   "contentNodeCreate": {
