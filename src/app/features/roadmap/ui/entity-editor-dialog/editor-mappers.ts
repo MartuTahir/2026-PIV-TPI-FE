@@ -224,6 +224,8 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     ...limitsOf(nodeType, r),
     // The AI flag is not part of the node body: the store saves it on its own endpoint.
     usesAi: r.usesAi ?? null,
+    ...(r.aiMode !== undefined ? { aiMode: r.aiMode } : {}),
+    ...(r.agentLevel !== undefined ? { agentLevel: r.agentLevel } : {}),
     // The assistants do travel in the body: null gives the challenge's own back, [] allows none.
     ...(r.aiRoles !== undefined ? { aiRoles: r.aiRoles } : {}),
     ...(supportsChallengeConfig(nodeType) && r.allowedItemEffects !== undefined

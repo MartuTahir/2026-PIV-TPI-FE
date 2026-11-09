@@ -3839,6 +3839,7 @@
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
+    "assessmentAiCeiling": "What it does: sets how far the AI may help when this challenge is taken as an exam: No AI, Socratic tutor, Assisted or Agent. When: whenever the challenge allows AI; it is required and has no default. Watch out: the roadmap node picks its own policy and the ceiling caps it, never raises it.",
     "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes."
   },
   "challengeSettings": {
@@ -25394,6 +25395,30 @@
       "windowUntil": "Until {{ until }}"
     },
     "ai": {
+      "modeLabel": "How does the AI help? (required)",
+      "levelLabel": "How far does the agent go? (required)",
+      "modeRequired": "Choose how the AI helps to save the node.",
+      "levelRequired": "Choose the agent level to save the node.",
+      "mode": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Guides the student with questions and hints, without handing over solved code."
+        },
+        "AGENT": {
+          "label": "Agent",
+          "description": "A coding assistant inside the IDE, at the level you choose."
+        }
+      },
+      "level": {
+        "ASSISTED": {
+          "label": "Assisted",
+          "description": "Answers questions and can show code, but does not change the files."
+        },
+        "AGENTIC": {
+          "label": "Agentic",
+          "description": "Also edits the student's files on its own during the attempt."
+        }
+      },
       "rolesLabel": "Assistants this node may use",
       "roles": {
         "TUTOR": {
@@ -34718,6 +34743,26 @@
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
+      "aiCeilingLabel": "AI ceiling in exams (required)",
+      "aiCeilingRequired": "Choose how far the AI may help in an exam of this challenge.",
+      "aiCeiling": {
+        "NONE": {
+          "label": "No AI",
+          "description": "In an exam the student works without any AI help."
+        },
+        "SOCRATIC_TUTOR": {
+          "label": "Socratic tutor",
+          "description": "Only the tutor with questions and hints, no solved code."
+        },
+        "ASSISTED": {
+          "label": "Assisted",
+          "description": "An assistant that answers questions and shows code, without editing files."
+        },
+        "AGENT": {
+          "label": "Agent",
+          "description": "Allows the agent mode, which also edits files, if the node enables it."
+        }
+      },
       "aiEvaluatorReason": {
         "theoretical": "In theoretical challenges AI only suggests grading for open answers.",
         "inlinePractical": "AI grading is only available in repository practical challenges.",
