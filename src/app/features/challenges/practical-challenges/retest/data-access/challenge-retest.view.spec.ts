@@ -81,10 +81,17 @@ describe('challenge retest view', () => {
 
       expect(directory.get('attempt-1')).toEqual({
         ordinal: null,
-        total: 1,
+        total: null,
         submittedAt: null,
         countsForGrade: null,
       });
+    });
+
+    it('does not name more attempts than the candidates list contains', () => {
+      const directory = attemptDirectory([candidate({ attemptOrdinal: 2 })]);
+
+      expect(directory.get('attempt-1')?.ordinal).toBe(2);
+      expect(directory.get('attempt-1')?.total).toBeNull();
     });
 
     it('never invents which attempt counts for the grade', () => {
@@ -96,11 +103,14 @@ describe('challenge retest view', () => {
 
   describe('attemptOf', () => {
     it('uses the directory of the candidates when the batch item is there', () => {
-      const directory = attemptDirectory([candidate({ attemptOrdinal: 2 })]);
+      const directory = attemptDirectory([
+        candidate({ attemptId: 'attempt-0', attemptOrdinal: 1 }),
+        candidate({ attemptId: 'attempt-1', attemptOrdinal: 2 }),
+      ]);
 
       expect(attemptOf(directory, { attemptId: 'attempt-1' })).toEqual({
         ordinal: 2,
-        total: 1,
+        total: 2,
         submittedAt: null,
         countsForGrade: null,
       });

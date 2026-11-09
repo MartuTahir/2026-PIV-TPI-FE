@@ -78,9 +78,12 @@ export function attemptDirectory(
   const directory = new Map<string, RetestAttempt>();
   for (const candidate of candidates) {
     const studentId = nonBlank(candidate.studentId);
+    const ordinal = candidate.attemptOrdinal ?? null;
+    const counted = studentId === null ? null : (totals.get(studentId) ?? null);
     directory.set(candidate.attemptId, {
-      ordinal: candidate.attemptOrdinal ?? null,
-      total: studentId === null ? null : (totals.get(studentId) ?? null),
+      ordinal,
+      // The counted list is only a hint: never name more attempts than the ones the screen can see.
+      total: ordinal !== null && counted !== null && counted >= ordinal ? counted : null,
       submittedAt: nonBlank(candidate.submittedAt),
       countsForGrade:
         candidate.countsForGrade === true
