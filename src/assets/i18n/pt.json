@@ -16982,7 +16982,7 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Contribuição para um objetivo coletivo",
           "COLLECTIVE_FORFEIT_DEBIT": "Moedas perdidas em uma meta coletiva",
           "COINS_REVERSAL": "Reversão de um movimento",
-          "CHEST_REWARD_CREDIT": "Recompensa de um baú",
+          "CHEST_REWARD_CREDIT": "Recompensa do baú no mapa",
           "MANUAL_GRANT_CREDIT": "Crédito manual",
           "MANUAL_GRANT_DEBIT": "Débito manual"
         },
@@ -17118,7 +17118,6 @@
         "subtitle": "Todas as suas movimentações no curso",
         "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
         "count": "Transações: {{ count }}",
-        "truncated": "Mostramos apenas as suas {{ count }} movimentações mais recentes.",
         "emptyTitle": "Ainda não há movimentações",
         "emptyDescription": "Quando ganhar ou gastar moedas, vidas ou itens no curso, elas vão aparecer aqui."
       },
@@ -17258,6 +17257,7 @@
       "export": {
         "button": "Exportar",
         "filenamePrefix": "movimentacoes-economia",
+        "failed": "Não foi possível exportar as movimentações. Tente novamente em alguns segundos.",
         "col": {
           "date": "Data e hora",
           "student": "Aluno",

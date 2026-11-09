@@ -5,6 +5,7 @@ import {
   isOrderRef,
   joinTransactions,
   mergeParts,
+  orderOrigin,
   partRank,
   phaseOf,
   transactionRef,
@@ -84,6 +85,19 @@ describe('joinTransactions', () => {
     ]);
   });
 
+  it('joins a rectification whatever the time when its reference carries the revision', () => {
+    const later = RECTIFICATION_GAP_MS * 3;
+    const entries: Entry[] = [
+      { id: 'coins-2', ref: 'fix:a:2', rank: 1, at: later * 2 },
+      { id: 'xp-1', ref: 'fix:a:1', rank: 0, at: later },
+      { id: 'coins-1', ref: 'fix:a:1', rank: 1, at: 0 },
+    ];
+    expect(ids(joinTransactions(entries, { ...keys, splitRectifications: false }))).toEqual([
+      ['coins-2'],
+      ['xp-1', 'coins-1'],
+    ]);
+  });
+
   it('joins a closure whatever the time between its parts', () => {
     const entries: Entry[] = [
       { id: 'xp', ref: 'attempt:a', rank: 0, at: RECTIFICATION_GAP_MS * 10 },
@@ -114,6 +128,24 @@ describe('transactionRef', () => {
   it('joins nothing without a phase or a reference', () => {
     expect(transactionRef(phaseOf('INITIAL_CREDIT'), 'a')).toBeNull();
     expect(transactionRef(phaseOf('CHALLENGE_CREDIT'), null)).toBeNull();
+  });
+
+  it('keeps the prize of the map chest out of any order: it goes alone, by attempt', () => {
+    expect(phaseOf('CHEST_REWARD_CREDIT')).toBeUndefined();
+    expect(transactionRef(phaseOf('CHEST_REWARD_CREDIT'), 'attempt-1')).toBeNull();
+    expect(orderOrigin('order:o-1', ['DIRECT_PURCHASE_DEBIT', 'CHEST_REWARD_CREDIT'])).toBe(
+      'purchase',
+    );
+  });
+
+  it('names the order of a losing bid that pays, as an auction', () => {
+    expect(phaseOf('AUCTION_LOSING_BID_DEBIT')).toBe('order');
+    expect(orderOrigin('order:o-1', ['AUCTION_LOSING_BID_DEBIT'])).toBe('auction');
+  });
+
+  it('leaves the manual adjustments without a phase', () => {
+    expect(phaseOf('MANUAL_GRANT_CREDIT')).toBeUndefined();
+    expect(phaseOf('MANUAL_GRANT_DEBIT')).toBeUndefined();
   });
 });
 

@@ -371,10 +371,10 @@ describe('movement origin and state', () => {
     expect(forfeited.title).toBe('Monedas perdidas en una meta colectiva');
   });
 
-  it('names the coins prize of a chest and counts it as gained (DEC-034)', () => {
+  it('names the coins prize of the map chest and counts it as gained (DEC-034)', () => {
     const [prize] = rowOf([coin('c', 150, at, null, 'CHEST_REWARD_CREDIT')]);
 
-    expect(prize.title).toBe('Recompensa de un cofre');
+    expect(prize.title).toBe('Recompensa del cofre en el mapa');
     expect(prize.reversal).toBe(false);
     expect(summarizeMovements([prize]).coinsGained).toBe(150);
   });
@@ -944,7 +944,7 @@ describe('one row per transaction', () => {
     expect(chest[0].title).toBe('Cofre de Mercado - Escudo');
   });
 
-  it('keeps the coins a chest gave apart from what it cost, under the debit', () => {
+  it('leaves the prize of the map chest on its own: it is no Mercado order', () => {
     const prize: BackendCoinsMovement = {
       ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_REWARD_CREDIT'),
       sourceReferenceId: 'o-1',
@@ -957,9 +957,10 @@ describe('one row per transaction', () => {
       ),
       translateEs,
     );
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, title: 'Cofre de Mercado' });
-    expect(rows[0].legs?.map(leg => leg.amount)).toEqual([30]);
+    expect(rows.map(row => [row.id, row.legs?.length ?? 0])).toEqual([
+      ['coins-c2', 0],
+      ['coins-c1', 0],
+    ]);
   });
 
   describe('coins balance of a row', () => {

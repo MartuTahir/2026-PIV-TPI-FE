@@ -292,14 +292,6 @@
           }
         </p>
 
-        @if (historyTruncatedAt(); as count) {
-          <generic-callout
-            tone="warning"
-            density="compact"
-            [title]="'accounting.staffEconomy.history.truncated' | t: { count }"
-          />
-        }
-
         @if (historySalesFailed()) {
           <generic-callout
             tone="warning"

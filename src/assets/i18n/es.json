@@ -16985,7 +16985,7 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
           "COINS_REVERSAL": "Reversión de un movimiento",
-          "CHEST_REWARD_CREDIT": "Recompensa de un cofre",
+          "CHEST_REWARD_CREDIT": "Recompensa del cofre en el mapa",
           "MANUAL_GRANT_CREDIT": "Acreditación manual",
           "MANUAL_GRANT_DEBIT": "Descuento manual"
         },
@@ -17121,7 +17121,6 @@
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
         "count": "Transacciones: {{ count }}",
-        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes.",
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
@@ -17261,6 +17260,7 @@
       "export": {
         "button": "Exportar",
         "filenamePrefix": "movimientos-economia",
+        "failed": "No se pudieron exportar los movimientos. Volvé a intentarlo en unos segundos.",
         "col": {
           "date": "Fecha y hora",
           "student": "Alumno",

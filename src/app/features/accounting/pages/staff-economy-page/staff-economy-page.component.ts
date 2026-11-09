@@ -14,6 +14,8 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { catchError, finalize, map, of, switchMap } from 'rxjs';
+
 import {
   GenericBadge,
   GenericButton,
@@ -53,7 +55,6 @@ import { isMarketForbidden } from '../../../marketplace/data-access/market-api-e
 import { publicationState } from '../../../marketplace/data-access/offer-publication';
 import { ManageForbiddenStateComponent } from '../../../marketplace/ui/manage-forbidden-state';
 import { generalErrorMessageKey, toAccountingLoadError } from '../../data-access/accounting-error';
-import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
 import {
   draftFingerprint,
   keepsGrantId,
@@ -85,7 +86,6 @@ import {
   toStaffMovements,
   withoutIds,
   type BackendSale,
-  type BackendStaffMovement,
   type EconomyPeriod,
   type FilteredMovement,
   type MovementFilter,
@@ -106,6 +106,7 @@ import { isOrderRef } from '../../data-access/movement-transactions';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
+  type StaffMovementsRead,
 } from '../../data-access/staff-economy.service';
 import {
   CoinAdjustmentPanelComponent,
@@ -120,8 +121,6 @@ import {
   StaffMovementsTableComponent,
   type StaffMovementRow,
 } from '../../ui/staff-movements-table/staff-movements-table.component';
-
-type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
 
 /** One line of the exported file: what a row of the table shows, as plain values. */
 interface StaffExportRow extends Record<string, unknown> {
@@ -388,19 +387,41 @@ export class StaffEconomyPageComponent {
   });
 
   /**
-   * What the table reads. Every movement of the period at once: the table joins the movements of
-   * a transaction, so it cuts its own pages, all of the same size. The same query is not read
-   * again when the roster or the language rebuild it.
+   * The server pages the list when it applies every filter in use: one type at most, and not a
+   * purchase or a chest (only Mercado's sales tell them apart), with no direction or amount.
+   * Otherwise the list reads the whole period and cuts its own pages, all of the same size.
+   */
+  private readonly serverPaged = computed(() => {
+    const { min, max } = this.amountRange();
+    return (
+      this.types().length <= 1 &&
+      !this.needsSales() &&
+      this.direction() === 'all' &&
+      min === null &&
+      max === null
+    );
+  });
+
+  /** What the table reads, without the page: the export reads every page of it. */
+  private readonly baseQuery = computed<StaffMovementsQuery | undefined>(() => {
+    const courseId = this.course();
+    const window = this.window();
+    const searching = !!this.applied().search.trim();
+    if (!courseId || !window || this.nobodyMatched()) return undefined;
+    // The search needs the roster to know which ids to ask for.
+    if (searching && !this.roster.hasValue()) return undefined;
+    return { courseId, window, filter: this.filter(), studentIds: this.studentIds() };
+  });
+
+  /**
+   * What the table reads: the page open, or the whole period when the server cannot page it.
+   * The same query is not read again when the roster or the language rebuild it.
    */
   private readonly query = computed<StaffMovementsQuery | undefined>(
     () => {
-      const courseId = this.course();
-      const window = this.window();
-      const searching = !!this.applied().search.trim();
-      if (!courseId || !window || this.nobodyMatched()) return undefined;
-      // The search needs the roster to know which ids to ask for.
-      if (searching && !this.roster.hasValue()) return undefined;
-      return { courseId, window, filter: this.filter(), studentIds: this.studentIds() };
+      const base = this.baseQuery();
+      if (!base) return undefined;
+      return this.serverPaged() ? { ...base, page: this.page(), size: PAGE_SIZE } : base;
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
@@ -408,12 +429,15 @@ export class StaffEconomyPageComponent {
   protected readonly movements = this.economy.movementsResource(this.query);
 
   /** The last page read: a reload keeps it in place instead of blanking the table. */
-  private readonly lastPage = linkedSignal<MovementsPage | undefined, MovementsPage | undefined>({
+  private readonly lastPage = linkedSignal<
+    StaffMovementsRead | undefined,
+    StaffMovementsRead | undefined
+  >({
     source: () => valueOr(this.movements, undefined),
     computation: (value, previous) => value ?? previous?.value,
   });
 
-  /** Every transaction of the period, one row each. */
+  /** The transactions read, one row each: the page open, or every one of the period. */
   private readonly transactions = computed<StaffMovement[]>(() =>
     this.nobodyMatched()
       ? []
@@ -432,26 +456,30 @@ export class StaffEconomyPageComponent {
     ),
   );
 
-  protected readonly total = computed(() => this.filtered().length);
+  /** Transactions of the list: the server counts them when it pages, the screen otherwise. */
+  protected readonly total = computed(() => {
+    const read = this.lastPage();
+    return read?.paged && !this.nobodyMatched() ? read.totalElements : this.filtered().length;
+  });
 
   /** Transactions the totals bar counts; null until the movements are first read, never a 0. */
   protected readonly totalsMovements = computed(() =>
     this.lastPage() || this.nobodyMatched() ? this.total() : null,
   );
 
-  /** Movements the read left out: the period has more than it reads at once. */
-  protected readonly truncatedAt = computed(() => {
-    const read = this.lastPage();
-    return read && read.content.length < read.totalElements ? read.content.length : null;
-  });
+  /** Transactions read when the read of the whole period was cut: it has more than that. */
+  protected readonly truncatedAt = computed(() =>
+    this.lastPage()?.cut ? this.transactions().length : null,
+  );
 
   /** The page shown; the last one when a reload left fewer pages than the one open. */
   protected readonly shownPage = computed(() =>
     Math.min(this.page(), Math.max(Math.ceil(this.total() / PAGE_SIZE) - 1, 0)),
   );
 
-  /** Transactions of the page shown. */
+  /** Transactions of the page shown: the server's page as it came, or a slice of the period. */
   private readonly ledger = computed(() => {
+    if (this.lastPage()?.paged) return this.filtered();
     const start = this.shownPage() * PAGE_SIZE;
     return this.filtered().slice(start, start + PAGE_SIZE);
   });
@@ -531,9 +559,12 @@ export class StaffEconomyPageComponent {
     this.toRows(this.ledger(), this.salesByOrder(), this.chestOrders()),
   );
 
+  /** Every page of the period is being read for the export. */
+  protected readonly exporting = signal(false);
+
   /** There is something to export, read and with valid dates. */
   protected readonly canExport = computed(
-    () => !this.loading() && this.filtered().length > 0 && !this.rangeError(),
+    () => !this.loading() && !this.exporting() && this.filtered().length > 0 && !this.rangeError(),
   );
 
   // --- Every movement of one student, in the side panel ---
@@ -545,6 +576,12 @@ export class StaffEconomyPageComponent {
     studentNumber: string | null;
   } | null>(null);
 
+  /** Zero-based page of the panel; back to the first one for another student. */
+  protected readonly historyPage = linkedSignal<string | undefined, number>({
+    source: () => this.historyStudent()?.id,
+    computation: () => 0,
+  });
+
   /**
    * The whole course of the student, whatever the period and the filters of the page: the panel
    * answers "what did this student do", and leaves the table behind it as it was.
@@ -554,7 +591,14 @@ export class StaffEconomyPageComponent {
       const courseId = this.course();
       const student = this.historyStudent();
       return courseId && student
-        ? { courseId, window: {}, filter: 'all', studentIds: [student.id] }
+        ? {
+            courseId,
+            window: {},
+            filter: 'all',
+            studentIds: [student.id],
+            page: this.historyPage(),
+            size: PAGE_SIZE,
+          }
         : undefined;
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
@@ -562,7 +606,18 @@ export class StaffEconomyPageComponent {
 
   protected readonly history = this.economy.movementsResource(this.historyQuery);
 
-  private readonly historyRead = computed(() => valueOr(this.history, undefined));
+  /** The last page of the student read: another page keeps it in place while it loads. */
+  private readonly historyRead = linkedSignal<
+    { student: string | undefined; read: StaffMovementsRead | undefined },
+    StaffMovementsRead | undefined
+  >({
+    source: () => ({
+      student: this.historyStudent()?.id,
+      read: valueOr(this.history, undefined),
+    }),
+    computation: ({ student, read }, previous) =>
+      read ?? (previous && previous.source.student === student ? previous.value : undefined),
+  });
 
   private readonly historyTransactions = computed<StaffMovement[]>(() =>
     joinStaffTransactions(toStaffMovements(this.historyRead()?.content ?? [])),
@@ -591,32 +646,17 @@ export class StaffEconomyPageComponent {
     applyFilter(this.historyTransactions(), 'all', chestOrdersOf(this.historySalesByOrder())),
   );
 
-  protected readonly historyTotal = computed(() => this.historyFiltered().length);
-
-  /** Movements the read left out: the student has more than a read takes. */
-  protected readonly historyTruncatedAt = computed(() => {
-    const read = this.historyRead();
-    return read && read.content.length < read.totalElements ? read.content.length : null;
-  });
-
-  /** Zero-based page of the panel; back to the first one for another student. */
-  protected readonly historyPage = linkedSignal<string | undefined, number>({
-    source: () => this.historyStudent()?.id,
-    computation: () => 0,
-  });
+  /** Transactions of the student in the course, as the server counts them. */
+  protected readonly historyTotal = computed(() => this.historyRead()?.totalElements ?? 0);
 
   protected readonly historyShownPage = computed(() =>
     Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / PAGE_SIZE) - 1, 0)),
   );
 
+  /** The page of the server as it came: one row per transaction. */
   protected readonly historyRows = computed<StaffMovementRow[]>(() => {
-    const start = this.historyShownPage() * PAGE_SIZE;
     const sales = this.historySalesByOrder();
-    return this.toRows(
-      this.historyFiltered().slice(start, start + PAGE_SIZE),
-      sales,
-      chestOrdersOf(sales),
-    );
+    return this.toRows(this.historyFiltered(), sales, chestOrdersOf(sales));
   });
 
   /** The first read of a student: the skeleton, not the list of the one shown before. */
@@ -864,14 +904,67 @@ export class StaffEconomyPageComponent {
   }
 
   /**
-   * Downloads every transaction the filters show, not only the page open, as a CSV file. It is
-   * built from what was read: when the period has more than a read takes, the notice of the cut
-   * already says so, and the file has the same rows as the list. No new request.
+   * Downloads every transaction the filters show, not only the page open, as a CSV file. When the
+   * server pages the list, it reads every page of the period first (and the sales that name what
+   * the purchases bought); otherwise the whole period is already read and the file has the same
+   * rows as the list, cut where the list is.
    */
   protected exportCsv(): void {
     if (!this.canExport()) return;
-    const items = this.filtered();
-    const rows = this.toRows(items, this.salesByOrder(), this.chestOrders());
+    const query = this.baseQuery();
+    const courseId = this.course();
+    if (!this.lastPage()?.paged || !query || !courseId) {
+      this.writeCsv(this.filtered(), this.salesByOrder(), this.chestOrders());
+      return;
+    }
+    this.exporting.set(true);
+    this.economy
+      .movements(query)
+      .pipe(
+        map(read => joinStaffTransactions(toStaffMovements(read.content))),
+        switchMap(transactions => {
+          const window = salesWindow(transactions);
+          // Without the sales the purchases keep their plain title, as in the list.
+          const sales = window
+            ? this.economy.sales(courseId, window).pipe(
+                map(read => read.byOrder),
+                catchError(() => of(new Map<string, BackendSale>())),
+              )
+            : of(new Map<string, BackendSale>());
+          return sales.pipe(map(byOrder => ({ transactions, byOrder })));
+        }),
+        finalize(() => this.exporting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: ({ transactions, byOrder }) => {
+          const chests = chestOrdersOf(byOrder);
+          this.writeCsv(
+            applyDirectionAndAmount(
+              applyTypes(transactions, this.types(), chests),
+              this.direction(),
+              this.amountRange(),
+            ),
+            byOrder,
+            chests,
+          );
+        },
+        error: (error: unknown) => {
+          const kind = toAccountingLoadError(error).kind;
+          this.toast.error(
+            this.i18n.t(generalErrorMessageKey(kind) ?? 'accounting.staffEconomy.export.failed'),
+          );
+        },
+      });
+  }
+
+  /** Writes the CSV of the transactions given, as the rows of the table show them. */
+  private writeCsv(
+    items: readonly FilteredMovement[],
+    sales: ReadonlyMap<string, BackendSale>,
+    chestOrders: ReadonlySet<string>,
+  ): void {
+    const rows = this.toRows(items, sales, chestOrders);
     const locale = this.i18n.locale();
     const data = rows.map<StaffExportRow>((row, index) => ({
       date: formatInstant(row.occurredAt, EXPORT_DATE_TIME, locale, ARGENTINA_TIME_ZONE),

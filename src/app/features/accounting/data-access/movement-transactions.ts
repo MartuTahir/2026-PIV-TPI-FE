@@ -19,6 +19,12 @@ export interface TransactionKeys<T> {
   rank: (movement: T) => number;
   /** When it happened, in milliseconds. */
   time: (movement: T) => number;
+  /**
+   * Whether a rectification further than {@link RECTIFICATION_GAP_MS} from the previous movement
+   * of its attempt starts another transaction. True by default: the `/me` routes carry no
+   * revision. References that carry their revision (`fix:<attempt>:<revision>`) pass false.
+   */
+  splitRectifications?: boolean;
 }
 
 /**
@@ -29,10 +35,12 @@ export type TransactionPhase = 'order' | 'attempt' | 'fix' | 'undo';
 
 /** Phase of each ledger type (coins, lives and items, whose names never collide). */
 const PHASES: Readonly<Record<string, TransactionPhase>> = {
-  // A Mercado order: the coins it cost, the life, the item or the coins (of a chest) it gave.
+  // A Mercado order: the coins it cost, the life or the item it gave.
+  // TODO(tpi-accounting#419): the coins prize of a store chest gets its own type, an 'order'.
   DIRECT_PURCHASE_DEBIT: 'order',
-  CHEST_REWARD_CREDIT: 'order',
   AUCTION_WIN_DEBIT: 'order',
+  // A losing bid of an auction where the losing bids pay (tpi-accounting#453).
+  AUCTION_LOSING_BID_DEBIT: 'order',
   COLLECTIVE_PURCHASE_DEBIT: 'order',
   COLLECTIVE_FORFEIT_DEBIT: 'order',
   LIFE_PURCHASE_CREDIT: 'order',
@@ -58,7 +66,10 @@ const PHASES: Readonly<Record<string, TransactionPhase>> = {
   CHARGE_RESTORED: 'undo',
 };
 
-/** Phase of a ledger type; undefined for one that joins nothing (the initial lives). */
+/**
+ * Phase of a ledger type; undefined for one that joins nothing: the initial lives, a manual
+ * adjustment, or the prize of the chest minigame of the map (`CHEST_REWARD_CREDIT`).
+ */
 export function phaseOf(type: string): TransactionPhase | undefined {
   return Object.hasOwn(PHASES, type) ? PHASES[type] : undefined;
 }
@@ -81,16 +92,16 @@ export type OrderOrigin = 'purchase' | 'auction' | 'goal' | 'chest';
 const ORIGINS: Readonly<Record<string, OrderOrigin>> = {
   DIRECT_PURCHASE_DEBIT: 'purchase',
   AUCTION_WIN_DEBIT: 'auction',
+  AUCTION_LOSING_BID_DEBIT: 'auction',
   COLLECTIVE_PURCHASE_DEBIT: 'goal',
   COLLECTIVE_FORFEIT_DEBIT: 'goal',
-  CHEST_REWARD_CREDIT: 'chest',
+  // TODO(tpi-accounting#419): the coins prize of a store chest, 'chest', once its type exists.
 };
 
 /**
  * Origin of an order from the types of its movements. A chest is paid as a direct purchase, so
- * Accounting cannot tell it: `chestOrders` (from Mercado, lower case) names the chest orders,
- * and so does a coins prize, which only a chest gives. Undefined when nothing says it: an item
- * whose debit is not in the list.
+ * Accounting cannot tell it: `chestOrders` (from Mercado, lower case) names the chest orders.
+ * Undefined when nothing says it: an item whose debit is not in the list.
  */
 export function orderOrigin(
   ref: string | null | undefined,
@@ -119,7 +130,7 @@ const gapOf = (ref: string): number => (ref.startsWith('fix:') ? RECTIFICATION_G
 /**
  * Joins the movements that share a transaction reference into one, at the place of its head. A
  * rectification further than {@link RECTIFICATION_GAP_MS} from the previous movement of the same
- * attempt starts another. A movement without a reference is a transaction of its own, and so is
+ * attempt starts another, unless `splitRectifications` is false. A movement without a reference is a transaction of its own, and so is
  * one whose partners are outside the list (another period): nothing listed disappears.
  */
 export function joinTransactions<T>(
@@ -128,11 +139,12 @@ export function joinTransactions<T>(
 ): Transaction<T>[] {
   const groups: T[][] = [];
   const open = new Map<string, { members: T[]; last: number }>();
+  const split = keys.splitRectifications ?? true;
   for (const movement of movements) {
     const ref = keys.ref(movement)?.toLowerCase();
     const time = keys.time(movement);
     const group = ref ? open.get(ref) : undefined;
-    if (ref && group && Math.abs(time - group.last) <= gapOf(ref)) {
+    if (ref && group && (!split || Math.abs(time - group.last) <= gapOf(ref))) {
       group.members.push(movement);
       group.last = time;
       continue;

@@ -59,6 +59,7 @@ const MOVEMENTS = {
       lives: null,
       item: null,
       requestedByRole: null,
+      transactionRef: 'order:order-1' as string | null,
     },
   ],
   page: 0,
@@ -201,8 +202,9 @@ describe('StaffEconomyPageComponent', () => {
     const id = '3cd62bbc-1f2a-4b3c-8d4e-5f6a7b8c9d0e';
     const anyId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
     const entry = MOVEMENTS.content[0];
-    const coins = (over: object): object => ({
+    const coins = (over: object, transactionRef: string): object => ({
       ...entry,
+      transactionRef,
       coins: { ...entry.coins, id, sourceReferenceId: id, description: id, ...over },
     });
     await answer(url => {
@@ -210,15 +212,19 @@ describe('StaffEconomyPageComponent', () => {
         return {
           ...MOVEMENTS,
           content: [
-            coins({}),
-            coins({
-              id: `${id.slice(0, -1)}1`,
-              movementType: 'COINS_REVERSAL',
-              description: `Entrega ${id} duplicada`,
-              reversionOfId: id,
-            }),
+            coins({}, `order:${id}`),
+            coins(
+              {
+                id: `${id.slice(0, -1)}1`,
+                movementType: 'COINS_REVERSAL',
+                description: `Entrega ${id} duplicada`,
+                reversionOfId: id,
+              },
+              `undo:${id}`,
+            ),
             {
               ...entry,
+              transactionRef: `order:${id}`,
               resource: 'ITEMS',
               coins: null,
               item: {
@@ -388,13 +394,14 @@ describe('StaffEconomyPageComponent', () => {
     expect(host().querySelector('app-staff-movements-table')).not.toBeNull();
   });
 
-  it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {
-    // Twelve purchases, each a coins debit and the item it gave: 24 entries, 12 rows.
+  it('pages ten transactions on the server, whatever ledgers each one wrote', async () => {
+    // Twelve purchases, each a coins debit and the item it gave: 24 entries, 12 transactions.
     const at = (index: number): string =>
       new Date(Date.UTC(2026, 9, 1, 0, 30 - index)).toISOString();
     const purchases = Array.from({ length: 12 }, (_, index) => [
       {
         ...MOVEMENTS.content[0],
+        transactionRef: `order:order-${index}`,
         coins: {
           ...MOVEMENTS.content[0].coins,
           id: `c${index}`,
@@ -420,21 +427,37 @@ describe('StaffEconomyPageComponent', () => {
           createdDatetime: at(index),
         },
         requestedByRole: null,
+        transactionRef: `order:order-${index}`,
       },
-    ]).flat();
-    await answer(url =>
-      url.endsWith('/economy/movements')
-        ? { content: purchases, page: 0, size: 100, totalElements: 24, totalPages: 1 }
-        : backend(url),
-    );
+    ]);
+    /** Answers the read of a page of movements with those transactions, and the rest as usual. */
+    async function answerPage(page: number): Promise<void> {
+      await settle();
+      const reads = http.match(request => request.url.endsWith('/economy/movements'));
+      expect(reads.map(read => read.request.params.get('page'))).toEqual([`${page}`]);
+      const { params } = reads[0].request;
+      expect(params.get('group')).toBe('transaction');
+      expect(params.get('size')).toBe('10');
+      reads[0].flush({
+        content: purchases.slice(page * 10, page * 10 + 10).flat(),
+        page,
+        size: 10,
+        totalElements: 12,
+        totalPages: 2,
+      });
+      await answer(backend);
+    }
+
+    await answerPage(0);
     const rows = (): number => host().querySelectorAll('button.more').length;
     expect(rows()).toBe(10);
     const pager = fixture.debugElement.query(By.directive(GenericPagination))
       .componentInstance as GenericPagination;
+    // The total is the server's: it counts transactions, not entries.
     expect(pager.total()).toBe(12);
 
     pager.page.set(1);
-    await settle();
+    await answerPage(1);
     expect(rows()).toBe(2);
   });
 
@@ -474,6 +497,7 @@ describe('StaffEconomyPageComponent', () => {
     // A purchase of 151 coins and a challenge that gave 40.
     const credit = {
       ...MOVEMENTS.content[0],
+      transactionRef: 'attempt:attempt-1',
       coins: {
         ...MOVEMENTS.content[0].coins,
         id: 'c2',
@@ -518,15 +542,21 @@ describe('StaffEconomyPageComponent', () => {
       expect(fields().length).toBe(4);
     });
 
-    it('keeps only the debits without reading the movements again, and "all" is every one', async () => {
+    it('keeps only the debits of the whole period, and "all" pages on the server again', async () => {
       expect(rows()).toBe(2);
       pickDirection('debit');
       await settle();
+      // The server knows no direction: the list reads the period at once and filters it.
+      const whole = movementReads();
+      expect(whole.map(read => read.request.params.get('size'))).toEqual(['100']);
+      whole[0].flush(twoMovements('/economy/movements')!);
+      await answer(twoMovements);
       expect(rows()).toBe(1);
-      expect(movementReads().length).toBe(0);
 
       pickDirection('all');
       await settle();
+      expect(movementReads().map(read => read.request.params.get('size'))).toEqual(['10']);
+      await answer(twoMovements);
       expect(rows()).toBe(2);
       expect((directionSelect().componentInstance as GenericSelect).value()).toBe('all');
     });
@@ -564,14 +594,15 @@ describe('StaffEconomyPageComponent', () => {
       expect(clearAll()).toBeNull();
     });
 
-    it('filters by amount on what was read, and an invalid range filters nothing', async () => {
+    it('filters by amount on the whole period, and an invalid range filters nothing', async () => {
       typeAmount('min', '100');
       await settle();
+      expect(movementReads().map(read => read.request.params.get('size'))).toEqual(['100']);
+      await answer(twoMovements);
       expect(rows()).toBe(1);
-      expect(movementReads().length).toBe(0);
 
       typeAmount('max', '50');
-      await settle();
+      await answer(twoMovements);
       expect(rows()).toBe(2);
       expect(fields()[3].error()).toBe('accounting.staffEconomy.filters.amountOrder');
     });
@@ -646,35 +677,75 @@ describe('StaffEconomyPageComponent', () => {
 
     beforeEach(() => exporter.exportToCsv.mockClear());
 
+    // Twelve purchases and one credit.
+    const purchases = Array.from({ length: 12 }, (_, index) => ({
+      ...MOVEMENTS.content[0],
+      transactionRef: `order:order-${index}`,
+      coins: {
+        ...MOVEMENTS.content[0].coins,
+        id: `c${index}`,
+        sourceReferenceId: `order-${index}`,
+        createdDatetime: new Date(Date.UTC(2026, 9, 8, 21, 47 - index)).toISOString(),
+      },
+    }));
+    const credit = {
+      ...MOVEMENTS.content[0],
+      transactionRef: 'attempt:attempt-1',
+      coins: {
+        ...MOVEMENTS.content[0].coins,
+        id: 'credit',
+        amount: 40,
+        movementType: 'CHALLENGE_CREDIT',
+        sourceReferenceId: 'attempt-1',
+      },
+    };
+
+    it('reads every page of the period to export when the server pages the list', async () => {
+      const movements = (): TestRequest[] =>
+        http.match(request => request.url.endsWith('/economy/movements'));
+      await settle();
+      movements()[0].flush({
+        content: purchases.slice(0, 10),
+        page: 0,
+        size: 10,
+        totalElements: 13,
+        totalPages: 2,
+      });
+      await answer(backend);
+      expect(host().querySelectorAll('button.more').length).toBe(10);
+
+      exportButton()?.click();
+      await settle();
+      const whole = movements();
+      expect(whole.map(read => read.request.params.get('size'))).toEqual(['100']);
+      expect(whole[0].request.params.get('group')).toBe('transaction');
+      expect(exportButton()?.disabled).toBe(true);
+      whole[0].flush({
+        content: [...purchases, credit],
+        page: 0,
+        size: 100,
+        totalElements: 13,
+        totalPages: 1,
+      });
+      await answer(backend);
+
+      expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);
+      const [data] = exporter.exportToCsv.mock.calls[0] as [Record<string, unknown>[]];
+      expect(data.length).toBe(13);
+      expect(exportButton()?.disabled).toBe(false);
+    });
+
     it('exports every filtered transaction, not only the page, with translated headers', async () => {
       // Twelve purchases and one credit: the page shows ten, the debits are twelve.
-      const purchases = Array.from({ length: 12 }, (_, index) => ({
-        ...MOVEMENTS.content[0],
-        coins: {
-          ...MOVEMENTS.content[0].coins,
-          id: `c${index}`,
-          sourceReferenceId: `order-${index}`,
-          createdDatetime: new Date(Date.UTC(2026, 9, 8, 21, 47 - index)).toISOString(),
-        },
-      }));
-      const credit = {
-        ...MOVEMENTS.content[0],
-        coins: {
-          ...MOVEMENTS.content[0].coins,
-          id: 'credit',
-          amount: 40,
-          movementType: 'CHALLENGE_CREDIT',
-          sourceReferenceId: 'attempt-1',
-        },
-      };
-      await answer(url =>
+      const reply = (url: string): object | undefined =>
         url.endsWith('/economy/movements')
           ? { content: [...purchases, credit], page: 0, size: 100, totalElements: 13 }
-          : backend(url),
-      );
+          : backend(url);
+      await answer(reply);
       await openFilters();
+      // The direction is a filter of the screen: the list reads the whole period.
       pickDirection('debit');
-      await settle();
+      await answer(reply);
       expect(host().querySelectorAll('button.more').length).toBe(10);
 
       exportButton()?.click();

@@ -24,8 +24,6 @@ import {
   mergeParts,
   orderOrigin,
   partRank,
-  phaseOf,
-  transactionRef,
   type OrderOrigin,
 } from './movement-transactions';
 import { MANUAL_GRANT_TYPES, manualGrantNote, withoutIds } from './without-ids';
@@ -43,6 +41,12 @@ export interface BackendStaffMovement {
   requestedByRole: string | null;
   /** Person (UUID) who made a manual adjustment. Never shown: the screen names them. */
   requestedBy?: string | null;
+  /**
+   * Transaction of the movement within its student, as Accounting names it: `order:<order>`,
+   * `attempt:<attempt>`, `fix:<attempt>:<revision>` or `undo:<order, attempt or grant>`. Null on
+   * one that joins nothing (a manual adjustment, the initial lives, the chest of the map).
+   */
+  transactionRef?: string | null;
 }
 
 /** `GET /accounting/courses/{courseId}/economy/summary`. An average is null without accounts. */
@@ -91,24 +95,15 @@ export interface StaffStudent {
   studentNumber: string | null;
 }
 
-/** What an order gave: an item or a life. Asked beside its debit, so the row says what it got. */
-const ORDER_GOODS = ['ACQUIRED', 'LIFE_PURCHASE_CREDIT'] as const;
-
-/** Debits of a Mercado order: the item they bought tells where it came from. */
-const ORDER_DEBITS = [
-  'DIRECT_PURCHASE_DEBIT',
-  'AUCTION_WIN_DEBIT',
-  'COLLECTIVE_PURCHASE_DEBIT',
-] as const;
-
 /**
- * Query params of each option of the "Tipo" filter. The types of every ledger add up, so a filter
- * of one kind of order also asks what it gave, and the one of items the debits that bought them.
+ * Query params of each option of the "Tipo" filter. The movements are read by transaction
+ * (`group=transaction`), and a transaction comes whole when any of its parts matches: a filter of
+ * one kind of order brings what the order gave, and the one of items the debits that bought them.
  */
 export const MOVEMENT_FILTERS = {
   all: {},
   coins: { resource: ['COINS'] },
-  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT', ...ORDER_GOODS] },
+  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT'] },
   challenge: {
     movement_type: [
       'CHALLENGE_CREDIT',
@@ -120,13 +115,10 @@ export const MOVEMENT_FILTERS = {
       'RECTIFICATION_RESTORED',
     ],
   },
-  auction: { movement_type: ['AUCTION_WIN_DEBIT', ...ORDER_GOODS] },
-  goal: {
-    movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT', ...ORDER_GOODS],
-  },
-  chest: {
-    movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_REWARD_CREDIT', ...ORDER_GOODS],
-  },
+  auction: { movement_type: ['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT'] },
+  goal: { movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT'] },
+  // A store chest is paid as a direct purchase; the prize of the chest minigame of the map, alone.
+  chest: { movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_REWARD_CREDIT'] },
   lives: { resource: ['LIVES'] },
   items: {
     movement_type: [
@@ -136,7 +128,6 @@ export const MOVEMENT_FILTERS = {
       'CHARGE_RESTORED',
       'RECTIFICATION_SPENT',
       'RECTIFICATION_RESTORED',
-      ...ORDER_DEBITS,
     ],
   },
   reversal: { movement_type: ['COINS_REVERSAL', 'LIFE_REVERSAL'] },
@@ -192,7 +183,8 @@ export function applyFilter(
       const items = parts.filter(part => part.resource === 'items');
       return items.length ? [{ movement, amounts: items }] : [];
     }
-    if (origin && staffOrigin(movement, chestOrders) !== origin) return [];
+    const mapChest = filter === 'chest' && movement.movementType === 'CHEST_REWARD_CREDIT';
+    if (origin && !mapChest && staffOrigin(movement, chestOrders) !== origin) return [];
     return [{ movement, amounts: parts }];
   });
 }
@@ -325,8 +317,9 @@ export const staffPartRank = (movement: StaffMovement): number =>
 /**
  * One row per transaction: a Mercado purchase is the coins debit and the item (or life) it
  * credited; a challenge its coins, its life and the charges it spent; a reversal all it undid.
- * Several units of one item add up into one leg. A movement whose partners are not in the list
- * stays a row of its own, so nothing listed disappears.
+ * Several units of one item add up into one leg. A transaction is its student and the
+ * `transaction_ref` of Accounting, which names each rectification by its revision, so no time
+ * rule splits them. A movement without a reference stays a row of its own.
  */
 export function joinStaffTransactions(movements: readonly StaffMovement[]): StaffMovement[] {
   return joinTransactions(movements, {
@@ -334,6 +327,7 @@ export function joinStaffTransactions(movements: readonly StaffMovement[]): Staf
       movement.transactionRef ? `${movement.studentId}:${movement.transactionRef}` : null,
     rank: staffPartRank,
     time: movement => movement.occurredAt.getTime(),
+    splitRectifications: false,
   }).map(({ head, legs }) => {
     if (!legs.length) return head;
     // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
@@ -410,7 +404,7 @@ function fromCoins(row: BackendStaffMovement, entry: BackendCoinsMovement): Staf
     after: entry.balanceAfter,
     item: null,
     orderRef: entry.movementType === 'DIRECT_PURCHASE_DEBIT' ? entry.sourceReferenceId : null,
-    transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    transactionRef: row.transactionRef ?? null,
   };
 }
 
@@ -426,7 +420,7 @@ function fromLives(row: BackendStaffMovement, entry: BackendLivesMovement): Staf
     after: entry.livesAfter,
     item: null,
     orderRef: null,
-    transactionRef: transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    transactionRef: row.transactionRef ?? null,
   };
 }
 
@@ -467,13 +461,7 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
     reason: null,
     requestedByRole: null,
     requestedBy: null,
-    // A purchase and its revocation name the order; a charge, the attempt that moved it.
-    transactionRef: transactionRef(
-      phaseOf(entry.movementType),
-      entry.movementType === 'ACQUIRED' || entry.movementType === 'REVOKED'
-        ? entry.orderId
-        : entry.challengeId,
-    ),
+    transactionRef: row.transactionRef ?? null,
   };
 }
 

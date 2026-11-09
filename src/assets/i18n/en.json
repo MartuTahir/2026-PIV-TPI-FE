@@ -16982,7 +16982,7 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
-          "CHEST_REWARD_CREDIT": "Chest reward",
+          "CHEST_REWARD_CREDIT": "Map chest reward",
           "MANUAL_GRANT_CREDIT": "Manual credit",
           "MANUAL_GRANT_DEBIT": "Manual debit"
         },
@@ -17118,7 +17118,6 @@
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Transactions: {{ count }}",
-        "truncated": "Only their {{ count }} most recent movements are shown.",
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },
@@ -17258,6 +17257,7 @@
       "export": {
         "button": "Export",
         "filenamePrefix": "economy-movements",
+        "failed": "The movements could not be exported. Try again in a few seconds.",
         "col": {
           "date": "Date and time",
           "student": "Student",
