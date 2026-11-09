@@ -59,6 +59,9 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
                 <h2 class="lot-name">{{ auction().name }}</h2>
               </a>
             }
+            @if (auction().description; as desc) {
+              <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
+            }
             <p class="lot-meta" [attr.title]="lotMetaTitle()">
               {{ auction().typeLabel }}
               @if (auction().lotSummary) {

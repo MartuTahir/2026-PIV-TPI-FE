@@ -194,6 +194,23 @@ h3 {
   gap: var(--space-3);
 }
 
+.lot-summary,
+.rules-summary {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-primary);
+}
+
+.lot-desc {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rules-desc {
   color: var(--text-secondary);
   font-size: var(--fs-small);

@@ -46,6 +46,7 @@ export interface AuctionLotConfiguration {
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
+  readonly livesGranted?: number | null;
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */

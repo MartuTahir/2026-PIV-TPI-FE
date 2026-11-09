@@ -187,6 +187,10 @@
   }
 }
 
+.goal-benefit-row {
+  margin-top: var(--space-1);
+}
+
 /* On a phone the label and the amounts no longer fit side by side: the amounts take their own line. */
 @container (width < 26rem) {
   .facts .progress dd {

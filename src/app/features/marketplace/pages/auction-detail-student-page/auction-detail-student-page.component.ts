@@ -38,6 +38,8 @@ import { CourseAuctionsStudentService } from '../../data-access/course-auctions-
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import { resolveAuctionBenefit } from '../../data-access/market-benefit';
+import { MarketBenefitComponent } from '../../ui/market-benefit/market-benefit.component';
 import { AuctionBidPanelComponent } from '../../ui/auction-bid-panel/auction-bid-panel.component';
 import { AuctionRankingComponent } from '../../ui/auction-ranking/auction-ranking.component';
 import { AuctionRulesComponent } from '../../ui/auction-rules/auction-rules.component';
@@ -90,6 +92,7 @@ export const BID_POLL_DELAYS: readonly number[] = [
     GenericEmptyState,
     GenericIcon,
     GenericSkeleton,
+    MarketBenefitComponent,
     MarketHeaderComponent,
     RouterLink,
     TPipe,
@@ -144,6 +147,11 @@ export const BID_POLL_DELAYS: readonly number[] = [
             [fill]="true"
             customTopAccentColor="var(--sem)"
           >
+            @if (benefit(); as b) {
+              <div class="benefit-header">
+                <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
+              </div>
+            }
             <app-auction-rules [auction]="a" />
           </generic-card>
 
@@ -231,6 +239,12 @@ export class AuctionDetailStudentPageComponent {
   protected readonly ranking = computed(() =>
     this.rankingResource.error() ? undefined : valueOr(this.rankingResource, undefined),
   );
+
+  protected readonly benefit = computed(() => {
+    this.i18n.lang();
+    const lot = this.auction()?.lot;
+    return lot ? resolveAuctionBenefit(this.i18n, lot) : null;
+  });
 
   protected readonly lotName = computed(() => {
     const lot = this.auction()?.lot;

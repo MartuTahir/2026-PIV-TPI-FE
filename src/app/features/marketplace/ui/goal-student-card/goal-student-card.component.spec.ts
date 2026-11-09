@@ -88,6 +88,39 @@ describe('GoalStudentCardComponent', () => {
     expect(link?.getAttribute('aria-label')).toContain('Sesión de práctica extra');
   });
 
+  it('renders market benefit component with item art in card layout', () => {
+    show({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo Dorado',
+        customDescription: 'Protege contra fallas',
+        itemType: 'SHIELD',
+        configuration: { charges: 3, applicableChallenges: 'ALL' },
+        iconShape: 2,
+        iconVariant: 'ruby',
+      },
+    });
+
+    expect(host().querySelector('.benefit-box app-market-benefit')).toBeTruthy();
+    expect(host().querySelector('.benefit-box .name')?.textContent).toBe('Escudo Dorado');
+    expect(host().querySelector('.benefit-box .summary')?.textContent).toContain('Cargas: 3');
+    expect(host().querySelector('.art app-item-art')).toBeTruthy();
+  });
+
+  it('renders market benefit component with external badge in row layout', () => {
+    fixture.componentRef.setInput('layout', 'row');
+    show({
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Punto adicional', description: 'Para el parcial' },
+    });
+
+    expect(host().querySelector('.benefit-box app-market-benefit')).toBeTruthy();
+    expect(host().querySelector('.benefit-box .name')?.textContent).toBe('Punto adicional');
+    expect(host().querySelector('.benefit-box .badge-row')?.textContent).toContain(
+      'Beneficio externo',
+    );
+  });
+
   it('lists the benefit in one line of the card from what the list sends', () => {
     expect(host().querySelector('.reward')?.textContent).toContain('Absorbe 2 fallos.');
 

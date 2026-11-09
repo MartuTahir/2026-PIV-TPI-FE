@@ -20,6 +20,11 @@ import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { formatGoalDate } from '../../data-access/goal-student-display';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { AuctionTimeComponent } from '../auction-time/auction-time.component';
+import { auctionItemKind } from '../../data-access/auction-manage-view';
+import { itemIconOf } from '../../data-access/item-icon';
+import { resolveGoalBenefit } from '../../data-access/market-benefit';
+import { ItemArtComponent } from '../item-art/item-art.component';
+import { MarketBenefitComponent } from '../market-benefit/market-benefit.component';
 
 const STUDENT = 'marketplace.goals.student';
 
@@ -33,6 +38,8 @@ const STUDENT = 'marketplace.goals.student';
   selector: 'app-goal-student-card',
   imports: [
     AuctionTimeComponent,
+    ItemArtComponent,
+    MarketBenefitComponent,
     GenericBadge,
     GenericButtonStyle,
     GenericCard,
@@ -60,7 +67,16 @@ const STUDENT = 'marketplace.goals.student';
               {{ 'marketplace.goals.student.card.shared' | t }}
             </generic-badge>
           }
-          <generic-item-icon kind="trophy" [size]="layout() === 'row' ? 48 : 64" />
+          @if (rewardItemArt(); as art) {
+            <app-item-art
+              [kind]="art.kind"
+              [tier]="art.icon.shape"
+              [color]="art.icon.variant"
+              [size]="layout() === 'row' ? 48 : 64"
+            />
+          } @else {
+            <generic-item-icon kind="trophy" [size]="layout() === 'row' ? 48 : 64" />
+          }
         </div>
 
         <div class="body">
@@ -78,11 +94,19 @@ const STUDENT = 'marketplace.goals.student';
           </div>
 
           <h3 class="name" [id]="titleId()" [title]="goal().title">{{ goal().title }}</h3>
-          @if (layout() === 'card') {
+          @if (benefit(); as b) {
+            <div class="benefit-box">
+              <app-market-benefit [benefit]="b" [layout]="layout()" />
+            </div>
+            @if (rewardText(); as reward) {
+              <p class="reward visually-hidden">{{ reward }}</p>
+            }
+          } @else if (layout() === 'card') {
             @if (rewardText(); as reward) {
               <p class="reward" [title]="reward">{{ reward }}</p>
             }
-          } @else {
+          }
+          @if (layout() === 'row') {
             <p class="meta">{{ contributorsText() }} · {{ modeText() }}</p>
           }
 
@@ -166,6 +190,17 @@ export class GoalStudentCardComponent {
    * yet, so the line stays hidden instead of claiming the student never contributed.
    */
   readonly myContribution = input<GoalMyContribution | null>(null);
+
+  protected readonly benefit = computed(() => resolveGoalBenefit(this.i18n, this.goal()));
+
+  protected readonly rewardItemArt = computed(() => {
+    const item = this.goal().rewardItem;
+    if (this.goal().benefitType !== 'ITEM' || !item?.itemType) return null;
+    return {
+      kind: auctionItemKind(item.itemType),
+      icon: itemIconOf(item.itemType, item, item.configuration),
+    };
+  });
 
   protected readonly titleId = computed(() => `goal-student-card-${this.goal().goalId}`);
   protected readonly clock = computed(() => goalClock(this.goal()));

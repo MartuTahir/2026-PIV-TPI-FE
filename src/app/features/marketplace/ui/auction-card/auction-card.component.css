@@ -166,6 +166,15 @@ generic-card:is(
 }
 
 /* One line: the kind and the lot summary end in an ellipsis; the detail page shows them whole. */
+.lot-desc {
+  margin: 0;
+  overflow: hidden;
+  color: var(--tpi-text-muted);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lot-meta {
   margin: 0;
   overflow: hidden;

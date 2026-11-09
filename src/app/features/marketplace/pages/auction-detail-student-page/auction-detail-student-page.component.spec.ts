@@ -51,7 +51,13 @@ describe('AuctionDetailStudentPageComponent', () => {
       inFinalPhase: false,
       baseAmount: 10,
       minIncrement: 5,
-      lot: { templateId: 'shield-epic', itemType: 'SHIELD', name: 'Escudo Dorado' },
+      lot: {
+        templateId: 'shield-epic',
+        itemType: 'SHIELD',
+        name: 'Escudo Dorado',
+        description: 'Protege contra entregas tardías.',
+        configuration: { charges: 2 },
+      },
     },
     {
       id: 'auc-2',
@@ -151,6 +157,20 @@ describe('AuctionDetailStudentPageComponent', () => {
         { provide: ToastService, useValue: mockToast },
       ],
     }).compileComponents();
+  });
+
+  it('renders the lot benefit with icon, name, description, and configured settings', async () => {
+    await open('auc-1');
+
+    const benefit = host().querySelector('.info-card .benefit-header app-market-benefit');
+    expect(benefit).toBeTruthy();
+    expect(benefit?.querySelector('.name')?.textContent).toContain('Escudo Dorado');
+    expect(benefit?.querySelector('.description')?.textContent).toContain(
+      'Protege contra entregas tardías.',
+    );
+    expect(benefit?.querySelector('.config-list')?.textContent).toContain(
+      'marketplace.effect.protections',
+    );
   });
 
   it('links back to the auctions of the course', async () => {

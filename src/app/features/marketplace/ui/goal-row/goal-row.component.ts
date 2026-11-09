@@ -27,6 +27,8 @@ import {
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
+import { resolveGoalBenefit } from '../../data-access/market-benefit';
+import { MarketBenefitComponent } from '../market-benefit/market-benefit.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -61,6 +63,7 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
+    MarketBenefitComponent,
     TPipe,
   ],
   template: `
@@ -111,6 +114,11 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
         </div>
         <!-- ui-review: a long title is cut to one line; the hover shows it whole and the heading keeps it for screen readers -->
         <h2 class="name tpi-offer-name" [attr.title]="goal().title">{{ goal().title }}</h2>
+        @if (benefit(); as b) {
+          <div class="goal-benefit-row">
+            <app-market-benefit [benefit]="b" layout="row" />
+          </div>
+        }
       </div>
 
       <dl class="facts">
@@ -237,6 +245,7 @@ export class GoalRowComponent {
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
 
+  protected readonly benefit = computed(() => resolveGoalBenefit(this.i18n, this.goal()));
   protected readonly art = computed(() => GOAL_BENEFIT_ART[this.goal().benefitType]);
   protected readonly toneClass = computed(() => `tone-${this.art().tone}`);
   protected readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status]);

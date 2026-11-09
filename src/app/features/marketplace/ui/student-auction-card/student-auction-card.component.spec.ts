@@ -75,6 +75,22 @@ describe('StudentAuctionCardComponent', () => {
     );
   });
 
+  it('renders lot description and configured settings', () => {
+    fixture.componentRef.setInput('auction', {
+      ...visible,
+      lot: {
+        ...visible.lot!,
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    });
+    fixture.detectChanges();
+
+    expect(host().querySelector('.lot-desc')?.textContent).toBe('Absorbe 2 fallos en desafíos.');
+    expect(host().querySelector('.lot-summary')?.textContent).toContain(
+      'marketplace.professor.auctions.lot.charges',
+    );
+  });
+
   it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
     const lotIcon = (): [string, number | undefined, string] => {
       const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
