@@ -21,7 +21,7 @@ describe('CourseMarketHeaderComponent', () => {
   }
 
   function nav(): HTMLElement | null {
-    return element().querySelector('nav[aria-label="Secciones del mercado del curso"]');
+    return element().querySelector('nav[aria-label="Secciones de la tienda del curso"]');
   }
 
   function tabs(): HTMLAnchorElement[] {
@@ -215,7 +215,7 @@ describe('CourseMarketHeaderComponent', () => {
       const bar = element().querySelector('generic-nav-tabs');
 
       expect(bar?.querySelector('nav')?.getAttribute('aria-label')).toBe(
-        'Secciones del mercado del curso',
+        'Secciones de la tienda del curso',
       );
       expect(bar?.querySelectorAll('a.tpi-tab').length).toBe(5);
       expect(element().querySelector('nav.tpi-tabs:not(generic-nav-tabs nav)')).toBeNull();

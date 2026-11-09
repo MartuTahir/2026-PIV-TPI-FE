@@ -107,9 +107,9 @@ describe('catalogErrorMessage', () => {
     );
   });
 
-  it('asks to try later when Mercado is unavailable', () => {
+  it('asks to try later when Tienda is unavailable', () => {
     expect(catalogErrorMessage(i18n, apiError('service-unavailable', 503))).toBe(
-      'Mercado no está disponible en este momento. Probá más tarde.',
+      'La Tienda no está disponible en este momento. Probá más tarde.',
     );
   });
 
@@ -1227,7 +1227,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(noticeEl).not.toBeNull();
     expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
     expect(noticeEl?.textContent).toContain(
-      'El mercado está reservado exclusivamente para estudiantes matriculados en este curso',
+      'La tienda está reservada exclusivamente para estudiantes matriculados en este curso',
     );
   });
 
