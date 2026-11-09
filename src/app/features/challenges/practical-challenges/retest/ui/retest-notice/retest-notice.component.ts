@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   effect,
   inject,
   input,
@@ -31,8 +32,8 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
   imports: [GenericButtonStyle, GenericCallout, RouterLink, TPipe],
   template: `
     @if (outdated() > 0) {
-      <generic-callout tone="warning" [title]="'challengeRetest.notice.title' | t">
-        {{ 'challengeRetest.notice.body' | t: { count: outdated() } }}
+      <generic-callout tone="warning" [title]="'challengeRetest.notice.title' | t" [live]="true">
+        {{ bodyKey() | t: { count: outdated() } }}
         <a
           action
           genericButton
@@ -63,6 +64,11 @@ export class RetestNoticeComponent {
 
   /** How many eligible attempts were graded with older tests or an older rubric. */
   protected readonly outdated = signal(0);
+
+  /** Body of the callout, with the singular when only one attempt is outdated. */
+  protected readonly bodyKey = computed(() =>
+    this.outdated() === 1 ? 'challengeRetest.notice.bodyOne' : 'challengeRetest.notice.body',
+  );
 
   constructor() {
     effect(() => {
