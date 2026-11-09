@@ -39684,14 +39684,30 @@
       "hint": "Se você não escolher nenhum, o pedido inclui todos."
     },
     "confirm": {
-      "subtitle": "Confirme que é você",
       "password": "Sua senha",
       "code": "Código de verificação (6 dígitos)",
       "codeHint": "É o código do seu app autenticador ou o que chegou por e-mail. Vale uma só vez.",
       "typeScope": "Para continuar, digite: {{ scope }}",
       "typeScopeHint": "Pedimos porque esta ação não pode ser desfeita.",
       "confirm": "Confirmar",
-      "sending": "Enviando…"
+      "sending": "Enviando…",
+      "step1": "Passo 1 de 2: sua senha",
+      "step1Lead": "Por segurança pedimos sua senha e um código. Digite primeiro a senha e enviamos o código.",
+      "step2": "Passo 2 de 2: o código",
+      "sentApp": "Use o código que seu app autenticador mostra. Não enviamos nada por e-mail.",
+      "sentMail": "Enviamos um código para o seu e-mail {{ mail }}. Vale {{ minutes }} min.",
+      "expired": "O código venceu. Peça um novo com «Reenviar código».",
+      "sendCode": "Enviar código",
+      "resend": "Reenviar código",
+      "back": "Mudar senha",
+      "confirming": "Confirmando…",
+      "errors": {
+        "wrongPassword": "A senha não está correta.",
+        "tooManyAttempts": "Muitas tentativas. Espere alguns minutos e tente de novo.",
+        "notSent": "Não foi possível enviar o código. Tente de novo.",
+        "noAccount": "Sua sessão venceu. Entre de novo.",
+        "generic": "Não conseguimos pedir o código. Tente de novo em instantes."
+      }
     },
     "errors": {
       "generic": "Não conseguimos concluir a ação. Tente novamente."

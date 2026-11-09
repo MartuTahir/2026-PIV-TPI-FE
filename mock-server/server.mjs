@@ -257,6 +257,8 @@ const handleMockLogin = (req, res) => {
     challengeId,
     challenge_id: challengeId,
     message: 'Te enviamos un código por email.',
+    second_factor: 'EMAIL',
+    masked_email: user.email.replace(/^(.).*(@.*)$/, '$1***$2'),
     remember_device_allowed: trustedDevices.rememberAllowed(),
   });
 };

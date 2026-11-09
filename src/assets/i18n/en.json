@@ -39684,14 +39684,30 @@
       "hint": "If you choose none, the request covers all of them."
     },
     "confirm": {
-      "subtitle": "Confirm it is you",
       "password": "Your password",
       "code": "Verification code (6 digits)",
       "codeHint": "It is the code from your authenticator app or the one e-mailed to you. It works only once.",
       "typeScope": "To continue, type: {{ scope }}",
       "typeScopeHint": "We ask because this action cannot be undone.",
       "confirm": "Confirm",
-      "sending": "Sending…"
+      "sending": "Sending…",
+      "step1": "Step 1 of 2: your password",
+      "step1Lead": "For your security we ask for your password and a code. Type the password first and we send you the code.",
+      "step2": "Step 2 of 2: the code",
+      "sentApp": "Use the code your authenticator app shows. We did not send anything by e-mail.",
+      "sentMail": "We sent a code to your e-mail {{ mail }}. It lasts {{ minutes }} min.",
+      "expired": "The code expired. Ask for a new one with \"Send the code again\".",
+      "sendCode": "Send code",
+      "resend": "Send the code again",
+      "back": "Change password",
+      "confirming": "Confirming…",
+      "errors": {
+        "wrongPassword": "The password is not correct.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "notSent": "The code could not be sent. Try again.",
+        "noAccount": "Your session expired. Sign in again.",
+        "generic": "We could not ask for the code. Try again in a moment."
+      }
     },
     "errors": {
       "generic": "We could not complete the action. Try again."

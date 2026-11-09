@@ -1,8 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import {
+  CODE_LIFETIME_MINUTES,
+  CodeRequestError,
+  PrivacyVerificationService,
+  type CodeDelivery,
+} from '../data-access/privacy-verification.service';
 import type { StrongConfirmation } from '../data-access/privacy.models';
 
 import { AaipLegendComponent } from './aaip-legend/aaip-legend.component';
@@ -19,7 +26,15 @@ const spanish = {
   'privacy.legend.notRegistered': 'Base no inscripta en el Registro de la AAIP (trámite pendiente)',
   'privacy.legend.registration': 'Inscripción en la AAIP',
   'privacy.legend.title': 'Quién cuida tus datos',
-  'privacy.confirm.subtitle': 'Confirmá que sos vos',
+  'privacy.confirm.step1': 'Paso 1 de 2',
+  'privacy.confirm.step2': 'Paso 2 de 2',
+  'privacy.confirm.sentMail':
+    'Te enviamos un código a tu correo {{ mail }}. Vale {{ minutes }} min.',
+  'privacy.confirm.sentApp': 'Usá el código que muestra tu app de autenticación.',
+  'privacy.confirm.expired': 'El código venció.',
+  'privacy.confirm.sendCode': 'Enviar código',
+  'privacy.confirm.resend': 'Reenviar código',
+  'privacy.confirm.back': 'Cambiar contraseña',
   'privacy.confirm.password': 'Tu contraseña',
   'privacy.confirm.code': 'Código',
   'privacy.confirm.typeScope': 'Para seguir, escribí: {{ scope }}',
@@ -131,7 +146,17 @@ describe('RetentionEntryEditorComponent', () => {
 });
 
 describe('StrongConfirmationDialogComponent', () => {
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideSpanishI18n(spanish)] }));
+  let request: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    request = vi.fn(() => of({ method: 'EMAIL', maskedEmail: 'a***@utn.edu.ar' } as CodeDelivery));
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(spanish),
+        { provide: PrivacyVerificationService, useValue: { request } },
+      ],
+    });
+  });
 
   function open(
     inputs: Record<string, unknown> = {},
@@ -144,20 +169,62 @@ describe('StrongConfirmationDialogComponent', () => {
     return fixture;
   }
   interface Internals {
+    step(): string;
     password: { set(value: string): void };
     code: { set(value: string): void };
     typed: { set(value: string): void };
+    sendError(): string;
+    expired(): boolean;
     ready(): boolean;
+    sendCode(): void;
+    back(): void;
     submit(): void;
   }
   const internals = (fixture: ComponentFixture<StrongConfirmationDialogComponent>): Internals =>
     fixture.componentInstance as unknown as Internals;
 
-  it('needs the password and a full 6-digit code before it can send', () => {
+  /** Step 1 done: the password was typed and the code asked for. */
+  function atCodeStep(inputs: Record<string, unknown> = {}): {
+    fixture: ComponentFixture<StrongConfirmationDialogComponent>;
+    dialog: Internals;
+  } {
+    const fixture = open(inputs);
+    const dialog = internals(fixture);
+    dialog.password.set('secret');
+    dialog.sendCode();
+    fixture.detectChanges();
+    return { fixture, dialog };
+  }
+
+  it('starts at the password and sends nothing until the code is asked for', () => {
     const fixture = open();
     const dialog = internals(fixture);
-    expect(dialog.ready()).toBe(false);
+    expect(dialog.step()).toBe('password');
+    dialog.sendCode();
+    expect(request).not.toHaveBeenCalled();
     dialog.password.set('secret');
+    dialog.code.set('123456');
+    expect(dialog.ready()).toBe(false);
+  });
+
+  it('mails the code and tells the person where it went (e-mail path)', () => {
+    const { fixture, dialog } = atCodeStep();
+    expect(request).toHaveBeenCalledWith('secret');
+    expect(dialog.step()).toBe('code');
+    expect(text(fixture)).toContain('Te enviamos un código a tu correo a***@utn.edu.ar');
+    expect(text(fixture)).toContain('Reenviar código');
+  });
+
+  it('tells a person with an authenticator app to use it and offers no resend (TOTP path)', () => {
+    request.mockReturnValue(of({ method: 'TOTP', maskedEmail: null } as CodeDelivery));
+    const { fixture, dialog } = atCodeStep();
+    expect(dialog.step()).toBe('code');
+    expect(text(fixture)).toContain('Usá el código que muestra tu app de autenticación');
+    expect(text(fixture)).not.toContain('Reenviar código');
+  });
+
+  it('needs a full 6-digit code before it can send', () => {
+    const { dialog } = atCodeStep();
     expect(dialog.ready()).toBe(false);
     dialog.code.set('12345');
     expect(dialog.ready()).toBe(false);
@@ -166,11 +233,9 @@ describe('StrongConfirmationDialogComponent', () => {
   });
 
   it('also needs the typed scope for an irreversible action, and sends it', () => {
-    const fixture = open({ scopeToType: 'DR-2026-000101' });
-    const dialog = internals(fixture);
+    const { fixture, dialog } = atCodeStep({ scopeToType: 'DR-2026-000101' });
     const sent: StrongConfirmation[] = [];
     fixture.componentInstance.confirmed.subscribe(value => sent.push(value));
-    dialog.password.set('secret');
     dialog.code.set('123456');
     expect(dialog.ready()).toBe(false);
     dialog.typed.set('DR-2026-000100');
@@ -184,33 +249,80 @@ describe('StrongConfirmationDialogComponent', () => {
   });
 
   it('asks for a fresh code after sending, because a code works once', () => {
-    const fixture = open();
-    const dialog = internals(fixture);
-    dialog.password.set('secret');
+    const { dialog } = atCodeStep();
     dialog.code.set('123456');
     dialog.submit();
     expect(dialog.ready()).toBe(false);
   });
 
-  it('forgets the password and the code when it closes', () => {
+  it('sends the code again with the same password', () => {
+    const { dialog } = atCodeStep();
+    dialog.code.set('123456');
+    dialog.sendCode();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenLastCalledWith('secret');
+    expect(dialog.ready()).toBe(false);
+  });
+
+  it('stays at the password and says why when the code cannot be asked for', () => {
+    for (const reason of ['wrongPassword', 'tooManyAttempts', 'notSent', 'generic'] as const) {
+      request.mockReturnValue(throwError(() => new CodeRequestError(reason)));
+      const fixture = open();
+      const dialog = internals(fixture);
+      dialog.password.set('bad');
+      dialog.sendCode();
+      expect(dialog.step()).toBe('password');
+      expect(dialog.sendError()).toBe('privacy.confirm.errors.' + reason);
+    }
+  });
+
+  it('treats an unknown failure as a generic one', () => {
+    request.mockReturnValue(throwError(() => new Error('boom')));
     const fixture = open();
     const dialog = internals(fixture);
     dialog.password.set('secret');
+    dialog.sendCode();
+    expect(dialog.sendError()).toBe('privacy.confirm.errors.generic');
+  });
+
+  it('lets the person go back to correct the password', () => {
+    const { dialog } = atCodeStep();
+    dialog.back();
+    expect(dialog.step()).toBe('password');
+    expect(dialog.ready()).toBe(false);
+  });
+
+  it('refuses a code that is older than 5 minutes', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, dialog } = atCodeStep();
+      dialog.code.set('123456');
+      expect(dialog.ready()).toBe(true);
+      vi.advanceTimersByTime((CODE_LIFETIME_MINUTES * 60 + 10) * 1000);
+      fixture.detectChanges();
+      expect(dialog.expired()).toBe(true);
+      expect(dialog.ready()).toBe(false);
+      expect(text(fixture)).toContain('El código venció');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('forgets the password and the code when it closes, and opens again at the password', () => {
+    const { fixture, dialog } = atCodeStep();
     dialog.code.set('123456');
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
-    expect(dialog.ready()).toBe(false);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
+    expect(dialog.step()).toBe('password');
     expect(dialog.ready()).toBe(false);
   });
 
   it('does not send while a request is in flight', () => {
-    const fixture = open({ busy: true });
-    const dialog = internals(fixture);
+    const { fixture, dialog } = atCodeStep({ busy: true });
     const sent: StrongConfirmation[] = [];
     fixture.componentInstance.confirmed.subscribe(value => sent.push(value));
-    dialog.password.set('secret');
     dialog.code.set('123456');
     dialog.submit();
     expect(sent).toEqual([]);
