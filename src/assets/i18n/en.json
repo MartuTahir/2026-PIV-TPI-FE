@@ -11584,6 +11584,7 @@
         "title": "The export could not be completed"
       },
       "noData": {
+        "noneComputable": "The file was not generated: none of the chosen metrics can be calculated yet ({{ metrics }}).",
         "intro": "The file was not generated: the report has no data to show.",
         "unavailable": "These metrics cannot be calculated yet: {{ metrics }}.",
         "survey": "Survey metrics only show courses whose survey is closed and that at least {{ minimum }} people answered.",

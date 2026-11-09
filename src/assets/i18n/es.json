@@ -11587,6 +11587,7 @@
         "title": "No se pudo completar el export"
       },
       "noData": {
+        "noneComputable": "No se generó el archivo: ninguna de las métricas elegidas se puede calcular todavía ({{ metrics }}).",
         "intro": "No se generó el archivo: el reporte no tiene datos para mostrar.",
         "unavailable": "Todavía no se pueden calcular estas métricas: {{ metrics }}.",
         "survey": "Las métricas de encuesta solo muestran los cursos con la encuesta cerrada y al menos {{ minimum }} personas que la respondieron.",

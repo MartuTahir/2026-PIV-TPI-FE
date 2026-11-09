@@ -278,6 +278,26 @@ describe('ReportExportTracker', () => {
       expect(tracker.jobs()).toEqual([]);
     });
 
+    it('names the metrics when none of the ones of a report to run can be computed', () => {
+      tracker.request({
+        exportType: 'DYNAMIC_METRICS',
+        config: { ...REPORT, metrics: ['LATE_SUBMISSIONS'] },
+      });
+      requestSubject.error(
+        backofficeError(400, 'BACKOFFICE_REPORT_METRIC_REQUIRED', {
+          field: 'metrics',
+          unavailableMetrics: ['LATE_SUBMISSIONS'],
+        }),
+      );
+
+      expect(tracker.error()).toBe(
+        'No se generó el archivo: ninguna de las métricas elegidas se puede calcular todavía (Entregas tardías). ' +
+          'Quitalas del reporte o esperá a que estén disponibles.',
+      );
+      expect(tracker.error()).not.toContain('Elegí al menos una métrica');
+      expect(tracker.jobs()).toEqual([]);
+    });
+
     it('does not read the code of a refusal of the other reports', () => {
       tracker.request({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
       requestSubject.error(backofficeError(422, 'BACKOFFICE_REPORT_PERIOD_TOO_LONG'));

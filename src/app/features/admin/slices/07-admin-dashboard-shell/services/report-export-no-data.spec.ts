@@ -5,7 +5,7 @@ import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { ReportConfig, ReportMetric } from '../../../data-access/reports.models';
-import { exportNoDataMessage } from './report-export-no-data';
+import { exportNoComputableMetricsMessage, exportNoDataMessage } from './report-export-no-data';
 
 const INTRO = 'No se generó el archivo: el reporte no tiene datos para mostrar.';
 const ADVICE = 'Probá con otro curso o período, o quitá esas métricas del reporte.';
@@ -22,6 +22,22 @@ function noData(params: Record<string, unknown> = {}): ApiError {
     instance: '/backoffice/reports/exports',
     requestId: 'req-1',
     code: 'BACKOFFICE_EXPORT_NO_DATA',
+    params,
+    errors: [],
+  };
+  return new ApiError(problem, null);
+}
+
+/** The refusal of the export when none of the metrics of the report can be computed today. */
+function noMetrics(params: Record<string, unknown> = {}): ApiError {
+  const problem: ProblemDetails = {
+    type: 'about:blank',
+    title: 'Backend title',
+    status: 400,
+    detail: 'None of the requested metrics can be computed yet',
+    instance: '/backoffice/reports/exports',
+    requestId: 'req-1',
+    code: 'BACKOFFICE_REPORT_METRIC_REQUIRED',
     params,
     errors: [],
   };
@@ -136,5 +152,43 @@ describe('exportNoDataMessage', () => {
         'Quitalas del reporte o esperá a que estén disponibles.',
       ].join(' '),
     );
+  });
+});
+
+describe('exportNoComputableMetricsMessage', () => {
+  let i18n: I18nPort;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    i18n = TestBed.inject(I18nPort);
+  });
+
+  it('names the metrics that cannot be computed instead of asking to choose one', () => {
+    const message = exportNoComputableMetricsMessage(
+      noMetrics({ field: 'metrics', unavailableMetrics: ['LATE_SUBMISSIONS', 'AI_TUTOR_USAGE'] }),
+      i18n,
+    );
+
+    expect(message).toBe(
+      [
+        'No se generó el archivo: ninguna de las métricas elegidas se puede calcular todavía (Entregas tardías, Uso del tutor IA).',
+        'Quitalas del reporte o esperá a que estén disponibles.',
+      ].join(' '),
+    );
+  });
+
+  it('keeps the text of the code when the backend names no metric', () => {
+    const message = exportNoComputableMetricsMessage(noMetrics({ field: 'metrics' }), i18n);
+
+    expect(message).toBe('Elegí al menos una métrica para el reporte.');
+  });
+
+  it('keeps the text of the code when the list holds nothing it understands', () => {
+    const message = exportNoComputableMetricsMessage(
+      noMetrics({ field: 'metrics', unavailableMetrics: [7, null] }),
+      i18n,
+    );
+
+    expect(message).toBe('Elegí al menos una métrica para el reporte.');
   });
 });

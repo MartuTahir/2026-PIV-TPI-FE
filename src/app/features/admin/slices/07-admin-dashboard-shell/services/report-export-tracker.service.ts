@@ -20,11 +20,14 @@ import {
   reportExportFileStamp,
   reportExportLabelKey,
 } from './report-export.models';
-import { exportNoDataMessage } from './report-export-no-data';
+import { exportNoComputableMetricsMessage, exportNoDataMessage } from './report-export-no-data';
 import { ExportFollowTimeoutError, ReportExportService } from './report-export.service';
 
 /** Code of the backend when a report has no rows to export (422). */
 const NO_DATA_CODE = 'BACKOFFICE_EXPORT_NO_DATA';
+
+/** Code of the backend when none of the metrics of a report to run can be computed today (400). */
+const NO_COMPUTABLE_METRICS_CODE = 'BACKOFFICE_REPORT_METRIC_REQUIRED';
 
 /**
  * Exports requested in this session, followed until they end (HU09, 09-T2).
@@ -251,6 +254,14 @@ export class ReportExportTracker {
     // A report with no rows is refused when it is requested, so the person reads why before any file exists.
     if (error instanceof ApiError && error.code === NO_DATA_CODE) {
       return exportNoDataMessage(error, request.config, this.i18n);
+    }
+    // None of the metrics of the report can be computed: the answer names them, so the person reads which.
+    if (
+      error instanceof ApiError &&
+      error.code === NO_COMPUTABLE_METRICS_CODE &&
+      needsDefinition(request.exportType)
+    ) {
+      return exportNoComputableMetricsMessage(error, this.i18n);
     }
     if (needsDefinition(request.exportType) && (status === 400 || status === 422)) {
       return backofficeErrorText(error, this.i18n).message;
