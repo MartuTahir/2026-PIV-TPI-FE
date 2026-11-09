@@ -56,6 +56,7 @@
 /*
  * Every card is the same size: the row is as tall as its tallest card, and the grid host makes the
  * kit's inner card stretch to that height, so a long course name does not leave the rest shorter.
+ * TODO(ui-kit#425): drop the host override once the card fills its container itself.
  */
 .track generic-course-card,
 .track generic-skeleton {

@@ -133,7 +133,9 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     } @else {
       <div class="courses-grid" aria-live="polite">
         @for (card of cards(); track card.course.id) {
-          <!-- Same card as the home: the course colour, or a kit category fixed by the course id. -->
+          <!-- Same card as the home: the course colour, or a kit category fixed by the course id.
+               ui-kit#425: level is required, so a course without stats shows level 0 until the
+               card accepts null. -->
           <generic-course-card
             [style.--accent-primary-fill]="(card.course.color | visionColor) ?? card.fallbackColor"
             [headingLevel]="2"
@@ -223,8 +225,9 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       gap: var(--space-4);
     }
 
-    /* The grid host stretches the kit's inner card to the row height; the level text takes the
-       course colour too (both are the kit's public card tokens). */
+    /* TODO(ui-kit#425): the grid host stretches the kit's inner card to the row height until the
+       card fills its container itself. The level text takes the course colour too (public card
+       tokens). */
     .courses-grid generic-course-card {
       --accent-primary-text: var(--accent-primary-fill);
 
