@@ -13,7 +13,7 @@ $env:VITEST_MAX_WORKERS='1'
 npx ng test --no-watch --include='src/app/features/roadmap/engine/world-3d*.spec.ts' --include='src/app/features/roadmap/engine/*scenery.spec.ts' --include='src/app/features/roadmap/engine/cemetery-haunting.spec.ts' --include='src/app/features/roadmap/domain/world-gen/*.spec.ts'
 ```
 
-Result after the merge: **352 tests passed in 30 files**. This is the related rendering/world-generation regression, not the entire application suite.
+Result after the merge: **357 tests passed in 30 files**. This is the related rendering/world-generation regression, not the entire application suite.
 
 | Risk                                            | Regression evidence                                                                                        |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -59,8 +59,6 @@ The scoped manual review confirmed that encounter tiles remain clear, the origin
 
 The original concept's river/bridge and a new playable entrance are outside this implementation. Local compiler overrides are ignored machine-specific files and are not required by the feature.
 
-## Publication formatting cleanup
+## Current review base
 
-The latest develop base contains two Ranking adapter files that fail the repository Prettier gate. This branch applies only the formatter's line wrapping/indentation to `http-ranking.adapter.ts` and `http-ranking.adapter.spec.ts`; queries, role handling and responses are unchanged. This small inherited cleanup is included so the normal push gate can run without bypasses.
-
-The existing Ranking adapter suite also passed: **30 tests in one file**.
+The latest develop base already includes the former Ranking formatting cleanup, so Ranking files have no net diff in this PR. See [review resolutions](cemetery-review-followup.md) for the lazy initialization, empty-batch, original atmosphere and moon regressions, plus portable Playwright setup.

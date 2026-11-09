@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 export async function createCemeteryPreviewServer(
   port = 5188,
   cacheDir = 'node_modules/.cache/cemetery-preview',
+  watchSource = true,
 ) {
   const server = await createServer({
     configFile: false,
     cacheDir,
     optimizeDeps: { entries: ['scripts/3d/cemetery-preview.mjs'] },
-    server: { host: '127.0.0.1', port, strictPort: true },
+    server: { host: '127.0.0.1', port, strictPort: true, watch: watchSource ? undefined : null },
     appType: 'custom',
     plugins: [
       {

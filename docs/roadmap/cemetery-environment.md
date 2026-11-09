@@ -20,7 +20,7 @@ Fetched `origin/develop` at `9af34a502c` and merged its 27 new commits without c
 
 ## Recorded validation
 
-- 352 regression tests passed in 30 files across world rendering, biome effects and world generation after merging develop at `67dc3b96e84d`. See [regression evidence](cemetery-testing.md).
+- 357 regression tests passed in 30 files across world rendering, biome effects and world generation after the review fixes and merging develop at `8d973d711221`. See [regression evidence](cemetery-testing.md).
 - `npm run verify` passed, with existing repository lint warnings and no errors.
 - Chrome desktop (1600 × 900) and mobile viewport (390 × 844): no resource, shader or page errors; FX toggle, theme switch, delayed background protection and reduced motion passed.
 - Four-node preview scenery: 18 districts, five graveyards, 126 small trees, eight haunted trees, four ruined shrines and 15 additional route lanterns, rendered by 11 meshes (63,958 triangles including spirit/bat/fog instances). This measures the added scenery only, not whole-scene FPS.
@@ -34,7 +34,7 @@ Grave plots include leaning and damaged headstones, exposed dark graves, displac
 
 `cemetery-haunting.ts` owns instanced low-poly apparitions, orbiting bat silhouettes, localized procedural fog and distant moon geometry. Spirit poses, bats and fog time freeze while hidden or in reduced motion. The haunting has no downloads, canvas textures, colliders, audio changes or jumpscares. Its geometries, materials and instance buffers are released once, independently of the shared asset cache. The existing FX toggle removes the whole immersive layer.
 
-The browser check now records both an overview and a closer player-camera view, and verifies the spirit matrices and fog time under reduced motion. The 12-mesh scenery budget includes the added atmosphere; triangle measurement multiplies instanced geometry by instance count. Whole-scene frame rate and a physical mobile device remain unmeasured.
+The browser check now records both an overview and a closer player-camera view, and verifies the spirit matrices and fog time under reduced motion. The configurable triangle budget includes the added atmosphere; mesh count is recorded without fixing the batch decomposition, and triangle measurement multiplies instanced geometry by instance count. Whole-scene frame rate and a physical mobile device remain unmeasured.
 
 ## Local Docker compiler limits
 
@@ -43,3 +43,7 @@ Hot reloading the large application exhausted the local Docker VM's available me
 ## Reviewer guide
 
 See [cemetery regression and review evidence](cemetery-testing.md) for reproducible commands, the animated culling regression, scope, review screenshots and test limitations. Motion bounds include full ghost/bat trajectories so instances remain visible at viewport edges.
+
+## Review follow-up
+
+See [PR 2490 review resolutions](cemetery-review-followup.md) for the confirmed defects, lazy FX construction, resource-ownership clarification, portable browser verification and new regressions. The latest base already includes the earlier Ranking formatting, leaving no net Ranking changes in this PR.

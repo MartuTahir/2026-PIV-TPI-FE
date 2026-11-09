@@ -5,6 +5,12 @@ import { buildCemeteryScenery } from './cemetery-scenery';
 const land = Array.from({ length: 22 }, (_, i) => ({ x: i * 2, z: Math.sin(i / 4) * 5 }));
 
 describe('Cemetery landscape', () => {
+  it('loads land even when the random gate leaves all tree geometry empty', () => {
+    const scenery = buildCemeteryScenery([{ x: 0, z: 0 }], 2, () => 0.99);
+    expect(scenery.group.getObjectByName('cemetery-trees')).toBeUndefined();
+    expect(scenery.group.getObjectByName('cemetery-ground')).toBeDefined();
+    scenery.dispose();
+  });
   it.each([1, 2, 3.5])('preserves a branched path and its input at world scale %s', scale => {
     const path = Array.from({ length: 9 }, (_, i) => ({ x: i * scale, z: 0 })).concat(
       Array.from({ length: 7 }, (_, i) => ({ x: 4 * scale, z: i * scale })),
@@ -48,7 +54,6 @@ describe('Cemetery landscape', () => {
     expect(new THREE.Box3().setFromObject(ground).getSize(new THREE.Vector3()).x).toBeGreaterThan(
       500,
     );
-    expect(scenery.group.children.length).toBeLessThanOrEqual(9);
     const terrain = ground.geometry.getAttribute('position');
     const heights = Array.from({ length: terrain.count }, (_, i) => terrain.getZ(i));
     expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.1);

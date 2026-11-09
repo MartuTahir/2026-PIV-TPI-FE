@@ -898,6 +898,9 @@ export class World3dService {
   private graveLights: { light: THREE.PointLight; glow: THREE.Sprite; seed: number }[] = [];
   private cemeteryScenery: CemeteryScenery | null = null;
   private cemeteryTabletopRidge: THREE.Object3D[] = [];
+  private cemeterySceneReady = false;
+  private cemeteryFlames: THREE.Vector3[] = [];
+  private readonly cemeterySkyColor = new THREE.Color(CEMETERY_ATMOSPHERE.sky);
   /** Space sky dome + Earth (space only): follows the camera so it reads as infinitely far. */
   private spaceSky: THREE.Group | null = null;
   private earth: THREE.Mesh | null = null;
@@ -2414,6 +2417,8 @@ export class World3dService {
     this.cemeteryScenery?.dispose();
     this.cemeteryScenery = null;
     this.cemeteryTabletopRidge = [];
+    this.cemeterySceneReady = false;
+    this.cemeteryFlames = [];
     this.disposeLavaScenery();
     this.disposeSnowScenery();
     this.lavaSurfaces = [];
@@ -3092,19 +3097,9 @@ export class World3dService {
 
     // Cemetery: ground mist + will-o'-the-wisps over the island, and flickering lamp lights
     if (cemetery) {
-      const spots = layout.tiles.map(t => this.ax(t.q, t.r));
-      const land = [...layout.tiles, ...layout.roads, ...layout.islets].map(t => {
-        const [x, z] = this.ax(t.q, t.r);
-        return { x, z };
-      });
-      this.cemeteryScenery = buildCemeteryScenery(land, this.sx);
-      this.scene.add(this.cemeteryScenery.group);
-      // Fog belongs around the route, keeping characters and encounter markers readable.
-      this.startMist(
-        this.cemeteryScenery.placements.filter(p => p.kind === 'graveyard').map(p => [p.x, p.z]),
-      );
-      this.startWisps(spots);
-      this.startGraveLights(flames);
+      // applyTheme runs before props finish loading. Only permit lazy construction after flame anchors exist.
+      this.cemeteryFlames = flames;
+      this.cemeterySceneReady = true;
       this.applyCemeteryEffectsState(this.effectsOn);
     }
 
@@ -5393,20 +5388,47 @@ export class World3dService {
     this.applyRoomLighting('tabletop');
   }
 
-  /** FX off keeps the original board. FX on replaces every room surface and block silhouette. */
+  /** Build cosmetic geometry/FX once, only when the loaded world first requests FX ON. */
+  private ensureCemeteryScenery(): void {
+    if (this.cemeteryScenery || !this.cemeterySceneReady || !this.layout) return;
+    const layout = this.layout;
+    const land = [...layout.tiles, ...layout.roads, ...layout.islets].map(t => {
+      const [x, z] = this.ax(t.q, t.r);
+      return { x, z };
+    });
+    this.cemeteryScenery = buildCemeteryScenery(land, this.sx);
+    this.scene.add(this.cemeteryScenery.group);
+    this.startMist(
+      this.cemeteryScenery.placements.filter(p => p.kind === 'graveyard').map(p => [p.x, p.z]),
+    );
+    this.startWisps(layout.tiles.map(t => this.ax(t.q, t.r)));
+    this.startGraveLights(this.cemeteryFlames);
+  }
+
+  /** FX off keeps the original board and cemetery tint. FX on replaces room surfaces and silhouettes. */
   private applyCemeteryEffectsState(on: boolean): void {
     if (this.biome !== 'cemetery') return;
+    if (on) this.ensureCemeteryScenery();
     const immersive = on && this.cemeteryScenery !== null;
     if (this.environmentGroup) this.environmentGroup.visible = !immersive;
     if (this.cemeteryScenery) this.cemeteryScenery.group.visible = immersive;
     for (const ridge of this.cemeteryTabletopRidge) ridge.visible = !immersive;
     if (!immersive) {
       this.applyRoomLighting(this.currentTheme);
+      this.scene.fog?.color.setHex(BIOME_STYLE.cemetery.sky);
+      this.hemiLight?.groundColor.setHex(BIOME_STYLE.cemetery.hemiGround);
       return;
     }
     const atmosphere = CEMETERY_ATMOSPHERE;
-    this.scene.background = new THREE.Color(atmosphere.sky);
-    this.scene.fog = new THREE.Fog(atmosphere.sky, atmosphere.fogNear, atmosphere.fogFar);
+    // Room textures remain owned by their caches until destroy(), so FX OFF can reuse them.
+    this.scene.background = this.cemeterySkyColor;
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.setHex(atmosphere.sky);
+      this.scene.fog.near = atmosphere.fogNear;
+      this.scene.fog.far = atmosphere.fogFar;
+    } else {
+      this.scene.fog = new THREE.Fog(atmosphere.sky, atmosphere.fogNear, atmosphere.fogFar);
+    }
     if (this.renderer) {
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.15;
@@ -7171,6 +7193,8 @@ export class World3dService {
     this.cemeteryScenery?.dispose();
     this.cemeteryScenery = null;
     this.cemeteryTabletopRidge = [];
+    this.cemeterySceneReady = false;
+    this.cemeteryFlames = [];
     this.disposeLavaScenery();
     this.lavaSurfaces = [];
     this.disposeDesertScenery();

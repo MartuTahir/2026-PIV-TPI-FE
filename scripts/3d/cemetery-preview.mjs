@@ -52,6 +52,7 @@ const layout = genSectionWorld(
   },
   'cemetery-scenery-review',
 );
+world.setEffectsEnabled(false);
 await world.init(document.querySelector('canvas'), layout, 'Knight', {
   onProgress() {},
   onNearAttachment() {},
@@ -60,6 +61,7 @@ await world.init(document.querySelector('canvas'), layout, 'Knight', {
   onAtCastle() {},
   isOpenNode: () => true,
 });
+if (world.cemeteryScenery !== null) throw new Error('FX OFF must not construct cemetery scenery');
 world.setEffectsEnabled(true);
 const positions = layout.tiles.map(t => world.ax(t.q, t.r));
 const center = [

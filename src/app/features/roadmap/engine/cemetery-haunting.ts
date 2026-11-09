@@ -195,7 +195,8 @@ export function buildCemeteryHaunting(
 
   const moon = new THREE.Mesh(
     new THREE.IcosahedronGeometry(3, 2),
-    new THREE.MeshBasicMaterial({ color: 0xc1d5d2 }),
+    // The moon is a sky landmark, not a surface inside the cemetery's ground haze.
+    new THREE.MeshBasicMaterial({ color: 0xc1d5d2, fog: false }),
   );
   moon.name = 'cemetery-moon';
   moon.position.set(cx + reach * 0.85, reach * 0.5, cz - reach * 0.3);

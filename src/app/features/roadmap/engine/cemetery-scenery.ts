@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { seededRand } from './zombie-props';
+import { seededRand, type Rand } from './zombie-props';
 import { buildCemeteryHaunting } from './cemetery-haunting';
 
 export const CEMETERY_ATMOSPHERE = {
@@ -53,7 +53,9 @@ class MasonryBatch {
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: number): void {
     this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z);
   }
-  finish(name: string, emissive = false): THREE.Mesh {
+  finish(name: string, emissive = false): THREE.Mesh | null {
+    // Random gates and footprint reservations can legitimately leave a category empty.
+    if (!this.parts.length) return null;
     let geometry: THREE.BufferGeometry | null;
     try {
       geometry = mergeGeometries(this.parts);
@@ -82,6 +84,7 @@ class MasonryBatch {
 export function buildCemeteryScenery(
   land: readonly { x: number; z: number }[],
   scale: number,
+  rand: Rand = seededRand(52026),
 ): CemeteryScenery {
   const group = new THREE.Group();
   group.name = 'cemetery-landscape';
@@ -90,7 +93,6 @@ export function buildCemeteryScenery(
   const tiles = land.length
     ? land.map(p => ({ x: p.x / scale, z: p.z / scale }))
     : [{ x: 0, z: 0 }];
-  const rand = seededRand(52026);
   const pools = new MasonryBatch();
   const masonry = new MasonryBatch(),
     foliage = new MasonryBatch(),
@@ -105,8 +107,15 @@ export function buildCemeteryScenery(
     maxZ = Math.max(...tiles.map(t => t.z));
   const cx = (minX + maxX) / 2,
     cz = (minZ + maxZ) / 2;
-  const nearest = (x: number, z: number): number =>
-    Math.min(...tiles.map(t => Math.hypot(t.x - x, t.z - z)));
+  const nearest = (x: number, z: number): number => {
+    // This runs for placement candidates and every terrain vertex: do not allocate a distance array.
+    let nearestDistance = Infinity;
+    for (const tile of tiles) {
+      const distance = Math.hypot(tile.x - x, tile.z - z);
+      if (distance < nearestDistance) nearestDistance = distance;
+    }
+    return nearestDistance;
+  };
   const reserve = (x: number, z: number, r: number, kind: Placement['kind']): boolean => {
     // Check the complete footprint against every land tile, including detached islets and branching roads.
     if (nearest(x, z) <= r + 1.3) return false;
@@ -425,23 +434,27 @@ export function buildCemeteryScenery(
       const g = new THREE.IcosahedronGeometry(0.4 + rand() * 0.45, 0).scale(1, 0.45, 0.8);
       terrainProps.add(g, j % 2 ? P.moss : 0x46504a, x, -0.4, z);
     }
-  group.add(
-    ground,
+  group.add(ground);
+  for (const mesh of [
     masonry.finish('cemetery-architecture'),
     foliage.finish('cemetery-trees'),
     lights.finish('cemetery-windows', true),
     terrainProps.finish('cemetery-banks'),
-  );
+  ]) {
+    if (mesh) group.add(mesh);
+  }
   const glow = pools.finish('cemetery-lantern-pools', true);
-  (glow.material as THREE.Material).dispose();
-  glow.material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-    fragmentShader: `varying vec2 vUv;void main(){float r=length(vUv*2.0-1.0);float a=pow(max(0.0,1.0-r),2.0)*0.28;gl_FragColor=vec4(1.0,0.57,0.18,a);}`,
-  });
-  group.add(glow);
+  if (glow) {
+    (glow.material as THREE.Material).dispose();
+    glow.material = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader: `varying vec2 vUv;void main(){float r=length(vUv*2.0-1.0);float a=pow(max(0.0,1.0-r),2.0)*0.28;gl_FragColor=vec4(1.0,0.57,0.18,a);}`,
+    });
+    group.add(glow);
+  }
   const hills = new MasonryBatch(),
     reach = Math.max(maxX - minX, maxZ - minZ) / 2 + 48;
   for (let i = 0; i < 28; i++) {
@@ -454,7 +467,8 @@ export function buildCemeteryScenery(
       cz + Math.sin(a) * reach,
     );
   }
-  group.add(hills.finish('cemetery-hills'));
+  const hillMesh = hills.finish('cemetery-hills');
+  if (hillMesh) group.add(hillMesh);
   const anchors = placements
     .filter(p => p.kind === 'graveyard' || p.kind === 'ruin')
     .filter((_, i) => i % 2 === 0)

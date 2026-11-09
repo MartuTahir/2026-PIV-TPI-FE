@@ -3,6 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildCemeteryHaunting } from './cemetery-haunting';
 
 describe('Cemetery haunting', () => {
+  it('keeps the distant moon visible independently of the ground fog', () => {
+    const haunting = buildCemeteryHaunting([], 0, 0, 60);
+    const moon = haunting.group.getObjectByName('cemetery-moon') as THREE.Mesh<
+      THREE.BufferGeometry,
+      THREE.MeshBasicMaterial
+    >;
+    expect(moon.material.fog).toBe(false);
+    haunting.dispose();
+  });
   it.each(['cemetery-spirits', 'cemetery-bats'])(
     'keeps %s inside its culling bounds through a full animation cycle',
     name => {
