@@ -57,6 +57,7 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
 import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
 import { EvidenceWorkProfileComponent } from '../../ui/evidence-work-profile/evidence-work-profile.component';
 import { EvidenceProvenanceComponent } from '../../ui/evidence-provenance/evidence-provenance.component';
+import { EvidenceAiUsageComponent } from '../../ui/evidence-ai-usage/evidence-ai-usage.component';
 import { EvidenceSimilarityComponent } from '../../ui/evidence-similarity/evidence-similarity.component';
 import { evidenceDefaultRange } from '../../data-access/evidence-default-range';
 import { EVIDENCE_UUID } from '../../data-access/evidence-telemetry-query';
@@ -124,6 +125,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
     EvidenceTelemetryComponent,
     EvidenceSimilarityComponent,
     EvidenceProvenanceComponent,
+    EvidenceAiUsageComponent,
     EvidenceWorkProfileComponent,
   ],
   template: `
@@ -411,6 +413,7 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
             >
               @if (activeTab() === 'origin') {
                 <app-evidence-provenance [attemptId]="data.attemptId" />
+                <app-evidence-ai-usage [attemptId]="data.attemptId" />
                 <app-evidence-work-profile
                   [attemptId]="data.attemptId"
                   (eventSelected)="onTelemetryReference($event)"

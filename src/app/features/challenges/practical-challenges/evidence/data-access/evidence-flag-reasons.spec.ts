@@ -32,3 +32,22 @@ describe('evidenceFlagReasons', () => {
     expect(evidenceFlagReasonsOf(flags, 'e3')).toEqual([]);
   });
 });
+
+describe('evidenceFlagReasons for AI signals', () => {
+  it('names the signals of the AI phases', () => {
+    const reasons = evidenceFlagReasons([
+      flag('AGENT_REVERT_THEN_PASTE', ['e1']),
+      flag('SHARED_PROMPT', ['e2']),
+    ]);
+    expect(reasons.map(reason => reason.verbatimTitle)).toEqual([null, null]);
+    expect(reasons[0].titleKey).toBe(
+      'evidencePanel.charts.reviewSignals.types.agentRevertThenPaste',
+    );
+  });
+
+  it('keeps the code of a signal it does not know to show it verbatim', () => {
+    const [reason] = evidenceFlagReasons([flag('SOME_FUTURE_FLAG', ['e1'])]);
+    expect(reason.verbatimTitle).toBe('SOME_FUTURE_FLAG');
+    expect(reason.category).toBe('REVIEW_SIGNAL');
+  });
+});
