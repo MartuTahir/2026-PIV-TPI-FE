@@ -1,12 +1,32 @@
-<app-page [title]="'calibrationFlow.launch.title' | t">
+<app-page
+  [title]="'calibrationFlow.launch.title' | t"
+  [backLink]="scope.platform ? scope.hubLink() : undefined"
+  [backLabel]="scope.platform ? ('calibrationFlow.hub.title' | t) : undefined"
+>
   <app-help-hint titleAside [topic]="help.launch" />
-  @if (courseId(); as id) {
-    <app-course-ai-section-nav [cohortId]="id" active="calibration" />
-    <p class="intro">{{ 'calibrationFlow.launch.intro' | t }}</p>
+  @if (scopeId(); as id) {
+    @if (scope.capabilities.showCourseHeader) {
+      <app-course-ai-section-nav [cohortId]="id" active="calibration" />
+    }
+    <p class="intro">
+      {{
+        (scope.platform
+          ? 'admin.institutionalCalibration.launchIntro'
+          : 'calibrationFlow.launch.intro'
+        ) | t
+      }}
+    </p>
 
     @if (!canLaunch()) {
       <generic-callout tone="info" [title]="'calibrationFlow.hub.readOnlyTitle' | t">
-        <p>{{ 'calibrationFlow.launch.readOnly' | t }}</p>
+        <p>
+          {{
+            (scope.platform
+              ? 'admin.institutionalCalibration.launchReadOnly'
+              : 'calibrationFlow.launch.readOnly'
+            ) | t
+          }}
+        </p>
       </generic-callout>
     }
 
@@ -16,22 +36,62 @@
           class="rubric"
           [label]="'calibrationFlow.launch.rubric' | t"
           [options]="rubricOptions()"
-          [emptyLabel]="'calibrationFlow.launch.noRubrics' | t"
+          [emptyLabel]="
+            (scope.platform
+              ? 'admin.institutionalCalibration.noRubrics'
+              : 'calibrationFlow.launch.noRubrics'
+            ) | t
+          "
           [value]="rubricId()"
           (valueChange)="rubricId.set($event)"
         />
+        @if (canAuthor()) {
+          <generic-button
+            class="retire"
+            variant="ghost"
+            size="sm"
+            destructive
+            [disabled]="!rubricId() || retirement.busy()"
+            [ariaLabel]="'calibrationFlow.retire.actionLabel' | t: { name: rubricName() }"
+            (click)="askRetire()"
+          >
+            {{ 'calibrationFlow.retire.action' | t }}
+          </generic-button>
+        }
         <generic-select
           class="cases"
           [label]="'calibrationFlow.launch.cases' | t"
           [options]="caseOptions()"
-          [emptyLabel]="'calibrationFlow.launch.noCases' | t"
-          [error]="rubricId() && !cases().length ? ('calibrationFlow.launch.noCasesError' | t) : ''"
+          [emptyLabel]="
+            (scope.platform
+              ? 'admin.institutionalCalibration.noCases'
+              : 'calibrationFlow.launch.noCases'
+            ) | t
+          "
+          [error]="
+            casesRead() && rubricId() && !cases().length
+              ? ('calibrationFlow.launch.noCasesError' | t)
+              : ''
+          "
           [value]="casesId()"
           (valueChange)="casesId.set($event)"
         />
+      </div>
+      <app-calibration-model-select
+        class="model"
+        [options]="models.options()"
+        [value]="modelId()"
+        [defaultId]="models.defaultId()"
+        [loading]="models.loading()"
+        [error]="models.failed()"
+        [disabled]="launching() || !canLaunch()"
+        (valueChange)="modelId.set($event)"
+        (retry)="models.reload()"
+      />
+      <div class="actions">
         <generic-button
           variant="secondary"
-          [disabled]="!rubricId() || !canLaunch()"
+          [disabled]="!rubricId() || !scope.canWriteCases()"
           (click)="newCasesOpen.set(true)"
         >
           <generic-icon name="plus" [size]="16" />
@@ -39,7 +99,14 @@
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="!canLaunch() || !rubricId() || !casesId() || launching()"
+          [disabled]="
+            !canLaunch() ||
+            profileUnknown() ||
+            !rubricId() ||
+            !casesId() ||
+            !modelReady() ||
+            launching()
+          "
           (click)="launch()"
         >
           <generic-icon name="play" [size]="16" />
@@ -50,6 +117,29 @@
       </div>
       @if (rubricId() && cases().length) {
         <p class="hint">{{ 'calibrationFlow.launch.casesHint' | t }}</p>
+      }
+      @if (profileChange()) {
+        <p class="hint">{{ 'calibrationFlow.launch.profileChange' | t }}</p>
+      }
+      @if (canLaunch() && !modelReady() && models.options().length) {
+        <p class="hint">{{ 'calibrationFlow.model.needChoice' | t }}</p>
+      }
+      @if (retirement.conflict()) {
+        <generic-callout
+          tone="danger"
+          density="compact"
+          [title]="'calibrationFlow.retire.inUseTitle' | t"
+        >
+          <p>{{ retirement.conflict() }}</p>
+        </generic-callout>
+      }
+      @if (profileUnknown()) {
+        <generic-callout tone="warning" density="compact">
+          <p>{{ 'calibrationFlow.launch.profileUnknown' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="retryProfile()">
+            {{ 'calibrationFlow.common.retry' | t }}
+          </generic-button>
+        </generic-callout>
       }
       @if (launchError()) {
         <generic-callout tone="danger" density="compact">{{ launchError() }}</generic-callout>
@@ -70,7 +160,7 @@
       @if (firstLoad()) {
         <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
         <generic-skeleton variant="card" />
-      } @else if (groups.error() && !groups.value()) {
+      } @else if (groups.error() && !groups.groups()) {
         <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
           <generic-button variant="ghost" size="sm" (click)="groups.reload()">
             {{ 'calibrationFlow.common.retry' | t }}
@@ -128,7 +218,8 @@
     <app-run-detail-drawer
       [(open)]="detailOpen"
       [detail]="detail()"
-      [canChange]="canChange && canLaunch()"
+      [canChange]="canChange()"
+      [canAdjustScores]="canChange()"
       [canRelaunch]="canLaunch()"
       [relaunching]="launching()"
       [canActivate]="canActivate()"
@@ -136,19 +227,50 @@
       [metricsError]="metricsError()"
       (retryMetrics)="retryMetrics()"
       (changeRubric)="changeSelected()"
+      (adjustScores)="adjustScoresSelected()"
       (relaunch)="relaunchSelected()"
       (activate)="startActivation()"
     />
 
-    <app-activation-modal
-      [(open)]="activationOpen"
-      [phase]="activationPhase()"
-      [preview]="activationPreview()"
-      [selected]="activationChoice()"
-      [message]="activationMessage()"
-      (challengeToggle)="toggleChallenge($event)"
-      (confirm)="confirmActivation()"
-      (retry)="startActivation()"
+    @if (scope.capabilities.canActivate) {
+      <app-activation-modal
+        [(open)]="activationOpen"
+        [phase]="activationPhase()"
+        [preview]="activationPreview()"
+        [selected]="activationChoice()"
+        [message]="activationMessage()"
+        (challengeToggle)="toggleChallenge($event)"
+        (confirm)="confirmActivation()"
+        (retry)="startActivation()"
+      />
+    }
+
+    @if (scope.capabilities.confirmRelaunch) {
+      <generic-confirm-modal
+        [(open)]="relaunchOpen"
+        [title]="'admin.institutionalCalibration.relaunchTitle' | t"
+        [message]="'admin.institutionalCalibration.relaunchBody' | t"
+        [confirmLabel]="'calibrationFlow.history.relaunch' | t"
+        [cancelLabel]="'calibrationFlow.common.cancel' | t"
+        (confirmed)="confirmRelaunch()"
+      />
+    }
+
+    <generic-confirm-modal
+      destructive
+      [open]="retirement.open()"
+      [closeOnConfirm]="false"
+      [confirmDisabled]="retirement.busy()"
+      [cancelDisabled]="retirement.busy()"
+      [title]="retirement.title()"
+      [message]="'calibrationFlow.retire.message' | t"
+      [confirmLabel]="
+        (retirement.busy() ? 'calibrationFlow.retire.retiring' : 'calibrationFlow.retire.confirm')
+          | t
+      "
+      [cancelLabel]="'calibrationFlow.common.cancel' | t"
+      (openChange)="retirement.open.set($event)"
+      (confirmed)="retirement.confirm()"
     />
 
     <app-new-cases-modal

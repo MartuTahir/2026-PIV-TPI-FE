@@ -19,6 +19,12 @@
       <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
       <generic-skeleton variant="card" />
     </div>
+  } @else if (scoresUnavailable()) {
+    <app-error-state [description]="'calibrationFlow.scores.noBase' | t">
+      <a stateAction genericButton variant="secondary" size="sm" [routerLink]="hubLink()">
+        {{ 'calibrationFlow.scores.backToHub' | t }}
+      </a>
+    </app-error-state>
   } @else {
     @switch (store.step()) {
       @case ('criteria') {
@@ -58,18 +64,20 @@
               (confirm)="store.lockName()"
               (editName)="store.editName()"
             />
-            <div class="count">
-              <div class="title-row">
-                <span class="label">{{ 'calibrationFlow.criteria.caseCount' | t }}</span>
-                <app-help-hint [topic]="help.caseCount" placement="left" />
+            @if (!scoresMode()) {
+              <div class="count">
+                <div class="title-row">
+                  <span class="label">{{ 'calibrationFlow.criteria.caseCount' | t }}</span>
+                  <app-help-hint [topic]="help.caseCount" placement="left" />
+                </div>
+                <generic-segmented
+                  [label]="'calibrationFlow.criteria.caseCount' | t"
+                  [options]="caseCountOptions()"
+                  [value]="'' + store.caseCount()"
+                  (valueChange)="store.setCaseCount(+$event)"
+                />
               </div>
-              <generic-segmented
-                [label]="'calibrationFlow.criteria.caseCount' | t"
-                [options]="caseCountOptions()"
-                [value]="'' + store.caseCount()"
-                (valueChange)="store.setCaseCount(+$event)"
-              />
-            </div>
+            }
           </div>
         </header>
 
@@ -85,6 +93,8 @@
           [total]="store.total()"
           [canUndo]="store.canUndo()"
           [undoTitle]="undoTitle()"
+          [fixed]="scoresMode()"
+          [lockDescription]="scoresMode()"
           (selectCriterion)="store.selectCriterion($event)"
           (edit)="editCriterion($event)"
           (add)="store.addCriterion()"
@@ -101,7 +111,12 @@
               </span>
             }
             <generic-button variant="primary" [disabled]="!!store.block()" (click)="next()">
-              {{ 'calibrationFlow.criteria.next.' + mode() | t }}
+              {{
+                (scoresMode()
+                  ? 'calibrationFlow.scores.next'
+                  : 'calibrationFlow.criteria.next.' + mode()
+                ) | t
+              }}
             </generic-button>
           </span>
         </footer>
@@ -132,12 +147,20 @@
       @case ('levels') {
         @if (store.draft(); as draft) {
           <header class="head-text">
-            <p class="intro">{{ 'calibrationFlow.levels.intro' | t }}</p>
+            <p class="intro">
+              {{
+                (scoresMode()
+                  ? 'calibrationFlow.scores.levelsIntro'
+                  : 'calibrationFlow.levels.intro'
+                ) | t
+              }}
+            </p>
           </header>
           <app-levels-editor
             [criteria]="store.criteria()"
             [dimension]="draft.dimensions[store.levelIndex()]"
             [index]="store.levelIndex()"
+            [scoresOnly]="scoresMode()"
             (move)="moveCriterion($event)"
             (levelChange)="changeLevel($event)"
           />
@@ -173,9 +196,18 @@
       @case ('cases') {
         @if (store.draft(); as draft) {
           <header class="head-text">
-            <p class="intro">{{ 'calibrationFlow.cases.intro' | t }}</p>
+            <p class="intro">
+              {{
+                (scoresMode() ? 'calibrationFlow.scores.casesIntro' : 'calibrationFlow.cases.intro')
+                  | t
+              }}
+            </p>
           </header>
-          @if (baseCasesMissing() && store.base()) {
+          @if (scoresCasesMissing()) {
+            <generic-callout tone="danger">
+              <p>{{ 'calibrationFlow.scores.casesMissing' | t }}</p>
+            </generic-callout>
+          } @else if (baseCasesMissing() && store.base()) {
             <generic-callout tone="warning">
               <p>{{ 'calibrationFlow.cases.baseMissing' | t }}</p>
             </generic-callout>
@@ -185,6 +217,7 @@
               [criteria]="store.criteria()"
               [cases]="draft.cases"
               [index]="store.caseIndex()"
+              [scoresOnly]="scoresMode()"
               (selectCase)="store.caseIndex.set($event)"
               (caseChange)="store.updateCase($event.index, $event.value)"
             />
@@ -197,6 +230,47 @@
           @if (store.unchangedFromBase()) {
             <generic-callout tone="warning">
               <p>{{ 'calibrationFlow.cases.unchangedFromBase' | t }}</p>
+            </generic-callout>
+          }
+          @if (promptStale()) {
+            <generic-callout
+              tone="warning"
+              data-testid="prompt-stale"
+              [title]="'calibrationFlow.scores.promptStaleTitle' | t"
+            >
+              <p>{{ 'calibrationFlow.scores.promptStale' | t }}</p>
+              @if (promptRegenerateFailed()) {
+                <p>{{ 'calibrationFlow.prompt.regenerateFailed' | t }}</p>
+              }
+              <div class="callout-actions">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="promptRegenerating() || confirmationLocked()"
+                  (click)="regeneratePrompt()"
+                >
+                  {{
+                    (promptRegenerating()
+                      ? 'calibrationFlow.prompt.regenerating'
+                      : 'calibrationFlow.prompt.regenerate'
+                    ) | t
+                  }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          } @else if (promptBefore() !== null) {
+            <generic-callout tone="info" data-testid="prompt-regenerated">
+              <p>{{ 'calibrationFlow.scores.promptRegenerated' | t }}</p>
+              <div class="callout-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="confirmationLocked()"
+                  (click)="keepPreviousPrompt()"
+                >
+                  {{ 'calibrationFlow.scores.keepPreviousPrompt' | t }}
+                </generic-button>
+              </div>
             </generic-callout>
           }
           <app-calibration-model-select
@@ -244,20 +318,26 @@
               @if (modelPending()) {
                 <span class="more">{{ 'calibrationFlow.model.needChoice' | t }}</span>
               }
+              @if (store.unchangedFromBase()) {
+                <span class="more">{{ 'calibrationFlow.cases.unchangedHint' | t }}</span>
+              }
               <generic-button
                 variant="primary"
                 [disabled]="
                   problemTexts().length > 0 ||
                   confirming() ||
                   store.unchangedFromBase() ||
-                  modelBlocked()
+                  modelBlocked() ||
+                  scoresCasesMissing()
                 "
                 (click)="start()"
               >
                 {{
                   (confirming()
                     ? 'calibrationFlow.confirm.starting'
-                    : 'calibrationFlow.confirm.start'
+                    : scoresMode()
+                      ? 'calibrationFlow.scores.start'
+                      : 'calibrationFlow.confirm.start'
                   ) | t
                 }}
               </generic-button>
@@ -270,9 +350,11 @@
 
   <app-prompt-dialog
     [phase]="request.phase()"
-    [promptHead]="request.parts().head"
-    [criteriaBlock]="request.parts().block"
-    [promptTail]="request.parts().tail"
+    [prompt]="request.prompt()"
+    [weightsWarning]="request.weightsWarning()"
+    [preloaded]="request.preloaded()"
+    [regenerating]="request.regenerating()"
+    [regenerateFailed]="request.regenerateFailed()"
     [attemptsUsed]="request.attemptsUsed()"
     [missing]="missingNamed()"
     [blockedUntil]="request.blockedUntil()"
@@ -280,9 +362,11 @@
     [sentAt]="request.sentAt()"
     [failure]="request.failure()"
     [caseCount]="store.caseCount()"
-    (headChange)="request.setHead($event)"
-    (tailChange)="request.setTail($event)"
+    (promptChange)="request.setPrompt($event)"
     (send)="request.send()"
+    (sendAnyway)="request.send(true)"
+    (regenerate)="request.regenerate()"
+    (keepText)="request.keepText()"
     (closed)="request.close()"
     (backToEdit)="request.backToEdit()"
     (fixCriteria)="fixCriteria()"

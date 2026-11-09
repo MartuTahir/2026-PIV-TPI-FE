@@ -16061,15 +16061,12 @@
       "evaluator": "Evaluador en uso:",
       "noEvaluator": "ninguno todavía",
       "launchIntro": "Elegí una plantilla, sus casos de prueba y el modelo a calibrar. La calibración tarda unos minutos; si aprueba, ese modelo pasa a evaluar la plataforma.",
-      "model": "Modelo a calibrar",
-      "noModels": "No hay modelos con tarjeta",
       "noRubrics": "Todavía no hay plantillas publicadas",
       "noCases": "Todavía no hay casos de prueba publicados",
       "promoted": "Al aprobar, este modelo quedó como evaluador de todos los cursos que no tienen calibración propia.",
       "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Modelos LLM.",
       "needsWrite": "Necesitás permiso para editar las plantillas institucionales.",
       "launchReadOnly": "Tu rol puede ver las calibraciones de la plataforma, pero no lanzarlas.",
-      "partialSave": "Si falló un paso, la plantilla y el modelo ya quedaron guardados para toda la plataforma.",
       "relaunchTitle": "¿Volver a lanzar esta calibración?",
       "relaunchBody": "La plataforma vuelve a usar la plantilla, los casos y el modelo de esta corrida para todos los cursos."
     },
@@ -22241,10 +22238,6 @@
         "corrections": "Correcciones al Golden Set ({{ count }})",
         "correction": "Caso {{ n }} · {{ dimension }}:",
         "removeCorrection": "Quitar",
-        "publishNote": "Al publicar se crea una versión nueva del Golden Set con estos cambios y sus motivos. La versión actual y las corridas anteriores no cambian. Después hay que calibrar de nuevo.",
-        "publish": "Publicar versión nueva",
-        "publishing": "Publicando…",
-        "published": "Se publicó la versión {{ version }} del Golden Set. Ya podés calibrar con ella.",
         "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo.",
         "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo.",
         "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
@@ -28659,7 +28652,7 @@
         "approveAfterSave": "Guardá los cambios para poder aprobar este prompt.",
         "notStored": "El servidor no guardó tu texto del prompt: todavía no admite reglas propias. Tus cambios siguen acá, sin guardar.",
         "confirmTitle": "Aprobar el prompt definitivamente",
-        "confirmBody": "Los intentos nuevos se van a corregir con este prompt. Si lo editás después, vas a tener que volver a aprobarlo.",
+        "confirmBody": "Los intentos nuevos se van a corregir con este prompt una vez que la rúbrica esté calibrada y activa. Si lo editás después, vas a tener que volver a aprobarlo.",
         "confirmYes": "Aprobar",
         "confirmNo": "Seguir revisando",
         "approvedToast": "Prompt aprobado",
@@ -37631,9 +37624,6 @@
       },
       "loading": "Preparando el pedido…",
       "editIntro": "Este es el pedido que se le manda a la IA. Podés ajustarlo. Antes de armar nada, la IA revisa que alcance la información de cada criterio.",
-      "criteriaLabel": "Criterios y pesos de la rúbrica",
-      "criteriaLocked": "Se arma con tus criterios y no se edita acá: para cambiar un peso o un criterio, volvé a Criterios y generá el pedido de nuevo.",
-      "labelRest": "Resto del pedido",
       "label": "Pedido a la IA",
       "empty": "El pedido no puede quedar vacío.",
       "attempts": "Intentos sin información suficiente: {{ used }} de {{ max }}.",
@@ -37671,7 +37661,37 @@
         "FORBIDDEN": "No tenés permiso para hacer esto en este curso.",
         "NOT_ENABLED": "Esta opción todavía no está habilitada en el servidor.",
         "UNKNOWN": "Algo falló en el servidor. No es por tu rúbrica: probá de nuevo en un rato."
-      }
+      },
+      "preloaded": "Es el último pedido que guardaste para esta rúbrica.",
+      "staleTitle": "El pedido nombra otros pesos",
+      "staleOnSend": "El texto nombra pesos distintos de los de tus criterios, y la IA va a recibir los dos. Podés regenerarlo con los pesos actuales (se reemplaza lo que escribiste) o enviarlo igual.",
+      "staleOnLoad": "Es el último pedido que guardaste para esta rúbrica, pero nombra pesos distintos de los actuales. Podés regenerarlo con los pesos actuales (se reemplaza el texto) o mantenerlo.",
+      "regenerate": "Regenerar con los pesos actuales",
+      "regenerating": "Regenerando…",
+      "regenerateFailed": "No se pudo regenerar el pedido. El texto quedó como estaba: probá de nuevo en un rato.",
+      "sendAnyway": "Enviar igual",
+      "keepText": "Mantener mi texto"
+    },
+    "scores": {
+      "intro": "Ajustás los puntajes de «{{ name }}»: el peso de cada criterio, el puntaje de cada nivel y los de cada caso de prueba. El resto queda como está. Al terminar se guarda la versión {{ version }} y se calibra de nuevo.",
+      "next": "Revisar los puntajes de los niveles",
+      "levelsIntro": "Solo cambia el puntaje de cada nivel. Lo que hace el alumno y el ejemplo quedan como están.",
+      "casesIntro": "Solo cambian los puntajes de cada caso. La conversación, el nivel del caso y las justificaciones quedan como están.",
+      "noBase": "No encontramos la rúbrica para ajustar sus puntajes. Volvé a Calibración y elegila de nuevo.",
+      "backToHub": "Volver a Calibración",
+      "casesMissing": "No se pudieron leer los casos de prueba de esta rúbrica, así que no se pueden ajustar sus puntajes. Volvé a intentar en un rato.",
+      "start": "Guardar puntajes y recalibrar",
+      "promptStaleTitle": "El pedido guardado nombra los pesos anteriores",
+      "promptStale": "Cambiaste pesos, y el pedido que se guarda con la rúbrica puede nombrar los de antes. Podés regenerarlo con los pesos nuevos. Si no, se mantiene el que estaba y la calibración arranca igual.",
+      "promptRegenerated": "Se va a guardar el pedido con los pesos nuevos.",
+      "keepPreviousPrompt": "Mantener el pedido anterior",
+      "publishNote": "Al publicar se crea una versión nueva del set de casos con estos cambios y sus motivos, y se calibra de nuevo con ella, con la misma rúbrica y el mismo modelo. La versión actual y las corridas anteriores no cambian.",
+      "publish": "Publicar y recalibrar",
+      "publishing": "Publicando…",
+      "published": "Se publicó la versión {{ version }} del set de casos. Ya podés calibrar con ella.",
+      "relaunched": "Se publicó la versión {{ version }} del set de casos y empezó la calibración nueva.",
+      "relaunchFailed": "Se publicó la versión {{ version }} del set de casos, pero no se pudo iniciar la calibración. Lanzala desde acá.",
+      "waitingModels": "Esperando la lista de modelos para poder publicar."
     },
     "external": {
       "title": "Usá una IA externa",
@@ -37733,6 +37753,7 @@
     },
     "cases": {
       "unchangedFromBase": "Todavía es igual a la versión de la que partís: cambiá algún criterio, nivel o caso de prueba para poder iniciar la calibración.",
+      "unchangedHint": "Todavía no cambiaste nada: cambiá algo para poder continuar.",
       "baseMissing": "No se pudieron cargar los casos de prueba de la versión anterior; escribí los de esta versión.",
       "title": "Casos de prueba",
       "intro": "Escribí o corregí la conversación y poné el puntaje que vos le darías. Tocá un caso o una celda para abrirlo.",
@@ -37839,6 +37860,9 @@
       "noRubrics": "El curso todavía no tiene rúbricas publicadas",
       "noCases": "Sin casos de prueba",
       "noCasesError": "Esta rúbrica todavía no tiene casos de prueba. Creale casos nuevos para poder calibrarla.",
+      "profileSaved": "El perfil institucional ya quedó con esta rúbrica y estos casos, pero la calibración no arrancó.",
+      "profileChange": "Lanzar con esta rúbrica y estos casos cambia el perfil institucional de la plataforma.",
+      "profileUnknown": "No se pudo leer el perfil institucional actual, así que no se lanza para no reemplazarlo sin verlo. Probá de nuevo.",
       "casesHint": "Solo aparecen los casos de prueba preparados para la rúbrica elegida.",
       "newCases": "Casos de prueba nuevos",
       "launch": "Lanzar",
@@ -37861,7 +37885,6 @@
     },
     "model": {
       "label": "Modelo para la calibración",
-      "placeholder": "Elegí un modelo",
       "hintDefault": "Si no lo cambiás, se usa {{ name }}.",
       "hintPick": "Elegí con qué modelo se hace la calibración.",
       "loading": "Buscando los modelos disponibles…",
@@ -37873,6 +37896,20 @@
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
         "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       }
+    },
+    "retire": {
+      "action": "Dar de baja",
+      "actionLabel": "Dar de baja {{ name }}",
+      "title": "¿Dar de baja {{ name }}?",
+      "message": "La rúbrica y sus casos de prueba dejan de aparecer en las listas. Esta acción no se puede deshacer.",
+      "confirm": "Dar de baja",
+      "retiring": "Dando de baja…",
+      "done": "Se dio de baja {{ name }}.",
+      "listTitle": "Rúbricas publicadas",
+      "listEmpty": "Todavía no hay rúbricas publicadas.",
+      "inUseTitle": "No se puede dar de baja",
+      "inUse": "La rúbrica está en uso: se está calibrando, está activa en el curso o está asignada a un desafío.",
+      "inUsePlatform": "La plantilla está en uso: se está calibrando o es la del perfil de calibración de la plataforma."
     },
     "newCases": {
       "title": "Casos de prueba nuevos",
@@ -37941,6 +37978,9 @@
       "change": "Cambiar esta rúbrica",
       "changeNotYet": "Cambiar esta rúbrica todavía no está disponible: el servidor aún no guarda la versión siguiente.",
       "relaunch": "Volver a lanzar",
+      "relaunchModelGone": "El modelo con el que se hizo esa calibración ya no se ofrece, así que no se vuelve a lanzar con otro sin que lo elijas. Elegí un modelo y lanzala de nuevo desde acá.",
+      "relaunchModelsPending": "Todavía no se leyeron los modelos disponibles. Probá de nuevo en un momento.",
+      "relaunchModelUnknown": "Esa calibración no registró con qué modelo se hizo, así que no se vuelve a lanzar con otro por tu cuenta. Elegí un modelo y lanzala desde el formulario.",
       "status": {
         "active": "Activa",
         "running": "En curso",
@@ -37980,7 +38020,8 @@
       "attemptDetail": "Ver rúbrica: tu nota, la de la IA y la diferencia",
       "metricsError": "No pudimos cargar las notas caso por caso de esta calibración.",
       "criterion": "Criterio",
-      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio."
+      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio.",
+      "adjustScores": "Ajustar puntajes y recalibrar"
     },
     "help": {
       "calibration": {
@@ -38066,6 +38107,21 @@
         "title": "Error individual máximo",
         "step1": "Es la diferencia más grande que se acepta en una sola nota: un caso en un criterio.",
         "step2": "Aunque el promedio esté bien, si alguna nota se aleja más de 10 puntos, la corrida no aprueba."
+      }
+    },
+    "notice": {
+      "title": "Cambió el modelo evaluador",
+      "changedTo": "El administrador cambió el modelo evaluador a",
+      "keptWith": "Tu curso sigue con",
+      "switchHint": "Si pasás a {{ offered }}, el curso sigue corrigiendo con {{ kept }} hasta que actives la calibración nueva.",
+      "readOnly": "Solo un profesor que puede editar el curso elige si cambia de modelo.",
+      "keep": "Mantener {{ model }}",
+      "switch": "Pasar a {{ model }} y calibrar",
+      "saving": "Guardando…",
+      "errors": {
+        "notActivatable": "El modelo que ofreció el administrador ya no se puede usar para calibrar. Tu curso sigue con el modelo de siempre.",
+        "forbidden": "No tenés permiso para cambiar el modelo evaluador de este curso.",
+        "failed": "No pudimos guardar tu respuesta. Probá de nuevo en unos segundos."
       }
     }
   },

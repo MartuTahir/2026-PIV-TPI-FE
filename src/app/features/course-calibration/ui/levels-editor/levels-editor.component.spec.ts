@@ -87,4 +87,19 @@ describe('LevelsEditorComponent', () => {
     expect(moves.mock.calls).toEqual([[-1], [1]]);
     expect((previous.componentInstance as GenericButton).ariaLabel()).toBe('Criterio anterior');
   });
+
+  it('leaves only the scores editable when adjusting scores', () => {
+    fixture.componentRef.setInput('scoresOnly', true);
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(GenericTextarea))).toHaveLength(0);
+    expect(text()).toContain('Repite el enunciado.');
+    expect(text()).toContain('borrar mueve la cola');
+    const changes = vi.fn();
+    fixture.componentInstance.levelChange.subscribe(changes);
+    (
+      fixture.debugElement.queryAll(By.directive(ScoreBarComponent))[0]
+        .componentInstance as ScoreBarComponent
+    ).valueChange.emit(10);
+    expect(changes).toHaveBeenCalledWith({ level: 0, patch: { score: 10 } });
+  });
 });
