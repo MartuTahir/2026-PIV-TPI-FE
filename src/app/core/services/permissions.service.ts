@@ -25,10 +25,15 @@ const RULES = {
    */
   managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
   /**
-   * Authoring and its catalogue: only PROFESSOR. The Motor shell also allows GESTOR and ADMIN, but
-   * the theoretical and practical payload services reject them, so the flow could not finish.
+   * Practical authoring and its catalogue: only PROFESSOR. The course question bank uses
+   * `readTheoreticalBank`, independently of the practical payload service's authoring rule.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * The course question bank (theoretical-challenge#204): `item.read`, PROFESSOR or GESTOR.
+   * Courses and the theoretical backend still check membership and write access per operation.
+   */
+  readTheoreticalBank: ['PROFESSOR', 'GESTOR'],
   /**
    * Generating a one-use local Git command (`git-local/authorizations`). It has its own
    * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
@@ -149,6 +154,8 @@ const RULES = {
    * organization, so it never gets it.
    */
   manageOrganizationGitLinkSettings: ['ADMIN'],
+  /** The mascot of the signed-in organization (`users.organization.write`). */
+  manageOrganizationMascotSettings: ['ADMIN'],
   /** The maximum of trusted devices of the signed-in organization. */
   manageOrganizationTrustedDevices: ['ADMIN'],
   /**
@@ -537,6 +544,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  readTheoreticalBank: ['theoretical-challenge.item.read'],
   manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
   viewPersonalGitCredentials: ['practical-challenge.git-authorization.read'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
@@ -625,6 +633,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   manageOrganizationGitLinkSettings: ['users.organization.write'],
+  manageOrganizationMascotSettings: ['users.organization.write'],
   manageOrganizationTrustedDevices: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],

@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, map } from 'rxjs';
+import { Observable, forkJoin, map } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
@@ -10,7 +10,16 @@ import {
   CohortParticipantPageResponse,
   getParticipantDisplayName,
 } from '../../courses/data-access/cohort-participant.models';
+import { ACCOUNTING_ENDPOINTS } from './accounting-http/accounting-endpoints';
 import type { BackendHistoryPage } from './accounting-http/backend-accounting.dto';
+import {
+  COURSE_BALANCES_PAGE_SIZE,
+  type CoinGrantPolicy,
+  type CoinGrantRequest,
+  type CoinGrantResponse,
+  type CourseBalance,
+  type DraftAccounts,
+} from './coin-adjustment';
 import { readAllPages } from './read-all-pages';
 import {
   BackendSale,
@@ -135,8 +144,14 @@ export class StaffEconomyService {
     });
   }
 
-  /** Students of the course, to name each row and to search them. */
-  rosterResource(courseId: () => string | undefined): ResourceRef<StaffStudent[] | undefined> {
+  /**
+   * Participants of the course, to name each row and to search them: the students by default;
+   * with `role` null, everybody, to name who made a manual adjustment.
+   */
+  rosterResource(
+    courseId: () => string | undefined,
+    role: string | null = 'STUDENT',
+  ): ResourceRef<StaffStudent[] | undefined> {
     return rxResource({
       params: courseId,
       stream: ({ params: id }) => {
@@ -144,7 +159,7 @@ export class StaffEconomyService {
         return readAllPages(
           page =>
             this.http.get<CohortParticipantPageResponse>(url, {
-              params: { role: 'STUDENT', page, size: ROSTER_PAGE_SIZE },
+              params: { ...(role ? { role } : {}), page, size: ROSTER_PAGE_SIZE },
               context: skipErrorToast(),
             }),
           student => student.userId,
@@ -196,6 +211,90 @@ export class StaffEconomyService {
           ),
         ),
         cut: page.content.length < (page.page?.totalElements ?? 0),
+      })),
+    );
+  }
+
+  /**
+   * What the signed-in person may adjust on the cohort. A 403 means they cannot: the screen hides
+   * the adjustment, so the failure is told by its absence.
+   */
+  coinGrantPolicyResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<CoinGrantPolicy | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        // error-toast-exempt: the policy only decides whether the button shows; without it, it hides.
+        this.http.get<CoinGrantPolicy>(ACCOUNTING_ENDPOINTS.coinGrantPolicy(id), {
+          context: skipErrorToast(),
+        }),
+    });
+  }
+
+  /**
+   * Credits or debits coins by hand. `201` the first time, `200` for a retry of the same grant
+   * id: both carry the same body. Quiet: the panel tells every failure next to the data the
+   * person loaded, so they can fix it and retry.
+   */
+  grantCoins(courseId: string, request: CoinGrantRequest): Observable<CoinGrantResponse> {
+    return this.http.post<CoinGrantResponse, CoinGrantRequest>(
+      ACCOUNTING_ENDPOINTS.coinGrants(courseId),
+      request,
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Students with an active account in the cohort: the only ones an adjustment can reach. Every
+   * page of `.../accounts/balances`, quiet: the panel says the list could not be read.
+   */
+  activeAccountsResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<ReadonlySet<string> | undefined> {
+    return rxResource({
+      params: courseId,
+      stream: ({ params: id }) =>
+        readAllPages(
+          page =>
+            this.http.get<{ content: CourseBalance[]; totalPages?: number }>(
+              ACCOUNTING_ENDPOINTS.courseBalances(id),
+              {
+                params: { page, size: COURSE_BALANCES_PAGE_SIZE, status: 'ACTIVE' },
+                context: skipErrorToast(),
+              },
+            ),
+          account => account.studentId,
+          first => first.totalPages,
+          (first, content) => ({ ...first, content }),
+        ).pipe(map(({ content }) => new Set(content.map(account => account.studentId)))),
+    });
+  }
+
+  /**
+   * The accounts of some students of a cohort, active and inactive, in reads of at most 100
+   * students each. Quiet: it only adds the detail of a refused adjustment, which is told anyway.
+   */
+  draftAccounts(courseId: string, studentIds: readonly string[]): Observable<DraftAccounts> {
+    const chunks: string[][] = [];
+    for (let start = 0; start < studentIds.length; start += COURSE_BALANCES_PAGE_SIZE) {
+      chunks.push(studentIds.slice(start, start + COURSE_BALANCES_PAGE_SIZE));
+    }
+    const read = (status: 'ACTIVE' | 'INACTIVE'): Observable<CourseBalance[]> =>
+      forkJoin(
+        chunks.map(ids =>
+          this.http
+            .get<{ content: CourseBalance[] }>(ACCOUNTING_ENDPOINTS.courseBalances(courseId), {
+              params: { size: COURSE_BALANCES_PAGE_SIZE, status, student_id: ids },
+              context: skipErrorToast(),
+            })
+            .pipe(map(page => page.content)),
+        ),
+      ).pipe(map(pages => pages.flat()));
+    return forkJoin({ active: read('ACTIVE'), inactive: read('INACTIVE') }).pipe(
+      map(({ active, inactive }) => ({
+        active: new Map(active.map(account => [account.studentId, account])),
+        inactive: new Set(inactive.map(account => account.studentId)),
       })),
     );
   }

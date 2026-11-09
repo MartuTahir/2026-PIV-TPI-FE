@@ -459,3 +459,45 @@ describe('TestCardsSectionComponent when the language changes', () => {
     );
   });
 });
+
+describe('TestCardsSectionComponent nouns', () => {
+  function create(
+    language: { javaTestSelectors: boolean; gradingProfile: string | null },
+    testFiles: { path: string; content: string }[],
+  ): TestCardsSectionComponent {
+    TestBed.configureTestingModule({
+      imports: [TestCardsSectionComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint')),
+      ],
+    });
+    const fixture = TestBed.createComponent(TestCardsSectionComponent);
+    fixture.componentRef.setInput('language', language);
+    fixture.componentRef.setInput('testFiles', testFiles);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  }
+
+  it('names Vitest test files and tests as files and tests, even with a test tree', () => {
+    const section = create({ javaTestSelectors: false, gradingProfile: 'node22-vitest' }, [
+      { path: 'tests/hidden/index.spec.js', content: "it('adds', () => {});" },
+    ]);
+
+    expect(section.classNoun()).toBe('archivo');
+    expect(section.methodNoun()).toBe('test');
+  });
+
+  it('keeps naming Java test classes and methods as classes and methods', () => {
+    const section = create({ javaTestSelectors: true, gradingProfile: 'java21-junit' }, [
+      {
+        path: 'tests/src/test/java/ar/edu/utn/OrdersTest.java',
+        content: 'class OrdersTest { @Test void placesOrder() {} }',
+      },
+    ]);
+
+    expect(section.classNoun()).toBe('clase');
+    expect(section.methodNoun()).toBe('método');
+  });
+});

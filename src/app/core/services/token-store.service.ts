@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import type { MascotKind } from '../mascot/mascot.models';
 import { SessionNamespace, sessionNamespaceFromLocation } from '../auth/auth-navigation.util';
 import { MeResponse, Role, SessionClaims } from '../models/auth.model';
 import { organizationLoginTree } from '../organization/organization-route.util';
@@ -55,6 +56,7 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     newerTermsAvailable: me.newerTermsAvailable ?? false,
     termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
     gitLinkRequired: me.gitLinkRequired ?? true,
+    mascot: me.mascot ?? 'NONE',
   };
 }
 
@@ -104,6 +106,7 @@ export class TokenStoreService {
   readonly mustChangePassword = computed(() => this._claims()?.pwd ?? false);
   readonly onboardingPending = computed(() => this._claims()?.onb ?? false);
   readonly gitLinkRequired = computed(() => this._claims()?.gitLinkRequired ?? true);
+  readonly mascot = computed<MascotKind>(() => this._claims()?.mascot ?? 'NONE');
   readonly userId = computed(() => this._claims()?.sub ?? null);
   readonly organizationId = computed(() => this._claims()?.organizationId);
   readonly organizationSlug = computed(() => this._claims()?.organizationSlug ?? null);

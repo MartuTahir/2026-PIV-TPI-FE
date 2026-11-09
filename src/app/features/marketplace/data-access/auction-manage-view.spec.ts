@@ -119,9 +119,22 @@ describe('auction-manage-view', () => {
       expect(
         auctionLotSummary(i18n, {
           itemType: 'SHIELD',
-          configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+          configuration: {
+            charges: 2,
+            applicableChallenges: 'THEORETICAL_ONLY',
+            usableInExams: false,
+          },
         }),
-      ).toBe('Cargas: 2 · Solo teóricos');
+      ).toBe('Cargas: 2 · Solo teóricos · No se permite en exámenes');
+    });
+
+    it('does not claim exam eligibility when the shield carries no flag', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'SHIELD',
+          configuration: { charges: 2, applicableChallenges: 'ALL', usableInExams: null },
+        }),
+      ).toBe('Cargas: 2 · Todos los desafíos');
     });
 
     it('says the multiplier and how a booster is delivered', () => {

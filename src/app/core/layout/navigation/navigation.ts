@@ -25,7 +25,8 @@ export type NavIconName =
   | 'key'
   | 'users'
   | 'eye'
-  | 'report';
+  | 'report'
+  | 'trending-up';
 
 /** One destination of the shell navigation. */
 export interface NavItem {
@@ -37,20 +38,49 @@ export interface NavItem {
   /**
    * Sub-routes owned by sibling items, so a parent such as `/admin` does not light up with them.
    * List a route here only when another menu item owns it: any other subpage (even one rendered
-   * outside the Backoffice shell, like `/admin/settings`) keeps the parent active.
+   * outside the Backoffice shell, like `/admin/settings`) keeps the parent active. A prefix is a
+   * string; a pattern (a section of every course) is a RegExp.
    */
-  readonly excludes?: readonly string[];
-  /** Further route prefixes that also keep the item active, for an item that stands for a group of screens. */
-  readonly match?: readonly string[];
+  readonly excludes?: readonly NavRouteMatcher[];
+  /** Further routes that also keep the item active, for an item that stands for a group of screens. */
+  readonly match?: readonly NavRouteMatcher[];
+  /**
+   * The section of every course the item stands for (`/courses/:cohortId/<courseSection>`): the item
+   * lights up inside any course there and, with a course on screen, links straight to that course.
+   */
+  readonly courseSection?: string;
 }
 
-const isUnder = (url: string, base: string): boolean => url === base || url.startsWith(`${base}/`);
+/** A route prefix, or a pattern over the whole path for routes that carry an id in the middle. */
+export type NavRouteMatcher = string | RegExp;
+
+const isUnder = (url: string, base: NavRouteMatcher): boolean =>
+  typeof base === 'string' ? url === base || url.startsWith(`${base}/`) : base.test(url);
 
 /** Whether `url` is the item's route or one of its subpages, and not a sibling's route. */
 export function isNavItemActive(item: NavItem, url: string): boolean {
   const path = stripOrganizationRoutePrefix(url);
-  const owned = isUnder(path, item.path) || !!item.match?.some(base => isUnder(path, base));
+  const owned =
+    isUnder(path, item.path) ||
+    !!item.match?.some(base => isUnder(path, base)) ||
+    (item.courseSection !== undefined && courseSection(item.courseSection).test(path));
   return owned && !item.excludes?.some(base => isUnder(path, base));
+}
+
+/**
+ * Where the item leads with a course on screen: the section of that course, with no redirect in
+ * between, for an item that stands for a course section; its own route otherwise.
+ */
+export function navItemLink(item: NavItem, courseId: string | null): string {
+  return courseId && item.courseSection ? `/courses/${courseId}/${item.courseSection}` : item.path;
+}
+
+/**
+ * The same section inside every course (`/courses/:cohortId/<section>` and below), for a menu item
+ * that stands for that section wherever the person is.
+ */
+export function courseSection(section: string): RegExp {
+  return new RegExp(`^/courses/[^/]+/${section}(?:/|$)`);
 }
 
 /** Current router URL as a signal; call in an injection context. */
@@ -74,6 +104,94 @@ export interface RoleNavigation {
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
 const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
+
+/**
+ * The courses, next to items that stand for a section of every course: those sections, and the
+ * shortcuts to them under `/courses`, light their own item and not this one.
+ */
+function coursesBeside(siblings: readonly NavItem[]): NavItem {
+  const owned = siblings.flatMap(item => [
+    item.path,
+    ...(item.match ?? []),
+    ...(item.courseSection ? [courseSection(item.courseSection)] : []),
+  ]);
+  return {
+    ...courses,
+    excludes: owned.filter(route => typeof route !== 'string' || route.startsWith('/courses/')),
+  };
+}
+
+// ── Student: everything of the course they opened last (NAV-15), in the order of the menu ──
+/** The wallet of the student (Recursos): a global page that picks the course on its own. */
+const resources: NavItem = {
+  path: '/accounting',
+  labelKey: 'navbar.items.resources',
+  icon: 'wallet',
+};
+/**
+ * The market of the last course, for the student and the professor alike (the professor's one
+ * carries the store, goals, auctions, chests and the accounting movements of the course); the old
+ * global picker lights it too.
+ */
+const market: NavItem = {
+  path: '/courses/market',
+  labelKey: 'navbar.items.marketplace',
+  icon: 'bag',
+  courseSection: 'market',
+  match: ['/marketplace'],
+};
+/** Mi progreso of the last course; `/attempts` lands inside it too. */
+const progress: NavItem = {
+  path: '/courses/progress',
+  labelKey: 'navbar.items.progress',
+  icon: 'trending-up',
+  courseSection: 'progress',
+  match: ['/attempts'],
+};
+const community: NavItem = {
+  path: '/courses/community',
+  labelKey: 'navbar.items.community',
+  icon: 'users',
+  courseSection: 'community',
+};
+
+// ── Professor: the course they teach, in the order of the menu ──
+/** The accounting movements of the last course: a section of its market, with its own entry. */
+const movements: NavItem = {
+  path: '/courses/movements',
+  labelKey: 'navbar.items.movements',
+  icon: 'coin',
+  courseSection: 'market/movements',
+};
+/** The professor's market, without the movements, which have their own entry. */
+const professorMarket: NavItem = { ...market, excludes: [courseSection('market/movements')] };
+/** The ranking of a course, from the ranking picker or inside the course. */
+const courseRanking: NavItem = { ...ranking, courseSection: 'ranking' };
+/** Calificaciones: the grade book of the last course, with its submissions, corrections and appeals. */
+const grades: NavItem = {
+  path: '/courses/grades',
+  labelKey: 'navbar.items.grades',
+  icon: 'swords',
+  courseSection: 'grades',
+};
+/** IA: the AI of the last course (providers, models, calibration, credits) and the governance console. */
+const ai: NavItem = {
+  path: '/courses/ai',
+  labelKey: 'navbar.items.ai',
+  icon: 'bot',
+  courseSection: 'ai-consumption',
+  match: ['/admin/ia-governance'],
+};
+
+const STUDENT_SECTIONS: readonly NavItem[] = [resources, market, progress, community];
+const PROFESSOR_SECTIONS: readonly NavItem[] = [
+  professorMarket,
+  movements,
+  courseRanking,
+  grades,
+  ai,
+  community,
+];
 /** Chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
   path: '/chat',
@@ -184,16 +302,16 @@ function withManagerRanking(navigation: RoleNavigation): RoleNavigation {
 /**
  * Shell navigation per global role, following the redesign mock: the primary items are
  * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
+ * Ranking, market, inventory, progress, grades, AI and community live in each course: their items
+ * lead to the course opened last (NAV-15) and light up inside any course.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
-  // Ranking, market and inventory live in each course: these roles only need the home and the
-  // courses, so the shell drops the rail for them.
   STUDENT: {
-    primary: [dashboard, courses],
+    primary: [dashboard, coursesBeside(STUDENT_SECTIONS), ...STUDENT_SECTIONS],
     secondary: [],
   },
   PROFESSOR: {
-    primary: [dashboard, courses],
+    primary: [dashboard, coursesBeside(PROFESSOR_SECTIONS), ...PROFESSOR_SECTIONS],
     secondary: [],
   },
   GESTOR: withManagerRanking(ADMIN_NAVIGATION),

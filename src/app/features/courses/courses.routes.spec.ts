@@ -22,6 +22,7 @@ import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
+import { CALIBRATION_SCOPE } from '../course-calibration/data-access/authoring-scope';
 import { COURSES_ROUTES } from './courses.routes';
 import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -66,6 +67,77 @@ function routeAt(path: string): Route {
 }
 
 describe('COURSES_ROUTES', () => {
+  describe('the course question bank (#204)', () => {
+    const bankRoute = (): Route | undefined =>
+      routeAt(':cohortId').children?.find(child => child.path === 'question-bank');
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('keeps the course membership and teaching membership checks around every bank screen', () => {
+      expect(routeAt(':cohortId').canActivate).toContain(cohortMembershipGuard);
+      expect(bankRoute()?.canActivate).toEqual([cohortProfessorGuard]);
+      expect(bankRoute()?.children?.map(child => child.path)).toEqual([
+        '',
+        'questions/new',
+        'questions/:itemId/edit',
+        'import',
+      ]);
+    });
+
+    it.each([
+      ['GESTOR', ['theoretical-challenge.item.read'], 'ready', true],
+      ['PROFESSOR', ['theoretical-challenge.item.read'], 'ready', true],
+      ['GESTOR', [], 'ready', false],
+      ['PROFESSOR', ['practical-challenge.challenge.write'], 'ready', false],
+      ['ADMIN', [], 'ready', false],
+      ['STUDENT', ['theoretical-challenge.attempt.read'], 'ready', false],
+      ['GESTOR', [], 'error', true],
+      ['PROFESSOR', [], 'error', true],
+      ['ADMIN', [], 'error', false],
+      ['STUDENT', [], 'error', false],
+    ] as const)('matches a %s with %j and a %s snapshot: %s', (role, granted, state, expected) => {
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set(role);
+      tokenStore.authenticated.set(true);
+      const grants = new Set<string>(granted);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>(state),
+              has: (permission: string): boolean => grants.has(permission),
+            },
+          },
+        ],
+      });
+
+      const result = runCanMatchGuard(bankRoute()?.canMatch?.[0]);
+      if (expected) {
+        expect(result).toBe(true);
+      } else {
+        expect(result).toBeInstanceOf(UrlTree);
+        expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
+      }
+    });
+  });
+
+  it('registers both section and roadmap node edit pages with creation guards', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const kind of ['content', 'challenge']) {
+      for (const prefix of ['general', 'general/sections/:sectionId']) {
+        const edit = children.find(route => route.path === `${prefix}/${kind}/:nodeId/edit`);
+        const create = children.find(route => route.path === `${prefix}/${kind}/new`);
+        expect(edit?.loadComponent).toBeDefined();
+        expect(edit?.canMatch?.length).toBe(create?.canMatch?.length);
+        expect(edit?.canActivate).toEqual(create?.canActivate);
+        expect(edit?.canDeactivate).toEqual([unsavedChangesGuard]);
+      }
+    }
+  });
+
   it('resolves membership on the cohort route and guards professor subroutes', () => {
     expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
     expect(routeAt(':cohortId').canActivateChild).toEqual([pendingSurveyGuard]);
@@ -564,8 +636,8 @@ describe('COURSES_ROUTES', () => {
   });
 
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
-    // Two routes share the path: the managing one (professor) and the embedded student one, which
-    // the `canMatch` on the catalog capability keeps apart.
+    // Two routes share the path: the managing one (professor) and the student one, shown outside
+    // the course, which the `canMatch` on the catalog capability keeps apart.
     const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
@@ -574,12 +646,12 @@ describe('COURSES_ROUTES', () => {
       market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
     const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
-    const embedded = markets.find(market => market.data?.['embedded'] === true);
+    const student = markets.find(market => market.data?.['outsideCourse'] === true);
 
     expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(student?.canActivate).toEqual([cohortStudentGuard]);
     expect(resolveOf(managing)(route)).toBe('c-7');
-    expect(resolveOf(embedded)(route)).toBe('c-7');
+    expect(resolveOf(student)(route)).toBe('c-7');
   });
 
   it('embeds the course market for students under the student guard, except for catalog managers', () => {
@@ -631,6 +703,19 @@ describe('COURSES_ROUTES', () => {
       'rubrics/:versionId',
       'golden-sets/:versionId',
     ]);
+  });
+
+  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const routes = calibration.children![0].children!;
+    for (const path of ['', 'launch']) {
+      const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
+        provide?: unknown;
+      }[];
+      expect(providers.some(provider => provider?.provide === CALIBRATION_SCOPE)).toBe(true);
+    }
   });
 
   it('keeps every calibration page and its lazy component', async () => {
@@ -835,6 +920,23 @@ describe('legacy course AI redirects', () => {
       expect(children.find(route => route.path === path)?.canActivate).toEqual([
         cohortProfessorGuard,
       ]);
+    }
+  });
+});
+
+describe('course section shortcuts of the shell menu', () => {
+  it('sends /courses/<section> to that section of the last course, before the course routes take it as an id', () => {
+    const cohort = COURSES_ROUTES.findIndex(route => route.path === ':cohortId');
+
+    for (const path of ['progress', 'community', 'market', 'movements', 'grades', 'ai']) {
+      const index = COURSES_ROUTES.findIndex(route => route.path === path);
+      const route = COURSES_ROUTES[index];
+
+      expect(index).toBeGreaterThan(-1);
+      expect(index).toBeLessThan(cohort);
+      expect(route.pathMatch).toBe('full');
+      expect(route.canActivate?.length).toBe(1);
+      expect(route.children).toEqual([]);
     }
   });
 });

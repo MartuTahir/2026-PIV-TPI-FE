@@ -4,7 +4,7 @@ import {
   provideHttpClientTesting,
   type TestRequest,
 } from '@angular/common/http/testing';
-import { DebugElement, getDebugNode } from '@angular/core';
+import { DebugElement, getDebugNode, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -16,6 +16,8 @@ import { GenericInput, GenericPagination, GenericPopover, GenericSelect } from '
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import type { CoinAdjustmentDraft } from '../../data-access/coin-adjustment';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { argentinaDay } from '../../data-access/staff-economy';
@@ -766,5 +768,216 @@ describe('StaffEconomyPageComponent', () => {
       expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
       expect(clearButton()).toBeNull();
     });
+  });
+});
+
+describe('StaffEconomyPageComponent credit adjustment', () => {
+  let fixture: ComponentFixture<StaffEconomyPageComponent>;
+  let http: HttpTestingController;
+  const archived = signal(false);
+
+  const POLICY = {
+    allowed_targets: ['SINGLE', 'SELECTED'],
+    debit_enabled: true,
+    max_amount: 100,
+    max_students: null,
+    concepts: [
+      {
+        code: 'CLASS_PARTICIPATION',
+        label: 'Participación en clase',
+        operations: ['CREDIT'],
+        requires_reason: false,
+      },
+    ],
+  };
+  const CONCEPT = {
+    code: 'CLASS_PARTICIPATION',
+    label: 'Participación en clase',
+    operations: ['CREDIT' as const],
+    requiresReason: false,
+  };
+
+  /** The page through the protected API the panel and the confirmation drive. */
+  interface AdjustApi {
+    canAdjust(): boolean;
+    askConfirm(draft: CoinAdjustmentDraft): void;
+    confirmGrant(): void;
+    confirmMessage(): string;
+    grantFailure(): { kind: string } | null;
+    historyStudent: {
+      (): { id: string } | null;
+      set(value: { id: string; name: string; studentNumber: string | null }): void;
+    };
+    adjustHistoryStudent(): void;
+    adjustOpen(): boolean;
+    adjustPreselected(): readonly string[];
+    adjustStudents(): readonly { userId: string }[];
+  }
+  const page = (): AdjustApi => fixture.componentInstance as unknown as AdjustApi;
+
+  const draft = (amount = 50.5): CoinAdjustmentDraft => ({
+    mode: 'credit',
+    recipients: { target: 'SELECTED', studentIds: ['s1', 's2'] },
+    amount,
+    concept: CONCEPT,
+  });
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  /** Answers the policy request, with its body or with a failure status. */
+  async function answerPolicy(status = 200): Promise<void> {
+    await settle();
+    const request = http.expectOne(candidate => candidate.url.endsWith('/coin-grants/policy'));
+    if (status === 200) request.flush(POLICY);
+    else request.flush(null, { status, statusText: 'x' });
+    await settle();
+  }
+
+  /** Confirms a draft and returns the grant it sent. */
+  async function send(next: CoinAdjustmentDraft): Promise<TestRequest> {
+    page().askConfirm(next);
+    page().confirmGrant();
+    await settle();
+    return http.expectOne(request => request.url.endsWith('/coin-grants'));
+  }
+
+  const bodyOf = (request: TestRequest): Record<string, unknown> =>
+    request.request.body as Record<string, unknown>;
+
+  beforeEach(async () => {
+    archived.set(false);
+    await TestBed.configureTestingModule({
+      imports: [StaffEconomyPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideFakeI18n(),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), isArchived: archived },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StaffEconomyPageComponent);
+    fixture.componentRef.setInput('courseId', 'c1');
+  });
+
+  it('shows the adjustment when Accounting answers the policy', async () => {
+    await answerPolicy();
+    expect(page().canAdjust()).toBe(true);
+  });
+
+  it('hides it when the policy answers 403', async () => {
+    await answerPolicy(403);
+    expect(page().canAdjust()).toBe(false);
+  });
+
+  it('hides it on an archived cohort, without asking the policy', async () => {
+    archived.set(true);
+    await settle();
+    expect(http.match(request => request.url.endsWith('/coin-grants/policy'))).toEqual([]);
+    expect(page().canAdjust()).toBe(false);
+  });
+
+  it('goes from the history of a student to the adjustment, with that student picked', async () => {
+    await answerPolicy();
+    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
+    page().adjustHistoryStudent();
+    expect(page().historyStudent()).toBeNull();
+    expect(page().adjustOpen()).toBe(true);
+    expect(page().adjustPreselected()).toEqual(['s1']);
+  });
+
+  it('confirms with the label of the concept', async () => {
+    await answerPolicy();
+    page().askConfirm(draft());
+    expect(page().confirmMessage()).toContain('accounting.coinAdjustment.confirm.message.credit');
+  });
+
+  it('retries a lost grant with the same grant id, and a changed one with a new id', async () => {
+    await answerPolicy();
+    const first = await send(draft());
+    const id = bodyOf(first)['grantId'];
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect([
+      bodyOf(first)['operation'],
+      bodyOf(first)['concept'],
+      bodyOf(first)['target'],
+      bodyOf(first)['studentIds'],
+      'reason' in bodyOf(first),
+    ]).toEqual(['CREDIT', 'CLASS_PARTICIPATION', 'SELECTED', ['s1', 's2'], false]);
+    first.flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(page().grantFailure()).toEqual({ kind: 'retry' });
+
+    const retry = await send(draft());
+    expect(bodyOf(retry)['grantId']).toBe(id);
+    retry.flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+
+    const changed = await send(draft(60));
+    expect(bodyOf(changed)['grantId']).not.toBe(id);
+  });
+
+  it('reads the policy again when the cap was lowered under the panel', async () => {
+    await answerPolicy();
+    const grant = await send(draft());
+    grant.flush(
+      { status: 422, code: 'ACCOUNTING_COIN_GRANT_AMOUNT_LIMIT_EXCEEDED' },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    await settle();
+    expect(http.match(request => request.url.endsWith('/coin-grants/policy')).length).toBe(1);
+  });
+
+  it('offers only the students with an active account in the course', async () => {
+    await settle();
+    // In camelCase, as the case-converter interceptor hands it over: the panel renders with it.
+    http
+      .expectOne(candidate => candidate.url.endsWith('/coin-grants/policy'))
+      .flush({
+        allowedTargets: ['SINGLE', 'SELECTED'],
+        debitEnabled: true,
+        maxAmount: 100,
+        maxStudents: null,
+        concepts: [CONCEPT],
+      });
+    await settle();
+    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
+    page().adjustHistoryStudent();
+    await settle();
+    for (const request of http.match(
+      candidate =>
+        candidate.url.endsWith('/participants') && candidate.params.get('role') === 'STUDENT',
+    )) {
+      request.flush({
+        content: [
+          { userId: 's1', fullName: 'Ana Real', studentNumber: '1' },
+          { userId: 's2', fullName: 'Luis Gómez', studentNumber: '2' },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 1,
+      });
+    }
+    const accounts = http.expectOne(request =>
+      request.url.endsWith('/courses/c1/accounts/balances'),
+    );
+    expect(accounts.request.params.get('status')).toBe('ACTIVE');
+    accounts.flush({ content: [{ studentId: 's2' }], totalPages: 1 });
+    await settle();
+    expect(
+      page()
+        .adjustStudents()
+        .map(student => student.userId),
+    ).toEqual(['s2']);
   });
 });

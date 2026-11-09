@@ -8,6 +8,12 @@
         <p class="sub">{{ 'accounting.staffEconomy.subtitle' | t }}</p>
       </div>
       <div class="head-actions">
+        @if (canAdjust()) {
+          <generic-button variant="secondary" (click)="openAdjust()">
+            <generic-icon name="coin" [size]="16" aria-hidden="true" />
+            {{ 'accounting.coinAdjustment.open' | t }}
+          </generic-button>
+        }
         <generic-button
           variant="ghost"
           iconOnly
@@ -269,6 +275,15 @@
   >
     @if (historyStudent()) {
       <div class="history" [attr.aria-busy]="history.isLoading()">
+        @if (canAdjust()) {
+          <!-- Straight to the adjustment, with this student already picked. -->
+          <div class="history-actions">
+            <generic-button variant="secondary" size="sm" (click)="adjustHistoryStudent()">
+              <generic-icon name="coin" [size]="16" aria-hidden="true" />
+              {{ 'accounting.coinAdjustment.open' | t }}
+            </generic-button>
+          </div>
+        }
         <p class="tpi-sr-only" role="status">
           @if (history.isLoading()) {
             {{ 'accounting.movements.loading' | t }}
@@ -348,4 +363,45 @@
       </div>
     }
   </generic-drawer>
+
+  @if (canAdjust()) {
+    <!-- Credit adjustment by hand: the panel is created on open, so each adjustment starts empty.
+         It stays open while the grant is in flight and when some students were left out. -->
+    <generic-drawer
+      side="right"
+      size="lg"
+      [open]="adjustOpen()"
+      [title]="'accounting.coinAdjustment.title' | t"
+      [subtitle]="'accounting.coinAdjustment.subtitle' | t"
+      [closeLabel]="'common.actions.close' | t"
+      [beforeClose]="canCloseAdjust"
+      (closed)="closeAdjust()"
+    >
+      @if (adjustOpen() && policyValue(); as policy) {
+        <app-coin-adjustment-panel
+          [policy]="policy"
+          [preselected]="adjustPreselected()"
+          [students]="adjustStudents()"
+          [rosterLoading]="adjustListLoading()"
+          [rosterFailed]="adjustListFailed()"
+          [busy]="flow.busy()"
+          [failure]="flow.failure()"
+          [skipped]="flow.skipped()"
+          [resultMode]="flow.resultMode()"
+          [(mode)]="adjustMode"
+          (submitted)="askConfirm($event)"
+          (cancelled)="closeAdjust()"
+          (retryRoster)="reloadAdjustList()"
+        />
+      }
+    </generic-drawer>
+
+    <app-coin-grant-confirm
+      [open]="!!flow.pending()"
+      [mode]="flow.confirmMode()"
+      [message]="flow.confirmMessage()"
+      (confirmed)="confirmGrant()"
+      (cancelled)="cancelConfirm()"
+    />
+  }
 }

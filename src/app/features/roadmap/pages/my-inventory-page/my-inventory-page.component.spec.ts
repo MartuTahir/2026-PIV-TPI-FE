@@ -64,6 +64,7 @@ function backendItems(source: InventoryView): BackendInventoryItem[] {
     itemEffect: item.itemEffect,
     applicableChallengeScope:
       item.applicableChallengeScope as BackendInventoryItem['applicableChallengeScope'],
+    usableInExams: item.usableInExams ?? true,
     maxCharges: item.maxCharges,
     remainingUses: item.remainingUses,
   }));
@@ -80,6 +81,7 @@ function equippedElsewhere(id: string): BackendInventoryItem {
     catalogItemId: `catalog-${id}`,
     itemEffect: 'ABSORB_FAILURE',
     applicableChallengeScope: 'ALL',
+    usableInExams: true,
     maxCharges: 1,
     remainingUses: 1,
   };

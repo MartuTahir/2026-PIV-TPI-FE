@@ -14,6 +14,7 @@ import type {
   BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import {
+  coinsBalanceOf,
   customWindow,
   filterMovements,
   groupMovementsByDay,
@@ -134,6 +135,36 @@ describe('accounting movements', () => {
     expect(purchase.title).toBe('Compra en Mercado');
     expect(movements[0].title).toBe('Desafío resuelto');
     expect(movements[1].title).toBe('Vida perdida en un desafío');
+  });
+
+  it('names a manual adjustment and keeps its concept for the student, without ids', () => {
+    const [debit, credit, challenge] = toWalletMovements(
+      [
+        coin(
+          'm2',
+          -10,
+          '2026-10-07T12:00:00',
+          'Corrección de una acreditación',
+          'MANUAL_GRANT_DEBIT',
+        ),
+        coin(
+          'm1',
+          5,
+          '2026-10-07T11:00:00',
+          'Premio 3cd62bbc-fd1f-4ab9-abdd-0123456789ab',
+          'MANUAL_GRANT_CREDIT',
+        ),
+        coin('c1', 20, '2026-10-07T10:00:00', 'Coin hold confirmed'),
+      ],
+      [],
+      translateEs,
+    );
+
+    expect(debit.title).toBe('Descuento manual');
+    expect(debit.note).toBe('Corrección de una acreditación');
+    expect(credit.title).toBe('Acreditación manual');
+    expect(credit.note).toBe('Premio …');
+    expect(challenge.note).toBeNull();
   });
 
   it('keeps the Mercado order of purchases and won auctions only', () => {
@@ -929,6 +960,168 @@ describe('one row per transaction', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, title: 'Cofre de Mercado' });
     expect(rows[0].legs?.map(leg => leg.amount)).toEqual([30]);
+  });
+
+  describe('coins balance of a row', () => {
+    const at = '2026-10-10T10:00:00Z';
+    const withBalance = (
+      entry: BackendCoinsMovement,
+      balanceAfter: number,
+    ): BackendCoinsMovement => ({
+      ...entry,
+      balanceAfter,
+    });
+
+    it('is the balance of a coins movement, 0 included', () => {
+      const [spent, emptied] = toWalletMovements(
+        [
+          withBalance(coin('a', -20, '2026-10-11T10:00:00Z'), 180),
+          withBalance(coin('b', -200, at), 0),
+        ],
+        [],
+        translateEs,
+      );
+      expect(coinsBalanceOf(spent)).toBe(180);
+      expect(coinsBalanceOf(emptied)).toBe(0);
+    });
+
+    it('is the one of the coins part of a purchase that gave an item', () => {
+      const rows = list(
+        [withBalance(purchaseDebit('c1', 'o-1', at), 150)],
+        [acquired('i1', 'o-1', '2026-10-10T10:00:01Z')],
+      );
+      expect(coinsBalanceOf(rows[0])).toBe(150);
+    });
+
+    it('is the one left after the prize of a chest, not after its debit', () => {
+      const prize: BackendCoinsMovement = {
+        ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_REWARD_CREDIT'),
+        sourceReferenceId: 'o-1',
+      };
+      const [chest] = joinWalletTransactions(
+        toWalletMovements(
+          [withBalance(prize, 180), withBalance(purchaseDebit('c1', 'o-1', at), 150)],
+          [],
+          translateEs,
+        ),
+        translateEs,
+      );
+      expect(coinsBalanceOf(chest)).toBe(180);
+    });
+
+    it('reads the coins of a challenge that the XP heads', () => {
+      const attempt = 'a-1';
+      const [row] = joinWalletTransactions(
+        toWalletMovements(
+          [withBalance({ ...coin('c1', 40, at), sourceReferenceId: attempt }, 240)],
+          [],
+          translateEs,
+          new Map(),
+          [xpMovement(50, at)],
+        ),
+        translateEs,
+      );
+      expect(row.resource).toBe('xp');
+      expect(coinsBalanceOf(row)).toBe(240);
+    });
+
+    it('is the balance of the reversal entry itself', () => {
+      const [reversal] = toWalletMovements(
+        [withBalance(coin('r', 300, at, null, 'COINS_REVERSAL'), 480)],
+        [],
+        translateEs,
+      );
+      expect(coinsBalanceOf(reversal)).toBe(480);
+    });
+
+    it('is null for what moved no coins', () => {
+      const [lost] = toWalletMovements([], [life('l', -1, at)], translateEs);
+      const [earned] = toWalletMovements([], [], translateEs, new Map(), [xpMovement(50, at)]);
+      const [item] = itemsToWalletMovements([acquired('i1', null, at)], translateEs);
+      expect(coinsBalanceOf(lost)).toBeNull();
+      expect(coinsBalanceOf(earned)).toBeNull();
+      expect(coinsBalanceOf(item)).toBeNull();
+    });
+  });
+
+  describe('direction filter', () => {
+    const at = '2026-10-10T10:00:00Z';
+    const ids = (rows: readonly WalletMovement[]): string[] => rows.map(row => row.id);
+    const plain = toWalletMovements(
+      [coin('in', 40, at), coin('out', -20, at)],
+      [life('l', -1, at)],
+      translateEs,
+    );
+
+    it('splits credits and debits, and leaves every movement with all', () => {
+      expect(ids(filterMovements(plain, 'all', '', 'credit'))).toEqual(['coins-in']);
+      expect(ids(filterMovements(plain, 'all', '', 'debit'))).toEqual(['coins-out']);
+      expect(filterMovements(plain, 'all', '', 'all')).toHaveLength(3);
+      expect(filterMovements(plain, 'all', '')).toHaveLength(3);
+    });
+
+    it('takes a purchase that gave an item as a debit', () => {
+      const rows = list(
+        [purchaseDebit('c1', 'o-1', at)],
+        [acquired('i1', 'o-1', '2026-10-10T10:00:01Z')],
+      );
+      expect(filterMovements(rows, 'all', '', 'debit')).toHaveLength(1);
+      expect(filterMovements(rows, 'all', '', 'credit')).toHaveLength(0);
+    });
+
+    it('leaves out what moved no coins', () => {
+      const lives = toWalletMovements([], [life('l', 1, at)], translateEs);
+      expect(filterMovements(lives, 'all', '', 'credit')).toHaveLength(0);
+      expect(filterMovements(lives, 'all', '', 'debit')).toHaveLength(0);
+    });
+
+    it('counts a refund as a debit and a reversed credit as a credit, like the totals', () => {
+      const rows = toWalletMovements(
+        [
+          coin('refund', 100, at, null, 'COINS_REVERSAL'),
+          coin('clawback', -40, at, null, 'COINS_REVERSAL'),
+        ],
+        [],
+        translateEs,
+      );
+      expect(ids(filterMovements(rows, 'all', '', 'debit'))).toEqual(['coins-refund']);
+      expect(ids(filterMovements(rows, 'all', '', 'credit'))).toEqual(['coins-clawback']);
+    });
+
+    it('keeps a correction of a grade with the credits, whatever its sign', () => {
+      const rows = toWalletMovements(
+        [coin('fix', -30, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT')],
+        [],
+        translateEs,
+      );
+      expect(filterMovements(rows, 'all', '', 'credit')).toHaveLength(1);
+      expect(filterMovements(rows, 'all', '', 'debit')).toHaveLength(0);
+    });
+
+    it('lists a chest on both sides, as the totals count it', () => {
+      const prize: BackendCoinsMovement = {
+        ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_REWARD_CREDIT'),
+        sourceReferenceId: 'o-1',
+      };
+      const rows = joinWalletTransactions(
+        toWalletMovements([prize, purchaseDebit('c1', 'o-1', at)], [], translateEs),
+        translateEs,
+      );
+      expect(filterMovements(rows, 'all', '', 'credit')).toHaveLength(1);
+      expect(filterMovements(rows, 'all', '', 'debit')).toHaveLength(1);
+    });
+
+    it('works together with the resource and the search', () => {
+      const rows = toWalletMovements(
+        [coin('in', 40, at), { ...coin('order', -20, at), sourceReferenceId: 'o-1' }],
+        [life('l', 1, at)],
+        translateEs,
+      );
+      expect(filterMovements(rows, 'lives', '', 'credit')).toHaveLength(0);
+      expect(ids(filterMovements(rows, 'coins', '', 'debit'))).toEqual(['coins-order']);
+      expect(filterMovements(rows, 'all', 'compra', 'credit')).toHaveLength(0);
+      expect(ids(filterMovements(rows, 'all', 'compra', 'debit'))).toEqual(['coins-order']);
+    });
   });
 
   it('filters and adds up every resource a joined row moved', () => {

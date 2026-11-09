@@ -1,40 +1,84 @@
 :host {
+  /* The person's accent: the kit paints it on the primary fill in arcade, SoberAccentService in
+     sober, so the sidebar follows the palette they chose. */
+  --sidebar-accent: var(--accent-primary-fill);
+
+  /* The sidebar follows the light or dark theme like the top bar does, tinted with that accent, so
+     the kit's rail colours (dark in every theme) are remapped here; the rail rules read them. */
+  --sidebar-bg: color-mix(in srgb, var(--sidebar-accent) 10%, var(--bg-surface));
+  --sidebar-text: var(--text-secondary);
+  --sidebar-active: var(--sidebar-accent);
+  --sidebar-divider: var(--border-subtle);
+  --sidebar-glow: color-mix(in srgb, var(--sidebar-accent) 30%, transparent);
+  --sidebar-motion: var(--duration-base) var(--ease-out);
+
   position: sticky;
   top: 0;
   z-index: 30;
-  flex: 0 0 64px;
+  flex: 0 0 var(--sidebar-width, 232px);
   align-self: flex-start;
   height: 100vh;
   height: 100dvh;
+  transition: flex-basis var(--sidebar-motion);
 }
 
+/* Collapsing only animates the width: every row keeps its place, the icons never move and the
+   labels fade where they stand, so the motion reads as one piece. */
 .sidebar {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  justify-items: center;
-  width: 64px;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-width, 232px);
   height: 100%;
-  padding: 8px 8px 20px;
+  padding: var(--space-2) var(--space-2) var(--space-3);
   background-color: var(--sidebar-bg);
-  border-right: 1px solid var(--border-subtle);
-  box-shadow: 2px 0 10px rgb(0 0 0 / 15%);
+  border-right: var(--border-width) solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
   overscroll-behavior: contain;
+  transition: width var(--sidebar-motion);
+}
+
+/* ── Head: brand and the collapse toggle ─────────────────────────────────────────────── */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .brand {
+  --brand-align: flex-start;
+
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  justify-content: center;
-  width: 100%;
+  justify-content: flex-start;
   min-width: 0;
-  gap: 4px;
-  height: 40px;
+  gap: var(--space-1);
+  height: 2.5rem;
   overflow: hidden;
   font-family: var(--font-retro);
-  font-size: var(--fs-h2-px);
-  color: #fff;
+  font-size: var(--fs-h3-px);
+  color: var(--text-primary);
   text-decoration: none;
   border-radius: var(--radius-control);
+  transition:
+    opacity var(--duration-fast) ease var(--duration-fast),
+    flex-basis var(--sidebar-motion);
+}
+
+/* The rail has no room for the brand: it fades out in place and "Inicio" leads home meanwhile. */
+.collapsed .brand {
+  flex-basis: 0;
+  width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--duration-fast) ease,
+    flex-basis var(--sidebar-motion),
+    visibility 0s linear var(--duration-fast);
 }
 
 .brand > span {
@@ -58,12 +102,46 @@
   letter-spacing: 0.02em;
 }
 
+/* The kit's rail toggle is a 46px square; the head keeps it small, at the end of the row. */
+.toggle {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  margin-inline-start: auto;
+  color: var(--sidebar-text);
+  transition:
+    margin var(--sidebar-motion),
+    color var(--duration-fast) ease,
+    background-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out);
+}
+
+/* Centred in the 3rem the rail leaves: the margin eases there with the width. */
+.collapsed .toggle {
+  margin-inline-end: var(--space-2);
+}
+
+.toggle .chevron {
+  width: 1.125rem;
+  height: 1.125rem;
+  min-width: 1.125rem;
+  min-height: 1.125rem;
+  flex-basis: 1.125rem;
+  transform: rotate(90deg);
+  transition: transform var(--sidebar-motion);
+}
+
+.collapsed .toggle .chevron {
+  transform: rotate(-90deg);
+}
+
+/* ── Groups and rows ─────────────────────────────────────────────────────────────────── */
+
 .group {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(20px, 3.4vh, 44px);
+  gap: var(--space-1);
   width: 100%;
   margin: 0;
   padding: 0;
@@ -71,27 +149,169 @@
 }
 
 .group.secondary {
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid rgb(255 255 255 / 15%);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--sidebar-divider);
+}
+
+/* The kit draws a 46px square: the row takes the width instead, with the icon one spacing step from
+   the edge, so in the rail the icon sits centred and at full width the label stands beside it. */
+.sidebar .item {
+  width: 100%;
+  height: 2.75rem;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding-inline: var(--space-3);
+  text-align: start;
+  transition:
+    color var(--duration-fast) ease,
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.sidebar .item .tpi-icon {
+  transition:
+    color var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out),
+    filter var(--duration-fast) ease;
+}
+
+/* The kit hides the rail label; here it stays in the row and fades once the rail is narrow. */
+.sidebar .item .tpi-rail-label {
+  display: inline;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity var(--duration-fast) ease var(--duration-fast);
+}
+
+.collapsed .item .tpi-rail-label {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-fast) ease,
+    visibility 0s linear var(--duration-fast);
+}
+
+/* Hover: the row slides out a touch and lights up with the accent. The kit paints the hovered and
+   current rows white, for its dark rail; on the surface they take the text colour. */
+.sidebar .item:hover,
+.sidebar .toggle:hover {
+  color: var(--text-primary);
+  transform: translateX(3px);
+  background: linear-gradient(90deg, var(--sidebar-glow), transparent 72%);
+  box-shadow:
+    0 0 0 1px var(--sidebar-glow),
+    0 0 18px var(--sidebar-glow);
+}
+
+.sidebar .item:hover .tpi-icon,
+.sidebar .toggle:hover .tpi-icon {
+  color: var(--sidebar-active);
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 6px var(--sidebar-glow));
+}
+
+.sidebar .item:active {
+  transform: translateX(1px) scale(0.98);
+}
+
+/* The current page keeps its own light (the accent on the icon, the bar and the tint; the label in
+   the text colour, which reads whatever accent was chosen); the hover only nudges it. */
+.sidebar .item[aria-current='page'] {
+  color: var(--text-primary);
+}
+
+.sidebar .item[aria-current='page']:hover {
+  transform: translateX(2px);
+}
+
+/* Arcade paints the current row with the primary fill: its text is the one on that fill. */
+:host-context(html:not([data-appearance='sober'])) .sidebar .item[aria-current='page'] {
+  color: var(--on-accent-primary);
+}
+
+/* ── Footer: the terms and the way out ───────────────────────────────────────────────── */
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--sidebar-divider);
+}
+
+/* With a secondary group above, that group already takes the free space. */
+.secondary ~ .foot {
+  margin-top: 0;
+}
+
+/* On a short window (a laptop with its browser bars) the rows are tighter, so the footer still
+   ends inside the window instead of making every page scroll to reach it. */
+@media (height < 46rem) {
+  .head {
+    min-height: 2.5rem;
+    margin-bottom: var(--space-1);
+  }
+
+  .sidebar .item {
+    height: 2.25rem;
+  }
+
+  .group.secondary,
+  .foot {
+    padding-top: var(--space-2);
+  }
+}
+
+.sidebar .signout:hover .tpi-icon {
+  color: var(--accent-danger);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-danger) 45%, transparent));
 }
 
 /*
- * The global ring (--focus-glow, 35% opaque) comes out at 1.56:1 over the rail, under the 3:1 that
- * WCAG 2.4.11 and 1.4.11 ask for. The solid accent of the theme reaches 4.5:1 on the same background.
+ * The global ring (--focus-glow, 35% opaque) is too faint for WCAG 2.4.11 and 1.4.11 (3:1); the
+ * solid ring colour of the theme, or of the chosen accent, reaches it on the tinted surface.
  */
-.tpi-rail-item:focus-visible {
-  outline: 3px solid var(--accent-primary);
-  outline-offset: 2px;
+.sidebar .tpi-rail-item:focus-visible,
+.sidebar .tpi-rail-toggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
-/* Keyboard users get the same label tooltip that pointer users get on hover. */
-.tpi-rail-item:focus-visible::after {
-  opacity: 1;
-  transform: translateY(-50%) translateX(0);
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  .sidebar,
+  .brand,
+  .toggle,
+  .toggle .chevron,
+  .sidebar .item,
+  .sidebar .item .tpi-icon,
+  .sidebar .item .tpi-rail-label {
+    transition: none;
+  }
+
+  .sidebar .item:hover,
+  .sidebar .toggle:hover,
+  .sidebar .item:active,
+  .sidebar .item:hover .tpi-icon,
+  .sidebar .toggle:hover .tpi-icon {
+    transform: none;
+    filter: none;
+  }
 }
 
-/* The shell swaps the rail for the bottom bar on small screens. */
+/* The shell swaps the sidebar for the bottom bar on small screens. */
 @media (width <= 820px) {
   :host {
     display: none;

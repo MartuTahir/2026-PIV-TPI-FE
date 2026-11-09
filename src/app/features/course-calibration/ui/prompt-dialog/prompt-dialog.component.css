@@ -55,24 +55,10 @@
   margin-top: 1.25rem;
 }
 
-.criteria {
+.warning-actions {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.5rem 0.625rem;
-  border-radius: var(--tpi-radius-sm);
-  background: var(--tpi-surface-alt);
-}
-
-.criteria-title {
-  font-weight: 600;
-  font-size: var(--fs-small);
-}
-
-.criteria-block {
-  margin: 0;
-  font-family: inherit;
-  font-size: var(--fs-small);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }

@@ -38,15 +38,10 @@ export const ALWAYS_LISTED_KINDS: readonly string[] = [
 ];
 
 /**
- * Scopes offered in the filters, in order: the ones that work across challenge types first, then
+ * Scopes offered in the filters, in order: the one that works across challenge types first, then
  * the ones tied to one type.
  */
-export const FILTER_SCOPES: readonly ItemScope[] = [
-  'ALL',
-  'NO_EXAMS',
-  'PRACTICAL_ONLY',
-  'THEORETICAL_ONLY',
-];
+export const FILTER_SCOPES: readonly ItemScope[] = ['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY'];
 
 function isKnownKind(kind: string | undefined): kind is ItemKind {
   return ITEM_KINDS.some(known => known === kind);
@@ -56,12 +51,10 @@ function isKnownKind(kind: string | undefined): kind is ItemKind {
 export const INVENTORY_SORTS = ['name', 'usesLeft', 'units', 'scope'] as const;
 export type InventorySort = (typeof INVENTORY_SORTS)[number];
 
-/** Order of the challenge types: practical, then theoretical, then the exercises-only and the
- * general items together (they share one colour). */
+/** Order of the challenge types: practical, then theoretical, then the general items. */
 const SCOPE_ORDER: Readonly<Record<ItemScope, number>> = {
   PRACTICAL_ONLY: 0,
   THEORETICAL_ONLY: 1,
-  NO_EXAMS: 2,
   ALL: 2,
 };
 
