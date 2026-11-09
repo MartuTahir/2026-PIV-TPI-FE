@@ -58,3 +58,9 @@ The scoped manual review confirmed that encounter tiles remain clear, the origin
 ![Cemetery mobile view](images/cemetery/mobile-fx-on.png)
 
 The original concept's river/bridge and a new playable entrance are outside this implementation. Local compiler overrides are ignored machine-specific files and are not required by the feature.
+
+## Publication formatting cleanup
+
+The latest develop base contains two Ranking adapter files that fail the repository Prettier gate. This branch applies only the formatter's line wrapping/indentation to `http-ranking.adapter.ts` and `http-ranking.adapter.spec.ts`; queries, role handling and responses are unchanged. This small inherited cleanup is included so the normal push gate can run without bypasses.
+
+The existing Ranking adapter suite also passed: **30 tests in one file**.
