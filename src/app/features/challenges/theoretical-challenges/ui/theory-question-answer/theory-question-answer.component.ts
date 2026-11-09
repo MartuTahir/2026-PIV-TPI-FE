@@ -63,6 +63,9 @@ import {
   withPair,
 } from './theory-question-answer.models';
 
+/** Width in px of the popover that lists the long options of a cloze gap: wide enough for a code line. */
+const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
+
 /**
  * One theory question the student answers (HU61, HU70 #3473). The answer is a two-way
  * `response` model already in the shape the backend corrector reads, so the
@@ -338,7 +341,7 @@ import {
                             ': ' +
                             clozeChoiceLabel(segment.blankIndex)
                           "
-                          [width]="640"
+                          [width]="clozeOptionsPopoverWidth"
                           [disabled]="disabled()"
                         >
                           <span popoverTrigger>{{ clozeChoiceLabel(segment.blankIndex) }}</span>
@@ -478,6 +481,8 @@ export class TheoryQuestionAnswerComponent {
    * options; undefined while there is none and for the types that have no option to mark.
    */
   readonly reveal = input<unknown>(undefined);
+
+  protected readonly clozeOptionsPopoverWidth = CLOZE_OPTIONS_POPOVER_WIDTH;
 
   /** The right option id of a single choice, a true/false or a calculated choice; null without a key. */
   protected readonly correctChoice = computed<string | null>(() => {
