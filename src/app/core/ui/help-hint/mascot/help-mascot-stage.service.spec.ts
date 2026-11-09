@@ -16,6 +16,7 @@ import type { MascotRenderer } from './help-mascot.renderer';
 interface FakeRenderer {
   readonly renderer: MascotRenderer;
   readonly setPet: Mock<MascotRenderer['setPet']>;
+  readonly preload: Mock<MascotRenderer['preload']>;
   readonly draw: Mock<MascotRenderer['draw']>;
   readonly clear: Mock<MascotRenderer['clear']>;
   readonly dispose: Mock<MascotRenderer['dispose']>;
@@ -28,12 +29,14 @@ function fakeRenderer(
   roles: ReadonlySet<ClipRole> | null = new Set<ClipRole>(['idle']),
 ): FakeRenderer {
   const setPet = vi.fn<MascotRenderer['setPet']>(() => Promise.resolve(roles));
+  const preload = vi.fn<MascotRenderer['preload']>(() => Promise.resolve());
   const draw = vi.fn<MascotRenderer['draw']>();
   const clear = vi.fn<MascotRenderer['clear']>();
   const dispose = vi.fn<MascotRenderer['dispose']>();
   const lostListeners: (() => void)[] = [];
   const renderer: MascotRenderer = {
     setPet,
+    preload,
     unitsPerPixel: (height: number): number => 1.6 / height,
     draw,
     clear,
@@ -43,7 +46,7 @@ function fakeRenderer(
     dispose,
   };
   const loseContext = (): void => lostListeners.forEach(listener => listener());
-  return { renderer, setPet, draw, clear, dispose, loseContext };
+  return { renderer, setPet, preload, draw, clear, dispose, loseContext };
 }
 
 const AREA = { left: 100, top: 100, width: 112, height: 160 };
@@ -102,6 +105,63 @@ describe('HelpMascotStage', () => {
     expect(stage.active).toBe(false);
     expect(factory).not.toHaveBeenCalled();
     expect(stageCanvas()).toBeNull();
+  });
+
+  describe('preload', () => {
+    it('gets the renderer and the model ready without showing anything', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+
+      await stage.preload('fox');
+
+      expect(factory).toHaveBeenCalledTimes(1);
+      expect(fake.preload).toHaveBeenCalledTimes(1);
+      expect(fake.preload.mock.calls[0][0].url).toBe('assets/harbor/mascotas/Fox.glb');
+      expect(fake.setPet).not.toHaveBeenCalled();
+      expect(stage.active).toBe(false);
+      expect(stageCanvas()?.hidden).toBe(true);
+    });
+
+    it('lets the first show reuse the renderer it created, without creating another', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+
+      await stage.preload('fox');
+      await stage.show(request('fox'));
+
+      expect(factory).toHaveBeenCalledTimes(1);
+      expect(stage.active).toBe(true);
+    });
+
+    it('passes variant B for chicken and robot', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+
+      await stage.preload('chicken', 'B');
+
+      expect(fake.preload.mock.calls[0][0].variant).toBe('B');
+    });
+
+    it('does nothing for a pet outside the 20-pet catalog', async () => {
+      configure(fakeRenderer());
+      const stage = TestBed.inject(HelpMascotStage);
+
+      await stage.preload('dog');
+
+      expect(factory).not.toHaveBeenCalled();
+      expect(stageCanvas()).toBeNull();
+    });
+
+    it('does not fail when the renderer cannot start: show then simply has no mascot', async () => {
+      configure('fails');
+      const stage = TestBed.inject(HelpMascotStage);
+
+      // A rejection here would fail the test: preload must swallow the failure.
+      await stage.preload('fox');
+      await stage.show(request('fox'));
+
+      expect(stage.active).toBe(false);
+    });
   });
 
   it('shows nothing for a pet outside the 20-pet catalog, and does not fail', async () => {
