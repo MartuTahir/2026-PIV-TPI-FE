@@ -23682,6 +23682,14 @@
       "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
       "criteriaWeight": "El peso del criterio {{ n }} tiene que ser mayor que 0 y como máximo 100, con hasta dos decimales."
     },
+    "steps": {
+      "label": "Pasos de la pregunta",
+      "question": "Pregunta",
+      "criterion": "Qué mira la IA",
+      "criteria": "Criterios con peso",
+      "next": "Siguiente",
+      "back": "Anterior"
+    },
     "optionText": "Texto de la opción {{ n }}",
     "conceptN": "Concepto {{ n }}",
     "definitionN": "Definición {{ n }}",

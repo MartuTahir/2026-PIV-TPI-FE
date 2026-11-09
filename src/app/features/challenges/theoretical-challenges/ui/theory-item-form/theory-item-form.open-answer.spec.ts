@@ -417,7 +417,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(rows[1].textContent).toContain('El peso tiene que ser mayor que 0 y hasta 100');
       expect(rows[0].textContent).not.toContain('El peso tiene que ser mayor que 0 y hasta 100');
       const textarea = element(fixture).querySelector(
-        'app-open-answer-criterion > generic-textarea',
+        'app-open-answer-criterion > .part > generic-textarea',
       );
       expect(textarea?.textContent).toContain('Los pesos tienen que sumar 100');
     });
@@ -475,6 +475,109 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       fixture.componentInstance.aiCorrection.set(false);
 
       expect(fixture.componentInstance.problems()).toEqual([]);
+    });
+  });
+
+  describe('steps of a question the AI corrects', () => {
+    const stepped = (
+      statement = 'Explain inheritance',
+    ): ComponentFixture<TheoryItemFormComponent> => {
+      const fixture = render('OPEN_ANSWER');
+      fixture.componentInstance.aiCorrection.set(true);
+      fixture.componentInstance.statement.set(statement);
+      fixture.detectChanges();
+      return fixture;
+    };
+    const go = (fixture: ComponentFixture<TheoryItemFormComponent>, steps: number): void => {
+      for (let i = 0; i < steps; i++) {
+        fixture.componentInstance.nextStep();
+        fixture.detectChanges();
+      }
+    };
+
+    it('is a single step, with no stepper, while the AI does not correct it', () => {
+      const fixture = render('OPEN_ANSWER');
+
+      expect(fixture.componentInstance.hasSteps()).toBe(false);
+      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(element(fixture).querySelector('generic-stepper')).toBeNull();
+      expect(element(fixture).getAttribute('data-step')).toBeNull();
+    });
+
+    it('shows the question, what the AI looks at and the criteria as three steps', () => {
+      const fixture = stepped();
+      const labels = [...element(fixture).querySelectorAll('generic-stepper li')].map(each =>
+        each.textContent?.trim(),
+      );
+
+      expect(fixture.componentInstance.hasSteps()).toBe(true);
+      expect(labels.join(' ')).toContain('Pregunta');
+      expect(labels.join(' ')).toContain('Qué mira la IA');
+      expect(labels.join(' ')).toContain('Criterios con peso');
+      expect(element(fixture).getAttribute('data-step')).toBe('1');
+      expect(fixture.componentInstance.onLastStep()).toBe(false);
+    });
+
+    it('does not leave the first step without a statement, and says why', () => {
+      const fixture = stepped('');
+
+      go(fixture, 1);
+
+      expect(fixture.componentInstance.stepIndex()).toBe(0);
+      expect(element(fixture).querySelector('.statement-input')?.textContent).toContain(
+        'Falta el enunciado',
+      );
+    });
+
+    it('shows what the AI looks at on the second step, apart from the criteria', () => {
+      const fixture = stepped();
+
+      go(fixture, 1);
+
+      expect(element(fixture).getAttribute('data-step')).toBe('2');
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('instruction');
+    });
+
+    it('starts the criteria step with one criterion to fill in, worth 100', () => {
+      const fixture = stepped();
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.onLastStep()).toBe(true);
+      expect(fixture.componentInstance.openCriteria()).toEqual([
+        { key: '', name: '', description: '', weight: 100 },
+      ]);
+      const block = fixture.debugElement.query(By.css('app-open-answer-criterion'));
+      expect((block.componentInstance as { view: () => string }).view()).toBe('criteria');
+    });
+
+    it('drops the criterion left blank: no problem, no change and nothing sent', () => {
+      const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
+
+      go(fixture, 2);
+      const form = fixture.componentInstance;
+
+      expect(form.openCriteria()).toHaveLength(1);
+      expect(form.problems()).toEqual([]);
+      expect(form.dirty()).toBe(false);
+      expect(
+        (form.buildRequest().criterion as OpenAnswerCriterion | undefined)?.criteria,
+      ).toBeUndefined();
+    });
+
+    it('goes back a step, and to the first when the AI is turned off', () => {
+      const fixture = stepped();
+      go(fixture, 2);
+
+      fixture.componentInstance.previousStep();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.stepIndex()).toBe(1);
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.hasSteps()).toBe(false);
+      expect(fixture.componentInstance.stepIndex()).toBe(0);
     });
   });
 

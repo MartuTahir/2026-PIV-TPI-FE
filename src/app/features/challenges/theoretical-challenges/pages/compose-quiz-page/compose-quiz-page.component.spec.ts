@@ -1506,6 +1506,86 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()).not.toBeNull();
     });
 
+    describe('an open question the AI corrects, in steps', () => {
+      const footerLabels = (): string[] =>
+        [...(fixture.nativeElement as HTMLElement).querySelectorAll('.editor-foot button')]
+          .map(each => each.textContent?.trim() ?? '')
+          .filter(label =>
+            ['Anterior', 'Siguiente', 'Agregar y crear otra', 'Agregar al cuestionario'].includes(
+              label,
+            ),
+          );
+
+      async function steppedQuestion(): Promise<TheoryItemFormComponent> {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourse(true);
+        const form = editorForm();
+        form.statement.set('HTTP no guarda estado.');
+        form.aiCorrection.set(true);
+        fixture.detectChanges();
+        return form;
+      }
+
+      it('offers "Siguiente" instead of adding, until the last step', async () => {
+        const form = await steppedQuestion();
+
+        expect(footerLabels()).toEqual(['Siguiente']);
+        page.confirmEditor();
+        expect(page.selected()).toEqual([]);
+
+        form.nextStep();
+        fixture.detectChanges();
+        expect(footerLabels()).toEqual(['Anterior', 'Siguiente']);
+
+        form.nextStep();
+        fixture.detectChanges();
+        expect(footerLabels()).toEqual([
+          'Anterior',
+          'Agregar y crear otra',
+          'Agregar al cuestionario',
+        ]);
+      });
+
+      it('adds it from the last step, without the criterion left blank', async () => {
+        const form = await steppedQuestion();
+        form.nextStep();
+        form.nextStep();
+        fixture.detectChanges();
+
+        page.confirmEditor();
+
+        const [draft] = page.selected();
+        expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+        expect(
+          draft.kind === 'draft' &&
+            (draft.request?.criterion as { criteria?: unknown } | undefined)?.criteria,
+        ).toBeUndefined();
+      });
+
+      it('does not add it while the weights do not add up to 100, and says so', async () => {
+        const form = await steppedQuestion();
+        form.nextStep();
+        form.nextStep();
+        form.openCriteria.set([
+          { key: 'a', name: 'A', description: 'a', weight: 70 },
+          { key: 'b', name: 'B', description: 'b', weight: 40 },
+        ]);
+        fixture.detectChanges();
+
+        page.confirmEditor(true);
+
+        expect(page.selected()).toEqual([]);
+        expect(page.editorProblems()).toContain(
+          'Los pesos de los criterios suman 110 y tienen que sumar 100. Corregilos para guardar la pregunta.',
+        );
+        fixture.detectChanges();
+        const list = (fixture.nativeElement as HTMLElement).querySelector('.editor-problems');
+        expect(list?.textContent).toContain('suman 110');
+      });
+    });
+
     it('leaves the grading to each multiple choice question, with no quiz-wide rule', async () => {
       await start();
 

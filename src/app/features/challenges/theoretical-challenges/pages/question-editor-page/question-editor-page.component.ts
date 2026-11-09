@@ -55,6 +55,7 @@ import { challengeErrorStatus } from '../../../data-access/challenge-error-messa
 import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import {
   EDITABLE_THEORY_ITEM_TYPES,
+  FormSteps,
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
@@ -244,6 +245,27 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.forms().find(candidate => candidate.type() === this.selectedType()),
   );
 
+  /** Where the steps of each type's form stand, as each form tells it. */
+  private readonly stepsByType = signal<Partial<Record<TheoryItemType, FormSteps>>>({});
+
+  /** The steps of the form in sight; null until it tells them. */
+  protected readonly formSteps = computed(() => {
+    const type = this.selectedType();
+    return type ? (this.stepsByType()[type] ?? null) : null;
+  });
+
+  protected recordSteps(type: TheoryItemType, steps: FormSteps): void {
+    this.stepsByType.update(all => ({ ...all, [type]: steps }));
+  }
+
+  protected nextStep(): void {
+    this.form()?.nextStep();
+  }
+
+  protected previousStep(): void {
+    this.form()?.previousStep();
+  }
+
   /** Where a problem with the question is shown; it takes the focus so it is never missed. */
   private readonly errorBox = viewChild<ElementRef<HTMLElement>>('errorBox');
 
@@ -404,6 +426,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
     const form = this.form();
     if (!form || this.isDeleting() || this.courseLoading()) return;
+    // A question in steps is saved from its last step only, as its buttons are.
+    if (!form.onLastStep()) return;
     const validationError = form.validationError();
     if (validationError) {
       this.showError(validationError);
@@ -503,6 +527,12 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     const popup = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
     if (event.target instanceof Element && event.target.closest(popup)) return;
     event.preventDefault();
+    // Before the last step of a question in steps, the shortcut goes on as "Next" does.
+    const form = this.form();
+    if (form && !form.onLastStep()) {
+      form.nextStep();
+      return;
+    }
     this.saveQuestion();
   }
 

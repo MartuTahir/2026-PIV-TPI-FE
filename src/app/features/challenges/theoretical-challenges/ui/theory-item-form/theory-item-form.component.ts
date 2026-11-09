@@ -1,11 +1,17 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
+  output,
   signal,
+  untracked,
 } from '@angular/core';
 import { draftIdsFor, newDraftId } from './draft-ids';
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
@@ -46,6 +52,8 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericStep,
+  GenericStepper,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -86,6 +94,14 @@ import {
   TheoryItemRequest,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
+
+/** Where a form in steps stands, for its host to show "Next" or the buttons that save. */
+export interface FormSteps {
+  /** The step in sight, 0-based. */
+  index: number;
+  /** How many steps the form has; 1 when it is not in steps. */
+  count: number;
+}
 
 /** Question types this form knows how to author. */
 export const EDITABLE_THEORY_ITEM_TYPES: readonly TheoryItemType[] = [
@@ -753,6 +769,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
+    GenericStepper,
     GenericSwitch,
     GenericTextarea,
     HelpHintComponent,
@@ -762,7 +779,11 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   templateUrl: './theory-item-form.component.html',
   styleUrls: ['./editor-shared.css', './theory-item-form.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.columns]': 'columns()' },
+  host: {
+    // The steps take one column: the statement is only on the first one.
+    '[class.columns]': 'columns() && !hasSteps()',
+    '[attr.data-step]': 'hasSteps() ? stepIndex() + 1 : null',
+  },
 })
 export class TheoryItemFormComponent {
   private readonly i18n = inject(I18nPort);
@@ -952,8 +973,95 @@ export class TheoryItemFormComponent {
   /** The AI corrects this question: the course has AI and the switch is on. Only then is its criterion shown. */
   protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
 
+  // --- Steps of an open question corrected by AI ---
+
   /**
-   * The criteria that count: a row with neither a name nor what is expected is dropped.
+   * An open question the AI corrects is written in three steps: the question, what the AI looks at
+   * and the weighted criteria. Any other question is a single step, with no stepper.
+   */
+  readonly stepCount = computed(() => (this.type() === 'OPEN_ANSWER' && this.aiCorrects() ? 3 : 1));
+  /** Whether the form is shown in steps; the host then shows "Next" until the last one. */
+  readonly hasSteps = computed(() => this.stepCount() > 1);
+  /** The step asked for; turning the AI off leaves only the first. */
+  private readonly requestedStep = signal(0);
+  /** The step in sight, 0-based. */
+  readonly stepIndex = computed(() => Math.min(this.requestedStep(), this.stepCount() - 1));
+  /** On the last step the question can be added; before it the host offers "Next". */
+  readonly onLastStep = computed(() => this.stepIndex() === this.stepCount() - 1);
+
+  /**
+   * Tells the host where the steps stand, once the inputs are in: the host shows its buttons from
+   * this, since it cannot read a form that may have just been created in the same pass.
+   */
+  readonly stepsChange = output<FormSteps>();
+  private readonly announceSteps = effect(() => {
+    const steps: FormSteps = { index: this.stepIndex(), count: this.stepCount() };
+    untracked(() => this.stepsChange.emit(steps));
+  });
+
+  protected readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return (['question', 'criterion', 'criteria'] as const).map(id => ({
+      id,
+      label: this.i18n.t('theoryForm.steps.' + id),
+    }));
+  });
+
+  /** The professor tried to leave the first step without a statement. */
+  private readonly leftWithoutStatement = signal(false);
+  /** The message under the statement while it is still missing after "Next". */
+  protected readonly statementStepError = computed(() =>
+    this.leftWithoutStatement() && this.statement().trim() === ''
+      ? this.i18n.t('theoryForm.problem.missingStatement')
+      : '',
+  );
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** Goes to the next step; the question needs its statement first. */
+  nextStep(): void {
+    this.goToStep(this.stepIndex() + 1);
+  }
+
+  /** Goes back one step. */
+  previousStep(): void {
+    this.goToStep(this.stepIndex() - 1);
+  }
+
+  /**
+   * Goes to a step. Going back is always allowed; leaving the first step needs the statement, and
+   * the criteria step starts with one criterion to fill in.
+   * @param index the step, 0-based
+   */
+  goToStep(index: number): void {
+    const target = Math.max(0, Math.min(index, this.stepCount() - 1));
+    if (target > 0 && this.statement().trim() === '') {
+      this.leftWithoutStatement.set(true);
+      this.requestedStep.set(0);
+      this.focusAfterRender('.statement-input textarea');
+      return;
+    }
+    if (target === 2 && this.openCriteria().length === 0) {
+      this.openCriteria.set([{ key: '', name: '', description: '', weight: 100 }]);
+    }
+    if (target === this.stepIndex()) {
+      return;
+    }
+    this.requestedStep.set(target);
+    // The step that is now in sight takes the focus: "Next" may have just disappeared.
+    this.focusAfterRender('generic-stepper [aria-current="step"] button');
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /**
+   * The criteria that count: a row with neither a name nor what is expected is dropped, as the one
+   * the criteria step starts with when the professor does not use it.
    */
   protected readonly effectiveCriteria = computed(() =>
     this.openCriteria().filter(each => each.name.trim() !== '' || each.description.trim() !== ''),

@@ -279,7 +279,9 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Empty, the live region stays for screen readers but takes no room, not even the gap. */
 .editor-status:empty {
+  position: absolute;
   margin: 0;
 }
 

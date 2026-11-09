@@ -3,6 +3,11 @@
   gap: var(--space-3);
 }
 
+/* The parts do not exist for the layout; a hidden one keeps its content rendered. */
+.part:not([hidden]) {
+  display: contents;
+}
+
 .assistant {
   display: flex;
   align-items: center;

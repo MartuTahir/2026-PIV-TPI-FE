@@ -105,6 +105,12 @@ export class OpenAnswerCriterionComponent {
   /** A message of the backend about the predefined rubric reference, shown under the select. */
   readonly presetError = input('');
 
+  /**
+   * What the block shows: all of it, only what the AI looks at, or only the projected criteria. A
+   * form in steps shows each part on its own step; the hidden part stays rendered.
+   */
+  readonly view = input<'all' | 'instruction' | 'criteria'>('all');
+
   /** The criterion text, up to 4000 characters. Two-way with the form. */
   readonly text = model('');
 

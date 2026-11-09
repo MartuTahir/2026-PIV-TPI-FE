@@ -23679,6 +23679,14 @@
       "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
       "criteriaWeight": "The weight of criterion {{ n }} must be more than 0 and at most 100, with up to two decimals."
     },
+    "steps": {
+      "label": "Question steps",
+      "question": "Question",
+      "criterion": "What the AI looks at",
+      "criteria": "Weighted criteria",
+      "next": "Next",
+      "back": "Back"
+    },
     "optionText": "Option {{ n }} text",
     "conceptN": "Concept {{ n }}",
     "definitionN": "Definition {{ n }}",
