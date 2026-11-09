@@ -250,6 +250,10 @@ describe('organization bootstrap retry with the application router', () => {
 
   afterEach(() => {
     fixture.destroy();
+    // The footer of the sign-in screen asks for the data contact of the organization.
+    http
+      .match(request => request.url.endsWith('/retention-terms') && !request.cancelled)
+      .forEach(request => request.flush({ organization_slug: 'tup', profile: {}, terms: [] }));
     http.verify();
     TestBed.resetTestingModule();
   });

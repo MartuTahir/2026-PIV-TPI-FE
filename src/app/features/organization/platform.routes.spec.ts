@@ -59,6 +59,7 @@ describe('platform feature routes', () => {
       'accounts',
       'permissions',
       'base-packs',
+      'privacy',
       'legal/terms',
       '',
     ]);

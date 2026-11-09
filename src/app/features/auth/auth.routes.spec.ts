@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Type } from '@angular/core';
 import { provideRouter, Route, Router, UrlTree } from '@angular/router';
@@ -161,8 +163,13 @@ describe('AUTH_ROUTES', () => {
             ...AUTH_ROUTES,
           ]),
           provideFakeI18n(),
+          provideHttpClient(),
+          provideHttpClientTesting(),
           { provide: AuthService, useValue: {} },
-          { provide: OrganizationContextService, useValue: { organization: () => null } },
+          {
+            provide: OrganizationContextService,
+            useValue: { organization: () => null, slug: () => null },
+          },
           {
             provide: TokenStoreService,
             useValue: { isAuthenticated: (): boolean => authenticated },
