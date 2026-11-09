@@ -1,7 +1,8 @@
 # Recovery node: the challenge it opens
 
-Status: the roadmap resolves the challenge for the recovery node and the Motor accepts it; the
-frontend uses the gate's answer. Last update: November 4, 2026.
+Status: the roadmap resolves the challenge for the recovery node, rotates it after every closed
+`LIVES` attempt, and the Motor accepts it; the frontend uses the gate's answer. Last update:
+November 8, 2026.
 
 ## What a recovery node is
 
@@ -16,9 +17,13 @@ challenge: a student may have already passed the one the node links.
 
 - **Roadmap picks the challenge.** `RecoveryChallengeResolver` (`services/RecoveryChallengeResolver.java`)
   builds the pool from the challenges the cohort links on nodes of the same modality, including the
-  ones the student already completed, and picks one for the student. The pick is stable per
+  ones the student already completed, and picks one for the student. The first pick is stable per
   (student, node) and prefers a challenge other than the node's own when the pool has more than
   one. `GateService` returns it as `challenge_id` of the eligibility answer.
+- **Every closed attempt rotates it.** `RecoveryChallengeRotationService` records the challenge of
+  each closed `LIVES` attempt (`CHALLENGE_COMPLETED`, approved or disapproved, and
+  `CHALLENGE_ABORTED`) in `recovery_challenge_use`, idempotent by event and attempt. The next gate
+  answer picks the next challenge of the pool, with wrap-around.
 - **Roadmap accepts the rotated challenge in the window.** `ChallengeWindowService` resolves the
   window with the node the attempt is opened from, so a `RECOVERY` node accepts any challenge the
   cohort links; every other node still requires its own challenge.
@@ -33,9 +38,9 @@ challenge: a student may have already passed the one the node links.
 
 ## Limitations
 
-- The pick is stable per (student, node): the same student receives the same challenge until the
-  roadmap adds a per-attempt rotation. Passing it is not a blocker, because `LIVES` attempts are not
-  capped.
+- The rotation is event-driven: if the student opens the next attempt before the closure event of
+  the previous one is consumed, that attempt may repeat the previous challenge. The following one
+  always rotates. Passing it is not a blocker, because `LIVES` attempts are not capped.
 - The pool is the cohort's roadmap links; a course with a single challenge always opens that one.
 - Challenges the Motor archived or the teacher removed are skipped by the pool query
   (`available = true`, `challengeUnavailable = false`).
@@ -43,8 +48,11 @@ challenge: a student may have already passed the one the node links.
 ## Test coverage in this repository
 
 - `RecoveryChallengeResolverTest` (tpi-roadmap): non-recovery nodes keep their challenge, the pool
-  pick prefers another challenge and is stable, a single challenge or an empty pool keeps the
-  node's own.
+  pick prefers another challenge and is stable, a closed attempt advances to the next one with
+  wrap-around, and a single challenge or an empty pool keeps the node's own.
+- `RecoveryChallengeRotationServiceTest` and `ChallengeClosureEventListenerTest` (tpi-roadmap):
+  `LIVES` closures are recorded (approved, disapproved or aborted), `NORMAL`/`LLM` and duplicate
+  events are ignored.
 - `ChallengeWindowServiceTest` (tpi-roadmap): a recovery node accepts a challenge linked to another
   node of the cohort; a normal node still rejects it.
 - `challenge-attempt.service.spec.ts`: the gate's challenge wins for a recovery node, the fallback

@@ -159,8 +159,8 @@ export class OpenAnswerCriteriaLibraryComponent {
   protected readonly rubricProblems = signal<readonly RubricProblem[]>([]);
 
   /**
-   * The professor asked to look in the library for a rubric or a loose criterion. The host calls it
-   * for "Load a saved rubric", which lives in the "More options" of the criterion.
+   * The professor asked to look in the library for a rubric or a loose criterion: "Load a saved
+   * rubric" and "Add a saved criterion", side by side in the criteria actions.
    * @param kind what to look for
    */
   openPicker(kind: SavedLibraryKind): void {

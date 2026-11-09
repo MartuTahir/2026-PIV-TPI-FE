@@ -53,7 +53,6 @@ import {
   type RuleGroup,
   type RuleNode,
   type Section,
-  withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { Biome } from '../../../roadmap/data-access/roadmap/biomes';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -68,19 +67,22 @@ import {
   removeDraftLeaf,
   requirementLeaf,
   requirementSummary,
+  invalidMinXpGroupIds,
+  setDraftMinXp,
   setDraftOp,
   type RequirementDraft,
   type RequirementGroupDraft,
   type RequirementRef,
 } from '../../../roadmap/domain/requirement-picker';
-import { isRuleGroup, needsRuleTree } from '../../../roadmap/domain/rule-tree';
+import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../../roadmap/domain/rule-tree';
 import {
   optionIdsOf,
   type PrerequisiteOption,
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../../roadmap/domain/prerequisite-options';
-import { unitRuleCandidates } from '../../../roadmap/domain/unlock-rules';
+import { prerequisitePolicy } from '../../../roadmap/domain/prerequisite-policy';
+import { roadmapErrorMessage } from '../../../roadmap/data-access/roadmap/roadmap-error-message';
 import { PrerequisitePickerComponent } from '../../../roadmap/ui/prerequisite-picker/prerequisite-picker.component';
 import {
   RequirementsRulePanelComponent,
@@ -168,7 +170,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   /** Roadmap unit of the Courses section, absent until the section is synced. */
   readonly unit = computed<Section | undefined>(() =>
-    this.store.unitOfCourseSection(this.section().title),
+    this.store.unitOfCourseSection(this.section().title, this.section().id),
   );
 
   readonly biome = linkedSignal<Biome>(() => this.unit()?.biome ?? 'Forest');
@@ -206,36 +208,42 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly ruleMarked = signal<readonly string[]>([]);
   private readonly ruleDraft = signal<RequirementDraft | null>(null);
   private readonly ruleDirty = signal(false);
+  /** The last save failed on the rules step, so its error is a Roadmap one. */
+  private ruleSaveFailed = false;
 
   readonly ruleOptions = computed<PrerequisiteOptions>(() => {
     const unit = this.unit();
     if (!unit) return { sections: [], elements: [] };
-    const candidates = unitRuleCandidates(this.store.sections(), unit.id);
-    // If the unit is the first one there is nothing before it; still let the teacher pick
-    // another unit and let the backend reject a rule that would close a cycle.
-    const offered = candidates.length
-      ? candidates
-      : this.store
-          .sections()
-          .filter(section => section.id !== unit.id)
-          .map(section => ({
-            id: section.id,
-            name: section.name,
-            blocked: false,
-            misplaced: false,
-          }));
-    const all = withSubsections(this.store.sections());
-    const byId = new Map(all.map(section => [section.id, section]));
+    const policy = prerequisitePolicy(this.store.sections(), this.store.connections());
+    // Saved leaves, read from the unit and not from the draft: the draft depends on these options.
+    const saved = new Set(unit.rule ? ruleLeaves(unit.rule) : (unit.prerequisiteSectionIds ?? []));
+    const verdictFor = (kind: 'section' | 'node', id: string) =>
+      policy({ kind: 'section', id: unit.id }, { kind, id });
+    const reasonFor = (kind: 'section' | 'node', id: string): string => {
+      const verdict = verdictFor(kind, id);
+      const reason = verdict.reasons[0];
+      if (!reason) return '';
+      if (reason === 'containment')
+        return this.i18n.t(
+          kind === 'node'
+            ? 'sectionDrawer.rules.blocked.nodeContainment'
+            : 'sectionDrawer.rules.blocked.sectionContainment',
+        );
+      if (reason === 'self') return this.i18n.t('sectionDrawer.rules.blocked.self');
+      if (reason === 'cycle') return this.i18n.t('sectionDrawer.rules.blocked.cycle');
+      return this.i18n.t('sectionDrawer.rules.blocked.other', {
+        reason: this.i18n.t(`prerequisitePolicy.reason.${reason}`),
+      });
+    };
     const elements: PrerequisiteOption[] = [];
-    const blocked = new Map(offered.map(candidate => [candidate.id, candidate.blocked]));
-
-    const build = (section: Section, path: string, isTopLevel: boolean): PrerequisiteSection => {
+    const build = (section: Section, path: string): PrerequisiteSection => {
       const element: PrerequisiteOption = {
         id: section.id,
         kind: 'section',
         name: section.name,
         path,
-        blocked: isTopLevel ? (blocked.get(section.id) ?? false) : false,
+        blocked: !verdictFor('section', section.id).allowed && !saved.has(section.id),
+        reason: reasonFor('section', section.id),
       };
       elements.push(element);
       const nodes: PrerequisiteOption[] = section.activities
@@ -247,19 +255,17 @@ export class SectionEditorDrawerComponent implements OnInit {
           kind: 'node',
           name: activity.name,
           path: '',
-          blocked: false,
+          blocked: !verdictFor('node', activity.id).allowed && !saved.has(activity.id),
+          reason: reasonFor('node', activity.id),
         }));
       elements.push(...nodes);
       const childSections = [...(section.subsections ?? [])]
         .sort((a, b) => a.order - b.order)
-        .map(child => build(child, section.name, false));
+        .map(child => build(child, section.name));
       return { element, nodes, sections: childSections };
     };
 
-    const tree = offered.flatMap(candidate => {
-      const section = byId.get(candidate.id);
-      return section ? [build(section, '', true)] : [];
-    });
+    const tree = this.store.sections().map(section => build(section, ''));
     return { sections: tree, elements };
   });
 
@@ -283,6 +289,10 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly currentRuleDraft = computed(() => this.ruleDraft() ?? this.savedRuleDraft());
 
   readonly ruleLeafIds = computed(() => draftLeafIds(this.currentRuleDraft()));
+  readonly ruleMinXpText = computed(() => this.currentRuleDraft().minXpText);
+  readonly invalidRuleMinXp = computed(
+    () => invalidMinXpGroupIds(this.currentRuleDraft()).length > 0,
+  );
   readonly ruleMode = computed(() => this.currentRuleDraft().op);
   readonly ruleRows = computed<RequirementsRuleOperand[]>(() => {
     this.i18n.lang();
@@ -290,7 +300,10 @@ export class SectionEditorDrawerComponent implements OnInit {
       this.currentRuleDraft(),
       id => this.ruleNames().get(id) ?? id,
       n => this.i18n.t('requirementsPicker.groupLabel', { n }),
-      () => 'unit',
+      id =>
+        this.ruleOptions().elements.find(element => element.id === id)?.kind === 'node'
+          ? 'node'
+          : 'unit',
     );
   });
   readonly ruleSummary = computed(() => {
@@ -465,6 +478,11 @@ export class SectionEditorDrawerComponent implements OnInit {
     this.ruleMarked.set(this.ruleMarked().filter(id => rows.has(id)));
   }
 
+  setRuleMinXp(text: string): void {
+    if (this.ruleDraft() === null) this.ruleDraft.set(this.savedRuleDraft());
+    this.writeRuleDraft(setDraftMinXp(this.currentRuleDraft(), 0, text));
+  }
+
   private markedRuleRefs(): RequirementRef[] {
     const draft = this.currentRuleDraft();
     const marked = this.ruleMarked();
@@ -554,6 +572,11 @@ export class SectionEditorDrawerComponent implements OnInit {
   // --- Save ----------------------------------------------------------------------------------
 
   save(): void {
+    const draft = this.currentRuleDraft();
+    if (this.unit() && invalidMinXpGroupIds(draft).length > 0) {
+      this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      return;
+    }
     const value = this.settingsEditor()?.collect();
     if (!value) return;
     if (
@@ -570,6 +593,7 @@ export class SectionEditorDrawerComponent implements OnInit {
     }
     this.saving.set(true);
     this.saveError.set('');
+    this.ruleSaveFailed = false;
     const current = this.section();
     const coreChanged =
       value.title !== current.title ||
@@ -613,7 +637,11 @@ export class SectionEditorDrawerComponent implements OnInit {
           // A step after the settings may have bumped the revision: re-read it so a retry does
           // not hit a false conflict.
           this.settingsResource.reload();
-          this.saveError.set(this.errorText(error));
+          this.saveError.set(
+            this.ruleSaveFailed
+              ? roadmapErrorMessage(error, this.i18n.t('roadmapStore.unitRulesFailed'), this.i18n)
+              : this.errorText(error),
+          );
         },
       });
   }
@@ -650,7 +678,11 @@ export class SectionEditorDrawerComponent implements OnInit {
           subscriber.next();
           subscriber.complete();
         },
-        error => subscriber.error(error),
+        error => {
+          this.ruleSaveFailed = true;
+          subscriber.error(error);
+        },
+        { inlineError: true },
       );
     });
   }

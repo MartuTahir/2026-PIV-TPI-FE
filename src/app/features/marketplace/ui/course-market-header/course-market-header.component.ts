@@ -10,7 +10,6 @@ import {
   GenericTooltip,
   type GenericNavTabItem,
 } from '@2026-p4-fe/ui';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -188,25 +187,6 @@ export class CourseMarketHeaderComponent {
       this.i18n.t('marketplace.misc.header.course')
     );
   });
-  // ponytail: a presentational header reaching the breadcrumb service, because every course market page renders it.
-  // Replaces the shell section with Courses > course > Market > section, followed by any
-  // route title for an offer or goal detail.
-  constructor() {
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      this.i18n.lang();
-      const course = '/courses/' + encodeURIComponent(this.courseId()) + '/market';
-      const section = this.sections.find(candidate => candidate.path === this.currentSection());
-      return [
-        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
-        { label: this.displayName(), path: '/courses/' + encodeURIComponent(this.courseId()) },
-        { label: this.i18n.t('navbar.items.marketplace'), path: course },
-        {
-          label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
-          path: section?.path ? `${course}/${section.path}` : course,
-        },
-      ];
-    }, 'section');
-  }
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
   protected readonly coins = computed(() => this.format(this.balance() ?? 0));

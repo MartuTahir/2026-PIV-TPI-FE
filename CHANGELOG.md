@@ -9,6 +9,7 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Added
 
+- "Load sample challenge" now also loads a complete TypeScript sample (shipping cost for bug fixing, ticket prices for refactoring) in the layout of the TypeScript base template, with its README in es/en/pt. The editor marks the Vitest cases of a bug-fixing run in red and green like the JUnit ones, and the copilot rules say where TypeScript tests go. The untouched-template warning covers the generic `add_numbers` exercise, and the draft preview of a TypeScript bug-fixing challenge checks `tests/hidden/` and `visible/` instead of the Maven tree.
 - Search and explicitly create credential groups inside the challenge clone drawer selector.
 
 - Profile screen **Mis credenciales de Git** (`/o/:slug/profile/git-credentials`) with a menu entry
@@ -21,6 +22,7 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Fixed
 
+- The practical editor now hands the challenge back as saved after a successful save, and the roadmap wizard keeps that state when the professor returns with the browser back or reloads «Contenido». A saved challenge no longer stops at “Falta guardar el contenido”.
 - The per-row **Reenviar** of the cohort invitations panel tells the person what is happening: the menu entry reads "Reenviando…" and stays disabled while the resend is in flight, and picking it while a bulk send runs shows a warning toast instead of doing nothing. Resend now has its own in-flight flag, so it no longer shares one with "Enviar pendientes". The row menu wiring and its stability across the 30 s clock refresh are covered by specs that open the real dropdown.
 - A teacher can publish the review of a practical submission without leaving a code comment (only a summary, a grade, or nothing). The "Agregá al menos un comentario" hint is gone and the publish modal says the review goes out without comments. The summary of each published round is shown above the code, to the student and the teacher, so a round with no comment still reaches the student. Re-grading uses the newest published round that has a suggestion, so a later round published only to put a grade no longer hides it. Publishing waits until the teacher's draft has been read, so the modal never announces an empty review while saved comments are still loading. Needs the practical-challenge change that accepts a publication without comments.
 - Publishing a challenge freezes its publication in the engine first (`POST /engine-challenge/challenges/{id}/publication/freeze`, from `ChallengesService.updateChallengeStatus`), which the engine requires for a practical challenge as soon as its publication revision switch is on. While that switch is off, or for a challenge that is not practical, the engine answers `ENGINE_PUBLICATION_FREEZE_DISABLED` / `ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL` and publishing goes on as before; a freeze still being confirmed (202) is asked again with the same operation id up to five times; any other refusal stops the publication and shows the engine's reason. This lets the switch be turned on without blocking every publication.

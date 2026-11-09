@@ -20,14 +20,22 @@ import {
 import type { AttemptNodeType } from './challenge-attempt.models';
 
 /** Longest wait for the inventory before an attempt; past it the attempt opens as before. */
-export const ENTRY_ITEMS_TIMEOUT_MS = 3000;
+export const ENTRY_ITEMS_TIMEOUT_MS = 4500;
 
 /**
  * Longest wait for the Motor's item policy. Policy and intro are read one after the other (the
  * intro only when the policy fails), so both waits fit in the entry wait and never drop the
  * inventory.
+ *
+ * <p>Measured against aulaquest with a real {@code node_id}, which is the only shape the entry
+ * question ever sends: the policy endpoint resolves the node's eligibility, so a warm answer takes
+ * ~500 ms and a cold one 800-1600 ms. The previous 1000 ms cut roughly one cold answer in two,
+ * and a cut policy silently falls back to the node's rules alone: the modal then lists equipped
+ * items the Motor goes on to leave out (G09 #534). 2500 ms keeps the coldest observed answer with
+ * room to spare while the warm path is still answered in ~500 ms, and {@code ITEM_POLICY} +
+ * {@code INTRO} still fit inside {@link ENTRY_ITEMS_TIMEOUT_MS} (4500).
  */
-export const ITEM_POLICY_TIMEOUT_MS = 1000;
+export const ITEM_POLICY_TIMEOUT_MS = 2500;
 
 /** Longest wait for the challenge intro, read only when the item policy could not be. */
 const INTRO_TIMEOUT_MS = 1500;
