@@ -223,8 +223,8 @@ export function disabledReasonOf(
 
 /**
  * Why a technology cannot be picked at all, whatever the challenge type, or null when it can. The
- * current challenge type never disables a technology: picking it moves the type instead (see
- * `compatibleTypeOf`), so a technology that needs another type is never stuck behind the current one.
+ * current challenge type never disables a technology and picking one never moves the type: whether
+ * the pair works is the resolver's answer, and the author changes whichever of the two is wrong.
  * @param option the catalog entry
  * @returns the backend's reason, an empty string when the backend gave none, or null when selectable
  */
@@ -234,23 +234,6 @@ export function unavailableReasonOf(option: TechnologyOption): string | null {
     return null;
   }
   return option.combinations[0]?.reason ?? '';
-}
-
-/**
- * The challenge type to work with once a technology is picked: the current one when the technology
- * accepts it, otherwise the first type the catalog publishes as available for it.
- * @param option the picked catalog entry
- * @param current the challenge type being authored, if one is chosen
- * @returns the type to use, or null when the technology accepts none (a genuinely incompatible pick)
- */
-export function compatibleTypeOf(
-  option: TechnologyOption,
-  current: string | undefined,
-): string | null {
-  if (!option.available) return null;
-  if (option.combinations.length === 0) return current ?? null;
-  if (current && disabledReasonOf(option, current) === null) return current;
-  return option.combinations.find(pair => pair.available)?.challengeType ?? null;
 }
 
 /**
