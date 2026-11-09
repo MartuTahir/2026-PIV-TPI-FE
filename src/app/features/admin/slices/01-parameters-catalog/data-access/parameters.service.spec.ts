@@ -60,6 +60,13 @@ describe('ParametersService', () => {
     expect(PARAMETERS_ENDPOINT).toBe('/backoffice/parameters');
   });
 
+  it('should include page and size when pagination query is provided', () => {
+    service.parametersResource(() => ({ page: 2, size: 10 }));
+
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe(`${PARAMETERS_ENDPOINT}?page=2&size=10`);
+  });
+
   it('asks again when the organization or account changes, without putting it in the URL', () => {
     service.parametersResource();
     service.capabilitiesResource(() => 'T12_BACKOFFICE');
@@ -232,20 +239,45 @@ describe('ParametersService wire contract', () => {
   ];
 
   for (const { label, body } of notAnArray) {
-    it(`parametersResource_bodyIs${label}_readsAsNoParameters`, async () => {
-      // GIVEN
-      const service = TestBed.inject(ParametersService);
-      const resource = TestBed.runInInjectionContext(() => service.parametersResource());
-      TestBed.tick();
+    if (label === 'AnEnvelope') {
+      it(`parametersResource_bodyIsPageEnvelope_parsesContent`, async () => {
+        // GIVEN
+        const service = TestBed.inject(ParametersService);
+        const resource = TestBed.runInInjectionContext(() => service.parametersResource());
+        TestBed.tick();
 
-      // WHEN
-      httpTesting.expectOne('/api/backoffice/parameters').flush(body);
-      await TestBed.inject(ApplicationRef).whenStable();
+        // WHEN
+        httpTesting.expectOne('/api/backoffice/parameters').flush({
+          content: [{ key: 'PAR-01', value: 10, version: 1, status: 'CONFIRMED' }],
+          page: 0,
+          size: 10,
+          total_elements: 1,
+          total_pages: 1,
+        });
+        await TestBed.inject(ApplicationRef).whenStable();
 
-      // THEN
-      expect(resource.error()).toBeUndefined();
-      expect(resource.value()).toEqual([]);
-    });
+        // THEN
+        expect(resource.error()).toBeUndefined();
+        expect(resource.value()).toEqual([
+          { key: 'PAR-01', value: 10, version: 1, status: 'CONFIRMED' },
+        ]);
+      });
+    } else {
+      it(`parametersResource_bodyIs${label}_readsAsNoParameters`, async () => {
+        // GIVEN
+        const service = TestBed.inject(ParametersService);
+        const resource = TestBed.runInInjectionContext(() => service.parametersResource());
+        TestBed.tick();
+
+        // WHEN
+        httpTesting.expectOne('/api/backoffice/parameters').flush(body);
+        await TestBed.inject(ApplicationRef).whenStable();
+
+        // THEN
+        expect(resource.error()).toBeUndefined();
+        expect(resource.value()).toEqual([]);
+      });
+    }
   }
 
   it('createParameter_validPayload_postsToBackofficeParametersAndReturnsResponse', () => {
