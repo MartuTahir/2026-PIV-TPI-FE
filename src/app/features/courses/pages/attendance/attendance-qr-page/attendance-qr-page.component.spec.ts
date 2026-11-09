@@ -93,6 +93,10 @@ describe('AttendanceQrPageComponent', () => {
     >();
   const resolveAlert = vi.fn<(...args: unknown[]) => Observable<void>>(() => of(undefined));
   const closeClass = vi.fn<(id: string) => Observable<AttendanceClass>>();
+  const reopenClass = vi.fn((id: string): Observable<AttendanceClass> => {
+    void id;
+    return of({ id: 'class-1', status: 'OPEN' } as AttendanceClass);
+  });
   const qrToken = vi.fn(() => of({ token: 'abcd', expiresInSeconds: 4 }));
   const saveRecords = vi.fn((classId: string, records: unknown[]) => {
     void classId;
@@ -138,7 +142,7 @@ describe('AttendanceQrPageComponent', () => {
             live: liveCall,
             resolveAlert,
             closeClass,
-            reopenClass: vi.fn(),
+            reopenClass,
             saveRecords,
             qrToken,
           },
@@ -181,6 +185,7 @@ describe('AttendanceQrPageComponent', () => {
     resolveAlert.mockClear();
     saveRecords.mockClear();
     closeClass.mockReset();
+    reopenClass.mockClear();
   });
 
   it('keeps the leave confirmation from being cancelled while the class is closing', async () => {
@@ -383,6 +388,99 @@ describe('AttendanceQrPageComponent', () => {
     expect(host.querySelector('section.roster tbody')?.textContent).toContain('Red externa');
     // The filter is applied here, not asked of the server.
     expect(liveCall.mock.calls.slice(callsBefore).every(call => call.length === 1)).toBe(true);
+  });
+
+  describe('closing the class', () => {
+    const dialog = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-confirm-modal [role="alertdialog"]',
+      );
+
+    it('asks before closing the class and closes it only on confirm', async () => {
+      closeClass.mockReturnValue(of({ id: 'class-1', status: 'CLOSED' } as AttendanceClass));
+      create();
+      await advance(0);
+
+      button('Cerrar clase').click();
+      fixture.detectChanges();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()!.textContent).toContain('Los alumnos ya no podrán registrar su asistencia');
+      expect(closeClass).not.toHaveBeenCalled();
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      await advance(0);
+
+      expect(closeClass).toHaveBeenCalledTimes(1);
+      expect(closeClass).toHaveBeenCalledWith('class-1');
+    });
+
+    it('does nothing, and never reopens it, when the class was closed meanwhile', async () => {
+      create();
+      await advance(0);
+      button('Cerrar clase').click();
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+
+      // Another teacher closes the class while the question is open: the next poll says so.
+      liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
+      await advance(3000);
+
+      const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('button'));
+      buttons[buttons.length - 1].click();
+      await advance(0);
+
+      expect(closeClass).not.toHaveBeenCalled();
+      expect(reopenClass).not.toHaveBeenCalled();
+    });
+
+    it('keeps the class open when the closing is cancelled', async () => {
+      create();
+      await advance(0);
+
+      button('Cerrar clase').click();
+      fixture.detectChanges();
+      dialog()!.querySelector<HTMLButtonElement>('button')!.click();
+      await advance(0);
+
+      expect(closeClass).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+    });
+
+    it('does not ask to reopen a closed class', async () => {
+      liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
+      create('CLOSED');
+      await advance(0);
+
+      button('Reabrir clase').click();
+      await advance(0);
+
+      expect(dialog()).toBeNull();
+    });
+  });
+
+  it('sends the review of an alert once even if the button is pressed twice', async () => {
+    const pending = new Subject<void>();
+    resolveAlert.mockReturnValueOnce(pending);
+    create();
+    await advance(0);
+    fixture.detectChanges();
+    openAlerts();
+
+    const confirm = button('Confirmar presente');
+    confirm.click();
+    fixture.detectChanges();
+    expect(button('Confirmar presente').hasAttribute('disabled')).toBe(true);
+    button('Confirmar presente').click();
+    fixture.detectChanges();
+
+    expect(resolveAlert).toHaveBeenCalledTimes(1);
+
+    pending.next();
+    pending.complete();
+    fixture.detectChanges();
+    expect(text()).not.toContain('Red externa');
   });
 
   it('reviews an alert and takes it off the list', async () => {

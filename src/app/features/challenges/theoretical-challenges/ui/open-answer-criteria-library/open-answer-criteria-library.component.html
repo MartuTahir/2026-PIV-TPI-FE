@@ -5,28 +5,11 @@
   [library]="available()"
   [savingRow]="savingRow()"
   (saveRow)="saveRow($event)"
-/>
-
-@if (available()) {
-  <div class="library">
-    @if (savedRubricRef(); as origin) {
-      @if (criteria().length > 0) {
-        <p class="origin">
-          {{ 'theoretical.rubric.library.fromRubric' | t: { version: origin.version } }}
-        </p>
-      }
-    }
-    <div class="library-actions">
-      <button
-        genericButton
-        variant="ghost"
-        size="sm"
-        type="button"
-        class="load-rubric"
-        (click)="openPicker('rubric')"
-      >
-        {{ 'theoretical.rubric.library.loadRubric' | t }}
-      </button>
+>
+  <!-- The editor places these beside "Add criteria", or in the header of the criteria. -->
+  @if (available()) {
+    <!-- "Guardar como rúbrica" closes the toolbar on the right, the strongest action at the end. -->
+    <div criteriaActions class="library-actions">
       <button
         genericButton
         variant="ghost"
@@ -39,9 +22,10 @@
         {{ 'theoretical.rubric.library.addCriterion' | t }}
       </button>
       @if (criteria().length > 0) {
+        <!-- The only library action that creates something: one step above the others. -->
         <button
           genericButton
-          variant="ghost"
+          variant="secondary"
           size="sm"
           type="button"
           class="save-rubric"
@@ -51,12 +35,22 @@
         </button>
       }
     </div>
-    @if (rowFailure()) {
-      <generic-callout tone="danger" density="compact">
-        <p>{{ rowFailure() }}</p>
-      </generic-callout>
+  }
+</app-open-answer-criteria-editor>
+
+@if (available()) {
+  @if (savedRubricRef(); as origin) {
+    @if (criteria().length > 0) {
+      <p class="origin">
+        {{ 'theoretical.rubric.library.fromRubric' | t: { version: origin.version } }}
+      </p>
     }
-  </div>
+  }
+  @if (rowFailure()) {
+    <generic-callout tone="danger" density="compact">
+      <p>{{ rowFailure() }}</p>
+    </generic-callout>
+  }
 
   <app-saved-library-picker
     [(open)]="pickerOpen"

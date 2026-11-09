@@ -17,6 +17,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { OrganizationBrandAccentDirective } from '../../../../core/organization/organization-brand-accent';
 import { AuthPrefs } from '../../ui/auth-prefs/auth-prefs';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 
@@ -46,6 +47,7 @@ function passwordsMatch(group: {
     GenericTitle,
     TPipe,
   ],
+  hostDirectives: [OrganizationBrandAccentDirective],
   templateUrl: './reset-password-page.component.html',
   styleUrl: './reset-password-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

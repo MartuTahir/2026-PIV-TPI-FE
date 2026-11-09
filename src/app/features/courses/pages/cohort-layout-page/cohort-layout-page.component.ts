@@ -3,27 +3,38 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { navigationForRole, primaryRole } from '../../../../core/layout/navigation/navigation';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import {
+  ACCESS_DENIED_PATH,
+  isMembershipAccessDenied,
+} from '../../data-access/cohort-membership.guard';
+import { CohortMembershipService } from '../../data-access/cohort-membership.service';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -34,6 +45,7 @@ import {
   ProfessorCandidate,
   toCourseCohortProfessorsPaginatedResponse,
 } from '../../data-access/professor-assignment.models';
+import { CourseAgentChatComponent } from '../../ui/course-agent-chat/course-agent-chat.component';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
@@ -82,13 +94,34 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     GenericCallout,
     GenericPageLoading,
     ErrorStateComponent,
+    CourseAgentChatComponent,
     TPipe,
   ],
   template: `
     <section class="cohort-layout-wrapper">
-      @let initialLoading = isLoading() && !cohort();
+      @let membershipLoadError = membershipError();
+      @let initialLoading = isLoading() && !cohort() && !membershipLoadError;
       <generic-page-loading [title]="'courses.layout.loading' | t" [loading]="initialLoading" />
-      @if (initialLoading) {
+      @if (membershipLoadError) {
+        <div class="state-container">
+          <app-error-state
+            [title]="'courses.layout.membershipErrorTitle' | t"
+            [description]="membershipLoadError"
+            [retryLabel]="
+              (isRetryingMembership()
+                ? 'courses.layout.retryingMembership'
+                : 'courses.layout.retryMembership'
+              ) | t
+            "
+            [retryDisabled]="isRetryingMembership()"
+            (retry)="retryMembership()"
+          >
+            <generic-button stateAction variant="ghost" size="sm" (click)="goBack()">
+              {{ 'courses.layout.backToCourses' | t }}
+            </generic-button>
+          </app-error-state>
+        </div>
+      } @else if (initialLoading) {
         <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
@@ -113,6 +146,8 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [isGestor]="canAssignProfessors()"
           [isArchived]="isArchived()"
           [hasGitOrganization]="hasGitOrganization()"
+          [questionBankOpen]="questionBankOpen()"
+          [compact]="compactHeader()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -132,7 +167,12 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [canViewTeacherPanel]="canViewTeacherPanel()"
         />
 
-        <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
+        <main
+          class="cohort-main-body"
+          id="cohort-main-content"
+          tabindex="-1"
+          [class.has-agent-chat]="showAgentChat()"
+        >
           <div class="cohort-inner-content">
             @if (isArchived()) {
               <generic-callout
@@ -155,6 +195,10 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
             <router-outlet />
           </div>
         </main>
+
+        @if (showAgentChat()) {
+          <app-course-agent-chat [cohortId]="currentCohort.id" />
+        }
 
         @if (isAssignModalOpen()) {
           <app-professor-assignment-modal
@@ -231,14 +275,21 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       padding-block-start: 1.25rem;
     }
 
+    /* Room for the floating agent chat launcher, so it never covers the end of the material. */
+    .cohort-main-body.has-agent-chat {
+      padding-block-end: 4.5rem;
+    }
+
     /* Room between the notice and the title/controls of the tab below it. */
     .cohort-banner {
       display: block;
       margin-bottom: 1.5rem;
     }
 
-    /* Focused mode hides the tabs, so the gap that separates the content from them goes too. */
-    :host:has([data-focus-task]) .cohort-main-body {
+    /* Focused mode, or a task page that hides the header and the tabs (a new node), has no tabs
+       above the content, so the gap that separates the content from them goes too. */
+    :host:has([data-focus-task]) .cohort-main-body,
+    :host:has([data-hide-course-header][data-hide-course-nav]) .cohort-main-body {
       padding-block-start: 0;
     }
 
@@ -283,6 +334,8 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
   private readonly coursesService = inject(CoursesService);
@@ -291,6 +344,7 @@ export class CohortLayoutPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly capabilities = inject(UserCapabilitiesService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
@@ -300,10 +354,12 @@ export class CohortLayoutPageComponent {
   readonly cohort = this.facade.cohort;
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
+  readonly membershipError = this.facade.membershipError;
+  readonly isRetryingMembership = this.facade.isRetryingMembership;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The teacher panel tab: the panel code; the route also asks the teaching membership. */
-  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewTeacherPanel'));
+  /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
+  readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
   readonly isStudent = this.facade.isStudent;
   /**
    * The read-only notice follows the role, not `canWrite()`: that one is also false while the
@@ -311,6 +367,30 @@ export class CohortLayoutPageComponent {
    */
   readonly lacksWriteRole = computed(() => !this.facade.hasWriteRole());
   readonly isArchived = this.facade.isArchived;
+
+  /** Current router URL, kept in step with every finished navigation. */
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** The tab on screen asked for the small course header (route data `compactCourseHeader`). */
+  readonly compactHeader = computed(() => {
+    this.url();
+    let route = this.router.routerState.snapshot.root;
+    while (route.firstChild) route = route.firstChild;
+    return route.data['compactCourseHeader'] === true;
+  });
+  /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
+  readonly questionBankOpen = computed(() =>
+    /^\/courses\/[^/]+\/question-bank\/?$/.test(
+      withoutOrganizationPrefix(this.url().split(/[?#]/, 1)[0]),
+    ),
+  );
+  /** The student's agent chat, only on the course material pages. */
+  readonly showAgentChat = computed(() => this.isStudent() && agentChatVisibleAt(this.url()));
 
   /**
    * Whether the course works with GitHub. Without an organization no practical challenge can
@@ -339,6 +419,15 @@ export class CohortLayoutPageComponent {
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
     if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    // The sections the shell sidebar already offers for the role (it links straight to this
+    // course): the nav keeps only the tabs the sidebar has not.
+    const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
+      this.permissions.can(capability);
+    const sidebar = navigationForRole(primaryRole(this.tokenStore.roles()), can);
+    for (const item of [...sidebar.primary, ...sidebar.secondary]) {
+      // A section inside a tab (the market's movements) names no tab of its own.
+      if (item.courseSection && !item.courseSection.includes('/')) hidden.push(item.courseSection);
+    }
     return hidden;
   });
 
@@ -438,7 +527,7 @@ export class CohortLayoutPageComponent {
     }, 'before');
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
-      if (id) {
+      if (id && !this.facade.hasMembershipErrorFor(id)) {
         this.facade.loadCohort(id);
       }
     });
@@ -446,6 +535,36 @@ export class CohortLayoutPageComponent {
 
   reload(): void {
     this.facade.reload();
+  }
+
+  /** Retries the failed membership check without restarting the session or auto-retrying. */
+  retryMembership(): void {
+    const cohortId = this.cohort()?.id ?? this.cohortId() ?? this.courseId();
+    if (!cohortId || !this.facade.beginMembershipRetry(cohortId)) {
+      return;
+    }
+
+    this.injector
+      .get(CohortMembershipService)
+      .getMembership(cohortId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.facade.finishMembershipRetry()),
+      )
+      .subscribe({
+        next: membership => {
+          this.facade.setMembership(membership);
+          this.facade.loadCohort(cohortId);
+        },
+        error: (error: unknown) => {
+          if (isMembershipAccessDenied(error)) {
+            this.facade.clearMembershipError();
+            void this.router.navigateByUrl(ACCESS_DENIED_PATH);
+            return;
+          }
+          this.facade.setMembershipFailure(cohortId);
+        },
+      });
   }
 
   goBack(): void {

@@ -96,10 +96,36 @@
         {{ 'courses.header.myBadges' | t }}
       </a>
     </generic-tooltip>
+
+    @if (agentAvailable()) {
+      <!-- Only in courses with an agent. Always laid out and only shown once the bubble is hidden:
+           the reserved slot means bringing the agent back never grows the panel. -->
+      <generic-tooltip
+        class="hud-item hud-inventory-item hud-agent-slot"
+        [class.is-reserved]="!agentHidden()"
+        [class.is-highlighted]="agentHighlighted()"
+        [style.--agent-highlight-ms.ms]="highlightMs"
+        [inert]="!agentHidden()"
+        [text]="'courses.header.showAgentTooltip' | t"
+      >
+        <button
+          #restore
+          genericButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          class="hud-inventory-link"
+          [attr.aria-label]="'courses.header.showAgent' | t"
+          (click)="showAgent($event)"
+        >
+          <generic-icon name="bot" [size]="16" />
+        </button>
+      </generic-tooltip>
+    }
   </div>
 
   @if (hasGitOrganization()) {
     <!-- Only a course with a Git organization runs practical challenges, so only it needs the IDE. -->
-    <app-practical-environment-button class="hud-item hud-inventory-item" />
+    <app-practical-environment-button class="hud-item hud-inventory-item" [inHud]="true" />
   }
 </div>

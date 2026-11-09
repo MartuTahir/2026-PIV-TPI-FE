@@ -1,9 +1,9 @@
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
-import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Signal,
   WritableSignal,
@@ -16,11 +16,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
 
 import {
   GenericButton,
-  GenericItemIcon,
   GenericCheckbox,
   GenericDropdown,
   GenericEmptyState,
@@ -30,20 +28,12 @@ import {
   GenericRadioOption,
   GenericSearchField,
   GenericSkeleton,
-  GenericTable,
-  GenericTableAction,
-  GenericTableCell,
-  GenericTableColumn,
-  GenericTableRow,
-  GenericTooltip,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { RegionalFormatService } from '../../../../core/format';
 import { SEARCH_DEBOUNCE_MS, debouncedTerm } from '../../data-access/catalog-paging';
-import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalBenefitType,
   GoalContributionMode,
@@ -54,8 +44,7 @@ import {
   StudentGoalsPageQuery,
 } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { StudentGoalTab, formatGoalDate } from '../../data-access/goal-student-display';
-import { MarketplaceService } from '../../data-access/marketplace.service';
+import { StudentGoalTab } from '../../data-access/goal-student-display';
 import { marketErrorMessage } from '../../data-access/market-api-error';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
@@ -65,6 +54,8 @@ import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 3;
+/** Goals per page the student can choose from; the cards of a page fill one row of the grid. */
+const PAGE_SIZE_OPTIONS: number[] = [PAGE_SIZE, 6, 12];
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.studentGoals';
 const FILTERS = 'marketplace.goals.student.filters';
 /** Value of the benefit filter that keeps every goal. */
@@ -92,7 +83,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
 
 /**
  * Collective goals of a course for an enrolled student (US-9481, Taiga #9567): open goals
- * (including the ones settling or forfeiting) and finished ones, as cards or as a table. Like the
+ * (including the ones settling or forfeiting) and finished ones, as cards or as rows. Like the
  * shop, a shared toolbar searches, opens filters (status, benefit, contribution mode),
  * sorts and switches the view.
  */
@@ -103,9 +94,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
     AnnouncePaginationDirective,
     ManageMarketFrameComponent,
     GenericButton,
-    GenericItemIcon,
     ErrorStateComponent,
-
     GenericCheckbox,
     GenericDropdown,
     GenericEmptyState,
@@ -113,9 +102,6 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
     GenericRadioGroup,
     GenericSearchField,
     GenericSkeleton,
-    GenericTable,
-    GenericTableCell,
-    GenericTooltip,
     GenericViewToggle,
     GoalStudentCardComponent,
     FitToWindowDirective,
@@ -244,43 +230,23 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
               </generic-button>
             </generic-empty-state>
           } @else {
-            @if (viewMode() === 'cards') {
-              <ul class="goals-grid" [attr.aria-label]="'marketplace.goals.student.title' | t">
-                @for (goal of pagedGoals(); track goal.goalId) {
-                  <li class="goal-item">
-                    <app-goal-student-card
-                      [courseId]="courseId()"
-                      [goal]="goal"
-                      [offers]="rewardOffers()"
-                    />
-                  </li>
-                }
-              </ul>
-            } @else {
-              <generic-table
-                [caption]="'marketplace.goals.student.title' | t"
-                [columns]="tableColumns()"
-                [rows]="tableRows()"
-                [pageSize]="pageSize"
-                [searchable]="false"
-                [actions]="tableActions()"
-                actionsMode="buttons"
-                [actionsHeader]="'marketplace.goals.student.table.actions' | t"
-                (actionClick)="goToDetail(rowGoalId($event.row))"
-              >
-                <ng-template genericTableCell="title" let-row>
-                  <generic-tooltip class="title-tip" [text]="rowTitle(row)" position="top">
-                    <span class="table-title">{{ rowTitle(row) }}</span>
-                  </generic-tooltip>
-                </ng-template>
-                <ng-template genericTableCell="progress" let-row>
-                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                  {{ row['progress'] }}
-                </ng-template>
-              </generic-table>
-            }
+            <ul
+              [class]="viewMode() === 'cards' ? 'goals-grid' : 'goals-rows'"
+              [attr.aria-label]="'marketplace.goals.student.title' | t"
+            >
+              @for (goal of pagedGoals(); track goal.goalId) {
+                <li class="goal-item">
+                  <app-goal-student-card
+                    [courseId]="courseId()"
+                    [goal]="goal"
+                    [now]="now()"
+                    [layout]="viewMode() === 'cards' ? 'card' : 'row'"
+                  />
+                </li>
+              }
+            </ul>
 
-            @if (totalGoals() > pageSize) {
+            @if (totalGoals() > pageSizeOptions[0]) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   appAnnouncePagination
@@ -291,11 +257,12 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
                   [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
                   [nextLabel]="'marketplace.goals.manage.pager.next' | t"
                   [pageLabel]="'marketplace.goals.manage.pager.page' | t"
-                  [pageSizeOptions]="noPageSizeChoices"
+                  [pageSizeOptions]="pageSizeOptions"
                   [total]="totalGoals()"
-                  [pageSize]="pageSize"
+                  [pageSize]="pageSize()"
                   [page]="page()"
                   (pageChange)="onPageChange($event)"
+                  (pageSizeChange)="setPageSize($event)"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                 />
               </div>
@@ -314,12 +281,10 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
 })
 export class CourseGoalsStudentPageComponent {
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
-  readonly marketLink = injectStudentMarketLink();
   private readonly goalsService = inject(CourseGoalsStudentService);
   private readonly context = inject(CourseMarketContextService);
-  private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
-  private readonly format = inject(RegionalFormatService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
   readonly courseName = this.context.courseName(() => this.courseId());
@@ -345,10 +310,17 @@ export class CourseGoalsStudentPageComponent {
   private readonly appliedSearch = debouncedTerm(() => this.searchQuery(), SEARCH_DEBOUNCE_MS, '');
   readonly sort = perCourseState<GoalSort>(this.courseId, 'closesAt');
 
+  /** The single clock of the page: the countdown of every goal ticks from it, once a second. */
+  readonly now = signal(Date.now());
+  /** Goals on a page, as the student chose: the server pages them. */
+  readonly pageSize = signal(PAGE_SIZE);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+
   /** The first page again whenever the course, the status, a filter, the search or the order change. */
   readonly page = linkedSignal<string, number>({
     source: () =>
       [
+        this.pageSize(),
         this.courseId(),
         this.statusFilter(),
         this.benefitFilter(),
@@ -358,10 +330,6 @@ export class CourseGoalsStudentPageComponent {
       ].join('|'),
     computation: () => 0,
   });
-  readonly pageSize = PAGE_SIZE;
-  /** The existing three-card page size is fixed for both views. */
-  readonly noPageSizeChoices: number[] = [];
-
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
   /** One skeleton per goal of a page, so the page keeps its height when the goals arrive. */
   readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, i) => i);
@@ -379,7 +347,7 @@ export class CourseGoalsStudentPageComponent {
   });
   readonly query = computed<StudentGoalsPageQuery>(() => ({
     page: this.page(),
-    size: this.pageSize,
+    size: this.pageSize(),
     statuses: this.selectedStatuses(),
     benefitType:
       this.benefitFilter() === ALL_BENEFITS ? undefined : (this.benefitFilter() as GoalBenefitType),
@@ -444,16 +412,6 @@ export class CourseGoalsStudentPageComponent {
     this.goalsResource.error() ? [] : (this.goalsResource.value()?.content ?? []),
   );
   readonly pagedGoals = this.shownGoals;
-  private readonly rewardCatalog = inject(MarketplaceService).allOffers(
-    computed(() =>
-      this.viewMode() === 'cards' && this.pagedGoals().some(goal => goal.benefitType === 'ITEM')
-        ? this.courseId()
-        : undefined,
-    ),
-  );
-  readonly rewardOffers = computed(() =>
-    this.rewardCatalog.error() ? [] : (this.rewardCatalog.value() ?? []),
-  );
 
   /** Each benefit with how many goals of the status have it, whatever the other filters say. */
   readonly benefitOptions = computed((): GenericRadioOption[] => {
@@ -505,47 +463,13 @@ export class CourseGoalsStudentPageComponent {
     }));
   });
 
-  readonly tableColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    return (['title', 'status', 'progress', 'contributors', 'closesAt'] as const).map(key => ({
-      key,
-      header: this.i18n.t(`marketplace.goals.student.table.${key}`),
-      // A long title must not squeeze the other columns out of the table.
-      ...(key === 'title' ? { width: '35%' } : {}),
-    }));
-  });
-
-  /** The single row action: open the goal. */
-  readonly tableActions = computed<GenericTableAction[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'view', label: this.i18n.t('marketplace.goals.student.card.viewDetail') }];
-  });
-
-  /** Same data as the cards, so switching views never hides anything. */
-  readonly tableRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
-    return this.pagedGoals().map(g => ({
-      id: String(g.goalId),
-      goalId: g.goalId,
-      title: g.title,
-      status: this.i18n.t(`marketplace.goals.student.status.${g.status}`),
-      progress: this.i18n.t('marketplace.goals.student.progressValue', {
-        confirmed: formatCoinAmount(this.i18n, g.confirmedAmount),
-        target: formatCoinAmount(this.i18n, g.targetAmount),
-        percent: g.progressPercent,
-      }),
-      contributors: String(g.contributorsCount),
-      closesAt: formatGoalDate(g.closesAt, this.format),
-    }));
-  });
-
   /** Announces the shown range, e.g. "Mostrando 13–24 de 30 metas". */
   readonly pageAnnouncement = computed(() => {
     this.i18n.lang();
     const total = this.totalGoals();
     const shown = this.pagedGoals().length;
     if (total === 0 || shown === 0) return '';
-    const from = this.page() * this.pageSize + 1;
+    const from = this.page() * this.pageSize() + 1;
     return this.i18n.t('marketplace.goals.manage.pager.range', {
       from,
       to: from + shown - 1,
@@ -554,6 +478,9 @@ export class CourseGoalsStudentPageComponent {
   });
 
   constructor() {
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+
     // A reload can shrink the list (e.g. a goal got funded and moved to "Terminadas"):
     // go back to the last page that still exists.
     effect(() => {
@@ -592,6 +519,10 @@ export class CourseGoalsStudentPageComponent {
     this.searchQuery.set('');
   }
 
+  setPageSize(size: number): void {
+    if (PAGE_SIZE_OPTIONS.includes(size)) this.pageSize.set(size);
+  }
+
   onPageChange(page: number): void {
     this.page.set(page);
     // Keyboard users land on the new results instead of staying on the pager.
@@ -605,18 +536,6 @@ export class CourseGoalsStudentPageComponent {
     } catch {
       // Storage may be unavailable (private mode, sandbox): the choice just is not remembered.
     }
-  }
-
-  rowGoalId(row: GenericTableRow): number {
-    return Number(row['goalId']);
-  }
-
-  rowTitle(row: GenericTableRow): string {
-    return String(row['title']);
-  }
-
-  goToDetail(goalId: number): void {
-    void this.router.navigate(this.marketLink(this.courseId(), 'goals', goalId));
   }
 
   private readInitialView(): ViewMode {

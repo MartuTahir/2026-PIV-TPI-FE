@@ -132,7 +132,28 @@ export async function loadContentPreview(
       objectUrl: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
     };
   }
-  const text = await response.text();
+  return previewOfText(kind, await response.text());
+}
+
+/**
+ * Builds the viewer of bytes already in the browser, e.g. a file the teacher just picked and has
+ * not uploaded yet. A PDF and an image are shown from a local copy: the caller releases the
+ * `blob:` URL (`objectUrl` of a PDF, `url` of an image) with `URL.revokeObjectURL`.
+ */
+export async function previewOfBlob(kind: ContentPreviewKind, blob: Blob): Promise<ContentPreview> {
+  if (kind === 'none' || kind === 'video') return { kind: 'none' };
+  if (kind === 'pdf') {
+    return {
+      kind,
+      objectUrl: URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })),
+    };
+  }
+  if (kind === 'image') return { kind, url: URL.createObjectURL(blob) };
+  return previewOfText(kind, await blob.text());
+}
+
+/** Plain text, Markdown or a CSV table, cut at the viewer's limits. */
+function previewOfText(kind: 'text' | 'markdown' | 'table', text: string): ContentPreview {
   if (kind === 'text' || kind === 'markdown') {
     return {
       kind,

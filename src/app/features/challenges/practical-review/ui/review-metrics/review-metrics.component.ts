@@ -148,9 +148,11 @@ export class ReviewMetricsComponent {
     const key =
       reason === 'noCompile'
         ? 'quality.noCompile'
-        : reason === 'error'
-          ? 'quality.error'
-          : 'quality.pending';
+        : reason === 'notScored'
+          ? 'quality.notScored'
+          : reason === 'error'
+            ? 'quality.error'
+            : 'quality.pending';
     return { ...base, value: t('quality.none'), hint: t(key) };
   }
 }

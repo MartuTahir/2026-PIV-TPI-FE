@@ -3,6 +3,30 @@
   min-width: 0;
 }
 
+/* The teacher followed the prompt action from the blocked exit: show where it landed. */
+:host(.revealing) {
+  border-radius: var(--tpi-radius-md);
+  animation: prompt-reveal 1.4s ease-out;
+}
+
+@keyframes prompt-reveal {
+  0% {
+    outline: 3px solid var(--tpi-primary);
+    outline-offset: 6px;
+  }
+
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.revealing) {
+    animation: none;
+  }
+}
+
 .prompt {
   display: grid;
   gap: var(--space-2, 0.5rem);

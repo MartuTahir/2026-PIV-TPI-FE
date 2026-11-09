@@ -8,6 +8,7 @@ import {
   Criterion,
   criterionKey,
   criterionKeys,
+  isNameTaken,
   rubricNameProblem,
   toDimensionInputs,
   weightTotal,
@@ -141,7 +142,15 @@ describe('rubric name', () => {
   it('needs a name not used by another rubric of the course', () => {
     expect(rubricNameProblem('  ', [])).toBe('empty');
     expect(rubricNameProblem('Entrega TP1', ['entrega tp1'])).toBe('taken');
-    expect(rubricNameProblem('x'.repeat(161), [])).toBe('tooLong');
+    expect(rubricNameProblem('x'.repeat(31), [])).toBe('tooLong');
+    expect(rubricNameProblem('x'.repeat(30), [])).toBeNull();
     expect(rubricNameProblem('Entrega TP2', ['Entrega TP1'])).toBeNull();
+  });
+
+  it('compares names without case, accents or repeated spaces, like the server', () => {
+    expect(isNameTaken('  Rúbrica   de Código ', ['rubrica de codigo'])).toBe(true);
+    expect(isNameTaken('RUBRICA DE CODIGO', ['Rúbrica de Código'])).toBe(true);
+    expect(isNameTaken('Rúbrica B', ['Rúbrica A'])).toBe(false);
+    expect(isNameTaken('Cualquiera', [])).toBe(false);
   });
 });

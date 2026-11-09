@@ -27,12 +27,51 @@
         @if (late()) {
           <generic-badge tone="gold">{{ 'practicalReview.header.late' | t }}</generic-badge>
         }
+        <!-- Same control as the student's review: previous arrow, the attempt number, next arrow. -->
+        <div class="attempt-navigation">
+          <!-- Links while there is a neighbour (new tab, copy link); without one they stay focusable but inert. -->
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            iconOnly
+            role="link"
+            tabindex="0"
+            [routerLink]="attemptNavigation().previous"
+            queryParamsHandling="preserve"
+            [attr.aria-disabled]="attemptNavigation().previous ? null : 'true'"
+            [attr.aria-label]="'practicalReview.previousAttempt' | t"
+          >
+            <generic-icon class="attempt-previous-icon" name="chevron" [size]="16" label="" />
+          </a>
+          <span>
+            {{ 'practicalReview.header.attempt' | t: { number: attemptNavigation().number } }}
+          </span>
+          <a
+            genericButton
+            variant="quiet"
+            size="sm"
+            iconOnly
+            role="link"
+            tabindex="0"
+            [routerLink]="attemptNavigation().next"
+            queryParamsHandling="preserve"
+            [attr.aria-disabled]="attemptNavigation().next ? null : 'true'"
+            [attr.aria-label]="'practicalReview.nextAttempt' | t"
+          >
+            <generic-icon name="chevron" [size]="16" label="" />
+          </a>
+        </div>
         <generic-button variant="quiet" size="sm" (click)="reloadResult()">
           {{ 'practicalReview.refresh' | t }}
         </generic-button>
       </div>
     </div>
   </header>
+
+  @if (isTeacher) {
+    <app-pending-correction-bar [attemptId]="attemptId()" />
+  }
 
   @if (current()) {
     <generic-tabs
@@ -470,6 +509,11 @@
                   {{ 'practicalReview.technical.noCompileBody' | t }}
                 </generic-callout>
               }
+              @case ('notScored') {
+                <generic-callout tone="info" [title]="'practicalReview.technical.notScored' | t">
+                  {{ 'practicalReview.technical.notScoredBody' | t }}
+                </generic-callout>
+              }
               @case ('error') {
                 <generic-callout tone="warning" [title]="'practicalReview.technical.error' | t">
                   {{ 'practicalReview.technical.errorBody' | t }}
@@ -614,6 +658,7 @@
           [reviewable]="isTeacher"
           [review]="reviewList()"
           [reviewBusy]="reviewBusy()"
+          [reviewReady]="reviewReady()"
           [reviewError]="reviewError()"
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"

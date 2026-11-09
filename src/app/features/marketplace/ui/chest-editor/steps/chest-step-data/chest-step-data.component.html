@@ -5,6 +5,7 @@
     </generic-callout>
   }
 
+  <!-- A field with an error hides its hint: the error already says the range, one line less. -->
   <div class="fields-grid">
     <div class="field-name">
       <generic-input
@@ -26,7 +27,7 @@
         [appCodeField]="digitChar"
         [maxlength]="fieldLength.chestPrice"
         [label]="'marketplace.chests.editor.data.priceLabel' | t"
-        [hint]="'marketplace.chests.manage.form.priceHint' | t"
+        [hint]="showError('coinPrice') ? '' : ('marketplace.chests.manage.form.priceHint' | t)"
         [placeholder]="'marketplace.chests.editor.data.pricePlaceholder' | t"
         [value]="form().coinPrice"
         [required]="true"
@@ -34,19 +35,6 @@
         (valueChange)="onPriceChange($event)"
       />
     </div>
-
-    <app-item-icon-picker
-      class="field-icon"
-      kind="chest"
-      noteKey="marketplace.chests.iconNote"
-      [shapeKinds]="iconKinds"
-      [shapeNameKeys]="iconNameKeys"
-      [variants]="iconVariants()"
-      [shape]="form().iconShape"
-      [variant]="form().iconVariant"
-      (shapeSelect)="onIconShapeChange($event)"
-      (variantSelect)="onIconVariantChange($event)"
-    />
   </div>
 
   <div class="field-desc">
@@ -59,6 +47,19 @@
       [rows]="3"
       [error]="showError('description') ? errorOf('description') : ''"
       (valueChange)="onDescriptionChange($event)"
+    />
+    <app-item-icon-picker
+      class="field-icon"
+      kind="chest"
+      noteKey="marketplace.chests.iconNote"
+      [shapeKinds]="iconKinds"
+      [shapeNameKeys]="iconNameKeys"
+      [variants]="iconVariants()"
+      [allowTint]="true"
+      [shape]="form().iconShape"
+      [variant]="form().iconVariant"
+      (shapeSelect)="onIconShapeChange($event)"
+      (variantSelect)="onIconVariantChange($event)"
     />
   </div>
 
@@ -75,11 +76,14 @@
     <div class="limit-section">
       <div class="limit-header">
         <h4 class="limit-title">{{ 'marketplace.chests.editor.data.limitSectionTitle' | t }}</h4>
-        <generic-switch
-          [label]="'marketplace.chests.editor.data.limitSwitchLabel' | t"
-          [checked]="form().limitEnabled"
-          (checkedChange)="onLimitEnabledChange($event)"
-        />
+        <div class="switch-row">
+          <generic-switch
+            [label]="'marketplace.chests.editor.data.limitSwitchLabel' | t"
+            [checked]="form().limitEnabled"
+            (checkedChange)="onLimitEnabledChange($event)"
+          />
+          <app-help-hint [topic]="helpTopics.purchaseLimit" />
+        </div>
       </div>
 
       @if (form().limitEnabled) {
@@ -92,7 +96,9 @@
               [appCodeField]="digitChar"
               [maxlength]="fieldLength.chestPurchaseLimit"
               [label]="'marketplace.chests.editor.data.limitMaxLabel' | t"
-              [hint]="'marketplace.chests.manage.form.limitMaxHint' | t"
+              [hint]="
+                showError('limitMax') ? '' : ('marketplace.chests.manage.form.limitMaxHint' | t)
+              "
               [placeholder]="'marketplace.chests.editor.data.limitMaxPlaceholder' | t"
               [value]="form().limitMax"
               [required]="true"

@@ -475,3 +475,27 @@ function roomsOutsideRoster(
   }
   return extras;
 }
+
+/**
+ * Most recent conversation first, by the time of its last message. Rows with no known message keep
+ * their order after the rest, and so do rows with the same time.
+ */
+export function byRecentMessage(
+  rows: readonly PanelRow[],
+  lastMessageAt: (row: PanelRow) => string | null | undefined,
+): PanelRow[] {
+  return rows
+    .map((row, index) => ({ row, index, at: timeOf(lastMessageAt(row)) }))
+    .sort((a, b) => {
+      if (a.at === null || b.at === null) {
+        return a.at === b.at ? a.index - b.index : a.at === null ? 1 : -1;
+      }
+      return b.at - a.at || a.index - b.index;
+    })
+    .map(entry => entry.row);
+}
+
+function timeOf(at: string | null | undefined): number | null {
+  const time = at ? Date.parse(at) : Number.NaN;
+  return Number.isNaN(time) ? null : time;
+}

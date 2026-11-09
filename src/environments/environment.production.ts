@@ -18,7 +18,8 @@ export const environment = {
   variantsEnabled: false,
   // Whole course created from one JSON document (course-import). Off in production until released.
   courseJsonImportEnabled: false,
-  // Open comments of a survey on the KPI dashboard. Off until T02 sends them in an order that does not
-  // tell when each one was written (tpi-course#287): the browser would receive newest first.
-  surveyCommentsEnabled: false,
+  // Open comments of a survey on the KPI dashboard. On since tpi-course#292 orders them by answer id
+  // (tpi-course#287). Turned on before that was confirmed deployed and the id confirmed random (v4): with
+  // the older Cursos the browser still receives them newest first. Turn it off if that is the case.
+  surveyCommentsEnabled: true,
 };

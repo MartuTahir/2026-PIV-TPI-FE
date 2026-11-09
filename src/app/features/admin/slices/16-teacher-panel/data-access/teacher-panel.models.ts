@@ -92,12 +92,19 @@ export const RISK_LEVELS_BY_SEVERITY: readonly RiskLevel[] = ['RED', 'YELLOW', '
 
 /** Spanish text of every risk factor the backend classifier emits (AcademicRiskClassifier). */
 export const RISK_FACTOR_LABELS: Readonly<Record<string, string>> = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INACTIVITY_GT_10_DAYS: 'Más de 10 días sin actividad',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INACTIVITY_5_TO_10_DAYS: 'Entre 5 y 10 días sin actividad',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   FAILURE_RATE_GT_60: 'Más del 60 % de desafíos reprobados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   FAILURE_RATE_40_TO_60: 'Entre 40 % y 60 % de desafíos reprobados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   APPROVAL_RATE_GE_70: 'Aprobación del 70 % o más',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   INSUFFICIENT_SAMPLE: 'Menos de 3 desafíos evaluados',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   LIVES_EXHAUSTED: 'Se quedó sin vidas',
   MODERATE_PERFORMANCE_GAP: 'Rendimiento algo por debajo del esperado',
 };
@@ -168,10 +175,11 @@ export function mergeLiveFreshness(
 }
 
 /**
- * Students whose name matches what the teacher typed. Every word typed has to be in the name, in
- * any order and without caring for case or accents ("rojo ros" finds "Rosa Rojo"). A student whose
- * name is not known yet cannot match, so while the names arrive the result grows. Without a search
- * it is everyone, with a name or not.
+ * Students whose account matches what the teacher typed: name, surname, email or legajo. Every word
+ * typed has to appear in one of those fields, in any order and without caring for case or accents
+ * ("rojo ros" finds "Rosa Rojo", "1234" finds the legajo 1234, "rosa@x" finds the email). A student
+ * with no account data yet cannot match, so while the data arrives the result grows. Without a
+ * search it is everyone, with account data or not.
  */
 export function filterByName<T extends StudentActivitySummary>(
   students: readonly T[],
@@ -185,11 +193,18 @@ export function filterByName<T extends StudentActivitySummary>(
     return [...students];
   }
   return students.filter(student => {
-    const name = identities.get(student.studentId)?.name;
-    if (!name) {
+    const identity = identities.get(student.studentId);
+    const searchable = [
+      identity?.name,
+      identity?.firstNames,
+      identity?.lastNames,
+      identity?.email,
+      identity?.legajo,
+    ].filter((value): value is string => typeof value === 'string' && value.trim() !== '');
+    if (searchable.length === 0) {
       return false;
     }
-    const haystack = foldText(name);
+    const haystack = foldText(searchable.join(' '));
     return words.every(word => haystack.includes(word));
   });
 }
@@ -251,9 +266,12 @@ export function riskTrendOf(student: StudentActivitySummary): RiskTrend {
 
 /** Text of a risk trend, always spelled out so it never relies on an arrow or a color. */
 export const RISK_TREND_LABELS: Readonly<Record<RiskTrend, string>> = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   WORSENED: 'Empeoró',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   IMPROVED: 'Mejoró',
   SAME: 'Sin cambios',
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   UNKNOWN: 'Primera medición',
 };
 

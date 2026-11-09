@@ -295,6 +295,35 @@ describe('LlmProviderDrawerComponent', () => {
     ]);
   });
 
+  it('refusesASecretLongerThan4096Characters_insteadOfTruncatingIt', () => {
+    // QA F1 GAP-KEYS-PF2-02-L: "Clave nueva" accepted text without end. A cut paste would be a
+    // corrupted key that passes "required", so the field keeps it whole and says why it is refused.
+    render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR'] });
+    const rotated: unknown[] = [];
+    drawer.rotated.subscribe(secrets => rotated.push(secrets));
+    drawer.setValue('apiKey', 'k'.repeat(4097));
+
+    drawer.submit();
+
+    const input = document.body.querySelector<HTMLInputElement>(
+      'generic-input input[type="password"]',
+    )!;
+    expect(input.hasAttribute('maxlength')).toBe(false);
+    expect(rotated).toEqual([]);
+    expect(drawer.fieldError('apiKey')).toBe('La clave admite hasta 4096 caracteres.');
+  });
+
+  it('acceptsASecretOfExactly4096Characters', () => {
+    render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR'] });
+    const rotated: unknown[] = [];
+    drawer.rotated.subscribe(secrets => rotated.push(secrets));
+
+    drawer.setValue('apiKey', 'k'.repeat(4096));
+    drawer.submit();
+
+    expect(rotated).toEqual([{ apiKey: 'k'.repeat(4096) }]);
+  });
+
   it('rotateSendsOnlyTheNewKey_andListsWhatStays', () => {
     render('rotate', { card: GROQ_CARD, usedBy: ['TUTOR', 'EVALUATOR'] });
     const rotated: unknown[] = [];

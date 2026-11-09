@@ -39,13 +39,51 @@ h2 {
   color: var(--text-muted);
 }
 
-/* The kit card fills its host (height: 100%): the host needs a height to fill.
-   The kit name has no break rule and the card clips its overflow, so a long word
-   breaks here (inherited) and the card grows instead of hiding it. */
-generic-offer-card {
-  display: block;
+/* A long word breaks anywhere (inherited from the card), so the card grows instead of clipping it. */
+app-market-item-card {
   height: auto;
-  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.price {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+/* The price is still pending: its coin loses its colour, like a paused card. */
+.name-pending {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.price-pending {
+  color: var(--text-muted);
+}
+
+.price-pending generic-item-icon {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+
+.urgent {
+  font-weight: 600;
+  color: var(--urgent);
 }
 
 .desc {
@@ -60,116 +98,6 @@ generic-offer-card {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-}
-
-/* Pending-price card: GenericOfferCard has no pending-price input or price slot (UI-kit gap). */
-.pending-offer {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
-  overflow: hidden;
-  border-radius: inherit;
-}
-
-.pending-art {
-  display: grid;
-  place-items: center;
-  border-inline-end: 1px solid var(--tpi-border);
-  background: color-mix(in srgb, var(--tpi-primary) 14%, var(--tpi-surface));
-}
-
-.tone-secondary {
-  background: color-mix(in srgb, var(--accent-secondary-fill) 14%, var(--tpi-surface));
-}
-
-.tone-gold {
-  background: color-mix(in srgb, var(--accent-gold-fill) 14%, var(--tpi-surface));
-}
-
-.tone-danger {
-  background: color-mix(in srgb, var(--tpi-danger) 14%, var(--tpi-surface));
-}
-
-.paused .pending-art generic-item-icon,
-.pending-coin {
-  filter: grayscale(1);
-  opacity: 0.5;
-}
-
-.pending-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-  padding: 1rem;
-  overflow-wrap: anywhere;
-}
-
-.pending-name,
-.pending-effect {
-  margin: 0;
-}
-
-.pending-name {
-  font-family: var(--font-retro);
-  font-size: var(--fs-h3-px);
-  font-weight: 400;
-  line-height: 1.6;
-}
-
-:host-context([data-appearance='sober']) .pending-name {
-  font-family: inherit;
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.pending-effect,
-.pending-facts {
-  font-size: var(--fs-small);
-}
-
-.pending-facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.875rem;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.pending-facts dd {
-  margin: 0;
-}
-
-.pending-price {
-  display: flex;
-  align-items: center;
-  gap: 0.3125rem;
-  font-weight: 700;
-}
-
-.urgent {
-  color: var(--tpi-danger);
-  font-weight: 600;
-}
-
-.pending-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-  padding-top: 0.375rem;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }
 
 @media (width <= 61.25rem) {

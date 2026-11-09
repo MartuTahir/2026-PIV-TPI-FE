@@ -89,6 +89,14 @@ export class CohortAiSettingsPageComponent {
     return id ? { kind: 'course', courseId: id } : null;
   });
 
+  /** "Ir a Modelos LLM" from the removal of a key in use: the models page of the course. */
+  goToModels(): void {
+    const id = this.cohortId();
+    if (id) {
+      void this.router.navigate(['/courses', id, 'ai-consumption', 'models']);
+    }
+  }
+
   /** The course evaluator waits for the course calibration: open that page. */
   goToCalibration(): void {
     const id = this.cohortId();

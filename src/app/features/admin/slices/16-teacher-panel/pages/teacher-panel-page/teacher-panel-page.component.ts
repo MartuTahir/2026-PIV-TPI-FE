@@ -26,6 +26,7 @@ import {
   GenericLevelBadge,
   GenericProgress,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
@@ -141,6 +142,7 @@ const PLATFORM_SCOPE = '*platform*';
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     ManualNoticeDrawerComponent,
@@ -167,6 +169,18 @@ export class TeacherPanelPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly format = inject(RegionalFormatService);
   private readonly document = inject(DOCUMENT);
+
+  /**
+   * On a professor's tab of a course (`courses/:cohortId/teacher-panel`) the course is the cohort:
+   * the names are read through the cohort endpoint. Elsewhere the general profile lookup stays.
+   */
+  private readonly scopeLookupToCohort = effect(() => {
+    const cohortId = this.inCourse() ? this.courseId()?.trim() : undefined;
+    // Nullish, not logical or: an empty id would survive as '' instead of null. The lookup
+    // reads the cohort by truthiness, so both reach the general profile either way, and the
+    // linter asks for the safer operator.
+    this.userLookup.scopeToCohort(cohortId ?? null);
+  });
   private readonly permissions = inject(PermissionsService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);

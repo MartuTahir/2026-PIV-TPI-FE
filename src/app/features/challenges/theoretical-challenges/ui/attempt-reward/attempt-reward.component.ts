@@ -164,70 +164,64 @@ interface ItemRow {
                   <dd class="hint">{{ 'attemptResult.reward.coinBoost' | t: boost }}</dd>
                 }
               </div>
-              @if (
-                showSharedBar() ||
-                current.kind !== 'settled' ||
-                !current.experienceBreakdown ||
-                !canUseSharedBar(current.experienceBreakdown)
-              ) {
-                <div class="res xp">
-                  <dt class="res-k">
-                    <span class="res-ico" aria-hidden="true">
-                      <generic-icon name="star" [size]="22" />
-                    </span>
-                    {{ 'attemptResult.reward.xpLabel' | t }}
-                  </dt>
-                  @if (v.xp === null) {
-                    <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
-                  } @else if (v.xp > 0) {
-                    <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
-                    @if (v.xpLines.length > 0) {
-                      <dd class="breakdown">
-                        @if (
-                          current.kind === 'settled' &&
-                          current.experienceBreakdown &&
-                          canUseSharedBar(current.experienceBreakdown)
-                        ) {
-                          <app-result-summary
-                            [barOnly]="true"
-                            [experience]="v.xp"
-                            [experienceBreakdown]="current.experienceBreakdown"
-                            [textAnimationActive]="true"
-                            [textAnimationKey]="breakdownId"
-                          />
-                        } @else {
-                          <p class="hint breakdown-title" [id]="breakdownId">
-                            {{ 'attemptResult.reward.xpBreakdown' | t }}
-                          </p>
-                          <!-- Filled in order: each part of the XP takes its share of the total, in the colour of what it is. -->
-                          <div class="xp-bar" aria-hidden="true">
-                            @for (part of v.xpBar; track $index) {
-                              <span
-                                class="xp-bar-part"
-                                [attr.data-kind]="part.kind"
-                                [style.--xp-width.%]="part.width"
-                                [style.--part-delay.ms]="part.delay"
-                                [style.--part-duration.ms]="part.duration"
-                              ></span>
-                            }
-                          </div>
-                          <ul class="lines xp-lines" [attr.aria-labelledby]="breakdownId">
-                            @for (line of v.xpLines; track $index) {
-                              <li class="xp-line" [attr.data-kind]="line.kind">
-                                <span class="xp-line-swatch" aria-hidden="true"></span>
-                                <span class="xp-line-label">{{ line.label }}</span>
-                                <span class="xp-line-value">{{ signed(line.xp) }}</span>
-                              </li>
-                            }
-                          </ul>
-                        }
-                      </dd>
-                    }
-                  } @else {
-                    <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
+              <div class="res xp">
+                <dt class="res-k">
+                  <span class="res-ico" aria-hidden="true">
+                    <generic-icon name="star" [size]="22" />
+                  </span>
+                  {{ 'attemptResult.reward.xpLabel' | t }}
+                </dt>
+                @if (v.xp === null) {
+                  <dd class="hint">{{ 'attemptResult.reward.notConfirmed' | t }}</dd>
+                } @else if (v.xp > 0) {
+                  <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
+                  @if (v.xpLines.length > 0) {
+                    <dd class="breakdown">
+                      @if (
+                        showSharedBar() &&
+                        current.kind === 'settled' &&
+                        current.experienceBreakdown &&
+                        canUseSharedBar(current.experienceBreakdown)
+                      ) {
+                        <app-result-summary
+                          [barOnly]="true"
+                          [experience]="v.xp"
+                          [experienceBreakdown]="current.experienceBreakdown"
+                          [textAnimationActive]="true"
+                          [textAnimationKey]="breakdownId"
+                        />
+                      } @else {
+                        <p class="hint breakdown-title" [id]="breakdownId">
+                          {{ 'attemptResult.reward.xpBreakdown' | t }}
+                        </p>
+                        <!-- Filled in order: each part of the XP takes its share of the total, in the colour of what it is. -->
+                        <div class="xp-bar" aria-hidden="true">
+                          @for (part of v.xpBar; track $index) {
+                            <span
+                              class="xp-bar-part"
+                              [attr.data-kind]="part.kind"
+                              [style.--xp-width.%]="part.width"
+                              [style.--part-delay.ms]="part.delay"
+                              [style.--part-duration.ms]="part.duration"
+                            ></span>
+                          }
+                        </div>
+                        <ul class="lines xp-lines" [attr.aria-labelledby]="breakdownId">
+                          @for (line of v.xpLines; track $index) {
+                            <li class="xp-line" [attr.data-kind]="line.kind">
+                              <span class="xp-line-swatch" aria-hidden="true"></span>
+                              <span class="xp-line-label">{{ line.label }}</span>
+                              <span class="xp-line-value">{{ signed(line.xp) }}</span>
+                            </li>
+                          }
+                        </ul>
+                      }
+                    </dd>
                   }
-                </div>
-              }
+                } @else {
+                  <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
+                }
+              </div>
             </dl>
             <div class="items-col">
               <h3 class="items-heading">{{ 'attemptResult.reward.items.heading' | t }}</h3>

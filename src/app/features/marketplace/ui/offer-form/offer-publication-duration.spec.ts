@@ -22,7 +22,12 @@ const OFFER: CourseCatalogManageOffer = {
   active: true,
   publicationDurationMinutes: 90,
   publicationRemainingMinutes: 45,
-  configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+  configuration: {
+    itemType: 'SHIELD',
+    charges: 2,
+    applicableChallenges: 'ALL',
+    usableInExams: true,
+  },
 };
 
 describe('offer publication duration', () => {
@@ -35,32 +40,6 @@ describe('offer publication duration', () => {
     fixture.detectChanges();
     component.activeStepId.set('pricing');
     fixture.detectChanges();
-  }
-  function field(unit: string): HTMLInputElement {
-    const element = host().querySelector(`[data-duration="${unit}"] input`);
-    if (!(element instanceof HTMLInputElement)) throw new Error(`Missing ${unit} input`);
-    return element;
-  }
-  function insert(unit: string, value: string, kind = 'input'): Event {
-    const element = field(unit);
-    element.setSelectionRange(0, element.value.length);
-    const event =
-      kind === 'keydown'
-        ? new KeyboardEvent(kind, { key: value, bubbles: true, cancelable: true })
-        : kind === 'beforeinput'
-          ? new InputEvent(kind, {
-              data: value,
-              inputType: 'insertText',
-              bubbles: true,
-              cancelable: true,
-            })
-          : new Event(kind, { bubbles: true, cancelable: true });
-    if (kind === 'paste')
-      Object.defineProperty(event, 'clipboardData', { value: { getData: () => value } });
-    if (kind === 'input') element.value = value;
-    element.dispatchEvent(event);
-    fixture.detectChanges();
-    return event;
   }
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -105,7 +84,7 @@ describe('offer publication duration', () => {
     const content = preview?.querySelector('.preview-content');
     expect(heading?.querySelector('h2')?.textContent).toContain('Vista previa local del ítem');
     expect(content?.querySelector('h2')).toBeNull();
-    expect(content?.querySelector('generic-offer-card')).not.toBeNull();
+    expect(content?.querySelector('app-market-item-card')).not.toBeNull();
     expect(heading?.nextElementSibling).toBe(content);
     expect(form && getComputedStyle(form).gridRow).toBe('1');
     expect(preview && getComputedStyle(preview).gridRow).toBe('1');
@@ -113,21 +92,6 @@ describe('offer publication duration', () => {
     expect(heading && getComputedStyle(heading).bottom).toBe('calc(100% + var(--space-3))');
     const aside = preview?.querySelector('aside');
     expect(aside && getComputedStyle(aside).position).toBe('relative');
-  });
-
-  it('keeps a persistent polite duration notice empty until an insertion is rejected', () => {
-    const help = host().querySelector('[data-duration-notice]');
-    expect(help?.classList.contains('sr-only')).toBe(false);
-    expect(help?.getAttribute('aria-live')).toBe('polite');
-    expect(help?.getAttribute('role')).toBe('status');
-    expect(help?.textContent?.trim()).toBe('');
-    expect(host().querySelectorAll('[data-duration] .tpi-hint').length).toBe(0);
-    insert('hours', '24');
-    expect(help?.textContent?.trim()).toBe(component.durationNotice());
-    expect(component.durationNotice()).not.toBe('');
-    insert('hours', '2');
-    expect(host().querySelector('[data-duration-notice]')).toBe(help);
-    expect(help?.textContent?.trim()).toBe('');
   });
 
   it('keeps one supported restart group with the key facts in option labels', () => {
@@ -145,7 +109,7 @@ describe('offer publication duration', () => {
   it('renders protected stock below the preview in the right column and outside pricing', () => {
     load({ ...OFFER, unitsSold: 2 });
     const aside = host().querySelector('app-offer-preview aside');
-    const card = aside?.querySelector('generic-offer-card');
+    const card = aside?.querySelector('app-market-item-card');
     const callout = aside?.querySelector('generic-callout');
     expect(card).toBeTruthy();
     expect(callout?.textContent).toContain('Stock mínimo protegido');
@@ -174,7 +138,8 @@ describe('offer publication duration', () => {
     load({ ...OFFER, active: false, unitsSold: 2 });
     expect(callouts().length).toBe(1);
     expect(callouts()[0]?.textContent).toContain('Pausada');
-    insert('minutes', '31');
+    component.publicationMinutes.set('31');
+    fixture.detectChanges();
     expect(callouts().length).toBe(1);
     expect(callouts()[0]?.textContent).toContain('Se descarta el saldo actual');
     component.durationSubmitError.set(true);
@@ -211,10 +176,33 @@ describe('offer publication duration', () => {
     expect(component.durationSubmitError()).toBe(true);
   });
 
-  it('prefills the three inputs and always sends duration in edit saves', () => {
-    expect(field('days').value).toBe('0');
-    expect(field('hours').value).toBe('1');
-    expect(field('minutes').value).toBe('30');
+  it('anchors an opted-in expiry to the current clock without a stale local variable', () => {
+    component.toggleExpiry(false);
+    expect(component.publicationUntil()).toBe('');
+    expect(() => component.toggleExpiry(true)).not.toThrow();
+    const selected = component.publicationUntil();
+    expect(selected).not.toBe('');
+    vi.advanceTimersByTime(90000);
+    fixture.detectChanges();
+    expect(component.publicationUntil()).toBe(selected);
+  });
+
+  it('keeps the picked closing minute stable while the live clock advances', () => {
+    vi.setSystemTime(new Date('2026-11-30T02:00:20Z'));
+    const target = '2026-11-30T02:30';
+    component.onUntilChange(target);
+    const picked = component.publicationUntil();
+    expect(picked).toBe(target);
+    const duration = component.publicationDuration();
+    vi.advanceTimersByTime(90000);
+    fixture.detectChanges();
+    expect(component.publicationUntil()).toBe(picked);
+    expect(component.publicationDuration()).toBe(duration);
+  });
+
+  it('prefills the picker and always sends duration in edit saves', () => {
+    expect(component.publicationDuration()).toBe(90);
+    expect(component.publicationUntil()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(component.buildUpdateRequest().publicationDurationMinutes).toBe(90);
     expect(component.buildUpdateRequest().restartPublication).toBeUndefined();
   });
@@ -241,15 +229,6 @@ describe('offer publication duration', () => {
     ]);
     expect(component.buildUpdateRequest().restartPublication).toBeUndefined();
   });
-  for (const kind of ['keydown', 'beforeinput', 'paste', 'input']) {
-    it(`accepts ${kind} replacement restoring the unchanged configured duration above the cohort limit`, () => {
-      fixture.componentRef.setInput('cohortEndDate', '2026-12-01');
-      load({ ...OFFER, publicationDurationMinutes: 7200, publicationRemainingMinutes: 1440 });
-      expect(insert('days', '5', kind).defaultPrevented).toBe(false);
-      expect(field('days').value).toBe('5');
-      expect(component.durationNotice()).toBe('');
-    });
-  }
   it('requires an over-cohort configured duration to fit only when restarting or changing it', () => {
     fixture.componentRef.setInput('cohortEndDate', '2026-12-01');
     load({ ...OFFER, publicationDurationMinutes: 7200, publicationRemainingMinutes: 1440 });
@@ -268,8 +247,6 @@ describe('offer publication duration', () => {
     host().querySelectorAll<HTMLInputElement>('generic-radio-group input')[0].click();
     fixture.detectChanges();
     expect(component.publicationDurationRawError()).toBe('');
-    expect(insert('days', '4', 'paste').defaultPrevented).toBe(true);
-    expect(field('days').value).toBe('5');
     component.publicationDays.set('4');
     expect(component.publicationDurationRawError()).not.toBe('');
     fixture.componentRef.setInput('mode', 'create');
@@ -281,82 +258,11 @@ describe('offer publication duration', () => {
     load({ ...OFFER, active: false, publicationRemainingMinutes: 1690 });
     expect(host().textContent).toContain('Pausada · saldo 1 d 4 h 10 min.');
   });
-  for (const kind of ['keydown', 'beforeinput', 'paste', 'input']) {
-    it(`explains the field range and retained previous value after rejected ${kind}`, () => {
-      load({ ...OFFER, publicationDurationMinutes: 720 });
-      const invalid = kind === 'keydown' ? 'x' : '24';
-      insert('hours', invalid, kind);
-      const notice = component.durationNotice();
-      expect(notice).toContain('Horas');
-      expect(notice).toContain(kind === 'keydown' ? 'enteros' : '0 a 23');
-      expect(notice).toContain('Se mantuvo el valor anterior (12).');
-      expect(field('hours').value).toBe('12');
-      expect(host().querySelector('[data-duration-notice]')?.textContent).toContain(notice);
-    });
-  }
-  it('names the remaining cohort time and the kept value after an over-cutoff paste', () => {
-    fixture.componentRef.setInput('cohortEndDate', '2026-12-01');
-    load({ ...OFFER, publicationDurationMinutes: 2880 });
-    insert('days', '3', 'paste');
-    expect(component.durationNotice()).toContain('Días');
-    expect(component.durationNotice()).toContain('2 d 1 h 0 min');
-    expect(component.durationNotice()).toContain('Se mantuvo el valor anterior (2).');
-  });
-  it('names an empty previous value when rejecting a non-whole paste', () => {
-    insert('minutes', '');
-    insert('minutes', '1,5', 'paste');
-    expect(component.durationNotice()).toContain('Minutos');
-    expect(component.durationNotice()).toContain('enteros');
-    expect(component.durationNotice()).toContain('Se mantuvo el valor anterior (vacío).');
-    expect(field('minutes').value).toBe('');
-  });
-  for (const [unit, value, kind] of [
-    ['hours', 'x', 'keydown'],
-    ['minutes', '1,5', 'paste'],
-    ['hours', '24', 'input'],
-    ['minutes', '60', 'beforeinput'],
-    ['days', '99999999', 'input'],
-  ]) {
-    it(`rejects ${kind} ${value} in ${unit}, retaining and announcing the previous value`, () => {
-      const previous = field(unit).value;
-      const event = insert(unit, value, kind);
-      if (kind !== 'input') expect(event.defaultPrevented).toBe(true);
-      expect(field(unit).value).toBe(previous);
-      expect(
-        host().querySelector('[data-duration-notice][aria-live="polite"]')?.textContent?.trim(),
-      ).not.toBe('');
-      expect(host().textContent).toContain(component.durationNotice());
-    });
-  }
-  for (const [unit, value, kind] of [
-    ['days', '-', 'keydown'],
-    ['days', 'abc', 'paste'],
-    ['days', '999999', 'input'],
-    ['hours', '25', 'input'],
-    ['minutes', '61', 'input'],
-  ]) {
-    it(`rejects the ${unit} value ${value} of the error sheet, keeping the previous one`, () => {
-      const previous = field(unit).value;
-      const event = insert(unit, value, kind);
-      if (kind !== 'input') expect(event.defaultPrevented).toBe(true);
-      expect(field(unit).value).toBe(previous);
-      expect(
-        host().querySelector('[data-duration-notice][aria-live="polite"]')?.textContent?.trim(),
-      ).not.toBe('');
-    });
-  }
-
-  it('allows selection replacement, navigation and deletion', () => {
-    expect(insert('hours', '2', 'keydown').defaultPrevented).toBe(false);
-    expect(insert('hours', 'ArrowLeft', 'keydown').defaultPrevented).toBe(false);
-    expect(insert('hours', 'Backspace', 'keydown').defaultPrevented).toBe(false);
-    insert('hours', '2');
-    expect(field('hours').value).toBe('2');
-  });
   it('treats empty fields as zero without rendering duration preview text', () => {
-    insert('hours', '');
-    insert('minutes', '');
-    insert('days', '');
+    component.publicationHours.set('');
+    component.publicationMinutes.set('');
+    component.publicationDays.set('');
+    fixture.detectChanges();
     expect(component.buildUpdateRequest().publicationDurationMinutes).toBe(0);
     expect(component.durationPreview()).toContain('hasta el fin de la cohorte');
     expect(host().querySelector('.duration-preview')?.textContent).toContain(
@@ -383,7 +289,8 @@ describe('offer publication duration', () => {
     radios[0].click();
     fixture.detectChanges();
     expect(component.buildUpdateRequest().restartPublication).toBeUndefined();
-    insert('minutes', '31');
+    component.publicationMinutes.set('31');
+    fixture.detectChanges();
     expect(host().querySelector('generic-radio-group')).toBeNull();
     expect(host().textContent).toContain('Se descarta el saldo actual');
     expect(component.buildUpdateRequest().restartPublication).toBeUndefined();
@@ -396,7 +303,7 @@ describe('offer publication duration', () => {
     });
     component.customName.set('Changed');
     fixture.detectChanges();
-    expect(field('minutes').value).toBe('');
+    expect(component.publicationUntil()).toBe('');
     expect(host().querySelector('generic-radio-group')).toBeNull();
     expect(component.buildUpdateRequest().publicationDurationMinutes).toBe(0);
   });
@@ -405,7 +312,7 @@ describe('offer publication duration', () => {
     expect(host().textContent).toContain('Pausada');
     expect(host().textContent).toContain('45');
     load({ ...OFFER, active: false, publicationExpiredAt: '2026-01-01T00:00:00' });
-    expect(field('days').disabled).toBe(true);
+    expect(component.durationDisabled()).toBe(true);
     expect(host().querySelector('generic-radio-group')).toBeNull();
     expect(
       publicationState({ ...OFFER, active: false, publicationExpiredAt: '2026-01-01T00:00:00' }),
@@ -415,7 +322,7 @@ describe('offer publication duration', () => {
   it('disables duration under one minute and revalidates on submit', () => {
     fixture.componentRef.setInput('cohortEndDate', '2026-01-01');
     fixture.detectChanges();
-    expect(field('minutes').disabled).toBe(true);
+    expect(component.durationDisabled()).toBe(true);
     const requests: unknown[] = [];
     component.formSubmit.subscribe(value => requests.push(value));
     component.activeStepId.set('mechanics');
@@ -436,7 +343,7 @@ describe('offer publication duration', () => {
     fixture.detectChanges();
     expect(requests).toEqual([]);
     expect(component.durationSubmitError()).toBe(true);
-    expect(field('minutes').disabled).toBe(true);
+    expect(component.durationDisabled()).toBe(true);
   });
   it('removes restart and disables inputs when the offer expires while open', () => {
     load({ ...OFFER, publicationExpiresAt: '2026-11-30T02:01:00Z' });
@@ -445,20 +352,21 @@ describe('offer publication duration', () => {
     expect(host().querySelector('generic-radio-group')).not.toBeNull();
     vi.advanceTimersByTime(60000);
     fixture.detectChanges();
-    expect(field('minutes').disabled).toBe(true);
+    expect(component.durationDisabled()).toBe(true);
     expect(host().querySelector('generic-radio-group')).toBeNull();
     expect(component.buildUpdateRequest().active).toBeUndefined();
   });
   it('explains that changing a paused duration starts on activation', () => {
     load({ ...OFFER, active: false });
-    insert('minutes', '31');
+    component.publicationMinutes.set('31');
+    fixture.detectChanges();
     expect(host().textContent).toContain('Se descarta el saldo actual');
     expect(host().textContent).toContain('Correrá desde que la actives');
     expect(component.buildUpdateRequest().restartPublication).toBeUndefined();
   });
   it('describes the cohort deadline when removing an own duration', () => {
-    insert('hours', '');
-    insert('minutes', '');
+    component.publicationHours.set('');
+    component.publicationMinutes.set('');
     expect(component.durationChangeWarning()).toContain('hasta el fin de la cohorte');
     expect(component.durationChangeWarning()).toContain('23:59');
     expect(component.durationChangeWarning()).not.toContain('Corre desde que guardes');
@@ -473,7 +381,7 @@ describe('offer publication duration', () => {
 });
 
 describe('offer duration English feedback', () => {
-  it('formats paused balance and explains the retained empty value in English', async () => {
+  it('formats the paused balance in English', async () => {
     await TestBed.configureTestingModule({
       imports: [OfferFormComponent],
       providers: [
@@ -501,13 +409,6 @@ describe('offer duration English feedback', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Paused · balance 1 d 4 h 10 min.');
-    const input = host.querySelector<HTMLInputElement>('[data-duration="hours"] input')!;
-    input.value = '24';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.detectChanges();
-    expect(host.textContent).toContain('Hours: Accepts values from 0 to 23.');
-    expect(host.textContent).toContain('The previous value was kept (empty).');
-    expect(input.value).toBe('');
     fixture.destroy();
   });
 });
