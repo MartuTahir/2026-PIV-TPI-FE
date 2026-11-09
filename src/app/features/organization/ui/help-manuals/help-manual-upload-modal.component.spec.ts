@@ -1,7 +1,9 @@
 import { type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpManualAudience, HELP_MANUAL_AUDIENCES } from '../../data-access/help-manuals.models';
 import { HelpManualUploadModalComponent } from './help-manual-upload-modal.component';
@@ -160,5 +162,9 @@ describe('HelpManualUploadModalComponent', () => {
     } as unknown as DragEvent;
     instance.onDrop(event);
     expect(instance.selectedFile()?.name).toBe('manual.pdf');
+  });
+
+  it('traps the focus of its modal through OverlayFocusDirective', () => {
+    expect(fixture.debugElement.query(By.directive(OverlayFocusDirective))).not.toBeNull();
   });
 });

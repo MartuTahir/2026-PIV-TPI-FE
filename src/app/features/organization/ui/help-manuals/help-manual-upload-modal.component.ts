@@ -41,7 +41,8 @@ import {
  * dialog cannot be dismissed. The chosen file can be previewed before uploading, or replaced.
  *
  * The focus stays trapped while it is open and goes back to the button that opened it
- * (`OverlayFocusDirective`).
+ * (`OverlayFocusDirective`, which applies by its
+ * `generic-modal` selector to the modal of the template, so importing it is what turns it on).
  */
 @Component({
   selector: 'app-help-manual-upload-modal',

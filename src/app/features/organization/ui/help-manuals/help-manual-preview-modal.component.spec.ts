@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpManualPreviewModalComponent } from './help-manual-preview-modal.component';
 
@@ -96,5 +98,9 @@ describe('HelpManualPreviewModalComponent', () => {
     fixture.detectChanges();
     expect(root().textContent).toContain('El manual ya no existe.');
     expect(root().querySelector('iframe')).toBeNull();
+  });
+
+  it('traps the focus of its modal through OverlayFocusDirective', () => {
+    expect(fixture.debugElement.query(By.directive(OverlayFocusDirective))).not.toBeNull();
   });
 });
