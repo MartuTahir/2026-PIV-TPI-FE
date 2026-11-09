@@ -133,6 +133,18 @@ describe('toCatalogOfferView', () => {
     expect(view.publicationExpiry).toBeNull();
   });
 
+  it('writes the sold units in singular for one and plural otherwise', () => {
+    const soldOf = (unitsSold: number): string =>
+      toCatalogOfferView(
+        i18n,
+        offer({ totalStock: 10, availableStock: 10 - unitsSold, unitsSold }),
+        'ACTIVE',
+      ).sold;
+    expect(soldOf(0)).toBe('0 vendidas');
+    expect(soldOf(1)).toBe('1 vendida');
+    expect(soldOf(2)).toBe('2 vendidas');
+  });
+
   it('falls back to an empty effect when the backend sent no summary', () => {
     expect(toCatalogOfferView(i18n, offer({ effectSummary: undefined }), 'ACTIVE').effect).toBe('');
   });

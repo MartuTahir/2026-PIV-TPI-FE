@@ -78,7 +78,7 @@ describe('BottomNavComponent', () => {
       fixture.detectChanges();
 
       expect(moreButton()?.getAttribute('aria-expanded')).toBe('true');
-      expect(moreLinks().map(link => link.textContent?.trim())).toEqual(['Mercado']);
+      expect(moreLinks().map(link => link.textContent?.trim())).toEqual(['Tienda']);
       expect(moreLinks()[0].getAttribute('href')).toBe('/marketplace');
     });
 

@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -14,6 +14,8 @@ import {
   RetestBatch,
   RetestBatchesResponse,
   RetestCandidatesResponse,
+  normalizeRetestBatch,
+  normalizeRetestCandidate,
 } from './challenge-retest.models';
 
 /**
@@ -60,10 +62,11 @@ export class ChallengeRetestService {
    * @returns the attempts, oldest first
    */
   candidates(challengeId: string): Observable<RetestCandidatesResponse> {
-    return this.httpService.get<RetestCandidatesResponse>(
-      `${retestEndpoint(challengeId)}/retest-candidates`,
-      { context: this.ownErrors() },
-    );
+    return this.httpService
+      .get<RetestCandidatesResponse>(`${retestEndpoint(challengeId)}/retest-candidates`, {
+        context: this.ownErrors(),
+      })
+      .pipe(map(response => ({ candidates: response.candidates.map(normalizeRetestCandidate) })));
   }
 
   /**
@@ -72,9 +75,11 @@ export class ChallengeRetestService {
    * @returns the batches, without their attempts
    */
   batches(challengeId: string): Observable<RetestBatchesResponse> {
-    return this.httpService.get<RetestBatchesResponse>(retestBatchesEndpoint(challengeId), {
-      context: this.ownErrors(),
-    });
+    return this.httpService
+      .get<RetestBatchesResponse>(retestBatchesEndpoint(challengeId), {
+        context: this.ownErrors(),
+      })
+      .pipe(map(response => ({ batches: response.batches.map(normalizeRetestBatch) })));
   }
 
   /**
@@ -89,14 +94,12 @@ export class ChallengeRetestService {
     request: CreateRetestRequest,
     idempotencyKey: string,
   ): Observable<RetestBatch> {
-    return this.httpService.post<RetestBatch, CreateRetestRequest>(
-      retestBatchesEndpoint(challengeId),
-      request,
-      {
+    return this.httpService
+      .post<RetestBatch, CreateRetestRequest>(retestBatchesEndpoint(challengeId), request, {
         headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
         context: this.ownErrors(),
-      },
-    );
+      })
+      .pipe(map(normalizeRetestBatch));
   }
 
   /**
@@ -106,10 +109,11 @@ export class ChallengeRetestService {
    * @returns the batch
    */
   batch(challengeId: string, batchId: string): Observable<RetestBatch> {
-    return this.httpService.get<RetestBatch>(
-      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}`,
-      { context: this.ownErrors() },
-    );
+    return this.httpService
+      .get<RetestBatch>(`${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}`, {
+        context: this.ownErrors(),
+      })
+      .pipe(map(normalizeRetestBatch));
   }
 
   /**
@@ -120,11 +124,13 @@ export class ChallengeRetestService {
    * @returns the batch with the item queued again
    */
   retry(challengeId: string, batchId: string, attemptId: string): Observable<RetestBatch> {
-    return this.httpService.post<RetestBatch, Record<string, never>>(
-      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
-      {},
-      { context: this.ownErrors() },
-    );
+    return this.httpService
+      .post<RetestBatch, Record<string, never>>(
+        `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/attempts/${encodeURIComponent(attemptId)}/retry`,
+        {},
+        { context: this.ownErrors() },
+      )
+      .pipe(map(normalizeRetestBatch));
   }
 
   /**
@@ -134,11 +140,13 @@ export class ChallengeRetestService {
    * @returns the batch with the state of each reinference
    */
   authorizeAi(challengeId: string, batchId: string): Observable<RetestBatch> {
-    return this.httpService.post<RetestBatch, Record<string, never>>(
-      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/authorize-ai`,
-      {},
-      { context: this.ownErrors() },
-    );
+    return this.httpService
+      .post<RetestBatch, Record<string, never>>(
+        `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/authorize-ai`,
+        {},
+        { context: this.ownErrors() },
+      )
+      .pipe(map(normalizeRetestBatch));
   }
 
   /**
@@ -153,11 +161,13 @@ export class ChallengeRetestService {
     batchId: string,
     request: ConfirmRetestRequest,
   ): Observable<RetestBatch> {
-    return this.httpService.post<RetestBatch, ConfirmRetestRequest>(
-      `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/confirm`,
-      request,
-      { context: this.ownErrors() },
-    );
+    return this.httpService
+      .post<RetestBatch, ConfirmRetestRequest>(
+        `${retestBatchesEndpoint(challengeId)}/${encodeURIComponent(batchId)}/confirm`,
+        request,
+        { context: this.ownErrors() },
+      )
+      .pipe(map(normalizeRetestBatch));
   }
 
   /**

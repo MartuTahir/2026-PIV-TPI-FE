@@ -67,8 +67,10 @@
             class="chest-slot"
             [style.--column]="i % 7"
             [style.--row]="(i - (i % 7)) / 7"
-            [style.--mobile-column]="i % 4"
-            [style.--mobile-row]="(i - (i % 4)) / 4"
+            [style.--mobile-column]="i % 5"
+            [style.--mobile-row]="(i - (i % 5)) / 5"
+            [style.--wide-column]="i % 14"
+            [style.--wide-row]="(i - (i % 14)) / 14"
             [style.--index]="i"
           >
             <button

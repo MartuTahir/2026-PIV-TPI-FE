@@ -13,6 +13,8 @@ export const CEMETERY_SCENE: SceneArt = {
   characters: [4, 8, 4, 4].map((frames, index) => ({
     idle: { image: `${ART}/cemetery/characters/npc-${index + 1}-idle.png`, frames },
     portrait: `${ART}/cemetery/portraits/npc-${index + 1}.png`,
+    facesRight: index === 0 || index === 3,
+    scale: index === 3 ? 1.15 : 1,
   })),
   charactersFaceRight: false,
   player: {
@@ -42,6 +44,7 @@ export const CEMETERY_SCENE: SceneArt = {
       ribbonOutline: '#0c1020',
     },
   },
+  matchingBaseHeight: 14,
   props: {
     // One background pixel of the 224 px cemetery: 100 / 224. The platform tiles are 32 px crops of the pack's tileset, at its own scale.
     pixel: 0.446,
@@ -50,8 +53,8 @@ export const CEMETERY_SCENE: SceneArt = {
     plank: `${ART}/cemetery/props/plank.png`,
     bottle: `${ART}/cemetery/props/bottle.png`,
     anchor: `${ART}/cemetery/props/anchor.png`,
-    box: `${ART}/cemetery/props/box.png`,
-    barrel: `${ART}/cemetery/props/barrel.png`,
+    box: `${ART}/cemetery/props/matching-item.png`,
+    barrel: `${ART}/cemetery/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

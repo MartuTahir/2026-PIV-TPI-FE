@@ -5,7 +5,15 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
  */
 export const COMMUNITY_HELP_TOPICS: Readonly<
   Record<
-    'community' | 'reports' | 'audit' | 'moderators' | 'answers' | 'yourAnswer' | 'firstResponse',
+    | 'community'
+    | 'reports'
+    | 'audit'
+    | 'moderators'
+    | 'answers'
+    | 'yourAnswer'
+    | 'firstResponse'
+    | 'forums'
+    | 'validation',
     HelpTopic
   >
 > = {
@@ -59,5 +67,19 @@ export const COMMUNITY_HELP_TOPICS: Readonly<
     id: 'firstResponse',
     titleKey: 'community.help.firstResponse.title',
     stepKeys: ['community.help.firstResponse.step1'],
+  },
+  forums: {
+    id: 'forums',
+    titleKey: 'community.help.forums.title',
+    stepKeys: [
+      'community.help.forums.step1',
+      'community.help.forums.step2',
+      'community.help.forums.step3',
+    ],
+  },
+  validation: {
+    id: 'validation',
+    titleKey: 'community.help.validation.title',
+    stepKeys: ['community.help.validation.step1', 'community.help.validation.step2'],
   },
 };

@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -75,6 +76,13 @@ export const CORRECTION_HISTORY_AVAILABLE = new InjectionToken<boolean>(
   { factory: (): boolean => false },
 );
 
+/** The correction queue of one course and how many answers wait in each of its contents. */
+export interface CourseCorrections {
+  /** The course queue, graded answers included (HU123), each with its student (D25). */
+  readonly queue: HttpResourceRef<PendingCorrection[] | undefined>;
+  readonly pendingByContent: HttpResourceRef<PendingByContent[] | undefined>;
+}
+
 /**
  * Access to the professor's manual correction queue. The queue is anonymous
  * (HU56): nothing here reads or sends who the student is.
@@ -119,6 +127,34 @@ export class ManualCorrectionService {
     () =>
       new Map((this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge])),
   );
+
+  /**
+   * The queue and its counts of one course, for a screen outside the course pages (the submission
+   * tracking), where the course context may not be loaded. Nothing is read without a course. Call it
+   * in an injection context.
+   * @param cohortId the course, read again whenever it changes
+   * @returns both reads of the course
+   */
+  courseCorrections(cohortId: () => string | undefined): CourseCorrections {
+    const query = (): string | undefined => {
+      const id = cohortId();
+      return id ? `cohortId=${encodeURIComponent(id)}` : undefined;
+    };
+    return {
+      queue: this.httpService.resource<PendingCorrection[]>(() => {
+        const course = query();
+        return course
+          ? { url: `${QUEUE_WITH_GRADED_PATH}&${course}`, context: skipErrorToast() }
+          : undefined;
+      }),
+      pendingByContent: this.httpService.resource<PendingByContent[]>(() => {
+        const course = query();
+        return course
+          ? { url: `${PENDING_BY_CONTENT_PATH}?${course}`, context: skipErrorToast() }
+          : undefined;
+      }),
+    };
+  }
 
   /**
    * Settles the grade of one open answer. Grading is an imperative mutation,

@@ -35,7 +35,7 @@ describe('ManageMarketHeaderComponent', () => {
   it('links the four sections of the professor market, in order; the movements live in the sidebar', async () => {
     await render('store');
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
-      'Tienda',
+      'Catálogo',
       'Metas colaborativas',
       'Subastas',
       'Cofres',
@@ -55,7 +55,7 @@ describe('ManageMarketHeaderComponent', () => {
     expect(elementOf(fixture).querySelector('h1')?.textContent?.trim()).toBe(
       'Subastas · Programación II · Comisión 2',
     );
-    expect(textOf(fixture)).toContain('Mercado del curso');
+    expect(textOf(fixture)).toContain('Tienda del curso');
   });
 
   function heading(): string | undefined {

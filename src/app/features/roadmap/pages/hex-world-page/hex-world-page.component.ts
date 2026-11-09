@@ -155,6 +155,7 @@ import { MarketAccessComponent } from '../../ui/market-access/market-access.comp
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
 import type { StudentChestStatus } from '../../domain/chest-game';
+import { RewardChestStatus } from '../../data-access/chest-game/reward-chest-status';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -620,19 +621,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private chestOpener: HTMLElement | null = null;
 
   private readonly chestGame = inject(CHEST_GAME);
-  protected readonly chestStatus = signal<StudentChestStatus | null>(null);
+  private readonly chestStatusState = new RewardChestStatus();
+  protected readonly chestStatus = this.chestStatusState.status;
+
+  private syncRewardChestAvailability(): void {
+    this.world3d.setRewardChestAvailable(
+      this.isStudentSession() &&
+        this.chestStatusState.availableAt(this.chestNow()) &&
+        !this.chestCourseId() &&
+        !this.inShop(),
+    );
+  }
 
   private async refreshChestStatus(courseId: string): Promise<void> {
-    try {
-      const status = await this.chestGame.getStatus(courseId);
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(status);
-        this.scheduleChestRefresh(courseId, status);
-      }
-    } catch {
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(null);
-      }
+    if (this.worldPageDestroyed || this.aid() !== courseId) return;
+    this.chestNow.set(Date.now());
+    const status = await this.chestStatusState.refresh(courseId, () =>
+      this.chestGame.getStatus(courseId),
+    );
+    if (status && !this.worldPageDestroyed && this.aid() === courseId) {
+      this.scheduleChestRefresh(courseId, status);
     }
   }
 
@@ -722,6 +730,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const opener = this.chestOpener;
     this.chestOpener = null;
     if (opener?.isConnected) opener.focus();
+  }
+
+  protected markChestStarted(): void {
+    this.chestStatusState.invalidate();
   }
 
   protected celebrateChest(): void {
@@ -1449,14 +1461,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    effect(() => this.syncRewardChestAvailability());
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
     });
     effect(() => {
       const courseId = this.isStudentSession() ? this.aid() : '';
+      untracked(() => this.chestStatusState.select(courseId || null));
       if (!courseId) {
-        untracked(() => this.chestStatus.set(null));
         return;
       }
       void this.refreshChestStatus(courseId);
@@ -1733,6 +1746,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ),
       () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.syncRewardChestAvailability();
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
         if (savedPos) {
@@ -3224,6 +3238,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.chestStatusState.select(null);
     this.closeFeedback();
     this.cancelFeedbackRead.complete();
     this.stageMusic.stop();

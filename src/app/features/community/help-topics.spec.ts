@@ -32,8 +32,10 @@ describe('COMMUNITY_HELP_TOPICS', () => {
       'audit',
       'community',
       'firstResponse',
+      'forums',
       'moderators',
       'reports',
+      'validation',
       'yourAnswer',
     ]);
   });
@@ -73,6 +75,17 @@ describe('COMMUNITY_HELP_TOPICS', () => {
     expect(COMMUNITY_HELP_SOURCES.moderators.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('backs the forums and validation helps with sources', () => {
+    expect(COMMUNITY_HELP_SOURCES.forums.length).toBeGreaterThanOrEqual(1);
+    expect(COMMUNITY_HELP_SOURCES.validation.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('clarifies that only the question author accepts an answer', () => {
+    expect(textOf(es, 'community.help.answers.step2')).toContain('Solo el autor de la pregunta');
+    expect(textOf(en, 'community.help.answers.step2')).toContain('Only the question author');
+    expect(textOf(pt, 'community.help.answers.step2')).toContain('Apenas o autor da pergunta');
+  });
+
   // The `community` topic predates the sources file and belongs to another team.
   it('has sources only for the topics added with evidence', () => {
     expect(Object.keys(COMMUNITY_HELP_SOURCES)).toEqual([
@@ -80,6 +93,8 @@ describe('COMMUNITY_HELP_TOPICS', () => {
       'audit',
       'moderators',
       'firstResponse',
+      'forums',
+      'validation',
     ]);
   });
 
