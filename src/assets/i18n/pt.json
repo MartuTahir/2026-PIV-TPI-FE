@@ -2322,6 +2322,41 @@
             "what": "O sistema registrou um sinal que esta tela ainda não sabe descrever.",
             "why": "É mostrado para que não passe despercebido.",
             "limit": "Um sinal automático não prova plágio nem fraude."
+          },
+          "assistantCustomization": {
+            "what": "Há arquivos de personalização do assistente que não vêm do modelo do desafio.",
+            "why": "Esses arquivos podem mudar como o assistente responde.",
+            "limit": "Pode ser uma configuração pessoal inocente."
+          },
+          "delegatedStatement": {
+            "what": "O enunciado foi colado quase inteiro em um pedido à IA.",
+            "why": "Delegar o enunciado inteiro é diferente de tirar uma dúvida.",
+            "limit": "Compartilhar o enunciado para pedir uma explicação é normal."
+          },
+          "aiRequestUnrecognizedClient": {
+            "what": "Houve um pedido à IA vindo de um cliente que a plataforma não reconhece.",
+            "why": "Pode indicar uma ferramenta diferente da prevista.",
+            "limit": "Pode ser uma versão nova do cliente."
+          },
+          "agentRevertThenPaste": {
+            "what": "Depois de desfazer uma mudança do agente, o aluno colou texto de fora.",
+            "why": "Pode ser uma tentativa de substituir o que o agente escreveu.",
+            "limit": "Também pode ser uma forma de corrigir com outro material permitido."
+          },
+          "lateAgentCompletion": {
+            "what": "Boa parte do código foi aplicada pelo agente perto do fim da tentativa.",
+            "why": "Um fechamento tardio com muito código do agente merece uma olhada.",
+            "limit": "Pode ser uma consulta legítima no final."
+          },
+          "agentTestLoop": {
+            "what": "O agente rodou testes e corrigiu muitas vezes seguidas.",
+            "why": "Um ciclo longo diz que o agente resolveu por tentativa e erro.",
+            "limit": "É uma forma habitual de trabalhar com um agente."
+          },
+          "sharedPrompt": {
+            "what": "Outro aluno do mesmo desafio fez um pedido quase idêntico à IA.",
+            "why": "Pedidos iguais podem vir de uma fonte comum.",
+            "limit": "O enunciado pode levar à mesma pergunta."
           }
         },
         "facts": {
@@ -2364,7 +2399,14 @@
           "linearAuthorship": "Muito código acrescentado e quase nada apagado",
           "firstRunSuccess": "Muito código e a primeira execução dá certo",
           "returnThenBurst": "Rajada de escrita ao voltar de uma ausência longa",
-          "unknown": "Outro sinal para verificar"
+          "unknown": "Outro sinal para verificar",
+          "assistantCustomization": "Arquivos de personalização do assistente no espaço de trabalho",
+          "delegatedStatement": "Enunciado delegado ao assistente",
+          "aiRequestUnrecognizedClient": "Pedido de IA de um cliente não reconhecido",
+          "agentRevertThenPaste": "Desfez uma mudança do agente e colou texto",
+          "lateAgentCompletion": "O agente completou o trabalho perto do fim",
+          "agentTestLoop": "Ciclo repetido de testes com o agente",
+          "sharedPrompt": "Mesmo pedido à IA que outro aluno"
         }
       },
       "minuteHint": "0–59",
@@ -2673,6 +2715,38 @@
         "browserConsoleLog": {
           "name": "Mensagens do console da pré-visualização",
           "help": "O aplicativo informou as mensagens que a página do aluno escreveu no console (por exemplo com console.log), encurtadas, sem segredos e agrupadas por repetição. Mostra o que a página imprimiu; não mostra o que o aluno digitou nas ferramentas de desenvolvimento nem prova uso indevido por si só."
+        },
+        "aiPolicyDenied": {
+          "name": "Pedido ao assistente recusado pela política",
+          "help": "O servidor recusou um pedido porque a política da tentativa não o permite. Indica o motivo registrado."
+        },
+        "aiToolCall": {
+          "name": "Ferramenta do agente chamada",
+          "help": "O agente pediu para usar uma ferramenta, por exemplo editar um arquivo. Diz se era permitida."
+        },
+        "aiTurnFinished": {
+          "name": "Turno do agente concluído",
+          "help": "Um turno do agente terminou, com a quantidade de passos, tokens e o motivo do fechamento."
+        },
+        "agentEditApplied": {
+          "name": "Edição do agente aplicada",
+          "help": "Uma mudança proposta pelo agente apareceu aplicada no editor."
+        },
+        "agentEditReverted": {
+          "name": "Edição do agente desfeita",
+          "help": "O aluno desfez uma mudança que o agente tinha aplicado."
+        },
+        "ideAiSettingsChanged": {
+          "name": "Ajuste de IA do editor modificado",
+          "help": "Mudou um ajuste do editor relacionado à IA. Registra-se a impressão digital dos valores, não os valores."
+        },
+        "agentEditProposed": {
+          "name": "Edição proposta pelo agente",
+          "help": "O agente propôs uma mudança que o aluno ainda não resolveu."
+        },
+        "agentEditResolved": {
+          "name": "Edição do agente resolvida",
+          "help": "O aluno aceitou, recusou ou modificou uma mudança proposta pelo agente."
         }
       },
       "values": {
@@ -2868,7 +2942,14 @@
         "sharedDevice": "Outro aluno da turma trabalhou do mesmo equipamento.",
         "linearAuthorship": "Foi acrescentado muito código sem apagar quase nada.",
         "firstRunSuccess": "Muito código escrito e a primeira execução passa sem falhas.",
-        "returnThenBurst": "Digitou muito direto, sem colar, ao voltar de uma ausência longa."
+        "returnThenBurst": "Digitou muito direto, sem colar, ao voltar de uma ausência longa.",
+        "assistantCustomization": "Arquivos de personalização do assistente no espaço de trabalho",
+        "delegatedStatement": "Enunciado delegado ao assistente",
+        "aiRequestUnrecognizedClient": "Pedido de IA de um cliente não reconhecido",
+        "agentRevertThenPaste": "Desfez uma mudança do agente e colou texto",
+        "lateAgentCompletion": "O agente completou o trabalho perto do fim",
+        "agentTestLoop": "Ciclo repetido de testes com o agente",
+        "sharedPrompt": "Mesmo pedido à IA que outro aluno"
       }
     },
     "gaps": {
@@ -3076,7 +3157,8 @@
           "testSummary": "Resumo do teste",
           "testsPassed": "Aprovado",
           "testsFailed": "Falharam",
-          "testsSkipped": "Omitido"
+          "testsSkipped": "Omitido",
+          "launchedBy": "Iniciada por"
         },
         "ai": {
           "interactionKey": "Chave de interação",
@@ -3086,7 +3168,13 @@
           "request": {
             "clientRequestId": "Identificador de solicitação",
             "aiPolicy": "Política de IA",
-            "contextDigest": "Pegada de contexto"
+            "contextDigest": "Pegada de contexto",
+            "attemptMode": "Modo da tentativa",
+            "hintStep": "Degrau de dica",
+            "intentLabel": "Intenção detectada",
+            "client": "Cliente",
+            "initiator": "Quem iniciou",
+            "contextFiles": "Arquivos de contexto"
           },
           "response": {
             "state": "Estado",
@@ -3204,6 +3292,10 @@
           "student": "Envio do aluno",
           "autoPeriodic": "Envio automático periódico",
           "submit": "Envio da entrega"
+        },
+        "launcher": {
+          "STUDENT": "O aluno",
+          "AGENT": "O agente"
         }
       },
       "flagged": {
@@ -3391,6 +3483,89 @@
       "viewFlagged": "Ver só os eventos marcados",
       "filtering": "Mostrando só os {{ count }} eventos marcados com um sinal.",
       "clear": "Ver todos os eventos"
+    },
+    "aiUsage": {
+      "title": "Uso de IA na tentativa",
+      "loadError": {
+        "title": "Não foi possível carregar o uso de IA",
+        "description": "Tente de novo em alguns segundos."
+      },
+      "empty": {
+        "title": "Sem atividade de IA",
+        "description": "Nesta tentativa não foram registrados pedidos nem edições do assistente."
+      },
+      "stats": {
+        "label": "Resumo do uso de IA",
+        "messages": "Mensagens ao assistente",
+        "messagesHint": "Tutor {{ tutor }} · Consulta {{ ask }} · Agente {{ agent }}",
+        "steps": "Passos",
+        "tokens": "Tokens",
+        "tokensHint": "Entrada {{ prompt }} · Saída {{ completion }}"
+      },
+      "indicators": {
+        "asksSolution": "Pedidos da solução",
+        "reAsks": "Perguntas repetidas",
+        "followedByEdit": "Pedidos seguidos de uma edição",
+        "followedByRun": "Pedidos seguidos de uma execução",
+        "withoutActivity": "Pedidos sem atividade depois",
+        "finalSimilarity": "Semelhança do código final com o que a IA disse"
+      },
+      "origin": {
+        "title": "Origem das linhas do código final",
+        "lines": "{{ lines }} linhas ({{ percent }} %)",
+        "note": "É uma estimativa pelo momento de aparição: diz como cada linha apareceu, não quem a escreveu.",
+        "keys": {
+          "human": "Escritas à mão",
+          "agentApplied": "Aplicadas pelo agente",
+          "agentAppliedThenEdited": "Aplicadas pelo agente e depois editadas",
+          "aiPasted": "Coladas da IA",
+          "unknown": "Não determinadas"
+        }
+      },
+      "turns": {
+        "title": "Turnos do agente",
+        "item": "Turno de {{ time }} · {{ steps }} passos",
+        "reasons": {
+          "end": "terminou",
+          "cap": "atingiu o limite",
+          "cancelled": "cancelado",
+          "error": "com erro"
+        }
+      },
+      "denials": "A política da tentativa recusou {{ count }} pedidos do assistente.",
+      "policy": {
+        "NONE": "Sem IA",
+        "SOCRATIC_TUTOR": "Tutor socrático",
+        "ASSISTED": "Assistido",
+        "AGENT": "Agente"
+      },
+      "mode": {
+        "PRACTICE": "Prática",
+        "ASSESSMENT": "Avaliação"
+      }
+    },
+    "aiTurn": {
+      "loadError": {
+        "title": "Não foi possível carregar o turno",
+        "description": "Tente de novo em alguns segundos."
+      },
+      "summary": "{{ steps }} passos · {{ tokens }} tokens · {{ reason }}",
+      "noSteps": "O turno não registrou passos.",
+      "step": "Passo {{ index }}",
+      "lines": "+{{ added }} / −{{ removed }} linhas",
+      "denied": "Não permitido",
+      "classification": {
+        "AGENT_APPLIED": "Aplicado e mantido",
+        "AGENT_APPLIED_THEN_EDITED": "Aplicado e depois editado",
+        "DISCARDED": "Descartado",
+        "HUMAN": "Escrito à mão",
+        "UNKNOWN": "Não determinado"
+      },
+      "decision": {
+        "ACCEPTED": "O aluno aceitou",
+        "REJECTED": "O aluno recusou",
+        "MODIFIED": "O aluno modificou"
+      }
     }
   },
   "teacherCatalog": {
@@ -3839,7 +4014,8 @@
     "allowedItemEffects": "O que faz: limita quais efeitos de itens valem: Escudo (absorve uma falha), Potenciador de XP (×1,5) e Potenciador de moedas (×2). Quando: permita só os que não distorçam a avaliação. Atenção: sem marcar nenhum, TODOS são permitidos.",
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
     "llmAllowed": "O que faz: permite que o desafio tenha uma variante gerada com um modelo de linguagem (LLM). Quando: para prática adaptada. Atenção: a variante depende do serviço de IA e sua experiência é calculada pela complexidade.",
-    "resultsVisibility": "O que faz: quando os alunos veem sua nota e veredicto: Ao corrigir (assim que é corrigido) ou Depois da data limite. Quando: Depois da data limite evita que circulem resultados antes que todos entreguem. Atenção: com essa opção ninguém vê a nota até vencer o prazo."
+    "resultsVisibility": "O que faz: quando os alunos veem sua nota e veredicto: Ao corrigir (assim que é corrigido) ou Depois da data limite. Quando: Depois da data limite evita que circulem resultados antes que todos entreguem. Atenção: com essa opção ninguém vê a nota até vencer o prazo.",
+    "assessmentAiCeiling": "O que faz: define até onde a IA pode ajudar quando este desafio é feito como avaliação: Sem IA, Tutor socrático, Assistido ou Agente. Quando: ao permitir IA no desafio; é obrigatório e não tem valor padrão. Atenção: o nó do roadmap escolhe a própria política e o teto a limita, nunca a amplia."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -34909,7 +35085,25 @@
       "thresholdOver": "Aprova com mais de {{ value }}.",
       "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
       "aiCeilingLabel": "Teto de IA na avaliação (obrigatório)",
-      "aiCeilingRequired": "Escolha até onde a IA pode ajudar em uma avaliação deste desafio."
+      "aiCeilingRequired": "Escolha até onde a IA pode ajudar em uma avaliação deste desafio.",
+      "aiCeiling": {
+        "NONE": {
+          "label": "Sem IA",
+          "description": "Em uma avaliação o aluno trabalha sem nenhuma ajuda de IA."
+        },
+        "SOCRATIC_TUTOR": {
+          "label": "Tutor socrático",
+          "description": "Apenas o tutor com perguntas e dicas, sem código resolvido."
+        },
+        "ASSISTED": {
+          "label": "Assistido",
+          "description": "Um assistente que responde dúvidas e mostra código, sem editar arquivos."
+        },
+        "AGENT": {
+          "label": "Agente",
+          "description": "Permite o modo agente, que também edita arquivos, se o nó o habilitar."
+        }
+      }
     },
     "ui": {
       "difficultyCarousel": {
