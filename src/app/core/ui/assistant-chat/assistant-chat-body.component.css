@@ -1,0 +1,105 @@
+:host {
+  display: contents;
+
+  /* Height of the input and the send button next to it. */
+  --assistant-chat-control-size: 2.75rem;
+}
+
+.assistant-chat-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-block-size: 8rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.assistant-chat-log:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.assistant-chat-message {
+  align-self: flex-start;
+  max-inline-size: 90%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--tpi-surface-subtle);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.assistant-chat-message.is-mine {
+  align-self: flex-end;
+  border-color: var(--tpi-primary);
+}
+
+/* The replies carry line breaks (numbered options, steps): keep them. */
+.assistant-chat-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.assistant-chat-examples-label {
+  margin: var(--space-2) 0 var(--space-1);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.assistant-chat-examples {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-chat-status {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.assistant-chat-status:empty {
+  display: none;
+}
+
+.assistant-chat-composer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.assistant-chat-input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.assistant-chat-send {
+  flex: none;
+  inline-size: var(--assistant-chat-control-size);
+  block-size: var(--assistant-chat-control-size);
+  min-inline-size: var(--assistant-chat-control-size);
+  padding: 0;
+  justify-content: center;
+}
+
+.assistant-chat-send-icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,0 +1,64 @@
+@let target = active();
+<div class="assistant-chat">
+  @if (open()) {
+    <aside class="assistant-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
+      <header class="assistant-chat-header">
+        <span class="assistant-chat-badge" aria-hidden="true">
+          <generic-icon [name]="target.icon" />
+        </span>
+        <div class="assistant-chat-heading">
+          <h2 class="assistant-chat-title" [id]="titleId">{{ target.title }}</h2>
+          <p class="assistant-chat-legend">{{ target.legend }}</p>
+        </div>
+        <button
+          genericIconButton
+          type="button"
+          size="sm"
+          [attr.aria-label]="'assistantChat.close' | t"
+          (click)="close($event)"
+        >
+          <generic-icon name="close" aria-hidden="true" />
+        </button>
+      </header>
+
+      @if (hasSelector()) {
+        <generic-segmented
+          size="sm"
+          [fullWidth]="true"
+          [label]="'assistantChat.selectorLabel' | t"
+          [options]="options()"
+          [value]="activeId()"
+          (valueChange)="select($event)"
+        />
+        @for (note of unavailableNotes(); track note) {
+          <p class="assistant-chat-note">{{ note }}</p>
+        }
+      }
+
+      <app-assistant-chat-body
+        [target]="target"
+        [messages]="messages()"
+        [pending]="pending()"
+        [sending]="sending()"
+        [notice]="notice()"
+        [(draft)]="draft"
+        (send)="send.emit()"
+      />
+    </aside>
+  }
+
+  <generic-tooltip [text]="'assistantChat.open' | t" position="left">
+    <button
+      genericButton
+      type="button"
+      variant="primary"
+      class="assistant-chat-launcher"
+      [attr.aria-label]="(open() ? 'assistantChat.close' : 'assistantChat.open') | t"
+      [attr.aria-expanded]="open()"
+      [attr.aria-controls]="open() ? panelId : null"
+      (click)="toggle($event)"
+    >
+      <generic-icon [name]="target.icon" aria-hidden="true" />
+    </button>
+  </generic-tooltip>
+</div>

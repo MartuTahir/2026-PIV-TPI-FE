@@ -39531,5 +39531,29 @@
         }
       }
     }
+  },
+  "assistantChat": {
+    "agentLabel": "Material",
+    "open": "Abrir o assistente",
+    "close": "Fechar o assistente",
+    "selectorLabel": "O que você quer consultar?",
+    "you": "Você",
+    "thinking": "{{ name }} está procurando a resposta…",
+    "send": "Enviar",
+    "examples": "Tente perguntar:"
+  },
+  "helpAssistant": {
+    "label": "Ajuda",
+    "title": "Ajuda da plataforma",
+    "legend": "Eu explico como usar a plataforma.",
+    "author": "Ajuda",
+    "emptyTitle": "Como você usa a plataforma?",
+    "emptyBody": "Respondo com o manual de ajuda. Não conheço o conteúdo dos seus cursos.",
+    "placeholder": "Pergunte como fazer algo…",
+    "failure": {
+      "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",
+      "blocked": "Não consegui processar essa mensagem. Revise e tente novamente.",
+      "failed": "Não foi possível enviar sua mensagem. Tente novamente."
+    }
   }
 }

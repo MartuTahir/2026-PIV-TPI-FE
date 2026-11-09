@@ -277,4 +277,8 @@ export const API = {
   helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,
   helpManualFile: (id: string) =>
     `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}/file`,
+  // Help chat: one turn per POST; `DELETE` closes the session and erases its history.
+  helpChat: `${API_BASE}/api/llm/v1/help/chat`,
+  helpChatSession: (sessionId: string) =>
+    `${API_BASE}/api/llm/v1/help/chat/${encodeURIComponent(sessionId)}`,
 } as const;

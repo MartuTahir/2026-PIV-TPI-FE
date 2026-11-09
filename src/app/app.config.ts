@@ -39,6 +39,8 @@ import { provideI18n } from './core/i18n';
 import { provideSystemLanguage } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
+import { ASSISTANT_HELP_OFFER } from './core/ui/assistant-chat/assistant-chat-help';
+import { HelpAssistantStore } from './features/help/pages/help-assistant/help-assistant.store';
 import { SoberAccentService } from './core/accent/sober-accent.service';
 
 /**
@@ -47,6 +49,8 @@ import { SoberAccentService } from './core/accent/sober-accent.service';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
+    // The help bot is also a destination of the course agent's panel.
+    { provide: ASSISTANT_HELP_OFFER, useExisting: HelpAssistantStore },
     provideRouter(
       routes,
       withComponentInputBinding(),

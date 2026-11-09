@@ -58,8 +58,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
+    'useHelpChat',
   ],
   PROFESSOR: [
+    'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
     'readCourseContent',
@@ -117,6 +119,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'startCourseCalibration',
   ],
   GESTOR: [
+    'useHelpChat',
     'editRoadmap',
     'readCourseContent',
     'readCourseAttendance',
@@ -152,6 +155,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortPracticalSummary',
   ],
   ADMIN: [
+    'useHelpChat',
     'editRoadmap',
     'sendStudentNotices',
     'readUsers',

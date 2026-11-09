@@ -450,6 +450,11 @@ const RULES = {
    * a ninguna organización, así que es una capacidad de plataforma.
    */
   manageHelpManuals: ['ADMIN'],
+  /**
+   * The help chatbot (`POST /llm/v1/help/chat`). llm-service answers every audience with its own
+   * manual, and 403s a person with none of the four `llm.help-*.read` grants.
+   */
+  useHelpChat: ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
@@ -600,6 +605,13 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   managePlatformOrganizationDomains: ['platform.organization.write'],
   /** Subir y retirar manuales de ayuda: lectura para ver el catálogo, escritura para subir/retirar. */
   manageHelpManuals: ['llm.help-manual.read', 'llm.help-manual.write'],
+  // Any one of the four audiences' grants opens the chat (the permission check is "some").
+  useHelpChat: [
+    'llm.help-student.read',
+    'llm.help-professor.read',
+    'llm.help-gestor.read',
+    'llm.help-admin.read',
+  ],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],

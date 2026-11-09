@@ -39531,5 +39531,29 @@
         }
       }
     }
+  },
+  "assistantChat": {
+    "agentLabel": "Course material",
+    "open": "Open the assistant",
+    "close": "Close the assistant",
+    "selectorLabel": "What do you want to ask about?",
+    "you": "You",
+    "thinking": "{{ name }} is looking for the answer…",
+    "send": "Send",
+    "examples": "Try asking:"
+  },
+  "helpAssistant": {
+    "label": "Help",
+    "title": "Platform help",
+    "legend": "I explain how to use the platform.",
+    "author": "Help",
+    "emptyTitle": "How do you use the platform?",
+    "emptyBody": "I answer from the help manual. I do not know the content of your courses.",
+    "placeholder": "Ask how to do something…",
+    "failure": {
+      "unavailable": "I cannot answer from here right now. Try again later.",
+      "blocked": "I could not process that message. Check it and try again.",
+      "failed": "Your message could not be sent. Try again."
+    }
   }
 }

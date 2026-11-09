@@ -11,6 +11,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -23,15 +24,19 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { RegionalFormatService } from '../../../../core/format';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
+import { ASSISTANT_HELP_OFFER } from '../../../../core/ui/assistant-chat/assistant-chat-help';
+import { AssistantChatBodyComponent } from '../../../../core/ui/assistant-chat/assistant-chat-body.component';
 import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import {
@@ -77,10 +82,12 @@ const KEYBOARD_STEP = 48;
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
+    GenericSegmented,
     GenericTextarea,
     GenericTooltip,
     TPipe,
     AgentSourcesComponent,
+    AssistantChatBodyComponent,
   ],
   templateUrl: './course-agent-chat.component.html',
   styleUrl: './course-agent-chat.component.css',
@@ -94,6 +101,19 @@ export class CourseAgentChatComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly regional = inject(RegionalFormatService);
+  private readonly i18n = inject(I18nPort);
+  private readonly helpBody = viewChild(AssistantChatBodyComponent);
+
+  /** The help bot as a second destination of this panel; absent where the app offers none. */
+  protected readonly help = inject(ASSISTANT_HELP_OFFER, { optional: true });
+  /** What the person picked in the selector; only meaningful while the help is offered. */
+  private readonly picked = signal<'agent' | 'help'>('agent');
+  protected readonly hasHelp = computed(() => this.help?.visible() === true);
+  protected readonly onHelp = computed(() => this.hasHelp() && this.picked() === 'help');
+  protected readonly destinations = computed<GenericSegmentedOption[]>(() => [
+    { value: 'agent', label: this.i18n.t('assistantChat.agentLabel') },
+    { value: 'help', label: this.help?.target().label ?? '' },
+  ]);
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
@@ -194,6 +214,15 @@ export class CourseAgentChatComponent {
   protected clock(createdAt: string): string {
     const instant = messageInstant(createdAt);
     return instant ? this.regional.time(instant) : '';
+  }
+
+  /** Switches between the course agent and the help bot, and leaves the cursor in the composer. */
+  pick(value: string): void {
+    this.picked.set(value === 'help' ? 'help' : 'agent');
+    this.afterRender(() => {
+      if (this.onHelp()) this.helpBody()?.focusComposer();
+      else this.focusComposerOrLog();
+    });
   }
 
   toggle(event?: MouseEvent): void {
