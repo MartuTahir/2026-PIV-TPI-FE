@@ -21,7 +21,7 @@
     [hint]="chosenDescription()"
     [options]="options()"
     [chars]="presetChars()"
-    [value]="rubricRef()?.id ?? ''"
+    [(value)]="selectedPreset"
     [error]="presetError()"
     (valueChange)="choose($event)"
   />

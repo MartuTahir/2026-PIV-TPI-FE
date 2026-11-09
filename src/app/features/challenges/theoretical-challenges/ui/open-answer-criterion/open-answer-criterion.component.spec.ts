@@ -48,6 +48,10 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       ?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
   };
+  const modalButton = (label: string): HTMLElement | undefined =>
+    [...host().querySelectorAll<HTMLElement>('generic-confirm-modal button')].find(
+      button => button.textContent?.trim() === label,
+    );
   const improve = (): HTMLElement | undefined =>
     [...host().querySelectorAll<HTMLElement>('generic-button')].find(element =>
       element.textContent?.includes('Mejorar con IA'),
@@ -150,6 +154,54 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
 
     expect(fixture.componentInstance.text()).toBe('Mi criterio');
     expect(text()).toContain('¿Reemplazar tu criterio?');
+  });
+
+  it('swaps a predefined rubric the professor did not edit without asking', () => {
+    setup({ applyDefault: true });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('¿Reemplazar tu criterio?');
+    expect(fixture.componentInstance.text()).toBe('Criterio de comparison');
+    expect(fixture.componentInstance.rubricRef()).toEqual({ id: 'comparison', version: 1 });
+  });
+
+  it('asks again once the professor edited the predefined rubric', () => {
+    setup({ applyDefault: true });
+    textarea().value.set('Criterio de general, ajustado');
+    fixture.detectChanges();
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Criterio de general, ajustado');
+    expect(text()).toContain('¿Reemplazar tu criterio?');
+  });
+
+  it('replaces what the professor wrote once they confirm', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    modalButton('Reemplazar')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Criterio de comparison');
+    expect(select()?.value()).toBe('comparison');
+  });
+
+  it('puts the select back on the applied rubric when the professor cancels', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    modalButton('Cancelar')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.text()).toBe('Mi criterio');
+    expect(fixture.componentInstance.rubricRef()).toBeNull();
+    expect(select()?.value()).toBe('');
   });
 
   it('marks the replace confirmation as destructive, since it drops what was written', () => {

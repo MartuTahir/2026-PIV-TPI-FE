@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -181,6 +182,12 @@ export class OpenAnswerCriterionComponent {
     () => this.catalog().find(rubric => rubric.id === this.rubricRef()?.id)?.description ?? '',
   );
 
+  /**
+   * The option the select shows. It follows the applied rubric, and goes back to it when the
+   * professor cancels a replacement, so the select never shows a rubric that was not applied.
+   */
+  protected readonly selectedPreset = linkedSignal(() => this.rubricRef()?.id ?? '');
+
   /** The rubric waiting for the professor to confirm replacing what they wrote. */
   protected readonly pendingRubric = signal<OpenAnswerRubric | null>(null);
   protected readonly confirmOpen = signal(false);
@@ -274,7 +281,8 @@ export class OpenAnswerCriterionComponent {
   }
 
   /**
-   * The professor picked a predefined rubric. Replacing text they wrote asks first.
+   * The professor picked a predefined rubric. Replacing text they wrote asks first; an empty field,
+   * or a predefined rubric they did not edit (it still has its reference), is replaced at once.
    * @param id the rubric picked; empty when they picked the placeholder
    */
   protected choose(id: string | undefined): void {
@@ -282,7 +290,11 @@ export class OpenAnswerCriterionComponent {
     if (!rubric || rubric.id === this.rubricRef()?.id) {
       return;
     }
-    if (this.text().trim() === '' || this.text() === rubric.gradingInstructions) {
+    if (
+      this.text().trim() === '' ||
+      this.rubricRef() !== null ||
+      this.text() === rubric.gradingInstructions
+    ) {
       this.apply(rubric);
       return;
     }
@@ -298,8 +310,10 @@ export class OpenAnswerCriterionComponent {
     this.pendingRubric.set(null);
   }
 
+  /** The professor kept what they wrote: the select goes back to the rubric still applied. */
   protected cancelReplace(): void {
     this.pendingRubric.set(null);
+    this.selectedPreset.set(this.rubricRef()?.id ?? '');
   }
 
   /** Asks the assistant. It takes around 15 seconds; "Cancel" gives up the wait. */
