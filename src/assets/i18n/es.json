@@ -563,7 +563,8 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario.",
       "ROADMAP_RULE_SELF_REFERENCE": "La regla exige un elemento de esta misma sección. Quitalo y guardá de nuevo.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "La regla exige un nodo opcional, que el alumno puede saltear. Quitalo y guardá de nuevo.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones.",
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Retiraste tu oferta, ya no podés pujar en esta subasta."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -6594,7 +6595,8 @@
       "discountPercent": "{{ percent }}% OFF",
       "dealWasTerm": "Precio anterior",
       "dealEndsIn": "Termina en {{ hours }} h",
-      "sold": "{{ n }} vendidas",
+      "soldOne": "{{ n }} vendida",
+      "soldMany": "{{ n }} vendidas",
       "status": {
         "ACTIVE": "Activa",
         "INACTIVE": "Pausada",
@@ -7432,8 +7434,15 @@
         "raiseTo": "Mejorar mi puja a {{ n }} monedas",
         "raiseOne": "Mejorar mi puja a {{ n }} moneda",
         "sending": "Puja enviada",
-        "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar."
-      }
+        "outbid": "Te superaron. Pujá de nuevo para recuperar el primer lugar.",
+        "excludedNotice": "Retiraste tu oferta, ya no podés pujar en esta subasta"
+      },
+      "withdrawConfirm": {
+        "title": "¿Retirar tu oferta?",
+        "message": "Si retirás tu oferta no vas a poder volver a pujar en esta subasta. La devolución de tus monedas puede demorar unos instantes.",
+        "confirm": "Retirar oferta"
+      },
+      "withdrawSuccessRefundPendingDetail": "Tu oferta fue retirada. La devolución de tus monedas está en proceso y puede demorar unos instantes."
     },
     "orders": {
       "statusLabel": "Estado",
@@ -8198,6 +8207,7 @@
           "hidden": "Oculta hasta el cierre",
           "hiddenShort": "Oculta",
           "none": "Todavía sin ofertas",
+          "closedNoAmount": "Ver el resultado en el detalle",
           "deserted": "Nadie ofertó"
         },
         "base": "Base: {{ amount }}",
@@ -30778,7 +30788,7 @@
         "title": "Pruebas",
         "step1": "Una prueba agrupa tests del desafío que se corrigen juntos y valen una parte de los 100 puntos.",
         "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
-        "step3": "Los puntajes de todas las pruebas tienen que sumar exactamente 100."
+        "step3": "Los pesos son relativos: el Sandbox los normaliza para que el total sea 100, así que no hace falta que sumen 100."
       },
       "scoring": {
         "title": "Modo de puntaje",
@@ -30850,6 +30860,7 @@
       "methodsMany": "{{ n }} métodos",
       "sandboxValidating": "Sandbox: validando…",
       "sandboxOk": "Sandbox: sin errores",
+      "sandboxLocalErrors": "Corregí las pruebas marcadas: hay pesos o campos inválidos",
       "sandboxOne": "Sandbox: 1 prueba con errores",
       "sandboxMany": "Sandbox: {{ n }} pruebas con errores",
       "sandboxOverlaps": " · tests repetidos entre pruebas: {{ n }}"
@@ -31043,7 +31054,7 @@
       },
       "emptyInitial": {
         "title": "Todavía no hay pruebas.",
-        "subtitle": "Cada prueba agrupa tests del desafío y vale una parte de los 100 puntos.",
+        "subtitle": "Cada prueba agrupa tests del desafío y vale una parte de la nota según su peso.",
         "byClass": "Crear una prueba por cada {{ what }} del repo",
         "add": "Agregar una prueba",
         "import": "Importar desde archivo"
@@ -38234,6 +38245,7 @@
     },
     "actions": {
       "addToCourse": "Agregar al curso",
+      "nextBlocked": "Completá los campos obligatorios de este paso para seguir.",
       "back": "Atrás",
       "save": "Guardar"
     },

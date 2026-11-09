@@ -5197,7 +5197,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).not.toBeNull();
   });
 
-  it('offers no AI criteria when the Evaluator was left unchecked at creation', () => {
+  it('still offers the evaluator control when the Evaluator was left unchecked at creation', () => {
     params.next(
       convertToParamMap({
         origin: 'course',
@@ -5209,7 +5209,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
 
-    expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    // The hint is not persisted, so it must not stop the teacher from enabling the AI evaluator later.
+    expect(fixture.componentInstance.rubricAiEnabled()).not.toBe(false);
     // The Tutor and the copilot are separate choices and stay on offer.
     expect(fixture.componentInstance.copilotOffered()).toBe(true);
   });

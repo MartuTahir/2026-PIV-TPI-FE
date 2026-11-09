@@ -563,7 +563,8 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment.",
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -6594,7 +6595,8 @@
       "discountPercent": "{{ percent }}% OFF",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
-      "sold": "{{ n }} sold",
+      "soldOne": "{{ n }} sold",
+      "soldMany": "{{ n }} sold",
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
@@ -7432,8 +7434,15 @@
         "raiseTo": "Raise my bid to {{ n }} coins",
         "raiseOne": "Raise my bid to {{ n }} coin",
         "sending": "Bid sent",
-        "outbid": "You were outbid. Bid again to get back to first place."
-      }
+        "outbid": "You were outbid. Bid again to get back to first place.",
+        "excludedNotice": "You withdrew your bid and can no longer bid in this auction"
+      },
+      "withdrawConfirm": {
+        "title": "Withdraw your bid?",
+        "message": "If you withdraw your bid, you will not be able to bid in this auction again. The refund of your coins may take a moment.",
+        "confirm": "Withdraw bid"
+      },
+      "withdrawSuccessRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing and may take a moment."
     },
     "orders": {
       "statusLabel": "Status",
@@ -8198,6 +8207,7 @@
           "hidden": "Hidden until the end",
           "hiddenShort": "Hidden",
           "none": "No bids yet",
+          "closedNoAmount": "See the result in the detail",
           "deserted": "Nobody bid"
         },
         "base": "Base: {{ amount }}",
@@ -30778,7 +30788,7 @@
         "title": "Tests",
         "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
-        "step3": "The scores of all the tests must add up to exactly 100."
+        "step3": "Weights are relative: the Sandbox normalizes them so the total is 100, so they do not need to add up to 100."
       },
       "scoring": {
         "title": "Scoring mode",
@@ -30850,6 +30860,7 @@
       "methodsMany": "{{ n }} methods",
       "sandboxValidating": "Sandbox: validating…",
       "sandboxOk": "Sandbox: no errors",
+      "sandboxLocalErrors": "Fix the marked tests: some weights or fields are invalid",
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
       "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
@@ -31043,7 +31054,7 @@
       },
       "emptyInitial": {
         "title": "There are no tests yet.",
-        "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
+        "subtitle": "Each test groups suite tests and is worth a share of the grade according to its weight.",
         "byClass": "Create one test for each {{ what }} in the repo",
         "add": "Add a test",
         "import": "Import from file"
@@ -38234,6 +38245,7 @@
     },
     "actions": {
       "addToCourse": "Add to the course",
+      "nextBlocked": "Fill in the required fields of this step to continue.",
       "back": "Back",
       "save": "Save"
     },
