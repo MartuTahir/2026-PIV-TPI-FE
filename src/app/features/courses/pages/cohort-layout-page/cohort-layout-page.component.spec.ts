@@ -102,9 +102,16 @@ describe('CohortLayoutPageComponent', () => {
     }),
   };
 
+  let balancesFailed = false;
+  const balances = { userId: 'prof-1', courses: [] };
   const accountingStub = {
     userAccounting: {
-      value: signal({ userId: 'prof-1', courses: [] }),
+      hasValue: (): boolean => !balancesFailed,
+      // Like a resource in error, `value()` throws when the balances failed.
+      value: (): typeof balances => {
+        if (balancesFailed) throw new Error('balances failed');
+        return balances;
+      },
     },
   };
 
@@ -120,6 +127,7 @@ describe('CohortLayoutPageComponent', () => {
   };
 
   beforeEach(async () => {
+    balancesFailed = false;
     can.mockReset();
     can.mockReturnValue(true);
     await TestBed.configureTestingModule({
@@ -142,6 +150,16 @@ describe('CohortLayoutPageComponent', () => {
     router = TestBed.inject(Router);
 
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
+  });
+
+  it('has no student stats, and does not throw, while the balances are in error', () => {
+    balancesFailed = true;
+    Object.defineProperty(facade, 'isStudent', { value: signal(true) });
+    facade.cohort.set(mockCohort);
+
+    const page = TestBed.createComponent(CohortLayoutPageComponent);
+
+    expect(page.componentInstance.studentStats()).toBeNull();
   });
 
   it('hides from the nav the tabs whose permission the pack lacks and the ones the sidebar has', () => {

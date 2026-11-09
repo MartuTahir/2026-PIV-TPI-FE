@@ -51,6 +51,8 @@ describe('challenge retest wire contract (snake_case)', () => {
           eligible: true,
           skip_reason: null,
           rubric_outdated: false,
+          attempt_ordinal: 2,
+          submitted_at: '2026-10-20T10:00:00Z',
         },
       ],
     });
@@ -61,6 +63,9 @@ describe('challenge retest wire contract (snake_case)', () => {
     expect(candidate.currentQuality).toBe(70);
     expect(candidate.rubricOutdated).toBe(false);
     expect(candidate.skipReason).toBeNull();
+    expect(candidate.attemptOrdinal).toBe(2);
+    expect(candidate.submittedAt).toBe('2026-10-20T10:00:00Z');
+    expect(candidate.countsForGrade).toBeNull();
   });
 
   it('asks for a batch with the idempotency key as a header and the body in snake_case', async () => {
@@ -95,8 +100,6 @@ describe('challenge retest wire contract (snake_case)', () => {
       rubric_mode: 'CURRENT',
       requested_by_user_id: 'professor-1',
       requested_at: '2026-10-30T12:00:00Z',
-      confirmed_by_user_id: null,
-      confirmed_at: null,
       summary: null,
       items: null,
     });
@@ -105,6 +108,61 @@ describe('challenge retest wire contract (snake_case)', () => {
     expect(batch.batchId).toBe('batch-1');
     expect(batch.llmPolicy).toBe('REINFER_CHANGED');
     expect(batch.confirmedAt).toBeNull();
+    expect(batch.confirmedByUserId).toBeNull();
+  });
+
+  it('normalizes an open batch whose nullable header keys are missing, as the deployed backend sends it', async () => {
+    const pending = firstValueFrom(service.batch('challenge-1', 'batch-1'));
+
+    const request = http.expectOne(`${BASE}/retest-batches/batch-1`);
+    request.flush({
+      batch_id: 'batch-1',
+      challenge_id: 'challenge-1',
+      tests_sha: 'c'.repeat(40),
+      reason: 'Fixed case 3',
+      llm_policy: 'KEEP',
+      rubric_mode: 'PINNED',
+      requested_by_user_id: 'professor-1',
+      requested_at: '2026-10-30T12:00:00Z',
+      summary: {
+        total: 1,
+        waiting: 0,
+        running: 0,
+        ready: 1,
+        rising: 1,
+        falling: 0,
+        unchanged: 0,
+        no_longer_compiling: 0,
+        failed: 0,
+        skipped: 0,
+        first_graded: 0,
+        awaiting_ai: 0,
+        ai_calls: 0,
+        finished: true,
+      },
+      items: [
+        {
+          attempt_id: 'attempt-1',
+          grading_kind: 'ENGINE',
+          status: 'DISPATCHED',
+          previous_quality: 60,
+          change: 'UP',
+          proposed_quality: 80,
+        },
+      ],
+    });
+
+    const batch = await pending;
+    expect(batch.confirmedAt).toBeNull();
+    expect(batch.confirmedByUserId).toBeNull();
+    expect(batch.items?.[0].reasonCode).toBeNull();
+    expect(batch.items?.[0].previousRevision).toBeNull();
+    expect(batch.items?.[0].runStatus).toBeNull();
+    expect(batch.items?.[0].regradeId).toBeNull();
+    expect(batch.items?.[0].adjustmentId).toBeNull();
+    expect(batch.items?.[0].aiState).toBeNull();
+    expect(batch.items?.[0].aiCalls).toBeNull();
+    expect(batch.items?.[0].failureDetail).toBeNull();
   });
 
   it('reads the summary, the attempts and the AI state of a batch as camelCase', async () => {
@@ -121,8 +179,6 @@ describe('challenge retest wire contract (snake_case)', () => {
       rubric_mode: 'PINNED',
       requested_by_user_id: 'professor-1',
       requested_at: '2026-10-30T12:00:00Z',
-      confirmed_by_user_id: null,
-      confirmed_at: null,
       summary: {
         total: 1,
         waiting: 0,
@@ -154,6 +210,8 @@ describe('challenge retest wire contract (snake_case)', () => {
           adjustment_id: null,
           ai_state: 'AWAITING_AUTHORIZATION',
           ai_calls: 3,
+          attempt_ordinal: 2,
+          submitted_at: '2026-10-20T10:00:00Z',
         },
       ],
     });
@@ -164,6 +222,8 @@ describe('challenge retest wire contract (snake_case)', () => {
     expect(batch.summary?.noLongerCompiling).toBe(0);
     expect(batch.items?.[0].aiState).toBe('AWAITING_AUTHORIZATION');
     expect(batch.items?.[0].previousQuality).toBe(50);
+    expect(batch.items?.[0].attemptOrdinal).toBe(2);
+    expect(batch.items?.[0].submittedAt).toBe('2026-10-20T10:00:00Z');
   });
 
   it('authorizes the AI spend with an empty body on its own route', async () => {
