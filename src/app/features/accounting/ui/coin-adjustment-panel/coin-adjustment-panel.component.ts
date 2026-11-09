@@ -37,6 +37,8 @@ import {
   coinGrantRecipients,
   conceptsFor,
   modesOf,
+  isNonWholeAmountKey,
+  isTypableAmount,
   parseCoinAmount,
   recipientsProblem,
   type CoinAdjustmentDraft,
@@ -170,13 +172,19 @@ export class CoinAdjustmentPanelComponent {
     read: ElementRef,
   });
 
+  /** A sign, a decimal or an exponent never reaches the amount: only whole coins are moved. */
+  protected blockNonWholeKey(event: KeyboardEvent): void {
+    if (isNonWholeAmountKey(event.key)) event.preventDefault();
+  }
+
   /**
-   * What is typed in the amount. A key that would take it over the cap of the policy is not taken:
-   * the field goes back to the last amount allowed, so nobody can write more than the maximum.
+   * What is typed in the amount. Only a whole number over 0 and within the cap of the policy is
+   * taken: anything else (a decimal, a sign, a 0 first, a pasted text) leaves the field with the
+   * last amount allowed, so nobody can write it.
    */
   protected typeAmount(text: string): void {
     const parsed = parseCoinAmount(text, this.maxAmount());
-    if ('problem' in parsed && parsed.problem === 'tooLarge') {
+    if (!isTypableAmount(text) || ('problem' in parsed && parsed.problem === 'tooLarge')) {
       // The kit field keeps its own value, and the native input shows it: both go back.
       this.amountField()?.value.set(this.amountText());
       const input = this.amountHost()?.nativeElement.querySelector<HTMLInputElement>('input');

@@ -45,7 +45,7 @@
     <generic-input
       #amountField
       type="number"
-      inputmode="decimal"
+      inputmode="numeric"
       autocomplete="off"
       [label]="'accounting.coinAdjustment.amount.label' | t"
       [hint]="
@@ -55,6 +55,7 @@
       [required]="true"
       [disabled]="busy()"
       [value]="amountText()"
+      (keydown)="blockNonWholeKey($event)"
       (valueChange)="typeAmount($event)"
     />
   </div>
@@ -190,7 +191,7 @@
       @if (total() !== null && selectedCount()) {
         ·
         {{
-          'accounting.coinAdjustment.summary.total' | t: { total: (total() | appNumber: '1.2-2') }
+          'accounting.coinAdjustment.summary.total' | t: { total: (total() | appNumber: '1.0-0') }
         }}
       }
       @if (missingKey()) {

@@ -80,7 +80,7 @@ describe('CoinAdjustmentPanelComponent', () => {
     fixture.detectChanges();
   }
 
-  function fill(amount = '50,50', concept = 'CLASS_PARTICIPATION'): void {
+  function fill(amount = '50', concept = 'CLASS_PARTICIPATION'): void {
     panel.pickConcept(concept);
     panel.amountText.set(amount);
   }
@@ -113,7 +113,7 @@ describe('CoinAdjustmentPanelComponent', () => {
     expect(drafts[0].recipients).toEqual({ target: 'SELECTED', studentIds: ['u1', 'u2', 'u3'] });
     expect([drafts[0].mode, drafts[0].amount, drafts[0].concept.code, drafts[0].reason]).toEqual([
       'credit',
-      50.5,
+      50,
       'CLASS_PARTICIPATION',
       undefined,
     ]);
@@ -201,11 +201,11 @@ describe('CoinAdjustmentPanelComponent', () => {
     panel.toggleAll(true);
     fill('100');
     expect(panel.canSubmit()).toBe(true);
-    fill('100,5');
+    fill('101');
     expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.tooLarge');
     expect(panel.canSubmit()).toBe(false);
-    fill('1,234');
-    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.decimals');
+    fill('1,5');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.format');
   });
 
   it('blocks a selection the policy does not allow', async () => {
@@ -311,5 +311,30 @@ describe('CoinAdjustmentPanelComponent', () => {
       input => input.getAttribute('type') === 'number',
     );
     expect(amount).toBeTruthy();
+  });
+
+  it('takes only whole coins over 0 while typing', async () => {
+    await render();
+    const input = host().querySelector<HTMLInputElement>('generic-input input[type="number"]')!;
+    const type = (value: string): void => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const key = (value: string): boolean => {
+      const event = new KeyboardEvent('keydown', { key: value, cancelable: true, bubbles: true });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(['.', ',', '-', 'e'].map(key)).toEqual([true, true, true, true]);
+    expect(key('5')).toBe(false);
+
+    type('0');
+    expect(panel.amountText()).toBe('');
+    type('5');
+    expect(panel.amountText()).toBe('5');
+    type('5.5');
+    expect(panel.amountText()).toBe('5');
+    expect(input.value).toBe('5');
   });
 });

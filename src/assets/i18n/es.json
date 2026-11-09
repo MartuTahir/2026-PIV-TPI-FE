@@ -17392,14 +17392,13 @@
       },
       "amount": {
         "label": "Monto por alumno",
-        "hint": "Máximo por alumno: {{ max }}. Hasta 2 decimales, con coma o punto.",
+        "hint": "Máximo por alumno: {{ max }}. Solo números enteros, mayores que 0.",
         "errors": {
           "required": "Escribí el monto.",
-          "format": "Escribí solo números, con coma o punto para los decimales.",
-          "decimals": "Usá hasta 2 decimales.",
+          "format": "Escribí un número entero, sin comas ni puntos.",
           "positive": "El monto tiene que ser mayor que 0.",
           "tooLarge": "El monto no puede superar {{ max }} por alumno.",
-          "server": "Revisá el monto: tiene que ser mayor que 0, con hasta 2 decimales y dentro del máximo."
+          "server": "Revisá el monto: tiene que ser un número entero mayor que 0 y dentro del máximo."
         }
       },
       "missing": {

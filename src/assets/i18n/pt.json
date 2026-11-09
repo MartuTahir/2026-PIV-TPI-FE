@@ -17389,14 +17389,13 @@
       },
       "amount": {
         "label": "Valor por aluno",
-        "hint": "Máximo por aluno: {{ max }}. Até 2 casas decimais, com vírgula ou ponto.",
+        "hint": "Máximo por aluno: {{ max }}. Só números inteiros, maiores que 0.",
         "errors": {
           "required": "Escreva o valor.",
-          "format": "Escreva apenas números, com vírgula ou ponto para os decimais.",
-          "decimals": "Use até 2 casas decimais.",
+          "format": "Escreva um número inteiro, sem vírgulas nem pontos.",
           "positive": "O valor deve ser maior que 0.",
           "tooLarge": "O valor não pode passar de {{ max }} por aluno.",
-          "server": "Revise o valor: maior que 0, até 2 casas decimais e dentro do máximo."
+          "server": "Revise o valor: um número inteiro maior que 0 e dentro do máximo."
         }
       },
       "missing": {

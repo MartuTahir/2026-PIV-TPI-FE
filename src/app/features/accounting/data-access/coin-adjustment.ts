@@ -58,28 +58,43 @@ export function conceptsFor(policy: CoinGrantPolicy, mode: CoinAdjustmentMode): 
 }
 
 /** Why a typed amount cannot be sent. */
-export type AmountProblem = 'required' | 'format' | 'decimals' | 'positive' | 'tooLarge';
+export type AmountProblem = 'required' | 'format' | 'positive' | 'tooLarge';
 
 export type ParsedAmount = { value: number } | { problem: AmountProblem };
 
-const AMOUNT_PATTERN = /^(-?)(\d+)(?:[.,](\d*))?$/;
+/** A whole amount: digits only, no sign, no decimals and no thousands separator. */
+const AMOUNT_PATTERN = /^\d+$/;
 
 /**
- * Reads the amount per student: comma or point as decimal separator, no thousands separator,
- * more than zero, up to two decimals and not over `max` (the cap of the policy). The amount is
- * positive for a debit too: the operation says the direction.
+ * Reads the amount per student: a whole number of coins, more than zero and not over `max` (the
+ * cap of the policy). The amount is positive for a debit too: the operation says the direction.
  */
 export function parseCoinAmount(text: string, max = MAX_COIN_GRANT_AMOUNT): ParsedAmount {
   const trimmed = text.trim();
   if (!trimmed) return { problem: 'required' };
-  const match = AMOUNT_PATTERN.exec(trimmed);
-  if (!match) return { problem: 'format' };
-  const [, sign, whole, decimals = ''] = match;
-  if (decimals.length > 2) return { problem: 'decimals' };
-  const value = Number(`${whole}.${decimals || '0'}`);
-  if (sign || value <= 0) return { problem: 'positive' };
+  if (!AMOUNT_PATTERN.test(trimmed)) {
+    return { problem: trimmed.startsWith('-') ? 'positive' : 'format' };
+  }
+  const value = Number(trimmed);
+  if (value <= 0) return { problem: 'positive' };
   if (value > Math.min(max, MAX_COIN_GRANT_AMOUNT)) return { problem: 'tooLarge' };
   return { value };
+}
+
+/** What the amount field holds while typing: nothing yet, or whole digits not starting with 0. */
+const TYPABLE_AMOUNT = /^(?:[1-9]\d*)?$/;
+
+/** Whether a text may stand in the amount field: empty, or whole digits not starting with 0. */
+export function isTypableAmount(text: string): boolean {
+  return TYPABLE_AMOUNT.test(text);
+}
+
+/** Keys a number field takes that a whole positive amount never needs. */
+const NON_WHOLE_KEYS: ReadonlySet<string> = new Set(['.', ',', '-', '+', 'e', 'E']);
+
+/** Whether a key would put a sign, a decimal or an exponent in the amount. */
+export function isNonWholeAmountKey(key: string): boolean {
+  return NON_WHOLE_KEYS.has(key);
 }
 
 /** Who receives the adjustment, as Accounting takes it. */

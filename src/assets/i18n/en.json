@@ -17389,14 +17389,13 @@
       },
       "amount": {
         "label": "Amount per student",
-        "hint": "Maximum per student: {{ max }}. Up to 2 decimals, with a comma or a point.",
+        "hint": "Maximum per student: {{ max }}. Whole numbers only, more than 0.",
         "errors": {
           "required": "Write the amount.",
-          "format": "Write numbers only, with a comma or a point for decimals.",
-          "decimals": "Use up to 2 decimals.",
+          "format": "Write a whole number, without commas or points.",
           "positive": "The amount must be more than 0.",
           "tooLarge": "The amount cannot exceed {{ max }} per student.",
-          "server": "Check the amount: more than 0, up to 2 decimals and within the maximum."
+          "server": "Check the amount: a whole number more than 0 and within the maximum."
         }
       },
       "missing": {

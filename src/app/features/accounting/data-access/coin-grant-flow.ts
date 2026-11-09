@@ -210,6 +210,7 @@ export class CoinGrantFlow {
   }
 
   private money(value: number): string {
-    return this.format.number(value, '1.2-2');
+    // Whole coins: no decimals to show.
+    return this.format.number(value, '1.0-0');
   }
 }
