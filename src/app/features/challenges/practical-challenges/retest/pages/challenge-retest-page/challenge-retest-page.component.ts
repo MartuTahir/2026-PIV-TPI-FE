@@ -10,10 +10,20 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { Subscription, switchMap, takeWhile, tap, timer } from 'rxjs';
+import {
+  Subscription,
+  catchError,
+  forkJoin,
+  map,
+  of,
+  switchMap,
+  takeWhile,
+  tap,
+  timer,
+} from 'rxjs';
 
 import {
   GenericButton,
@@ -27,6 +37,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { CohortRosterService } from '../../../../../courses/data-access/cohort-roster.service';
 
 import {
   CreateRetestRequest,
@@ -36,6 +47,12 @@ import {
   isOutdated,
   outcomesOf,
 } from '../../data-access/challenge-retest.models';
+import {
+  RetestAttempt,
+  RetestStudent,
+  attemptDirectory,
+  studentDirectory,
+} from '../../data-access/challenge-retest.view';
 import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 import { RetestBatchComponent } from '../../ui/retest-batch/retest-batch.component';
 import { RetestCandidatesComponent } from '../../ui/retest-candidates/retest-candidates.component';
@@ -113,6 +130,7 @@ type FailureKey =
           <tpi-retest-batch
             [batch]="current"
             [students]="students()"
+            [attempts]="attempts()"
             [excludedIds]="excluded()"
             [authorizing]="authorizing()"
             [confirming]="confirming()"
@@ -153,6 +171,8 @@ type FailureKey =
           </div>
           <tpi-retest-candidates
             [candidates]="candidates()"
+            [students]="students()"
+            [attempts]="attempts()"
             [selectedIds]="selected()"
             (selectionChange)="selected.set($event)"
           />
@@ -210,6 +230,7 @@ type FailureKey =
 })
 export class ChallengeRetestPageComponent {
   private readonly service = inject(ChallengeRetestService);
+  private readonly rosterService = inject(CohortRosterService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
@@ -238,14 +259,41 @@ export class ChallengeRetestPageComponent {
   protected readonly failure = signal<FailureKey | null>(null);
   protected readonly reasonError = signal('');
 
-  /** Display name of each attempt, by attempt identifier. */
-  protected readonly students = computed<Readonly<Record<string, string>>>(() =>
-    Object.fromEntries(
-      this.candidates().map(candidate => [
-        candidate.attemptId,
-        candidate.studentId ?? this.i18n.t('challengeRetest.candidates.unknownStudent'),
-      ]),
-    ),
+  /** Cohorts of the loaded attempts, which own the roster that knows the student names. */
+  private readonly cohortIds = computed<readonly string[]>(() => {
+    const ids = new Set<string>();
+    for (const candidate of this.candidates()) {
+      if (candidate.courseCohortId) {
+        ids.add(candidate.courseCohortId);
+      }
+    }
+    return [...ids];
+  });
+
+  /** Students of those cohorts, read once from the same roster the gradebook uses. */
+  private readonly participants = rxResource({
+    params: () => this.cohortIds(),
+    stream: ({ params }) => {
+      if (params.length === 0) {
+        return of([]);
+      }
+      return forkJoin(
+        params.map(cohortId =>
+          // error-toast-exempt: names are a presentation aid; the attempts still load and are usable.
+          this.rosterService.students(cohortId).pipe(catchError(() => of([]))),
+        ),
+      ).pipe(map(lists => lists.flat()));
+    },
+  });
+
+  /** Display name and legajo of each attempt, by attempt identifier. */
+  protected readonly students = computed<ReadonlyMap<string, RetestStudent>>(() =>
+    studentDirectory(this.candidates(), this.participants.value() ?? []),
+  );
+
+  /** Which attempt of its student each candidate is, by attempt identifier. */
+  protected readonly attempts = computed<ReadonlyMap<string, RetestAttempt>>(() =>
+    attemptDirectory(this.candidates()),
   );
 
   /** What the confirmation says it is about to do, with the counts the professor just saw. */

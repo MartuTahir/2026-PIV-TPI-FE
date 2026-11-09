@@ -37089,6 +37089,7 @@
       "column": {
         "select": "Select",
         "student": "Student",
+        "attempt": "Attempt",
         "grade": "Current grade",
         "tests": "Tests",
         "rubric": "Rubric",
@@ -37099,7 +37100,8 @@
       "eligible": "Can be graded again",
       "noGrade": "No grade",
       "selectRow": "Select the attempt of {{ student }}",
-      "unknownStudent": "Unidentified student"
+      "unknownStudent": "Unidentified student",
+      "studentNumber": "Student number {{ number }}"
     },
     "options": {
       "reasonLabel": "Reason for the retest",
@@ -37152,7 +37154,8 @@
         "awaitingAi": "Waiting for the AI"
       },
       "column": {
-        "student": "Attempt",
+        "student": "Student",
+        "attempt": "Attempt",
         "previous": "Previous grade",
         "proposed": "New grade",
         "change": "Change",
@@ -37226,6 +37229,12 @@
       "rubricChanged": "The professor changed the rubric of the challenge and graded your submission again with it. Your grade was updated on {{ date }}.",
       "times": "Your grade was revised {{ count }} times. The latest one is the one that counts.",
       "keepsHistory": "Your submission did not change: it is the same one you sent. The previous grade is kept in the history."
+    },
+    "attempt": {
+      "ordinal": "Attempt {{ ordinal }}",
+      "ordinalOf": "Attempt {{ ordinal }} of {{ total }}",
+      "submitted": "submitted on {{ date }}",
+      "countsForGrade": "Counts for the grade"
     },
     "back": "Back to the challenge",
     "notice": {

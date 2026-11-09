@@ -51,6 +51,8 @@ describe('challenge retest wire contract (snake_case)', () => {
           eligible: true,
           skip_reason: null,
           rubric_outdated: false,
+          attempt_ordinal: 2,
+          submitted_at: '2026-10-20T10:00:00Z',
         },
       ],
     });
@@ -61,6 +63,9 @@ describe('challenge retest wire contract (snake_case)', () => {
     expect(candidate.currentQuality).toBe(70);
     expect(candidate.rubricOutdated).toBe(false);
     expect(candidate.skipReason).toBeNull();
+    expect(candidate.attemptOrdinal).toBe(2);
+    expect(candidate.submittedAt).toBe('2026-10-20T10:00:00Z');
+    expect(candidate.countsForGrade).toBeNull();
   });
 
   it('asks for a batch with the idempotency key as a header and the body in snake_case', async () => {
@@ -205,6 +210,8 @@ describe('challenge retest wire contract (snake_case)', () => {
           adjustment_id: null,
           ai_state: 'AWAITING_AUTHORIZATION',
           ai_calls: 3,
+          attempt_ordinal: 2,
+          submitted_at: '2026-10-20T10:00:00Z',
         },
       ],
     });
@@ -215,6 +222,8 @@ describe('challenge retest wire contract (snake_case)', () => {
     expect(batch.summary?.noLongerCompiling).toBe(0);
     expect(batch.items?.[0].aiState).toBe('AWAITING_AUTHORIZATION');
     expect(batch.items?.[0].previousQuality).toBe(50);
+    expect(batch.items?.[0].attemptOrdinal).toBe(2);
+    expect(batch.items?.[0].submittedAt).toBe('2026-10-20T10:00:00Z');
   });
 
   it('authorizes the AI spend with an empty body on its own route', async () => {

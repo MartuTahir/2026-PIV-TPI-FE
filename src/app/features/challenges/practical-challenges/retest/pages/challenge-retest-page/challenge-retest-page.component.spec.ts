@@ -8,11 +8,14 @@ import {
   provideRouter,
 } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { CohortParticipant } from '../../../../../courses/data-access/cohort-participant.models';
+import { CohortRosterService } from '../../../../../courses/data-access/cohort-roster.service';
 
 import {
   CreateRetestRequest,
@@ -210,6 +213,11 @@ describe('ChallengeRetestPageComponent', () => {
         provideSpanishI18n(),
         { provide: ChallengeRetestService, useValue: service },
         { provide: ToastService, useValue: toast },
+        { provide: RegionalFormatService, useValue: { date: (): string => '30/10/2026' } },
+        {
+          provide: CohortRosterService,
+          useValue: { students: vi.fn((): Observable<CohortParticipant[]> => of([])) },
+        },
       ],
     });
     router = TestBed.inject(Router);

@@ -37089,6 +37089,7 @@
       "column": {
         "select": "Elegir",
         "student": "Alumno",
+        "attempt": "Intento",
         "grade": "Nota actual",
         "tests": "Tests",
         "rubric": "Rúbrica",
@@ -37099,7 +37100,8 @@
       "eligible": "Se puede corregir",
       "noGrade": "Sin nota",
       "selectRow": "Elegir el intento de {{ student }}",
-      "unknownStudent": "Alumno sin identificar"
+      "unknownStudent": "Alumno sin identificar",
+      "studentNumber": "Legajo {{ number }}"
     },
     "options": {
       "reasonLabel": "Motivo de la reevaluación",
@@ -37152,7 +37154,8 @@
         "awaitingAi": "Esperan a la IA"
       },
       "column": {
-        "student": "Intento",
+        "student": "Alumno",
+        "attempt": "Intento",
         "previous": "Nota anterior",
         "proposed": "Nota nueva",
         "change": "Cambio",
@@ -37226,6 +37229,12 @@
       "rubricChanged": "El profesor cambió la rúbrica del desafío y volvió a corregir tu entrega con ella. Tu nota se actualizó el {{ date }}.",
       "times": "Tu nota fue revisada {{ count }} veces. Siempre vale la última.",
       "keepsHistory": "Tu entrega no cambió: es la misma que enviaste. La nota anterior queda guardada en el historial."
+    },
+    "attempt": {
+      "ordinal": "Intento {{ ordinal }}",
+      "ordinalOf": "Intento {{ ordinal }} de {{ total }}",
+      "submitted": "entregado el {{ date }}",
+      "countsForGrade": "Cuenta para la nota"
     },
     "back": "Volver al desafío",
     "notice": {

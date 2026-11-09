@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { RetestBatch, RetestItem, RetestSummary } from '../../data-access/challenge-retest.models';
 import { RetestBatchComponent } from './retest-batch.component';
@@ -74,7 +75,12 @@ describe('RetestBatchComponent', () => {
   let fixture: ComponentFixture<RetestBatchComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: RegionalFormatService, useValue: { date: (): string => '30/10/2026' } },
+      ],
+    });
   });
 
   function render(value: RetestBatch): string {
@@ -103,5 +109,31 @@ describe('RetestBatchComponent', () => {
     const text = render(wireOpenBatch({ items: [proposedMissing] }));
 
     expect(text).toContain('Sin nota nueva');
+  });
+
+  it('shows the name, legajo and attempt of each item instead of its ids', () => {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput('batch', wireOpenBatch());
+    fixture.componentRef.setInput(
+      'students',
+      new Map([['attempt-1', { name: 'Ana Pérez', studentNumber: '12345' }]]),
+    );
+    fixture.componentRef.setInput(
+      'attempts',
+      new Map([
+        [
+          'attempt-1',
+          { ordinal: 2, total: 2, submittedAt: '2026-10-20T10:00:00Z', countsForGrade: null },
+        ],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Ana Pérez');
+    expect(text).toContain('Legajo 12345');
+    expect(text).toContain('Intento 2 de 2');
+    expect(text).toContain('entregado el 30/10/2026');
+    expect(text).not.toContain('attempt-1');
   });
 });

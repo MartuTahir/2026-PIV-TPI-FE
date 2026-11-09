@@ -13,6 +13,7 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   RetestBatch,
@@ -22,6 +23,7 @@ import {
   canRetry,
   isInProgress,
 } from '../../data-access/challenge-retest.models';
+import { RetestAttempt, RetestStudent, attemptOf } from '../../data-access/challenge-retest.view';
 
 /** Badge tone of each way a grade can move. */
 const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutral' | 'primary'>> = {
@@ -134,6 +136,27 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
       [caption]="'challengeRetest.batch.heading' | t"
       [emptyMessage]="'challengeRetest.candidates.empty' | t"
     >
+      <ng-template genericTableCell="student" let-row>
+        <span>{{ row['student'] }}</span>
+        @if (row['studentNumber']) {
+          <span class="retest-batch__detail">
+            {{ 'challengeRetest.candidates.studentNumber' | t: { number: row['studentNumber'] } }}
+          </span>
+        }
+      </ng-template>
+      <ng-template genericTableCell="attempt" let-row>
+        @if (row['attempt']) {
+          <span>{{ row['attempt'] }}</span>
+        }
+        @if (row['submitted']) {
+          <span class="retest-batch__detail">{{ row['submitted'] }}</span>
+        }
+        @if (row['countsForGrade']) {
+          <generic-badge tone="primary">
+            {{ 'challengeRetest.attempt.countsForGrade' | t }}
+          </generic-badge>
+        }
+      </ng-template>
       <ng-template genericTableCell="change" let-row>
         <generic-badge [tone]="tone(row['change'] + '')">
           {{ 'challengeRetest.batch.change.' + row['change'] | t }}
@@ -200,12 +223,16 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
 })
 export class RetestBatchComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   /** The batch with its summary and attempts. */
   readonly batch = input.required<RetestBatch>();
 
-  /** Display name of each attempt, by attempt identifier. */
-  readonly students = input<Readonly<Record<string, string>>>({});
+  /** Name and legajo of each attempt, by attempt identifier. */
+  readonly students = input<ReadonlyMap<string, RetestStudent>>(new Map());
+
+  /** Which attempt of its student each row is, by attempt identifier. */
+  readonly attempts = input<ReadonlyMap<string, RetestAttempt>>(new Map());
 
   /** The attempts the professor leaves out of the confirmation. */
   readonly excludedIds = input<ReadonlySet<string>>(new Set<string>());
@@ -243,6 +270,7 @@ export class RetestBatchComponent {
         header: this.i18n.t('challengeRetest.batch.column.student'),
         sortable: true,
       },
+      { key: 'attempt', header: this.i18n.t('challengeRetest.batch.column.attempt') },
       {
         key: 'previous',
         header: this.i18n.t('challengeRetest.batch.column.previous'),
@@ -262,24 +290,37 @@ export class RetestBatchComponent {
     return columns;
   });
 
-  protected readonly rows = computed<GenericTableRow[]>(() =>
-    (this.batch().items ?? []).map(item => ({
-      id: item.attemptId,
-      student: this.students()[item.attemptId] ?? item.attemptId,
-      previous: item.previousQuality == null ? '—' : item.previousQuality.toFixed(2),
-      proposed:
-        item.proposedQuality == null
-          ? this.i18n.t('challengeRetest.batch.noNewGrade')
-          : item.proposedQuality.toFixed(2),
-      change: item.change,
-      status: item.status,
-      reason: item.reasonCode,
-      ai: item.aiState,
-      detail: item.failureDetail,
-      retryable: this.batch().confirmedAt == null && canRetry(item),
-      excludable: this.batch().confirmedAt == null && item.proposedQuality != null,
-    })),
-  );
+  protected readonly rows = computed<GenericTableRow[]>(() => {
+    const directory = this.attempts();
+    return (this.batch().items ?? []).map(item => {
+      const student = this.students().get(item.attemptId);
+      const attempt = attemptOf(directory, item);
+      return {
+        id: item.attemptId,
+        student: student?.name ?? this.i18n.t('challengeRetest.candidates.unknownStudent'),
+        studentNumber: student?.studentNumber ?? null,
+        attempt: this.attemptText(attempt),
+        submitted: attempt.submittedAt
+          ? this.i18n.t('challengeRetest.attempt.submitted', {
+              date: this.format.date(attempt.submittedAt),
+            })
+          : null,
+        countsForGrade: attempt.countsForGrade === true,
+        previous: item.previousQuality == null ? '—' : item.previousQuality.toFixed(2),
+        proposed:
+          item.proposedQuality == null
+            ? this.i18n.t('challengeRetest.batch.noNewGrade')
+            : item.proposedQuality.toFixed(2),
+        change: item.change,
+        status: item.status,
+        reason: item.reasonCode,
+        ai: item.aiState,
+        detail: item.failureDetail,
+        retryable: this.batch().confirmedAt == null && canRetry(item),
+        excludable: this.batch().confirmedAt == null && item.proposedQuality != null,
+      };
+    });
+  });
 
   /**
    * Badge tone of the way a grade moves.
@@ -288,6 +329,23 @@ export class RetestBatchComponent {
    */
   protected tone(change: string): 'success' | 'danger' | 'neutral' | 'primary' {
     return CHANGE_TONES[change as RetestChange] ?? 'neutral';
+  }
+
+  /**
+   * Names the attempt inside its student's submissions, or nothing when the backend did not send its ordinal.
+   * @param attempt the attempt label
+   * @returns "Intento 2 de 2", "Intento 2" or an empty text
+   */
+  private attemptText(attempt: RetestAttempt): string {
+    if (attempt.ordinal === null) {
+      return '';
+    }
+    return attempt.total === null
+      ? this.i18n.t('challengeRetest.attempt.ordinal', { ordinal: attempt.ordinal })
+      : this.i18n.t('challengeRetest.attempt.ordinalOf', {
+          ordinal: attempt.ordinal,
+          total: attempt.total,
+        });
   }
 
   /**
