@@ -18,6 +18,8 @@ import { PageComponent } from './page.component';
       [backQueryParams]="backQueryParams()"
       [focusTitle]="focusTitle()"
       [titleLevel]="titleLevel()"
+      [titleInContent]="titleInContent()"
+      [viewport]="viewport()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
       <span titleAside class="test-beside">i</span>
@@ -33,6 +35,8 @@ class TestHostComponent {
   readonly backQueryParams = signal<Params | null>(null);
   readonly focusTitle = signal(false);
   readonly titleLevel = signal<1 | 2>(1);
+  readonly titleInContent = signal(false);
+  readonly viewport = signal(false);
 }
 
 describe('PageComponent', () => {
@@ -62,6 +66,16 @@ describe('PageComponent', () => {
     fixture = TestBed.createComponent(TestHostComponent);
     host = fixture.componentInstance;
     element = fixture.nativeElement as HTMLElement;
+  });
+
+  it('opts into a viewport with the title supplied by projected content', () => {
+    host.titleInContent.set(true);
+    host.viewport.set(true);
+    fixture.detectChanges();
+
+    expect(element.querySelector('app-page')?.classList.contains('viewport')).toBe(true);
+    expect(element.querySelector('generic-title')).toBeNull();
+    expect(element.querySelector('section')?.getAttribute('aria-label')).toBe('Página de prueba');
   });
 
   it('renders exactly one h1 with the title text and matching aria-labelledby on the section', () => {

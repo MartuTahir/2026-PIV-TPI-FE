@@ -119,6 +119,7 @@ describe('AttemptPreparingPageComponent', () => {
     render();
 
     expect(query('app-back-link a')?.getAttribute('href')).toBe('/roadmap/play/c-1/s-1');
+    expect(query('app-page app-back-link')).not.toBeNull();
   });
 
   it('preserves the return URL query and fragment for the unit', () => {
@@ -164,6 +165,10 @@ describe('AttemptPreparingPageComponent', () => {
     render();
 
     expect(query('h1')?.textContent).toContain('Suma de números pares');
+    expect(
+      elementOf(fixture).querySelectorAll('h1, [role="heading"][aria-level="1"]'),
+    ).toHaveLength(1);
+    expect(query('app-page')?.classList.contains('viewport')).toBe(true);
     expect(query('[data-testid="stage-computer"]')).not.toBeNull();
     expect(textOf(fixture)).toContain('Java');
     expect(query('[data-testid="preparing-retry"]')).toBeNull();
@@ -341,6 +346,10 @@ describe('AttemptPreparingPageComponent', () => {
     render();
 
     expect(textOf(fixture)).toContain('No se pudo abrir el intento');
+    expect(
+      elementOf(fixture).querySelectorAll('h1, [role="heading"][aria-level="1"]'),
+    ).toHaveLength(1);
+    expect(query('app-page')?.classList.contains('viewport')).toBe(false);
     expect(query('[data-testid="link-pending"]')).toBeNull();
     expect(requested()).toBeUndefined();
   });

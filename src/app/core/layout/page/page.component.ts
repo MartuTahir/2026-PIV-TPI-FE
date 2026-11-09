@@ -31,7 +31,11 @@ let nextInstanceId = 0;
   selector: 'app-page',
   imports: [BackLinkComponent, GenericSubtitle, GenericTitle],
   template: `
-    <section class="page" [attr.aria-labelledby]="titleId">
+    <section
+      class="page"
+      [attr.aria-labelledby]="titleInContent() ? null : titleId"
+      [attr.aria-label]="titleInContent() ? title() : null"
+    >
       <header class="head">
         @if (back(); as back) {
           <app-back-link
@@ -41,32 +45,35 @@ let nextInstanceId = 0;
             [ariaLabel]="back.ariaLabel"
           />
         }
-        <div class="title-row">
-          <div class="titles">
-            <!-- titleAside: something about the title itself, such as its help, right after it. -->
-            <div class="title-line">
-              <generic-title
-                #pageTitle
-                tabindex="-1"
-                [attr.id]="titleId"
-                [level]="titleLevel()"
-                [style.view-transition-name]="titleTransitionName()"
-              >
-                {{ title() }}
-              </generic-title>
-              <ng-content select="[titleAside]" />
+        @if (!titleInContent()) {
+          <div class="title-row">
+            <div class="titles">
+              <!-- titleAside: something about the title itself, such as its help, right after it. -->
+              <div class="title-line">
+                <generic-title
+                  #pageTitle
+                  tabindex="-1"
+                  [attr.id]="titleId"
+                  [level]="titleLevel()"
+                  [style.view-transition-name]="titleTransitionName()"
+                >
+                  {{ title() }}
+                </generic-title>
+                <ng-content select="[titleAside]" />
+              </div>
+              @if (subtitle()) {
+                <generic-subtitle>{{ subtitle() }}</generic-subtitle>
+              }
             </div>
-            @if (subtitle()) {
-              <generic-subtitle>{{ subtitle() }}</generic-subtitle>
-            }
+            <div class="actions"><ng-content select="[actions]" /></div>
           </div>
-          <div class="actions"><ng-content select="[actions]" /></div>
-        </div>
+        }
       </header>
       <ng-content />
     </section>
   `,
   styleUrl: './page.component.css',
+  host: { '[class.viewport]': 'viewport()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageComponent {
@@ -81,6 +88,10 @@ export class PageComponent {
    * that already owns the `h1` (the course header around the community tabs).
    */
   readonly titleLevel = input<1 | 2>(1);
+  /** The projected content already supplies the screen's title. */
+  readonly titleInContent = input(false, { transform: booleanAttribute });
+  /** Let a projected editor occupy the remaining viewport height. */
+  readonly viewport = input(false, { transform: booleanAttribute });
   /** Moves the focus to the title when the screen opens, so keyboard and screen reader users land on it. */
   readonly focusTitle = input(false, { transform: booleanAttribute });
   /** Name this title takes in a view transition, so it can morph into the next screen's. */

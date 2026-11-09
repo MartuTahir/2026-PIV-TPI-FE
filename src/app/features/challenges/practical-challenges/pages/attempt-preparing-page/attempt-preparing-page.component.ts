@@ -19,7 +19,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericPageLoading, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { buildPullCommand } from '../../data-access/run-command';
 import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
@@ -60,7 +60,7 @@ import { challengeBriefChips } from '../../data-access/launch-brief';
 @Component({
   selector: 'app-attempt-preparing-page',
   imports: [
-    BackLinkComponent,
+    PageComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
@@ -70,18 +70,28 @@ import { challengeBriefChips } from '../../data-access/launch-brief';
     TPipe,
   ],
   template: `
-    <section class="page preparing-page">
-      <app-back-link
-        [to]="returnLink?.target ?? coursesTarget"
-        [label]="
-          (returnLink?.kind === 'course'
-            ? 'practicalAttempt.backToCourse'
-            : returnLink
-              ? 'practicalAttempt.backToRoadmap'
-              : 'attemptPreparing.toCourses'
-          ) | t
-        "
-      />
+    <app-page
+      [title]="title()"
+      [viewport]="
+        !!progress() &&
+        !(opening() && inlineChallenge()) &&
+        (isDesktop() || inlineChallenge() || detailLoading())
+      "
+      [titleInContent]="
+        !!progress() &&
+        !(opening() && inlineChallenge()) &&
+        (isDesktop() || inlineChallenge() || detailLoading())
+      "
+      [backLink]="returnLink?.target ?? coursesTarget"
+      [backLabel]="
+        (returnLink?.kind === 'course'
+          ? 'navbar.quickSearch.course'
+          : returnLink
+            ? 'navbar.items.roadmap'
+            : 'navbar.items.courses'
+        ) | t
+      "
+    >
       @if (opening() && inlineChallenge()) {
         <generic-page-loading
           [title]="'attemptPreparing.opening' | t"
@@ -177,7 +187,7 @@ import { challengeBriefChips } from '../../data-access/launch-brief';
           </generic-button>
         </generic-callout>
       }
-    </section>
+    </app-page>
   `,
   styleUrl: './attempt-preparing-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

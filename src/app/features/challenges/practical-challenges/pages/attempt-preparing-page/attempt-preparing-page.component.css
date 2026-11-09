@@ -5,18 +5,6 @@
   min-height: 0;
 }
 
-/* The wizard fills the height of the screen under the shell header (the page it sits in is a
-   fixed-height viewport, see `data-editor-viewport`); the rest of the screen stacks above it. */
-.preparing-page {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: 100%;
-  min-height: 0;
-  min-width: 0;
-}
-
 /* Waiting note projected into the summary column of the wizard. */
 .opening-note {
   display: inline-flex;
