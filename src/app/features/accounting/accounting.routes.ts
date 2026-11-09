@@ -1,9 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
-import { primaryRole } from '../../core/layout/navigation/navigation';
-import { TokenStoreService } from '../../core/services/token-store.service';
-import { toLastCourse } from '../courses/data-access/course-access.guard';
 import { AccountingPageComponent } from './pages/accounting-page/accounting-page.component';
 
 /** Sections of Economía with a path of their own; the wallet is the empty path. */
@@ -27,31 +24,9 @@ export function accountingViewMatcher(segments: UrlSegment[]): UrlMatchResult | 
     : null;
 }
 
-/** Sub-path of the course inventory for each view of `/accounting`. */
-const COURSE_INVENTORY_PATHS: Record<string, string[]> = {
-  inventory: ['equipment'],
-  movements: ['movements'],
-};
-
 /**
- * A student's wallet and inventory live in each course. A link that names its course (`?course=`)
- * lands there; without one, they go to the course they opened last. Other roles keep the global
- * hub with its course picker.
- */
-const toCourseInventory: CanActivateFn = (route, state) => {
-  const { course, ...queryParams } = route.queryParams as Record<string, string>;
-  const sub = COURSE_INVENTORY_PATHS[route.paramMap.get('view') ?? ''] ?? [];
-  if (!course) return toLastCourse('inventory', ...sub)(route, state);
-  if (primaryRole(inject(TokenStoreService).roles()) !== 'STUDENT') return true;
-  return inject(Router).createUrlTree(['/courses', course, 'inventory', ...sub], {
-    queryParams,
-    fragment: route.fragment ?? undefined,
-  });
-};
-
-/**
- * Same page under `/courses/:cohortId/inventory`: the wallet at the root, then `equipment` and
- * `movements`. The first URL is new, so it reads as what it shows.
+ * The old course inventory (`/courses/:cohortId/inventory`): the wallet at the root, then
+ * `equipment` and `movements`. Recursos is a global page now, so these paths only redirect there.
  */
 export function courseInventoryMatcher(segments: UrlSegment[]): UrlMatchResult | null {
   if (segments.length === 0) {
@@ -63,8 +38,21 @@ export function courseInventoryMatcher(segments: UrlSegment[]): UrlMatchResult |
   return { consumed: segments, posParams: { view } };
 }
 
+/**
+ * Sends the old course inventory to the same view of the global page, naming its course in
+ * `?course=` and keeping the rest of the link.
+ */
+const toGlobalInventory: CanActivateFn = route => {
+  const course = route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string;
+  const view = route.paramMap.get('view');
+  return inject(Router).createUrlTree(['/accounting', ...(view ? [view] : [])], {
+    queryParams: { ...route.queryParams, course },
+    fragment: route.fragment ?? undefined,
+  });
+};
+
 export const COURSE_INVENTORY_ROUTES: Routes = [
-  { matcher: courseInventoryMatcher, component: AccountingPageComponent },
+  { matcher: courseInventoryMatcher, canActivate: [toGlobalInventory], children: [] },
 ];
 
 /**
@@ -74,7 +62,6 @@ export const COURSE_INVENTORY_ROUTES: Routes = [
 export const ACCOUNTING_ROUTES: Routes = [
   {
     matcher: accountingViewMatcher,
-    canActivate: [toCourseInventory],
     component: AccountingPageComponent,
   },
 ];

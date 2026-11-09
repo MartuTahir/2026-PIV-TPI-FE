@@ -1,14 +1,13 @@
+import {
+  COURSE_LAST_ACCESS_KEY,
+  recordCourseAccess,
+} from '../../../courses/data-access/course-access.util';
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import {
-  ActivatedRouteSnapshot,
-  Router,
-  provideRouter,
-  withComponentInputBinding,
-} from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -247,14 +246,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
             path: 'accounting',
             children: ACCOUNTING_ROUTES.map(route => ({ ...route, canActivate: [] })),
           },
-          {
-            path: 'courses/:cohortId/inventory',
-            resolve: {
-              embeddedCourseId: (route: ActivatedRouteSnapshot): string | null =>
-                route.paramMap.get('cohortId'),
-            },
-            children: COURSE_INVENTORY_ROUTES,
-          },
+          { path: 'courses/:cohortId/inventory', children: COURSE_INVENTORY_ROUTES },
           { path: 'elsewhere', children: [] },
         ],
         withComponentInputBinding(),
@@ -328,11 +320,9 @@ describe('AccountingPageComponent', () => {
 
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
-    const crumb = (_host: HTMLElement): string =>
-      TestBed.inject(BreadcrumbService)
-        .items()
-        .map(crumb => crumb.label)
-        .join(' / ');
+    /** The course on screen, as the course switcher names it. */
+    const crumb = (host: HTMLElement): string =>
+      host.querySelector('app-course-switcher')?.textContent ?? '';
     const sectionLink = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
       Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a')).find(a =>
         a.textContent?.includes(label),
@@ -342,18 +332,21 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
     };
 
-    it('binds the course of the URL when embedded in a course', async () => {
-      const { asked, host } = await open(`/courses/${second.courseId}/inventory`);
+    it('takes the old course inventory to the global page of that course', async () => {
+      const { host } = await open(`/courses/${second.courseId}/inventory`);
 
-      expect(host.querySelector('generic-nav-tabs')).not.toBeNull();
-      expect(asked.coins?.()).toBeDefined();
+      expect(crumb(host)).toContain(second.courseName);
     });
 
-    it('never falls back to another course when embedded in one', async () => {
-      const { host } = await open('/courses/gone/inventory');
+    it('opens the course opened last when the URL names none', async () => {
+      recordCourseAccess(third.courseId);
+      try {
+        const { host } = await open('/accounting');
 
-      expect(host.querySelector('generic-empty-state')).not.toBeNull();
-      expect(host.querySelector('generic-nav-tabs')).toBeNull();
+        expect(crumb(host)).toContain(third.courseName);
+      } finally {
+        localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
+      }
     });
 
     it('opens the course named by the URL', async () => {
@@ -601,17 +594,6 @@ describe('AccountingPageComponent', () => {
       );
       expect(sectionLink(host, 'Recursos')?.getAttribute('href')).toBe(
         `/accounting?course=${second.courseId}`,
-      );
-    });
-
-    it('links inside the course when the page is embedded in one', async () => {
-      const { host } = await open(`/courses/${second.courseId}/inventory`);
-
-      expect(sectionLink(host, 'Equipamiento')?.getAttribute('href')).toBe(
-        `/courses/${second.courseId}/inventory/equipment`,
-      );
-      expect(sectionLink(host, 'Recursos')?.getAttribute('href')).toBe(
-        `/courses/${second.courseId}/inventory`,
       );
     });
 

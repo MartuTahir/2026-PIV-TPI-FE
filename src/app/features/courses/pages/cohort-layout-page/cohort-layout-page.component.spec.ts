@@ -24,6 +24,10 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
 class CoursesServiceStub {
+  readonly getMyActiveCohortsResource = (): {
+    value: () => undefined;
+    isLoading: () => boolean;
+  } => ({ value: () => undefined, isLoading: () => false });
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
   readonly rosterLoading = signal(false);
   readonly rosterError = signal<unknown>(undefined);
