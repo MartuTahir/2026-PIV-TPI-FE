@@ -27,6 +27,7 @@ import {
   InstitutionalOfferService,
   OFFER_STALE_CODE,
 } from '../../data-access/institutional-offer-api';
+import { bundleFromDraft } from '../../data-access/bundle-draft';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   RubricBundle,
@@ -904,6 +905,18 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       const body = api.confirm.mock.calls[0][1] as RubricBundleConfirmationInput;
       expect(body.origin).toBe('MANUAL');
       expect(body.user_prompt).toBe('Sugerido');
+    });
+
+    it('forgets the prompt before "Regenerar" once a new proposal replaces the draft', () => {
+      const { page } = mount([goldenSet], baseCases, 'ai', SAVED);
+      page.store.editCriterion(0, 'weight', 80);
+      page.regeneratePrompt();
+      expect(page.promptBefore()).not.toBeNull();
+
+      page.request.proposal.set(bundleFromDraft(page.store.criteria(), page.store.draft()!));
+      page.reviewProposal();
+
+      expect(page.promptBefore()).toBeNull();
     });
 
     it('is not blocked when the prompt is not regenerated', () => {

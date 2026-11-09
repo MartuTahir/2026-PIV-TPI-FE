@@ -754,6 +754,8 @@ export class AuthoringFlowPageComponent {
     const bundle = this.request.proposal();
     if (!bundle) return;
     this.store.setDraft(bundle, this.request.prompt().trim(), 'AI_ASSISTED');
+    // The prompt before "Regenerar" belonged to the draft that was just replaced.
+    this.promptBefore.set(null);
     this.request.finish();
     this.store.step.set('levels');
   }
@@ -892,6 +894,7 @@ export class AuthoringFlowPageComponent {
           if (!isCurrent()) return;
           if (result.valid && result.bundle) {
             this.store.setDraft(result.bundle, this.externalPrompt, 'EXTERNAL_AI');
+            this.promptBefore.set(null);
             this.pasteCheck.set({ valid: true });
             return;
           }
