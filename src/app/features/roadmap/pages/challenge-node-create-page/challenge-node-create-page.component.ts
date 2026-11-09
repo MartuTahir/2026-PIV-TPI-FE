@@ -1767,6 +1767,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- Saving.
   readonly saving = signal(false);
+  /** Navigations the route guard held while a save was running; they settle when it ends. */
+  private readonly saveWaiters: (() => void)[] = [];
+  private readonly releaseSaveWaiters = effect(() => {
+    if (this.saving()) return;
+    for (const resolve of this.saveWaiters.splice(0)) resolve();
+  });
   readonly pendingTurnOff = signal(false);
   private openingPractical = false;
   /**
@@ -3351,12 +3357,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /**
    * Asked by the route guard: a draft holds the navigation and opens the confirmation. While a save
-   * is running the navigation is held without asking: leaving would cancel the publish and the
-   * node enabling that follow the save, and the node would stay hidden for the students.
+   * is running the navigation is held until it settles, without asking: leaving would cancel the
+   * publish and the node enabling that follow the save, and the node would stay hidden for the
+   * students. The save flow navigates on success; a held navigation is released when it ends.
    */
-  canLeave(targetUrl: string): boolean {
+  canLeave(targetUrl: string): boolean | Promise<boolean> {
     if (this.leaveConfirmed) return true;
-    if (this.saving()) return false;
+    if (this.saving()) {
+      return new Promise<boolean>(resolve => this.saveWaiters.push(() => resolve(false)));
+    }
     if (!this.hasUnsavedChanges()) return true;
     if (!this.pendingNavigation()) this.pendingNavigation.set({ url: targetUrl });
     return false;
