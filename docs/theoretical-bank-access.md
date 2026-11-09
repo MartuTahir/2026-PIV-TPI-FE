@@ -30,12 +30,26 @@ the route's retained membership guards, the header capability binding and button
 
 | Dependency                                                                     | Owner                                                                                           | Condition                                                                                                                                                                                                                                                    |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Effective `theoretical-challenge.item.read` grant for `PROFESSOR` and `GESTOR` | Users / Identity                                                                                | A ready snapshot must include it for both roles, independently of the backend's authorization mode. Confirmation in the target environment remains pending; do not treat this dependency as resolved.                                                        |
+| Effective `theoretical-challenge.item.read` grant for `PROFESSOR` and `GESTOR` | Users / Identity                                                                                | Users PR #279 is merged: PROFESSOR retains the grant and GESTOR receives it through its factory pack and V235. Roll out the Users change and confirm both effective snapshots in the target environment; that runtime confirmation remains pending.          |
 | API authorization                                                              | [Theoretical backend PR #207](https://github.com/2026-P4-BE/tpi-theoristcal-challenge/pull/207) | Merged into backend `develop` on 2026-11-08 as `1c2d6b86d00bca4d4b355c34c0f3cbe694e9ee8f`, before frontend PR #2456. The release must include that backend change to allow assigned managers while enforcing membership and operation-specific write checks. |
 | Current teaching membership                                                    | Courses                                                                                         | The existing membership guards remain required; no Courses API or data-model changes are included.                                                                                                                                                           |
 
+The permission-pack implementation is available in Users through
+[PR #279](https://github.com/2026-P4-BE/tpi-users/pull/279), merged into `develop` on 2026-11-09
+as `0667aa219d996c40a8b465d33b4666a3b54f57fc`. `PROFESSOR` retains its bank permissions;
+`GESTOR` gains `theoretical-challenge.item.read`, `item.write`, `item.export`, `marketplace.read`
+and `marketplace.write` (all with the `theoretical-challenge` prefix). V235 updates eligible existing
+global system-pack items and the affected accounts' access versions. Explicit removals from the global
+pack, organization overrides and direct denials remain effective.
+
+The canonical catalogue follow-up is tracked in
+[Compose issue #367](https://github.com/2026-P4-BE/tpi-system-compose/issues/367). Users already grants
+the codes through its factory definition and migration; the issue aligns the registry defaults.
+
 Permission configuration remains assigned to Users. Do not widen the frontend fallback to override
-a ready snapshot that lacks the grant. Backend merge status does not confirm effective permissions
-or cross-service integration in the target environment.
+a ready snapshot that lacks the grant. A merged permission-pack implementation does not confirm that
+the target environment has deployed it or that a particular account's effective snapshot grants access.
+Confirm both roles' snapshots after rollout, then test the bank through the real gateway with assigned
+course staff. Cross-service integration in the target environment remains unverified.
 
 Validation results and execution logs belong in the pull request, rather than this access policy.
