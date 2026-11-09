@@ -51,6 +51,17 @@ describe('reward chest area', () => {
           }
         }
         expect(visited.has(key(area.chest))).toBe(true);
+        for (const tile of [
+          ...layout.tiles,
+          ...layout.roads,
+          ...layout.modules,
+          ...layout.attachments,
+          ...(layout.portals ?? []),
+          layout.castle,
+        ]) {
+          expect(visited.has(key(tile)), `unreachable ${biome} ${seed}: ${key(tile)}`).toBe(true);
+        }
+        expect(new Set(layout.roads.map(key)).size).toBe(layout.roads.length);
         expect(area.tiles.length).toBe(7);
         for (const t of [...area.tiles, ...area.connection]) {
           expect(walk.has(key(t))).toBe(true);
@@ -76,4 +87,47 @@ describe('reward chest area', () => {
   it('covers the Sandstone catalogue alias through the existing meadow mapping', () => {
     expect(toEditorBiome('Sandstone')).toBe('meadow');
   });
+  for (const biome of WORLD_BIOMES) {
+    it(`preserves every walkable coordinate across varied ${biome} seeds`, () => {
+      for (let seed = 0; seed < 25; seed++) {
+        const layout = genSectionWorld(
+          {
+            id: `connectivity-${seed}`,
+            title: '',
+            description: '',
+            order: 0,
+            biome,
+            modules: Array.from({ length: seed % 9 }, (_, i) => ({
+              id: `m${i}`,
+              title: '',
+              description: '',
+              order: i,
+              iconKey: 'generic_sword',
+              attachments: [],
+            })),
+            portals: Array.from({ length: seed % 5 }, (_, i) => ({
+              id: `p${i}`,
+              title: '',
+              back: i === 0,
+            })),
+          },
+          `course-${seed}`,
+        );
+        const key = (t: { q: number; r: number }): string => `${t.q},${t.r}`;
+        const walk = new Set([...layout.tiles, ...layout.roads].map(key));
+        const visited = new Set([key(layout.spawn)]);
+        const queue = [layout.spawn];
+        for (const tile of queue)
+          for (const [dq, dr] of NB) {
+            const next = { q: tile.q + dq, r: tile.r + dr };
+            if (walk.has(key(next)) && !visited.has(key(next))) {
+              visited.add(key(next));
+              queue.push(next);
+            }
+          }
+        expect(visited.size, `${biome}, seed ${seed}`).toBe(walk.size);
+        expect(new Set(layout.roads.map(key)).size).toBe(layout.roads.length);
+      }
+    });
+  }
 });

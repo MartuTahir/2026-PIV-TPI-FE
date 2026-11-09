@@ -1,72 +1,70 @@
-# Reward chest area
+# Reward chest area and game lifecycle
 
-The reward-game chest stands in a dedicated seven-hex clearing beside the starting market,
-reached through a three-hex approach. Its placement is deterministic. The clearing, approach and
-one-hex scenery apron are reserved before decoration and NPC placement. Background islands and
-snow scenery also respect the reservation. Ordinary content chests are unaffected.
+The reward-game chest has a dedicated seven-hex clearing and a three-hex connection near the
+starting market. Ordinary content chests and backend game rules are unchanged.
 
-## Biomes
+## Placement and rendering
 
-| Catalogue | Engine    | Approach                 | Desktop evidence                                               |
-| --------- | --------- | ------------------------ | -------------------------------------------------------------- |
-| Forest    | meadow    | Grass trail              | [Forest](../pr-screenshots/reward-chest-area/forest.png)       |
-| Sandstone | meadow    | Existing Forest alias    | [Sandstone](../pr-screenshots/reward-chest-area/sandstone.png) |
-| Desert    | desert    | Sandstone terrace        | [Desert](../pr-screenshots/reward-chest-area/desert.png)       |
-| Snow      | snow      | Snow trail               | [Snow](../pr-screenshots/reward-chest-area/snow.png)           |
-| Nether    | lava      | Basalt deck              | [Lava](../pr-screenshots/reward-chest-area/lava.png)           |
-| Space     | space     | Metal walkway            | [Space](../pr-screenshots/reward-chest-area/space.png)         |
-| Japan     | japan     | Wooden bridge            | [Japan](../pr-screenshots/reward-chest-area/japan.png)         |
-| Cyberpunk | cyberpunk | Metal walkway            | [Cyberpunk](../pr-screenshots/reward-chest-area/cyberpunk.png) |
-| Zombie    | zombie    | Paved courtyard approach | [Zombie](../pr-screenshots/reward-chest-area/zombie.png)       |
-| Cemetery  | cemetery  | Stone courtyard approach | [Cemetery](../pr-screenshots/reward-chest-area/cemetery.png)   |
-| pirate    | pirate    | Wooden bridge            | [Pirate](../pr-screenshots/reward-chest-area/pirate.png)       |
+- The generator first completes the original island, buildings and portals. It flood-fills from
+  spawn and searches accessible boundary tiles near the market for a free spur in any of the six
+  hex directions. It never deletes existing walkable terrain or overwrites a road group.
+- Added coordinates are unique and unoccupied. The clearing, access and a one-hex scenery apron
+  are reserved before decoration and NPC placement. Snow scenery and pirate tentacles also
+  respect the reserved space.
+- Forest and snow use trails; desert uses a terrace; lava, space and cyberpunk use decks;
+  zombie and cemetery use paved approaches; Japan and pirate use wooden bridges. Sandstone
+  retains its existing meadow alias: eleven catalogue names map to ten engine biomes.
+- Decks follow the selected hex direction. Each owns one shared unit-box geometry and two
+  materials, disposed once. Initialization clears the previous deck even when the new layout
+  has no reward area. A precomputed coordinate Set handles road rendering exclusions.
 
-Sandstone already maps to meadow in the catalogue/editor contract; this change does not introduce
-an eleventh engine biome. Terrain, buildings and chest assets retain the existing biome styling.
+## Availability and asynchronous work
 
-## Readiness and ownership
+- Readiness comes from the student's enabled/available server status, independently of proximity.
+  Same-course refetches retain the last resolved status while pending or after a network error.
+  Course changes clear it immediately; generations reject stale and out-of-order responses.
+- Expired availability windows are not advertised. Starting an actual attempt invalidates cached
+  readiness while preserving reward metadata, so closing a consumed game cannot restore its aura.
+- Every frame reads the current media-query preference. Reduced motion or disabled effects leave
+  a static ring; otherwise a soft yellow glow, a gentle pulse and twelve particles indicate readiness.
+- Replacing a chest clears references before disposing old resources. Generation checks prevent
+  obsolete GLB loads from attaching to a rebuilt or replaced world.
 
-The page sends readiness to the engine only for a student with a resolved status whose `enabled`
-and `available` fields are both true. Loading, errors, cooldown, a disabled game, the open game and
-the shop suppress the aura. The existing game-opening rules, API and chest animation remain intact.
-The status is refreshed on the existing cooldown/expiry timers and when the game closes.
+## Preview and the 28-card board
 
-Readiness is cached independently of GLB loading and proximity, then applied when the model arrives.
-An obsolete load cannot attach to another layout. Rebuilding a world reapplies the page's status.
-The engine owns and releases the aura's geometry/materials and approach decks independently of the
-shared asset cache. The aura adds no textures, lights or shadow maps.
+Opening the modal only displays the public fourteen-symbol catalogue twice. It sends no attempt
+creation request. Closing preview, including during the initial animation, cannot consume a cooldown.
+The existing server attempt is created only after **Begin**; start retries reuse its ID and the
+server still owns shuffling, picks, rewards and cooldown enforcement.
 
-With effects off or reduced motion, only a static yellow ring remains. Otherwise the ring pulses
-gently, a yellow glow fades upward and twelve particles rise. Existing interaction prompts remain
-available; the aura supplements their text rather than replacing it.
+The existing GenericModal is retained as explicitly requested. The board sizes rows to the viewport,
+uses seven columns on desktop, five on portrait phones and fourteen on wide, short screens.
+It keeps all 28 cards visible in preview and play at the tested viewports, with 44px minimum targets.
+Existing keyboard interaction, accessible names, close behavior and reduced-motion styles remain.
+
+## Review follow-up
+
+Develop was merged into the PR branch, without rebasing, through commit c8f05328a3d6 as the updated
+base. The final diff contains no ranking files. The role/profile logic raised in review was inherited
+from develop and is outside this chest change.
+
+The one-off preview/check scripts, generated result JSON and screenshot binaries were removed from
+the PR diff. Local diagnostic artifacts are kept outside the repository. No resume file is accepted
+as test evidence and no standalone Chrome/port-specific script is needed by the unit suite.
 
 ## Verification
 
-Base: `origin/develop` at `ae7d303a3ccd`, fetched before creating
-`fix/roadmap-reward-chest-area`. No merge or rebase of the cemetery branch was needed.
+Standard colocated tests cover global terrain connectivity (including 250 varied biome/seed worlds),
+blocked candidate sides, road uniqueness, stale refreshes, live motion changes, GLB replacement,
+shared resource disposal, preview cancellation and single attempt creation on Begin. The existing
+world generator, chest animation, modal and page suites remain regression coverage.
 
-- TPI readiness on the base ref: 0 errors, 1 existing marketplace route warning. The working-tree
-  scan reported 0 errors and 0 warnings. This change does not alter marketplace routing.
-- 83 focused tests passed, covering deterministic placement, flood-fill access, scenery/structure exclusion,
-  portal-bearing and larger maps, the Sandstone alias, readiness transitions, reduced motion,
-  effects off, disposal, availability before model loading and stale layout loads.
-- TypeScript is checked with `tsc --noEmit` for both application and test configurations.
-- [Browser results](../pr-screenshots/reward-chest-area/checks.json) record the eleven catalogue
-  cases. Chrome exercises actual engine pathfinding from market to chest and back, proximity
-  exclusivity, aura visibility, effects off, reduced motion and teardown. Desktop captures use
-  1280 × 800; `*-mobile.png` captures use an emulated 390 × 844 viewport.
-- Browser evidence uses the real generator, renderer, assets and movement controller with local
-  DI fixtures and controlled readiness. It does **not** prove authentication, gateway status
-  retrieval, real minigame attempts or physical mobile touch input.
+Browser layout checks use the real component template, stylesheet and UI kit with a local game
+fixture. At 1366x768, 1280x720, 390x844, 375x667 and 844x390, both preview and play show all 28
+cards without body scrolling and with minimum 44px targets. This is emulated viewport evidence,
+not a claim about physical mobile input or gateway authentication.
 
-Reproduce the preview with `node scripts/3d/preview-reward-chest.mjs`, then run
-`node scripts/3d/check-reward-chest.mjs`. Open
-`http://127.0.0.1:5188/reward-chest?biome=japan` to inspect it manually; `biome` accepts an engine ID
-from the table. The scripts do not change the application routes or backend configuration.
-
-Run the focused specs using Vitest with a jsdom environment, then `npm run verify`. No local
-`ng build` is needed or permitted by this repository's rules. No branch push or PR is part of this
-delivery.
-
-The full quality gate also required formatting the two existing ranking HTTP adapter files.
-Those changes are Prettier-only; their behavior is unchanged.
+Validation uses TypeScript no-emit checks, focused Vitest/Angular tests and npm run verify.
+The focused regression runs pass 262 tests (105 generator/state/engine, 140 page and 17 modal).
+No local production ng build is run, per repository rules. No backend endpoint, migration,
+permission, organization rule or ranking behavior is changed.

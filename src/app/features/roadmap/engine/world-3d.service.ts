@@ -3,6 +3,7 @@ import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { RewardChestAura } from './reward-chest-aura';
+import { RewardChestDeck } from './reward-chest-deck';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -972,7 +973,9 @@ export class World3dService {
   private rewardChest: RewardChest | null = null;
   private rewardChestAura: RewardChestAura | null = null;
   private rewardChestAvailable = false;
-  private rewardDeck: THREE.Group | null = null;
+  private rewardDeck: RewardChestDeck | null = null;
+  private rewardChestGeneration = 0;
+  private motionPreference: MediaQueryList | null = null;
   private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
   private readonly portals = new Map<
@@ -1244,74 +1247,44 @@ export class World3dService {
     this.rewardChestAura?.setState(available, this.effectsOn, this.reducedMotion);
   }
 
+  private disposeRewardChest(): void {
+    this.rewardChestGeneration++;
+    const chest = this.rewardChest;
+    const aura = this.rewardChestAura;
+    this.rewardChest = null;
+    this.rewardChestAura = null;
+    chest?.dispose();
+    aura?.dispose();
+  }
+
+  private updateRewardChest(dt: number): void {
+    const reducedMotion = this.motionPreference?.matches ?? prefersReducedMotion();
+    if (reducedMotion !== this.reducedMotion) {
+      this.reducedMotion = reducedMotion;
+      this.setRewardChestAvailable(this.rewardChestAvailable);
+    }
+    this.rewardChest?.update(dt);
+    this.rewardChestAura?.update(dt);
+  }
+
   private disposeRewardDeck(): void {
-    this.rewardDeck?.traverse(object => {
-      if (!(object instanceof THREE.Mesh)) return;
-      const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
-      mesh.geometry.dispose();
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const material of materials) material.dispose();
-    });
-    this.rewardDeck?.removeFromParent();
+    this.rewardDeck?.dispose();
     this.rewardDeck = null;
   }
 
-  /** Low-profile decks stay level with the terrain and need no new collision rules. */
   private buildRewardDeck(layout: WorldLayout): void {
     this.disposeRewardDeck();
     const area = layout.rewardChestArea;
     if (!area || area.surface === 'clearing') return;
-    const root = new THREE.Group();
-    const wood = area.surface === 'wood';
-    const metal = area.surface === 'metal';
-    const color = wood ? 0x9a6a3a : metal ? 0x526674 : BIOME_STYLE[this.biome].sand;
-    const addBox = (
-      x: number,
-      y: number,
-      z: number,
-      width: number,
-      height: number,
-      depth: number,
-      shade: number,
-    ): void => {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(width, height, depth),
-        new THREE.MeshStandardMaterial({ color: shade, roughness: metal ? 0.65 : 0.95 }),
-      );
-      mesh.position.set(x, y, z);
-      mesh.receiveShadow = true;
-      root.add(mesh);
-    };
-    for (const tile of area.connection) {
-      const [x, z] = this.ax(tile.q, tile.r);
-      const count = wood ? 6 : 2;
-      for (let i = 0; i < count; i++) {
-        addBox(
-          x + ((i + 0.5 - count / 2) * this.sx) / count,
-          this.tileTop - 0.04,
-          z,
-          this.sx / count - 0.025,
-          0.12,
-          this.sz * 1.34,
-          color,
-        );
-      }
-      if (wood || metal) {
-        for (const side of [-1, 1]) {
-          addBox(
-            x,
-            this.tileTop - 0.19,
-            z + side * this.sz * 0.55,
-            this.sx,
-            0.15,
-            0.12,
-            wood ? 0x644226 : 0x33434d,
-          );
-        }
-      }
-    }
-    this.scene.add(root);
-    this.rewardDeck = root;
+    this.rewardDeck = new RewardChestDeck(
+      area,
+      (q, r) => this.ax(q, r),
+      this.sx,
+      this.sz,
+      this.tileTop,
+      BIOME_STYLE[this.biome].sand,
+    );
+    this.scene.add(this.rewardDeck.root);
   }
 
   /** Plays the victory opening animation of the reward chest. */
@@ -1323,16 +1296,20 @@ export class World3dService {
   private async addRewardChest(market: ModulePlaced): Promise<void> {
     const scene = this.scene;
     const layout = this.layout;
+    this.disposeRewardChest();
+    const generation = this.rewardChestGeneration;
     try {
       const [model, clips] = await Promise.all([
         this.assets.load(REWARD_CHEST_MODEL),
         this.assets.loadClips(REWARD_CHEST_MODEL),
       ]);
-      if (this.isDestroyed || this.scene !== scene || this.layout !== layout) return;
-      // A rebuild must not leave the previous chest (and its mixer) behind in the scene.
-      this.rewardChest?.dispose();
-      this.rewardChest = null;
-      this.rewardChestAura?.dispose();
+      if (
+        this.isDestroyed ||
+        this.scene !== scene ||
+        this.layout !== layout ||
+        generation !== this.rewardChestGeneration
+      )
+        return;
       const spot = layout?.rewardChestArea?.chest;
       const [x, z] = spot ? this.ax(spot.q, spot.r) : this.ax(market.q, market.r + 1, 0.4);
       model.position.set(x, this.tileTop + 0.02, z);
@@ -2496,6 +2473,8 @@ export class World3dService {
     callbacks: WorldCallbacks,
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
+    this.disposeRewardChest();
+    this.disposeRewardDeck();
     this.layout = layout;
     this.nodeBarriers.dispose();
     this.barrierTargets.clear();
@@ -2519,7 +2498,8 @@ export class World3dService {
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
-    this.reducedMotion = prefersReducedMotion();
+    this.motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+    this.reducedMotion = this.motionPreference?.matches ?? prefersReducedMotion();
     this.tumbleweeds = [];
     this.magmaMats = [];
     this.neonGlow = [];
@@ -2756,12 +2736,13 @@ export class World3dService {
       tick();
     }
 
+    const rewardConnectionKeys = new Set(
+      layout.rewardChestArea && layout.rewardChestArea.surface !== 'clearing'
+        ? layout.rewardChestArea.connection.map(t => `${t.q},${t.r}`)
+        : [],
+    );
     for (const t of layout.roads) {
-      if (
-        layout.rewardChestArea?.surface !== 'clearing' &&
-        layout.rewardChestArea?.connection.some(c => c.q === t.q && c.r === t.r)
-      )
-        continue;
+      if (rewardConnectionKeys.has(`${t.q},${t.r}`)) continue;
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(t.model);
       m.position.set(x, tinted ? 0.02 : 0, z);
@@ -4483,8 +4464,7 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
-      this.rewardChest?.update(dt);
-      this.rewardChestAura?.update(dt);
+      this.updateRewardChest(dt);
 
       const char = this.charController?.char;
       const cam = this.camController?.camera;
@@ -7282,10 +7262,8 @@ export class World3dService {
   destroy(): void {
     this.setSelectedNode(null);
     this.isDestroyed = true;
-    this.rewardChest?.dispose();
-    this.rewardChest = null;
-    this.rewardChestAura?.dispose();
-    this.rewardChestAura = null;
+    this.disposeRewardChest();
+    this.motionPreference = null;
     this.rewardChestAvailable = false;
     this.disposeRewardDeck();
     this.lastNearRewardChest = false;
