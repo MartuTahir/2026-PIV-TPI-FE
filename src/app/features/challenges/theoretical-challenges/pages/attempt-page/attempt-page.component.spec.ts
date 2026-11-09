@@ -3057,6 +3057,62 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail')).toBeNull();
       });
 
+      it('starts the arcade ending of a review although Motor keeps the lives pending', () => {
+        // Motor decides the lives only once the professor grades: all along the review it answers
+        // PENDING, and the reads end in a timeout.
+        vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
+          of({ kind: 'timeout', retryable: true }),
+        );
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({
+            ...open,
+            status: 'UNDER_REVIEW',
+            submitted: true,
+            correction: 'DEFERRED',
+            grade: null,
+            items: [{ itemVersionId: 7, pointsObtained: null, pointsPossible: 100 }],
+          }),
+        );
+        const page = render();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.delivery()).toBe('idle');
+        expect(page.feedbackConfirmed()).toBe(true);
+        // The outcomes start the walkway's tour back, which ends in its sign.
+        expect(page.walkwayOutcomes()).toEqual({ 7: 'pending' });
+        expect(page.arcadeLifeWait()).toBe(false);
+      });
+
+      it('says over the scene that a grade waits for its lives, with the retry, when Motor does not confirm them', () => {
+        vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
+          of({ kind: 'timeout', retryable: true }),
+        );
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(of(graded(100)));
+        const page = render();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.delivery()).toBe('idle');
+        // The grade stays hidden until the lives are confirmed, as in the classic view.
+        expect(page.walkwayOutcomes()).toBeNull();
+        expect(page.arcadeLifeWait()).toBe(true);
+        const wait = host().querySelector('generic-callout')?.textContent ?? '';
+        // This spec loads no practicalReview dictionary: the callout shows its keys.
+        expect(wait).toContain('practicalReview.states.lifeUnconfirmed.body');
+        expect(wait).toContain('common.actions.retry');
+      });
+
       it('shows the arcade delivery on the sign of the scene, not in a callout', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),

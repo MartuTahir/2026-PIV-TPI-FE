@@ -8,9 +8,13 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   CalibrationModelsService,
+  isDefaultMissing,
   modelFailureKey,
   modelOptionLabel,
+  isModelChosen,
   modelOptionsOf,
+  relaunchModelOf,
+  startingModelId,
 } from './calibration-models';
 
 describe('calibration models', () => {
@@ -22,6 +26,37 @@ describe('calibration models', () => {
       'main · claude-a',
     );
     expect(modelOptionLabel({ id: 'd1' })).toBe('d1');
+  });
+
+  it('says where a model comes from when the server does, and nothing when it does not', () => {
+    const labels = {
+      COURSE_ASSIGNED: 'asignado al curso',
+      PLATFORM_ACTIVE: 'en uso en la plataforma',
+      CANDIDATE: 'candidato',
+    } as const;
+    const model = { id: 'd1', provider_key: 'openai', model_id: 'gpt-b' };
+    expect(modelOptionLabel({ ...model, source: 'COURSE_ASSIGNED' }, labels)).toBe(
+      'openai · gpt-b — asignado al curso',
+    );
+    expect(modelOptionLabel({ ...model, source: 'PLATFORM_ACTIVE' }, labels)).toBe(
+      'openai · gpt-b — en uso en la plataforma',
+    );
+    expect(modelOptionLabel({ ...model, source: 'CANDIDATE' }, labels)).toBe(
+      'openai · gpt-b — candidato',
+    );
+    // An older back sends no source: the label stays as it was.
+    expect(modelOptionLabel(model, labels)).toBe('openai · gpt-b');
+    expect(modelOptionLabel({ ...model, source: 'CANDIDATE' })).toBe('openai · gpt-b');
+  });
+
+  it('knows when the default model the server names is not in the list', () => {
+    const options = [{ id: 'd1' }, { id: 'd2' }];
+    expect(isDefaultMissing('d2', options)).toBe(false);
+    expect(isDefaultMissing('d9', options)).toBe(true);
+    // No default named is not a default that is missing.
+    expect(isDefaultMissing(null, options)).toBe(false);
+    expect(isDefaultMissing(undefined, [])).toBe(false);
+    expect(isDefaultMissing('d1', [])).toBe(true);
   });
 
   it('tells apart two models that read the same by their credential', () => {
@@ -38,10 +73,25 @@ describe('calibration models', () => {
     [409, { code: 'CALIBRATION_MODEL_NOT_SELECTED' }, 'unavailable'],
     [409, { code: 'CALIBRATED_PROVIDER_UNAVAILABLE' }, 'unavailable'],
     [422, { errors: [{ path: 'deployment_id', code: 'INVALID_VALUE' }] }, 'invalid'],
+    [
+      422,
+      {
+        code: 'VALIDATION_ERROR',
+        errors: [{ field: 'deployment_id', code: 'VALIDATION_INVALID_VALUE' }],
+      },
+      'invalid',
+    ],
   ])('explains a %s about the model (%j)', (status, error, key) => {
     expect(modelFailureKey(new HttpErrorResponse({ status, error }))).toBe(
       `calibrationFlow.model.errors.${key}`,
     );
+  });
+
+  it('starts on the first preferred model that is listed, else on the first one', () => {
+    const options = [{ id: 'a' }, { id: 'b' }];
+    expect(startingModelId(options, 'gone', 'b')).toBe('b');
+    expect(startingModelId(options, null, undefined)).toBe('a');
+    expect(startingModelId([], 'a')).toBe('');
   });
 
   it('leaves any other failure to the screen', () => {
@@ -52,6 +102,32 @@ describe('calibration models', () => {
       ),
     ).toBeNull();
     expect(modelFailureKey(new Error('x'))).toBeNull();
+  });
+});
+
+describe('isModelChosen', () => {
+  const options = [{ id: 'd1' }, { id: 'd2' }];
+
+  it('is true only for a listed model, and never when the list could not be read', () => {
+    expect(isModelChosen(options, 'd2', false)).toBe(true);
+    expect(isModelChosen(options, 'd9', false)).toBe(false);
+    expect(isModelChosen(options, '', false)).toBe(false);
+    expect(isModelChosen(options, 'd2', true)).toBe(false);
+  });
+});
+
+describe('relaunchModelOf', () => {
+  const options = [{ id: 'd1' }, { id: 'd2' }];
+
+  it('keeps the model of the run while it is still offered', () => {
+    expect(relaunchModelOf('d2', options, false)).toEqual({ id: 'd2' });
+  });
+
+  it('never picks another model: it says why there is none', () => {
+    expect(relaunchModelOf('d1', [], false)).toEqual({ refusal: 'ModelsPending' });
+    expect(relaunchModelOf('d1', options, true)).toEqual({ refusal: 'ModelsPending' });
+    expect(relaunchModelOf(undefined, options, false)).toEqual({ refusal: 'ModelUnknown' });
+    expect(relaunchModelOf('d9', options, false)).toEqual({ refusal: 'ModelGone' });
   });
 });
 

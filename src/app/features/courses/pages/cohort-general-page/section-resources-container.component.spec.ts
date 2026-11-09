@@ -736,6 +736,12 @@ describe('SectionResourcesContainerComponent', () => {
       );
     });
 
+    it('does not badge a recovery node as approved: its challenge rotates', () => {
+      const node = challenge({ type: 'theoretical-challenge', livesPolicy: 'RECOVERY' });
+
+      expect(fixture.componentInstance.challengeBadge(node)).toBeNull();
+    });
+
     it('does not mark a challenge that spends lives or one that needs none', () => {
       for (const livesPolicy of ['STANDARD', 'LLM'] as const) {
         const details = fixture.componentInstance.challengeDetails(challenge({ livesPolicy }));
