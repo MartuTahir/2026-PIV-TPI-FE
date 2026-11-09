@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { afterEach, it } from 'vitest';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore } from '../../testing/route-guard.testing';
@@ -36,6 +37,56 @@ function permissionsFor(
   return TestBed.inject(PermissionsService);
 }
 
+describe('theoretical question bank access (#204)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it.each(['loading', 'error'] as const)(
+    'uses the course staff roles while the snapshot is %s',
+    state => {
+      for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN', 'STUDENT'] as const) {
+        expect(permissionsFor(role, state).can('readTheoreticalBank')).toBe(
+          role === 'PROFESSOR' || role === 'GESTOR',
+        );
+        TestBed.resetTestingModule();
+      }
+    },
+  );
+
+  it.each(['PROFESSOR', 'GESTOR'] as const)(
+    'opens the bank to %s with item.read, without practical authoring',
+    role => {
+      const permissions = permissionsFor(role, 'ready', ['theoretical-challenge.item.read']);
+
+      expect(permissions.can('readTheoreticalBank')).toBe(true);
+      expect(permissions.can('authorChallenges')).toBe(false);
+    },
+  );
+
+  it('does not use the practical write code to open the theoretical bank', () => {
+    const permissions = permissionsFor('PROFESSOR', 'ready', [
+      'practical-challenge.challenge.write',
+    ]);
+
+    expect(permissions.can('authorChallenges')).toBe(true);
+    expect(permissions.can('readTheoreticalBank')).toBe(false);
+  });
+
+  it.each(['PROFESSOR', 'GESTOR', 'ADMIN', 'STUDENT'] as const)(
+    'denies %s when the ready snapshot lacks item.read',
+    role => {
+      expect(permissionsFor(role, 'ready', []).can('readTheoreticalBank')).toBe(false);
+    },
+  );
+
+  it('does not open an organization bank to a platform account', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['theoretical-challenge.item.read'], null).can(
+        'readTheoreticalBank',
+      ),
+    ).toBe(false);
+  });
+});
+
 /**
  * The table itself. Editing RULES without updating this fails here, which is
  * the whole point of naming capabilities instead of spreading role checks.
@@ -70,6 +121,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'readTheoreticalBank',
     'manageChallengeGitAuthorizations',
     'viewPersonalGitCredentials',
     'manageChallengeVariants',
@@ -120,6 +172,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   GESTOR: [
     'useHelpChat',
+    'readTheoreticalBank',
     'editRoadmap',
     'readCourseContent',
     'readCourseAttendance',

@@ -10,7 +10,6 @@ import {
   provideRouter,
   withComponentInputBinding,
   withPreloading,
-  withViewTransitions,
 } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -56,8 +55,6 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       // The destinations of the sidebar load in the background right after the app does.
       withPreloading(ShellPreloadStrategy),
-      // Each page change zooms the content out and the next one in (see `styles.css`).
-      withViewTransitions({ skipInitialTransition: true }),
     ),
     provideHttpClient(
       withFetch(),

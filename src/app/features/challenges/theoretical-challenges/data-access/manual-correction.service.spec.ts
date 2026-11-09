@@ -54,6 +54,28 @@ describe('manual correction endpoints (HU36)', () => {
       `${PENDING_BY_CONTENT_PATH}?cohortId=cohort-1`,
     );
   });
+  it('lee la cola y el conteo del curso que recibe, sin depender del curso abierto', () => {
+    const resource = vi.fn(
+      (_request?: () => { url: string; context: HttpContext } | undefined) => ({ reload: vi.fn() }),
+    );
+    TestBed.configureTestingModule({
+      providers: [ManualCorrectionService, { provide: HttpGenericService, useValue: { resource } }],
+    });
+    const service = TestBed.inject(ManualCorrectionService);
+    const course = { id: 'cohort 7' as string | undefined };
+    const before = resource.mock.calls.length;
+
+    service.courseCorrections(() => course.id);
+    const [queue, count] = resource.mock.calls.slice(before).map(call => call[0]!);
+
+    expect(queue()!.url).toBe(`${QUEUE_WITH_GRADED_PATH}&cohortId=cohort%207`);
+    expect(count()!.url).toBe(`${PENDING_BY_CONTENT_PATH}?cohortId=cohort%207`);
+    expect(queue()!.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    course.id = undefined;
+    expect(queue()).toBeUndefined();
+    expect(count()).toBeUndefined();
+  });
+
   it('reads the queue and the counts from the professor-only paths', () => {
     expect(PENDING_CORRECTIONS_PATH).toBe('/theoretical-challenge/corrections/pending');
     expect(PENDING_BY_CONTENT_PATH).toBe('/theoretical-challenge/corrections/pending/count');
