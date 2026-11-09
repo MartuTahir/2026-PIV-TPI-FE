@@ -75,6 +75,10 @@ import {
 } from '../../data-access/practical-authoring-recovery.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import {
+  buildCsharpRefactoringSample,
+  CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
+} from '../../data-access/sample-refactoring-csharp.fixture';
+import {
   BUG_FIXING_SAMPLE_MAIN_PATH,
   buildBugFixingSample,
 } from '../../data-access/sample-bug-fixing.fixture';
@@ -6401,6 +6405,33 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(component.selectedPath()).toBe(REFACTORING_SAMPLE_MAIN_PATH);
       expect(api.clearRefactoringPreview).toHaveBeenCalled();
       expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('loads the C# refactoring sample for a C# refactoring challenge, and offers none for other C# types', async () => {
+      challenge.language = 'CSHARP';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([], { type: 'REFACTORING' });
+        const readme = TestBed.inject(I18nPort).t(
+          'practicalAuthoringV2.loadSample.refactoringReadmeCsharp',
+        );
+
+        const component = fixture.componentInstance;
+        expect(component.sampleAvailable()).toBe(true);
+        await component.loadSample();
+
+        expect(readme).not.toBe('practicalAuthoringV2.loadSample.refactoringReadmeCsharp');
+        expect(component.draftFiles()).toEqual(buildCsharpRefactoringSample(readme));
+        expect(component.selectedPath()).toBe(CSHARP_REFACTORING_SAMPLE_MAIN_PATH);
+        expect(api.clearRefactoringPreview).toHaveBeenCalled();
+        fixture.destroy();
+
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([], { type: 'BUG_FIXING' });
+        expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+      } finally {
+        challenge.language = 'JAVA';
+      }
     });
 
     it('keeps the library sample byte for byte for any other Java challenge, with no policy and no preview reset', async () => {

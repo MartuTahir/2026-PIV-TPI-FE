@@ -2362,9 +2362,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   readonly sampleAvailable = computed(
     () =>
-      this.language().code === 'JAVA' &&
+      this.sampleLanguageSupported() &&
       !this.draftFiles().some(file => file.path.startsWith('components/')),
   );
+  /** Java has every sample; C# only has the refactoring one. */
+  private readonly sampleLanguageSupported = computed(() => {
+    const code = this.language().code;
+    return code === 'JAVA' || (code === 'CSHARP' && this.isRefactoring());
+  });
   /**
    * Whether the template of the repository is still on its way: the repository is being created, the editor shows
    * the provisional snapshot, or its content is being compared with the real one. A sample applied now would be
@@ -2383,7 +2388,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
    */
   readonly sampleUnavailableReasonKey = computed<string | null>(() => {
-    if (this.language().code !== 'JAVA')
+    if (!this.sampleLanguageSupported())
       return 'practicalAuthoringV2.loadSample.unavailableNotJava';
     if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
     return this.sampleTemplatePending()
@@ -4817,6 +4822,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       };
     }
     if (kind === 'refactoring') {
+      if (this.language().code === 'CSHARP') {
+        const csharp = await import('../../data-access/sample-refactoring-csharp.fixture');
+        const readme = this.i18n.t('practicalAuthoringV2.loadSample.refactoringReadmeCsharp');
+        return {
+          files: csharp.buildCsharpRefactoringSample(readme).map(file => ({ ...file })),
+          mainPath: csharp.CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
+        };
+      }
       const sample = await import('../../data-access/sample-refactoring.fixture');
       const readme = this.i18n.t('practicalAuthoringV2.loadSample.refactoringReadme');
       return {
