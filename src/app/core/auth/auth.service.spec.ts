@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, inject, signal } from '@angular/core';
 import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, UrlTree } from '@angular/router';
 import { EMPTY, firstValueFrom, Observable } from 'rxjs';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
@@ -647,10 +647,10 @@ describe('AuthService session warnings', () => {
   }
 
   /** Signs in through a refresh and leaves the background refresh timer armed. */
-  function armSilentRefresh(): void {
+  function armSilentRefresh(me: MeResponse = meFor('STUDENT')): void {
     auth.refresh({ silent: true }).subscribe({ error: () => undefined });
     httpMock.expectOne(API.refresh).flush({ expiresIn: 61 });
-    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+    httpMock.expectOne(API.me).flush(me);
   }
 
   describe('session lost at boot', () => {
@@ -780,13 +780,55 @@ describe('AuthService session warnings', () => {
       vi.useFakeTimers();
     });
 
-    it('tells the person the session is no longer valid when the server rejects the renewal', () => {
+    it('clears the session and redirects to the organization login keeping the page when the server rejects the renewal', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses/c1?tab=nodes');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      armSilentRefresh();
+      expect(auth.isAuthenticated()).toBe(true);
+
+      vi.advanceTimersByTime(5000);
+      httpMock.expectOne(API.refresh).flush({}, unauthorized);
+
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      const target = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
+      expect(target).toContain('/o/tup/login');
+      expect(target).toContain('reason=session-expired');
+      expect(target).toContain('returnUrl=');
+      expect(decodeURIComponent(target)).toContain('/o/tup/courses/c1?tab=nodes');
+    });
+
+    it('does not redirect again when the person is already on the login', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/login');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       armSilentRefresh();
 
       vi.advanceTimersByTime(5000);
       httpMock.expectOne(API.refresh).flush({}, unauthorized);
 
-      expect(warning).toHaveBeenCalledWith('expired');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the organization login when another 401 already cleared the session', () => {
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/profile');
+      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      armSilentRefresh({
+        ...meFor('STUDENT'),
+        organizationId: 'org-tup',
+        organizationSlug: 'tup',
+      });
+      TestBed.inject(TokenStoreService).clear();
+
+      vi.advanceTimersByTime(5000);
+      httpMock.expectOne(API.refresh).flush({}, unauthorized);
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      const target = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
+      expect(target).toContain('/o/tup/login');
+      expect(decodeURIComponent(target)).toContain('returnUrl=/profile');
     });
 
     it('asks to check the connection when the renewal fails for another reason', () => {
