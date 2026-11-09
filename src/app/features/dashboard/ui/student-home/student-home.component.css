@@ -153,36 +153,3 @@
     transition: none;
   }
 }
-
-/* Fallback course colours, by position, for a course without its own colour. */
-.category-1 {
-  --accent-primary-fill: var(--category-1);
-}
-
-.category-2 {
-  --accent-primary-fill: var(--category-2);
-}
-
-.category-3 {
-  --accent-primary-fill: var(--category-3);
-}
-
-.category-4 {
-  --accent-primary-fill: var(--category-4);
-}
-
-.category-5 {
-  --accent-primary-fill: var(--category-5);
-}
-
-.category-6 {
-  --accent-primary-fill: var(--category-6);
-}
-
-.category-7 {
-  --accent-primary-fill: var(--category-7);
-}
-
-.category-8 {
-  --accent-primary-fill: var(--category-8);
-}
