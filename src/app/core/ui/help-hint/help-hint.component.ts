@@ -33,8 +33,15 @@ import { petSpec } from './mascot/help-mascot.catalog';
 import type { StageArea } from './mascot/help-mascot.renderer';
 import { StaffHintComponent } from './staff-hint.component';
 
-/** Width in px of the free column beside the pop where the mascot stands. */
-const MASCOT_COLUMN = 112;
+/** Width in px of the place where the mascot stands. */
+const MASCOT_WIDTH = 112;
+/**
+ * Free strip in px between the mascot and the pop. A wide model (the drone) is drawn wider than
+ * `MASCOT_WIDTH` and would cover the text of the pop without it.
+ */
+const MASCOT_CLEARANCE = 40;
+/** Width in px of the free column beside the pop: the place of the mascot plus the free strip. */
+const MASCOT_COLUMN = MASCOT_WIDTH + MASCOT_CLEARANCE;
 /** The pop sits this far from the button when there is a mascot, so the mascot fits between. */
 const MASCOT_GAP = MASCOT_COLUMN + 8;
 const DEFAULT_GAP = 8;
@@ -551,19 +558,23 @@ export class HelpHintComponent {
     const pop = this.panelElement()?.getBoundingClientRect();
     const button = this.buttonRect();
     if (!pop || !button) return null;
-    let left: number;
-    if (pop.left >= button.right) left = pop.left - MASCOT_COLUMN;
-    else if (pop.right <= button.left) left = pop.right;
+    const popOnRight = pop.left >= button.right;
+    let columnLeft: number;
+    if (popOnRight) columnLeft = pop.left - MASCOT_COLUMN;
+    else if (pop.right <= button.left) columnLeft = pop.right;
     else return null;
     const view = this.document.defaultView;
     const screen = view?.innerWidth ?? Number.POSITIVE_INFINITY;
-    if (left < 0 || left + MASCOT_COLUMN > screen) return null;
+    if (columnLeft < 0 || columnLeft + MASCOT_COLUMN > screen) return null;
+    // The mascot stands at the end of the column that is far from the pop, so the free strip
+    // stays next to the pop.
+    const left = popOnRight ? columnLeft : columnLeft + MASCOT_CLEARANCE;
     // Fixed height, centred on the pop and kept inside the screen: the size of the mascot must not
     // follow the size of the pop.
     const screenHeight = view?.innerHeight ?? Number.POSITIVE_INFINITY;
     const centred = pop.top + (pop.height - MASCOT_HEIGHT) / 2;
     const top = Math.max(0, Math.min(centred, screenHeight - MASCOT_HEIGHT));
-    return { left, top, width: MASCOT_COLUMN, height: MASCOT_HEIGHT };
+    return { left, top, width: MASCOT_WIDTH, height: MASCOT_HEIGHT };
   }
 
   /** True when the click fell on the column where the mascot stands. */

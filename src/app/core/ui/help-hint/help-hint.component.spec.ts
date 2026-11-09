@@ -623,7 +623,7 @@ describe('HelpHintComponent', () => {
     it('leaves room for it between the button and the pop', () => {
       create({ mascot: { kind: 'fox' } });
 
-      expect(gapOfPopover()).toBe(120);
+      expect(gapOfPopover()).toBe(160);
     });
 
     describe('distance between the button and the pop', () => {
@@ -657,7 +657,7 @@ describe('HelpHintComponent', () => {
 
         await open();
 
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
       });
 
       it('keeps it when only the other side has room, because the pop flips to it', async () => {
@@ -667,7 +667,7 @@ describe('HelpHintComponent', () => {
 
         await open();
 
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
       });
 
       it('does not push the pop away when there is no room on either side: it goes above or below', async () => {
@@ -709,7 +709,7 @@ describe('HelpHintComponent', () => {
         create({ mascot: { kind: 'fox' } });
         buttonAt(100, 124);
         await open();
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
 
         screenOf(500);
         window.dispatchEvent(new Event('resize'));
@@ -895,8 +895,9 @@ describe('HelpHintComponent', () => {
       }
 
       it('stands between the button and the pop when the pop opens to the right', async () => {
+        // The column is 152 wide (92-244): the mascot takes 92-204, and 204-244 is left free.
         expect(await areaWith(rect(100, 24), rect(244, 360))).toEqual({
-          left: 132,
+          left: 92,
           top: 180,
           width: 112,
           height: 220,
@@ -904,12 +905,22 @@ describe('HelpHintComponent', () => {
       });
 
       it('stands between them too when the pop flips to the left of the button', async () => {
+        // The column is 580-732: the free strip is next to the pop, so the mascot starts at 620.
         expect(await areaWith(rect(700, 24), rect(220, 360))).toEqual({
-          left: 580,
+          left: 620,
           top: 180,
           width: 112,
           height: 220,
         });
+      });
+
+      it('leaves a free strip between the mascot and the pop on either side', async () => {
+        const right = (await areaWith(rect(100, 24), rect(244, 360))) as {
+          left: number;
+          width: number;
+        };
+
+        expect(244 - (right.left + right.width)).toBe(40);
       });
 
       it('keeps its height with a tall pop, centred on it', async () => {
@@ -952,7 +963,7 @@ describe('HelpHintComponent', () => {
       const box = (left: number, width: number): DOMRect =>
         ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
 
-      /** Opens the help with the pop to the right of the button: the mascot stands at x 132-244. */
+      /** Opens the help with the pop to the right of the button: the mascot stands at x 92-204. */
       async function openBesideTheButton(mascot: HelpMascot | null): Promise<void> {
         create({ mascot });
         await open();
