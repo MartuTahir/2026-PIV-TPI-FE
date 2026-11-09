@@ -539,6 +539,7 @@
       "COURSE_IMPORT_STEP_RECORD_FAILED": "No se pudo registrar el avance de un paso. Reintentá para continuar desde ahí.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "Este paso ya se envió con otros datos. Revisá el elemento en el curso antes de reintentar.",
       "COURSE_IMPORT_STEP_FAILED": "El paso no se pudo completar. Revisá los datos del documento y volvé a intentarlo.",
+      "COURSE_IMPORT_STEP_FORBIDDEN": "No tenés permiso para crear este elemento o tu sesión venció. Iniciá sesión de nuevo y reintentá.",
       "COURSE_IMPORT_PRACTICAL_INVALID": "El desafío práctico no es válido para esa combinación de lenguaje, frontend o stack. Revisá esos campos en el JSON.",
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "No se pudo crear el repositorio porque falta su material o su sección. Creá el repositorio desde el curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "El desafío no quedó ubicado en el roadmap. Ubicalo desde el editor del roadmap del curso.",
@@ -6408,7 +6409,12 @@
       "pending": "IA · sin revisar",
       "approved": "IA · aprobada",
       "view": "Ver",
-      "hide": "Ocultar",
+      "drawerTitle": "Pregunta {{ position }} generada con IA",
+      "close": "Cerrar",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "counter": "{{ current }} de {{ total }}",
+      "navLabel": "Preguntas generadas",
       "viewAria": "Ver la pregunta {{ position }} generada con IA",
       "approve": "Aprobar",
       "approveAria": "Aprobar la pregunta {{ position }}",
@@ -14123,7 +14129,8 @@
         "tabs": {
           "label": "Fuentes de auditoría",
           "parameters": "Parámetros",
-          "users": "Usuarios y accesos"
+          "users": "Usuarios y accesos",
+          "coinGrants": "Ajustes de monedas"
         },
         "users": {
           "filters": {
@@ -14355,6 +14362,112 @@
           "futureDate": "No podés elegir una fecha futura.",
           "entity": "Entidad / Tema",
           "allEntities": "Todos los temas"
+        },
+        "coinGrants": {
+          "intro": "Acreditaciones y descuentos de monedas que hicieron a mano docentes y administradores.",
+          "filters": {
+            "label": "Filtros de ajustes de monedas",
+            "course": "Curso",
+            "allCourses": "Todos los cursos",
+            "responsible": "Responsable",
+            "student": "Alumno",
+            "period": "Período",
+            "anyone": "Cualquiera"
+          },
+          "table": {
+            "caption": "Ajustes manuales de monedas",
+            "emptyTitle": "No hay ajustes con estos filtros",
+            "emptyDescription": "Cuando un docente o un administrador acredite o descuente monedas, va a aparecer acá.",
+            "viewDetail": "Ver detalle",
+            "viewDetailOf": "Ver detalle del ajuste de {{ name }}",
+            "columns": {
+              "when": "Fecha y hora",
+              "responsible": "Responsable",
+              "type": "Tipo",
+              "student": "Alumno",
+              "amount": "Monto",
+              "actions": "Acciones"
+            },
+            "loading": "Cargando los ajustes de monedas…",
+            "loadErrorTitle": "No pudimos cargar los ajustes",
+            "loadError": "Accounting no respondió. Probá de nuevo en unos minutos.",
+            "unavailable": "Los ajustes manuales de monedas están apagados en Accounting.",
+            "forbidden": "No tenés permiso para ver los ajustes de monedas de la organización.",
+            "range": "Ajustes {{ from }}–{{ to }} de {{ total }}",
+            "noun": "ajustes",
+            "navLabel": "Páginas de ajustes de monedas"
+          },
+          "operation": {
+            "credit": "Acreditación",
+            "debit": "Descuento"
+          },
+          "status": {
+            "active": "Vigente",
+            "voided": "Anulado"
+          },
+          "people": {
+            "loading": "Cargando nombre…",
+            "unnamed": "Sin nombre"
+          },
+          "roles": {
+            "PROFESSOR": "Profesor",
+            "ADMIN": "Administrador"
+          },
+          "detail": {
+            "close": "Cerrar el detalle",
+            "reason": "Motivo",
+            "noReason": "Sin motivo registrado",
+            "statusTitle": "Estado",
+            "voidHint": "Anular escribe un movimiento que compensa este ajuste y lo marca como anulado, sin borrarlo. Si era una acreditación, el alumno tiene que tener esas monedas disponibles.",
+            "voidReason": "Motivo de la anulación (opcional)",
+            "voidReasonHint": "Queda en el historial del alumno. Sin motivo, se lee \"Anulación de un ajuste manual\".",
+            "voiding": "Anulando…",
+            "void": "Anular",
+            "voidedOn": "Anulado el {{ when }} por {{ who }}. El ajuste original sigue en el historial.",
+            "voidReasonTitle": "Motivo de la anulación",
+            "voidReasonLoading": "Cargando el motivo de la anulación…",
+            "voidReasonUnavailable": "No pudimos leer el motivo de la anulación. Probá abrir el detalle de nuevo.",
+            "voidReasonNone": "No quedó registrado un motivo.",
+            "fields": {
+              "when": "Fecha y hora",
+              "responsible": "Responsable",
+              "student": "Alumno",
+              "course": "Curso",
+              "concept": "Concepto",
+              "amount": "Monto"
+            }
+          },
+          "void": {
+            "confirm": {
+              "title": "¿Anular este ajuste?",
+              "message": {
+                "credit": "Se le van a descontar {{ amount }} monedas a {{ student }} para compensar la acreditación. El ajuste original queda en el historial, marcado como anulado.",
+                "debit": "Se le van a devolver {{ amount }} monedas a {{ student }} para compensar el descuento. El ajuste original queda en el historial, marcado como anulado."
+              },
+              "back": "Volver"
+            },
+            "success": "Ajuste de {{ student }} anulado.",
+            "errors": {
+              "alreadyVoided": "Este ajuste ya estaba anulado. Actualizamos el listado.",
+              "idConflict": "No pudimos anular el ajuste. Probá de nuevo.",
+              "insufficientBalance": "El alumno ya gastó o tiene reservadas esas monedas, así que no se puede anular la acreditación.",
+              "balanceOverflow": "Devolver esas monedas dejaría el saldo del alumno por encima del máximo permitido.",
+              "notAuthor": "Solo podés anular los ajustes que hiciste vos.",
+              "notFound": "Este ajuste ya no existe en ese curso. Actualizamos el listado.",
+              "archived": "El curso está archivado: no se pueden anular sus ajustes.",
+              "inactive": "La cuenta del alumno en este curso está inactiva.",
+              "forbidden": "No tenés permiso para anular ajustes de monedas.",
+              "session": "Tu sesión venció. Volvé a ingresar y probá de nuevo.",
+              "retry": "Accounting no respondió. Probá de nuevo en unos minutos."
+            }
+          },
+          "adjust": {
+            "subtitle": "Elegí el curso y después los alumnos",
+            "course": "Curso del ajuste",
+            "courseHint": "Solo cursos activos. Cada ajuste es de un solo curso: se listan sus alumnos con la cuenta activa.",
+            "pickCourse": "Elegí un curso para ver a sus alumnos.",
+            "loading": "Cargando lo que podés ajustar en este curso…"
+          }
         }
       },
       "notifications": {
@@ -15773,15 +15886,12 @@
       "evaluator": "Evaluador en uso:",
       "noEvaluator": "ninguno todavía",
       "launchIntro": "Elegí una plantilla, sus casos de prueba y el modelo a calibrar. La calibración tarda unos minutos; si aprueba, ese modelo pasa a evaluar la plataforma.",
-      "model": "Modelo a calibrar",
-      "noModels": "No hay modelos con tarjeta",
       "noRubrics": "Todavía no hay plantillas publicadas",
       "noCases": "Todavía no hay casos de prueba publicados",
       "promoted": "Al aprobar, este modelo quedó como evaluador de todos los cursos que no tienen calibración propia.",
       "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Modelos LLM.",
       "needsWrite": "Necesitás permiso para editar las plantillas institucionales.",
       "launchReadOnly": "Tu rol puede ver las calibraciones de la plataforma, pero no lanzarlas.",
-      "partialSave": "Si falló un paso, la plantilla y el modelo ya quedaron guardados para toda la plataforma.",
       "relaunchTitle": "¿Volver a lanzar esta calibración?",
       "relaunchBody": "La plataforma vuelve a usar la plantilla, los casos y el modelo de esta corrida para todos los cursos."
     },
@@ -17288,7 +17398,7 @@
         "number": "Legajo {{ number }}",
         "loading": "Cargando los alumnos del curso…",
         "loadFailed": "No pudimos cargar los alumnos del curso.",
-        "empty": "El curso todavía no tiene alumnos.",
+        "empty": "El curso no tiene alumnos con la cuenta activa.",
         "noMatch": "Ningún alumno coincide con la búsqueda.",
         "required": "Revisá los alumnos elegidos: tienen que ser alumnos del curso.",
         "singleNotAllowed": "Elegir un solo alumno no está habilitado: elegí al menos dos.",
@@ -17306,14 +17416,13 @@
       },
       "amount": {
         "label": "Monto por alumno",
-        "hint": "Máximo por alumno: {{ max }}. Hasta 2 decimales, con coma o punto.",
+        "hint": "Máximo por alumno: {{ max }}. Solo números enteros, mayores que 0.",
         "errors": {
           "required": "Escribí el monto.",
-          "format": "Escribí solo números, con coma o punto para los decimales.",
-          "decimals": "Usá hasta 2 decimales.",
+          "format": "Escribí un número entero, sin comas ni puntos.",
           "positive": "El monto tiene que ser mayor que 0.",
           "tooLarge": "El monto no puede superar {{ max }} por alumno.",
-          "server": "Revisá el monto: tiene que ser mayor que 0, con hasta 2 decimales y dentro del máximo."
+          "server": "Revisá el monto: tiene que ser un número entero mayor que 0 y dentro del máximo."
         }
       },
       "missing": {
@@ -17348,6 +17457,8 @@
       },
       "skipped": {
         "title": "{{ count }} alumnos no recibieron el movimiento",
+        "show": "Ver qué alumnos no lo recibieron y por qué",
+        "hide": "Ocultar el detalle de los alumnos",
         "reason": {
           "ACCOUNT_INACTIVE": "Ya no está activo en el curso",
           "ACCOUNT_NOT_FOUND": "No tiene cuenta en este curso",
@@ -21952,10 +22063,6 @@
         "corrections": "Correcciones al Golden Set ({{ count }})",
         "correction": "Caso {{ n }} · {{ dimension }}:",
         "removeCorrection": "Quitar",
-        "publishNote": "Al publicar se crea una versión nueva del Golden Set con estos cambios y sus motivos. La versión actual y las corridas anteriores no cambian. Después hay que calibrar de nuevo.",
-        "publish": "Publicar versión nueva",
-        "publishing": "Publicando…",
-        "published": "Se publicó la versión {{ version }} del Golden Set. Ya podés calibrar con ella.",
         "publishFailed": "No se pudo publicar la versión nueva del Golden Set. No quedó ningún cambio a medias: podés intentarlo de nuevo.",
         "publishConflict": "Este Golden Set ya tiene un borrador o una versión más nueva que la que usó la corrida. Revisalo en la pestaña Golden Set antes de corregir de nuevo.",
         "publishDraftLeft": "No se pudo publicar y quedó un borrador (versión {{ version }}) que no se pudo eliminar. Eliminalo desde la pestaña Golden Set y volvé a intentar.",
@@ -27581,6 +27688,9 @@
     "answerShort": "Tu respuesta",
     "answerOpen": "Escribí tu respuesta",
     "answerNumeric": "Tu respuesta numérica",
+    "numberInvalid": "Escribí solo un número, por ejemplo 12,5. Mientras tanto la pregunta queda sin responder.",
+    "orderPending": "Este orden todavía no cuenta como respuesta. Mové un elemento o confirmalo.",
+    "confirmOrder": "Confirmar este orden",
     "choose": "Elegí",
     "number": "Número",
     "choosePair": "Elegí el par",
@@ -28347,7 +28457,7 @@
         "approveAfterSave": "Guardá los cambios para poder aprobar este prompt.",
         "notStored": "El servidor no guardó tu texto del prompt: todavía no admite reglas propias. Tus cambios siguen acá, sin guardar.",
         "confirmTitle": "Aprobar el prompt definitivamente",
-        "confirmBody": "Los intentos nuevos se van a corregir con este prompt. Si lo editás después, vas a tener que volver a aprobarlo.",
+        "confirmBody": "Los intentos nuevos se van a corregir con este prompt una vez que la rúbrica esté calibrada y activa. Si lo editás después, vas a tener que volver a aprobarlo.",
         "confirmYes": "Aprobar",
         "confirmNo": "Seguir revisando",
         "approvedToast": "Prompt aprobado",
@@ -32481,25 +32591,11 @@
       "titleInputPlaceholder": "¿Cuál es tu pregunta o el objetivo de la resolución?",
       "titleHint": "Entre 10 y 255 caracteres.",
       "contentLabel": "Contenido",
-      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución en Markdown...",
-      "tabWrite": "Escribir",
-      "tabPreview": "Vista previa",
-      "tabsAriaLabel": "Editor de contenido",
+      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución...",
       "backToThread": "Volver a la publicación",
       "editNotAllowed": "No podés editar esta publicación. Puede estar cerrada o eliminada, o ser de otra persona.",
       "lockedHint": "El tipo y el foro de una publicación no se pueden cambiar al editarla.",
       "bodyLockedHint": "Solo el autor o el equipo docente pueden cambiar el texto. Podés editar el título y las etiquetas.",
-      "toolbar": {
-        "label": "Formato del texto",
-        "bold": "Negrita (Ctrl+B)",
-        "italic": "Cursiva (Ctrl+I)",
-        "code": "Código",
-        "link": "Enlace (Ctrl+K)",
-        "list": "Lista",
-        "heading": "Título",
-        "quote": "Cita"
-      },
-      "previewEmpty": "No hay contenido para previsualizar.",
       "challengeSelectLabel": "Seleccionar desafío",
       "challengeSelectPlaceholder": "Elegí el desafío correspondiente",
       "tagsLabel": "Etiquetas",
@@ -32691,6 +32787,28 @@
       "empty": {
         "title": "Ninguna etiqueta coincide",
         "description": "Probá con otro texto."
+      }
+    },
+    "richEditor": {
+      "toolbar": {
+        "label": "Formato del texto",
+        "bold": "Negrita",
+        "italic": "Cursiva",
+        "code": "Código en línea",
+        "link": "Enlace",
+        "list": "Lista con viñetas",
+        "heading": "Título",
+        "quote": "Cita",
+        "codeBlock": "Bloque de código",
+        "linkUrl": "Dirección del enlace",
+        "linkApply": "Aplicar",
+        "linkCancel": "Cancelar",
+        "linkInvalid": "Ingresá una dirección válida que empiece con http://, https:// o mailto:"
+      },
+      "counter": {
+        "count": "{used} de {max} caracteres",
+        "limit": "Límite de caracteres alcanzado",
+        "nearLimit": "Te acercás al límite de caracteres"
       }
     }
   },
@@ -37299,9 +37417,6 @@
       },
       "loading": "Preparando el pedido…",
       "editIntro": "Este es el pedido que se le manda a la IA. Podés ajustarlo. Antes de armar nada, la IA revisa que alcance la información de cada criterio.",
-      "criteriaLabel": "Criterios y pesos de la rúbrica",
-      "criteriaLocked": "Se arma con tus criterios y no se edita acá: para cambiar un peso o un criterio, volvé a Criterios y generá el pedido de nuevo.",
-      "labelRest": "Resto del pedido",
       "label": "Pedido a la IA",
       "empty": "El pedido no puede quedar vacío.",
       "attempts": "Intentos sin información suficiente: {{ used }} de {{ max }}.",
@@ -37339,7 +37454,37 @@
         "FORBIDDEN": "No tenés permiso para hacer esto en este curso.",
         "NOT_ENABLED": "Esta opción todavía no está habilitada en el servidor.",
         "UNKNOWN": "Algo falló en el servidor. No es por tu rúbrica: probá de nuevo en un rato."
-      }
+      },
+      "preloaded": "Es el último pedido que guardaste para esta rúbrica.",
+      "staleTitle": "El pedido nombra otros pesos",
+      "staleOnSend": "El texto nombra pesos distintos de los de tus criterios, y la IA va a recibir los dos. Podés regenerarlo con los pesos actuales (se reemplaza lo que escribiste) o enviarlo igual.",
+      "staleOnLoad": "Es el último pedido que guardaste para esta rúbrica, pero nombra pesos distintos de los actuales. Podés regenerarlo con los pesos actuales (se reemplaza el texto) o mantenerlo.",
+      "regenerate": "Regenerar con los pesos actuales",
+      "regenerating": "Regenerando…",
+      "regenerateFailed": "No se pudo regenerar el pedido. El texto quedó como estaba: probá de nuevo en un rato.",
+      "sendAnyway": "Enviar igual",
+      "keepText": "Mantener mi texto"
+    },
+    "scores": {
+      "intro": "Ajustás los puntajes de «{{ name }}»: el peso de cada criterio, el puntaje de cada nivel y los de cada caso de prueba. El resto queda como está. Al terminar se guarda la versión {{ version }} y se calibra de nuevo.",
+      "next": "Revisar los puntajes de los niveles",
+      "levelsIntro": "Solo cambia el puntaje de cada nivel. Lo que hace el alumno y el ejemplo quedan como están.",
+      "casesIntro": "Solo cambian los puntajes de cada caso. La conversación, el nivel del caso y las justificaciones quedan como están.",
+      "noBase": "No encontramos la rúbrica para ajustar sus puntajes. Volvé a Calibración y elegila de nuevo.",
+      "backToHub": "Volver a Calibración",
+      "casesMissing": "No se pudieron leer los casos de prueba de esta rúbrica, así que no se pueden ajustar sus puntajes. Volvé a intentar en un rato.",
+      "start": "Guardar puntajes y recalibrar",
+      "promptStaleTitle": "El pedido guardado nombra los pesos anteriores",
+      "promptStale": "Cambiaste pesos, y el pedido que se guarda con la rúbrica puede nombrar los de antes. Podés regenerarlo con los pesos nuevos. Si no, se mantiene el que estaba y la calibración arranca igual.",
+      "promptRegenerated": "Se va a guardar el pedido con los pesos nuevos.",
+      "keepPreviousPrompt": "Mantener el pedido anterior",
+      "publishNote": "Al publicar se crea una versión nueva del set de casos con estos cambios y sus motivos, y se calibra de nuevo con ella, con la misma rúbrica y el mismo modelo. La versión actual y las corridas anteriores no cambian.",
+      "publish": "Publicar y recalibrar",
+      "publishing": "Publicando…",
+      "published": "Se publicó la versión {{ version }} del set de casos. Ya podés calibrar con ella.",
+      "relaunched": "Se publicó la versión {{ version }} del set de casos y empezó la calibración nueva.",
+      "relaunchFailed": "Se publicó la versión {{ version }} del set de casos, pero no se pudo iniciar la calibración. Lanzala desde acá.",
+      "waitingModels": "Esperando la lista de modelos para poder publicar."
     },
     "external": {
       "title": "Usá una IA externa",
@@ -37401,6 +37546,7 @@
     },
     "cases": {
       "unchangedFromBase": "Todavía es igual a la versión de la que partís: cambiá algún criterio, nivel o caso de prueba para poder iniciar la calibración.",
+      "unchangedHint": "Todavía no cambiaste nada: cambiá algo para poder continuar.",
       "baseMissing": "No se pudieron cargar los casos de prueba de la versión anterior; escribí los de esta versión.",
       "title": "Casos de prueba",
       "intro": "Escribí o corregí la conversación y poné el puntaje que vos le darías. Tocá un caso o una celda para abrirlo.",
@@ -37507,6 +37653,9 @@
       "noRubrics": "El curso todavía no tiene rúbricas publicadas",
       "noCases": "Sin casos de prueba",
       "noCasesError": "Esta rúbrica todavía no tiene casos de prueba. Creale casos nuevos para poder calibrarla.",
+      "profileSaved": "El perfil institucional ya quedó con esta rúbrica y estos casos, pero la calibración no arrancó.",
+      "profileChange": "Lanzar con esta rúbrica y estos casos cambia el perfil institucional de la plataforma.",
+      "profileUnknown": "No se pudo leer el perfil institucional actual, así que no se lanza para no reemplazarlo sin verlo. Probá de nuevo.",
       "casesHint": "Solo aparecen los casos de prueba preparados para la rúbrica elegida.",
       "newCases": "Casos de prueba nuevos",
       "launch": "Lanzar",
@@ -37529,7 +37678,6 @@
     },
     "model": {
       "label": "Modelo para la calibración",
-      "placeholder": "Elegí un modelo",
       "hintDefault": "Si no lo cambiás, se usa {{ name }}.",
       "hintPick": "Elegí con qué modelo se hace la calibración.",
       "loading": "Buscando los modelos disponibles…",
@@ -37541,6 +37689,20 @@
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
         "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
       }
+    },
+    "retire": {
+      "action": "Dar de baja",
+      "actionLabel": "Dar de baja {{ name }}",
+      "title": "¿Dar de baja {{ name }}?",
+      "message": "La rúbrica y sus casos de prueba dejan de aparecer en las listas. Esta acción no se puede deshacer.",
+      "confirm": "Dar de baja",
+      "retiring": "Dando de baja…",
+      "done": "Se dio de baja {{ name }}.",
+      "listTitle": "Rúbricas publicadas",
+      "listEmpty": "Todavía no hay rúbricas publicadas.",
+      "inUseTitle": "No se puede dar de baja",
+      "inUse": "La rúbrica está en uso: se está calibrando, está activa en el curso o está asignada a un desafío.",
+      "inUsePlatform": "La plantilla está en uso: se está calibrando o es la del perfil de calibración de la plataforma."
     },
     "newCases": {
       "title": "Casos de prueba nuevos",
@@ -37609,6 +37771,9 @@
       "change": "Cambiar esta rúbrica",
       "changeNotYet": "Cambiar esta rúbrica todavía no está disponible: el servidor aún no guarda la versión siguiente.",
       "relaunch": "Volver a lanzar",
+      "relaunchModelGone": "El modelo con el que se hizo esa calibración ya no se ofrece, así que no se vuelve a lanzar con otro sin que lo elijas. Elegí un modelo y lanzala de nuevo desde acá.",
+      "relaunchModelsPending": "Todavía no se leyeron los modelos disponibles. Probá de nuevo en un momento.",
+      "relaunchModelUnknown": "Esa calibración no registró con qué modelo se hizo, así que no se vuelve a lanzar con otro por tu cuenta. Elegí un modelo y lanzala desde el formulario.",
       "status": {
         "active": "Activa",
         "running": "En curso",
@@ -37648,7 +37813,8 @@
       "attemptDetail": "Ver rúbrica: tu nota, la de la IA y la diferencia",
       "metricsError": "No pudimos cargar las notas caso por caso de esta calibración.",
       "criterion": "Criterio",
-      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio."
+      "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio.",
+      "adjustScores": "Ajustar puntajes y recalibrar"
     },
     "help": {
       "calibration": {
@@ -37734,6 +37900,21 @@
         "title": "Error individual máximo",
         "step1": "Es la diferencia más grande que se acepta en una sola nota: un caso en un criterio.",
         "step2": "Aunque el promedio esté bien, si alguna nota se aleja más de 10 puntos, la corrida no aprueba."
+      }
+    },
+    "notice": {
+      "title": "Cambió el modelo evaluador",
+      "changedTo": "El administrador cambió el modelo evaluador a",
+      "keptWith": "Tu curso sigue con",
+      "switchHint": "Si pasás a {{ offered }}, el curso sigue corrigiendo con {{ kept }} hasta que actives la calibración nueva.",
+      "readOnly": "Solo un profesor que puede editar el curso elige si cambia de modelo.",
+      "keep": "Mantener {{ model }}",
+      "switch": "Pasar a {{ model }} y calibrar",
+      "saving": "Guardando…",
+      "errors": {
+        "notActivatable": "El modelo que ofreció el administrador ya no se puede usar para calibrar. Tu curso sigue con el modelo de siempre.",
+        "forbidden": "No tenés permiso para cambiar el modelo evaluador de este curso.",
+        "failed": "No pudimos guardar tu respuesta. Probá de nuevo en unos segundos."
       }
     }
   },
@@ -37933,7 +38114,6 @@
       "timingLabel": "Cuándo se arma el contenido",
       "now": "Armar ahora",
       "later": "Más tarde",
-      "quizHint": "Sumá preguntas del banco o creá nuevas; los puntos tienen que llegar al total.",
       "practicalHint": "Elegí la modalidad y las tecnologías, y generá el desafío en su editor.",
       "laterHint": "El desafío queda en borrador y su nodo no disponible: podés publicarlo y habilitar el nodo más tarde.",
       "publishRequiredTitle": "Contenido obligatorio",

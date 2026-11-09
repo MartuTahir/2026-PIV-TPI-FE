@@ -8,19 +8,11 @@ import {
   UrlSegment,
   UrlTree,
 } from '@angular/router';
-import { firstValueFrom, isObservable, Observable, of } from 'rxjs';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { Role } from '../../core/models/auth.model';
-import { TokenStoreService } from '../../core/services/token-store.service';
-import { CohortMembershipService } from '../courses/data-access/cohort-membership.service';
 import {
-  COURSE_LAST_ACCESS_KEY,
-  recordCourseAccess,
-} from '../courses/data-access/course-access.util';
-import {
-  ACCOUNTING_ROUTES,
+  COURSE_INVENTORY_ROUTES,
   accountingViewMatcher,
   courseInventoryMatcher,
 } from './accounting.routes';
@@ -69,58 +61,43 @@ describe('courseInventoryMatcher', () => {
   });
 });
 
-describe('the /accounting redirect', () => {
-  afterEach(() => localStorage.removeItem(COURSE_LAST_ACCESS_KEY));
+describe('the old course inventory', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
 
-  const redirect = async (
-    role: Role,
-    queryParams: Record<string, string>,
-    view?: string,
-    fragment: string | null = null,
-  ) => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: TokenStoreService, useValue: { roles: () => [role] } },
-        { provide: CohortMembershipService, useValue: { getMembership: () => of({}) } },
-      ],
-    });
+  const redirect = (
+    view: string | undefined,
+    queryParams: Record<string, string> = {},
+    url = '/courses/c-1/inventory',
+    cohortId: string | null = 'c-1',
+  ): string => {
     const route = {
       queryParams,
-      fragment,
+      fragment: 'top',
       paramMap: convertToParamMap(view ? { view } : {}),
+      pathFromRoot: [{ params: {} }, { params: cohortId ? { cohortId } : {} }, { params: {} }],
     } as unknown as ActivatedRouteSnapshot;
-    const guard = ACCOUNTING_ROUTES[0].canActivate?.[0] as CanActivateFn;
-    const guarded = TestBed.runInInjectionContext(() => guard(route, {} as RouterStateSnapshot)) as
-      Observable<UrlTree> | UrlTree | boolean;
-    const result = isObservable(guarded) ? await firstValueFrom(guarded) : guarded;
-    return result === true ? true : String(result);
+    const guard = COURSE_INVENTORY_ROUTES[0].canActivate?.[0] as CanActivateFn;
+    const result = TestBed.runInInjectionContext(() =>
+      guard(route, { url } as RouterStateSnapshot),
+    );
+    return (result as UrlTree).toString();
   };
 
-  it('takes a student to the course the link names, without repeating it in the query', async () => {
-    expect(await redirect('STUDENT', { course: 'c-1', scope: 'auctions' }, 'movements')).toBe(
-      '/courses/c-1/inventory/movements?scope=auctions',
+  it('lands on the same view of the global page, naming the course and keeping the link', () => {
+    expect(redirect(undefined)).toBe('/accounting?course=c-1#top');
+    expect(redirect('inventory')).toBe('/accounting/inventory?course=c-1#top');
+    expect(redirect('movements', { scope: 'auctions' })).toBe(
+      '/accounting/movements?scope=auctions&course=c-1#top',
     );
   });
 
-  it('keeps the fragment of a link that names its course', async () => {
-    expect(await redirect('STUDENT', { course: 'c-1' }, undefined, 'movements')).toBe(
-      '/courses/c-1/inventory#movements',
+  it('stays in the organization of the link', () => {
+    expect(redirect('inventory', {}, '/o/tup/courses/c-1/inventory/equipment')).toBe(
+      '/o/tup/accounting/inventory?course=c-1#top',
     );
   });
 
-  it('takes a student without a named course to the last one, keeping the query', async () => {
-    recordCourseAccess('c-9');
-
-    expect(await redirect('STUDENT', { scope: 'auctions' }, 'movements')).toBe(
-      '/courses/c-9/inventory/movements?scope=auctions',
-    );
+  it('names no course when the link has none', () => {
+    expect(redirect(undefined, {}, '/courses/x/inventory', null)).toBe('/accounting#top');
   });
-
-  it.each(['PROFESSOR', 'GESTOR', 'ADMIN'] as const)(
-    'keeps %s on the global hub, even with a named course',
-    async role => {
-      expect(await redirect(role, { course: 'c-1' })).toBe(true);
-    },
-  );
 });

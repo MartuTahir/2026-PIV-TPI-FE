@@ -215,38 +215,11 @@
                 {{ 'myQuiz.questions.title' | t }}
                 <span class="question-count">({{ selected().length }})</span>
               </h2>
+              <!-- A page that embeds the composer puts its own choice here (a challenge node: now or
+                   later), so it costs no line of its own above the questions. -->
+              <ng-content select="[quizHeadStart]" />
             </div>
             <div class="head-buttons">
-              @if (drawBlocked() !== 'wizard') {
-                <!-- Question pool: each student gets some of the questions; the detail lives in the "?". -->
-                <span class="draw-toggle">
-                  <generic-switch
-                    [label]="'myQuiz.draw.label' | t"
-                    [checked]="randomDraw()"
-                    [disabled]="drawBlocked() !== null"
-                    (checkedChange)="onRandomDrawChange($event)"
-                  />
-                  <generic-tooltip
-                    [text]="
-                      (drawBlocked() ? 'myQuiz.draw.unsupportedHelp' : 'myQuiz.draw.help') | t
-                    "
-                    position="bottom"
-                  >
-                    <button
-                      genericButton
-                      variant="quiet"
-                      size="sm"
-                      iconOnly
-                      type="button"
-                      class="help-dot"
-                      [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
-                    >
-                      ?
-                    </button>
-                  </generic-tooltip>
-                </span>
-              }
-
               <generic-view-toggle
                 class="view-toggle"
                 [(mode)]="listView"
@@ -375,6 +348,7 @@
                   [cohortId]="aiCohortId"
                   [draft]="draft"
                   [startAt]="selected().length"
+                  [view]="listView()"
                   (draftChange)="aiDraft.set($event)"
                   (added)="onAiDraftAdded($event)"
                   (dismissed)="onAiDraftDismissed()"
@@ -452,13 +426,17 @@
         [randomOrder]="randomOrder()"
         [randomOrderHint]="randomOrderHint()"
         [drawMode]="randomDraw()"
+        [drawAvailable]="drawBlocked() !== 'wizard'"
+        [drawDisabled]="drawBlocked() !== null"
+        [drawHelp]="(drawBlocked() ? 'myQuiz.draw.unsupportedHelp' : 'myQuiz.draw.help') | t"
         [canSave]="canSave()"
-        [blockedReason]="(embedded() ? contentProblem() : problem())?.text ?? null"
-        [blockedPosition]="(embedded() ? contentProblem() : problem())?.position ?? null"
+        [blockedReason]="embedded() ? null : (problem()?.text ?? null)"
+        [blockedPosition]="embedded() ? null : (problem()?.position ?? null)"
         [submitError]="submitError()"
         [reviewHidden]="embedded()"
         [exitHidden]="embedded()"
         (split)="splitPointsEvenly()"
+        (drawModeChange)="onRandomDrawChange($event)"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"
         (review)="goToStep(1)"

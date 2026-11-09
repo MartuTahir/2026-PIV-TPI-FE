@@ -7,8 +7,9 @@ import { CalibrationModelOption } from '../../data-access/calibration-models';
 
 /**
  * "Modelo para la calibración": the picker of the model (provider and model) the calibration is
- * launched with. It starts on the default one and says which that is; when there is no model to
- * choose, it warns, and the screen keeps "Iniciar calibración" disabled with that reason.
+ * launched with. It starts on the default one and says which that is, and it has no empty choice:
+ * a model is required. When there is no model, or the list could not be read, it says so (with a
+ * retry) and the screen keeps its start button disabled.
  */
 @Component({
   selector: 'app-calibration-model-select',

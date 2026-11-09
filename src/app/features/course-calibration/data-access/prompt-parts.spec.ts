@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  agreesWithCriteria,
-  criteriaBlock,
-  hasOwnText,
-  hasStaleWeights,
-  joinPrompt,
-  splitPrompt,
-} from './prompt-parts';
+import { hasStaleWeights } from './prompt-parts';
 
 const criteria = [
   { name: 'Claridad', weight: 40.5, description: 'Explica.' },
@@ -18,27 +11,6 @@ const block =
 const text = `Quiero evaluar:\n${block}\nPara cada dimensión, tres niveles.\n\nArmá 3 casos.`;
 
 describe('prompt parts', () => {
-  it('writes the lines the server writes: name, key and weight', () => {
-    expect(criteriaBlock(criteria)).toBe(block);
-  });
-
-  it('splits around the block and joins back to the very same text', () => {
-    const parts = splitPrompt(text, criteria);
-    expect(parts.head).toBe('Quiero evaluar:');
-    expect(parts.tail).toBe('Para cada dimensión, tres niveles.\n\nArmá 3 casos.');
-    expect(parts.locked).toBe(true);
-    expect(joinPrompt(parts)).toBe(text);
-  });
-
-  it('does not find the block when a weight changed, so the text is not taken as agreeing', () => {
-    const other = [{ ...criteria[0], weight: 50 }, criteria[1]];
-    expect(agreesWithCriteria(text, other)).toBe(false);
-    expect(agreesWithCriteria(text, criteria)).toBe(true);
-    const parts = splitPrompt(text, other);
-    expect(parts).toEqual({ head: text, block: '', tail: '', locked: false });
-    expect(joinPrompt(parts)).toBe(text);
-  });
-
   it('tells a prompt made for other weights from one with no criteria lines at all', () => {
     const other = [{ ...criteria[0], weight: 50 }, criteria[1]];
     expect(hasStaleWeights(text, other)).toBe(true);
@@ -46,19 +18,31 @@ describe('prompt parts', () => {
     expect(hasStaleWeights('Armá una rúbrica', criteria)).toBe(false);
   });
 
-  it('adds no empty line when the text before or after the block is empty', () => {
-    expect(joinPrompt({ head: '', block, tail: 'Armá 3 casos.', locked: true })).toBe(
-      `${block}\nArmá 3 casos.`,
-    );
-    expect(joinPrompt({ head: 'Quiero evaluar:', block, tail: '', locked: true })).toBe(
-      `Quiero evaluar:\n${block}`,
-    );
-    const onlyTail = `${block}\nArmá 3 casos.`;
-    expect(joinPrompt(splitPrompt(onlyTail, criteria))).toBe(onlyTail);
+  it('reads the weights anywhere in the single text, also after the teacher edited around them', () => {
+    const edited = `Mi introducción propia.\n${block}\nY algo más al final.`;
+    expect(hasStaleWeights(edited, criteria)).toBe(false);
+    const typed = edited.replace('peso 40.5 %', 'peso 45 %');
+    expect(hasStaleWeights(typed, criteria)).toBe(true);
   });
 
-  it('does not take the criteria block alone as a request', () => {
-    expect(hasOwnText({ head: '  ', tail: '\n' })).toBe(false);
-    expect(hasOwnText({ head: '', tail: 'Armá 3 casos.' })).toBe(true);
+  it('reads the weights by criterion key, whatever the words around them', () => {
+    const reworded = text.replace('- Claridad (clave', '- Qué tan clara es la explicación (clave');
+    expect(hasStaleWeights(reworded, criteria)).toBe(false);
+    expect(hasStaleWeights(reworded, [{ ...criteria[0], weight: 50 }, criteria[1]])).toBe(true);
+  });
+
+  it('is stale when old lines with other weights stay next to the new block', () => {
+    const mixed = `${block}\nAntes:\n- Claridad (clave claridad, peso 30 %)`;
+    expect(hasStaleWeights(mixed, criteria)).toBe(true);
+  });
+
+  it('is stale when it names a criterion the rubric no longer has', () => {
+    expect(hasStaleWeights(text, [criteria[0]])).toBe(true);
+  });
+
+  it('is stale when a criterion of the rubric is left out of a prompt that names the others', () => {
+    const added = [...criteria, { name: 'Ortografía', weight: 10, description: 'Escribe bien.' }];
+    expect(hasStaleWeights(text, added)).toBe(true);
+    expect(hasStaleWeights('Armá una rúbrica', added)).toBe(false);
   });
 });

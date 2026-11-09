@@ -74,7 +74,6 @@ import {
   GenericStepper,
   GenericTitle,
   GenericTextarea,
-  GenericSwitch,
   GenericTooltip,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
@@ -377,7 +376,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericSpinner,
     GenericStepper,
     GenericTitle,
-    GenericSwitch,
     GenericTextarea,
     GenericTooltip,
     GenericViewToggle,
@@ -1587,14 +1585,20 @@ export class ComposeQuizPageComponent {
     );
   }
 
+  /**
+   * Adds one bank question and closes the bank, unless other questions are still ticked: those
+   * wait for the teacher to confirm them.
+   */
   addItem(item: TheoryItemSummary): void {
     this.addItems([item]);
+    if (!this.bankChecked().size) this.bankOpen.set(false);
   }
 
-  /** Adds the ticked bank questions, in the order they were ticked. */
+  /** Adds the ticked bank questions, in the order they were ticked, and closes the bank. */
   addChecked(): void {
     this.addItems([...this.bankChecked().values()]);
     this.bankChecked.set(new Map());
+    this.bankOpen.set(false);
   }
 
   onBankCheck(item: TheoryItemSummary, checked: boolean): void {

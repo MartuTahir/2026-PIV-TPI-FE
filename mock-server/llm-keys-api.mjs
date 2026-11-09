@@ -739,6 +739,30 @@ export function registerLlmKeysMock(app, { requireSession }) {
       }),
     ),
   );
+  // The candidates a calibration can run with, in the order the list shows them. The calibration
+  // mock reads them through `app.locals` to refuse a model that is not one (422).
+  const candidateDeployments = () =>
+    allDeployments()
+      .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
+      .slice(0, 3);
+  app.locals.evaluatorCandidateIds = () => candidateDeployments().map(d => d.id);
+  // What a course can calibrate with: the candidates, and the default (the course's evaluator
+  // when it has one, else the platform's calibration target, else the evaluator in use).
+  app.get(
+    '/api/llm/courses/:courseId/calibration-models',
+    route((req, res) => {
+      const items = candidateDeployments().map((d, index) => ({
+        id: d.id,
+        provider_key: d.credential.provider_key,
+        credential_name: d.credential.display_name,
+        model_id: d.model_id,
+        candidate_slot: index + 1,
+      }));
+      const own = courseState(req.params.courseId).EVALUATOR?.principal;
+      const wanted = own ?? state.evaluator.candidate ?? state.evaluator.active ?? null;
+      return send(res, 200, { default_deployment_id: wanted, items });
+    }),
+  );
   app.post(
     '/api/llm/admin/evaluator-models/:id/chat',
     route((req, res) => {
