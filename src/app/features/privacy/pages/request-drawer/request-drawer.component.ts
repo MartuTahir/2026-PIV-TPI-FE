@@ -50,6 +50,8 @@ import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm
 import { DeadlineSemaphoreComponent } from '../../ui/deadline-semaphore/deadline-semaphore.component';
 import { ExecutionResponsesListComponent } from '../../ui/execution-responses-list/execution-responses-list.component';
 import { RequestTimelineComponent } from '../../ui/request-timeline/request-timeline.component';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ExportService } from '../../../../core/services/export.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../help-topics';
 
@@ -121,6 +123,9 @@ export class RequestDrawerComponent {
   private readonly inventoryId = computed(() =>
     this.tab() === 'inventory' && this.elevated() ? this.requestId() : null,
   );
+  private readonly evidenceId = computed(() =>
+    this.tab() === 'identity' ? this.requestId() : null,
+  );
   private readonly executionsId = computed(() =>
     this.tab() === 'execution' ? this.requestId() : null,
   );
@@ -128,6 +133,21 @@ export class RequestDrawerComponent {
   protected readonly detail = this.api.detailResource(this.scope, this.requestId);
   protected readonly inventory = this.api.inventoryResource(this.scope, this.inventoryId);
   protected readonly executions = this.api.executionsResource(this.scope, this.executionsId);
+  private readonly evidenceList = this.api.evidenceResource(this.scope, this.evidenceId);
+  private readonly exporter = inject(ExportService);
+  protected readonly proofFailed = signal(false);
+  /** The proofs of the request, named by what the person sees: kind and size, never the id. */
+  protected readonly proofs = computed(() =>
+    (this.evidenceList.value() ?? []).map((proof, index) => ({
+      id: proof.id,
+      contentType: proof.contentType,
+      label: this.i18n.t('privacy.evidence.item', {
+        n: index + 1,
+        kind: proof.contentType === 'application/pdf' ? 'PDF' : 'JPG / PNG',
+        size: Math.max(1, Math.round(proof.sizeBytes / 1024)),
+      }),
+    })),
+  );
   private readonly templateResource = this.api.templateResource(this.scope);
   /** The dry run the resolver asked for; it is never kept when the request changes. */
   protected readonly preview = signal<Preview | null>(null);
@@ -365,6 +385,32 @@ export class RequestDrawerComponent {
     this.detail.reload();
     this.executions.reload();
     this.changed.emit();
+  }
+
+  /** Opens a proof; without the privacy elevation the resolver unlocks first and presses again. */
+  protected downloadProof(proof: { id: string; contentType: string }, index: number): void {
+    const id = this.requestId();
+    if (!id) return;
+    if (!this.elevated()) {
+      this.unlock();
+      return;
+    }
+    this.proofFailed.set(false);
+    this.api.downloadEvidence(this.scope(), id, proof.id).subscribe({
+      next: blob =>
+        this.exporter.saveBlob(
+          blob,
+          `${this.i18n.t('privacy.evidence.fileName')}-${index + 1}.${proof.contentType === 'application/pdf' ? 'pdf' : proof.contentType === 'image/png' ? 'png' : 'jpg'}`,
+        ),
+      error: (error: unknown) => {
+        if (error instanceof ApiError && error.code === 'USERS_PRIVACY_ELEVATION_REQUIRED') {
+          this.elevation.clear(this.scope());
+          this.unlock();
+        } else {
+          this.proofFailed.set(true);
+        }
+      },
+    });
   }
 
   protected unlock(): void {

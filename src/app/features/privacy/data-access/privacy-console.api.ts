@@ -19,6 +19,7 @@ import type {
   DataRequest,
   DecisionBody,
   Elevation,
+  EvidenceFile,
   Execution,
   ExpectedService,
   Inventory,
@@ -164,6 +165,31 @@ export class PrivacyConsoleApi {
       const value = id();
       return value ? `data-requests/${encodeURIComponent(value)}/inventory` : null;
     });
+  }
+
+  /** The proofs attached to a request; the list is open to the resolver, each file is not. */
+  evidenceResource(
+    scope: () => PrivacyScope,
+    id: () => string | null,
+  ): HttpResourceRef<readonly EvidenceFile[] | undefined> {
+    return this.read<readonly EvidenceFile[]>(scope, () => {
+      const value = id();
+      return value ? `data-requests/${encodeURIComponent(value)}/evidence` : null;
+    });
+  }
+
+  /** One proof; it asks for the active privacy elevation (403 `USERS_PRIVACY_ELEVATION_REQUIRED`). */
+  downloadEvidence(scope: PrivacyScope, id: string, evidenceId: string): Observable<Blob> {
+    return mapBlobProblem(
+      this.client.get(
+        this.url(
+          scope,
+          `data-requests/${encodeURIComponent(id)}/evidence/${encodeURIComponent(evidenceId)}`,
+        ),
+        { responseType: 'blob', context: skipErrorToast() },
+      ),
+      this.i18n,
+    );
   }
 
   /** A dry run: it counts what the execution would touch and changes nothing. */

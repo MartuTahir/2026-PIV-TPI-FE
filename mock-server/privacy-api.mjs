@@ -13,6 +13,8 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import express from 'express';
+
 export const CONFIRMATION_CODE = '000000';
 const DAY = 24 * 60 * 60 * 1000;
 const ELEVATION_MS = 10 * 60 * 1000;
@@ -155,6 +157,17 @@ function seed() {
       { category: 'D', min_days: 1, recommended_days: null },
     ],
     calendar: [{ day: '2026-11-23', description: 'Día de la Soberanía Nacional (trasladado)' }],
+    evidence: [
+      {
+        id: '0a0a0a0a-0000-4000-8000-000000000001',
+        request_id: 'req-3',
+        owner_id: null,
+        content_type: 'application/pdf',
+        size_bytes: 41,
+        attached_at: iso(now - DAY),
+        bytes: Buffer.from('%PDF-1.4\n% mock proof of a rectification\n%%EOF'),
+      },
+    ],
     objections: {
       STUDY_RHYTHM: { function_code: 'STUDY_RHYTHM', active: false, updated_at: null },
       RANKING_VISIBILITY: { function_code: 'RANKING_VISIBILITY', active: false, updated_at: null },
@@ -440,6 +453,83 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
       if (request) res.json(publicRequest(request, user));
     }),
   );
+  // ---- proofs (evidence): multipart, one PDF/JPG/PNG up to 5 MB, validated by content ----------
+  const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
+  const sniff = bytes => {
+    if (bytes.subarray(0, 4).toString('latin1') === '%PDF') return 'application/pdf';
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+    if (bytes.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return 'image/png';
+    return null;
+  };
+  /** Reads the `file` part and the text fields out of a multipart body. */
+  const parseMultipart = req => {
+    const boundary = /boundary=([^;]+)/.exec(req.headers['content-type'] ?? '')?.[1];
+    const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!boundary) return { file: null, fields: {} };
+    const parts = body
+      .toString('latin1')
+      .split('--' + boundary)
+      .slice(1, -1);
+    const fields = {};
+    let file = null;
+    for (const part of parts) {
+      const cut = part.indexOf('\r\n\r\n');
+      const head = part.slice(0, cut);
+      const value = part.slice(cut + 4, part.endsWith('\r\n') ? -2 : undefined);
+      const name = /name="([^"]+)"/.exec(head)?.[1];
+      if (/filename=/.test(head)) file = Buffer.from(value, 'latin1');
+      else if (name) fields[name] = value;
+    }
+    return { file, fields };
+  };
+  const storeEvidence = (req, res, ownerId) => {
+    const { file, fields } = parseMultipart(req);
+    if (!file || file.length === 0)
+      return problem(res, 400, 'VALIDATION_ERROR', 'A file is required.');
+    if (file.length > EVIDENCE_MAX_BYTES)
+      return problem(res, 413, 'USERS_EVIDENCE_TOO_LARGE', 'The file is too large.');
+    const type = sniff(file);
+    if (!type) return problem(res, 415, 'USERS_EVIDENCE_TYPE_NOT_ALLOWED', 'Only PDF, JPG or PNG.');
+    const item = {
+      id: randomUUID(),
+      request_id: null,
+      owner_id: ownerId ?? fields.user_id ?? null,
+      content_type: type,
+      size_bytes: file.length,
+      attached_at: iso(Date.now()),
+      bytes: file,
+    };
+    state.evidence.push(item);
+    return res.status(201).json({ evidence_id: item.id });
+  };
+  /** Attaches the uploaded proofs the body names; an unknown, used or foreign one is a 404. */
+  const claimEvidence = (res, body, ownerId) => {
+    const ids = [
+      ...(body.evidence_ids ?? []),
+      ...(body.items ?? []).map(i => i.evidence_ref).filter(Boolean),
+    ];
+    const found = ids.map(id => state.evidence.find(e => e.id === id));
+    const bad = found.some(
+      e => !e || e.request_id !== null || (e.owner_id !== null && e.owner_id !== ownerId),
+    );
+    if (bad) {
+      problem(res, 404, 'USERS_EVIDENCE_NOT_FOUND', 'Evidence not found.');
+      return null;
+    }
+    return found;
+  };
+  const rawMultipart = express.raw({ type: 'multipart/form-data', limit: '8mb' });
+  app.post(
+    '/api/users/me/data-requests/evidence',
+    rawMultipart,
+    withSession((req, res, user) => storeEvidence(req, res, user.id)),
+  );
+  app.post(
+    '/api/users/staff/privacy/data-requests/evidence',
+    rawMultipart,
+    withSession((req, res) => storeEvidence(req, res, null)),
+  );
+
   app.post(
     '/api/users/me/data-requests',
     withSession((req, res, user) => {
@@ -451,7 +541,11 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
         r => r.owner_id === user.id && r.type === req.body.type && !CLOSED.includes(r.status),
       );
       if (open) return problem(res, 409, 'USERS_DATA_REQUEST_ALREADY_OPEN', 'Already open.');
-      res.status(201).json(publicRequest(create(user, req.body), user));
+      const claimed = claimEvidence(res, req.body, user.id);
+      if (!claimed) return;
+      const created = create(user, req.body);
+      for (const e of claimed) e.request_id = created.id;
+      res.status(201).json(publicRequest(created, user));
     }),
   );
   app.post(
@@ -492,10 +586,13 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     '/api/users/staff/privacy/data-requests',
     withSession((req, res, user) => {
       if (!confirmed(req, res, user)) return;
+      const claimed = claimEvidence(res, req.body, req.body.user_id);
+      if (!claimed) return;
       const request = create(user, req.body, {
         channel: 'STAFF_INTAKE',
         owner_id: req.body.user_id,
       });
+      for (const e of claimed) e.request_id = request.id;
       res.status(201).json(publicRequest(request, user));
     }),
   );
@@ -660,6 +757,35 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
           reject ? 'REJECTED' : 'APPROVED',
         );
         res.json(publicRequest(request, user, platform));
+      }),
+    );
+
+    // the proofs attached to a request: the list is open to the resolver, the file needs the elevation
+    app.get(
+      `${base}/data-requests/:id/evidence`,
+      withSession((req, res) =>
+        res.json(
+          state.evidence
+            .filter(e => e.request_id === req.params.id)
+            .map(({ id, content_type, size_bytes, attached_at }) => ({
+              id,
+              content_type,
+              size_bytes,
+              attached_at,
+            })),
+        ),
+      ),
+    );
+    app.get(
+      `${base}/data-requests/:id/evidence/:evidenceId`,
+      withSession((req, res, user) => {
+        if ((elevations.get(user.id) ?? 0) <= Date.now())
+          return problem(res, 403, 'USERS_PRIVACY_ELEVATION_REQUIRED', 'Elevation required.');
+        const item = state.evidence.find(
+          e => e.id === req.params.evidenceId && e.request_id === req.params.id,
+        );
+        if (!item) return problem(res, 404, 'USERS_EVIDENCE_NOT_FOUND', 'Evidence not found.');
+        res.type(item.content_type).send(item.bytes);
       }),
     );
 

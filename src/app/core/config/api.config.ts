@@ -288,6 +288,8 @@ export const API = {
   privacyMyObjection: (fn: string) =>
     `${API_BASE}/api/users/me/privacy/objections/${encodeURIComponent(fn)}`,
   privacyMyAiConsent: `${API_BASE}/api/users/me/privacy/ai-consent`,
+  privacyMyEvidence: `${API_BASE}/api/users/me/data-requests/evidence`,
+  privacyStaffEvidence: `${API_BASE}/api/users/staff/privacy/data-requests/evidence`,
   privacyStaffIntake: `${API_BASE}/api/users/staff/privacy/data-requests`,
   privacyConsole: (scope: 'admin' | 'platform', path: string) =>
     `${API_BASE}/api/users/${scope}/privacy/${path}`,

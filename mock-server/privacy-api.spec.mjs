@@ -287,6 +287,11 @@ describe('Privacy mock API', () => {
       confirmation: confirmation(),
     });
     assert.equal(noItems.status, 400);
+    const form = new FormData();
+    form.set('file', new Blob([Buffer.from('%PDF-1.4 dni')]), 'dni.pdf');
+    const proof = await (
+      await fetch(`${base}/me/data-requests/evidence`, { method: 'POST', body: form })
+    ).json();
     const made = await call('POST', '/me/data-requests', {
       type: 'RECTIFICATION',
       items: [
@@ -294,7 +299,7 @@ describe('Privacy mock API', () => {
           data_key: 'users.identity',
           field_name: 'first_names',
           new_value: 'Ana',
-          evidence_ref: 'DNI',
+          evidence_ref: proof.evidence_id,
         },
       ],
       confirmation: confirmation(),
@@ -370,5 +375,69 @@ describe('Privacy mock API', () => {
     assert.equal(slow.status, 400);
     await call('POST', '/platform/privacy/restores', { confirmation: confirmation('RESTORE') });
     assert.equal((await call('GET', '/platform/privacy/restores')).json[0].status, 'COMPLETED');
+  });
+
+  it('uploads a proof, validates its content and attaches it once', async () => {
+    const upload = async (bytes, path = '/me/data-requests/evidence') => {
+      const form = new FormData();
+      form.set('file', new Blob([bytes]), 'proof.bin');
+      const res = await fetch(`${base}${path}`, { method: 'POST', body: form });
+      return { status: res.status, json: await res.json() };
+    };
+    await call('POST', '/__mock/privacy/reset');
+    current = person;
+    // The content decides, not the name: text is refused, a PDF is accepted.
+    assert.equal((await upload(Buffer.from('plain text'))).status, 415);
+    const big = Buffer.concat([Buffer.from('%PDF-1.4'), Buffer.alloc(5 * 1024 * 1024)]);
+    assert.equal((await upload(big)).status, 413);
+    const ok = await upload(Buffer.from('%PDF-1.4 proof'));
+    assert.equal(ok.status, 201);
+    const evidenceId = ok.json.evidence_id;
+
+    const created = await call('POST', '/me/data-requests', {
+      type: 'RECTIFICATION',
+      items: [
+        {
+          data_key: 'users.identity',
+          field_name: 'first_names',
+          new_value: 'Ana',
+          evidence_ref: evidenceId,
+        },
+      ],
+      confirmation: confirmation(),
+    });
+    assert.equal(created.status, 201);
+
+    // Already used: a second request cannot take it.
+    const reused = await call('POST', '/me/data-requests', {
+      type: 'UPDATE',
+      items: [
+        {
+          data_key: 'users.identity',
+          field_name: 'last_names',
+          new_value: 'Paz',
+          evidence_ref: evidenceId,
+        },
+      ],
+      confirmation: confirmation(),
+    });
+    assert.equal(reused.json.code, 'USERS_EVIDENCE_NOT_FOUND');
+
+    // The resolver sees the list; the file needs the elevation.
+    current = resolver;
+    const requestId = created.json.id;
+    const list = await call('GET', `/admin/privacy/data-requests/${requestId}/evidence`);
+    assert.equal(list.json[0].content_type, 'application/pdf');
+    const locked = await call(
+      'GET',
+      `/admin/privacy/data-requests/${requestId}/evidence/${evidenceId}`,
+    );
+    assert.equal(locked.json.code, 'USERS_PRIVACY_ELEVATION_REQUIRED');
+    await call('POST', '/admin/privacy/elevation', { confirmation: confirmation() });
+    const file = await call(
+      'GET',
+      `/admin/privacy/data-requests/${requestId}/evidence/${evidenceId}`,
+    );
+    assert.equal(file.status, 200);
   });
 });

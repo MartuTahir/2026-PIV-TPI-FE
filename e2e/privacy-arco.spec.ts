@@ -175,3 +175,25 @@ test('an admin places a hold that stays being placed and carries out a ready bat
   await confirmDialog(page, 'admin123', 'LOT-2026-000001');
   await expect(row).toContainText('Ejecutado');
 });
+
+test('a student attaches the proof of a correction', async ({ page }) => {
+  await signIn(page, 'alumno@frc.utn.edu.ar', 'alumno123', `/o/${slug}/profile?tab=privacy`);
+  await page.getByText('Corregir un dato', { exact: true }).click();
+  await page.getByLabel(/Qué dato querés corregir/).selectOption({ index: 1 });
+  await page.getByLabel(/Cuál es el dato correcto/).fill('Ana María');
+  // A text file is refused before it travels; a PDF is uploaded and shown back.
+  const picker = page.locator('app-evidence-upload input[type=file]');
+  await picker.setInputFiles({
+    name: 'nota.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('x'),
+  });
+  await expect(page.getByText('Solo se aceptan archivos PDF, JPG o PNG.')).toBeVisible();
+  await picker.setInputFiles({
+    name: 'dni.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 dni'),
+  });
+  await expect(page.getByText('dni.pdf')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Quitar' })).toBeVisible();
+});

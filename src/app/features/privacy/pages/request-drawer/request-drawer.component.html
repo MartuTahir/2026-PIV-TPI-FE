@@ -84,6 +84,25 @@
               {{ 'privacy.drawer.elevation.button' | t }}
             </generic-button>
           }
+          @if (proofs().length > 0) {
+            <h3>{{ 'privacy.evidence.title' | t }}</h3>
+            <p class="lead">{{ 'privacy.evidence.lead' | t }}</p>
+            <ul class="proofs">
+              @for (proof of proofs(); track proof.id; let n = $index) {
+                <li>
+                  <span>{{ proof.label }}</span>
+                  <generic-button variant="secondary" size="sm" (click)="downloadProof(proof, n)">
+                    {{ (elevated() ? 'privacy.evidence.download' : 'privacy.evidence.unlock') | t }}
+                  </generic-button>
+                </li>
+              }
+            </ul>
+            @if (proofFailed()) {
+              <generic-callout tone="danger" [live]="true">
+                {{ 'privacy.evidence.downloadFailed' | t }}
+              </generic-callout>
+            }
+          }
           <h3>{{ 'privacy.requests.timeline' | t }}</h3>
           <app-request-timeline [entries]="req.timeline" />
         }

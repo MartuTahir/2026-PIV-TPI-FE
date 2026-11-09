@@ -48,6 +48,10 @@ import {
 import { AppliedTermsTableComponent } from '../../ui/applied-terms-table/applied-terms-table.component';
 import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { ScopePickerComponent } from '../../ui/scope-picker/scope-picker.component';
+import {
+  EvidenceUploadComponent,
+  type EvidenceValue,
+} from '../../ui/evidence-upload/evidence-upload.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../help-topics';
 
@@ -61,6 +65,7 @@ import { PRIVACY_HELP_TOPICS } from '../../help-topics';
   selector: 'app-privacy-request-form',
   standalone: true,
   imports: [
+    EvidenceUploadComponent,
     HelpHintComponent,
     AppliedTermsTableComponent,
     ConfirmFlowDialogComponent,
@@ -79,6 +84,11 @@ import { PRIVACY_HELP_TOPICS } from '../../help-topics';
 })
 export class RequestFormComponent {
   protected readonly help = PRIVACY_HELP_TOPICS;
+
+  protected readonly evidence = computed<EvidenceValue | null>(() => {
+    const { evidenceRef, evidenceName } = this.draft();
+    return evidenceRef ? { id: evidenceRef, name: evidenceName } : null;
+  });
   private readonly api = inject(PrivacyApi);
   private readonly i18n = inject(I18nPort);
   protected readonly flow = createConfirmFlow();

@@ -579,7 +579,10 @@
       "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "These terms need approval from another admin of the institution before being published.",
       "USERS_SEALED_IDENTITY_UNAVAILABLE": "There is no sealed identity for that person: it was not removed or it was already deleted when its term ended.",
       "USERS_DATA_BATCH_INVALID_STATE": "The batch changed status and that action no longer applies. A batch that covers the whole institution is not accepted for now. Refresh the screen.",
-      "USERS_DATA_BATCH_DAILY_LIMIT": "This institution reached the limit of people in batches for today (200 per day). Try again tomorrow."
+      "USERS_DATA_BATCH_DAILY_LIMIT": "This institution reached the limit of people in batches for today (200 per day). Try again tomorrow.",
+      "USERS_EVIDENCE_NOT_FOUND": "We did not find that proof. Upload it again.",
+      "USERS_EVIDENCE_TYPE_NOT_ALLOWED": "Only PDF, JPG or PNG files are accepted.",
+      "USERS_EVIDENCE_TOO_LARGE": "The file is over 5 MB. Choose a lighter one."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -39521,7 +39524,7 @@
       "newValue": "What is the correct value?",
       "newValueHint": "Write how it should appear.",
       "evidence": "How can you prove it?",
-      "evidenceHint": "For example, your ID or a certificate. A teacher or the institution will ask you for the proof.",
+      "evidenceHint": "Upload a photo or a PDF of your ID or a certificate (up to 5 MB). Only whoever resolves your request sees it.",
       "erasureTermsTitle": "What happens to your data",
       "erasureTermsLead": "Some data is deleted at once and some must be kept for a while by law. This depends on your institution terms.",
       "alreadyOpen": "You already have an open request of this type. Wait for the answer or withdraw it from “My requests”.",
@@ -39530,7 +39533,7 @@
         "requester": "Heirs can only ask for access.",
         "reason": "Tell us the reason (a few words at least).",
         "newValue": "Write the correct value.",
-        "evidence": "Say how you will prove it.",
+        "evidence": "Upload the proof.",
         "acknowledged": "Check that you understood what will happen.",
         "field": "Choose which data to correct."
       },
@@ -39847,7 +39850,9 @@
       "confirmTitle": "Register the request",
       "confirmMessage": "The request is filed in the name of the person and reaches those who can resolve it.",
       "registered": "Request registered with number {{ number }}.",
-      "saved": "We registered the request."
+      "saved": "We registered the request.",
+      "evidence": "Proof (optional)",
+      "evidenceHint": "Attach the file the person handed in: PDF, JPG or PNG up to 5 MB. Type their identifier first."
     },
     "console": {
       "title": "Privacy and data rights",
@@ -40465,6 +40470,23 @@
         "step2": "Start with the dry run: it counts what would happen without changing anything.",
         "step3": "The real run asks you to type SWEEP."
       }
+    },
+    "evidence": {
+      "choose": "Choose file",
+      "replace": "Replace file",
+      "remove": "Remove",
+      "uploading": "Uploading…",
+      "chosen": "Chosen file",
+      "typeNotAllowed": "Only PDF, JPG or PNG files are accepted.",
+      "tooLarge": "The file is over 5 MB. Choose a lighter one.",
+      "failed": "We could not upload the file. Try again.",
+      "title": "Proofs",
+      "lead": "What the person attached to show the change. To open it the data must be unlocked (10 minutes).",
+      "item": "Proof {{ n }} · {{ kind }} · {{ size }} KB",
+      "download": "Download",
+      "unlock": "Unlock to download",
+      "downloadFailed": "We could not download the proof. Try again.",
+      "fileName": "proof"
     }
   }
 }

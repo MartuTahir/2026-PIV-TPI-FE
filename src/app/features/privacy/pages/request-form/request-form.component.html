@@ -76,16 +76,13 @@
         [value]="draft().newValue"
         (valueChange)="patch({ newValue: $event })"
       />
-      <!-- The contract keeps a reference to the proof (`evidence_ref`); there is no upload yet. -->
-      <generic-textarea
+      <app-evidence-upload
         [label]="'privacy.form.evidence' | t"
-        [required]="true"
-        [rows]="2"
-        [maxLength]="500"
         [hint]="'privacy.form.evidenceHint' | t"
+        [required]="true"
         [error]="problem('evidence')"
-        [value]="draft().evidenceRef"
-        (valueChange)="patch({ evidenceRef: $event })"
+        [value]="evidence()"
+        (valueChange)="patch({ evidenceRef: $event?.id ?? '', evidenceName: $event?.name ?? '' })"
       />
     }
 

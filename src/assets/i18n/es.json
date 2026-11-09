@@ -579,7 +579,10 @@
       "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "Estos plazos necesitan la aprobación de otro admin de la institución antes de publicarse.",
       "USERS_SEALED_IDENTITY_UNAVAILABLE": "No hay una identidad sellada para esa persona: o no fue dada de baja, o ya se eliminó al vencer su plazo.",
       "USERS_DATA_BATCH_INVALID_STATE": "El lote cambió de estado y esa acción ya no corresponde. Si cubre a toda la institución, por ahora no se acepta. Actualizá la pantalla.",
-      "USERS_DATA_BATCH_DAILY_LIMIT": "Esta institución llegó al máximo de personas en lotes para hoy (200 por día). Probá de nuevo mañana."
+      "USERS_DATA_BATCH_DAILY_LIMIT": "Esta institución llegó al máximo de personas en lotes para hoy (200 por día). Probá de nuevo mañana.",
+      "USERS_EVIDENCE_NOT_FOUND": "No encontramos ese comprobante. Subilo de nuevo.",
+      "USERS_EVIDENCE_TYPE_NOT_ALLOWED": "Solo se aceptan archivos PDF, JPG o PNG.",
+      "USERS_EVIDENCE_TOO_LARGE": "El archivo pesa más de 5 MB. Elegí uno más liviano."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -39521,7 +39524,7 @@
       "newValue": "¿Cuál es el dato correcto?",
       "newValueHint": "Escribí cómo debería figurar.",
       "evidence": "¿Con qué lo podés demostrar?",
-      "evidenceHint": "Por ejemplo, tu DNI o un certificado. Un docente o la institución te va a pedir el comprobante.",
+      "evidenceHint": "Subí una foto o un PDF de tu DNI o de un certificado (hasta 5 MB). Solo lo ve quien resuelve tu pedido.",
       "erasureTermsTitle": "Qué pasa con tus datos",
       "erasureTermsLead": "Algunos datos se borran enseguida y otros hay que guardarlos un tiempo por ley. Esto depende de los plazos de tu institución.",
       "alreadyOpen": "Ya tenés un pedido abierto de este tipo. Esperá la respuesta o desistí desde “Mis solicitudes”.",
@@ -39530,7 +39533,7 @@
         "requester": "Los herederos solo pueden pedir acceso.",
         "reason": "Contanos el motivo (al menos unas palabras).",
         "newValue": "Escribí el dato correcto.",
-        "evidence": "Indicá cómo lo vas a demostrar.",
+        "evidence": "Subí el comprobante.",
         "acknowledged": "Marcá que entendiste lo que va a pasar.",
         "field": "Elegí qué dato querés corregir."
       },
@@ -39847,7 +39850,9 @@
       "confirmTitle": "Registrar el pedido",
       "confirmMessage": "El pedido queda a nombre de la persona y llega a quienes pueden resolverlo.",
       "registered": "Pedido registrado con el número {{ number }}.",
-      "saved": "Registramos el pedido."
+      "saved": "Registramos el pedido.",
+      "evidence": "Comprobante (opcional)",
+      "evidenceHint": "Adjuntá el archivo que entregó la persona: PDF, JPG o PNG de hasta 5 MB. Escribí primero su identificador."
     },
     "console": {
       "title": "Privacidad y derechos de datos",
@@ -40465,6 +40470,23 @@
         "step2": "Empezá con la corrida de prueba: cuenta qué pasaría sin cambiar nada.",
         "step3": "La corrida real pide escribir SWEEP."
       }
+    },
+    "evidence": {
+      "choose": "Elegir archivo",
+      "replace": "Reemplazar archivo",
+      "remove": "Quitar",
+      "uploading": "Subiendo…",
+      "chosen": "Archivo elegido",
+      "typeNotAllowed": "Solo se aceptan archivos PDF, JPG o PNG.",
+      "tooLarge": "El archivo pesa más de 5 MB. Elegí uno más liviano.",
+      "failed": "No pudimos subir el archivo. Probá de nuevo.",
+      "title": "Comprobantes",
+      "lead": "Lo que la persona adjuntó para demostrar el cambio. Para abrirlo hay que desbloquear los datos (10 minutos).",
+      "item": "Comprobante {{ n }} · {{ kind }} · {{ size }} KB",
+      "download": "Descargar",
+      "unlock": "Desbloquear para descargar",
+      "downloadFailed": "No pudimos descargar el comprobante. Probá de nuevo.",
+      "fileName": "comprobante"
     }
   }
 }

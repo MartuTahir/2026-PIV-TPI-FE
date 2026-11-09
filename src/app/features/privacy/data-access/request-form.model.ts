@@ -39,8 +39,10 @@ export interface RequestDraft {
   /** Which field of the person to correct, as `<data_key>:<field_name>`. */
   readonly field: string;
   readonly newValue: string;
-  /** A note about the proof; the proof itself is shown to the staff. */
+  /** Id of the uploaded proof; the resolver opens it with the privacy elevation. */
   readonly evidenceRef: string;
+  /** Name of the file the person chose, to show it back. */
+  readonly evidenceName: string;
   readonly responseChannel: ResponseChannel;
   /** The person confirmed the summary ("I understand what will happen"). */
   readonly acknowledged: boolean;
@@ -54,6 +56,7 @@ export const EMPTY_DRAFT: RequestDraft = {
   field: '',
   newValue: '',
   evidenceRef: '',
+  evidenceName: '',
   responseChannel: 'SCREEN',
   acknowledged: false,
 };

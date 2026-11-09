@@ -24,6 +24,10 @@ import {
   type ResponseChannel,
 } from '../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import {
+  EvidenceUploadComponent,
+  type EvidenceValue,
+} from '../../ui/evidence-upload/evidence-upload.component';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +40,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   selector: 'app-privacy-staff-intake-page',
   standalone: true,
   imports: [
+    EvidenceUploadComponent,
     ConfirmFlowDialogComponent,
     GenericButton,
     GenericCallout,
@@ -119,6 +124,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         (valueChange)="reason.set($event)"
       />
 
+      <app-evidence-upload
+        [label]="'privacy.intake.evidence' | t"
+        [hint]="'privacy.intake.evidenceHint' | t"
+        [staff]="true"
+        [userId]="userId()"
+        [disabled]="!personValid()"
+        [(value)]="evidence"
+      />
+
       <div class="actions">
         <generic-button variant="primary" (click)="submit()">
           {{ 'privacy.intake.register' | t }}
@@ -144,6 +158,7 @@ export class StaffIntakePageComponent {
   protected readonly reason = signal('');
   protected readonly showErrors = signal(false);
   protected readonly registered = signal<DataRequest | null>(null);
+  protected readonly evidence = signal<EvidenceValue | null>(null);
 
   protected readonly personValid = computed(() => UUID.test(this.userId()));
   /** The date must exist and not be in the future. */
@@ -198,6 +213,7 @@ export class StaffIntakePageComponent {
             declaredReceivedAt: new Date(`${this.receivedAt()}T00:00:00`).toISOString(),
             contact: this.contact().trim() || undefined,
             reason: this.reason().trim() || undefined,
+            evidenceIds: this.evidence() ? [this.evidence()!.id] : undefined,
             confirmation,
           })
           .pipe(tap(request => this.registered.set(request))),
@@ -208,6 +224,7 @@ export class StaffIntakePageComponent {
         this.receivedAt.set('');
         this.contact.set('');
         this.reason.set('');
+        this.evidence.set(null);
       },
     });
   }

@@ -136,10 +136,25 @@ export interface CreateRequestBody {
   readonly responseChannel?: ResponseChannel;
   /** One item per data point to correct; required in RECTIFICATION and UPDATE. */
   readonly items?: readonly RectificationItem[];
+  /** Ids of proofs already uploaded (up to 10); in a rectification the item carries its own. */
+  readonly evidenceIds?: readonly string[];
   readonly confirmation: StrongConfirmation;
 }
 
-/** A data point to correct (`RectificationItemBody`). `evidenceRef` is a note about the proof. */
+/** What the back end answers to an uploaded proof. */
+export interface EvidenceUploaded {
+  readonly evidenceId: string;
+}
+
+/** A proof attached to a request, as the resolver lists it; the file needs the elevation. */
+export interface EvidenceFile {
+  readonly id: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly attachedAt: string;
+}
+
+/** A data point to correct (`RectificationItemBody`). `evidenceRef` is the id of an uploaded proof. */
 export interface RectificationItem {
   readonly dataKey: string;
   readonly fieldName: string;

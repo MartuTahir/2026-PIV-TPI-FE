@@ -579,7 +579,10 @@
       "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "Estes prazos precisam da aprovação de outro admin da instituição antes de serem publicados.",
       "USERS_SEALED_IDENTITY_UNAVAILABLE": "Não há identidade selada para essa pessoa: ela não foi removida ou já foi eliminada ao vencer o prazo.",
       "USERS_DATA_BATCH_INVALID_STATE": "O lote mudou de situação e essa ação não cabe mais. Um lote que cobre toda a instituição não é aceito por enquanto. Atualize a tela.",
-      "USERS_DATA_BATCH_DAILY_LIMIT": "Esta instituição atingiu o limite de pessoas em lotes de hoje (200 por dia). Tente novamente amanhã."
+      "USERS_DATA_BATCH_DAILY_LIMIT": "Esta instituição atingiu o limite de pessoas em lotes de hoje (200 por dia). Tente novamente amanhã.",
+      "USERS_EVIDENCE_NOT_FOUND": "Não encontramos esse comprovante. Envie de novo.",
+      "USERS_EVIDENCE_TYPE_NOT_ALLOWED": "Só aceitamos arquivos PDF, JPG ou PNG.",
+      "USERS_EVIDENCE_TOO_LARGE": "O arquivo tem mais de 5 MB. Escolha um mais leve."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -39521,7 +39524,7 @@
       "newValue": "Qual é o dado correto?",
       "newValueHint": "Escreva como deveria constar.",
       "evidence": "Com o que você pode comprovar?",
-      "evidenceHint": "Por exemplo, seu documento ou um certificado. Um professor ou a instituição vai pedir o comprovante.",
+      "evidenceHint": "Envie uma foto ou um PDF do seu documento ou de um certificado (até 5 MB). Só quem resolve seu pedido vê.",
       "erasureTermsTitle": "O que acontece com seus dados",
       "erasureTermsLead": "Alguns dados são apagados na hora e outros precisam ser guardados por um tempo por lei. Isso depende dos prazos da sua instituição.",
       "alreadyOpen": "Você já tem um pedido aberto deste tipo. Aguarde a resposta ou desista em “Minhas solicitações”.",
@@ -39530,7 +39533,7 @@
         "requester": "Herdeiros só podem pedir acesso.",
         "reason": "Conte o motivo (ao menos algumas palavras).",
         "newValue": "Escreva o dado correto.",
-        "evidence": "Indique como vai comprovar.",
+        "evidence": "Envie o comprovante.",
         "acknowledged": "Marque que entendeu o que vai acontecer.",
         "field": "Escolha qual dado corrigir."
       },
@@ -39847,7 +39850,9 @@
       "confirmTitle": "Registrar o pedido",
       "confirmMessage": "O pedido fica em nome da pessoa e chega a quem pode resolvê-lo.",
       "registered": "Pedido registrado com o número {{ number }}.",
-      "saved": "Registramos o pedido."
+      "saved": "Registramos o pedido.",
+      "evidence": "Comprovante (opcional)",
+      "evidenceHint": "Anexe o arquivo que a pessoa entregou: PDF, JPG ou PNG de até 5 MB. Digite primeiro o identificador dela."
     },
     "console": {
       "title": "Privacidade e direitos de dados",
@@ -40465,6 +40470,23 @@
         "step2": "Comece pela execução de teste: conta o que aconteceria sem mudar nada.",
         "step3": "A execução real pede para digitar SWEEP."
       }
+    },
+    "evidence": {
+      "choose": "Escolher arquivo",
+      "replace": "Substituir arquivo",
+      "remove": "Remover",
+      "uploading": "Enviando…",
+      "chosen": "Arquivo escolhido",
+      "typeNotAllowed": "Só aceitamos arquivos PDF, JPG ou PNG.",
+      "tooLarge": "O arquivo tem mais de 5 MB. Escolha um mais leve.",
+      "failed": "Não conseguimos enviar o arquivo. Tente de novo.",
+      "title": "Comprovantes",
+      "lead": "O que a pessoa anexou para provar a mudança. Para abrir é preciso desbloquear os dados (10 minutos).",
+      "item": "Comprovante {{ n }} · {{ kind }} · {{ size }} KB",
+      "download": "Baixar",
+      "unlock": "Desbloquear para baixar",
+      "downloadFailed": "Não conseguimos baixar o comprovante. Tente de novo.",
+      "fileName": "comprovante"
     }
   }
 }

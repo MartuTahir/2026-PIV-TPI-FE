@@ -18,6 +18,7 @@ import type {
   AiConsent,
   CreateRequestBody,
   DataRequest,
+  EvidenceUploaded,
   IntakeBody,
   Objection,
   Page,
@@ -102,6 +103,25 @@ export class PrivacyApi {
       ),
       this.i18n,
     );
+  }
+
+  /** Uploads the proof of a request (one PDF, JPG or PNG up to 5 MB); the id goes in the request. */
+  uploadEvidence(file: File): Observable<EvidenceUploaded> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.client.post<EvidenceUploaded>(API.privacyMyEvidence, body, {
+      context: skipErrorToast(),
+    });
+  }
+
+  /** The same for the teaching staff, on behalf of a person of the same organization. */
+  uploadStaffEvidence(file: File, userId: string): Observable<EvidenceUploaded> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    body.append('user_id', userId);
+    return this.client.post<EvidenceUploaded>(API.privacyStaffEvidence, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /** Request on behalf of someone who delivered it in writing (teaching staff). */
