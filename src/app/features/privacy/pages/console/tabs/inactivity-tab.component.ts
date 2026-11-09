@@ -43,7 +43,7 @@ const MIN_DAYS = 30;
         [value]="rawDays()"
         (valueChange)="rawDays.set($event)"
       />
-      <generic-button variant="secondary" [disabled]="!daysValid()" (click)="queried.set(days())">
+      <generic-button variant="secondary" [disabled]="!daysValid()" (click)="load()">
         {{ 'privacy.inactivity.preview' | t }}
       </generic-button>
     </div>
@@ -109,6 +109,12 @@ export class InactivityTabComponent {
   protected readonly accounts = computed(() => this.preview.value() ?? []);
   protected readonly ids = computed(() => this.accounts().map(account => account.userId));
   protected readonly canWrite = computed(() => this.permissions.can('executeDataBatches'));
+
+  /** Asking again for the same days reads the list again instead of showing the old one. */
+  protected load(): void {
+    if (this.queried() === this.days()) this.preview.reload();
+    else this.queried.set(this.days());
+  }
 
   protected warn(): void {
     const days = this.queried();

@@ -147,3 +147,24 @@ test('a wrong confirmation is told inside the dialog and nothing changes', async
       .getByText(/No pudimos confirmar que sos vos/),
   ).toBeVisible();
 });
+
+test('an admin places a hold that stays being placed and carries out a ready batch', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@utn.edu.ar', 'admin123', `/o/${slug}/admin/privacy`);
+
+  await page.getByRole('tab', { name: 'Retenciones' }).click();
+  await page.getByLabel('Identificador de la persona').fill('44444444-4444-4444-8444-444444444444');
+  await page.getByLabel('Motivo', { exact: true }).selectOption({ label: 'Reclamo' });
+  await page.getByRole('button', { name: 'Poner una retención' }).click();
+  await confirmDialog(page, 'admin123');
+  // Not active yet: it waits for the acknowledgement of the services.
+  await expect(page.getByRole('row', { name: /Reclamo/ }).first()).toContainText(/Poniéndose/);
+
+  await page.getByRole('tab', { name: 'Lotes' }).click();
+  const row = page.getByRole('row', { name: /LOT-2026-000001/ });
+  await row.getByRole('button', { name: 'Ejecutar' }).click();
+  // The batch number is typed to carry it out.
+  await confirmDialog(page, 'admin123', 'LOT-2026-000001');
+  await expect(row).toContainText('Ejecutado');
+});
