@@ -30910,7 +30910,7 @@
         "title": "Testes",
         "step1": "Um teste agrupa os testes do desafio que são corrigidos juntos e valem uma parte dos 100 pontos.",
         "step2": "A cada entrega, o Sandbox executa os testes no código do aluno e soma a pontuação obtida em cada um.",
-        "step3": "As pontuações em todos os testes devem somar exatamente 100."
+        "step3": "Os pesos são relativos: o Sandbox os normaliza para que o total seja 100, então não precisam somar 100."
       },
       "scoring": {
         "title": "Modo de pontuação",
@@ -30982,6 +30982,7 @@
       "methodsMany": "{{ n }} métodos",
       "sandboxValidating": "Sandbox: validando…",
       "sandboxOk": "Sandbox: sem erros",
+      "sandboxLocalErrors": "Corrija os testes marcados: há pesos ou campos inválidos",
       "sandboxOne": "Sandbox: 1 teste com erros",
       "sandboxMany": "Sandbox: {{ n }} testes com erros",
       "sandboxOverlaps": "· testes repetidos entre testes: {{ n }}"
@@ -31175,7 +31176,7 @@
       },
       "emptyInitial": {
         "title": "Ainda não há testes.",
-        "subtitle": "Cada prova agrupa testes do desafio e vale uma parte dos 100 pontos.",
+        "subtitle": "Cada prova agrupa testes do desafio e vale uma parte da nota conforme o seu peso.",
         "byClass": "Criar um teste para cada {{ what }} do repo",
         "add": "Adicionar um teste",
         "import": "Importar do arquivo"
