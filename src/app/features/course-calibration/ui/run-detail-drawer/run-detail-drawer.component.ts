@@ -107,6 +107,8 @@ export class RunDetailDrawerComponent {
   readonly detail = input<RunDetail | null>(null);
   /** Whether "Cambiar esta rúbrica" can be offered (pending P2 on the server). */
   readonly canChange = input(false);
+  /** Whether "Ajustar puntajes y recalibrar" (same rubric, only its scores) can be offered. */
+  readonly canAdjustScores = input(false);
   readonly canRelaunch = input(false);
   readonly relaunching = input(false);
   /** Whether a passed run can be made the course's calibration now. */
@@ -116,6 +118,7 @@ export class RunDetailDrawerComponent {
   /** The case by case numbers could not be read. */
   readonly metricsError = input(false);
   readonly changeRubric = output<void>();
+  readonly adjustScores = output<void>();
   readonly relaunch = output<void>();
   readonly activate = output<void>();
   readonly retryMetrics = output<void>();

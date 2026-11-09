@@ -127,6 +127,20 @@ describe('AiDraftReviewComponent', () => {
     expect(cards()).toEqual([]);
   });
 
+  it('follows the view the quiz list uses: compact cards in a grid, the open card across it', () => {
+    show([question(1), question(2)]);
+    const list = (fixture.nativeElement as HTMLElement).querySelector('.ai-review-list');
+
+    expect(list?.classList.contains('is-grid')).toBe(false);
+    expect(rows().some(row => row.classList.contains('is-compact'))).toBe(false);
+
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.detectChanges();
+
+    expect(list?.classList.contains('is-grid')).toBe(true);
+    expect(rows().every(row => row.classList.contains('is-compact'))).toBe(true);
+  });
+
   it('adds nothing until the professor approves a question', () => {
     show([question(1), question(2)]);
 
@@ -169,7 +183,7 @@ describe('AiDraftReviewComponent', () => {
     expect(rows()[0].querySelector('.question-number')?.textContent?.trim()).toBe('4');
   });
 
-  it('opens the card of the generator under the row, to edit or regenerate it (E5, E7)', () => {
+  it('opens the card of the generator in a side drawer, to edit or regenerate it (E5, E7)', () => {
     regenerateQuestion.mockReturnValue(of({ ...question(2), statement: '¿Otra pregunta?' }));
     show([question(1), question(2)]);
 
@@ -178,6 +192,10 @@ describe('AiDraftReviewComponent', () => {
     )!;
     view.click();
     fixture.detectChanges();
+    // Beside the list, not inside it: the rows keep their place.
+    const drawer = (fixture.nativeElement as HTMLElement).querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Pregunta 5 generada con IA');
+    expect(drawer?.contains(rows()[1])).toBe(false);
     expect(cards().map(card => card.question().id)).toEqual(['q-2']);
     expect(cards()[0].editable()).toBe(true);
 
@@ -186,9 +204,68 @@ describe('AiDraftReviewComponent', () => {
     expect(regenerateQuestion).toHaveBeenCalledWith(COHORT, REQUEST, 'q-2');
     expect(rows()[1].textContent).toContain('¿Otra pregunta?');
 
-    button('Ocultar')!.click();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('generic-drawer button[aria-label="Cerrar"]')!
+      .click();
     fixture.detectChanges();
     expect(cards()).toEqual([]);
+  });
+
+  describe('moving between the generated questions inside the drawer', () => {
+    const openRow = (index: number): void => {
+      rows()[index].querySelector<HTMLButtonElement>('[aria-haspopup="dialog"] button')!.click();
+      fixture.detectChanges();
+    };
+    const drawerText = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-drawer')?.textContent ?? '';
+    const nav = (label: string): HTMLButtonElement =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          'generic-drawer .ai-nav button',
+        ),
+      ).find(candidate => candidate.textContent?.includes(label))!;
+
+    it('goes to the next and the previous question without closing it, saying where it is', () => {
+      show([question(1), question(2), question(3)]);
+      openRow(1);
+
+      expect(drawerText()).toContain('2 de 3');
+      nav('Siguiente').click();
+      fixture.detectChanges();
+
+      expect(cards().map(card => card.question().id)).toEqual(['q-3']);
+      expect(drawerText()).toContain('Pregunta 6 generada con IA');
+      expect(drawerText()).toContain('3 de 3');
+      expect(nav('Siguiente').disabled).toBe(true);
+
+      nav('Anterior').click();
+      nav('Anterior').click();
+      fixture.detectChanges();
+
+      expect(cards().map(card => card.question().id)).toEqual(['q-1']);
+      expect(nav('Anterior').disabled).toBe(true);
+    });
+
+    it('moves on to the next question once the open one is discarded', () => {
+      show([question(1), question(2), question(3)]);
+      openRow(1);
+
+      cards()[0].action.emit({ kind: 'review', status: 'DISCARDED' });
+      fixture.detectChanges();
+
+      expect(cards().map(card => card.question().id)).toEqual(['q-3']);
+      expect(drawerText()).toContain('2 de 2');
+    });
+
+    it('closes when the last question left is discarded', () => {
+      show([question(1)]);
+      openRow(0);
+
+      cards()[0].action.emit({ kind: 'review', status: 'DISCARDED' });
+      fixture.detectChanges();
+
+      expect(cards()).toEqual([]);
+    });
   });
 
   describe('a regeneration cut by the gateway (504)', () => {

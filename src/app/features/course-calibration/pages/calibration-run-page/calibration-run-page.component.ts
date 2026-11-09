@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -36,6 +37,7 @@ import {
   errorWithinPar14,
   failureAnswer,
   formatScore,
+  GoldenSetVersion,
   isDimension,
   isFinalRun,
   maeWithinPar14,
@@ -46,6 +48,7 @@ import {
   runTone,
   ScoreCorrection,
 } from '../../data-access/calibration.models';
+import { CalibrationModelsService, relaunchModelOf } from '../../data-access/calibration-models';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -111,6 +114,7 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
   private readonly challengeApi = inject(ChallengeCalibrationService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly rubricsApi = inject(CourseRubricsService);
+  private readonly modelsApi = inject(CalibrationModelsService);
   private readonly corrections = inject(GoldenSetCorrectionService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -124,6 +128,10 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
   readonly maxMae = MAX_FINAL_MAE;
   readonly maxError = MAX_INDIVIDUAL_ERROR;
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The models a relaunch may use: the run's own, while it is still offered. */
+  private readonly models = this.modelsApi.modelsResource(() => this.courseId());
+  /** The models answered (or failed): publishing waits, so a slow read is not told as a failure. */
+  readonly modelsReady = computed(() => !!this.models.value() || !!this.models.error());
   /** The page shows a failed read of the run and of its metrics itself. */
   readonly run = this.challengeApi.runResource(() => {
     const courseId = this.courseId();
@@ -435,15 +443,20 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     return `${item.case_id}:${item.dimension}`;
   }
 
-  /** Publishes the next version of the Golden Set and goes back to calibrate with it. */
+  /**
+   * Publishes the next version of the Golden Set and calibrates again with it: same rubric, same
+   * model, the corrected cases. The teacher lands on the launch page following the new run.
+   */
   publish(): void {
     const courseId = this.courseId();
-    const versionId = this.current()?.golden_set_version_id;
+    const run = this.current();
+    const versionId = run?.golden_set_version_id;
     if (
       !courseId ||
       !versionId ||
       this.pending().length === 0 ||
       this.publishing() ||
+      !this.modelsReady() ||
       this.newerVersion()
     ) {
       return;
@@ -455,14 +468,8 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: version => {
-          this.publishing.set(false);
           this.pending.set([]);
-          this.toast.success(
-            this.i18n.t('courses.calibration.runDetail.published', { version: version.version }),
-          );
-          void this.router.navigate(['/courses', courseId, 'ai-consumption', 'calibration'], {
-            queryParams: { tab: 'calibration' },
-          });
+          this.relaunch(courseId, run?.rubric_version_id, version, run?.model_deployment_id);
         },
         error: (failure: unknown) => {
           this.publishing.set(false);
@@ -476,6 +483,60 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
           ) {
             this.goldenSetVersions.reload();
           }
+        },
+      });
+  }
+
+  /**
+   * Starts the calibration with the corrected Golden Set, the rubric and the model of this run,
+   * then follows the new run on the launch page. The corrections are already published: a failed
+   * start says so and leaves the teacher on the launch page to start it from there.
+   */
+  private relaunch(
+    courseId: string,
+    rubricVersionId: string | undefined,
+    version: GoldenSetVersion,
+    deploymentId: string | undefined,
+  ): void {
+    const launch = ['/courses', courseId, 'ai-consumption', 'calibration', 'launch'];
+    const model = relaunchModelOf(
+      deploymentId,
+      this.models.value()?.items ?? [],
+      !!this.models.error(),
+    );
+    if (!rubricVersionId || !('id' in model)) {
+      // Never another model in its place: the corrections are published, the rest is up to them.
+      this.publishing.set(false);
+      if (rubricVersionId && 'refusal' in model) {
+        this.toast.warning(
+          `${this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version })} ${this.i18n.t(`calibrationFlow.history.relaunch${model.refusal}`)}`,
+        );
+      } else {
+        this.toast.success(
+          this.i18n.t('calibrationFlow.scores.published', { version: version.version }),
+        );
+      }
+      void this.router.navigate(launch);
+      return;
+    }
+    this.runsApi
+      .start(courseId, rubricVersionId, version.id, crypto.randomUUID(), model.id)
+      .pipe(
+        finalize(() => this.publishing.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: started => {
+          this.toast.success(
+            this.i18n.t('calibrationFlow.scores.relaunched', { version: version.version }),
+          );
+          void this.router.navigate(launch, { queryParams: { run: started.id } });
+        },
+        error: () => {
+          this.toast.warning(
+            this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version }),
+          );
+          void this.router.navigate(launch);
         },
       });
   }

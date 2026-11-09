@@ -14,6 +14,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericDrawer,
   GenericEmptyState,
@@ -24,15 +25,22 @@ import {
   GenericSelect,
   GenericSkeleton,
   GenericCallout,
+  GenericPopover,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { formatInstant } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
 import {
   CatalogManageService,
@@ -43,12 +51,16 @@ import { publicationState } from '../../../marketplace/data-access/offer-publica
 import { ManageForbiddenStateComponent } from '../../../marketplace/ui/manage-forbidden-state';
 import { generalErrorMessageKey, toAccountingLoadError } from '../../data-access/accounting-error';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
+import type { CoinAdjustmentDraft, CoinAdjustmentMode } from '../../data-access/coin-adjustment';
+import { CoinGrantFlow } from '../../data-access/coin-grant-flow';
 import {
+  ARGENTINA_TIME_ZONE,
   ECONOMY_PERIODS,
   MAX_STUDENT_IDS,
   applyFilter,
   chestOrdersOf,
   chipOf,
+  coinsBalanceAfter,
   MOVEMENT_FILTER_NAMES,
   argentinaDay,
   economyWindow,
@@ -67,12 +79,24 @@ import {
   type SalesWindow,
   type StaffMovement,
 } from '../../data-access/staff-economy';
+import {
+  amountRangeOf,
+  amountRangeProblem,
+  applyDirectionAndAmount,
+  coinsAmountOf,
+  parseAmountBound,
+  applyTypes,
+  MOVEMENT_DIRECTIONS,
+  type MovementDirection,
+} from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
 import { studentFigures } from '../../data-access/staff-student-summary';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
 } from '../../data-access/staff-economy.service';
+import { CoinAdjustmentPanelComponent } from '../../ui/coin-adjustment-panel/coin-adjustment-panel.component';
+import { CoinGrantConfirmComponent } from '../../ui/coin-grant-confirm/coin-grant-confirm.component';
 import {
   StaffEconomySummaryComponent,
   type CatalogFigures,
@@ -84,6 +108,32 @@ import {
 } from '../../ui/staff-movements-table/staff-movements-table.component';
 
 type MovementsPage = BackendHistoryPage<BackendStaffMovement>;
+
+/** One line of the exported file: what a row of the table shows, as plain values. */
+interface StaffExportRow extends Record<string, unknown> {
+  date: string;
+  student: string;
+  legajo: string;
+  type: string;
+  movement: string;
+  /** Signed coins of the transaction; empty when it moved no coins. */
+  amount: number | '';
+  balance: number | '';
+}
+
+/** Columns of the file, in order; headers are `accounting.staffEconomy.export.col.*`. */
+const EXPORT_COLUMNS: readonly (keyof StaffExportRow & string)[] = [
+  'date',
+  'student',
+  'legajo',
+  'type',
+  'movement',
+  'amount',
+  'balance',
+];
+
+/** Sortable in a spreadsheet, on the clock of the screen. */
+const EXPORT_DATE_TIME = 'yyyy-MM-dd HH:mm';
 
 /** Transactions per page, the standard of a list. */
 const PAGE_SIZE = 10;
@@ -106,7 +156,10 @@ const courseLastDay = (): string => argentinaDay(new Date());
   selector: 'app-staff-economy-page',
   imports: [
     AnnouncePaginationDirective,
+    CoinAdjustmentPanelComponent,
+    CoinGrantConfirmComponent,
     ErrorStateComponent,
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDrawer,
@@ -114,8 +167,11 @@ const courseLastDay = (): string => argentinaDay(new Date());
     GenericIcon,
     GenericInput,
     GenericPagination,
+    GenericPopover,
+    ListFilterBarComponent,
     GenericSearchField,
     GenericSelect,
+    MultiSelectDropdownComponent,
     GenericSkeleton,
     ManageForbiddenStateComponent,
     OverlayFocusDirective,
@@ -124,6 +180,7 @@ const courseLastDay = (): string => argentinaDay(new Date());
     StaffMovementsTableComponent,
     TPipe,
   ],
+  providers: [CoinGrantFlow],
   templateUrl: './staff-economy-page.component.html',
   styleUrl: './staff-economy-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,6 +191,8 @@ export class StaffEconomyPageComponent {
   private readonly economy = inject(StaffEconomyService);
   private readonly grades = inject(CohortGradesService);
   private readonly catalogService = inject(CatalogManageService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  private readonly exporter = inject(ExportService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -149,7 +208,22 @@ export class StaffEconomyPageComponent {
   protected readonly fromDay = signal('');
   protected readonly toDay = signal(courseLastDay());
   protected readonly search = signal('');
-  protected readonly filter = signal<MovementFilter>('all');
+  /** Types picked; none is every type. */
+  protected readonly types = signal<readonly MovementFilter[]>([]);
+  /** What the server is asked for: one type alone, or every one when several are picked. */
+  private readonly filter = computed<MovementFilter>(() => {
+    const types = this.types();
+    return types.length === 1 ? types[0] : 'all';
+  });
+  /** Purchases and chests tell each other apart with Mercado's sales. */
+  private readonly needsSales = computed(() =>
+    this.types().some(type => type === 'purchase' || type === 'chest'),
+  );
+  /** Credits, debits, or all: worked out on what was read, never asked. */
+  protected readonly direction = signal<MovementDirection>('all');
+  /** Amount bounds as typed; applied on what was read, like the direction. */
+  protected readonly minAmount = signal('');
+  protected readonly maxAmount = signal('');
 
   /** Search and dates once typing has paused. */
   private readonly applied = signal(
@@ -158,6 +232,43 @@ export class StaffEconomyPageComponent {
     { equal: (a, b) => a.search === b.search && a.from === b.from && a.to === b.to },
   );
 
+  /** Null when "from" is after "to": nothing is asked until it is fixed. */
+  private readonly window = computed(() => economyWindow(this.applied().from, this.applied().to));
+
+  protected readonly rangeError = computed(() =>
+    this.window() ? '' : this.i18n.t('accounting.movements.range.invalid'),
+  );
+
+  /** What is wrong with the amount bounds; while there is something, they filter nothing. */
+  protected readonly amountProblem = computed(() =>
+    amountRangeProblem(this.minAmount(), this.maxAmount()),
+  );
+  private readonly amountRange = computed(() => amountRangeOf(this.minAmount(), this.maxAmount()));
+
+  /** The error goes on the field that has it: the bound that is not a number, or "to" when out of order. */
+  protected readonly minAmountError = computed(() =>
+    this.amountProblem() === 'invalid' && parseAmountBound(this.minAmount()) === undefined
+      ? this.i18n.t('accounting.staffEconomy.filters.amountInvalid')
+      : '',
+  );
+  protected readonly maxAmountError = computed(() => {
+    const problem = this.amountProblem();
+    if (problem === 'order') return this.i18n.t('accounting.staffEconomy.filters.amountOrder');
+    return problem === 'invalid' && parseAmountBound(this.maxAmount()) === undefined
+      ? this.i18n.t('accounting.staffEconomy.filters.amountInvalid')
+      : '';
+  });
+
+  /** The days of the whole course (no "from", "to" on today) are the start, not a filter. */
+  private readonly customDays = computed(
+    () => this.fromDay() !== '' || this.toDay() !== courseLastDay(),
+  );
+
+  protected readonly isFiltered = computed(
+    () => this.search().trim() !== '' || this.activeCount() > 0,
+  );
+
+  /** Every period, the custom window included: typing a date picks it. */
   protected readonly periodOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return ECONOMY_PERIODS.map(value => ({
@@ -166,34 +277,56 @@ export class StaffEconomyPageComponent {
     }));
   });
 
-  protected readonly filterOptions = computed<GenericSelectOption[]>(() => {
+  protected readonly typeOptions = computed<MultiSelectOption[]>(() => {
     this.i18n.lang();
-    return MOVEMENT_FILTER_NAMES.map(value => ({
+    // "Todos" is no option: nothing checked is every type.
+    return MOVEMENT_FILTER_NAMES.filter(value => value !== 'all').map(value => ({
       value,
       label: this.i18n.t(`accounting.staffEconomy.filter.${value}`),
     }));
   });
 
-  /** Null when "from" is after "to": nothing is asked until it is fixed. */
-  private readonly window = computed(() => economyWindow(this.applied().from, this.applied().to));
-
-  protected readonly rangeError = computed(() =>
-    this.window() ? '' : this.i18n.t('accounting.movements.range.invalid'),
+  protected readonly directionOptions = computed<{ value: MovementDirection; label: string }[]>(
+    () => {
+      this.i18n.lang();
+      return MOVEMENT_DIRECTIONS.map(value => ({
+        value,
+        label: this.i18n.t(`accounting.staffEconomy.filters.direction.${value}`),
+      }));
+    },
   );
 
-  /** The days of the whole course (no "from", "to" on today) are the start, not a filter. */
-  protected readonly isFiltered = computed(
-    () =>
-      this.filter() !== 'all' ||
-      this.search().trim() !== '' ||
-      this.fromDay() !== '' ||
-      this.toDay() !== courseLastDay(),
-  );
+  // The multi-select takes a mutable list.
+  protected readonly selectedTypes = computed(() => [...this.types()]);
+
+  /** Filters in use, for the count on "Filtros": the search has its own clear button. */
+  protected readonly activeCount = computed(() => {
+    const { min, max } = this.amountRange();
+    const period = this.period();
+    return (
+      (period === 'course' || (period === 'custom' && !this.customDays()) ? 0 : 1) +
+      (this.types().length ? 1 : 0) +
+      (this.direction() === 'all' ? 0 : 1) +
+      (min !== null || max !== null ? 1 : 0)
+    );
+  });
+
+  /** Accessible label for the popover trigger button, announcing active filter count. */
+  protected readonly filtersTriggerLabel = computed(() => {
+    const base = this.i18n.t('accounting.staffEconomy.filters.button');
+    const count = this.activeCount();
+    if (count === 0) return base;
+    const countText =
+      count === 1
+        ? this.i18n.t('accounting.staffEconomy.filters.activeCountOne')
+        : this.i18n.t('accounting.staffEconomy.filters.activeCountOther', { count });
+    return `${base}, ${countText}`;
+  });
 
   // --- Roster ---
 
   protected readonly roster = this.economy.rosterResource(this.course);
-  private readonly students = computed(() => valueOr(this.roster, undefined) ?? []);
+  protected readonly students = computed(() => valueOr(this.roster, undefined) ?? []);
   private readonly studentById = computed(
     () => new Map(this.students().map(student => [student.userId, student])),
   );
@@ -220,8 +353,16 @@ export class StaffEconomyPageComponent {
 
   // --- Movements ---
 
+  // Direction and amount go back to the first page too, but `query` leaves them out: they are
+  // worked out on what was read, so changing them does not read again.
   private readonly listKey = computed(() =>
-    JSON.stringify([this.window(), this.filter(), this.studentIds()]),
+    JSON.stringify([
+      this.window(),
+      this.types(),
+      this.studentIds(),
+      this.direction(),
+      this.amountRange(),
+    ]),
   );
 
   /** Zero-based page; back to the first one when a filter changes. */
@@ -263,9 +404,16 @@ export class StaffEconomyPageComponent {
       : joinStaffTransactions(toStaffMovements(this.lastPage()?.content ?? [])),
   );
 
-  /** The transactions the filter shows, with the amounts each one shows. */
+  /**
+   * The transactions the filters show, with the amounts each one shows: the type first (it decides
+   * which parts the amount column shows), then the direction and the amount of the coins.
+   */
   private readonly filtered = computed(() =>
-    applyFilter(this.transactions(), this.filter(), this.chestOrders()),
+    applyDirectionAndAmount(
+      applyTypes(this.transactions(), this.types(), this.chestOrders()),
+      this.direction(),
+      this.amountRange(),
+    ),
   );
 
   protected readonly total = computed(() => this.filtered().length);
@@ -294,9 +442,7 @@ export class StaffEconomyPageComponent {
 
   /** The purchases and chests tell each other apart with the sales: the list waits for them. */
   protected readonly loading = computed(
-    () =>
-      this.movements.isLoading() ||
-      ((this.filter() === 'purchase' || this.filter() === 'chest') && this.sales.isLoading()),
+    () => this.movements.isLoading() || (this.needsSales() && this.sales.isLoading()),
   );
   protected readonly firstLoad = computed(
     () =>
@@ -347,9 +493,7 @@ export class StaffEconomyPageComponent {
    * The sales could not be read, and the filter depends on them: a chest that gave an item reads
    * as a purchase, so "Compras" may show it and "Cofres" may leave it out.
    */
-  protected readonly salesFailed = computed(
-    () => !!this.sales.error() && (this.filter() === 'purchase' || this.filter() === 'chest'),
-  );
+  protected readonly salesFailed = computed(() => !!this.sales.error() && this.needsSales());
 
   /** The sales of the period by order; empty while they are read or when they failed. */
   private readonly salesByOrder = computed(
@@ -361,9 +505,7 @@ export class StaffEconomyPageComponent {
    * among the rest read as purchases.
    */
   protected readonly salesCut = computed(
-    () =>
-      !!valueOr(this.sales, undefined)?.cut &&
-      (this.filter() === 'purchase' || this.filter() === 'chest'),
+    () => !!valueOr(this.sales, undefined)?.cut && this.needsSales(),
   );
 
   /** Chest orders of the period: Accounting pays a chest as a purchase. */
@@ -371,6 +513,11 @@ export class StaffEconomyPageComponent {
 
   protected readonly rows = computed<StaffMovementRow[]>(() =>
     this.toRows(this.ledger(), this.salesByOrder(), this.chestOrders()),
+  );
+
+  /** There is something to export, read and with valid dates. */
+  protected readonly canExport = computed(
+    () => !this.loading() && this.filtered().length > 0 && !this.rangeError(),
   );
 
   // --- Every movement of one student, in the side panel ---
@@ -496,6 +643,87 @@ export class StaffEconomyPageComponent {
   /** Challenge title by attempt id in lower case, growing as students are opened. */
   protected readonly challengeTitles = signal<ReadonlyMap<string, string>>(new Map());
 
+  // --- Who made a manual adjustment ---
+
+  /** Only rows of a manual adjustment name a person: without one, nobody else is read. */
+  private readonly namesPeople = computed(() =>
+    [...this.transactions(), ...this.historyTransactions()].some(
+      movement => !!movement.requestedBy,
+    ),
+  );
+
+  /**
+   * Every participant of the course, professors included. Someone who is not one (an admin
+   * outside the cohort) reads as their role, and so does everybody when this read fails.
+   */
+  private readonly people = this.economy.rosterResource(
+    () => (this.namesPeople() ? this.course() : undefined),
+    null,
+  );
+  private readonly personById = computed(
+    () =>
+      new Map((valueOr(this.people, undefined) ?? []).map(person => [person.userId, person.name])),
+  );
+
+  // --- Credit adjustment, in its side panel ---
+
+  /** An archived cohort takes no adjustment (the backend answers 409 anyway). */
+  private readonly archived = computed(
+    () => this.cohortContext.cohort()?.id === this.courseId() && this.cohortContext.isArchived(),
+  );
+
+  /**
+   * What the person may adjust. Accounting decides who: the professor assigned to the cohort and
+   * the admin get it, anyone else a 403, so the button simply does not show.
+   */
+  protected readonly policy = this.economy.coinGrantPolicyResource(() =>
+    this.course() && !this.archived() ? this.course() : undefined,
+  );
+  protected readonly policyValue = computed(() => valueOr(this.policy, undefined));
+
+  protected readonly canAdjust = computed(() => !!this.policyValue() && !this.archived());
+
+  protected readonly adjustOpen = signal(false);
+  protected readonly adjustMode = signal<CoinAdjustmentMode>('credit');
+  /** Students the panel opens with: the one of a history, or nobody. */
+  protected readonly adjustPreselected = signal<readonly string[]>([]);
+
+  /** Accounts of the course read while the panel is open: an adjustment only reaches active ones. */
+  private readonly adjustAccountsCourse = computed(() =>
+    this.adjustOpen() ? this.course() : undefined,
+  );
+  protected readonly adjustAccounts = this.economy.activeAccountsResource(
+    this.adjustAccountsCourse,
+  );
+  /** The students the panel offers: participants of the course with an active account in it. */
+  protected readonly adjustStudents = computed(() => {
+    const active = valueOr(this.adjustAccounts, undefined);
+    return active ? this.students().filter(student => active.has(student.userId)) : [];
+  });
+  protected readonly adjustListLoading = computed(
+    () => this.roster.isLoading() || this.adjustAccounts.isLoading(),
+  );
+  protected readonly adjustListFailed = computed(
+    () => !!this.roster.error() || !!this.adjustAccounts.error(),
+  );
+
+  /** Reads again whatever half of the list failed. */
+  protected reloadAdjustList(): void {
+    if (this.roster.error()) this.roster.reload();
+    if (this.adjustAccounts.error()) this.adjustAccounts.reload();
+  }
+
+  /** Confirming and sending the adjustment, shared with the audit tab of the ADMIN. */
+  protected readonly flow = inject(CoinGrantFlow);
+
+  /** What the confirmation says; read by the tests. */
+  protected readonly confirmMessage = this.flow.confirmMessage;
+  /** Why the last adjustment failed; read by the tests. */
+  protected readonly grantFailure = this.flow.failure;
+
+  /** The panel stays while a grant is in flight: it closes once it has the answer. */
+  protected readonly canCloseAdjust = (): boolean => !this.flow.busy();
+
   // --- Cards ---
 
   protected readonly summary = this.economy.summaryResource(() => {
@@ -572,20 +800,27 @@ export class StaffEconomyPageComponent {
     this.period.set('custom');
   }
 
-  protected pickFilter(value: string): void {
-    const filter = MOVEMENT_FILTER_NAMES.find(candidate => candidate === value);
-    if (filter) this.filter.set(filter);
+  protected pickTypes(values: readonly string[]): void {
+    this.types.set(MOVEMENT_FILTER_NAMES.filter(name => name !== 'all' && values.includes(name)));
+  }
+
+  protected pickDirection(value: string): void {
+    this.direction.set(value === 'credit' || value === 'debit' ? value : 'all');
   }
 
   /** A link of a card narrows the table and takes the reader to it. */
   protected pickFromCard(filter: MovementFilter): void {
-    this.filter.set(filter);
+    this.types.set(filter === 'all' ? [] : [filter]);
     this.main()?.nativeElement.scrollIntoView({ block: 'start' });
   }
 
+  /** Every filter back to its start value; the panel stays as it is. */
   protected clearFilters(): void {
-    this.filter.set('all');
+    this.types.set([]);
     this.search.set('');
+    this.direction.set('all');
+    this.minAmount.set('');
+    this.maxAmount.set('');
     this.pickPeriod('course');
   }
 
@@ -622,11 +857,87 @@ export class StaffEconomyPageComponent {
     this.sales.reload();
   }
 
+  /**
+   * Downloads every transaction the filters show, not only the page open, as a CSV file. It is
+   * built from what was read: when the period has more than a read takes, the notice of the cut
+   * already says so, and the file has the same rows as the list. No new request.
+   */
+  protected exportCsv(): void {
+    if (!this.canExport()) return;
+    const items = this.filtered();
+    const rows = this.toRows(items, this.salesByOrder(), this.chestOrders());
+    const locale = this.i18n.locale();
+    const data = rows.map<StaffExportRow>((row, index) => ({
+      date: formatInstant(row.occurredAt, EXPORT_DATE_TIME, locale, ARGENTINA_TIME_ZONE),
+      student: row.student,
+      legajo: row.studentNumber ?? '',
+      type: this.i18n.t(`accounting.staffEconomy.chip.${row.chip.label}`),
+      movement: row.title,
+      amount: coinsAmountOf(items[index]) ?? '',
+      balance: coinsBalanceAfter(items[index].movement) ?? '',
+    }));
+    const columns: CsvColumn<StaffExportRow>[] = EXPORT_COLUMNS.map(key => ({
+      key,
+      header: this.i18n.t(`accounting.staffEconomy.export.col.${key}`),
+    }));
+    const filePrefix = this.i18n.t('accounting.staffEconomy.export.filenamePrefix');
+    this.exporter.exportToCsv(data, `${filePrefix}-${argentinaDay(new Date())}`, columns);
+  }
+
   protected reload(): void {
     this.movements.reload();
     this.summary.reload();
     this.catalog.reload();
     this.storeSales.reload();
+  }
+
+  protected openAdjust(preselected: readonly string[] = []): void {
+    // Every opening is a new adjustment: it starts empty and never reuses a past grant id.
+    this.flow.reset();
+    this.adjustMode.set('credit');
+    this.adjustPreselected.set(preselected);
+    this.adjustOpen.set(true);
+  }
+
+  /**
+   * From the history of one student to the adjustment, with that student already picked. The
+   * history closes: one side panel at a time.
+   */
+  protected adjustHistoryStudent(): void {
+    const student = this.historyStudent();
+    if (!student) return;
+    this.closeHistory();
+    this.openAdjust([student.id]);
+  }
+
+  protected closeAdjust(): void {
+    if (this.flow.busy()) return;
+    this.adjustOpen.set(false);
+    this.flow.cancel();
+  }
+
+  /** The panel asks to send: confirm first, with the summary of what goes out. */
+  protected askConfirm(draft: CoinAdjustmentDraft): void {
+    this.flow.ask(draft);
+  }
+
+  protected cancelConfirm(): void {
+    this.flow.cancel();
+  }
+
+  /** Sends the confirmed draft, with the grant id of the same draft when it is a retry. */
+  protected confirmGrant(): void {
+    const students = new Map(this.students().map(student => [student.userId, student]));
+    this.flow.confirm(this.course() ?? '', {
+      studentName: id => students.get(id)?.name ?? null,
+      refreshPolicy: () => this.policy.reload(),
+      done: () => this.adjustOpen.set(false),
+      applied: () => {
+        this.movements.reload();
+        this.summary.reload();
+        if (this.historyStudent()) this.reloadHistory();
+      },
+    });
   }
 
   /** The rows of some transactions, with who made them and what they are called. */
@@ -637,6 +948,7 @@ export class StaffEconomyPageComponent {
   ): StaffMovementRow[] {
     this.i18n.lang();
     const students = this.studentById();
+    const people = this.personById();
     return ledger.map(({ movement, amounts }) => {
       const student = students.get(movement.studentId);
       const sale = sales.get(movement.orderRef?.toLowerCase() ?? '') ?? null;
@@ -645,6 +957,7 @@ export class StaffEconomyPageComponent {
         student: student?.name ?? this.i18n.t('accounting.staffEconomy.unknownStudent'),
         studentNumber: student?.studentNumber ?? null,
         sale,
+        requester: movement.requestedBy ? (people.get(movement.requestedBy) ?? null) : null,
         chip: chipOf(movement, chests),
         amounts,
         title: this.legsTitle(movement) ?? this.saleTitle(sale) ?? this.ownTitle(movement),

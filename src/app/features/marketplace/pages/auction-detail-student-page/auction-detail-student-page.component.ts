@@ -138,11 +138,21 @@ export const BID_POLL_DELAYS: readonly number[] = [
         }
 
         <div class="detail" [attr.data-stage]="stage().stage">
-          <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
+          <generic-card
+            class="info-card"
+            padding="md"
+            [fill]="true"
+            customTopAccentColor="var(--sem)"
+          >
             <app-auction-rules [auction]="a" />
           </generic-card>
 
-          <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)">
+          <generic-card
+            class="clock-card"
+            padding="md"
+            [fill]="true"
+            customTopAccentColor="var(--sem)"
+          >
             <app-auction-time variant="clock" [auction]="a" [now]="now()">
               <p class="span">{{ spanText() }}</p>
             </app-auction-time>

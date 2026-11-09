@@ -20,6 +20,7 @@ import {
 } from '../../data-access/offer-effect.text';
 import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 /** One term and its definition in the offer data list. */
 interface OfferDetailRow {
@@ -38,15 +39,15 @@ interface OfferDetailRow {
 @Component({
   selector: 'app-offer-detail',
   standalone: true,
-  imports: [GenericBadge, GenericCard, GenericCallout, GenericItemIcon, TPipe],
+  imports: [GenericBadge, GenericCard, GenericCallout, GenericItemIcon, TPipe, ItemArtComponent],
   template: `
     <generic-card>
       <article class="offer-detail">
         <header class="header">
-          <generic-item-icon
+          <app-item-art
             [kind]="itemKind()"
             [tier]="itemIcon().shape"
-            [variant]="itemIcon().variant"
+            [color]="itemIcon().variant"
             [size]="44"
           />
           <div class="header-titles">

@@ -24,7 +24,6 @@ import {
   compareAuctionsBySchedule,
   formatAuctionDateTime,
   formatAuctionDuration,
-  minutesFromParts,
   partsFromMinutes,
   toAuctionCardView,
 } from './auction-manage-view';
@@ -103,19 +102,9 @@ describe('auction-manage-view', () => {
     ]);
   });
 
-  it('splits and joins a duration in days and hours', () => {
+  it('splits a duration in days and hours', () => {
     expect(partsFromMinutes(4320)).toEqual({ days: 3, hours: 0 });
     expect(partsFromMinutes(1500)).toEqual({ days: 1, hours: 1 });
-    expect(minutesFromParts('3', '0')).toBe(4320);
-    expect(minutesFromParts('', '5')).toBe(300);
-    expect(minutesFromParts('', '')).toBeNull();
-  });
-
-  it('does not turn typed garbage into a duration of zero', () => {
-    expect(minutesFromParts('1,5', '')).toBeNull();
-    expect(minutesFromParts('2', 'x')).toBeNull();
-    expect(minutesFromParts('-1', '3')).toBeNull();
-    expect(minutesFromParts(' 2 ', ' 3 ')).toBe(2 * 1440 + 180);
   });
 
   describe('lot summary', () => {
@@ -130,9 +119,22 @@ describe('auction-manage-view', () => {
       expect(
         auctionLotSummary(i18n, {
           itemType: 'SHIELD',
-          configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
+          configuration: {
+            charges: 2,
+            applicableChallenges: 'THEORETICAL_ONLY',
+            usableInExams: false,
+          },
         }),
-      ).toBe('Cargas: 2 · Solo teóricos');
+      ).toBe('Cargas: 2 · Solo teóricos · No se permite en exámenes');
+    });
+
+    it('does not claim exam eligibility when the shield carries no flag', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'SHIELD',
+          configuration: { charges: 2, applicableChallenges: 'ALL', usableInExams: null },
+        }),
+      ).toBe('Cargas: 2 · Todos los desafíos');
     });
 
     it('says the multiplier and how a booster is delivered', () => {

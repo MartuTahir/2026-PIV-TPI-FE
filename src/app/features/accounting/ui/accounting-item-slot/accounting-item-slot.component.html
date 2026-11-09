@@ -6,10 +6,16 @@
   [selected]="selected()"
   (picked)="press()"
 >
-  <generic-item-icon
-    [kind]="item().art.kind"
-    [tier]="item().art.tier"
-    [variant]="item().art.variant ?? 'default'"
-    [size]="30"
-  />
+  <span class="art">
+    <generic-item-icon
+      [kind]="item().art.kind"
+      [tier]="item().art.tier"
+      [variant]="item().art.variant ?? 'default'"
+      [size]="30"
+    />
+    <!-- The kit tile has no marker of its own; the accessible name already says it. -->
+    @if (usableInExams()) {
+      <span class="exam-mark" aria-hidden="true">{{ examMark() }}</span>
+    }
+  </span>
 </generic-item-tile>

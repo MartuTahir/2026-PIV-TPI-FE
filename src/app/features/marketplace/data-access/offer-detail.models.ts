@@ -6,7 +6,7 @@ import type { StoredItemIcon } from './item-icon';
 export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
 
 /** Which challenges a SHIELD protects. */
-export type ChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY' | 'NO_EXAMS';
+export type ChallengeApplicability = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
 /** Whether a boost lasts for some minutes or for some exam attempts. */
 export type BoostMode = 'TTL' | 'PER_EXAM';
@@ -18,6 +18,7 @@ export type ConsumptionRule = 'ALWAYS_CONSUME' | 'CONSUME_ON_PASS_ONLY';
 export interface StorefrontOfferConfiguration {
   readonly charges?: number | null;
   readonly applicableChallenges?: ChallengeApplicability | null;
+  readonly usableInExams?: boolean | null;
   readonly multiplier?: number | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;

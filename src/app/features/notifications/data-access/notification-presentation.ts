@@ -32,6 +32,9 @@ export function presentedCategory(item: UserNotification): string | null {
   if (type === 'MANUAL_GRANT_CREDIT' || type === 'MANUAL_GRANT_DEBIT') {
     return 'MARKET';
   }
+  if (type === 'WELLBEING_STATE_CHANGED' || type.startsWith('WELLBEING_')) {
+    return 'BIENESTAR';
+  }
   const stored = item.category?.trim();
   if (!stored) return null;
   return stored.toUpperCase() === 'NOTAS' ? 'GRADES' : stored;

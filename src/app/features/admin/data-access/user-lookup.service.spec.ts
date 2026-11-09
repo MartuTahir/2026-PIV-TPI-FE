@@ -56,6 +56,23 @@ describe('UserLookupService', () => {
     second.flush(wireProfile('u-2'));
   });
 
+  it('asks the cohort endpoint for each id when scoped to a cohort of the caller', () => {
+    service.scopeToCohort('c-1');
+    service.request(['u-1']);
+
+    controller.expectOne(API.profileInCohort('u-1', 'c-1')).flush(wireProfile('u-1'));
+    controller.expectNone(API.profile('u-1'));
+    expect(service.users().get('u-1')?.email).toBe('u-1@utn.edu.ar');
+  });
+
+  it('goes back to the general profile endpoint when the cohort scope is cleared', () => {
+    service.scopeToCohort('c-1');
+    service.scopeToCohort(null);
+    service.request(['u-2']);
+
+    controller.expectOne(API.profile('u-2')).flush(wireProfile('u-2'));
+  });
+
   it('marks every lookup as optional so a failure raises no global toast', () => {
     service.request(['u-1', 'u-2']);
 

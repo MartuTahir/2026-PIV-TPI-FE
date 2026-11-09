@@ -50,6 +50,8 @@ const owned = (overrides: Partial<BackendInventoryItem> = {}): BackendInventoryI
   itemInstanceId: 'inst-1',
   itemName: 'Escudo de roble',
   itemType: 'SHIELD',
+  applicableChallengeScope: 'ALL',
+  usableInExams: true,
   status: 'CONSUMED',
   createdDatetime: '2026-10-27T09:00:00Z',
   maxCharges: 3,

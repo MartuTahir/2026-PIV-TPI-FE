@@ -418,6 +418,33 @@ describe('permissionGuard', () => {
     );
     expect(result).toBe(true);
   });
+
+  it('lets the parent authGuard answer when the session ends while the snapshot loads', async () => {
+    const authenticated = signal(true);
+    const store = { ...stubStore(true, ['ADMIN']), isAuthenticated: authenticated.asReadonly() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): CapabilityLoadState => 'loading',
+            ensureLoaded: (): Observable<CapabilityLoadState> => of('error'),
+            has: (_permission: string): boolean => false,
+          },
+        },
+        { provide: TokenStoreService, useValue: store },
+      ],
+    });
+
+    const result = TestBed.runInInjectionContext(() =>
+      permissionGuard('manageUsers')({}, [], {} as PartialMatchRouteSnapshot),
+    );
+    // A 401 on GET /me/capabilities makes the interceptor clear the session while the guard waits.
+    authenticated.set(false);
+
+    expect(await firstValueFrom(result as Observable<unknown>)).toBe(true);
+  });
 });
 
 @Component({ standalone: true, template: '' })

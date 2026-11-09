@@ -106,6 +106,38 @@ describe('CalibrationRunsService', () => {
     expect(httpService.postCalls[1].options?.headers?.['Idempotency-Key']).not.toBe(first);
   });
 
+  it('sends the chosen model as deployment_id with the key of the intent', () => {
+    service.startRun('d 2', 'key-1').subscribe();
+
+    expect(httpService.postCalls[0].body).toEqual({ deployment_id: 'd 2' });
+    expect(httpService.postCalls[0].options?.headers?.['Idempotency-Key']).toBe('key-1');
+  });
+
+  it('reads one run once, flattened with its errors and promotion', () => {
+    const answers: unknown[] = [];
+    httpService.getAnswer = new Observable(subscriber => {
+      subscriber.next({
+        run: { id: 'r 1', state: 'PASSED' },
+        dimension_errors: { CLARITY: 1 },
+        evaluator_promotion: { state: 'PROMOTED' },
+      });
+      subscriber.complete();
+    });
+
+    service.run('r 1').subscribe(answer => answers.push(answer));
+
+    expect(httpService.getCalls[0].url).toBe(`${CALIBRATION_RUNS_ENDPOINT}/r%201`);
+    expect(httpService.getCalls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(answers).toEqual([
+      {
+        id: 'r 1',
+        state: 'PASSED',
+        errors_by_dimension: { CLARITY: 1 },
+        evaluator_promotion: { state: 'PROMOTED' },
+      },
+    ]);
+  });
+
   it('queries one run detail by id, skipping the case converter', () => {
     service.runResource(() => 'run-9');
 

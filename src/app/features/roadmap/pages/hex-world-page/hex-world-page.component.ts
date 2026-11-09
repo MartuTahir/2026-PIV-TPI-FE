@@ -2585,10 +2585,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected livesRefusalOf(moduleId: string): string {
     const activity = this.activityOf(moduleId);
     const free = this.freeLives();
-    if (!activity || free === null) return '';
+    if (!activity) return '';
     if (activity.type !== 'practical-challenge' && activity.type !== 'theoretical-challenge')
       return '';
     if (activity.livesPolicy === 'LLM') return '';
+    // The free lives arrive with the progress: a recovery node is neither offered nor refused
+    // before they are known. A common node keeps starting; the gate makes the final call.
+    if (free === null) {
+      return activity.livesPolicy === 'RECOVERY' ? this.i18n.t('hexWorld.livesLoading') : '';
+    }
     if (activity.livesPolicy === 'RECOVERY') {
       return free > 0 ? this.i18n.t('roadmapLabels.blockReason.lives_available') : '';
     }
@@ -3070,11 +3075,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.shopOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.inShop.set(true);
+    void this.world3d.setInStore(true);
   }
 
   /** T-40.7: closes the 3D shop interior and hands control back to the world. */
   closeShop(): void {
     this.inShop.set(false);
+    void this.world3d.setInStore(false);
     const opener = this.shopOpener;
     this.shopOpener = null;
     if (opener && document.body.contains(opener)) opener.focus();

@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
@@ -8,10 +8,13 @@ import { beforeEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AgentChat } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
+import { COURSE_LAST_ACCESS_KEY, lastAccessedCourseId } from '../../data-access/course-access.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -22,6 +25,10 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
 class CoursesServiceStub {
+  readonly getMyActiveCohortsResource = (): {
+    value: () => undefined;
+    isLoading: () => boolean;
+  } => ({ value: () => undefined, isLoading: () => false });
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
   readonly rosterLoading = signal(false);
   readonly rosterError = signal<unknown>(undefined);
@@ -124,6 +131,7 @@ describe('CohortLayoutPageComponent', () => {
         { provide: AuthService, useValue: authStub },
         { provide: AccountingService, useValue: accountingStub },
         { provide: PermissionsService, useValue: { can } },
+        { provide: TokenStoreService, useValue: { roles: signal<Role[]>(['PROFESSOR']) } },
         { provide: CoursesService, useClass: CoursesServiceStub },
         { provide: CohortParticipantsService, useClass: CohortParticipantsServiceStub },
         { provide: AgentChatService, useValue: agentChatStub },
@@ -136,12 +144,35 @@ describe('CohortLayoutPageComponent', () => {
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
   });
 
-  it('hides from the nav the tabs whose permission the pack lacks', () => {
+  it('hides from the nav the tabs whose permission the pack lacks and the ones the sidebar has', () => {
     can.mockImplementation(capability => capability === 'readCourseAttendance');
 
-    expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
+    expect(fixture.componentInstance.hiddenTabs()).toEqual([
+      'general',
+      'parameters',
+      'market',
+      'ranking',
+      'grades',
+      'ai-consumption',
+      'community',
+    ]);
     expect(can).toHaveBeenCalledWith('readCourseContent');
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
+  });
+
+  it('offers the teacher panel tab on the course capability, never on the Backoffice one', () => {
+    // GIVEN only the Backoffice panel is allowed, as for an ADMIN visiting the course
+    can.mockImplementation(capability => capability === 'viewTeacherPanel');
+
+    // WHEN / THEN the tab stays hidden
+    expect(fixture.componentInstance.canViewTeacherPanel()).toBe(false);
+
+    // AND with the course capability, as for the staff of the course, it is offered
+    can.mockImplementation(capability => capability === 'viewCourseTeacherPanel');
+    const staff = TestBed.createComponent(CohortLayoutPageComponent);
+    expect(staff.componentInstance.canViewTeacherPanel()).toBe(true);
+    expect(can).toHaveBeenCalledWith('viewCourseTeacherPanel');
+    expect(can).not.toHaveBeenCalledWith('viewTeacherPanel');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -689,6 +720,59 @@ describe('CohortLayoutPageComponent', () => {
       const page = await renderAt('/courses/cohort-300/general', false);
 
       expect(page.querySelector('app-course-agent-chat')).toBeNull();
+    });
+  });
+
+  describe('a course section shown outside the course', () => {
+    @Component({ template: '' })
+    class BlankSectionComponent {}
+
+    async function renderSection(student: boolean): Promise<HTMLElement> {
+      // The role of the session, not the membership, which may still be loading.
+      (TestBed.inject(TokenStoreService).roles as unknown as WritableSignal<Role[]>).set([
+        student ? 'STUDENT' : 'PROFESSOR',
+      ]);
+      router.resetConfig([
+        {
+          path: 'courses/:cohortId/community',
+          data: { outsideCourse: true, courseSwitcherSection: 'community' },
+          children: [{ path: '**', component: BlankSectionComponent }],
+        },
+      ]);
+      await router.navigateByUrl('/courses/cohort-300/community/thread/t-1');
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      return layout.nativeElement as HTMLElement;
+    }
+
+    it('drops the course header and tabs for a student, with the switcher instead', async () => {
+      const page = await renderSection(true);
+
+      expect(page.querySelector('app-cohort-professor-header')).toBeNull();
+      expect(page.querySelector('app-cohort-professor-nav')).toBeNull();
+      expect(page.querySelector('app-course-switcher')).not.toBeNull();
+    });
+
+    it('records the course on screen as the one opened last', async () => {
+      localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
+      try {
+        await renderSection(true);
+
+        expect(lastAccessedCourseId()).toBe(mockCohort.id);
+      } finally {
+        localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
+      }
+    });
+
+    it('keeps the course header and tabs for a professor, who has the section as a tab', async () => {
+      const page = await renderSection(false);
+
+      expect(page.querySelector('app-cohort-professor-header')).not.toBeNull();
+      expect(page.querySelector('app-cohort-professor-nav')).not.toBeNull();
+      expect(page.querySelector('app-course-switcher')).toBeNull();
     });
   });
 });

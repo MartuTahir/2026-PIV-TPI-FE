@@ -313,16 +313,107 @@ describe('LlmProviderCardComponent', () => {
       expect(picked).toEqual([]);
     });
 
-    it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
-      const host = render(GROQ_CARD);
-      const picked = actions();
+    function selectDestination(host: HTMLElement): void {
       const range = document.createRange();
       range.selectNodeContents(host.querySelector('.mono')!);
       document.getSelection()!.addRange(range);
+    }
+    const withTime = <T extends Event>(event: T, timeStamp: number | undefined): T => {
+      if (timeStamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      return event;
+    };
+    const pointerDown = (host: HTMLElement, x = 0): boolean =>
+      host.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: x }));
+    const pointerUp = (timeStamp: number, x = 0): boolean =>
+      document.dispatchEvent(withTime(new MouseEvent('pointerup', { clientX: x }), timeStamp));
+    // A mouse click has detail >= 1; element.click() and keyboard activation have detail 0.
+    const mouseClick = (el: HTMLElement, timeStamp?: number): boolean =>
+      el.dispatchEvent(withTime(new MouseEvent('click', { bubbles: true, detail: 1 }), timeStamp));
+
+    it('doesNotOpenTheDetailWhenTheClickEndsATextSelection', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+
+      // The gesture starts with nothing selected and ends with the destination selected.
+      pointerDown(host);
+      selectDestination(host);
+      mouseClick(openButton(host));
+
+      expect(picked).toEqual([]);
+    });
+
+    it('opensTheDetailWhenASelectionMadeBeforeTheClickIsStillThere', () => {
+      // QA F1: a double click left a word selected and a button click does not clear it, so every
+      // card stayed shut until the person clicked somewhere else.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
+
+      pointerDown(host);
+      mouseClick(openButton(host));
+
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('opensTheDetailFromTheKeyboardDespiteAnOldSelection', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
 
       openButton(host).click();
 
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('opensTheDetailFromTheKeyboardAfterAPointerGestureThatNeverClickedTheName', () => {
+      // Review: a drag-select on the card ends outside the name, so the gesture is never closed.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      selectDestination(host);
+
+      openButton(host).click();
+
+      expect(picked).toEqual(['detail']);
+    });
+
+    it('doesNotOpenWhenTheClickFollowsTheGestureThatSelectedText', () => {
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      selectDestination(host);
+      pointerUp(1000);
+
+      mouseClick(openButton(host), 1004);
+
       expect(picked).toEqual([]);
+    });
+
+    it('doesNotOpenWhenTheGestureDraggedOverTheSameTextThatWasAlreadySelected', () => {
+      // Review #2444: the selection after the drag equals the one before, but the pointer moved.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      selectDestination(host);
+      pointerDown(host, 0);
+      pointerUp(1000, 40);
+
+      mouseClick(openButton(host), 1004);
+
+      expect(picked).toEqual([]);
+    });
+
+    it('opensWhenTheClickComesLongAfterAGestureThatEndedElsewhere', () => {
+      // Review #2444: a gesture that ended off the name (menu, card body) leaves nothing to compare
+      // a later synthetic or assistive click against. Event times, not timers, tell them apart.
+      const host = render(GROQ_CARD);
+      const picked = actions();
+      pointerDown(host);
+      pointerUp(1000);
+      selectDestination(host);
+
+      mouseClick(openButton(host), 5000);
+
+      expect(picked).toEqual(['detail']);
     });
 
     it('givesFocusBackToTheProviderNameWhenItsDetailCloses', async () => {
