@@ -58,7 +58,7 @@ describe('InventorySuitcaseComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(InventorySuitcaseComponent);
     host = fixture.nativeElement as HTMLElement;
-    fixture.componentRef.setInput('label', 'Maleta de Angular');
+    fixture.componentRef.setInput('label', 'Mochila de Angular');
     fixture.componentRef.setInput('backpack', { emblemText: 'AN' });
     fixture.componentRef.setInput('usedLabel', '1 de 2 espacios usados');
     fixture.componentRef.setInput('used', 1);
@@ -70,7 +70,7 @@ describe('InventorySuitcaseComponent', () => {
 
   it('is a region named after the backpack, with one mark per slot lit for the ones in use', () => {
     expect(host.getAttribute('role')).toBe('region');
-    expect(host.getAttribute('aria-label')).toBe('Maleta de Angular');
+    expect(host.getAttribute('aria-label')).toBe('Mochila de Angular');
     expect(host.querySelectorAll('.slot-meter i').length).toBe(2);
     expect(host.querySelectorAll('.slot-meter i.on').length).toBe(1);
   });
@@ -84,7 +84,7 @@ describe('InventorySuitcaseComponent', () => {
     expect(viewer.plateText()).toBe('1');
     expect(picture()).toBe('1');
     // A screen reader hears the count too: the picture is named with it.
-    expect(viewer.label()).toBe('Maleta de Angular: 1 de 2 espacios usados');
+    expect(viewer.label()).toBe('Mochila de Angular: 1 de 2 espacios usados');
 
     fixture.componentRef.setInput('used', 3);
     fixture.detectChanges();

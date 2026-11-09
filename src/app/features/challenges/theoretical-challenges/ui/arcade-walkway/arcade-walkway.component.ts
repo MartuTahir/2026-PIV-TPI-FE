@@ -2009,7 +2009,8 @@ export class ArcadeWalkwayComponent {
    * @returns its sprite and portrait
    */
   character(index: number): SceneCharacter {
-    const characters = this.art().characters;
+    const { characters, finalCharacter } = this.art();
+    if (finalCharacter && index === this.questions().length - 1) return finalCharacter;
     return characters[index % characters.length];
   }
 
