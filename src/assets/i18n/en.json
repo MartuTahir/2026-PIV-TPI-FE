@@ -1297,7 +1297,7 @@
           "regraded": "Grade with the suggestions",
           "useRegrade": "Use this grade",
           "finalLabel": "Solution grade (0 to 100)",
-          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
+          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. To publish without changing the grade, leave both the grade and the reason empty.",
           "reasonLabel": "Reason for the grade (optional)",
           "line": "Grade in force: {{ quality }} (revision {{ revision }})",
           "lineWaived": "Grade in force: {{ quality }} (revision {{ revision }}, minimums waived)",
@@ -1314,7 +1314,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Enter the solution grade.",
+              "required": "Enter the solution grade, or also clear the reason to publish without changing the grade.",
               "invalid": "Enter a grade from 0 to 100 with up to two decimals."
             },
             "reason": {
