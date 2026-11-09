@@ -31751,7 +31751,7 @@
       "answers": {
         "title": "Respuestas de la comunidad",
         "step1": "Acá se listan todas las respuestas ordenadas por votos y relevancia.",
-        "step2": "El autor de la pregunta o un docente pueden marcar la respuesta que resuelve la duda."
+        "step2": "Solo el autor de la pregunta puede marcar la respuesta que resuelve la duda; la cátedra avala respuestas mediante la validación docente."
       },
       "yourAnswer": {
         "title": "Cómo responder",
@@ -31773,6 +31773,17 @@
         "step1": "Cada acción de moderación sobre el contenido (ocultar, restaurar, cerrar, bloquear, destacar o editar) queda registrada y no se puede borrar.",
         "step2": "Muestra quién la hizo, con qué rol, si actuó como alumno moderador y el motivo que escribió.",
         "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no."
+      },
+      "forums": {
+        "title": "Gestión de foros",
+        "step1": "Los foros organizan las publicaciones de la cursada en espacios temáticos.",
+        "step2": "Desde «+ Nuevo foro» creás un espacio y con «Ordenar foros» organizás la lista.",
+        "step3": "Un foro archivado queda en solo lectura; solo se puede eliminar un foro sin publicaciones."
+      },
+      "validation": {
+        "title": "Validación docente",
+        "step1": "«Validar» certifica con el aval de la cátedra que una respuesta o resolución es técnicamente correcta.",
+        "step2": "La respuesta recibe el sello «Validada por el docente» y se destaca en el feed del curso."
       }
     },
     "moderation": {
@@ -38432,6 +38443,9 @@
       },
       "ai-usage": {
         "title": "Consumo de IA"
+      },
+      "community": {
+        "title": "Comunidad"
       }
     },
     "guides": {
@@ -39455,6 +39469,106 @@
           "2": {
             "title": "Revisá la latencia",
             "body": "Un p95 alto indica que algunas llamadas tardan mucho. Los dominios sin llamadas no aparecen."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "Cómo buscar y recorrer publicaciones",
+        "goal": "encontrar preguntas de tu cohorte y ubicar las que ya tienen respuesta.",
+        "tip": "«Resuelta» quiere decir que el autor aceptó una respuesta. El sello «Validada por el docente» indica que la cátedra la avaló.",
+        "steps": {
+          "0": {
+            "title": "Entrá a la comunidad de tu curso",
+            "body": "Abrí el curso y andá a la sección «Comunidad»."
+          },
+          "1": {
+            "title": "Buscá preguntas",
+            "body": "Escribí en «Buscar preguntas». Se buscan palabras completas en títulos y contenido."
+          },
+          "2": {
+            "title": "Filtrá",
+            "body": "En «Filtros» elegí «Foro», «Etiqueta» y «Estado» (Todas, Destacadas, Respondidas, Sin respuesta, Resoluciones). Los filtros aplicados aparecen como chips; «Limpiar filtros» los saca todos."
+          },
+          "3": {
+            "title": "Cambiá la vista",
+            "body": "En «Explorar» elegí, por ejemplo, Populares, Recientes o Sin respuesta."
+          },
+          "4": {
+            "title": "Abrí una publicación",
+            "body": "Tocá su título para ver el hilo completo."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "Cómo hacer una pregunta y adjuntar archivos",
+        "goal": "compartir una duda con tu cohorte, con código o capturas de respaldo.",
+        "tip": "Antes de preguntar, buscá si alguien ya hizo la misma pregunta. Si una pregunta repite otra, moderación puede marcarla como duplicada.",
+        "steps": {
+          "0": {
+            "title": "Empezá la pregunta",
+            "body": "Tocá «Preguntar»."
+          },
+          "1": {
+            "title": "Elegí el foro",
+            "body": "Seleccioná el «Foro destino»."
+          },
+          "2": {
+            "title": "Escribí título y contenido",
+            "body": "El título va de 10 a 255 caracteres. El contenido admite Markdown y tiene «Vista previa»."
+          },
+          "3": {
+            "title": "Sumá etiquetas y adjuntos",
+            "body": "Hasta 5 etiquetas opcionales, separadas por coma o Enter. Podés adjuntar hasta 10 archivos de hasta 5 MB cada uno (.java, .sql, .txt, .pdf, .json, .zip, .png o .jpg)."
+          },
+          "4": {
+            "title": "Publicá tu pregunta",
+            "body": "Tocá «Publicar pregunta». También podés elegir «Resolución de desafío» si querés compartir la solución de un reto completado."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "Cómo responder, comentar, votar y aceptar una respuesta",
+        "goal": "ayudar a tus compañeros y destacar las respuestas útiles.",
+        "tip": "No podés votar tu propio contenido. En una publicación cerrada no se aceptan respuestas nuevas, y en una bloqueada tampoco se aceptan votos.",
+        "steps": {
+          "0": {
+            "title": "Respondé",
+            "body": "En «Sumate a la conversación» escribí tu respuesta y tocá «Publicar respuesta»."
+          },
+          "1": {
+            "title": "Comentá",
+            "body": "Usá «Comentar» para pedir una aclaración breve sobre la pregunta o sobre una respuesta."
+          },
+          "2": {
+            "title": "Votá",
+            "body": "Usá «Votar a favor» o «Votar en contra». Si tocás de nuevo, quitás tu voto."
+          },
+          "3": {
+            "title": "Aceptá la solución",
+            "body": "Si la pregunta es tuya, tocá «Aceptar respuesta» en la que resolvió tu duda."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "Cómo reportar contenido inapropiado",
+        "goal": "avisar a moderación cuando algo no respeta las normas de convivencia.",
+        "tip": "El autor y el resto de la cohorte no ven quién reportó, pero moderación sí. No podés reportar dos veces el mismo contenido.",
+        "steps": {
+          "0": {
+            "title": "Tocá «Reportar»",
+            "body": "En la pregunta, respuesta o comentario tocá «Reportar»."
+          },
+          "1": {
+            "title": "Elegí el motivo",
+            "body": "Elegí entre Spam, Ofensivo, Duplicado, Inapropiado u Otro."
+          },
+          "2": {
+            "title": "Describí lo que pasó",
+            "body": "La descripción es obligatoria si elegís «Otro»."
+          },
+          "3": {
+            "title": "Enviá el reporte",
+            "body": "Tocá «Enviar». Vas a ver el mensaje «Gracias, lo revisaremos»."
           }
         }
       }

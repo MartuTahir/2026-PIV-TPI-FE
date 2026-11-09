@@ -6532,7 +6532,10 @@
       "protectionMany": "{{ n }} proteções",
       "whereItWorks": "Onde serve",
       "examEligibility": "Uso em exames",
-      "usableInExams": { "yes": "Também permitido em exames", "no": "Não permitido em exames" },
+      "usableInExams": {
+        "yes": "Também permitido em exames",
+        "no": "Não permitido em exames"
+      },
       "effect": "Efeito",
       "targetXp": "o XP",
       "targetCoins": "as moedas",
@@ -31885,7 +31888,7 @@
       "answers": {
         "title": "Respostas da comunidade",
         "step1": "Todas as respostas estão listadas aqui, classificadas por votos e relevância.",
-        "step2": "O autor da pergunta ou um docente pode marcar a resposta que resolve a dúvida."
+        "step2": "Apenas o autor da pergunta pode marcar a resposta que resolve a dúvida; a equipe docente avaliza respostas por meio da validação docente."
       },
       "yourAnswer": {
         "title": "Como responder",
@@ -31907,6 +31910,17 @@
         "step2": "A seta à esquerda de cada linha abre o detalhe: o conteúdo completo, a descrição da denúncia, o estado, o autor e, se já foi decidida, quem a revisou, quando e por quê.",
         "step3": "No menu ⋮ você pode ver o tópico, ocultar o conteúdo, restaurá-lo ou rejeitar a denúncia; ocultar e restaurar ficam registrados na Auditoria.",
         "title": "Denúncias"
+      },
+      "forums": {
+        "title": "Gestão de fóruns",
+        "step1": "Os fóruns organizam as publicações da disciplina em espaços temáticos.",
+        "step2": "A partir de «+ Novo fórum» você cria um espaço e com «Ordenar fóruns» organiza a lista.",
+        "step3": "Um fórum arquivado fica em modo somente leitura; só é possível excluir fóruns sem publicações."
+      },
+      "validation": {
+        "title": "Validação docente",
+        "step1": "«Validar» certifica com o aval da equipe docente que uma resposta ou resolução está tecnicamente correta.",
+        "step2": "A resposta recebe o selo «Validada pelo professor» e é destacada no feed do curso."
       }
     },
     "moderation": {
@@ -38429,6 +38443,9 @@
       },
       "ai-usage": {
         "title": "Consumo de IA"
+      },
+      "community": {
+        "title": "Comunidade"
       }
     },
     "guides": {
@@ -39452,6 +39469,106 @@
           "2": {
             "title": "Revise a latência",
             "body": "Um p95 alto indica que algumas chamadas demoram muito. Os domínios sem chamadas não aparecem."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "Como buscar e navegar pelas publicações",
+        "goal": "encontrar perguntas da sua turma e localizar as que já têm resposta.",
+        "tip": "«Resolvida» significa que o autor aceitou uma resposta. O selo «Validada pelo professor» indica que a equipe do curso a avalizou.",
+        "steps": {
+          "0": {
+            "title": "Entre na comunidade do seu curso",
+            "body": "Abra o curso e vá até a seção «Comunidade»."
+          },
+          "1": {
+            "title": "Busque perguntas",
+            "body": "Digite em «Buscar perguntas». São buscadas palavras completas em títulos e conteúdo."
+          },
+          "2": {
+            "title": "Filtre",
+            "body": "Em «Filtros», escolha «Fórum», «Tag» e «Status» (Todas, Em destaque, Respondidas, Sem resposta, Resoluções). Os filtros aplicados aparecem como chips; «Limpar filtros» remove todos."
+          },
+          "3": {
+            "title": "Mude a visualização",
+            "body": "Em «Explorar», escolha, por exemplo, Populares, Recentes ou Sem resposta."
+          },
+          "4": {
+            "title": "Abra uma publicação",
+            "body": "Toque no título para ver o tópico completo."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "Como fazer uma pergunta e anexar arquivos",
+        "goal": "compartilhar uma dúvida com sua turma, com código ou capturas de apoio.",
+        "tip": "Antes de perguntar, procure se alguém já fez a mesma pergunta. Se uma pergunta for repetida, a moderação pode marcá-la como duplicada.",
+        "steps": {
+          "0": {
+            "title": "Inicie a pergunta",
+            "body": "Toque em «Perguntar»."
+          },
+          "1": {
+            "title": "Escolha o fórum",
+            "body": "Selecione o «Fórum de destino»."
+          },
+          "2": {
+            "title": "Escreva título e conteúdo",
+            "body": "O título deve ter entre 10 e 255 caracteres. O conteúdo aceita Markdown e conta com a aba «Pré-visualização»."
+          },
+          "3": {
+            "title": "Adicione tags e anexos",
+            "body": "Até 5 tags opcionais, separadas por vírgula ou Enter. Você pode anexar até 10 arquivos de até 5 MB cada (.java, .sql, .txt, .pdf, .json, .zip, .png ou .jpg)."
+          },
+          "4": {
+            "title": "Publique sua pergunta",
+            "body": "Toque em «Publicar pergunta». Você também pode escolher «Resolução de desafio» se quiser compartilhar a solução de um desafio concluído."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "Como responder, comentar, votar e aceitar uma resposta",
+        "goal": "ajudar seus colegas e destacar respostas úteis.",
+        "tip": "Você não pode votar no seu próprio conteúdo. Em uma publicação fechada não são aceitas novas respostas, e em uma bloqueada também não são aceitos votos.",
+        "steps": {
+          "0": {
+            "title": "Responda",
+            "body": "Em «Participe da conversa», escreva sua resposta e toque em «Publicar resposta»."
+          },
+          "1": {
+            "title": "Comente",
+            "body": "Use «Comentar» para pedir um esclarecimento breve sobre a pergunta ou sobre uma resposta."
+          },
+          "2": {
+            "title": "Vote",
+            "body": "Use «Votar a favor» ou «Votar contra». Tocar novamente remove seu voto."
+          },
+          "3": {
+            "title": "Aceite a solução",
+            "body": "Se a pergunta for sua, toque em «Aceitar resposta» naquela que resolveu sua dúvida."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "Como denunciar conteúdo impróprio",
+        "goal": "avisar a moderação quando algo não respeita as normas de convivência.",
+        "tip": "O autor e o restante da turma não veem quem denunciou, mas a moderação sim. Não é possível denunciar duas vezes o mesmo conteúdo.",
+        "steps": {
+          "0": {
+            "title": "Toque em «Denunciar»",
+            "body": "Na pergunta, resposta ou comentário, toque em «Denunciar»."
+          },
+          "1": {
+            "title": "Escolha o motivo",
+            "body": "Escolha entre Spam, Ofensivo, Duplicado, Impróprio ou Outro."
+          },
+          "2": {
+            "title": "Descreva o ocorrido",
+            "body": "A descrição é obrigatória se você escolher «Outro»."
+          },
+          "3": {
+            "title": "Envie a denúncia",
+            "body": "Toque em «Enviar». Você verá a mensagem «Obrigado, nós analisaremos»."
           }
         }
       }

@@ -6532,7 +6532,10 @@
       "protectionMany": "{{ n }} protections",
       "whereItWorks": "Where it works",
       "examEligibility": "Exam eligibility",
-      "usableInExams": { "yes": "Also allowed in exams", "no": "Not allowed in exams" },
+      "usableInExams": {
+        "yes": "Also allowed in exams",
+        "no": "Not allowed in exams"
+      },
       "effect": "Effect",
       "targetXp": "the XP",
       "targetCoins": "the coins",
@@ -31748,7 +31751,7 @@
       "answers": {
         "title": "Community answers",
         "step1": "All answers are listed here sorted by score and relevance.",
-        "step2": "The question author or a teacher can mark the answer that solves the issue."
+        "step2": "Only the question author can mark the answer that solves the issue; teachers endorse answers through teacher validation."
       },
       "yourAnswer": {
         "title": "How to answer",
@@ -31770,6 +31773,17 @@
         "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
         "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
         "step3": "Teachers, managers and administrators see it; student moderators do not."
+      },
+      "forums": {
+        "title": "Forums management",
+        "step1": "Forums organize course posts into thematic spaces.",
+        "step2": "Use «+ New forum» to create a space and «Reorder forums» to organize the list.",
+        "step3": "An archived forum becomes read-only; only forums without posts can be deleted."
+      },
+      "validation": {
+        "title": "Teacher validation",
+        "step1": "«Validate» certifies with staff endorsement that an answer or resolution is technically correct.",
+        "step2": "The answer receives the «Validated by teacher» badge and is highlighted in the course feed."
       }
     },
     "moderation": {
@@ -38429,6 +38443,9 @@
       },
       "ai-usage": {
         "title": "AI usage"
+      },
+      "community": {
+        "title": "Community"
       }
     },
     "guides": {
@@ -39452,6 +39469,106 @@
           "2": {
             "title": "Check the latency",
             "body": "A high p95 means that some calls take a long time. Domains without calls do not appear."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "How to search and browse posts",
+        "goal": "find questions from your cohort and locate those that already have answers.",
+        "tip": "«Resolved» means the author accepted an answer. The «Validated by teacher» badge indicates the course staff endorsed it.",
+        "steps": {
+          "0": {
+            "title": "Go to your course community",
+            "body": "Open your course and go to the «Community» section."
+          },
+          "1": {
+            "title": "Search questions",
+            "body": "Type in «Search questions». It searches for complete words in titles and content."
+          },
+          "2": {
+            "title": "Filter",
+            "body": "Under «Filters» choose «Forum», «Tag», and «Status» (All, Featured, Answered, Unanswered, Resolutions). Applied filters appear as chips; «Clear filters» removes them all."
+          },
+          "3": {
+            "title": "Change view",
+            "body": "Under «Explore» choose, for example, Popular, Recent, or Unanswered."
+          },
+          "4": {
+            "title": "Open a post",
+            "body": "Click its title to view the full thread."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "How to ask a question and attach files",
+        "goal": "share a question with your cohort, with supporting code or screenshots.",
+        "tip": "Before asking, search to see if someone already asked the same question. If a question duplicates another, moderation can mark it as duplicate.",
+        "steps": {
+          "0": {
+            "title": "Start your question",
+            "body": "Click «Ask»."
+          },
+          "1": {
+            "title": "Choose the forum",
+            "body": "Select the «Destination forum»."
+          },
+          "2": {
+            "title": "Write title and content",
+            "body": "The title must be between 10 and 255 characters. The content supports Markdown and has a «Preview» tab."
+          },
+          "3": {
+            "title": "Add tags and attachments",
+            "body": "Up to 5 optional tags, separated by commas or Enter. You can attach up to 10 files of up to 5 MB each (.java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg)."
+          },
+          "4": {
+            "title": "Publish your question",
+            "body": "Click «Publish question». You can also choose «Challenge resolution» if you want to share a solution to a completed challenge."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "How to reply, comment, vote, and accept an answer",
+        "goal": "help your peers and highlight useful answers.",
+        "tip": "You cannot vote on your own content. In a closed post, new answers are not accepted, and in a locked post, votes are not accepted either.",
+        "steps": {
+          "0": {
+            "title": "Reply",
+            "body": "Under «Join the conversation», write your answer and click «Publish answer»."
+          },
+          "1": {
+            "title": "Comment",
+            "body": "Use «Comment» to ask for a brief clarification about the question or an answer."
+          },
+          "2": {
+            "title": "Vote",
+            "body": "Use «Upvote» or «Downvote». Clicking again removes your vote."
+          },
+          "3": {
+            "title": "Accept solution",
+            "body": "If the question is yours, click «Accept answer» on the one that resolved your query."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "How to report inappropriate content",
+        "goal": "notify moderation when content violates community guidelines.",
+        "tip": "The author and the rest of the cohort do not see who reported, but moderation does. You cannot report the same content twice.",
+        "steps": {
+          "0": {
+            "title": "Click «Report»",
+            "body": "Click «Report» on the question, answer, or comment."
+          },
+          "1": {
+            "title": "Choose the reason",
+            "body": "Choose between Spam, Offensive, Duplicate, Inappropriate, or Other."
+          },
+          "2": {
+            "title": "Describe what happened",
+            "body": "The description is required if you select «Other»."
+          },
+          "3": {
+            "title": "Send report",
+            "body": "Click «Send». You will see the message «Thank you, we will review it»."
           }
         }
       }
