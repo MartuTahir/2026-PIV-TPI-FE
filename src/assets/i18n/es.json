@@ -563,7 +563,20 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "Ya pasaron los {{ minutes }} minutos que tenés para editar lo que publicaste, así que ya no se puede cambiar. Si querés aclarar algo, agregá un comentario.",
       "ROADMAP_RULE_SELF_REFERENCE": "La regla exige un elemento de esta misma sección. Quitalo y guardá de nuevo.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "La regla exige un nodo opcional, que el alumno puede saltear. Quitalo y guardá de nuevo.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Una sección no puede exigir a la que la contiene ni a una de sus subsecciones.",
+      "USERS_DATA_REQUEST_NOT_FOUND": "No encontramos esa solicitud.",
+      "USERS_DATA_REQUEST_ALREADY_OPEN": "Ya hay un pedido abierto de este tipo. Esperá la respuesta o desistí de ese antes de hacer otro.",
+      "USERS_DATA_REQUEST_INVALID_STATE": "El pedido ya cambió de estado y esa acción ya no corresponde. Actualizá la pantalla.",
+      "USERS_DATA_REQUEST_RATE_LIMITED": "Llegaste al máximo de pedidos por día. Probá de nuevo mañana.",
+      "USERS_DATA_REQUEST_REQUESTER_NOT_ALLOWED": "Quien pide de esta forma no puede hacer este tipo de pedido. Los herederos solo pueden pedir ver los datos.",
+      "USERS_DATA_REQUEST_OWN": "No podés actuar sobre un pedido tuyo. Lo tiene que resolver otra persona.",
+      "USERS_PRIVACY_CONFIRMATION_REQUIRED": "No pudimos confirmar que sos vos. Revisá la contraseña y pedí un código nuevo: cada código sirve una sola vez.",
+      "USERS_PRIVACY_SCOPE_MISMATCH": "Lo que escribiste no coincide. Copialo tal cual aparece para confirmar.",
+      "USERS_PRIVACY_ELEVATION_REQUIRED": "Para ver estos datos tenés que desbloquearlos primero. El permiso dura 10 minutos.",
+      "USERS_PRIVACY_TOTP_REQUIRED": "Para resolver pedidos necesitás tener activada la verificación en dos pasos. Activala desde tu perfil, en Seguridad.",
+      "USERS_RETENTION_TERM_REFUSED": "Ese plazo está por debajo del mínimo permitido. Subilo o consultá con la plataforma.",
+      "USERS_RETENTION_TEMPLATE_INVALID_STATE": "Los plazos ya cambiaron de estado y esa acción no corresponde. Actualizá la pantalla.",
+      "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "Estos plazos necesitan la aprobación de otro admin de la institución antes de publicarse."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -4933,7 +4946,8 @@
     "tabs": {
       "account": "Mi cuenta",
       "appearance": "Apariencia y color",
-      "security": "Seguridad y sesión"
+      "security": "Seguridad y sesión",
+      "privacy": "Mis datos y privacidad"
     },
     "professor": {
       "title": "Accesos para tu equipo",
@@ -13449,7 +13463,8 @@
         "organization": "Organización",
         "permissions": "Roles y permisos",
         "aiCredits": "Créditos",
-        "academicSummary": "Resumen académico"
+        "academicSummary": "Resumen académico",
+        "privacy": "Privacidad"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -35154,7 +35169,8 @@
         "permissions": "Roles y permisos",
         "accounts": "Cuentas de plataforma",
         "basePacks": "Paquetes base",
-        "legalTerms": "Términos y Condiciones"
+        "legalTerms": "Términos y Condiciones",
+        "privacy": "Privacidad"
       },
       "readDeniedDescription": "Podés volver a la lista cuando una persona administradora te asigne el permiso de lectura.",
       "actionFailed": "No pudimos aplicar el cambio",
@@ -39458,6 +39474,811 @@
           }
         }
       }
+    }
+  },
+  "privacy": {
+    "panel": {
+      "title": "Mis datos y privacidad",
+      "lead": "Acá podés ver, corregir o borrar tus datos, o pedir que dejemos de usarlos para algo. Es gratis y podés hacerlo cuando quieras.",
+      "loadError": "No pudimos cargar los datos de privacidad. Probá de nuevo en un rato.",
+      "loading": "Cargando…"
+    },
+    "legend": {
+      "title": "Quién cuida tus datos",
+      "lead": "Tus datos están en una base a cargo de la institución. Podés acceder a ellos gratis y reclamar ante la AAIP, el organismo que controla la Ley 25.326.",
+      "controller": "Responsable",
+      "role": "Rol",
+      "roles": {
+        "controller": "Responsable de la base",
+        "processor": "Encargado del tratamiento"
+      },
+      "address": "Domicilio",
+      "contact": "Contacto de datos",
+      "registration": "Inscripción en la AAIP",
+      "notRegistered": "Base no inscripta en el Registro de la AAIP (trámite pendiente)",
+      "unknown": "Sin datos cargados"
+    },
+    "form": {
+      "title": "Ejercer un derecho",
+      "lead": "Elegí qué querés pedir. Te mostramos cuánto tiempo tenemos para responderte.",
+      "type": "¿Qué querés pedir?",
+      "deadline": {
+        "calendar": "Respondemos en {{ days }} días corridos.",
+        "business": "Respondemos en {{ days }} días hábiles."
+      },
+      "requester": "¿Quién hace el pedido?",
+      "requesterHint": "Si pedís por otra persona, vamos a pedirte que lo demuestres.",
+      "channel": "¿Cómo querés recibir la respuesta?",
+      "channelHint": "Por pantalla la ves acá mismo. Por el canal oficial te la entrega una persona de la institución.",
+      "accessWholeRecord": "El acceso siempre incluye todo tu registro: no hace falta elegir qué datos.",
+      "reason": "¿Por qué lo pedís?",
+      "reasonHint": "Contanos con tus palabras. Nos ayuda a responderte bien.",
+      "newValue": "¿Cuál es el dato correcto?",
+      "newValueHint": "Escribí cómo debería figurar.",
+      "evidence": "¿Con qué lo podés demostrar?",
+      "evidenceHint": "Por ejemplo, tu DNI o un certificado. Un docente o la institución te va a pedir el comprobante.",
+      "erasureTermsTitle": "Qué pasa con tus datos",
+      "erasureTermsLead": "Algunos datos se borran enseguida y otros hay que guardarlos un tiempo por ley. Esto depende de los plazos de tu institución.",
+      "alreadyOpen": "Ya tenés un pedido abierto de este tipo. Esperá la respuesta o desistí desde “Mis solicitudes”.",
+      "problems": {
+        "type": "Elegí qué querés pedir.",
+        "requester": "Los herederos solo pueden pedir acceso.",
+        "reason": "Contanos el motivo (al menos unas palabras).",
+        "newValue": "Escribí el dato correcto.",
+        "evidence": "Indicá cómo lo vas a demostrar.",
+        "acknowledged": "Marcá que entendiste lo que va a pasar."
+      },
+      "review": "Revisar y enviar",
+      "confirmTitle": "Confirmá tu pedido",
+      "send": "Enviar pedido",
+      "sent": "Recibimos tu pedido. Te avisamos en cada paso."
+    },
+    "types": {
+      "ACCESS": {
+        "title": "Ver mis datos",
+        "description": "Te damos una copia de todo lo que guardamos sobre vos.",
+        "confirm": "Vamos a preparar una copia de tus datos.",
+        "acknowledge": "Entiendo que recibiré una copia de mis datos."
+      },
+      "RECTIFICATION": {
+        "title": "Corregir un dato",
+        "description": "Un dato tuyo está mal y querés que lo arreglemos.",
+        "confirm": "Mientras lo revisamos, el dato queda marcado “en revisión”.",
+        "acknowledge": "Entiendo que el dato queda “en revisión” hasta la respuesta."
+      },
+      "UPDATE": {
+        "title": "Actualizar un dato",
+        "description": "Un dato cambió y querés que quede al día.",
+        "confirm": "Vamos a actualizar el dato cuando lo revisemos.",
+        "acknowledge": "Entiendo que el cambio se aplica cuando lo aprueben."
+      },
+      "ERASURE": {
+        "title": "Borrar mis datos",
+        "description": "Querés que borremos tus datos y dejemos tu cuenta como “Usuario anonimizado”.",
+        "confirm": "Esto no se puede deshacer. Vas a perder el acceso a tu cuenta.",
+        "acknowledge": "Entiendo que no se puede deshacer y que perderé mi cuenta."
+      },
+      "OBJECTION": {
+        "title": "Oponerme a un uso",
+        "description": "No querés que usemos tus datos para algo en particular.",
+        "confirm": "Vamos a revisar tu pedido y a dejar de usar tus datos para eso si corresponde.",
+        "acknowledge": "Entiendo que algunas funciones pueden dejar de andar."
+      },
+      "OBJECTION_LIFT": {
+        "title": "Retirar una oposición",
+        "description": "Volvés a permitir un uso que habías frenado.",
+        "confirm": "Vamos a volver a usar tus datos para eso.",
+        "acknowledge": "Entiendo que se vuelve a usar ese dato."
+      },
+      "RESTRICTION": {
+        "title": "Limitar el uso",
+        "description": "Que guardemos tus datos pero no los usemos por ahora.",
+        "confirm": "Vamos a guardar tus datos sin usarlos mientras dure la limitación.",
+        "acknowledge": "Entiendo que mis datos quedan guardados pero sin uso."
+      }
+    },
+    "requesters": {
+      "SELF": "Yo mismo/a",
+      "LEGAL_REPRESENTATIVE": "Soy su representante legal",
+      "ATTORNEY": "Soy su apoderado/a",
+      "HEIR": "Soy su heredero/a (solo para ver los datos)"
+    },
+    "channels": {
+      "SCREEN": "Por pantalla",
+      "EMAIL": "Por correo, con un enlace",
+      "OFFICIAL_CHANNEL": "Por el canal oficial de la institución"
+    },
+    "status": {
+      "RECEIVED": "Recibida",
+      "IDENTITY_VERIFIED": "Identidad verificada",
+      "IN_REVIEW": "En revisión",
+      "APPROVED": "Aprobada",
+      "IN_EXECUTION": "En ejecución",
+      "CONFIRMED_BY_ALL": "Hecha en todos los servicios",
+      "INFORMED": "Respondida",
+      "REJECTED": "Rechazada",
+      "FAILED": "No se pudo completar",
+      "CANCELLED": "Desistida"
+    },
+    "decisions": {
+      "APPROVE": "Aprobar",
+      "APPROVE_PARTIAL": "Aprobar en parte",
+      "REJECT": "Rechazar"
+    },
+    "tiers": {
+      "ORGANIZATION": "La resuelve tu institución",
+      "PLATFORM": "La resuelve la plataforma",
+      "PLATFORM_PEER": "Requiere otro super admin"
+    },
+    "deadline": {
+      "ok": "Faltan {{ days }} días",
+      "warning": "Vence pronto: {{ days }} días",
+      "overdue": "Vencida hace {{ days }} días",
+      "okNoDate": "En plazo",
+      "warningNoDate": "Vence pronto",
+      "overdueNoDate": "Vencida",
+      "closed": "Cerrada"
+    },
+    "categories": {
+      "A": {
+        "name": "Se borra al instante"
+      },
+      "B": {
+        "name": "Se desvincula y se borra con el tiempo"
+      },
+      "C": {
+        "name": "Se guarda bloqueado por ley"
+      },
+      "D": {
+        "name": "Se anonimiza y se conserva"
+      }
+    },
+    "actions": {
+      "ERASE": "Borrar",
+      "DISSOCIATE": "Desvincular de tu persona",
+      "BLOCK": "Guardar bloqueado",
+      "ANONYMIZE": "Anonimizar"
+    },
+    "terms": {
+      "caption": "Qué pasa con cada tipo de dato",
+      "empty": "Todavía no hay plazos publicados.",
+      "data": "Dato",
+      "category": "Categoría",
+      "action": "Qué hacemos",
+      "term": "Plazo",
+      "days": "{{ days }} días",
+      "immediate": "Al instante",
+      "noLimit": "Sin plazo"
+    },
+    "dataKeys": {
+      "users": {
+        "profile": "Perfil, foto y preferencias",
+        "login_history": "Historial de ingresos",
+        "identity": "Nombre, correo y legajo"
+      },
+      "community": {
+        "posts": "Mensajes del foro y del chat"
+      },
+      "course": {
+        "final_status": "Notas finales y actas"
+      },
+      "metrics": {
+        "aggregates": "Estadísticas sin datos personales"
+      },
+      "llm": {
+        "prompts": "Consultas al tutor de IA"
+      },
+      "accounting": {
+        "ledger": "Movimientos de monedas"
+      }
+    },
+    "scope": {
+      "title": "¿Sobre qué datos?",
+      "hint": "Si no elegís ninguno, el pedido incluye todos."
+    },
+    "confirm": {
+      "subtitle": "Confirmá que sos vos",
+      "password": "Tu contraseña",
+      "code": "Código de verificación (6 dígitos)",
+      "codeHint": "Es el código de tu app de autenticación o el que te llegó por correo. Sirve una sola vez.",
+      "typeScope": "Para seguir, escribí: {{ scope }}",
+      "typeScopeHint": "Lo pedimos porque esta acción no se puede deshacer.",
+      "confirm": "Confirmar",
+      "sending": "Enviando…"
+    },
+    "errors": {
+      "generic": "No pudimos completar la acción. Probá de nuevo."
+    },
+    "requests": {
+      "title": "Mis solicitudes",
+      "caption": "Mis solicitudes de datos personales",
+      "empty": "Todavía no hiciste ningún pedido.",
+      "loadError": "No pudimos cargar tus solicitudes.",
+      "number": "Número",
+      "type": "Pedido",
+      "status": "Estado",
+      "deadline": "Plazo",
+      "channel": "Cómo te respondemos",
+      "answer": "Respuesta",
+      "details": "Ver detalle",
+      "drawerSubtitle": "Seguí tu pedido paso a paso",
+      "timeline": "Qué pasó",
+      "overdueNotice": "Pasó el plazo y todavía no te respondimos. Podés reclamar ante la AAIP; seguimos obligados a responderte.",
+      "withdraw": "Desistir del pedido",
+      "withdrawTitle": "¿Desistir del pedido?",
+      "withdrawMessage": "El pedido {{ number }} se cancela. Si cambiás de idea, podés hacer uno nuevo.",
+      "withdrawn": "Desististe del pedido.",
+      "download": "Descargar mis datos",
+      "downloadTitle": "Descargar tus datos",
+      "downloadMessage": "Vamos a descargar un archivo ZIP con tus datos. Es información personal: guardala en un lugar seguro."
+    },
+    "timeline": {
+      "label": "Historial del pedido",
+      "byRole": "Por {{ role }}",
+      "events": {
+        "DATA_RIGHTS_REQUEST_RECEIVED": "Recibimos el pedido",
+        "DATA_RIGHTS_REQUEST_IDENTITY_VERIFIED": "Se verificó la identidad",
+        "DATA_RIGHTS_REQUEST_REVIEW_STARTED": "Empezó la revisión",
+        "DATA_RIGHTS_REQUEST_INFO_REQUESTED": "Se pidió más información",
+        "DATA_RIGHTS_REQUEST_APPROVED": "Se aprobó el pedido",
+        "DATA_RIGHTS_REQUEST_REJECTED": "Se rechazó el pedido",
+        "DATA_RIGHTS_REQUEST_CANCELLED": "Desististe del pedido",
+        "DATA_RIGHTS_REQUEST_COMPLETED": "Te respondimos",
+        "USER_ERASURE_REQUESTED": "Empezó el borrado en los servicios",
+        "USER_ERASURE_COMPLETED": "Se terminó el borrado",
+        "UNKNOWN": "Hubo un movimiento en el pedido"
+      },
+      "roles": {
+        "REQUESTER": "vos",
+        "RESOLVER": "la institución",
+        "SYSTEM": "el sistema",
+        "UNKNOWN": "la institución"
+      }
+    },
+    "objections": {
+      "title": "Dejar de usar mis datos para algo",
+      "lead": "Estos cambios se aplican al instante. Podés volver atrás cuando quieras.",
+      "loadError": "No pudimos cargar tus opciones.",
+      "saved": "Listo, ya está aplicado.",
+      "items": {
+        "STUDY_RHYTHM": {
+          "title": "No usar mi ritmo de estudio",
+          "hint": "No analizamos cuándo y cuánto estudiás para sugerirte cosas."
+        },
+        "RANKING": {
+          "title": "No aparecer en el ranking",
+          "hint": "Los demás no te ven en las tablas de posiciones."
+        },
+        "NON_ESSENTIAL_NOTICES": {
+          "title": "No recibir avisos que no son necesarios",
+          "hint": "Seguís recibiendo los avisos importantes, como los de tu cuenta."
+        }
+      },
+      "confirm": {
+        "on": {
+          "title": "Activar la opción",
+          "message": "Dejamos de usar tus datos para: {{ name }}.",
+          "button": "Activar"
+        },
+        "off": {
+          "title": "Quitar la opción",
+          "message": "Volvemos a usar tus datos para: {{ name }}.",
+          "button": "Quitar"
+        }
+      }
+    },
+    "ai": {
+      "title": "Inteligencia artificial",
+      "lead": "Para algunas funciones enviamos tu texto a un proveedor externo de IA. Empieza desactivado hasta que lo permitas.",
+      "stops": {
+        "tutor": "El tutor de IA deja de responder.",
+        "precorrection": "No hay pre-corrección con IA de tus entregas.",
+        "moderation": "Los mensajes no pasan por la moderación externa."
+      },
+      "gradeNotice": "Esto nunca cambia tu nota: los docentes siguen corrigiendo.",
+      "switch": "Permitir el envío a IA externa",
+      "on": "Permitido",
+      "off": "No permitido",
+      "loadError": "No pudimos cargar esta opción.",
+      "saved": "Guardamos tu elección.",
+      "confirm": {
+        "grant": {
+          "title": "Permitir IA externa",
+          "message": "Vamos a poder enviar tu texto al proveedor de IA para estas funciones.",
+          "button": "Permitir"
+        },
+        "revoke": {
+          "title": "Dejar de usar IA externa",
+          "message": "Dejamos de enviar tu texto. Algunas funciones van a dejar de andar.",
+          "button": "Dejar de usar"
+        }
+      }
+    },
+    "published": {
+      "title": "Plazos y contacto",
+      "lead": "Estos son los plazos que tu institución publica para guardar y borrar cada tipo de dato.",
+      "show": "Ver los plazos",
+      "contact": "Para consultas sobre tus datos escribí a: {{ contact }}"
+    },
+    "footer": {
+      "label": "Tus datos personales:"
+    },
+    "intake": {
+      "title": "Registrar un pedido recibido por escrito",
+      "lead": "Si una persona te entregó un pedido sobre sus datos, cargalo acá para que lo resuelva la institución.",
+      "cannotResolve": "Vos solo registrás y derivás el pedido. No lo podés resolver.",
+      "person": "Identificador de la persona",
+      "personHint": "Es el identificador que figura en la ficha de la persona.",
+      "personInvalid": "El identificador no tiene el formato correcto.",
+      "receivedAt": "Fecha en que te lo entregaron",
+      "receivedAtHint": "El plazo de respuesta cuenta desde este día, no desde hoy.",
+      "dateInvalid": "Poné una fecha que no sea futura.",
+      "contact": "Contacto de la persona (opcional)",
+      "contactHint": "Solo si no tiene cuenta. Lo guardamos cifrado.",
+      "register": "Registrar pedido",
+      "confirmTitle": "Registrar el pedido",
+      "confirmMessage": "El pedido queda a nombre de la persona y llega a quienes pueden resolverlo.",
+      "registered": "Pedido registrado con el número {{ number }}.",
+      "saved": "Registramos el pedido."
+    },
+    "console": {
+      "title": "Privacidad y derechos de datos",
+      "lead": "Pedidos de las personas de tu institución, plazos y registro de movimientos.",
+      "platformTitle": "Privacidad de la plataforma",
+      "platformLead": "Pedidos que resuelve la plataforma, pisos de plazos, servicios y restauraciones.",
+      "pendingCounter": "Mis pendientes: {{ count }}",
+      "tabs": {
+        "inbox": "Bandeja",
+        "pending": "Mis pendientes",
+        "templates": "Plazos",
+        "calendar": "Calendario hábil",
+        "profile": "Perfil de privacidad",
+        "retention": "Retenciones",
+        "batches": "Lotes",
+        "inactivity": "Inactividad",
+        "services": "Servicios esperados",
+        "restores": "Restauraciones",
+        "audit": "Auditoría"
+      }
+    },
+    "inbox": {
+      "caption": "Solicitudes de datos personales",
+      "empty": "No hay solicitudes con este filtro.",
+      "loadError": "No pudimos cargar la bandeja.",
+      "filter": "Filtrar por estado",
+      "allStatuses": "Todos los estados",
+      "open": "Abrir",
+      "tier": "Nivel",
+      "kpis": {
+        "open": "Abiertas",
+        "overdue": "Vencidas",
+        "pending": "Mis pendientes"
+      }
+    },
+    "pending": {
+      "lead": "Tenés {{ count }} tareas abiertas. Vencer el plazo no cierra un pedido: se cierra cuando se responde.",
+      "caption": "Mis tareas de privacidad",
+      "empty": "No tenés tareas pendientes.",
+      "loadError": "No pudimos cargar tus pendientes.",
+      "task": "Tarea",
+      "urgency": "Urgencia",
+      "urgent": "Urgente",
+      "due": "Vence",
+      "types": {
+        "DATA_REQUEST_REVIEW": "Revisar una solicitud",
+        "PEER_REVIEW": "Revisar el pedido de un par",
+        "DATA_REQUEST_EXECUTION": "Ejecutar una solicitud aprobada",
+        "EXECUTION_ATTENTION": "Atender un problema de ejecución",
+        "EXTERNAL_RECIPIENT_NOTICE": "Avisar a un tercero",
+        "HOLD_REQUEST_REVIEW": "Responder un pedido de retención",
+        "BATCH_APPROVAL": "Aprobar un lote",
+        "TEMPLATE_SECOND_APPROVAL": "Aprobar plazos como segundo admin",
+        "RESOLVER_UNAVAILABLE": "No hay quién resuelva",
+        "SEALED_IDENTITY_REVEALED": "Se reveló una identidad"
+      }
+    },
+    "drawer": {
+      "subtitle": "Solicitud de datos personales",
+      "loadError": "No pudimos cargar la solicitud.",
+      "overdueMark": "Vencida",
+      "needsOtherSuperAdmin": "Requiere otro super admin",
+      "own": "Es un pedido tuyo: no podés actuar sobre él. Lo resuelve otra persona.",
+      "tier": "Quién resuelve",
+      "saved": "Listo, quedó registrado.",
+      "termsLead": "Estos son los plazos de la institución que se aplicarían al ejecutar el pedido.",
+      "tabs": {
+        "identity": "Identidad",
+        "terms": "Plantilla y plazos",
+        "inventory": "Inventario",
+        "decision": "Decisión",
+        "execution": "Ejecución"
+      },
+      "identity": {
+        "name": "Nombre",
+        "email": "Correo",
+        "legajo": "Legajo"
+      },
+      "elevation": {
+        "title": "Ver datos de la persona",
+        "lead": "La identidad y el inventario son datos sensibles. Para verlos confirmá que sos vos; el permiso dura 10 minutos.",
+        "message": "Vas a poder ver datos personales durante 10 minutos. Cada lectura queda registrada.",
+        "button": "Desbloquear 10 minutos",
+        "left": "Te quedan {{ minutes }} minutos de acceso a datos personales."
+      },
+      "reveal": {
+        "title": "Revelar identidad sellada",
+        "message": "La persona ya fue dada de baja y su identidad está sellada. Revelarla queda registrado y se avisa a los demás admins.",
+        "cause": "Causa",
+        "causeHint": "Por ejemplo, una orden judicial o un reclamo. Es obligatorio.",
+        "button": "Revelar identidad"
+      },
+      "inventory": {
+        "service": "Servicio",
+        "data": "Dato",
+        "category": "Categoría",
+        "proposed": "Decisión propuesta",
+        "flags": "Atención",
+        "unclassified": "Sin clasificar",
+        "hold": "Retención activa",
+        "caption": "Datos por servicio",
+        "empty": "No hay datos para esta persona.",
+        "locked": "El inventario muestra datos de la persona. Desbloquealo primero."
+      },
+      "steps": {
+        "verify-identity": {
+          "title": "Verificar identidad",
+          "message": "Confirmás que la persona es quien dice ser.",
+          "button": "Verificar identidad"
+        },
+        "reject-identity": {
+          "title": "Identidad no acreditada",
+          "message": "El pedido se rechaza porque no se pudo acreditar la identidad.",
+          "button": "No se acreditó la identidad"
+        },
+        "review": {
+          "title": "Empezar la revisión",
+          "message": "Pasás el pedido a revisión.",
+          "button": "Empezar revisión"
+        },
+        "request-info": {
+          "title": "Pedir más información",
+          "message": "Le avisamos a la persona. El plazo legal sigue corriendo.",
+          "button": "Pedir información"
+        }
+      },
+      "decision": {
+        "label": "Decisión",
+        "hints": {
+          "APPROVE": "Se hace todo lo que pidió.",
+          "APPROVE_PARTIAL": "Se hace una parte y se explica por qué no el resto.",
+          "REJECT": "No se hace. Hay que citar la norma y el motivo."
+        },
+        "norm": "Norma que lo fundamenta",
+        "normHint": "Se le informa a la persona junto con sus recursos ante la AAIP.",
+        "justification": "Motivo",
+        "justificationHint": "Se guarda cifrado y queda auditado.",
+        "confirm": "La decisión se le comunica a la persona.",
+        "button": "Registrar decisión",
+        "done": "Decisión tomada: {{ decision }}.",
+        "notYet": "Todavía no se puede decidir: falta verificar la identidad y revisar."
+      },
+      "execute": {
+        "title": "Ejecutar el pedido",
+        "lead": "El pedido está aprobado. Falta ejecutarlo en los servicios.",
+        "message": {
+          "erasure": "Esto borra y anonimiza datos en todos los servicios y no se puede deshacer.",
+          "other": "Se aplica el pedido en los servicios."
+        },
+        "button": "Ejecutar"
+      },
+      "execution": {
+        "notYet": "Todavía no hay nada para ejecutar.",
+        "external": "Terceros a los que avisar",
+        "externalLead": "Si compartimos tus datos con otros, hay que avisarles dentro del plazo.",
+        "notified": "Avisado",
+        "actions": {
+          "resend": {
+            "title": "Reenviar a un servicio",
+            "message": "Se vuelve a pedir la tarea al servicio.",
+            "button": "Reenviar"
+          },
+          "justify": {
+            "title": "Justificar un dato sin clasificar",
+            "message": "Explicás por qué se puede cerrar igual. Queda auditado.",
+            "button": "Justificar"
+          },
+          "notify-external": {
+            "title": "Avisar al tercero",
+            "message": "Confirmás que avisaste al tercero.",
+            "button": "Marcar como avisado"
+          },
+          "register-delivery": {
+            "title": "Registrar la entrega",
+            "message": "Confirmás que entregaste la respuesta por el canal oficial.",
+            "button": "Registrar entrega"
+          },
+          "mark-informed": {
+            "title": "Dar por respondida",
+            "message": "La persona recibe la respuesta final y se cierra el pedido.",
+            "button": "Marcar respondida"
+          }
+        }
+      }
+    },
+    "norms": {
+      "LEY_25326_ART_17": "Ley 25.326, art. 17 (excepciones)",
+      "LEY_25326_ART_16_5": "Ley 25.326, art. 16.5 (conservación obligatoria)",
+      "LEY_25326_ART_14_3": "Ley 25.326, art. 14.3 (pedido reiterado)",
+      "IDENTITY_NOT_PROVEN": "Identidad no acreditada",
+      "OTHER": "Otra norma (explicala en el motivo)"
+    },
+    "execution": {
+      "caption": "Estado por servicio",
+      "empty": "Todavía no respondió ningún servicio.",
+      "service": "Servicio",
+      "state": "Estado",
+      "counts": "Cantidades",
+      "actions": "Acciones",
+      "resend": "Reenviar",
+      "justify": "Justificar",
+      "states": {
+        "PENDING": "Esperando",
+        "EXECUTED": "Hecho",
+        "PARTIAL": "Parcial: hay un dato sin clasificar",
+        "BLOCKED_BY_HOLD": "Frenado por una retención",
+        "NOT_APPLICABLE": "No corresponde",
+        "ERROR": "Con error",
+        "TIMED_OUT": "No respondió"
+      }
+    },
+    "services": {
+      "users": "Usuarios",
+      "course": "Cursos",
+      "community": "Comunidad",
+      "llm": "Inteligencia artificial",
+      "accounting": "Economía",
+      "market": "Mercado",
+      "title": "Servicios esperados",
+      "lead": "Un pedido se cierra cuando responden todos los servicios esperados. Los que todavía no están integrados se avisan a la persona como “pendientes”.",
+      "empty": "No hay servicios cargados.",
+      "loadError": "No pudimos cargar los servicios.",
+      "integration": "Integración",
+      "integrated": "Integrado",
+      "pending": "Pendiente de integración",
+      "enable": "Esperar su respuesta",
+      "disable": "Dejar de esperarlo",
+      "toggleMessage": "Cambia qué servicios hay que esperar para cerrar los pedidos.",
+      "saved": "Guardamos el cambio."
+    },
+    "templates": {
+      "title": "Plazos de la institución",
+      "lead": "Cuánto tiempo se guarda cada tipo de dato. Los pisos los fija la plataforma y no se pueden bajar.",
+      "loadError": "No pudimos cargar los plazos.",
+      "entries": "Plazos por tipo de dato",
+      "days": "Días",
+      "immediateLocked": "Se borra al instante: no se puede alargar.",
+      "status": {
+        "DRAFT": "Borrador",
+        "APPROVED": "Aprobado",
+        "PUBLISHED": "Vigente"
+      },
+      "secondApproval": "Un plazo de datos que se guardan bloqueados es menor al recomendado: hace falta que otro admin de la institución lo apruebe.",
+      "issues": {
+        "BELOW_FLOOR": "Es menor al mínimo permitido.",
+        "ZERO_NOT_ALLOWED": "Este tipo de dato no puede tener plazo 0.",
+        "BELOW_RECOMMENDED": "Es menor al recomendado."
+      },
+      "changes": "Qué cambia",
+      "justification": "Motivo del cambio",
+      "justificationHint": "Se guarda cifrado y queda auditado.",
+      "saveDraft": "Guardar borrador",
+      "saveMessage": "Se guarda como borrador: todavía no cambia lo que ve la gente.",
+      "saved": "Guardamos el borrador.",
+      "approve": "Aprobar como segundo admin",
+      "approveMessage": "Confirmás que revisaste los plazos.",
+      "approved": "Aprobaste los plazos.",
+      "publish": "Publicar plazos",
+      "publishMessage": "Desde ahora estos son los plazos que se publican y se aplican.",
+      "published": "Publicamos los plazos.",
+      "floors": {
+        "title": "Pisos de plazo",
+        "lead": "El mínimo y el recomendado de cada categoría, para todas las instituciones.",
+        "min": "Mínimo (días)",
+        "recommended": "Recomendado (días)",
+        "save": "Guardar pisos",
+        "message": "Los pisos nuevos rigen para todas las instituciones.",
+        "saved": "Guardamos los pisos."
+      }
+    },
+    "calendar": {
+      "lead": "Los días que cargues acá no cuentan para los 5 días hábiles de respuesta.",
+      "loadError": "No pudimos cargar el calendario.",
+      "day": "Día",
+      "description": "Descripción",
+      "add": "Agregar",
+      "remove": "Quitar",
+      "caption": "Días no hábiles",
+      "empty": "No hay días cargados.",
+      "save": "Guardar calendario",
+      "saveMessage": "Se reemplaza la lista de días no hábiles.",
+      "saved": "Guardamos el calendario."
+    },
+    "profile": {
+      "loadError": "No pudimos cargar el perfil de privacidad.",
+      "role": "Rol",
+      "legalName": "Nombre legal",
+      "address": "Domicilio",
+      "contact": "Contacto de datos",
+      "contactHint": "Un correo al que las personas puedan escribir sobre sus datos.",
+      "registration": "Número de inscripción en la AAIP",
+      "registrationHint": "Si lo dejás vacío se muestra “base no inscripta, trámite pendiente”.",
+      "save": "Guardar perfil",
+      "saveMessage": "Estos datos se muestran a las personas donde ejercen sus derechos.",
+      "saved": "Guardamos el perfil.",
+      "preview": "Así lo ve la gente"
+    },
+    "retention": {
+      "holds": "Retenciones activas",
+      "holdsLead": "Una retención frena el borrado de una persona (por ejemplo, por un reclamo). Solo está activa cuando todos los servicios la confirmaron.",
+      "loadError": "No pudimos cargar las retenciones.",
+      "noHolds": "No hay retenciones.",
+      "person": "Persona",
+      "reason": "Motivo",
+      "state": "Estado",
+      "states": {
+        "PLACING": "Poniéndose",
+        "ACTIVE": "Activa",
+        "RELEASED": "Levantada"
+      },
+      "reasons": {
+        "GRADE_REVIEW": "Revisión de nota",
+        "DISCIPLINARY": "Actuación disciplinaria",
+        "CLAIM": "Reclamo",
+        "COURT_ORDER": "Orden judicial"
+      },
+      "release": "Levantar",
+      "releaseMessage": "Se reanuda el borrado de esta persona si estaba pedido.",
+      "released": "Levantamos la retención.",
+      "requests": "Pedidos de retención de otros servicios",
+      "requestsLead": "Un servicio puede pedir que no se borre algo. Decidís si se acepta.",
+      "noRequests": "No hay pedidos.",
+      "accept": "Aceptar",
+      "reject": "Rechazar",
+      "requestStates": {
+        "ACCEPTED": "Aceptado",
+        "REJECTED": "Rechazado"
+      },
+      "decideMessage": "Tu respuesta se le informa al servicio.",
+      "decided": "Registramos tu respuesta."
+    },
+    "batches": {
+      "lead": "Un lote borra los datos de muchas personas a la vez y no se puede deshacer. Tiene una espera de seguridad antes de ejecutarse.",
+      "steps": {
+        "scope": "Alcance",
+        "preview": "Vista previa",
+        "review": "Revisión",
+        "confirm": "Confirmación",
+        "approval": "Segunda aprobación",
+        "quarantine": "Espera de seguridad"
+      },
+      "scope": "Alcance",
+      "scopes": {
+        "COHORT": {
+          "title": "Una cohorte",
+          "description": "Las personas de una cohorte."
+        },
+        "COURSE": {
+          "title": "Un curso",
+          "description": "Las personas de un curso."
+        },
+        "GROUP": {
+          "title": "Un grupo",
+          "description": "Las personas de un grupo."
+        },
+        "INSTITUTION": {
+          "title": "Toda la institución",
+          "description": "Todas las personas de la institución."
+        }
+      },
+      "previewLead": "Este lote alcanza a {{ members }} personas.",
+      "maskedNote": "No mostramos nombres: cada persona es solo un código.",
+      "includesC": "Incluye datos que se guardan bloqueados",
+      "includesCHint": "Si lo marcás, hace falta un segundo admin.",
+      "needsSecond": "Hace falta la aprobación de un segundo admin de la institución.",
+      "singleApproval": "Alcanza con tu aprobación.",
+      "institutionWarning": "Es toda la institución: se avisa antes a los miembros y a la plataforma.",
+      "name": "Nombre del lote",
+      "nameHint": "Vas a tener que escribirlo de nuevo para confirmar.",
+      "back": "Atrás",
+      "next": "Siguiente",
+      "create": "Crear lote",
+      "createMessage": "Se crea un lote para {{ members }} personas. Todavía no se borra nada.",
+      "created": "Creamos el lote.",
+      "list": "Lotes",
+      "empty": "No hay lotes.",
+      "loadError": "No pudimos cargar los lotes.",
+      "members": "Personas",
+      "states": {
+        "PREVIEW": "Vista previa",
+        "AWAITING_APPROVAL": "Espera aprobación",
+        "QUARANTINE": "En espera de seguridad",
+        "EXECUTED": "Ejecutado",
+        "CANCELLED": "Cancelado"
+      },
+      "approve": "Aprobar",
+      "approveMessage": "Confirmás que revisaste el lote.",
+      "execute": "Ejecutar",
+      "executeMessage": "Se borran los datos de las personas del lote. No se puede deshacer.",
+      "cancel": "Cancelar",
+      "cancelMessage": "El lote se cancela y no se borra nada.",
+      "updated": "Actualizamos el lote."
+    },
+    "inactivity": {
+      "lead": "Antes de dar de baja una cuenta inactiva se avisa por correo. Sin aviso entregado no hay baja.",
+      "loadError": "No pudimos cargar la inactividad.",
+      "states": {
+        "PREVIEW": "Vista previa",
+        "WARNING_ISSUED": "Avisos enviados",
+        "EXPIRED": "Plazo cumplido",
+        "CANCELLED": "Cancelado"
+      },
+      "preview": "Personas que recibirían aviso",
+      "sent": "Avisos enviados",
+      "bouncedLabel": "Avisos rebotados",
+      "bounced": "{{ count }} avisos no llegaron: hay que seguirlos a mano."
+    },
+    "restores": {
+      "title": "Restauraciones",
+      "lead": "Después de restaurar una copia se vuelven a aplicar los borrados ya hechos, para que nadie vuelva desde una copia vieja.",
+      "start": "Iniciar restauración",
+      "confirmMessage": "Se reaplican los borrados sobre este servicio. Escribí su nombre para confirmar.",
+      "started": "Inicio",
+      "started_ok": "Empezó la restauración.",
+      "empty": "No hay restauraciones.",
+      "loadError": "No pudimos cargar las restauraciones.",
+      "states": {
+        "STARTED": "Iniciada",
+        "REAPPLYING": "Reaplicando borrados",
+        "COMPLETED": "Completa",
+        "FAILED": "Falló"
+      }
+    },
+    "audit": {
+      "view": "Ver",
+      "kinds": {
+        "paged": "Todos los movimientos",
+        "mine": "Mis movimientos",
+        "access-log": "Lecturas de datos sensibles"
+      },
+      "intact": "Registro íntegro ({{ entries }} entradas)",
+      "broken": "Registro alterado en la entrada {{ seq }}",
+      "verifyError": "No se pudo verificar la integridad",
+      "export": "Exportar",
+      "exportTitle": "Exportar la auditoría",
+      "exportMessage": "El archivo tiene movimientos de toda la institución. La exportación también queda registrada.",
+      "exportScope": "exportar",
+      "caption": "Movimientos de privacidad",
+      "empty": "No hay movimientos.",
+      "loadError": "No pudimos cargar la auditoría.",
+      "columns": {
+        "when": "Cuándo",
+        "actionName": "Acción",
+        "actor": "Quién",
+        "scopeName": "Alcance",
+        "outcomeName": "Resultado"
+      },
+      "actions": {
+        "REQUEST_CREATED": "Pedido creado",
+        "DATA_RIGHTS_REQUEST_IDENTITY_VERIFIED": "Identidad verificada",
+        "DATA_RIGHTS_REQUEST_REVIEW_STARTED": "Revisión iniciada",
+        "DATA_RIGHTS_REQUEST_APPROVED": "Pedido aprobado",
+        "DATA_RIGHTS_REQUEST_REJECTED": "Pedido rechazado",
+        "USER_ERASURE_REQUESTED": "Borrado ejecutado",
+        "SEALED_IDENTITY_REVEALED": "Identidad revelada"
+      }
+    },
+    "masked": {
+      "empty": "No hay personas para mostrar."
     }
   }
 }

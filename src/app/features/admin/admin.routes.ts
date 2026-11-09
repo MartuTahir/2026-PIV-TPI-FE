@@ -89,6 +89,16 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AdminAuditPageComponent,
           ),
       },
+      // Privacy (ARCO) inbox and its settings: the organization's resolvers.
+      {
+        path: 'privacy',
+        canMatch: [permissionGuard('readDataRequests')],
+        data: { privacyScope: 'admin' },
+        loadComponent: () =>
+          import('../privacy/pages/console/privacy-console-page.component').then(
+            m => m.PrivacyConsolePageComponent,
+          ),
+      },
       // 09-llm-providers (editing global configuration is ADMIN-only)
       {
         path: 'llm/providers',

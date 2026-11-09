@@ -252,6 +252,7 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
           '/platform/permissions',
           '/platform/base-packs',
           '/platform/legal/terms',
+          '/platform/privacy',
           '/platform/access-denied',
         ],
       },
@@ -282,6 +283,14 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
         icon: 'report',
       },
       capability: 'manageTerms',
+    },
+    {
+      item: {
+        path: '/platform/privacy',
+        labelKey: 'organization.platform.navigation.privacy',
+        icon: 'report',
+      },
+      capability: 'readPlatformDataRequests',
     },
   ];
 

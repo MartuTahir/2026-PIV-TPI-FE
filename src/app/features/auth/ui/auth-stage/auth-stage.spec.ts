@@ -68,6 +68,7 @@ describe('AuthStage', () => {
         {
           provide: OrganizationContextService,
           useValue: {
+            slug: (): string | null => null,
             organization: (): Partial<PublicOrganization> | null =>
               signInMascot ? { slug: 'tup', name: 'TUP', signInMascot } : null,
           },
@@ -157,6 +158,7 @@ describe('AuthStage', () => {
         {
           provide: OrganizationContextService,
           useValue: {
+            slug: (): string | null => null,
             organization: (): PublicOrganization => ({
               slug: 'tup',
               name: 'TUP',

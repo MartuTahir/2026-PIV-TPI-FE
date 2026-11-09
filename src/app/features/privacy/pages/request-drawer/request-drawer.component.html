@@ -1,0 +1,281 @@
+<generic-drawer
+  [open]="open()"
+  [title]="request()?.number ?? ''"
+  [subtitle]="'privacy.drawer.subtitle' | t"
+  [closeLabel]="'common.actions.close' | t"
+  size="lg"
+  (closed)="closed.emit()"
+>
+  @if (detail.error()) {
+    <generic-callout tone="danger" [live]="true">
+      {{ 'privacy.drawer.loadError' | t }}
+      <generic-button size="sm" variant="secondary" (click)="detail.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (request(); as req) {
+    <div class="head">
+      <app-deadline-semaphore
+        [status]="req.status"
+        [dueAt]="req.dueAt"
+        [warningAt]="req.warningAt"
+        [overdue]="req.overdue"
+      />
+      @if (req.overdue) {
+        <generic-badge tone="danger">{{ 'privacy.drawer.overdueMark' | t }}</generic-badge>
+      }
+      @if (req.resolutionTier === 'PLATFORM_PEER') {
+        <generic-badge tone="gold">{{ 'privacy.drawer.needsOtherSuperAdmin' | t }}</generic-badge>
+      }
+    </div>
+    @if (!canAct()) {
+      <generic-callout tone="warning">{{ 'privacy.drawer.own' | t }}</generic-callout>
+    }
+    <generic-data-list [items]="summary()" [columns]="2" [dense]="true" />
+
+    <generic-tabs #drawerTabs [idPrefix]="'privacy-drawer'" [tabs]="tabs()" [(activeId)]="tab" />
+    <section
+      class="pane"
+      role="tabpanel"
+      [id]="drawerTabs.panelId(tab())"
+      [attr.aria-labelledby]="drawerTabs.tabId(tab())"
+    >
+      @switch (tab()) {
+        @case ('identity') {
+          @if (elevated()) {
+            <generic-callout tone="info">
+              {{ 'privacy.drawer.elevation.left' | t: { minutes: minutesLeft() } }}
+            </generic-callout>
+            <generic-data-list [items]="identityItems()" [columns]="1" />
+            @if (reveal(); as revealed) {
+              <generic-data-list
+                [items]="[
+                  {
+                    label: ('privacy.drawer.identity.name' | t),
+                    value:
+                      (revealed.identity.firstNames ?? '') +
+                      ' ' +
+                      (revealed.identity.lastNames ?? ''),
+                  },
+                  { label: ('privacy.drawer.identity.email' | t), value: revealed.identity.email },
+                ]"
+              />
+            }
+            @if (canAct()) {
+              <generic-textarea
+                [label]="'privacy.drawer.reveal.cause' | t"
+                [rows]="2"
+                [hint]="'privacy.drawer.reveal.causeHint' | t"
+                [value]="message()"
+                (valueChange)="message.set($event)"
+              />
+              <generic-button variant="secondary" (click)="revealIdentity()">
+                {{ 'privacy.drawer.reveal.button' | t }}
+              </generic-button>
+            }
+          } @else {
+            <generic-callout tone="info">{{ 'privacy.drawer.elevation.lead' | t }}</generic-callout>
+            <generic-button variant="primary" [disabled]="!canAct()" (click)="unlock()">
+              {{ 'privacy.drawer.elevation.button' | t }}
+            </generic-button>
+          }
+          <h3>{{ 'privacy.requests.timeline' | t }}</h3>
+          <app-request-timeline [entries]="req.timeline" />
+        }
+        @case ('terms') {
+          <p class="lead">{{ 'privacy.drawer.termsLead' | t }}</p>
+          @if (preview.error()) {
+            <generic-callout tone="danger">{{ 'privacy.drawer.loadError' | t }}</generic-callout>
+          } @else {
+            <app-applied-terms-table [terms]="preview.value()" />
+          }
+        }
+        @case ('inventory') {
+          @if (!elevated()) {
+            <generic-callout tone="info">
+              {{ 'privacy.drawer.inventory.locked' | t }}
+            </generic-callout>
+            <generic-button variant="primary" [disabled]="!canAct()" (click)="unlock()">
+              {{ 'privacy.drawer.elevation.button' | t }}
+            </generic-button>
+          } @else if (inventory.error()) {
+            <generic-callout tone="danger">{{ 'privacy.drawer.loadError' | t }}</generic-callout>
+          } @else {
+            <generic-table
+              [columns]="inventoryColumns()"
+              [rows]="inventoryRows()"
+              [compact]="true"
+              [pageSize]="8"
+              [caption]="'privacy.drawer.inventory.caption' | t"
+              [emptyMessage]="'privacy.drawer.inventory.empty' | t"
+            />
+          }
+        }
+        @case ('decision') {
+          @if (req.decision) {
+            <generic-callout tone="success">
+              {{
+                'privacy.drawer.decision.done'
+                  | t: { decision: ('privacy.decisions.' + req.decision | t) }
+              }}
+            </generic-callout>
+          }
+          <div class="actions">
+            @switch (req.status) {
+              @case ('RECEIVED') {
+                <generic-button
+                  variant="primary"
+                  [disabled]="!canAct()"
+                  (click)="step('verify-identity')"
+                >
+                  {{ 'privacy.drawer.steps.verify-identity.button' | t }}
+                </generic-button>
+                <generic-button
+                  variant="danger"
+                  [disabled]="!canAct()"
+                  (click)="step('reject-identity')"
+                >
+                  {{ 'privacy.drawer.steps.reject-identity.button' | t }}
+                </generic-button>
+              }
+              @case ('IDENTITY_VERIFIED') {
+                <generic-button variant="primary" [disabled]="!canAct()" (click)="step('review')">
+                  {{ 'privacy.drawer.steps.review.button' | t }}
+                </generic-button>
+              }
+              @case ('IN_REVIEW') {
+                <generic-button
+                  variant="secondary"
+                  [disabled]="!canAct()"
+                  (click)="step('request-info')"
+                >
+                  {{ 'privacy.drawer.steps.request-info.button' | t }}
+                </generic-button>
+              }
+            }
+          </div>
+          @if (req.status === 'IN_REVIEW') {
+            <generic-option-cards
+              name="privacy-decision"
+              [label]="'privacy.drawer.decision.label' | t"
+              [options]="decisionCards()"
+              [value]="decision() || undefined"
+              (valueChange)="decision.set($any($event ?? ''))"
+            />
+            @if (decision() && decision() !== 'APPROVE') {
+              <generic-select
+                [label]="'privacy.drawer.decision.norm' | t"
+                [required]="true"
+                [options]="normOptions()"
+                [value]="norm()"
+                [hint]="'privacy.drawer.decision.normHint' | t"
+                (valueChange)="norm.set($event)"
+              />
+            }
+            <generic-textarea
+              [label]="'privacy.drawer.decision.justification' | t"
+              [rows]="3"
+              [maxLength]="2000"
+              [hint]="'privacy.drawer.decision.justificationHint' | t"
+              [value]="justification()"
+              (valueChange)="justification.set($event)"
+            />
+            <div class="actions">
+              <generic-button
+                variant="primary"
+                [disabled]="!canAct() || !decisionReady()"
+                (click)="decide()"
+              >
+                {{ 'privacy.drawer.decision.button' | t }}
+              </generic-button>
+            </div>
+          } @else if (!req.decision) {
+            <p class="lead">{{ 'privacy.drawer.decision.notYet' | t }}</p>
+          }
+        }
+        @case ('execution') {
+          @switch (req.status) {
+            @case ('APPROVED') {
+              <p class="lead">{{ 'privacy.drawer.execute.lead' | t }}</p>
+              <generic-button
+                [variant]="req.type === 'ERASURE' ? 'danger' : 'primary'"
+                [disabled]="!canAct()"
+                (click)="execute()"
+              >
+                {{ 'privacy.drawer.execute.button' | t }}
+              </generic-button>
+            }
+            @case ('IN_EXECUTION') {
+              <ng-container [ngTemplateOutlet]="executionBody" />
+            }
+            @case ('CONFIRMED_BY_ALL') {
+              <ng-container [ngTemplateOutlet]="executionBody" />
+            }
+            @case ('INFORMED') {
+              <ng-container [ngTemplateOutlet]="executionBody" />
+            }
+            @default {
+              <p class="lead">{{ 'privacy.drawer.execution.notYet' | t }}</p>
+            }
+          }
+        }
+      }
+    </section>
+
+    <ng-template #executionBody>
+      <app-execution-responses-list
+        [responses]="responses()"
+        [canAct]="canAct()"
+        (resend)="executionAction('resend', { service: $event })"
+        (justify)="executionAction('justify', { service: $event })"
+      />
+      @if (externalRecipients().length > 0) {
+        <h3>{{ 'privacy.drawer.execution.external' | t }}</h3>
+        <p class="lead">{{ 'privacy.drawer.execution.externalLead' | t }}</p>
+        <ul class="recipients">
+          @for (recipient of externalRecipients(); track recipient.name) {
+            <li>
+              <span>{{ recipient.name }}</span>
+              @if (recipient.notified) {
+                <generic-badge tone="success">
+                  {{ 'privacy.drawer.execution.notified' | t }}
+                </generic-badge>
+              } @else {
+                <generic-button
+                  size="sm"
+                  variant="secondary"
+                  [disabled]="!canAct()"
+                  (click)="executionAction('notify-external', { recipient: recipient.name })"
+                >
+                  {{ 'privacy.drawer.execution.actions.notify-external.button' | t }}
+                </generic-button>
+              }
+            </li>
+          }
+        </ul>
+      }
+      <div class="actions">
+        @if (req.responseChannel === 'OFFICIAL_CHANNEL' && !execution.value()?.deliveryRegistered) {
+          <generic-button
+            variant="secondary"
+            [disabled]="!canAct()"
+            (click)="executionAction('register-delivery')"
+          >
+            {{ 'privacy.drawer.execution.actions.register-delivery.button' | t }}
+          </generic-button>
+        }
+        @if (req.status === 'CONFIRMED_BY_ALL') {
+          <generic-button
+            variant="primary"
+            [disabled]="!canAct()"
+            (click)="executionAction('mark-informed')"
+          >
+            {{ 'privacy.drawer.execution.actions.mark-informed.button' | t }}
+          </generic-button>
+        }
+      </div>
+    </ng-template>
+  }
+</generic-drawer>
+
+<app-confirm-flow-dialog [flow]="flow" />

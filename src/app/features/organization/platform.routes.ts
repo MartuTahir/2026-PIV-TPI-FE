@@ -101,6 +101,16 @@ export const PLATFORM_ROUTES: Routes = [
               ),
           },
           {
+            path: 'privacy',
+            title: () => inject(I18nPort).t('privacy.console.platformTitle'),
+            canMatch: [permissionGuard('readPlatformDataRequests', '/platform/access-denied')],
+            data: { privacyScope: 'platform' },
+            loadComponent: () =>
+              import('../privacy/pages/console/privacy-console-page.component').then(
+                m => m.PrivacyConsolePageComponent,
+              ),
+          },
+          {
             // The terms are platform-wide: the screen lives only here, not in the organization Backoffice.
             path: 'legal/terms',
             title: () => inject(I18nPort).t('organization.platform.navigation.legalTerms'),

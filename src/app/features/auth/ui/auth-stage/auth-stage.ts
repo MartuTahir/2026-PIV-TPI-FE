@@ -22,6 +22,7 @@ import { OrganizationContextService } from '../../../../core/organization/organi
 import { organizationBrandName } from '../../../../core/organization/organization.models';
 import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
+import { DataContactLinkComponent } from '../../../privacy/pages/data-contact-link/data-contact-link.component';
 import { AuthPrefs } from '../auth-prefs/auth-prefs';
 import { AuthStageController } from './auth-stage.controller';
 
@@ -33,7 +34,13 @@ import { AuthStageController } from './auth-stage.controller';
 @Component({
   selector: 'app-auth-stage',
   standalone: true,
-  imports: [RouterOutlet, AuthPrefs, PlatformMascotComponent, OrganizationBrandComponent],
+  imports: [
+    RouterOutlet,
+    AuthPrefs,
+    PlatformMascotComponent,
+    OrganizationBrandComponent,
+    DataContactLinkComponent,
+  ],
   hostDirectives: [OrganizationBrandAccentDirective],
   providers: [AuthStageController],
   host: { '(mousedown)': 'onMouseDown($event)', '(click)': 'onClick($event)' },

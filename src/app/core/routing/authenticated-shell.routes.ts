@@ -219,6 +219,12 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
             ),
         },
         {
+          // Teaching staff register ARCO requests received in writing (`/privacy/intake`).
+          path: 'privacy',
+          loadChildren: () =>
+            import('../../features/privacy/privacy.routes').then(m => m.PRIVACY_ROUTES),
+        },
+        {
           path: 'admin',
           title: sectionTitle('admin'),
           data: { breadcrumbHidden: true },

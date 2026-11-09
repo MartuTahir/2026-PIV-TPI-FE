@@ -188,3 +188,8 @@ app-platform-mascot {
     animation: none;
   }
 }
+
+.data-contact {
+  display: block;
+  margin-top: var(--space-5);
+}

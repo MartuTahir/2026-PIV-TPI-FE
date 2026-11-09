@@ -1,0 +1,32 @@
+.form {
+  display: grid;
+  gap: var(--space-4, 1rem);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4, 1rem);
+}
+
+.note,
+.problem {
+  margin: 0;
+}
+
+.note {
+  color: var(--tpi-text-secondary);
+}
+
+.problem {
+  color: var(--tpi-danger);
+}
+
+.terms h3 {
+  margin: 0 0 var(--space-2, 0.5rem);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

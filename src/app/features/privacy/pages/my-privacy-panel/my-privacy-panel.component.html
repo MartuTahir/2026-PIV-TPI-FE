@@ -1,0 +1,66 @@
+<div class="panel">
+  <header class="intro">
+    <h2>{{ 'privacy.panel.title' | t }}</h2>
+    <p>{{ 'privacy.panel.lead' | t }}</p>
+  </header>
+
+  @if (loading()) {
+    <generic-spinner [label]="'privacy.panel.loading' | t" />
+  } @else if (overviewFailed()) {
+    <generic-callout tone="danger" [live]="true">
+      {{ 'privacy.panel.loadError' | t }}
+      <generic-button size="sm" variant="secondary" (click)="store.overview.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else {
+    <app-aaip-legend [profile]="overview()?.profile" [notice]="overview()?.aaipNotice" />
+  }
+
+  <generic-card>
+    <section aria-labelledby="privacy-form-title" class="section">
+      <h3 id="privacy-form-title">{{ 'privacy.form.title' | t }}</h3>
+      <p class="lead">{{ 'privacy.form.lead' | t }}</p>
+      <app-privacy-request-form
+        [terms]="overview()?.terms"
+        [openTypes]="store.openTypes()"
+        (created)="store.refreshRequests()"
+      />
+    </section>
+  </generic-card>
+
+  <generic-card>
+    <section aria-labelledby="privacy-requests-title" class="section">
+      <h3 id="privacy-requests-title">{{ 'privacy.requests.title' | t }}</h3>
+      <app-my-requests />
+    </section>
+  </generic-card>
+
+  <generic-card>
+    <section aria-labelledby="privacy-objections-title" class="section">
+      <h3 id="privacy-objections-title">{{ 'privacy.objections.title' | t }}</h3>
+      <p class="lead">{{ 'privacy.objections.lead' | t }}</p>
+      <app-objections-panel />
+    </section>
+  </generic-card>
+
+  <generic-card>
+    <section aria-labelledby="privacy-ai-title" class="section">
+      <h3 id="privacy-ai-title">{{ 'privacy.ai.title' | t }}</h3>
+      <app-ai-consent-panel />
+    </section>
+  </generic-card>
+
+  <generic-card>
+    <section aria-labelledby="privacy-terms-title" class="section">
+      <h3 id="privacy-terms-title">{{ 'privacy.published.title' | t }}</h3>
+      <p class="lead">{{ 'privacy.published.lead' | t }}</p>
+      <generic-disclosure [title]="'privacy.published.show' | t">
+        <app-applied-terms-table [terms]="overview()?.terms" />
+      </generic-disclosure>
+      @if (overview()?.profile?.dataContact; as contact) {
+        <p class="contact">{{ 'privacy.published.contact' | t: { contact: contact } }}</p>
+      }
+    </section>
+  </generic-card>
+</div>

@@ -573,6 +573,9 @@
             <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
           }
         }
+        @case ('privacy') {
+          <app-my-privacy-panel />
+        }
       }
     </section>
   </div>

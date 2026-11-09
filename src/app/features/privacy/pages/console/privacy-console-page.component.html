@@ -1,0 +1,65 @@
+<div class="console">
+  <header class="head">
+    <div>
+      <h1>
+        {{ (scope === 'platform' ? 'privacy.console.platformTitle' : 'privacy.console.title') | t }}
+      </h1>
+      <p class="lead">
+        {{ (scope === 'platform' ? 'privacy.console.platformLead' : 'privacy.console.lead') | t }}
+      </p>
+    </div>
+    <generic-badge [tone]="store.pendingCount() > 0 ? 'gold' : 'neutral'">
+      {{ 'privacy.console.pendingCounter' | t: { count: store.pendingCount() } }}
+    </generic-badge>
+  </header>
+
+  <generic-tabs
+    #consoleTabs
+    [idPrefix]="'privacy-console'"
+    [tabs]="tabItems()"
+    [(activeId)]="tab"
+  />
+
+  <section
+    class="pane"
+    role="tabpanel"
+    [id]="consoleTabs.panelId(tab())"
+    [attr.aria-labelledby]="consoleTabs.tabId(tab())"
+  >
+    @switch (tab()) {
+      @case ('inbox') {
+        <app-privacy-inbox-tab />
+      }
+      @case ('pending') {
+        <app-privacy-pending-tab />
+      }
+      @case ('templates') {
+        <app-privacy-templates-tab [scope]="scope" />
+      }
+      @case ('calendar') {
+        <app-privacy-calendar-tab [scope]="scope" />
+      }
+      @case ('profile') {
+        <app-privacy-profile-tab [scope]="scope" />
+      }
+      @case ('retention') {
+        <app-privacy-retention-tab [scope]="scope" />
+      }
+      @case ('batches') {
+        <app-privacy-batches-tab [scope]="scope" />
+      }
+      @case ('inactivity') {
+        <app-privacy-inactivity-tab [scope]="scope" />
+      }
+      @case ('services') {
+        <app-privacy-services-tab />
+      }
+      @case ('restores') {
+        <app-privacy-restores-tab />
+      }
+      @case ('audit') {
+        <app-privacy-audit-tab [scope]="scope" />
+      }
+    }
+  </section>
+</div>

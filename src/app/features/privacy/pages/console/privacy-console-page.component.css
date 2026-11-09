@@ -1,0 +1,25 @@
+.console {
+  display: grid;
+  gap: var(--space-4, 1rem);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-3, 0.75rem);
+}
+
+.head h1 {
+  margin: 0;
+}
+
+.lead {
+  margin: var(--space-1, 0.25rem) 0 0;
+  color: var(--tpi-text-secondary);
+}
+
+.pane {
+  padding-block: var(--space-4, 1rem);
+}

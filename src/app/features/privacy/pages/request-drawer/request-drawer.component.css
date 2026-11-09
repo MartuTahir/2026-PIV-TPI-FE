@@ -1,0 +1,38 @@
+.head,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+  align-items: center;
+  margin-block: var(--space-3, 0.75rem);
+}
+
+.pane {
+  display: grid;
+  gap: var(--space-4, 1rem);
+  padding-block: var(--space-4, 1rem);
+}
+
+.pane h3,
+.lead {
+  margin: 0;
+}
+
+.lead {
+  color: var(--tpi-text-secondary);
+}
+
+.recipients {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.recipients li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+}

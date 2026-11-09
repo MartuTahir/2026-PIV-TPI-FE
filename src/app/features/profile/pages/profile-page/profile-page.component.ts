@@ -88,13 +88,14 @@ import { VisionService } from '../../../../core/a11y/vision.service';
 import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
+import { MyPrivacyPanelComponent } from '../../../privacy/pages/my-privacy-panel/my-privacy-panel.component';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-change/terms-section-change.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
 
 /** Tabs the `?tab=` query can select. */
-const PROFILE_TAB_IDS = ['account', 'appearance', 'security'];
+const PROFILE_TAB_IDS = ['account', 'appearance', 'security', 'privacy'];
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -158,6 +159,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TermsHistoryComponent,
     TermsSectionChangeComponent,
     MyTermsHistoryComponent,
+    MyPrivacyPanelComponent,
     NoticeDotComponent,
     ImageCropDialogComponent,
     ChangePasswordFormComponent,

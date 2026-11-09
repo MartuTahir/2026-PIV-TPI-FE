@@ -1,0 +1,88 @@
+@if (listError()) {
+  <generic-callout tone="danger" [live]="true">
+    {{ 'privacy.requests.loadError' | t }}
+    <generic-button size="sm" variant="secondary" (click)="store.requests.reload()">
+      {{ 'common.actions.retry' | t }}
+    </generic-button>
+  </generic-callout>
+} @else {
+  <generic-table
+    [columns]="columns()"
+    [rows]="rows()"
+    [actions]="actions()"
+    [pageSize]="8"
+    [caption]="'privacy.requests.caption' | t"
+    [emptyMessage]="'privacy.requests.empty' | t"
+    (actionClick)="open($event)"
+    (rowClick)="store.select($any($event)['id'])"
+  >
+    <ng-template genericTableCell="status" let-row>
+      <generic-badge
+        [tone]="
+          row['status'] === 'REJECTED' || row['status'] === 'FAILED'
+            ? 'danger'
+            : row['status'] === 'INFORMED'
+              ? 'success'
+              : 'primary'
+        "
+      >
+        {{ 'privacy.status.' + row['status'] | t }}
+      </generic-badge>
+    </ng-template>
+    <ng-template genericTableCell="deadline" let-row>
+      <app-deadline-semaphore
+        [status]="row['status']"
+        [dueAt]="row['dueAt'] ?? undefined"
+        [warningAt]="row['warningAt'] ?? undefined"
+        [overdue]="row['overdue']"
+      />
+    </ng-template>
+  </generic-table>
+  @if (store.total() > store.rows().length) {
+    <generic-pagination
+      [page]="store.page()"
+      [total]="store.total()"
+      [pageSize]="8"
+      (pageChange)="store.setPage($event)"
+    />
+  }
+}
+
+<generic-drawer
+  [open]="drawerOpen()"
+  [title]="selected()?.number ?? ''"
+  [subtitle]="'privacy.requests.drawerSubtitle' | t"
+  [closeLabel]="'common.actions.close' | t"
+  size="md"
+  (closed)="close()"
+>
+  @let request = selected();
+  @if (request) {
+    <generic-data-list [items]="details()" [columns]="2" [dense]="true" />
+    <app-deadline-semaphore
+      [status]="request.status"
+      [dueAt]="request.dueAt"
+      [warningAt]="request.warningAt"
+      [overdue]="request.overdue"
+    />
+    @if (request.overdue) {
+      <generic-callout tone="warning">{{ 'privacy.requests.overdueNotice' | t }}</generic-callout>
+    }
+    <h3 class="section">{{ 'privacy.requests.timeline' | t }}</h3>
+    <app-request-timeline [entries]="request.timeline" />
+    <div class="actions">
+      @if (canDownload()) {
+        <generic-button variant="primary" (click)="download(request)">
+          {{ 'privacy.requests.download' | t }}
+        </generic-button>
+      }
+      @if (canWithdraw()) {
+        <generic-button variant="danger" (click)="withdraw(request)">
+          {{ 'privacy.requests.withdraw' | t }}
+        </generic-button>
+      }
+    </div>
+  }
+</generic-drawer>
+
+<app-confirm-flow-dialog [flow]="flow" />

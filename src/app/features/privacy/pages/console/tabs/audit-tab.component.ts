@@ -1,0 +1,186 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericIcon,
+  GenericPagination,
+  GenericSelect,
+  GenericTable,
+  type GenericSelectOption,
+  type GenericTableColumn,
+  type GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ExportService } from '../../../../../core/services/export.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { tap } from 'rxjs';
+import { createConfirmFlow } from '../../../data-access/confirm-flow';
+import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
+import type { PrivacyScope } from '../../../data-access/privacy.models';
+import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+
+type AuditKind = 'paged' | 'mine' | 'access-log';
+const PAGE_SIZE = 8;
+
+/**
+ * Audit of movements: the whole organization (or the platform chain), "My movements", and the log of
+ * sensitive reads, with the integrity indicator of the chain. Entries carry codes and counts only:
+ * no names, no justification text. Exporting the audit is itself audited and asks the typed scope.
+ */
+@Component({
+  selector: 'app-privacy-audit-tab',
+  standalone: true,
+  imports: [
+    ConfirmFlowDialogComponent,
+    ErrorStateComponent,
+    GenericBadge,
+    GenericButton,
+    GenericIcon,
+    GenericPagination,
+    GenericSelect,
+    GenericTable,
+    TPipe,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="bar">
+      <generic-select
+        [label]="'privacy.audit.view' | t"
+        [options]="kindOptions()"
+        [value]="kind()"
+        (valueChange)="setKind($event)"
+      />
+      @if (verify.value(); as chain) {
+        <generic-badge [tone]="chain.intact ? 'success' : 'danger'">
+          <generic-icon [name]="chain.intact ? 'check' : 'alert'" [size]="14" />
+          {{
+            (chain.intact ? 'privacy.audit.intact' : 'privacy.audit.broken')
+              | t: { entries: chain.entries, seq: chain.brokenAtSeq ?? 0 }
+          }}
+        </generic-badge>
+      } @else if (verify.error()) {
+        <generic-badge tone="gold">{{ 'privacy.audit.verifyError' | t }}</generic-badge>
+      }
+      @if (canExport()) {
+        <generic-button variant="secondary" (click)="exportAudit()">
+          {{ 'privacy.audit.export' | t }}
+        </generic-button>
+      }
+    </div>
+
+    @if (audit.error()) {
+      <app-error-state
+        [description]="'privacy.audit.loadError' | t"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="audit.reload()"
+      />
+    } @else {
+      <generic-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [pageSize]="8"
+        [caption]="'privacy.audit.caption' | t"
+        [emptyMessage]="'privacy.audit.empty' | t"
+      />
+      @if ((audit.value()?.totalElements ?? 0) > PAGE_SIZE) {
+        <generic-pagination
+          [page]="page()"
+          [total]="audit.value()?.totalElements ?? 0"
+          [pageSize]="PAGE_SIZE"
+          (pageChange)="page.set($event)"
+        />
+      }
+    }
+    <app-confirm-flow-dialog [flow]="flow" />
+  `,
+  styles: `
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3, 0.75rem);
+      align-items: end;
+      margin-bottom: var(--space-4, 1rem);
+    }
+  `,
+})
+export class AuditTabComponent {
+  private readonly api = inject(PrivacyConsoleApi);
+  private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+  private readonly exporter = inject(ExportService);
+  protected readonly flow = createConfirmFlow();
+  protected readonly PAGE_SIZE = PAGE_SIZE;
+
+  readonly scope = input.required<PrivacyScope>();
+  protected readonly kind = signal<AuditKind>('paged');
+  protected readonly page = signal(0);
+
+  protected readonly audit = this.api.auditResource(this.scope, this.kind, () => ({
+    page: this.page(),
+    size: PAGE_SIZE,
+  }));
+  protected readonly verify = this.api.verifyChainResource(this.scope);
+
+  protected readonly canExport = computed(() =>
+    this.permissions.can(
+      this.scope() === 'platform' ? 'readPlatformPrivacyAudit' : 'readPrivacyAudit',
+    ),
+  );
+
+  protected readonly kindOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['paged', 'mine', 'access-log'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`privacy.audit.kinds.${value}`),
+    }));
+  });
+
+  protected readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['when', 'actionName', 'actor', 'scopeName', 'outcomeName'].map(key => ({
+      key,
+      header: this.i18n.t(`privacy.audit.columns.${key}`),
+      priority:
+        key === 'when' || key === 'actionName' ? ('primary' as const) : ('secondary' as const),
+    }));
+  });
+
+  protected readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.audit.value()?.content ?? []).map(entry => ({
+      id: String(entry.seq),
+      when: new Date(entry.createdAt).toLocaleString(this.i18n.locale()),
+      actionName:
+        this.i18n.t(`privacy.audit.actions.${entry.action}`) ===
+        `privacy.audit.actions.${entry.action}`
+          ? entry.action
+          : this.i18n.t(`privacy.audit.actions.${entry.action}`),
+      // Actors are opaque ids: only the tail is shown.
+      actor: entry.actorId ? `#${entry.actorId.slice(-6)}` : '',
+      scopeName: entry.scope ?? '',
+      outcomeName: entry.outcome ?? '',
+    }));
+  });
+
+  protected setKind(value: string): void {
+    this.kind.set(value as AuditKind);
+    this.page.set(0);
+  }
+
+  protected exportAudit(): void {
+    const scope = this.scope();
+    this.flow.ask({
+      title: this.i18n.t('privacy.audit.exportTitle'),
+      message: this.i18n.t('privacy.audit.exportMessage'),
+      scopeToType: this.i18n.t('privacy.audit.exportScope'),
+      confirmLabelKey: 'privacy.audit.export',
+      run: confirmation =>
+        this.api
+          .exportAudit(scope, confirmation)
+          .pipe(tap(blob => this.exporter.saveBlob(blob, 'privacy-audit.csv'))),
+    });
+  }
+}

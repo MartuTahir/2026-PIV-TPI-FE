@@ -563,7 +563,20 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment.",
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
+      "USERS_DATA_REQUEST_NOT_FOUND": "We could not find that request.",
+      "USERS_DATA_REQUEST_ALREADY_OPEN": "There is already an open request of this type. Wait for the answer or withdraw it before making another.",
+      "USERS_DATA_REQUEST_INVALID_STATE": "The request already changed status and that action no longer applies. Refresh the screen.",
+      "USERS_DATA_REQUEST_RATE_LIMITED": "You reached the daily limit of requests. Try again tomorrow.",
+      "USERS_DATA_REQUEST_REQUESTER_NOT_ALLOWED": "Whoever asks this way cannot make this kind of request. Heirs can only ask to see the data.",
+      "USERS_DATA_REQUEST_OWN": "You cannot act on your own request. Someone else has to resolve it.",
+      "USERS_PRIVACY_CONFIRMATION_REQUIRED": "We could not confirm it is you. Check your password and use a new code: each code works only once.",
+      "USERS_PRIVACY_SCOPE_MISMATCH": "What you typed does not match. Copy it exactly as shown to confirm.",
+      "USERS_PRIVACY_ELEVATION_REQUIRED": "To see this data you must unlock it first. The permission lasts 10 minutes.",
+      "USERS_PRIVACY_TOTP_REQUIRED": "To resolve requests you need two-step verification turned on. Turn it on from your profile, under Security.",
+      "USERS_RETENTION_TERM_REFUSED": "That term is under the minimum allowed. Raise it or ask the platform.",
+      "USERS_RETENTION_TEMPLATE_INVALID_STATE": "The terms already changed status and that action does not apply. Refresh the screen.",
+      "USERS_RETENTION_SECOND_APPROVER_REQUIRED": "These terms need approval from another admin of the institution before being published."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -4933,7 +4946,8 @@
     "tabs": {
       "account": "My account",
       "appearance": "Appearance and color",
-      "security": "Security and session"
+      "security": "Security and session",
+      "privacy": "My data and privacy"
     },
     "professor": {
       "title": "Access for your team",
@@ -6532,7 +6546,10 @@
       "protectionMany": "{{ n }} protections",
       "whereItWorks": "Where it works",
       "examEligibility": "Exam eligibility",
-      "usableInExams": { "yes": "Also allowed in exams", "no": "Not allowed in exams" },
+      "usableInExams": {
+        "yes": "Also allowed in exams",
+        "no": "Not allowed in exams"
+      },
       "effect": "Effect",
       "targetXp": "the XP",
       "targetCoins": "the coins",
@@ -13446,7 +13463,8 @@
         "organization": "Organization",
         "permissions": "Roles and permissions",
         "aiCredits": "Credits",
-        "academicSummary": "Academic summary"
+        "academicSummary": "Academic summary",
+        "privacy": "Privacy"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -35151,7 +35169,8 @@
         "permissions": "Roles and permissions",
         "accounts": "Platform accounts",
         "basePacks": "Base packs",
-        "legalTerms": "Terms and Conditions"
+        "legalTerms": "Terms and Conditions",
+        "privacy": "Privacy"
       },
       "readDeniedDescription": "You can return to the list when a platform administrator grants you read access.",
       "actionFailed": "We could not apply the change",
@@ -39455,6 +39474,811 @@
           }
         }
       }
+    }
+  },
+  "privacy": {
+    "panel": {
+      "title": "My data and privacy",
+      "lead": "Here you can see, correct or delete your data, or ask us to stop using it for something. It is free and you can do it whenever you want.",
+      "loadError": "We could not load the privacy information. Try again in a moment.",
+      "loading": "Loading…"
+    },
+    "legend": {
+      "title": "Who looks after your data",
+      "lead": "Your data is in a database run by the institution. You can access it for free and complain to the AAIP, the body that enforces Law 25.326.",
+      "controller": "Controller",
+      "role": "Role",
+      "roles": {
+        "controller": "Database controller",
+        "processor": "Processor"
+      },
+      "address": "Address",
+      "contact": "Data contact",
+      "registration": "AAIP registration",
+      "notRegistered": "Database not registered with the AAIP (procedure pending)",
+      "unknown": "Not provided"
+    },
+    "form": {
+      "title": "Exercise a right",
+      "lead": "Choose what you want to ask for. We show how long we have to answer.",
+      "type": "What do you want to ask for?",
+      "deadline": {
+        "calendar": "We answer within {{ days }} calendar days.",
+        "business": "We answer within {{ days }} business days."
+      },
+      "requester": "Who is asking?",
+      "requesterHint": "If you ask for someone else, we will ask you to prove it.",
+      "channel": "How do you want the answer?",
+      "channelHint": "On screen you see it right here. Through the official channel a person from the institution delivers it.",
+      "accessWholeRecord": "Access always covers your whole record: you do not need to choose which data.",
+      "reason": "Why are you asking?",
+      "reasonHint": "Tell us in your own words. It helps us answer you well.",
+      "newValue": "What is the correct value?",
+      "newValueHint": "Write how it should appear.",
+      "evidence": "How can you prove it?",
+      "evidenceHint": "For example, your ID or a certificate. A teacher or the institution will ask you for the proof.",
+      "erasureTermsTitle": "What happens to your data",
+      "erasureTermsLead": "Some data is deleted at once and some must be kept for a while by law. This depends on your institution terms.",
+      "alreadyOpen": "You already have an open request of this type. Wait for the answer or withdraw it from “My requests”.",
+      "problems": {
+        "type": "Choose what you want to ask for.",
+        "requester": "Heirs can only ask for access.",
+        "reason": "Tell us the reason (a few words at least).",
+        "newValue": "Write the correct value.",
+        "evidence": "Say how you will prove it.",
+        "acknowledged": "Check that you understood what will happen."
+      },
+      "review": "Review and send",
+      "confirmTitle": "Confirm your request",
+      "send": "Send request",
+      "sent": "We received your request. We will tell you at every step."
+    },
+    "types": {
+      "ACCESS": {
+        "title": "See my data",
+        "description": "We give you a copy of everything we keep about you.",
+        "confirm": "We will prepare a copy of your data.",
+        "acknowledge": "I understand I will receive a copy of my data."
+      },
+      "RECTIFICATION": {
+        "title": "Correct a data point",
+        "description": "Something about you is wrong and you want us to fix it.",
+        "confirm": "While we review it, the data is marked “under review”.",
+        "acknowledge": "I understand the data stays “under review” until the answer."
+      },
+      "UPDATE": {
+        "title": "Update a data point",
+        "description": "Something changed and you want it kept up to date.",
+        "confirm": "We will update the data once we review it.",
+        "acknowledge": "I understand the change applies once approved."
+      },
+      "ERASURE": {
+        "title": "Delete my data",
+        "description": "You want us to delete your data and leave your account as “Anonymized user”.",
+        "confirm": "This cannot be undone. You will lose access to your account.",
+        "acknowledge": "I understand it cannot be undone and that I will lose my account."
+      },
+      "OBJECTION": {
+        "title": "Object to a use",
+        "description": "You do not want us to use your data for something specific.",
+        "confirm": "We will review your request and stop using your data for that if it applies.",
+        "acknowledge": "I understand some features may stop working."
+      },
+      "OBJECTION_LIFT": {
+        "title": "Withdraw an objection",
+        "description": "You allow again a use you had stopped.",
+        "confirm": "We will use your data for that again.",
+        "acknowledge": "I understand that data is used again."
+      },
+      "RESTRICTION": {
+        "title": "Limit use",
+        "description": "That we keep your data but do not use it for now.",
+        "confirm": "We will keep your data without using it while the limit lasts.",
+        "acknowledge": "I understand my data is kept but not used."
+      }
+    },
+    "requesters": {
+      "SELF": "Myself",
+      "LEGAL_REPRESENTATIVE": "I am the legal representative",
+      "ATTORNEY": "I am their attorney",
+      "HEIR": "I am their heir (to see the data only)"
+    },
+    "channels": {
+      "SCREEN": "On screen",
+      "EMAIL": "By e-mail, with a link",
+      "OFFICIAL_CHANNEL": "Through the official channel of the institution"
+    },
+    "status": {
+      "RECEIVED": "Received",
+      "IDENTITY_VERIFIED": "Identity verified",
+      "IN_REVIEW": "In review",
+      "APPROVED": "Approved",
+      "IN_EXECUTION": "Being carried out",
+      "CONFIRMED_BY_ALL": "Done in every service",
+      "INFORMED": "Answered",
+      "REJECTED": "Rejected",
+      "FAILED": "Could not be completed",
+      "CANCELLED": "Withdrawn"
+    },
+    "decisions": {
+      "APPROVE": "Approve",
+      "APPROVE_PARTIAL": "Approve in part",
+      "REJECT": "Reject"
+    },
+    "tiers": {
+      "ORGANIZATION": "Resolved by your institution",
+      "PLATFORM": "Resolved by the platform",
+      "PLATFORM_PEER": "Needs another super admin"
+    },
+    "deadline": {
+      "ok": "{{ days }} days left",
+      "warning": "Due soon: {{ days }} days",
+      "overdue": "Overdue by {{ days }} days",
+      "okNoDate": "On time",
+      "warningNoDate": "Due soon",
+      "overdueNoDate": "Overdue",
+      "closed": "Closed"
+    },
+    "categories": {
+      "A": {
+        "name": "Deleted at once"
+      },
+      "B": {
+        "name": "Unlinked, then deleted in time"
+      },
+      "C": {
+        "name": "Kept blocked by law"
+      },
+      "D": {
+        "name": "Anonymized and kept"
+      }
+    },
+    "actions": {
+      "ERASE": "Delete",
+      "DISSOCIATE": "Unlink from you",
+      "BLOCK": "Keep blocked",
+      "ANONYMIZE": "Anonymize"
+    },
+    "terms": {
+      "caption": "What happens to each kind of data",
+      "empty": "No terms published yet.",
+      "data": "Data",
+      "category": "Category",
+      "action": "What we do",
+      "term": "Term",
+      "days": "{{ days }} days",
+      "immediate": "Immediately",
+      "noLimit": "No limit"
+    },
+    "dataKeys": {
+      "users": {
+        "profile": "Profile, photo and preferences",
+        "login_history": "Login history",
+        "identity": "Name, e-mail and student ID"
+      },
+      "community": {
+        "posts": "Forum and chat messages"
+      },
+      "course": {
+        "final_status": "Final grades and records"
+      },
+      "metrics": {
+        "aggregates": "Statistics without personal data"
+      },
+      "llm": {
+        "prompts": "AI tutor queries"
+      },
+      "accounting": {
+        "ledger": "Coin movements"
+      }
+    },
+    "scope": {
+      "title": "About which data?",
+      "hint": "If you choose none, the request covers all of them."
+    },
+    "confirm": {
+      "subtitle": "Confirm it is you",
+      "password": "Your password",
+      "code": "Verification code (6 digits)",
+      "codeHint": "It is the code from your authenticator app or the one e-mailed to you. It works only once.",
+      "typeScope": "To continue, type: {{ scope }}",
+      "typeScopeHint": "We ask because this action cannot be undone.",
+      "confirm": "Confirm",
+      "sending": "Sending…"
+    },
+    "errors": {
+      "generic": "We could not complete the action. Try again."
+    },
+    "requests": {
+      "title": "My requests",
+      "caption": "My personal data requests",
+      "empty": "You have not made any request yet.",
+      "loadError": "We could not load your requests.",
+      "number": "Number",
+      "type": "Request",
+      "status": "Status",
+      "deadline": "Deadline",
+      "channel": "How we answer you",
+      "answer": "Answer",
+      "details": "See details",
+      "drawerSubtitle": "Follow your request step by step",
+      "timeline": "What happened",
+      "overdueNotice": "The deadline passed and we have not answered yet. You can complain to the AAIP; we still have to answer you.",
+      "withdraw": "Withdraw the request",
+      "withdrawTitle": "Withdraw the request?",
+      "withdrawMessage": "Request {{ number }} is cancelled. If you change your mind you can make a new one.",
+      "withdrawn": "You withdrew the request.",
+      "download": "Download my data",
+      "downloadTitle": "Download your data",
+      "downloadMessage": "We will download a ZIP file with your data. It is personal information: keep it somewhere safe."
+    },
+    "timeline": {
+      "label": "Request history",
+      "byRole": "By {{ role }}",
+      "events": {
+        "DATA_RIGHTS_REQUEST_RECEIVED": "We received the request",
+        "DATA_RIGHTS_REQUEST_IDENTITY_VERIFIED": "Identity was verified",
+        "DATA_RIGHTS_REQUEST_REVIEW_STARTED": "Review started",
+        "DATA_RIGHTS_REQUEST_INFO_REQUESTED": "More information was requested",
+        "DATA_RIGHTS_REQUEST_APPROVED": "The request was approved",
+        "DATA_RIGHTS_REQUEST_REJECTED": "The request was rejected",
+        "DATA_RIGHTS_REQUEST_CANCELLED": "You withdrew the request",
+        "DATA_RIGHTS_REQUEST_COMPLETED": "We answered you",
+        "USER_ERASURE_REQUESTED": "Deletion started in the services",
+        "USER_ERASURE_COMPLETED": "Deletion finished",
+        "UNKNOWN": "There was a movement on the request"
+      },
+      "roles": {
+        "REQUESTER": "you",
+        "RESOLVER": "the institution",
+        "SYSTEM": "the system",
+        "UNKNOWN": "the institution"
+      }
+    },
+    "objections": {
+      "title": "Stop using my data for something",
+      "lead": "These changes apply at once. You can go back whenever you want.",
+      "loadError": "We could not load your options.",
+      "saved": "Done, it is applied.",
+      "items": {
+        "STUDY_RHYTHM": {
+          "title": "Do not use my study rhythm",
+          "hint": "We do not analyze when and how much you study to suggest things."
+        },
+        "RANKING": {
+          "title": "Do not appear in the ranking",
+          "hint": "Others do not see you on the leaderboards."
+        },
+        "NON_ESSENTIAL_NOTICES": {
+          "title": "Do not get non-essential notices",
+          "hint": "You still get the important ones, like those about your account."
+        }
+      },
+      "confirm": {
+        "on": {
+          "title": "Turn the option on",
+          "message": "We stop using your data for: {{ name }}.",
+          "button": "Turn on"
+        },
+        "off": {
+          "title": "Turn the option off",
+          "message": "We use your data again for: {{ name }}.",
+          "button": "Turn off"
+        }
+      }
+    },
+    "ai": {
+      "title": "Artificial intelligence",
+      "lead": "For some features we send your text to an external AI provider. It starts off until you allow it.",
+      "stops": {
+        "tutor": "The AI tutor stops answering.",
+        "precorrection": "There is no AI pre-correction of your work.",
+        "moderation": "Messages do not go through outside moderation."
+      },
+      "gradeNotice": "This never changes your grade: teachers keep grading.",
+      "switch": "Allow sending to external AI",
+      "on": "Allowed",
+      "off": "Not allowed",
+      "loadError": "We could not load this option.",
+      "saved": "We saved your choice.",
+      "confirm": {
+        "grant": {
+          "title": "Allow external AI",
+          "message": "We may send your text to the AI provider for these features.",
+          "button": "Allow"
+        },
+        "revoke": {
+          "title": "Stop using external AI",
+          "message": "We stop sending your text. Some features will stop working.",
+          "button": "Stop using"
+        }
+      }
+    },
+    "published": {
+      "title": "Terms and contact",
+      "lead": "These are the terms your institution publishes to keep and delete each kind of data.",
+      "show": "See the terms",
+      "contact": "For questions about your data write to: {{ contact }}"
+    },
+    "footer": {
+      "label": "Your personal data:"
+    },
+    "intake": {
+      "title": "Register a request received in writing",
+      "lead": "If a person handed you a request about their data, load it here so the institution can resolve it.",
+      "cannotResolve": "You only register and pass the request on. You cannot resolve it.",
+      "person": "Person identifier",
+      "personHint": "It is the identifier shown on the person profile.",
+      "personInvalid": "The identifier does not have the right format.",
+      "receivedAt": "Date they handed it to you",
+      "receivedAtHint": "The answer deadline counts from this day, not from today.",
+      "dateInvalid": "Enter a date that is not in the future.",
+      "contact": "Contact of the person (optional)",
+      "contactHint": "Only if they have no account. We store it encrypted.",
+      "register": "Register request",
+      "confirmTitle": "Register the request",
+      "confirmMessage": "The request is filed in the name of the person and reaches those who can resolve it.",
+      "registered": "Request registered with number {{ number }}.",
+      "saved": "We registered the request."
+    },
+    "console": {
+      "title": "Privacy and data rights",
+      "lead": "Requests from the people of your institution, terms and the movement log.",
+      "platformTitle": "Platform privacy",
+      "platformLead": "Requests the platform resolves, term floors, services and restores.",
+      "pendingCounter": "My pending: {{ count }}",
+      "tabs": {
+        "inbox": "Inbox",
+        "pending": "My pending",
+        "templates": "Terms",
+        "calendar": "Business calendar",
+        "profile": "Privacy profile",
+        "retention": "Holds",
+        "batches": "Batches",
+        "inactivity": "Inactivity",
+        "services": "Expected services",
+        "restores": "Restores",
+        "audit": "Audit"
+      }
+    },
+    "inbox": {
+      "caption": "Personal data requests",
+      "empty": "There are no requests with this filter.",
+      "loadError": "We could not load the inbox.",
+      "filter": "Filter by status",
+      "allStatuses": "All statuses",
+      "open": "Open",
+      "tier": "Level",
+      "kpis": {
+        "open": "Open",
+        "overdue": "Overdue",
+        "pending": "My pending"
+      }
+    },
+    "pending": {
+      "lead": "You have {{ count }} open tasks. Missing the deadline does not close a request: it closes when it is answered.",
+      "caption": "My privacy tasks",
+      "empty": "You have no pending tasks.",
+      "loadError": "We could not load your pending tasks.",
+      "task": "Task",
+      "urgency": "Urgency",
+      "urgent": "Urgent",
+      "due": "Due",
+      "types": {
+        "DATA_REQUEST_REVIEW": "Review a request",
+        "PEER_REVIEW": "Review a peer request",
+        "DATA_REQUEST_EXECUTION": "Carry out an approved request",
+        "EXECUTION_ATTENTION": "Handle an execution problem",
+        "EXTERNAL_RECIPIENT_NOTICE": "Notify a third party",
+        "HOLD_REQUEST_REVIEW": "Answer a hold request",
+        "BATCH_APPROVAL": "Approve a batch",
+        "TEMPLATE_SECOND_APPROVAL": "Approve terms as second admin",
+        "RESOLVER_UNAVAILABLE": "Nobody can resolve",
+        "SEALED_IDENTITY_REVEALED": "An identity was revealed"
+      }
+    },
+    "drawer": {
+      "subtitle": "Personal data request",
+      "loadError": "We could not load the request.",
+      "overdueMark": "Overdue",
+      "needsOtherSuperAdmin": "Needs another super admin",
+      "own": "This is your own request: you cannot act on it. Someone else resolves it.",
+      "tier": "Who resolves",
+      "saved": "Done, it is recorded.",
+      "termsLead": "These are the institution terms that would apply when the request is carried out.",
+      "tabs": {
+        "identity": "Identity",
+        "terms": "Template and terms",
+        "inventory": "Inventory",
+        "decision": "Decision",
+        "execution": "Execution"
+      },
+      "identity": {
+        "name": "Name",
+        "email": "E-mail",
+        "legajo": "Student ID"
+      },
+      "elevation": {
+        "title": "See the person data",
+        "lead": "Identity and inventory are sensitive data. To see them confirm it is you; the permission lasts 10 minutes.",
+        "message": "You will be able to see personal data for 10 minutes. Each read is recorded.",
+        "button": "Unlock for 10 minutes",
+        "left": "{{ minutes }} minutes of access to personal data left."
+      },
+      "reveal": {
+        "title": "Reveal sealed identity",
+        "message": "The person was removed and their identity is sealed. Revealing it is recorded and the other admins are told.",
+        "cause": "Cause",
+        "causeHint": "For example a court order or a claim. It is required.",
+        "button": "Reveal identity"
+      },
+      "inventory": {
+        "service": "Service",
+        "data": "Data",
+        "category": "Category",
+        "proposed": "Proposed decision",
+        "flags": "Attention",
+        "unclassified": "Unclassified",
+        "hold": "Active hold",
+        "caption": "Data by service",
+        "empty": "There is no data for this person.",
+        "locked": "The inventory shows the person data. Unlock it first."
+      },
+      "steps": {
+        "verify-identity": {
+          "title": "Verify identity",
+          "message": "You confirm the person is who they say they are.",
+          "button": "Verify identity"
+        },
+        "reject-identity": {
+          "title": "Identity not proven",
+          "message": "The request is rejected because identity could not be proven.",
+          "button": "Identity not proven"
+        },
+        "review": {
+          "title": "Start the review",
+          "message": "You move the request to review.",
+          "button": "Start review"
+        },
+        "request-info": {
+          "title": "Ask for more information",
+          "message": "We tell the person. The legal deadline keeps running.",
+          "button": "Ask for information"
+        }
+      },
+      "decision": {
+        "label": "Decision",
+        "hints": {
+          "APPROVE": "Everything asked is done.",
+          "APPROVE_PARTIAL": "Part is done and the rest is explained.",
+          "REJECT": "It is not done. You must cite the norm and the reason."
+        },
+        "norm": "Norm that backs it",
+        "normHint": "The person is told, with their remedies before the AAIP.",
+        "justification": "Reason",
+        "justificationHint": "It is stored encrypted and audited.",
+        "confirm": "The decision is told to the person.",
+        "button": "Record decision",
+        "done": "Decision made: {{ decision }}.",
+        "notYet": "It cannot be decided yet: identity must be verified and reviewed first."
+      },
+      "execute": {
+        "title": "Carry out the request",
+        "lead": "The request is approved. It remains to carry it out in the services.",
+        "message": {
+          "erasure": "This deletes and anonymizes data in every service and cannot be undone.",
+          "other": "The request is applied in the services."
+        },
+        "button": "Carry out"
+      },
+      "execution": {
+        "notYet": "There is nothing to carry out yet.",
+        "external": "Third parties to notify",
+        "externalLead": "If we shared the data with others, they must be told within the deadline.",
+        "notified": "Notified",
+        "actions": {
+          "resend": {
+            "title": "Resend to a service",
+            "message": "The task is asked again to the service.",
+            "button": "Resend"
+          },
+          "justify": {
+            "title": "Justify an unclassified datum",
+            "message": "You explain why it can close anyway. It is audited.",
+            "button": "Justify"
+          },
+          "notify-external": {
+            "title": "Notify the third party",
+            "message": "You confirm you told the third party.",
+            "button": "Mark as notified"
+          },
+          "register-delivery": {
+            "title": "Record the delivery",
+            "message": "You confirm you delivered the answer through the official channel.",
+            "button": "Record delivery"
+          },
+          "mark-informed": {
+            "title": "Mark as answered",
+            "message": "The person gets the final answer and the request closes.",
+            "button": "Mark answered"
+          }
+        }
+      }
+    },
+    "norms": {
+      "LEY_25326_ART_17": "Law 25.326, art. 17 (exceptions)",
+      "LEY_25326_ART_16_5": "Law 25.326, art. 16.5 (mandatory retention)",
+      "LEY_25326_ART_14_3": "Law 25.326, art. 14.3 (repeated request)",
+      "IDENTITY_NOT_PROVEN": "Identity not proven",
+      "OTHER": "Other norm (explain it in the reason)"
+    },
+    "execution": {
+      "caption": "Status by service",
+      "empty": "No service has answered yet.",
+      "service": "Service",
+      "state": "Status",
+      "counts": "Counts",
+      "actions": "Actions",
+      "resend": "Resend",
+      "justify": "Justify",
+      "states": {
+        "PENDING": "Waiting",
+        "EXECUTED": "Done",
+        "PARTIAL": "Partial: an unclassified datum",
+        "BLOCKED_BY_HOLD": "Stopped by a hold",
+        "NOT_APPLICABLE": "Not applicable",
+        "ERROR": "Failed",
+        "TIMED_OUT": "No answer"
+      }
+    },
+    "services": {
+      "users": "Users",
+      "course": "Courses",
+      "community": "Community",
+      "llm": "Artificial intelligence",
+      "accounting": "Economy",
+      "market": "Market",
+      "title": "Expected services",
+      "lead": "A request closes when every expected service answers. Those not integrated yet are told to the person as “pending”.",
+      "empty": "No services loaded.",
+      "loadError": "We could not load the services.",
+      "integration": "Integration",
+      "integrated": "Integrated",
+      "pending": "Pending integration",
+      "enable": "Wait for its answer",
+      "disable": "Stop waiting for it",
+      "toggleMessage": "Changes which services must answer before requests close.",
+      "saved": "We saved the change."
+    },
+    "templates": {
+      "title": "Institution terms",
+      "lead": "How long each kind of data is kept. The floors are set by the platform and cannot be lowered.",
+      "loadError": "We could not load the terms.",
+      "entries": "Terms by kind of data",
+      "days": "Days",
+      "immediateLocked": "Deleted at once: it cannot be extended.",
+      "status": {
+        "DRAFT": "Draft",
+        "APPROVED": "Approved",
+        "PUBLISHED": "Current"
+      },
+      "secondApproval": "A term for data kept blocked is under the recommended value: another admin of the institution must approve it.",
+      "issues": {
+        "BELOW_FLOOR": "It is under the minimum allowed.",
+        "ZERO_NOT_ALLOWED": "This kind of data cannot have a term of 0.",
+        "BELOW_RECOMMENDED": "It is under the recommended value."
+      },
+      "changes": "What changes",
+      "justification": "Reason for the change",
+      "justificationHint": "It is stored encrypted and audited.",
+      "saveDraft": "Save draft",
+      "saveMessage": "It is saved as a draft: what people see does not change yet.",
+      "saved": "We saved the draft.",
+      "approve": "Approve as second admin",
+      "approveMessage": "You confirm you reviewed the terms.",
+      "approved": "You approved the terms.",
+      "publish": "Publish terms",
+      "publishMessage": "From now on these are the terms that are published and applied.",
+      "published": "We published the terms.",
+      "floors": {
+        "title": "Term floors",
+        "lead": "The minimum and recommended value of each category, for every institution.",
+        "min": "Minimum (days)",
+        "recommended": "Recommended (days)",
+        "save": "Save floors",
+        "message": "The new floors apply to every institution.",
+        "saved": "We saved the floors."
+      }
+    },
+    "calendar": {
+      "lead": "The days you add here do not count toward the 5 business days to answer.",
+      "loadError": "We could not load the calendar.",
+      "day": "Day",
+      "description": "Description",
+      "add": "Add",
+      "remove": "Remove",
+      "caption": "Non-business days",
+      "empty": "No days added.",
+      "save": "Save calendar",
+      "saveMessage": "The list of non-business days is replaced.",
+      "saved": "We saved the calendar."
+    },
+    "profile": {
+      "loadError": "We could not load the privacy profile.",
+      "role": "Role",
+      "legalName": "Legal name",
+      "address": "Address",
+      "contact": "Data contact",
+      "contactHint": "An e-mail people can write to about their data.",
+      "registration": "AAIP registration number",
+      "registrationHint": "If you leave it empty it shows “database not registered, procedure pending”.",
+      "save": "Save profile",
+      "saveMessage": "These data are shown to people where they exercise their rights.",
+      "saved": "We saved the profile.",
+      "preview": "How people see it"
+    },
+    "retention": {
+      "holds": "Active holds",
+      "holdsLead": "A hold stops the deletion of a person (for example because of a claim). It is active only when every service confirmed it.",
+      "loadError": "We could not load the holds.",
+      "noHolds": "There are no holds.",
+      "person": "Person",
+      "reason": "Reason",
+      "state": "Status",
+      "states": {
+        "PLACING": "Being placed",
+        "ACTIVE": "Active",
+        "RELEASED": "Released"
+      },
+      "reasons": {
+        "GRADE_REVIEW": "Grade review",
+        "DISCIPLINARY": "Disciplinary action",
+        "CLAIM": "Claim",
+        "COURT_ORDER": "Court order"
+      },
+      "release": "Release",
+      "releaseMessage": "The deletion of this person resumes if it was requested.",
+      "released": "We released the hold.",
+      "requests": "Hold requests from other services",
+      "requestsLead": "A service can ask that something not be deleted. You decide whether to accept.",
+      "noRequests": "No requests.",
+      "accept": "Accept",
+      "reject": "Reject",
+      "requestStates": {
+        "ACCEPTED": "Accepted",
+        "REJECTED": "Rejected"
+      },
+      "decideMessage": "Your answer is sent to the service.",
+      "decided": "We recorded your answer."
+    },
+    "batches": {
+      "lead": "A batch deletes the data of many people at once and cannot be undone. It has a safety wait before it runs.",
+      "steps": {
+        "scope": "Scope",
+        "preview": "Preview",
+        "review": "Review",
+        "confirm": "Confirmation",
+        "approval": "Second approval",
+        "quarantine": "Safety wait"
+      },
+      "scope": "Scope",
+      "scopes": {
+        "COHORT": {
+          "title": "A cohort",
+          "description": "The people of one cohort."
+        },
+        "COURSE": {
+          "title": "A course",
+          "description": "The people of one course."
+        },
+        "GROUP": {
+          "title": "A group",
+          "description": "The people of one group."
+        },
+        "INSTITUTION": {
+          "title": "The whole institution",
+          "description": "Everyone in the institution."
+        }
+      },
+      "previewLead": "This batch reaches {{ members }} people.",
+      "maskedNote": "We do not show names: each person is just a code.",
+      "includesC": "Includes data kept blocked",
+      "includesCHint": "If checked, a second admin is needed.",
+      "needsSecond": "A second admin of the institution must approve.",
+      "singleApproval": "Your approval is enough.",
+      "institutionWarning": "It is the whole institution: members and the platform are told beforehand.",
+      "name": "Batch name",
+      "nameHint": "You will have to type it again to confirm.",
+      "back": "Back",
+      "next": "Next",
+      "create": "Create batch",
+      "createMessage": "A batch is created for {{ members }} people. Nothing is deleted yet.",
+      "created": "We created the batch.",
+      "list": "Batches",
+      "empty": "No batches.",
+      "loadError": "We could not load the batches.",
+      "members": "People",
+      "states": {
+        "PREVIEW": "Preview",
+        "AWAITING_APPROVAL": "Awaiting approval",
+        "QUARANTINE": "In safety wait",
+        "EXECUTED": "Carried out",
+        "CANCELLED": "Cancelled"
+      },
+      "approve": "Approve",
+      "approveMessage": "You confirm you reviewed the batch.",
+      "execute": "Carry out",
+      "executeMessage": "The data of the people in the batch is deleted. It cannot be undone.",
+      "cancel": "Cancel",
+      "cancelMessage": "The batch is cancelled and nothing is deleted.",
+      "updated": "We updated the batch."
+    },
+    "inactivity": {
+      "lead": "An inactive account is warned by e-mail before removal. Without a delivered warning there is no removal.",
+      "loadError": "We could not load inactivity.",
+      "states": {
+        "PREVIEW": "Preview",
+        "WARNING_ISSUED": "Warnings sent",
+        "EXPIRED": "Term elapsed",
+        "CANCELLED": "Cancelled"
+      },
+      "preview": "People who would get a warning",
+      "sent": "Warnings sent",
+      "bouncedLabel": "Bounced warnings",
+      "bounced": "{{ count }} warnings did not arrive: follow them up by hand."
+    },
+    "restores": {
+      "title": "Restores",
+      "lead": "After restoring a backup, deletions already done are applied again so nobody comes back from an old copy.",
+      "start": "Start restore",
+      "confirmMessage": "Deletions are applied again on this service. Type its name to confirm.",
+      "started": "Started",
+      "started_ok": "The restore started.",
+      "empty": "No restores.",
+      "loadError": "We could not load the restores.",
+      "states": {
+        "STARTED": "Started",
+        "REAPPLYING": "Reapplying deletions",
+        "COMPLETED": "Complete",
+        "FAILED": "Failed"
+      }
+    },
+    "audit": {
+      "view": "View",
+      "kinds": {
+        "paged": "All movements",
+        "mine": "My movements",
+        "access-log": "Sensitive data reads"
+      },
+      "intact": "Log intact ({{ entries }} entries)",
+      "broken": "Log altered at entry {{ seq }}",
+      "verifyError": "Integrity could not be checked",
+      "export": "Export",
+      "exportTitle": "Export the audit",
+      "exportMessage": "The file has the movements of the whole institution. The export is also recorded.",
+      "exportScope": "export",
+      "caption": "Privacy movements",
+      "empty": "No movements.",
+      "loadError": "We could not load the audit.",
+      "columns": {
+        "when": "When",
+        "actionName": "Action",
+        "actor": "Who",
+        "scopeName": "Scope",
+        "outcomeName": "Result"
+      },
+      "actions": {
+        "REQUEST_CREATED": "Request created",
+        "DATA_RIGHTS_REQUEST_IDENTITY_VERIFIED": "Identity verified",
+        "DATA_RIGHTS_REQUEST_REVIEW_STARTED": "Review started",
+        "DATA_RIGHTS_REQUEST_APPROVED": "Request approved",
+        "DATA_RIGHTS_REQUEST_REJECTED": "Request rejected",
+        "USER_ERASURE_REQUESTED": "Erasure carried out",
+        "SEALED_IDENTITY_REVEALED": "Identity revealed"
+      }
+    },
+    "masked": {
+      "empty": "There are no people to show."
     }
   }
 }

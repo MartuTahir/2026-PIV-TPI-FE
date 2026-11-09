@@ -1,0 +1,106 @@
+<form class="form" (submit)="$event.preventDefault()" novalidate>
+  <generic-option-cards
+    name="privacy-request-type"
+    [label]="'privacy.form.type' | t"
+    [options]="typeCards()"
+    [value]="draft().type || undefined"
+    (valueChange)="setType($event)"
+  />
+  @if (problem('type')) {
+    <p class="problem" role="alert">{{ problem('type') }}</p>
+  }
+  @if (alreadyOpen()) {
+    <generic-callout tone="warning">{{ 'privacy.form.alreadyOpen' | t }}</generic-callout>
+  }
+
+  @if (draft().type) {
+    <div class="grid">
+      <generic-select
+        [label]="'privacy.form.requester' | t"
+        [options]="requesterOptions()"
+        [value]="draft().requesterType"
+        [error]="problem('requester')"
+        [hint]="'privacy.form.requesterHint' | t"
+        (valueChange)="patch({ requesterType: asRequester($event) })"
+      />
+      <generic-select
+        [label]="'privacy.form.channel' | t"
+        [options]="channelOptions()"
+        [value]="draft().responseChannel"
+        [hint]="'privacy.form.channelHint' | t"
+        (valueChange)="patch({ responseChannel: asChannel($event) })"
+      />
+    </div>
+
+    @if (usesScope()) {
+      <app-scope-picker
+        [terms]="terms()"
+        [selected]="draft().scopeDataKeys"
+        (selectedChange)="patch({ scopeDataKeys: $event })"
+      />
+    } @else if (draft().type === 'ACCESS') {
+      <p class="note">{{ 'privacy.form.accessWholeRecord' | t }}</p>
+    }
+
+    @if (needsReason()) {
+      <generic-textarea
+        [label]="'privacy.form.reason' | t"
+        [required]="true"
+        [rows]="3"
+        [maxLength]="2000"
+        [showCount]="true"
+        [hint]="'privacy.form.reasonHint' | t"
+        [error]="problem('reason')"
+        [value]="draft().reason"
+        (valueChange)="patch({ reason: $event })"
+      />
+    }
+
+    @if (needsValue()) {
+      <generic-textarea
+        [label]="'privacy.form.newValue' | t"
+        [required]="true"
+        [rows]="2"
+        [maxLength]="500"
+        [hint]="'privacy.form.newValueHint' | t"
+        [error]="problem('newValue')"
+        [value]="draft().newValue"
+        (valueChange)="patch({ newValue: $event })"
+      />
+      <!-- TODO(PR 3): swap this note for the evidence upload once the endpoint exists. -->
+      <generic-textarea
+        [label]="'privacy.form.evidence' | t"
+        [required]="true"
+        [rows]="2"
+        [maxLength]="500"
+        [hint]="'privacy.form.evidenceHint' | t"
+        [error]="problem('evidence')"
+        [value]="draft().evidenceNote"
+        (valueChange)="patch({ evidenceNote: $event })"
+      />
+    }
+
+    @if (isErasure()) {
+      <section class="terms" aria-labelledby="privacy-erasure-terms">
+        <h3 id="privacy-erasure-terms">{{ 'privacy.form.erasureTermsTitle' | t }}</h3>
+        <p class="note">{{ 'privacy.form.erasureTermsLead' | t }}</p>
+        <app-applied-terms-table [terms]="terms()" />
+      </section>
+    }
+
+    <generic-checkbox
+      [label]="'privacy.types.' + draft().type + '.acknowledge' | t"
+      [error]="problem('acknowledged')"
+      [checked]="draft().acknowledged"
+      (checkedChange)="patch({ acknowledged: $event })"
+    />
+
+    <div class="actions">
+      <generic-button variant="primary" [disabled]="alreadyOpen()" (click)="submit()">
+        {{ 'privacy.form.review' | t }}
+      </generic-button>
+    </div>
+  }
+</form>
+
+<app-confirm-flow-dialog [flow]="flow" />

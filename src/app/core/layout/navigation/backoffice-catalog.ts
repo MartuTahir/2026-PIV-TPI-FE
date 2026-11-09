@@ -218,6 +218,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'readAdministrativeAudit',
       },
       {
+        id: 'privacy',
+        labelKey: `${NAV}.privacy`,
+        route: '/admin/privacy',
+        capability: 'readDataRequests',
+      },
+      {
         id: 'dashboards',
         labelKey: `${NAV}.dashboards`,
         route: '/admin/dashboards',
