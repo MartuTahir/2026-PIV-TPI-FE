@@ -12,3 +12,8 @@
 h3 {
   margin: var(--space-4, 1rem) 0 var(--space-2, 0.5rem);
 }
+
+generic-stepper {
+  display: block;
+  margin-block: var(--space-4, 1rem);
+}

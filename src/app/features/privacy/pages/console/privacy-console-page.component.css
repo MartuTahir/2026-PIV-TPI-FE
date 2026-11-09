@@ -1,5 +1,6 @@
 .console {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4, 1rem);
 }
 
@@ -20,6 +21,12 @@
   color: var(--tpi-text-secondary);
 }
 
+generic-tabs {
+  display: block;
+  overflow-x: auto;
+}
+
 .pane {
+  overflow-x: auto;
   padding-block: var(--space-4, 1rem);
 }

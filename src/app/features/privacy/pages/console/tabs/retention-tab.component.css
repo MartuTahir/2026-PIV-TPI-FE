@@ -11,6 +11,6 @@ h3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: var(--space-3, 0.75rem);
-  align-items: end;
+  align-items: start;
   margin-bottom: var(--space-4, 1rem);
 }
