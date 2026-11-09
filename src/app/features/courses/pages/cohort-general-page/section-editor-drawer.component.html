@@ -98,6 +98,19 @@
             <generic-callout tone="info">{{ 'sectionDrawer.rules.empty' | t }}</generic-callout>
           }
 
+          <generic-input
+            class="xp-field"
+            type="number"
+            inputmode="numeric"
+            [min]="0"
+            [label]="'graphEditor.unlock.xpAria' | t"
+            [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
+            [hint]="'requirementsPicker.xpHint' | t"
+            [error]="invalidRuleMinXp() ? ('requirementsPicker.xpInvalid' | t) : ''"
+            [value]="ruleMinXpText()"
+            [disabled]="saving()"
+            (valueChange)="setRuleMinXp($event)"
+          />
           <div class="rule-actions">
             @if (selecting()) {
               <generic-button variant="ghost" size="sm" (click)="cancelRuleSelection()">
@@ -121,7 +134,7 @@
           <app-prerequisite-picker
             [label]="'entityEditor.rulesPicker.unitsLabel' | t"
             [sections]="ruleOptions().sections"
-            [selected]="selecting() ? ruleLeafIds() : []"
+            [selected]="ruleLeafIds()"
             [selecting]="selecting()"
             (toggled)="toggleRuleLeaf($event)"
             (cleared)="cancelRuleSelection()"

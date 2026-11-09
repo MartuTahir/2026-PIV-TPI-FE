@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -58,6 +66,11 @@ export class CasesEditorComponent {
   readonly criteria = input.required<readonly Criterion[]>();
   readonly cases = input.required<readonly CaseDraft[]>();
   readonly index = input(0);
+  /**
+   * Only the scores change: the conversation, its roles, the level of the case and the
+   * justifications are read only (adjusting the scores of a calibrated rubric).
+   */
+  readonly scoresOnly = input(false, { transform: booleanAttribute });
   readonly selectCase = output<number>();
   readonly caseChange = output<{ index: number; value: CaseDraft }>();
 

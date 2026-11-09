@@ -256,6 +256,24 @@
   margin-top: 0;
 }
 
+/* On a short window (a laptop with its browser bars) the rows are tighter, so the footer still
+   ends inside the window instead of making every page scroll to reach it. */
+@media (height < 46rem) {
+  .head {
+    min-height: 2.5rem;
+    margin-bottom: var(--space-1);
+  }
+
+  .sidebar .item {
+    height: 2.25rem;
+  }
+
+  .group.secondary,
+  .foot {
+    padding-top: var(--space-2);
+  }
+}
+
 .sidebar .signout:hover .tpi-icon {
   color: var(--accent-danger);
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-danger) 45%, transparent));

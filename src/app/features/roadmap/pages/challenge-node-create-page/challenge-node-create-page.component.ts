@@ -522,6 +522,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * The way back as an address with its query (`?roadmap=`) and its fragment, so it lands on the same
    * unit and the course opens on the section the teacher was working in.
    */
+  /**
+   * The page says which challenge it is about: the name the teacher gave it (or the one picked from
+   * the pool) once there is one, the generic heading before that.
+   */
+  readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    if (this.nodeId()) return this.i18n.t('challengeNodeCreate.editTitle');
+    return this.nodeName() || this.i18n.t('challengeNodeCreate.title');
+  });
   readonly backLink = computed(() => {
     const tree = this.router.parseUrl(this.exitUrl());
     if (this.nodeId()) tree.queryParams = { ...tree.queryParams, select: this.nodeId() };
@@ -676,15 +685,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The wizard fills what the window leaves, so its bar sits at the same height on every step. */
   private readonly wizard = viewChild<ElementRef<HTMLElement>>('wizard');
   readonly wizardHeight = elementFitHeight(() => this.wizard());
-  /**
-   * Steps held to the window's height instead of growing: the quiz (its list scrolls inside) and
-   * the review (a long card scrolls inside), so the bar never moves down.
-   */
-  readonly fitsWindow = computed(
-    () =>
-      this.step() === 'review' ||
-      (this.step() === 'content' && this.composesQuiz() && this.contentTiming() === 'now'),
-  );
   readonly poolItems = computed<ChallengePoolItem[]>(() => {
     const catalog = this.pool.catalog();
     return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
@@ -1186,6 +1186,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly composesQuiz = computed(
     () => (!!this.nodeId() || this.source() === 'new') && this.form.type() !== 'PRACTICAL',
   );
+  /**
+   * The quiz is written in this step: the composer is the step, and the choice of now or later sits
+   * in the head of its questions instead of a line of its own above them.
+   */
+  readonly quizNow = computed(() => this.composesQuiz() && this.contentTiming() === 'now');
+  /**
+   * Now or later is offered for every new challenge. One that will be published needs its content
+   * now: «Más tarde» stays in sight but switched off (see `contentTimingOptions`).
+   */
+  readonly offersTiming = computed(() => !this.nodeId());
   private readonly composer = viewChild(ComposeQuizPageComponent);
   /** Questions of the quiz, and its points out of the full score, for the review. */
   readonly quizQuestionCount = computed(() => this.composer()?.selected().length ?? 0);
@@ -1259,7 +1269,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private readonly technologyPick = computed(() =>
     technologyPickRows({
-      options: this.form.selection.options(),
+      options: this.form.selection.offeredOptions(),
       selection: this.form.selection.selection(),
       single: this.form.selection.singleTechnology(),
       reasons: this.technologyReasons(),
@@ -2441,7 +2451,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   setContentTiming(value: string): void {
     if (value === 'later' && this.mustPublish()) return;
+    // A quiz moves the choice between the head of its questions and the step: the one chosen there
+    // takes the focus the old one had, so the keyboard does not fall back to the top of the page.
+    const hadFocus = !!this.host.nativeElement.ownerDocument.activeElement?.closest('.cn-timing');
     this.contentTiming.set(value === 'later' ? 'later' : 'now');
+    if (!hadFocus || !this.composesQuiz()) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('.cn-timing generic-segmented [aria-pressed="true"]')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** The checkbox publishes a new challenge and makes the node available: content is no longer optional. */
@@ -2485,6 +2506,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.triedStep.set(current);
     if (current === 'challenge') this.form.hasSubmitted.set(true);
     if (!this.stepValid(current)) {
+      if (current === 'content') this.warnContentMissing();
       this.focusFirstInvalidField();
       return;
     }
@@ -3269,6 +3291,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.errorMessage.set(message);
   }
 
+  /**
+   * Why «Contenido» cannot go on, in a passing notice: the step keeps its height for the quiz instead
+   * of a fixed warning. A practical challenge already says it beside its own fields (contentError).
+   */
+  private warnContentMissing(): void {
+    if (!this.composesQuiz() || this.contentTiming() !== 'now') return;
+    const problem = this.composer()?.contentProblem();
+    if (problem && this.contentState() === 'invalid') {
+      this.toast.warning(problem.text);
+      return;
+    }
+    if (this.mustPublish()) {
+      this.toast.warning(
+        this.i18n.t('challengeNodeCreate.content.publishRequiredTitle'),
+        this.i18n.t('challengeNodeCreate.content.publishRequiredBody'),
+      );
+    }
+  }
+
   private stepValid(step: ChallengeNodeStep): boolean {
     if (step === 'challenge') return this.challengeStepValid();
     if (step === 'rules') return this.rulesStepValid();
@@ -3304,9 +3345,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   // ---- Leaving.
   cancel(): void {
     if (this.saving()) return;
-    const tree = this.router.parseUrl(this.exitUrl());
-    if (this.nodeId()) tree.queryParams = { ...tree.queryParams, select: this.nodeId() };
-    void this.router.navigateByUrl(tree);
+    void this.router.navigateByUrl(this.backLink());
   }
 
   /** Asked by the route guard: a draft holds the navigation and opens the confirmation. */

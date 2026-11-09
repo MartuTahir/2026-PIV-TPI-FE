@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
@@ -11,6 +19,7 @@ import {
   GenericIcon,
   GenericModal,
   GenericSkeleton,
+  GenericSpinner,
   GenericStat,
   GenericTable,
   GenericTableCell,
@@ -26,11 +35,17 @@ import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingRow, isDelivered } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingPageComponent } from '../../../pages/submission-tracking-page/submission-tracking-page.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
+import {
+  CorrectionProgress,
+  correctionProgress,
+  waitingAnswersByStudent,
+} from '../../data-access/correction-progress.rules';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
 
@@ -50,6 +65,7 @@ import { injectTheoreticalContentResources } from '../../data-access/theoretical
     GenericModal,
     RouterLink,
     GenericSkeleton,
+    GenericSpinner,
     GenericStat,
     GenericTable,
     GenericTableCell,
@@ -107,6 +123,109 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challengeId,
   );
   readonly hasQuiz = this.contentResources.hasQuiz;
+
+  /** The correction queue and its counts in the course of the URL, for who may correct. */
+  private readonly courseCorrections = this.correctionService.courseCorrections(() =>
+    this.sessionPermissions.can('correctTheoreticalAnswers') ? this.context()?.cohortId : undefined,
+  );
+
+  /**
+   * Where the correction of each student's attempt stands, by student. Empty while the course queue
+   * is unknown or could not be read: each row then keeps the engine's state.
+   */
+  readonly progressByStudent = computed<ReadonlyMap<string, CorrectionProgress>>(() => {
+    const queue = this.courseCorrections.queue;
+    const challengeId = this.challengeId();
+    if (!challengeId || !queue.hasValue()) return new Map();
+    const waiting = waitingAnswersByStudent(queue.value() ?? [], challengeId);
+    const progress = new Map<string, CorrectionProgress>();
+    for (const row of this.rows()) {
+      const value = correctionProgress(row.attempt, waiting.get(row.studentId) ?? []);
+      if (value) progress.set(row.studentId, value);
+    }
+    return progress;
+  });
+
+  /** Some correction is still running: the screen reads its data again until none is. */
+  readonly correctionsInProgress = computed(() =>
+    [...this.progressByStudent().values()].includes('inProgress'),
+  );
+
+  /** Polite announcement of the corrections that just became ready, for screen readers. */
+  readonly progressAnnouncement = signal('');
+
+  /** The students whose correction was in progress at the previous read. */
+  private inProgressBefore = new Set<string>();
+
+  constructor() {
+    super();
+    pollEvery(() => this.refreshCorrections(), {
+      isBusy: () =>
+        this.courseCorrections.queue.isLoading() ||
+        this.courseCorrections.pendingByContent.isLoading() ||
+        this.resource.isLoading(),
+    });
+    effect(() => {
+      const progress = this.progressByStudent();
+      untracked(() => this.announceReady(progress));
+    });
+  }
+
+  /**
+   * One tick of the poll: while some correction runs, reads the course queue and its counts again,
+   * and the attempts too while some delivered attempt has not reached the queue yet.
+   */
+  private refreshCorrections(): void {
+    if (!this.correctionsInProgress()) return;
+    this.courseCorrections.queue.reload();
+    this.courseCorrections.pendingByContent.reload();
+    const waiting = this.courseCorrections.queue.hasValue()
+      ? waitingAnswersByStudent(
+          this.courseCorrections.queue.value() ?? [],
+          this.challengeId() ?? '',
+        )
+      : new Map();
+    const dispatching = this.rows().some(
+      row =>
+        this.progressByStudent().get(row.studentId) === 'inProgress' && !waiting.has(row.studentId),
+    );
+    if (dispatching) this.refreshQuietly();
+  }
+
+  /** Names the students whose correction went from in progress to ready since the last read. */
+  private announceReady(progress: ReadonlyMap<string, CorrectionProgress>): void {
+    const ready = this.rows()
+      .filter(
+        row => this.inProgressBefore.has(row.studentId) && progress.get(row.studentId) === 'ready',
+      )
+      .map(row => this.studentLabel(row));
+    this.inProgressBefore = new Set(
+      [...progress].filter(([, value]) => value === 'inProgress').map(([studentId]) => studentId),
+    );
+    if (ready.length) {
+      this.progressAnnouncement.set(
+        this.i18n.t('submissionTracking.correctionProgress.readyAnnouncement', {
+          names: ready.join(', '),
+        }),
+      );
+    }
+  }
+
+  /** The correction progress of a row's attempt, or null when the engine's state applies. */
+  progressOf(row: TrackingRow): CorrectionProgress | null {
+    return this.progressByStudent().get(row.studentId) ?? null;
+  }
+
+  override stateLabel(row: TrackingRow): string {
+    const progress = this.progressOf(row);
+    return progress
+      ? this.i18n.t('submissionTracking.correctionProgress.' + progress)
+      : super.stateLabel(row);
+  }
+
+  override stateTone(row: TrackingRow): 'primary' | 'gold' | 'success' | 'danger' | 'neutral' {
+    return this.progressOf(row) === 'ready' ? 'primary' : super.stateTone(row);
+  }
   // Counted per challenge, so the appeals of every version add up; without a quiz there is none.
   readonly appealsResource = this.appealsService.resource(
     () => (this.hasQuiz() ? this.challengeId() : undefined),
@@ -170,7 +289,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   /**
    * The grading of this challenge in this course, for who may correct. It is offered only once the
    * pending answers of the challenge are known and there is at least one: the grading page needs its
-   * content, and without it the page would send the professor back to the gradebook.
+   * content, and without it the page would send the professor back to the gradebook. The counts are
+   * the course's, read again while some correction is in progress, so it shows up without a reload.
    */
   readonly correctionsTarget = computed(() => {
     const cohortId = this.context()?.cohortId;
@@ -178,7 +298,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     if (!cohortId || !challengeId || !this.sessionPermissions.can('correctTheoreticalAnswers')) {
       return null;
     }
-    const groups = this.correctionService.pendingByContent;
+    const groups = this.courseCorrections.pendingByContent;
     const group = groups.hasValue()
       ? (groups.value() ?? []).find(item => item.challengeId === challengeId && item.pending > 0)
       : undefined;

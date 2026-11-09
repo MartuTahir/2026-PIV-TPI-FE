@@ -9,24 +9,36 @@ import {
 } from '@angular/core';
 
 /**
+ * The CSS zoom an element is drawn at (its own and its ancestors'), 1 where the browser does not
+ * say it.
+ * @param element the element
+ * @returns the zoom factor
+ */
+const zoomOf = (element: HTMLElement): number =>
+  (element as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+
+/**
  * Height an element needs to fill what the window leaves below where it starts (under the
- * course header and tabs), minus the spacing the layouts keep under it.
+ * course header and tabs), minus the spacing the layouts keep under it. The spacing and the
+ * window are taken as drawn on screen, and the result is in the element's own CSS pixels: a page
+ * drawn smaller with CSS zoom still ends at the window edge.
  * @param element the element to fit
- * @returns the height in pixels
+ * @returns the height in the element's CSS pixels
  */
 const fitHeightOf = (element: HTMLElement): number => {
   let bottomGap = 0;
   for (let node: HTMLElement | null = element; node && node !== document.body;) {
-    bottomGap += parseFloat(getComputedStyle(node).marginBottom) || 0;
+    bottomGap += (parseFloat(getComputedStyle(node).marginBottom) || 0) * zoomOf(node);
     node = node.parentElement;
     if (node) {
       const parent = getComputedStyle(node);
       bottomGap +=
-        (parseFloat(parent.paddingBottom) || 0) + (parseFloat(parent.borderBottomWidth) || 0);
+        ((parseFloat(parent.paddingBottom) || 0) + (parseFloat(parent.borderBottomWidth) || 0)) *
+        zoomOf(node);
     }
   }
   const top = element.getBoundingClientRect().top + window.scrollY;
-  return window.innerHeight - top - bottomGap;
+  return (window.innerHeight - top - bottomGap) / zoomOf(element);
 };
 
 /**

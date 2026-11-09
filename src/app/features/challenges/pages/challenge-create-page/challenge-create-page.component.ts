@@ -153,6 +153,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly languageCatalog = this.form.languageCatalog;
   readonly languageOptions = this.form.languageOptions;
   readonly practicalTypeOptions = this.form.practicalTypeOptions;
+  readonly chooseModality = this.form.chooseModality;
   readonly practicalTypeHint = this.form.practicalTypeHint;
   /** The technologies picked and the backend's answer; the language and frontend follow it. */
   readonly selection = this.form.selection;

@@ -53,36 +53,11 @@
   gap: var(--space-2, 0.5rem);
 }
 
-.markdown-editor-group {
-  gap: var(--space-3, 0.75rem);
-}
-
 .tag-badges {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2, 0.5rem);
   margin-top: var(--space-1, 0.25rem);
-}
-
-.markdown-preview {
-  padding: var(--space-4, 1rem);
-  border: 1px solid var(--tpi-border, var(--border-subtle));
-  border-radius: var(--radius-control);
-  background-color: var(--tpi-surface, var(--bg-surface));
-  min-height: 12rem;
-  box-sizing: border-box;
-}
-
-.preview-empty {
-  color: var(--tpi-text-secondary, var(--text-secondary));
-  font-size: var(--fs-small);
-  font-style: italic;
-  margin: 0;
-}
-
-.tabpanel-content {
-  display: flex;
-  flex-direction: column;
 }
 
 .form-actions {

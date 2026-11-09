@@ -179,7 +179,8 @@ describe('SidebarComponent', () => {
     expect(hrefs).toEqual([
       '/o/uba/dashboard',
       '/o/uba/courses',
-      '/o/uba/courses/c-9/inventory',
+      // Recursos is a global page: it picks the course on its own.
+      '/o/uba/accounting',
       '/o/uba/courses/c-9/market',
       '/o/uba/courses/c-9/progress',
       '/o/uba/courses/c-9/community',
