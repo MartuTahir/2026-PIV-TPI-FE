@@ -49,6 +49,8 @@ describe('auction-form', () => {
       lot: {
         templateId: 'shield',
         name: 'Escudo del final',
+        iconShape: 1,
+        iconVariant: 'default',
         configuration: {
           charges: 2,
           applicableChallenges: 'THEORETICAL_ONLY',
@@ -56,6 +58,29 @@ describe('auction-form', () => {
         },
       },
     });
+  });
+
+  it('sends the icon picked for the lot and reads it back from a saved draft', () => {
+    const picked: AuctionFormValue = { ...shield, iconShape: 3, iconVariant: 'emerald' };
+    expect(toLaunchRequest(picked).lot).toMatchObject({ iconShape: 3, iconVariant: 'emerald' });
+    expect(toAuctionPatch(picked, 1, false).lot).toMatchObject({
+      iconShape: 3,
+      iconVariant: 'emerald',
+    });
+    const form = formFromAuction({
+      id: 'a1',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      version: 1,
+      lot: {
+        templateId: 'shield',
+        itemType: 'SHIELD',
+        iconShape: 3,
+        iconVariant: 'emerald',
+        configuration: { charges: 1 },
+      },
+    });
+    expect(form).toMatchObject({ iconShape: 3, iconVariant: 'emerald' });
   });
 
   it('sends the chosen exam eligibility for a shield auction', () => {
@@ -86,6 +111,8 @@ describe('auction-form', () => {
       durationMinutes: 120,
       lot: {
         templateId: 'boost_xp',
+        iconShape: 1,
+        iconVariant: 'default',
         configuration: {
           multiplier: 1.5,
           boostMode: 'PER_EXAM',
@@ -198,6 +225,8 @@ describe('auction-form', () => {
         templateId: 'shield',
         name: 'Escudo del final',
         description: null,
+        iconShape: 1,
+        iconVariant: 'default',
         configuration: {
           charges: 2,
           applicableChallenges: 'THEORETICAL_ONLY',

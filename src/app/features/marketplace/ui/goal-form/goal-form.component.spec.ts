@@ -479,6 +479,26 @@ describe('GoalFormComponent', () => {
 
       expect(emitted!.rewardItem).toMatchObject({ customDescription: templateDescription });
     });
+
+    it('sends the icon picked for a template item, back to the default when the template changes', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con escudo');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      component.iconShape.set(3);
+      component.iconVariant.set('emerald');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      component.submitCreate(false);
+
+      expect(emitted!.rewardItem).toMatchObject({ iconShape: 3, iconVariant: 'emerald' });
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.iconShape()).toBe(1);
+      expect(component.iconVariant()).toBe('default');
+    });
   });
 
   it('displays server-side field errors with priority', () => {

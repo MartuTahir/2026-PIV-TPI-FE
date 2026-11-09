@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -49,11 +50,17 @@ import {
 } from '../../data-access/catalog-manage.models';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { goalClosingDate } from '../../data-access/goal-manage-display';
-import type { ItemIconColor } from '../../data-access/item-icon';
+import {
+  itemIconOf,
+  MAX_ICON_SHAPE,
+  pickableIconVariants,
+  type ItemIconColor,
+} from '../../data-access/item-icon';
 import { describeItemType, describeOfferEffect } from '../../data-access/offer-effect.text';
 import type { StorefrontOfferConfiguration } from '../../data-access/offer-detail.models';
 import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
 import {
   GoalBenefitType,
@@ -125,6 +132,7 @@ function parseAmount(raw: string): number | undefined {
     GenericStatusIcon,
     GenericTooltip,
     FieldTipComponent,
+    ItemIconPickerComponent,
     MarketItemCardComponent,
     TPipe,
   ],
@@ -453,6 +461,22 @@ function parseAmount(raw: string): number | undefined {
                 }
               </div>
               <div class="reward-card-col">
+                <!-- A template item gets its icon picked beside its fields, as in the offer form. -->
+                @if (
+                  rewardItemSource() === 'template' &&
+                  selectedTemplateItemType() &&
+                  !hasContributions()
+                ) {
+                  <app-item-icon-picker
+                    [kind]="iconKind()"
+                    [maxShape]="maxIconShape()"
+                    [variants]="iconVariants()"
+                    [shape]="iconShape()"
+                    [variant]="iconVariant()"
+                    (shapeSelect)="iconShape.set($event)"
+                    (variantSelect)="iconVariant.set($event)"
+                  />
+                }
                 @if (rewardPreview(); as item) {
                   <app-market-item-card
                     class="reward-preview"
@@ -1040,6 +1064,8 @@ export class GoalFormComponent {
             attempts: Number(this.rewardAttemptsStr()) || null,
             consumptionRule: this.rewardConsumption() as ConsumptionRule,
           },
+          this.iconShape(),
+          this.iconVariant(),
         )
       : null;
   });
@@ -1066,6 +1092,27 @@ export class GoalFormComponent {
   readonly rewardAttemptsStr = signal('1');
   readonly rewardApplies = signal<string>('ALL');
   readonly rewardConsumption = signal<string>('ALWAYS_CONSUME');
+
+  /** Picked icon shape of a template item (the kit `tier`); back to 1 whenever the template changes. */
+  readonly iconShape = linkedSignal<string, number>({
+    source: this.selectedTemplateId,
+    computation: () => 1,
+  });
+  /** Picked icon colour of a template item; back to `default` whenever the template changes. */
+  readonly iconVariant = linkedSignal<string, ItemIconColor>({
+    source: this.selectedTemplateId,
+    computation: () => 'default',
+  });
+  /** Kit sprite of the template's item type, whose shapes and colours the icon picker offers. */
+  protected readonly iconKind = computed(
+    () => TYPE_KINDS[this.selectedTemplateItemType() ?? 'SHIELD'],
+  );
+  protected readonly maxIconShape = computed(
+    () => MAX_ICON_SHAPE[this.selectedTemplateItemType() ?? 'SHIELD'],
+  );
+  protected readonly iconVariants = computed(() =>
+    pickableIconVariants(this.selectedTemplateItemType() ?? 'SHIELD'),
+  );
 
   /** Options of the template's "where it works" and "usage rule", with the offer form's names. */
   protected readonly appliesOptions = computed<GenericSelectOption[]>(() =>
@@ -1218,6 +1265,8 @@ export class GoalFormComponent {
       this.rewardAttemptsStr(),
       this.rewardApplies(),
       this.rewardConsumption(),
+      this.iconShape(),
+      this.iconVariant(),
       this.externalBenefitTitle(),
       this.externalBenefitDescription(),
       this.contributionMode(),
@@ -1293,6 +1342,9 @@ export class GoalFormComponent {
             this.rewardCustomName.set(goal.rewardItem.customName ?? '');
             this.rewardCustomDescription.set(goal.rewardItem.customDescription ?? '');
             const cfg = goal.rewardItem.configuration;
+            const icon = itemIconOf(goal.rewardItem.itemType, goal.rewardItem, cfg);
+            this.iconShape.set(icon.shape);
+            this.iconVariant.set(icon.variant);
             if (cfg) {
               if (cfg.charges !== undefined && cfg.charges !== null) {
                 this.rewardChargesStr.set(String(cfg.charges));
@@ -1556,6 +1608,8 @@ export class GoalFormComponent {
         durationMinutes: existingCfg?.durationMinutes,
         livesGranted: existingCfg?.livesGranted,
       },
+      iconShape: this.iconShape(),
+      iconVariant: this.iconVariant(),
     };
   }
 
@@ -1577,6 +1631,8 @@ export class GoalFormComponent {
       if ((orig.customDescription ?? '') !== this.rewardCustomDescription()) return false;
       const cfg = orig.configuration;
       const itemType = this.selectedTemplateItemType();
+      const icon = itemIconOf(itemType, orig, cfg);
+      if (icon.shape !== this.iconShape() || icon.variant !== this.iconVariant()) return false;
       if ((cfg?.applicableChallenges ?? 'ALL') !== this.rewardApplies()) return false;
       if ((cfg?.consumptionRule ?? 'ALWAYS_CONSUME') !== this.rewardConsumption()) return false;
       if (itemType === 'SHIELD') {
