@@ -28,7 +28,7 @@ describe('BADGES_CATALOG_HELP_TOPICS', () => {
 
   for (const topic of topics) {
     it(`has approved Spanish and English copy and a source for ${topic.id}`, () => {
-      const keys = [topic.titleKey, ...topic.stepKeys];
+      const keys = [topic.titleKey, ...topic.stepKeys, ...(topic.staffKey ? [topic.staffKey] : [])];
       for (const dictionary of [es, en]) {
         expect(keys.every(key => typeof lookup(dictionary, key) === 'string')).toBe(true);
       }

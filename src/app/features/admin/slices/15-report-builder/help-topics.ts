@@ -26,6 +26,7 @@ export const REPORT_BUILDER_HELP_TOPICS: Readonly<
       'admin.reportBuilder.help.reportBuilder.step2',
       'admin.reportBuilder.help.reportBuilder.step3',
     ],
+    staffKey: 'admin.reportBuilder.help.reportBuilder.staff',
   },
   surveyMetrics: {
     id: 'surveyMetrics',
@@ -35,5 +36,6 @@ export const REPORT_BUILDER_HELP_TOPICS: Readonly<
       'admin.reportBuilder.help.surveyMetrics.step2',
       'admin.reportBuilder.help.surveyMetrics.step3',
     ],
+    staffKey: 'admin.reportBuilder.help.surveyMetrics.staff',
   },
 };
