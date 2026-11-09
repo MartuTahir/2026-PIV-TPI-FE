@@ -1,11 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import {
-  CdkDrag,
-  CdkDragDrop,
-  CdkDragHandle,
-  CdkDropList,
-  moveItemInArray,
-} from '@angular/cdk/drag-drop';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +10,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -102,7 +97,6 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
   standalone: true,
   imports: [
     CdkDrag,
-    CdkDragHandle,
     CdkDropList,
     GenericAttendanceWidget,
     GenericBackpackWidget,
@@ -243,9 +237,12 @@ export class StudentHomeComponent {
 
   // ── Widgets ──────────────────────────────────────────────
 
-  protected readonly layout = signal<HomeWidget[]>(
-    parseWidgetLayout(this.storage.getItem(STORAGE_FEATURE, LAYOUT_KEY)),
-  );
+  // Re-read when the organization or account scope resolves or changes, so a late scope
+  // never leaves an empty grid whose next save would overwrite the stored layout.
+  protected readonly layout = linkedSignal<HomeWidget[]>(() => {
+    this.storage.scope();
+    return parseWidgetLayout(this.storage.getItem(STORAGE_FEATURE, LAYOUT_KEY));
+  });
   protected readonly pickerOpen = signal(false);
 
   private has(kind: HomeWidgetKind): boolean {
@@ -284,7 +281,9 @@ export class StudentHomeComponent {
     );
     // The menu that removed it is gone; focus the widget now in its place, or the empty box.
     const next = layout[Math.min(index, layout.length - 1)];
-    this.focusAfterRender(next ? `[data-widget="${next.id}"] .grip` : 'generic-widget-grid button');
+    this.focusAfterRender(
+      next ? `[data-widget="${next.id}"] .grip` : 'generic-widget-grid[empty] button',
+    );
   }
 
   private focusAfterRender(selector: string): void {

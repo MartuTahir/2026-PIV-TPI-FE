@@ -68,6 +68,8 @@ describe('StudentHomeComponent', () => {
   let saved: Map<string, string>;
   let attempts: MyAttempt[];
   let attemptQueries: (MyAttemptsQuery | undefined)[];
+  const scope = signal('org-a');
+  const statsLoading = signal(false);
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => element().textContent ?? '';
@@ -82,6 +84,7 @@ describe('StudentHomeComponent', () => {
         {
           provide: OrganizationScopedStorageService,
           useValue: {
+            scope,
             getItem: (_feature: string, key: string): string | null => saved.get(key) ?? null,
             setItem: (_feature: string, key: string, value: string): void => {
               saved.set(key, value);
@@ -90,7 +93,7 @@ describe('StudentHomeComponent', () => {
         },
         {
           provide: CourseStudentStatsService,
-          useValue: { statsByCourse: signal(stats), isLoading: signal(false) },
+          useValue: { statsByCourse: signal(stats), isLoading: statsLoading },
         },
         {
           provide: MyAttemptsService,
@@ -133,6 +136,7 @@ describe('StudentHomeComponent', () => {
     saved = new Map();
     attempts = [];
     attemptQueries = [];
+    statsLoading.set(false);
   });
 
   it('shows one course card per cohort with its level, lives and XP left', () => {
@@ -145,6 +149,15 @@ describe('StudentHomeComponent', () => {
     expect(cards[0].textContent).toContain('45% · Faltan 550 XP');
     expect(cards[0].textContent).toContain('2/3');
     expect(cards[0].querySelector('a')?.getAttribute('href')).toBe('/courses/cohort-1');
+  });
+
+  it('keeps a loaded course card while the stats reload and skeletons only the unloaded ones', () => {
+    stats.set('cohort-1', stat(5, 450, 1000, 2));
+    statsLoading.set(true);
+    render([cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')]);
+
+    expect(element().querySelectorAll('generic-course-card')).toHaveLength(1);
+    expect(element().querySelectorAll('generic-skeleton')).toHaveLength(1);
   });
 
   it('opens the course inside the app on a plain click', () => {
@@ -250,6 +263,17 @@ describe('StudentHomeComponent', () => {
     expect(saved.get('widgets')).toBe(
       '[{"id":"grades","size":"medium"},{"id":"surveys","size":"mini"}]',
     );
+  });
+
+  it('reads the saved layout again when the organization scope changes', () => {
+    render([cohort('cohort-1', 'Programación 5')]);
+    expect(element().querySelector('[data-widget]')).toBeNull();
+
+    saved.set('widgets', JSON.stringify([{ id: 'surveys', size: 'mini' }]));
+    scope.set('org-b');
+    fixture.detectChanges();
+
+    expect(element().querySelector('[data-widget="surveys"]')).not.toBeNull();
   });
 
   it('moves a widget with the arrow keys on its grip', () => {

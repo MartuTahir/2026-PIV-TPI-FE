@@ -49,7 +49,7 @@
             [class]="'category-' + categoryOf(index)"
             [style.--accent-primary-fill]="course.color | visionColor"
           >
-            @if (statsLoading()) {
+            @if (statsLoading() && !course.stats) {
               <generic-skeleton variant="card" />
             } @else {
               <generic-course-card
