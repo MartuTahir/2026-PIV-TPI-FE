@@ -75,7 +75,8 @@ describe('StaffEconomyPageComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const cards = (): string =>
     host().querySelector('app-staff-economy-summary')?.textContent?.replace(/\s+/g, ' ') ?? '';
-  const totals = (): HTMLElement | null => host().querySelector('app-staff-economy-totals');
+  const totals = (): HTMLElement | null =>
+    host().querySelector('app-staff-economy-totals:not(.history-totals)');
   const totalsText = (): string => totals()?.textContent?.replace(/\s+/g, ' ') ?? '';
 
   /** Lets the page render and ask. Not `whenStable`: these specs leave requests open on purpose. */
@@ -165,7 +166,14 @@ describe('StaffEconomyPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' }),
+        provideFakeI18n({
+          'accounting.staffEconomy.legajo': 'Legajo {{ number }}',
+          // The key and its count, to compare the counts of the student panel.
+          'accounting.staffEconomy.history.count':
+            'accounting.staffEconomy.history.count {{ count }}',
+          'accounting.staffEconomy.history.truncated':
+            'accounting.staffEconomy.history.truncated {{ count }}',
+        }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         { provide: ExportService, useValue: exporter },
       ],
@@ -356,6 +364,34 @@ describe('StaffEconomyPageComponent', () => {
     expect(table?.textContent).toContain('152');
   });
 
+  /** Each figure of the student panel, as its label and value read. */
+  const figures = (): string[] =>
+    Array.from(host().querySelectorAll('generic-drawer .history-totals li')).map(
+      figure => figure.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+
+  it('tells the same count on the notice of a cut read, on the figures and on the status', async () => {
+    await answer(backend);
+    host().querySelector<HTMLButtonElement>('button.more')?.click();
+    await settle();
+    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    await settle();
+    // The student has more movements than one read takes: the read was cut.
+    await answer(url =>
+      url.endsWith('/economy/movements') ? { ...MOVEMENTS, totalElements: 5000 } : backend(url),
+    );
+
+    const drawer = host().querySelector('generic-drawer');
+    // The fake i18n prints the key and the count: every place counts the transactions read.
+    expect(figures()).toContain('accounting.staffEconomy.totals.movements 1');
+    expect(drawer?.querySelector('generic-callout')?.textContent).toContain(
+      'accounting.staffEconomy.history.truncated 1',
+    );
+    expect(drawer?.querySelector('[role="status"]')?.textContent).toContain(
+      'accounting.staffEconomy.history.count 1',
+    );
+  });
+
   it('opens every movement of the student of a row in a panel, for the whole course', async () => {
     await answer(backend);
     host().querySelector<HTMLButtonElement>('button.more')?.click();
@@ -380,6 +416,21 @@ describe('StaffEconomyPageComponent', () => {
     const list = drawer?.querySelector('app-staff-movements-table');
     expect(list?.textContent).toContain('151');
     expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+    // The figures of the student over the whole course: the balance, then the same totals as the
+    // period above the table, with the same names.
+    expect(figures()).toEqual([
+      'accounting.staffEconomy.totals.balance 152',
+      'accounting.staffEconomy.totals.movements 1',
+      'accounting.staffEconomy.totals.earned 0',
+      'accounting.staffEconomy.totals.spent −151',
+      'accounting.staffEconomy.totals.net −151',
+    ]);
+    // The count is shown once, among the figures: no line repeats it under them. The status for
+    // screen readers still announces it.
+    expect(drawer?.querySelector('.history-count')).toBeNull();
+    expect(drawer?.querySelector('[role="status"]')?.textContent).toContain(
+      'accounting.staffEconomy.history.count',
+    );
 
     // The close button of the panel takes it away, and the table behind it stays.
     drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();

@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, Mock, vi } from 'vitest';
@@ -9,7 +10,10 @@ import {
   CalibrationScope,
 } from '../../../../course-calibration/data-access/authoring-scope';
 import { CalibrationModelChoice } from '../../../../course-calibration/data-access/calibration-models';
-import { GoldenSetVersion } from '../../../../course-calibration/data-access/calibration.models';
+import {
+  GoldenSetDetail,
+  GoldenSetVersion,
+} from '../../../../course-calibration/data-access/calibration.models';
 import {
   fakeHttpResource,
   fakeResource,
@@ -41,10 +45,40 @@ const SETS = [
   { id: 'g2', name: 'Casos nuevos', version: 2, state: 'PUBLISHED', cases: [{}] },
 ];
 
+/** The case by case numbers of the institutional run r1. */
+const METRICS = [
+  {
+    run_id: 'r1',
+    case_id: 'c1',
+    dimension: 'CLARITY',
+    human_score: 80,
+    model_score: 62,
+    absolute_error: 18,
+    threshold: 10,
+  },
+];
+
+/** A version of the institutional golden set with two cases, as the admin API returns it. */
+const detailOf = (id: string, state: 'PUBLISHED' | 'DRAFT', ids: string[]): GoldenSetDetail => ({
+  id,
+  family_id: 'f1',
+  name: 'Casos base',
+  version: state === 'PUBLISHED' ? 1 : 2,
+  state,
+  cases: ids.map((caseId, index) => ({
+    id: caseId,
+    order: index + 1,
+    transcript: [{ role: 'STUDENT', content: 'Hola', position: 0 }],
+    reference_scores: { CLARITY: 80 },
+    score_justifications: {},
+  })),
+});
+
 interface Mounted {
+  goldenSets: Record<string, Mock>;
   runs: Record<string, unknown>;
   profileApi: { configure: Mock };
-  profile: { reload: Mock };
+  profile: { reload: Mock; error: WritableSignal<unknown> };
   templatesApi: { retire: Mock };
   calls: string[];
 }
@@ -73,6 +107,7 @@ function services(
         evaluator_promotion: { state: 'PROMOTED' },
       }),
     ),
+    metrics: vi.fn(() => of(METRICS)),
     startRun: vi.fn(() => {
       calls.push('start');
       return of({ id: 'r9', state: 'QUEUED' });
@@ -100,6 +135,19 @@ function services(
     templatesResource: () => fakeResource({ items: TEMPLATES }),
     retire: vi.fn(() => of(undefined)),
   };
+  const goldenSets = {
+    detail: vi.fn((id: string) =>
+      of(
+        id === 'g1'
+          ? detailOf('g1', 'PUBLISHED', ['a1', 'a2'])
+          : detailOf(id, 'DRAFT', ['b1', 'b2']),
+      ),
+    ),
+    nextVersion: vi.fn(() => of({ id: 'g9', version: 2 })),
+    updateCase: vi.fn(() => of({})),
+    publish: vi.fn(() => of(undefined)),
+    deleteDraft: vi.fn(() => of(undefined)),
+  };
   TestBed.configureTestingModule({
     providers: [
       platformCalibrationScope(),
@@ -108,12 +156,12 @@ function services(
       { provide: RubricTemplatesService, useValue: templatesApi },
       {
         provide: InstitutionalGoldenSetsService,
-        useValue: { goldenSetsResource: () => fakeResource({ items: SETS }) },
+        useValue: { goldenSetsResource: () => fakeResource({ items: SETS }), ...goldenSets },
       },
       { provide: PermissionsService, useValue: { can: () => true } },
     ],
   });
-  return { runs, profileApi, profile, templatesApi, calls };
+  return { goldenSets, runs, profileApi, profile, templatesApi, calls };
 }
 
 function models(target: unknown, targetError?: unknown): CalibrationModelChoice {
@@ -260,11 +308,113 @@ describe('platformCalibrationScope', () => {
       .runs.numbers('r1')
       .subscribe(value => (numbers = value));
     expect(runs['run']).toHaveBeenCalledWith('r1');
+    expect(runs['metrics']).toHaveBeenCalledWith('r1');
+    expect(numbers).toEqual({
+      metrics: METRICS,
+      byCriterion: [{ key: 'CLARITY', points: 1.2 }],
+      promotion: 'PROMOTED',
+    });
+  });
+
+  it('keeps the numbers per criterion when the back has no case by case endpoint yet (404)', () => {
+    const { runs } = services();
+    (runs['metrics'] as Mock).mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    let numbers: unknown;
+    scope()
+      .runs.numbers('r1')
+      .subscribe(value => (numbers = value));
     expect(numbers).toEqual({
       metrics: [],
       byCriterion: [{ key: 'CLARITY', points: 1.2 }],
       promotion: 'PROMOTED',
     });
+  });
+
+  it('keeps the numbers per criterion when the case by case endpoint fails another way', () => {
+    const { runs } = services();
+    (runs['metrics'] as Mock).mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    let numbers: unknown;
+    scope()
+      .runs.numbers('r1')
+      .subscribe(value => (numbers = value));
+    expect(numbers).toEqual({
+      metrics: [],
+      byCriterion: [{ key: 'CLARITY', points: 1.2 }],
+      promotion: 'PROMOTED',
+    });
+  });
+
+  it('saves the corrected scores as the next version of the institutional cases', () => {
+    const { goldenSets } = services();
+    let version: unknown;
+    scope()
+      .publishCorrections('g1', [
+        { case_id: 'a2', dimension: 'CLARITY', from: 80, to: 65, reason: 'Ajustado' },
+      ])
+      .subscribe(next => (version = next));
+
+    expect(goldenSets['nextVersion']).toHaveBeenCalledWith('g1');
+    expect(goldenSets['updateCase']).toHaveBeenCalledTimes(1);
+    const [versionId, caseId, input] = goldenSets['updateCase'].mock.calls[0] as [
+      string,
+      string,
+      { reference_scores: Record<string, number>; score_justifications: Record<string, string> },
+    ];
+    expect([versionId, caseId]).toEqual(['g9', 'b2']);
+    expect(input.reference_scores['CLARITY']).toBe(65);
+    expect(input.score_justifications['CLARITY']).toBe('Ajustado');
+    expect(goldenSets['publish']).toHaveBeenCalledWith('g9');
+    expect(version).toEqual({ id: 'g9', version: 2 });
+  });
+
+  it('removes the draft when saving the corrected scores fails half way', () => {
+    const { goldenSets } = services();
+    goldenSets['updateCase'].mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 422 })),
+    );
+    let failure: unknown;
+    scope()
+      .publishCorrections('g1', [
+        { case_id: 'a1', dimension: 'CLARITY', from: 80, to: 65, reason: 'x' },
+      ])
+      .subscribe({ error: (cause: unknown) => (failure = cause) });
+    expect((failure as HttpErrorResponse).status).toBe(422);
+    expect(goldenSets['deleteDraft']).toHaveBeenCalledWith('g9');
+    expect(goldenSets['publish']).not.toHaveBeenCalled();
+  });
+
+  it('survives every read failing: each list reports its own error and none throws', () => {
+    const failure = new HttpErrorResponse({ status: 500 });
+    const { runs, profile } = services();
+    profile.error.set(failure);
+    const history = fakeHttpResource<unknown>({ items: [] });
+    history.error.set(failure);
+    runs['runsResource'] = () => history;
+    const evaluator = fakeHttpResource<unknown>(null);
+    evaluator.error.set(failure);
+    runs['activeEvaluatorResource'] = () => evaluator;
+    const candidates = fakeHttpResource<unknown>(CANDIDATES);
+    candidates.error.set(failure);
+    runs['candidatesResource'] = () => candidates;
+
+    expect(scope().state()).toBe('unknown');
+    expect(scope().currentName()).toBe('');
+    expect(scope().evaluatorName?.()).toBe('');
+    expect(scope().runs.groups()).toBeUndefined();
+    expect(scope().runs.error()).toBe(failure);
+    expect(scope().models.failed()).toBe(true);
+    expect(scope().models.options()).toEqual([]);
+    expect(scope().models.defaultId()).toBe('');
+  });
+
+  it('links to the platform models and never misses its default', () => {
+    services();
+    expect(scope().models.manageLink()).toEqual(['/admin', 'llm', 'models']);
+    expect(scope().models.defaultMissing()).toBe(false);
   });
 
   it('retires a template through the templates endpoint', () => {

@@ -75,6 +75,11 @@ import {
 } from '../../data-access/practical-authoring-recovery.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import {
+  buildCsharpRefactoringSample,
+  CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
+  CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH,
+} from '../../data-access/sample-refactoring-csharp.fixture';
+import {
   BUG_FIXING_SAMPLE_MAIN_PATH,
   buildBugFixingSample,
 } from '../../data-access/sample-bug-fixing.fixture';
@@ -4066,6 +4071,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
     );
   });
 
+  it('creates a file at a nested relative path and derives the missing folders', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+    const page = fixture.componentInstance;
+    page.beginCreation('file');
+    page.newName.set('tests/refactoring.yml');
+    page.createEntry();
+    expect(page.creationError()).toBe('');
+    expect(page.draftFiles()).toEqual([{ path: 'tests/refactoring.yml', content: '' }]);
+    expect(page.selectedPath()).toBe('tests/refactoring.yml');
+    expect(page.worktree()).toEqual([{ name: 'tests', content: [{ name: 'refactoring.yml' }] }]);
+    expect(page.folderPaths()).toEqual([]);
+  });
+
   it('uses the filename and package path when creating from a Java template', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([]);
@@ -5270,7 +5289,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.activeTab()).toBe('content');
   });
 
-  it('infers directories from folder context and always creates at root from toolbar actions', () => {
+  it('creates a file from the toolbar button inside the selected folder', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'tests/.gitkeep', content: '' }]);
+    const page = fixture.componentInstance;
+    page.selectedFolder.set('tests');
+    const newFileButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.explorer-actions button[aria-label="Crear archivo"]',
+    )!;
+    newFileButton.click();
+    page.newName.set('refactoring.yml');
+    page.createEntry();
+    expect(page.selectedPath()).toBe('tests/refactoring.yml');
+  });
+
+  it('infers directories from folder context and creates at root when no folder is given', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'main/java/.gitkeep', content: '' }]);
     const page = fixture.componentInstance;
@@ -6408,6 +6441,65 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(component.selectedPath()).toBe(REFACTORING_SAMPLE_MAIN_PATH);
       expect(api.clearRefactoringPreview).toHaveBeenCalled();
       expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('loads the C# refactoring sample for a C# refactoring challenge, and offers none for other C# types', async () => {
+      challenge.language = 'CSHARP';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([], { type: 'REFACTORING' });
+        const readme = TestBed.inject(I18nPort).t(
+          'practicalAuthoringV2.loadSample.refactoringReadmeCsharp',
+        );
+
+        const component = fixture.componentInstance;
+        expect(component.sampleAvailable()).toBe(true);
+        await component.loadSample();
+
+        expect(readme).not.toBe('practicalAuthoringV2.loadSample.refactoringReadmeCsharp');
+        expect(component.draftFiles()).toEqual(buildCsharpRefactoringSample(readme));
+        expect(component.selectedPath()).toBe(CSHARP_REFACTORING_SAMPLE_MAIN_PATH);
+        expect(api.clearRefactoringPreview).toHaveBeenCalled();
+        fixture.destroy();
+
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([], { type: 'BUG_FIXING' });
+        expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+      } finally {
+        challenge.language = 'JAVA';
+      }
+    });
+
+    it('keeps the C# build files when the refactoring sample is loaded', async () => {
+      challenge.language = 'CSHARP';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(
+          [
+            { path: 'global.json', content: '{"sdk":{"version":"10.0.401"}}' },
+            { path: 'NuGet.Config', content: '<configuration/>' },
+            { path: 'src/Exercise/packages.lock.json', content: '{}' },
+            { path: 'visible/packages.lock.json', content: '{}' },
+            { path: 'tests/hidden/packages.lock.json', content: '{}' },
+            { path: 'src/Exercise/Solution.cs', content: 'class Solution {}' },
+          ],
+          { type: 'REFACTORING' },
+        );
+
+        const component = fixture.componentInstance;
+        await component.loadSample();
+
+        const paths = component.draftFiles().map(file => file.path);
+        expect(paths).toContain('global.json');
+        expect(paths).toContain('NuGet.Config');
+        expect(paths).toContain('src/Exercise/packages.lock.json');
+        expect(paths).toContain('visible/packages.lock.json');
+        expect(paths).toContain('tests/hidden/packages.lock.json');
+        expect(paths).not.toContain('src/Exercise/Solution.cs');
+        expect(paths).toContain(CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH);
+      } finally {
+        challenge.language = 'JAVA';
+      }
     });
 
     describe('TypeScript samples', () => {

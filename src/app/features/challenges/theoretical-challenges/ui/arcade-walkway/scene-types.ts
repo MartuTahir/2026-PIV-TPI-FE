@@ -7,6 +7,8 @@ export const ART = 'assets/theoretical-challenges/arcade';
 export interface SpriteSheet {
   image: string;
   frames: number;
+  /** Optional duration of each frame in seconds. */
+  frameSeconds?: number;
 }
 
 /** One parallax layer: the ground moves with the world, what is behind it slower. */
@@ -19,6 +21,10 @@ export interface BackgroundLayer {
 export interface SceneCharacter {
   idle: SpriteSheet;
   portrait: string;
+  /** Whether this sheet faces right instead of toward the player. */
+  facesRight?: boolean;
+  /** Visual size correction for art with different transparent margins. */
+  scale?: number;
 }
 
 /**
@@ -56,6 +62,8 @@ export interface SceneArt {
   door: string | null;
   /** The sign that falls when the quiz is over, in the scene's style. */
   sign: SceneSign;
+  /** Visible height of the matching pedestal artwork, in prop pixels. */
+  matchingBaseHeight?: number;
   /** The art of the mechanics, when the scene has its own; without it they are drawn in CSS. */
   props?: SceneProps;
   /** The heights of the walkway; without it the walkway is flat. */

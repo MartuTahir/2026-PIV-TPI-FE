@@ -287,20 +287,22 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   >
                     {{ 'theoretical.draftReview.newRequest' | t }}
                   </a>
-                  @if (summary.created > 0) {
-                    <a genericButton variant="primary" [routerLink]="bankLink()">
-                      {{ 'theoretical.draftReview.goToBank' | t }}
-                    </a>
+                  <!-- The way back to the bank, also when every question was already there. -->
+                  <a genericButton variant="primary" [routerLink]="bankLink()">
+                    {{ 'theoretical.draftReview.goToBank' | t }}
+                  </a>
+                  <!-- HU120: only an import with failures closes its summary, back to the card that
+                       retries them. After a clean one that card would offer to add them again. -->
+                  @if (summary.failed.length > 0) {
+                    <button
+                      genericIconButton
+                      type="button"
+                      [attr.aria-label]="'theoretical.draftReview.dismissImport' | t"
+                      (click)="dismissImport()"
+                    >
+                      <generic-icon name="close" />
+                    </button>
                   }
-                  <!-- HU120: the questions are already in the bank; closing only hides the summary. -->
-                  <button
-                    genericIconButton
-                    type="button"
-                    [attr.aria-label]="'theoretical.draftReview.dismissImport' | t"
-                    (click)="dismissImport()"
-                  >
-                    <generic-icon name="close" />
-                  </button>
                 </div>
               </generic-callout>
             }

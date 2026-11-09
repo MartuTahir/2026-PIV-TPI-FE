@@ -1,7 +1,8 @@
 <generic-drawer
   side="right"
   size="lg"
-  [(open)]="open"
+  [open]="open()"
+  (openChange)="requestOpen($event)"
   [title]="detail()?.rubric ?? ''"
   [subtitle]="detail()?.date ?? ''"
   [closeLabel]="'calibrationFlow.history.closeDetail' | t"
@@ -28,6 +29,30 @@
         </generic-callout>
       }
 
+      @if (editsError(); as failure) {
+        <generic-callout tone="danger" density="compact">
+          <p>
+            {{
+              (failure.kind === 'launch'
+                ? 'calibrationFlow.scoreEditor.launchFailedAfterPublish'
+                : 'calibrationFlow.scoreEditor.publishFailed'
+              ) | t: { version: failure.version ?? '' }
+            }}
+            {{ failure.detail }}
+          </p>
+          @if (failure.kind === 'launch') {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="launchingEdits()"
+              (click)="retryLaunch.emit()"
+            >
+              {{ 'calibrationFlow.scoreEditor.retryLaunch' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
+
       <generic-data-list [items]="facts()" [columns]="2" dense>
         <ng-template genericDataValue="maxToPass" let-item>
           <span class="with-help">
@@ -42,6 +67,19 @@
           </span>
         </ng-template>
       </generic-data-list>
+
+      @if (editing()) {
+        <app-score-editor
+          [rows]="editRows()"
+          [current]="accepted()"
+          [position]="editRun().n"
+          [total]="editRun().total"
+          (accepted)="acceptScores($event)"
+          (closed)="editorClosed()"
+          (kept)="keptEditing()"
+          (dirtyChange)="dirtyChange.emit($event)"
+        />
+      }
 
       @if (run.status === 'running') {
         <div class="running" role="status">
@@ -137,22 +175,41 @@
     </div>
 
     <div class="footer">
-      <generic-button variant="ghost" (click)="open.set(false)">
+      @if (editable() && !editing() && acceptedCount() > 0) {
+        <span class="accepted" role="status">{{ acceptedText() }}</span>
+        <generic-button variant="ghost" [disabled]="launchingEdits()" (click)="openEditor()">
+          {{ 'calibrationFlow.scoreEditor.review' | t }}
+        </generic-button>
+      }
+      <generic-button variant="ghost" [disabled]="launchingEdits()" (click)="requestOpen(false)">
         {{ 'calibrationFlow.common.close' | t }}
       </generic-button>
       @if (run.status === 'passed' && canActivate()) {
-        <generic-button variant="primary" (click)="activate.emit()">
+        <generic-button variant="primary" [disabled]="launchingEdits()" (click)="activate.emit()">
           {{ 'calibrationFlow.history.activate' | t }}
         </generic-button>
       }
-      @if (run.status === 'notPassed' && canAdjustScores()) {
-        <generic-button variant="secondary" (click)="adjustScores.emit()">
-          {{ 'calibrationFlow.history.adjustScores' | t }}
+      @if (editable() && (editing() || acceptedCount() === 0)) {
+        <generic-button
+          [variant]="run.status === 'passed' && canActivate() ? 'secondary' : 'primary'"
+          [disabled]="!editReady()"
+          (click)="openEditor()"
+        >
+          {{ 'calibrationFlow.scoreEditor.modify' | t }}
         </generic-button>
       }
-      @if (run.status === 'notPassed') {
-        <generic-button variant="primary" [disabled]="!canChange()" (click)="changeRubric.emit()">
-          {{ 'calibrationFlow.history.change' | t }}
+      @if (editable() && !editing() && acceptedCount() > 0) {
+        <generic-button
+          [variant]="run.status === 'passed' && canActivate() ? 'secondary' : 'primary'"
+          [disabled]="launchingEdits()"
+          (click)="launchAccepted()"
+        >
+          {{
+            (launchingEdits()
+              ? 'calibrationFlow.scoreEditor.launching'
+              : 'calibrationFlow.scoreEditor.launch'
+            ) | t
+          }}
         </generic-button>
       }
       @if ((run.status === 'serverFailed' || run.status === 'cancelled') && canRelaunch()) {
@@ -161,8 +218,8 @@
         </generic-button>
       }
     </div>
-    @if (run.status === 'notPassed' && !canChange()) {
-      <p class="hint not-yet">{{ 'calibrationFlow.history.changeNotYet' | t }}</p>
+    @if (editable() && editNote()) {
+      <p class="hint not-yet">{{ editNote() }}</p>
     }
     @if (run.status === 'passed' && !canActivate() && activateNote()) {
       <p class="hint not-yet">{{ activateNote() }}</p>

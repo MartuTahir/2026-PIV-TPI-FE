@@ -102,6 +102,37 @@ generic-select {
   vertical-align: middle;
 }
 
+.cloze-options {
+  max-height: 50vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.cloze-choice [popoverTrigger] {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 14ch;
+  min-height: 2.375rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--bg-app);
+  color: var(--tpi-text);
+  line-height: 1.4;
+}
+
+.cloze-choice [popoverTrigger]::after {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1px solid currentcolor;
+  border-bottom: 1px solid currentcolor;
+  content: '';
+  transform: rotate(45deg) translateY(-0.15rem);
+}
+
 .cloze-text .cloze-blank.cloze-number {
   width: 11ch;
 }

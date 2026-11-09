@@ -716,6 +716,21 @@ describe('ChallengeIntroPageComponent', () => {
       expect(root().textContent).toContain('Abrí el desafío desde el mapa');
     });
 
+    it('offers a visible way to the course map when the route misses the node', () => {
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.detectChanges();
+
+      const map = root().querySelector<HTMLAnchorElement>('[data-intro-map]');
+      expect(map).not.toBeNull();
+      expect(map?.closest('.actions')).not.toBeNull();
+      expect(map?.textContent).toContain('Ir al mapa del curso');
+      expect(map?.getAttribute('href')).toBe('/courses/course-1/general');
+    });
+
+    it('does not offer the map link when the route carries the node context', () => {
+      expect(root().querySelector('[data-intro-map]')).toBeNull();
+    });
+
     it('says to open from the map instead of warning about a life when the route misses the node', () => {
       setIntro({ retries: 0 });
       setHistory([own({ attemptsLeft: 1 }, ['FAILED'])]);
