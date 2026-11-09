@@ -8,6 +8,8 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
 `/courses/:cohortId/general[/sections/:sectionId]/challenge/new?nodeUnitId=…&returnUrl=…`
 (`roadmap/pages/challenge-node-create-page`), a full page with five steps:
 
+The page has no back link (`<app-page backHidden>`): «Cancelar» leads out to where the teacher came from and the breadcrumb is the way up, so the step keeps that height. Its title is the name of the challenge once the teacher writes it (or picks one from the pool), «Nuevo desafío» before that. The steps sit beside the title (only the current one says its name below 90rem), and «Atrás» / «Cancelar» / «Siguiente» stay in the bar fixed under the step, as on every screen.
+
 1. **Desafío**: create a new one (definition card of the challenge editor, without its
    practical fields) or use an existing one from the Motor pool; plus the node icon. The
    challenge title is the node name, validated with the stricter rule (2 to 80
@@ -24,7 +26,7 @@ Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supp
    (`ComposeQuizPageComponent` with `embedded`: no heading, steps or review of its own,
    the course from `courseCohortId`, and `save(id)` reporting `saved` instead of
    leaving). It stays on the page from the first step, hidden outside this one, so its
-   questions survive going back and forth. A quiz started must add up to go on; an
+   questions survive going back and forth. While the quiz is written now, the step gives the questions the room: «Armar ahora» / «Más tarde» sits in the head of the questions (the `quizHeadStart` slot of the composer) and keeps «Más tarde» switched off for a challenge that will be published, which cannot wait; the draw switch sits in the score bar with the other quiz modes; and why the step cannot go on (a quiz that does not add up, or no quiz for a challenge to publish) is a passing toast, not a fixed warning. A quiz started must add up to go on; an
    empty one counts as not configured. A practical challenge written now asks here its
    modality (with what it asks of the student) and its technologies, one row each: the
    pick, what it runs as (JavaScript shows its backend or frontend choice there, always

@@ -579,8 +579,8 @@ describe('COURSES_ROUTES', () => {
   });
 
   it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
-    // Two routes share the path: the managing one (professor) and the embedded student one, which
-    // the `canMatch` on the catalog capability keeps apart.
+    // Two routes share the path: the managing one (professor) and the student one, shown outside
+    // the course, which the `canMatch` on the catalog capability keeps apart.
     const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
@@ -589,12 +589,12 @@ describe('COURSES_ROUTES', () => {
       market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
     const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
-    const embedded = markets.find(market => market.data?.['embedded'] === true);
+    const student = markets.find(market => market.data?.['outsideCourse'] === true);
 
     expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(student?.canActivate).toEqual([cohortStudentGuard]);
     expect(resolveOf(managing)(route)).toBe('c-7');
-    expect(resolveOf(embedded)(route)).toBe('c-7');
+    expect(resolveOf(student)(route)).toBe('c-7');
   });
 
   it('embeds the course market for students under the student guard, except for catalog managers', () => {
