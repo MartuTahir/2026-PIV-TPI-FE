@@ -21,6 +21,8 @@ import type { CoinAdjustmentDraft } from '../../data-access/coin-adjustment';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { argentinaDay } from '../../data-access/staff-economy';
+import { MAX_MOVEMENT_PAGES } from '../../data-access/staff-economy.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { StaffEconomyTotalsComponent } from '../../ui/staff-economy-totals/staff-economy-totals.component';
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
@@ -733,6 +735,42 @@ describe('StaffEconomyPageComponent', () => {
       const [data] = exporter.exportToCsv.mock.calls[0] as [Record<string, unknown>[]];
       expect(data.length).toBe(13);
       expect(exportButton()?.disabled).toBe(false);
+    });
+
+    it('warns when the export of a paged list stopped at the most pages it reads', async () => {
+      const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+      const movements = (): TestRequest[] =>
+        http.match(request => request.url.endsWith('/economy/movements'));
+      await settle();
+      movements()[0].flush({
+        content: purchases.slice(0, 10),
+        page: 0,
+        size: 10,
+        totalElements: 13,
+        totalPages: 2,
+      });
+      await answer(backend);
+
+      exportButton()?.click();
+      await settle();
+      const pages = MAX_MOVEMENT_PAGES + 1;
+      for (let page = 0; page < MAX_MOVEMENT_PAGES; page++) {
+        http
+          .expectOne(
+            r => r.url.endsWith('/economy/movements') && r.params.get('page') === `${page}`,
+          )
+          .flush({
+            content: page === 0 ? purchases : [],
+            page,
+            size: 100,
+            totalElements: pages * 100,
+            totalPages: pages,
+          });
+      }
+      await answer(backend);
+
+      expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledWith('accounting.staffEconomy.export.cut');
     });
 
     it('exports every filtered transaction, not only the page, with translated headers', async () => {

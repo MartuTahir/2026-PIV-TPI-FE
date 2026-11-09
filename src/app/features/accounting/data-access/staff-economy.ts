@@ -118,7 +118,9 @@ export const MOVEMENT_FILTERS = {
   auction: { movement_type: ['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT'] },
   goal: { movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT'] },
   // A store chest is paid as a direct purchase; the prize of the chest minigame of the map, alone.
-  chest: { movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_REWARD_CREDIT'] },
+  chest: {
+    movement_type: ['DIRECT_PURCHASE_DEBIT', 'CHEST_COIN_PRIZE_CREDIT', 'CHEST_REWARD_CREDIT'],
+  },
   lives: { resource: ['LIVES'] },
   items: {
     movement_type: [
@@ -220,9 +222,11 @@ const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
   CHALLENGE_ADJUSTMENT_DEBIT: CHIPS.adjustment,
   DIRECT_PURCHASE_DEBIT: CHIPS.purchase,
   AUCTION_WIN_DEBIT: CHIPS.auction,
+  AUCTION_LOSING_BID_DEBIT: CHIPS.auction,
   COLLECTIVE_PURCHASE_DEBIT: CHIPS.goal,
   COLLECTIVE_FORFEIT_DEBIT: CHIPS.goal,
   CHEST_REWARD_CREDIT: CHIPS.chest,
+  CHEST_COIN_PRIZE_CREDIT: CHIPS.chest,
   COINS_REVERSAL: CHIPS.reversal,
   MANUAL_GRANT_CREDIT: CHIPS.manual,
   MANUAL_GRANT_DEBIT: CHIPS.manual,

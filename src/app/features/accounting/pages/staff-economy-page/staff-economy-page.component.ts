@@ -912,8 +912,11 @@ export class StaffEconomyPageComponent {
     this.economy
       .movements(query)
       .pipe(
-        map(read => joinStaffTransactions(toStaffMovements(read.content))),
-        switchMap(transactions => {
+        map(read => ({
+          transactions: joinStaffTransactions(toStaffMovements(read.content)),
+          cut: read.cut,
+        })),
+        switchMap(({ transactions, cut }) => {
           const window = salesWindow(transactions);
           // Without the sales the purchases keep their plain title, as in the list.
           const sales = window
@@ -922,13 +925,13 @@ export class StaffEconomyPageComponent {
                 catchError(() => of(new Map<string, BackendSale>())),
               )
             : of(new Map<string, BackendSale>());
-          return sales.pipe(map(byOrder => ({ transactions, byOrder })));
+          return sales.pipe(map(byOrder => ({ transactions, cut, byOrder })));
         }),
         finalize(() => this.exporting.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ transactions, byOrder }) => {
+        next: ({ transactions, cut, byOrder }) => {
           const chests = chestOrdersOf(byOrder);
           this.writeCsv(
             applyDirectionAndAmount(
@@ -939,6 +942,14 @@ export class StaffEconomyPageComponent {
             byOrder,
             chests,
           );
+          // The paged list shows no notice of the cut: the file would be short without a word.
+          if (cut) {
+            this.toast.warning(
+              this.i18n.t('accounting.staffEconomy.export.cut', {
+                count: String(transactions.length),
+              }),
+            );
+          }
         },
         error: (error: unknown) => {
           const kind = toAccountingLoadError(error).kind;

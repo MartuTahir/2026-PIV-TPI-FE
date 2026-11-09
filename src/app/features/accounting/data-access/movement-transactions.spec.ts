@@ -138,6 +138,13 @@ describe('transactionRef', () => {
     );
   });
 
+  it('names the order of a store chest by its coins prize, even without Mercado', () => {
+    expect(transactionRef(phaseOf('CHEST_COIN_PRIZE_CREDIT'), 'O-1')).toBe('order:o-1');
+    expect(orderOrigin('order:o-1', ['DIRECT_PURCHASE_DEBIT', 'CHEST_COIN_PRIZE_CREDIT'])).toBe(
+      'chest',
+    );
+  });
+
   it('names the order of a losing bid that pays, as an auction', () => {
     expect(phaseOf('AUCTION_LOSING_BID_DEBIT')).toBe('order');
     expect(orderOrigin('order:o-1', ['AUCTION_LOSING_BID_DEBIT'])).toBe('auction');
@@ -154,7 +161,7 @@ describe('partRank', () => {
     const ranks = [
       partRank('xp'),
       partRank('coins', 'DIRECT_PURCHASE_DEBIT'),
-      partRank('coins', 'CHEST_REWARD_CREDIT'),
+      partRank('coins', 'CHEST_COIN_PRIZE_CREDIT'),
       partRank('lives'),
       partRank('items'),
     ];

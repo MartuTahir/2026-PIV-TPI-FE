@@ -375,6 +375,11 @@ describe('movement origin and state', () => {
     const [prize] = rowOf([coin('c', 150, at, null, 'CHEST_REWARD_CREDIT')]);
 
     expect(prize.title).toBe('Recompensa del cofre en el mapa');
+    const [store] = rowOf([coin('s', 30, at, null, 'CHEST_COIN_PRIZE_CREDIT')]);
+    expect(store.title).toBe('Premio en monedas de un cofre');
+    const [bid] = rowOf([coin('b', -20, at, null, 'AUCTION_LOSING_BID_DEBIT')]);
+    expect(bid.title).toBe('Oferta perdedora cobrada en una subasta');
+    expect(bid.auction).toBe(true);
     expect(prize.reversal).toBe(false);
     expect(summarizeMovements([prize]).coinsGained).toBe(150);
   });
@@ -963,6 +968,24 @@ describe('one row per transaction', () => {
     ]);
   });
 
+  it('keeps the coins a store chest gave under its debit, and calls it a chest without Mercado', () => {
+    const prize: BackendCoinsMovement = {
+      ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_COIN_PRIZE_CREDIT'),
+      sourceReferenceId: 'o-1',
+    };
+    const rows = joinWalletTransactions(
+      toWalletMovements(
+        [prize, purchaseDebit('c1', 'o-1', '2026-10-10T10:00:00Z')],
+        [],
+        translateEs,
+      ),
+      translateEs,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, title: 'Cofre de Mercado' });
+    expect(rows[0].legs?.map(leg => leg.amount)).toEqual([30]);
+  });
+
   describe('coins balance of a row', () => {
     const at = '2026-10-10T10:00:00Z';
     const withBalance = (
@@ -996,7 +1019,7 @@ describe('one row per transaction', () => {
 
     it('is the one left after the prize of a chest, not after its debit', () => {
       const prize: BackendCoinsMovement = {
-        ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_REWARD_CREDIT'),
+        ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_COIN_PRIZE_CREDIT'),
         sourceReferenceId: 'o-1',
       };
       const [chest] = joinWalletTransactions(
@@ -1101,7 +1124,7 @@ describe('one row per transaction', () => {
 
     it('lists a chest on both sides, as the totals count it', () => {
       const prize: BackendCoinsMovement = {
-        ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_REWARD_CREDIT'),
+        ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_COIN_PRIZE_CREDIT'),
         sourceReferenceId: 'o-1',
       };
       const rows = joinWalletTransactions(

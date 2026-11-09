@@ -17086,10 +17086,12 @@
           "CHALLENGE_CREDIT": "Challenge completed",
           "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
           "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "AUCTION_LOSING_BID_DEBIT": "Losing bid charged in an auction",
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
           "CHEST_REWARD_CREDIT": "Map chest reward",
+          "CHEST_COIN_PRIZE_CREDIT": "Coins prize of a chest",
           "MANUAL_GRANT_CREDIT": "Manual credit",
           "MANUAL_GRANT_DEBIT": "Manual debit"
         },
@@ -17219,7 +17221,7 @@
       "loadErrorTitle": "We could not load the movements",
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
-      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "truncated": "Only the {{ count }} most recent transactions of the period are shown. Pick a shorter period to see the rest.",
       "history": {
         "open": "See every movement of {{ student }}",
         "subtitle": "Every movement in the course",
@@ -17364,6 +17366,7 @@
       "export": {
         "button": "Export",
         "filenamePrefix": "economy-movements",
+        "cut": "Only the {{ count }} most recent transactions were exported: the period has more. Pick a shorter period to export the rest.",
         "failed": "The movements could not be exported. Try again in a few seconds.",
         "col": {
           "date": "Date and time",

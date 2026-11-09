@@ -402,6 +402,33 @@ describe('joinStaffTransactions', () => {
     expect(chipOf(rows[0], new Set()).label).toBe('chest');
   });
 
+  it('joins a store chest with the coins it gave, under its debit, and calls it a chest', () => {
+    const prize = coinsRow(
+      {
+        id: 'c7',
+        movementType: 'CHEST_COIN_PRIZE_CREDIT',
+        amount: 30,
+        sourceReferenceId: 'ORDER-1',
+        createdDatetime: '2026-10-08T21:48:00Z',
+      },
+      'order:order-1',
+    );
+    const rows = joinStaffTransactions(toStaffMovements([prize, debit]));
+    expect(rows.map(row => [row.id, row.legs?.map(leg => leg.amount)])).toEqual([
+      ['coins-c1', [30]],
+    ]);
+    // The prize says it is a chest even when Mercado's sales could not be read.
+    expect(chipOf(rows[0], new Set()).label).toBe('chest');
+  });
+
+  it('names a losing bid that pays as an auction', () => {
+    const [bid] = toStaffMovements([
+      coinsRow({ movementType: 'AUCTION_LOSING_BID_DEBIT', amount: -20 }, 'order:o-5'),
+    ]);
+    expect(bid.chip.label).toBe('auction');
+    expect(bid.titleKey).toBe('accounting.movements.kinds.coins.AUCTION_LOSING_BID_DEBIT');
+  });
+
   it('joins by the transaction_ref of Accounting, not by the reference of each entry', () => {
     const rows = joinStaffTransactions(
       toStaffMovements([

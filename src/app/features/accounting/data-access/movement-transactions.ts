@@ -35,9 +35,9 @@ export type TransactionPhase = 'order' | 'attempt' | 'fix' | 'undo';
 
 /** Phase of each ledger type (coins, lives and items, whose names never collide). */
 const PHASES: Readonly<Record<string, TransactionPhase>> = {
-  // A Mercado order: the coins it cost, the life or the item it gave.
-  // TODO(tpi-accounting#419): the coins prize of a store chest gets its own type, an 'order'.
+  // A Mercado order: the coins it cost, the life, the item or the coins (of a store chest) it gave.
   DIRECT_PURCHASE_DEBIT: 'order',
+  CHEST_COIN_PRIZE_CREDIT: 'order',
   AUCTION_WIN_DEBIT: 'order',
   // A losing bid of an auction where the losing bids pay (tpi-accounting#453).
   AUCTION_LOSING_BID_DEBIT: 'order',
@@ -95,13 +95,15 @@ const ORIGINS: Readonly<Record<string, OrderOrigin>> = {
   AUCTION_LOSING_BID_DEBIT: 'auction',
   COLLECTIVE_PURCHASE_DEBIT: 'goal',
   COLLECTIVE_FORFEIT_DEBIT: 'goal',
-  // TODO(tpi-accounting#419): the coins prize of a store chest, 'chest', once its type exists.
+  // Only a store chest gives coins: its prize tells the order is a chest without Mercado.
+  CHEST_COIN_PRIZE_CREDIT: 'chest',
 };
 
 /**
  * Origin of an order from the types of its movements. A chest is paid as a direct purchase, so
- * Accounting cannot tell it: `chestOrders` (from Mercado, lower case) names the chest orders.
- * Undefined when nothing says it: an item whose debit is not in the list.
+ * its debit cannot tell it: `chestOrders` (from Mercado, lower case) names the chest orders, and
+ * so does a coins prize, which only a chest gives. Undefined when nothing says it: an item whose
+ * debit is not in the list.
  */
 export function orderOrigin(
   ref: string | null | undefined,
@@ -171,7 +173,7 @@ const PART_RANK: Readonly<Record<string, number>> = { xp: 0, coins: 1, lives: 3,
 
 /** Rank of a part by its resource and ledger type; lower goes first. */
 export function partRank(resource: string, type?: string | null): number {
-  return (PART_RANK[resource] ?? PART_RANK['items']) + (type === 'CHEST_REWARD_CREDIT' ? 1 : 0);
+  return (PART_RANK[resource] ?? PART_RANK['items']) + (type === 'CHEST_COIN_PRIZE_CREDIT' ? 1 : 0);
 }
 
 /**
