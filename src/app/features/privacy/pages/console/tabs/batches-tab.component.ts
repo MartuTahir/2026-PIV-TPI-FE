@@ -21,6 +21,8 @@ import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { DataBatch } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { MaskedPersonListComponent } from '../../../ui/masked-person-list/masked-person-list.component';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarantine'] as const;
@@ -35,6 +37,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
   selector: 'app-privacy-batches-tab',
   standalone: true,
   imports: [
+    HelpHintComponent,
     ConfirmFlowDialogComponent,
     ErrorStateComponent,
     GenericBadge,
@@ -105,7 +108,10 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
       }
     </div>
 
-    <h3>{{ 'privacy.batches.list' | t }}</h3>
+    <div class="title-row">
+      <h3>{{ 'privacy.batches.list' | t }}</h3>
+      <app-help-hint [topic]="help.batches" />
+    </div>
     @if (batches.error()) {
       <app-error-state
         [description]="'privacy.batches.loadError' | t"
@@ -172,6 +178,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
   styleUrl: './batches-tab.component.css',
 })
 export class BatchesTabComponent {
+  protected readonly help = PRIVACY_HELP_TOPICS;
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);

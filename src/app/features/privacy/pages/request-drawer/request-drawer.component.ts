@@ -50,6 +50,8 @@ import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm
 import { DeadlineSemaphoreComponent } from '../../ui/deadline-semaphore/deadline-semaphore.component';
 import { ExecutionResponsesListComponent } from '../../ui/execution-responses-list/execution-responses-list.component';
 import { RequestTimelineComponent } from '../../ui/request-timeline/request-timeline.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PRIVACY_HELP_TOPICS } from '../../help-topics';
 
 /** Stable codes of the norm that backs a rejection or a partial decision. */
 export const DECISION_NORMS = [
@@ -75,6 +77,7 @@ const JUSTIFICATION_CODES = ['UNCLASSIFIED_DATA', 'SERVICE_ERROR', 'LEGAL_BASIS'
   selector: 'app-request-drawer',
   standalone: true,
   imports: [
+    HelpHintComponent,
     AppliedTermsTableComponent,
     ConfirmFlowDialogComponent,
     DeadlineSemaphoreComponent,
@@ -99,6 +102,7 @@ const JUSTIFICATION_CODES = ['UNCLASSIFIED_DATA', 'SERVICE_ERROR', 'LEGAL_BASIS'
   styleUrl: './request-drawer.component.css',
 })
 export class RequestDrawerComponent {
+  protected readonly help = PRIVACY_HELP_TOPICS;
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);
   protected readonly flow = createConfirmFlow();

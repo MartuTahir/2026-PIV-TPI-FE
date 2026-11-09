@@ -8,6 +8,8 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PRIVACY_HELP_TOPICS } from '../../help-topics';
 import { TPipe } from '../../../../core/i18n';
 import { CLOSED_STATUSES } from '../../data-access/privacy.models';
 import { MyPrivacyStore } from '../../data-access/my-privacy.store';
@@ -26,6 +28,7 @@ import { RequestFormComponent } from '../request-form/request-form.component';
   selector: 'app-my-privacy-panel',
   standalone: true,
   imports: [
+    HelpHintComponent,
     AaipLegendComponent,
     AiConsentPanelComponent,
     AppliedTermsTableComponent,
@@ -45,6 +48,7 @@ import { RequestFormComponent } from '../request-form/request-form.component';
   styleUrl: './my-privacy-panel.component.css',
 })
 export class MyPrivacyPanelComponent {
+  protected readonly help = PRIVACY_HELP_TOPICS;
   protected readonly store = inject(MyPrivacyStore);
 
   protected readonly overview = computed(() => this.store.overview.value());

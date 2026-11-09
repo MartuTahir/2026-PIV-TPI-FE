@@ -23,7 +23,10 @@
 
   <generic-card>
     <section aria-labelledby="privacy-form-title" class="section">
-      <h3 id="privacy-form-title">{{ 'privacy.form.title' | t }}</h3>
+      <div class="title-row">
+        <h3 id="privacy-form-title">{{ 'privacy.form.title' | t }}</h3>
+        <app-help-hint [topic]="help.deadline" />
+      </div>
       <p class="lead">{{ 'privacy.form.lead' | t }}</p>
       <app-privacy-request-form
         [terms]="overview()?.terms"
@@ -42,7 +45,10 @@
 
   <generic-card>
     <section aria-labelledby="privacy-objections-title" class="section">
-      <h3 id="privacy-objections-title">{{ 'privacy.objections.title' | t }}</h3>
+      <div class="title-row">
+        <h3 id="privacy-objections-title">{{ 'privacy.objections.title' | t }}</h3>
+        <app-help-hint [topic]="help.objections" />
+      </div>
       <p class="lead">{{ 'privacy.objections.lead' | t }}</p>
       <app-objections-panel />
     </section>
@@ -50,7 +56,10 @@
 
   <generic-card>
     <section aria-labelledby="privacy-ai-title" class="section">
-      <h3 id="privacy-ai-title">{{ 'privacy.ai.title' | t }}</h3>
+      <div class="title-row">
+        <h3 id="privacy-ai-title">{{ 'privacy.ai.title' | t }}</h3>
+        <app-help-hint [topic]="help.aiConsent" />
+      </div>
       <app-ai-consent-panel />
     </section>
   </generic-card>

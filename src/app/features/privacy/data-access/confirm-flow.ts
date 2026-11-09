@@ -39,6 +39,8 @@ export class ConfirmFlow {
   readonly pending = signal<ConfirmRequest | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
+  /** The back end refused because the resolver has no authenticator app (needs TOTP). */
+  readonly totpMissing = signal(false);
 
   constructor(
     private readonly i18n: I18nPort,
@@ -47,6 +49,7 @@ export class ConfirmFlow {
 
   ask(request: ConfirmRequest): void {
     this.error.set('');
+    this.totpMissing.set(false);
     this.pending.set(request);
   }
 
@@ -55,6 +58,7 @@ export class ConfirmFlow {
     const request = this.pending();
     this.pending.set(null);
     this.error.set('');
+    this.totpMissing.set(false);
     request?.cancelled?.();
   }
 
@@ -63,6 +67,7 @@ export class ConfirmFlow {
     if (!request || this.busy()) return;
     this.busy.set(true);
     this.error.set('');
+    this.totpMissing.set(false);
     request.run(confirmation).subscribe({
       next: () => {
         this.busy.set(false);
@@ -72,6 +77,9 @@ export class ConfirmFlow {
       },
       error: (error: unknown) => {
         this.busy.set(false);
+        this.totpMissing.set(
+          error instanceof ApiError && error.code === 'USERS_PRIVACY_TOTP_REQUIRED',
+        );
         this.error.set(
           request.errorText?.(error) ??
             (error instanceof ApiError ? error.message : this.i18n.t('privacy.errors.generic')),

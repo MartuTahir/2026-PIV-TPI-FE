@@ -17,3 +17,9 @@ generic-stepper {
   display: block;
   margin-block: var(--space-4, 1rem);
 }
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}

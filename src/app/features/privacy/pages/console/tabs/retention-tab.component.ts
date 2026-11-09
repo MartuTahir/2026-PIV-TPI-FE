@@ -20,6 +20,8 @@ import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { PrivacyScope } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as const;
@@ -33,6 +35,7 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
   selector: 'app-privacy-retention-tab',
   standalone: true,
   imports: [
+    HelpHintComponent,
     ConfirmFlowDialogComponent,
     ErrorStateComponent,
     GenericBadge,
@@ -46,7 +49,10 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h3>{{ 'privacy.retention.holds' | t }}</h3>
+    <div class="title-row">
+      <h3>{{ 'privacy.retention.holds' | t }}</h3>
+      <app-help-hint [topic]="help.retention" />
+    </div>
     <p class="lead">{{ 'privacy.retention.holdsLead' | t }}</p>
 
     <div class="place">
@@ -165,6 +171,7 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
   styleUrl: './retention-tab.component.css',
 })
 export class RetentionTabComponent {
+  protected readonly help = PRIVACY_HELP_TOPICS;
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);

@@ -74,7 +74,12 @@
               </generic-button>
             }
           } @else {
-            <generic-callout tone="info">{{ 'privacy.drawer.elevation.lead' | t }}</generic-callout>
+            <div class="title-row">
+              <generic-callout tone="info">
+                {{ 'privacy.drawer.elevation.lead' | t }}
+              </generic-callout>
+              <app-help-hint [topic]="help.elevation" />
+            </div>
             <generic-button variant="primary" [disabled]="!canAct()" (click)="unlock()">
               {{ 'privacy.drawer.elevation.button' | t }}
             </generic-button>

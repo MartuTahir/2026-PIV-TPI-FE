@@ -246,6 +246,18 @@ describe('StrongConfirmationDialogComponent', () => {
     expect(dialog.ready()).toBe(false);
   });
 
+  it('shows the way to turn the app on when the back end refuses for lack of it', () => {
+    const { fixture } = atCodeStep();
+    fixture.componentRef.setInput('totpMissing', true);
+    fixture.componentRef.setInput(
+      'error',
+      'Para resolver pedidos necesitás la verificación en dos pasos.',
+    );
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('Activar en Perfil → Seguridad');
+    expect(text(fixture)).not.toContain('Para resolver pedidos necesitás la verificación');
+  });
+
   it('lets a resolver with the authenticator app go on', () => {
     request.mockReturnValue(of({ method: 'TOTP', maskedEmail: null } as CodeDelivery));
     const { dialog } = atCodeStep({ requiresTotp: true });

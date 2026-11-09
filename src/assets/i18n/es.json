@@ -40415,6 +40415,56 @@
         "PENDING_INTEGRATION": "Pendiente de integración",
         "DISABLED": "No se espera"
       }
+    },
+    "help": {
+      "deadline": {
+        "title": "Plazo de respuesta",
+        "step1": "Es el tiempo que tiene la institución para contestarte.",
+        "step2": "Para ver tus datos son 10 días corridos; para lo demás, 5 días hábiles.",
+        "step3": "Si pasa el plazo y no te respondieron, podés reclamar ante la AAIP; igual tienen que contestarte."
+      },
+      "categories": {
+        "title": "Qué pasa con cada dato",
+        "step1": "Cada dato tiene un destino distinto cuando pedís que lo borren.",
+        "step2": "Algunos se borran al instante y otros se separan de tu persona y se borran con el tiempo.",
+        "step3": "Los que la ley obliga a guardar quedan bloqueados hasta que vence su plazo."
+      },
+      "objections": {
+        "title": "Frenar un uso al instante",
+        "step1": "Son cosas que podés frenar cuando quieras, sin pedir permiso.",
+        "step2": "Se aplican en el momento.",
+        "step3": "Podés volver a activarlas cuando quieras."
+      },
+      "aiConsent": {
+        "title": "Inteligencia artificial externa",
+        "step1": "Para algunas funciones enviamos tu texto a un proveedor externo de IA.",
+        "step2": "Empieza desactivado hasta que lo permitas.",
+        "step3": "Si lo retirás, algunas funciones dejan de andar, pero tu nota no cambia."
+      },
+      "elevation": {
+        "title": "Desbloqueo de datos",
+        "step1": "Es un permiso corto para ver los datos de una persona.",
+        "step2": "Dura 10 minutos y cada lectura queda registrada.",
+        "step3": "Se pide con tu contraseña y un código de verificación."
+      },
+      "retention": {
+        "title": "Retención de datos",
+        "step1": "Frena el borrado de una persona (por un reclamo, una revisión de nota o una orden judicial).",
+        "step2": "Queda «poniéndose» hasta que todos los servicios la confirman.",
+        "step3": "Mientras tanto no sale ningún borrado."
+      },
+      "batches": {
+        "title": "Lotes de borrado",
+        "step1": "Un lote borra los datos de varias personas a la vez y lo aprueban dos admins distintos.",
+        "step2": "Después hay una cuarentena de seguridad (72 horas por defecto) que empieza con la segunda aprobación.",
+        "step3": "Podés cancelarlo mientras dura la espera."
+      },
+      "sweep": {
+        "title": "Barrido por vencimiento",
+        "step1": "Borra o anonimiza lo que ya cumplió su plazo.",
+        "step2": "Empezá con la corrida de prueba: cuenta qué pasaría sin cambiar nada.",
+        "step3": "La corrida real pide escribir SWEEP."
+      }
     }
   }
 }

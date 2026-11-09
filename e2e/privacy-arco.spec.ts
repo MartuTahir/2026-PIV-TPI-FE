@@ -52,7 +52,7 @@ async function confirmDialog(page: Page, password: string, typedScope?: string):
   await dialog.getByLabel('Tu contraseña').fill(password);
   // Step 1: the password asks for the code; step 2 takes the code (the mock accepts 000000).
   await dialog.getByRole('button', { name: 'Enviar código' }).click();
-  await expect(dialog.getByText(/Te enviamos un código a tu correo/)).toBeVisible();
+  await expect(dialog.getByLabel('Dígito 1 de 6')).toBeVisible();
   await dialog.getByLabel('Dígito 1 de 6').click();
   await page.keyboard.type('000000');
   if (typedScope) await dialog.getByLabel(/Para seguir, escribí/).fill(typedScope);
@@ -148,7 +148,7 @@ test('a wrong confirmation is told inside the dialog and nothing changes', async
   // A wrong code is told at step 2.
   await dialog.getByLabel('Tu contraseña').fill('admin123');
   await dialog.getByRole('button', { name: 'Enviar código' }).click();
-  await expect(dialog.getByText(/Te enviamos un código a tu correo/)).toBeVisible();
+  await expect(dialog.getByLabel('Dígito 1 de 6')).toBeVisible();
   await dialog.getByLabel('Dígito 1 de 6').click();
   await page.keyboard.type('111111');
   await dialog.getByRole('button').last().click();

@@ -146,7 +146,7 @@ type Step = 'password' | 'code';
       @if (sendError()) {
         <generic-callout tone="danger" [live]="true">{{ sendError() | t }}</generic-callout>
       }
-      @if (error()) {
+      @if (error() && !needsApp()) {
         <generic-callout tone="danger" [live]="true">{{ error() }}</generic-callout>
       }
 
@@ -202,6 +202,8 @@ export class StrongConfirmationDialogComponent {
   readonly destructive = input(false);
   /** The action is of a resolver: it needs the authenticator app, an e-mailed code is refused. */
   readonly requiresTotp = input(false);
+  /** The back end said the resolver has no authenticator app: the error comes with the way to turn it on. */
+  readonly totpMissing = input(false);
   readonly busy = input(false);
   /** Message of the last failure of the action, already in the person language. */
   readonly error = input('');
@@ -222,7 +224,9 @@ export class StrongConfirmationDialogComponent {
 
   /** The code was mailed but this action will only take one from the authenticator app. */
   protected readonly needsApp = computed(
-    () => this.requiresTotp() && this.delivery() !== null && this.delivery()?.method !== 'TOTP',
+    () =>
+      this.totpMissing() ||
+      (this.requiresTotp() && this.delivery() !== null && this.delivery()?.method !== 'TOTP'),
   );
   protected readonly expired = computed(() => {
     const at = this.expiresAt();

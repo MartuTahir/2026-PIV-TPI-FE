@@ -40415,6 +40415,56 @@
         "PENDING_INTEGRATION": "Pendente de integração",
         "DISABLED": "Não é esperado"
       }
+    },
+    "help": {
+      "deadline": {
+        "title": "Prazo de resposta",
+        "step1": "É o tempo que a instituição tem para responder você.",
+        "step2": "Para ver seus dados são 10 dias corridos; para o resto, 5 dias úteis.",
+        "step3": "Se o prazo passar sem resposta, você pode reclamar à AAIP; mesmo assim eles têm que responder."
+      },
+      "categories": {
+        "title": "O que acontece com cada dado",
+        "step1": "Cada dado tem um destino diferente quando você pede que seja apagado.",
+        "step2": "Alguns são apagados na hora; outros são separados de você e apagados com o tempo.",
+        "step3": "Os que a lei obriga a guardar ficam bloqueados até vencer o prazo."
+      },
+      "objections": {
+        "title": "Parar um uso na hora",
+        "step1": "São coisas que você pode parar quando quiser, sem pedir permissão.",
+        "step2": "Valem na hora.",
+        "step3": "Você pode ativá-las de novo quando quiser."
+      },
+      "aiConsent": {
+        "title": "Inteligência artificial externa",
+        "step1": "Para algumas funções enviamos seu texto a um provedor externo de IA.",
+        "step2": "Começa desativado até você permitir.",
+        "step3": "Se você retirar, algumas funções param, mas sua nota não muda."
+      },
+      "elevation": {
+        "title": "Desbloqueio de dados",
+        "step1": "É uma permissão curta para ver os dados de uma pessoa.",
+        "step2": "Dura 10 minutos e cada leitura fica registrada.",
+        "step3": "É pedida com sua senha e um código de verificação."
+      },
+      "retention": {
+        "title": "Retenção de dados",
+        "step1": "Freia a eliminação de uma pessoa (por uma reclamação, revisão de nota ou ordem judicial).",
+        "step2": "Fica «sendo colocada» até todos os serviços confirmarem.",
+        "step3": "Enquanto isso nenhuma eliminação sai."
+      },
+      "batches": {
+        "title": "Lotes de eliminação",
+        "step1": "Um lote apaga os dados de várias pessoas de uma vez e dois admins diferentes aprovam.",
+        "step2": "Depois há uma quarentena de segurança (72 horas por padrão) que começa com a segunda aprovação.",
+        "step3": "Você pode cancelar enquanto a espera durar."
+      },
+      "sweep": {
+        "title": "Varredura por vencimento",
+        "step1": "Apaga ou anonimiza o que já cumpriu o prazo.",
+        "step2": "Comece pela execução de teste: conta o que aconteceria sem mudar nada.",
+        "step3": "A execução real pede para digitar SWEEP."
+      }
     }
   }
 }

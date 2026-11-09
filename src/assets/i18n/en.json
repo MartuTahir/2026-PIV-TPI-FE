@@ -40415,6 +40415,56 @@
         "PENDING_INTEGRATION": "Pending integration",
         "DISABLED": "Not expected"
       }
+    },
+    "help": {
+      "deadline": {
+        "title": "Response deadline",
+        "step1": "It is the time the institution has to answer you.",
+        "step2": "To see your data it is 10 calendar days; for everything else, 5 business days.",
+        "step3": "If the deadline passes without an answer you can complain to the AAIP; they still have to answer you."
+      },
+      "categories": {
+        "title": "What happens to each datum",
+        "step1": "Each datum has a different fate when you ask for it to be erased.",
+        "step2": "Some are erased at once; others are separated from you and erased over time.",
+        "step3": "The ones the law requires us to keep stay locked until their term ends."
+      },
+      "objections": {
+        "title": "Stop a use at once",
+        "step1": "These are things you can stop whenever you want, without asking permission.",
+        "step2": "They apply right away.",
+        "step3": "You can turn them back on whenever you want."
+      },
+      "aiConsent": {
+        "title": "External artificial intelligence",
+        "step1": "For some features we send your text to an external AI provider.",
+        "step2": "It starts off until you allow it.",
+        "step3": "If you withdraw it, some features stop working, but your grade does not change."
+      },
+      "elevation": {
+        "title": "Unlocking data",
+        "step1": "It is a short permission to see a person's data.",
+        "step2": "It lasts 10 minutes and every read is recorded.",
+        "step3": "It is asked with your password and a verification code."
+      },
+      "retention": {
+        "title": "Data retention",
+        "step1": "It stops a person's erasure (for a complaint, a grade review or a court order).",
+        "step2": "It stays \"being placed\" until every service confirms it.",
+        "step3": "Meanwhile no erasure goes out."
+      },
+      "batches": {
+        "title": "Erasure batches",
+        "step1": "A batch erases the data of several people at once and two different admins approve it.",
+        "step2": "Then comes a safety quarantine (72 hours by default) that starts with the second approval.",
+        "step3": "You can cancel it while the wait lasts."
+      },
+      "sweep": {
+        "title": "Expiry sweep",
+        "step1": "It erases or anonymizes what has reached its term.",
+        "step2": "Start with the dry run: it counts what would happen without changing anything.",
+        "step3": "The real run asks you to type SWEEP."
+      }
     }
   }
 }

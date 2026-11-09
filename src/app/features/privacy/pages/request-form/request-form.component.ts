@@ -48,6 +48,8 @@ import {
 import { AppliedTermsTableComponent } from '../../ui/applied-terms-table/applied-terms-table.component';
 import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { ScopePickerComponent } from '../../ui/scope-picker/scope-picker.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PRIVACY_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Form to exercise a right. It shows the deadline of each type before choosing, hides what does not
@@ -59,6 +61,7 @@ import { ScopePickerComponent } from '../../ui/scope-picker/scope-picker.compone
   selector: 'app-privacy-request-form',
   standalone: true,
   imports: [
+    HelpHintComponent,
     AppliedTermsTableComponent,
     ConfirmFlowDialogComponent,
     GenericButton,
@@ -75,6 +78,7 @@ import { ScopePickerComponent } from '../../ui/scope-picker/scope-picker.compone
   styleUrl: './request-form.component.css',
 })
 export class RequestFormComponent {
+  protected readonly help = PRIVACY_HELP_TOPICS;
   private readonly api = inject(PrivacyApi);
   private readonly i18n = inject(I18nPort);
   protected readonly flow = createConfirmFlow();

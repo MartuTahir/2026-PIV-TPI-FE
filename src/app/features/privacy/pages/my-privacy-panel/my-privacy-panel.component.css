@@ -14,3 +14,9 @@
   margin: 0 0 var(--space-4, 1rem);
   color: var(--tpi-text-secondary);
 }
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}

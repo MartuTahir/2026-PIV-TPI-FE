@@ -21,6 +21,7 @@ import { StrongConfirmationDialogComponent } from '../strong-confirmation-dialog
       [confirmLabelKey]="request?.confirmLabelKey ?? 'privacy.confirm.confirm'"
       [busy]="flow().busy()"
       [error]="flow().error()"
+      [totpMissing]="flow().totpMissing()"
       (confirmed)="flow().confirm($event)"
       (cancelled)="flow().cancel()"
     />
