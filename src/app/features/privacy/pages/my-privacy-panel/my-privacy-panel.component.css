@@ -26,3 +26,8 @@
   align-items: center;
   gap: var(--space-2, 0.5rem);
 }
+
+generic-disclosure {
+  --font-display: var(--font-ui);
+  --font-retro: var(--font-ui);
+}

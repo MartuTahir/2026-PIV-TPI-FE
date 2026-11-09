@@ -97,6 +97,19 @@ export class RequestFormComponent {
   readonly terms = input<readonly Term[] | undefined>();
   /** Types with an open request; only one open request per type is allowed. */
   readonly openTypes = input<ReadonlySet<PrivacyRequestType>>(new Set());
+  /** The number of the open request of each blocked type. */
+  readonly openNumbers = input<ReadonlyMap<PrivacyRequestType, string>>(new Map());
+
+  /** Why each blocked option is grey: one line per type, with the request that blocks it. */
+  protected readonly blockedNotes = computed(() => {
+    this.i18n.lang();
+    return [...this.openNumbers()].map(([type, number]) =>
+      this.i18n.t('privacy.form.blockedType', {
+        type: this.i18n.t(`privacy.types.${type}.title`),
+        number,
+      }),
+    );
+  });
   readonly created = output<DataRequest>();
 
   protected readonly draft = signal<RequestDraft>(EMPTY_DRAFT);

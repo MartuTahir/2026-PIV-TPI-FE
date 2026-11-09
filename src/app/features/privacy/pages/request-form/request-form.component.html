@@ -6,6 +6,9 @@
     [value]="draft().type || undefined"
     (valueChange)="setType($event)"
   />
+  @for (note of blockedNotes(); track note) {
+    <p class="blocked">{{ note }}</p>
+  }
   @if (problem('type')) {
     <p class="problem" role="alert">{{ problem('type') }}</p>
   }

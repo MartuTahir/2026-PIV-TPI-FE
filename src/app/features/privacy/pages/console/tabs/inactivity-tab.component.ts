@@ -56,7 +56,10 @@ const MIN_DAYS = 30;
       />
     } @else if (queried() !== null) {
       <p>
-        {{ 'privacy.inactivity.found' | t: { count: accounts().length, days: queried() ?? 0 } }}
+        {{
+          (accounts().length === 1 ? 'privacy.inactivity.foundOne' : 'privacy.inactivity.found')
+            | t: { count: accounts().length, days: queried() ?? 0 }
+        }}
       </p>
       <p class="note">{{ 'privacy.inactivity.maskedNote' | t }}</p>
       <app-masked-person-list [ids]="ids()" [label]="'privacy.batches.person' | t" />
@@ -113,7 +116,12 @@ export class InactivityTabComponent {
     if (days === null) return;
     this.flow.ask({
       title: this.i18n.t('privacy.inactivity.warn'),
-      message: this.i18n.t('privacy.inactivity.warnMessage', { count: this.accounts().length }),
+      message: this.i18n.t(
+        this.accounts().length === 1
+          ? 'privacy.inactivity.warnMessageOne'
+          : 'privacy.inactivity.warnMessage',
+        { count: this.accounts().length },
+      ),
       successKey: 'privacy.inactivity.warned',
       run: confirmation => this.api.warnInactive(days, confirmation),
     });

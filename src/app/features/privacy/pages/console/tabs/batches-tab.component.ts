@@ -66,7 +66,10 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
           [hint]="'privacy.batches.peopleHint' | t"
           [error]="
             invalid().length > 0
-              ? ('privacy.batches.peopleInvalid' | t: { count: invalid().length })
+              ? ((invalid().length === 1
+                  ? 'privacy.batches.peopleInvalidOne'
+                  : 'privacy.batches.peopleInvalid'
+                ) | t: { count: invalid().length })
               : ''
           "
           [value]="rawIds()"
@@ -74,7 +77,12 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
         />
       }
       @case (1) {
-        <p>{{ 'privacy.batches.previewLead' | t: { members: ids().length } }}</p>
+        <p>
+          {{
+            (ids().length === 1 ? 'privacy.batches.previewLeadOne' : 'privacy.batches.previewLead')
+              | t: { members: ids().length }
+          }}
+        </p>
         <p class="note">{{ 'privacy.batches.maskedNote' | t }}</p>
         <app-masked-person-list [ids]="ids()" [label]="'privacy.batches.person' | t" />
       }
@@ -91,7 +99,14 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
         <generic-callout tone="info">{{ 'privacy.batches.twoApprovers' | t }}</generic-callout>
       }
       @case (3) {
-        <p>{{ 'privacy.batches.createMessage' | t: { members: ids().length } }}</p>
+        <p>
+          {{
+            (ids().length === 1
+              ? 'privacy.batches.createMessageOne'
+              : 'privacy.batches.createMessage'
+            ) | t: { members: ids().length }
+          }}
+        </p>
       }
     }
 
@@ -265,7 +280,12 @@ export class BatchesTabComponent {
     const body = { userIds: this.ids(), reason: this.reason().trim() };
     this.flow.ask({
       title: this.i18n.t('privacy.batches.create'),
-      message: this.i18n.t('privacy.batches.createMessage', { members: body.userIds.length }),
+      message: this.i18n.t(
+        body.userIds.length === 1
+          ? 'privacy.batches.createMessageOne'
+          : 'privacy.batches.createMessage',
+        { members: body.userIds.length },
+      ),
       destructive: true,
       successKey: 'privacy.batches.created',
       run: confirmation => this.api.createBatch(body, confirmation),

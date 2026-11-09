@@ -39542,7 +39542,8 @@
       "send": "Enviar pedido",
       "sent": "Recebemos seu pedido. Avisamos em cada etapa.",
       "field": "Qual dado você quer corrigir?",
-      "fieldHint": "Por enquanto podem ser corrigidos seu nome e sobrenome."
+      "fieldHint": "Por enquanto podem ser corrigidos seu nome e sobrenome.",
+      "blockedType": "Você já tem um pedido aberto de «{{ type }}» ({{ number }}). Pode vê-lo em Meus pedidos."
     },
     "types": {
       "ACCESS": {
@@ -39617,9 +39618,9 @@
       "REJECT": "Rejeitar"
     },
     "tiers": {
-      "ORGANIZATION": "Resolvida pela sua instituição",
-      "PLATFORM": "Resolvida pela plataforma",
-      "PLATFORM_PEER": "Requer outro super admin"
+      "ORGANIZATION": "Sua instituição",
+      "PLATFORM": "A plataforma",
+      "PLATFORM_PEER": "Outro super admin"
     },
     "deadline": {
       "ok": "Faltam {{ days }} dias",
@@ -39628,7 +39629,10 @@
       "okNoDate": "No prazo",
       "warningNoDate": "Vence em breve",
       "overdueNoDate": "Vencida",
-      "closed": "Encerrada"
+      "closed": "Encerrada",
+      "okOne": "Falta 1 dia",
+      "warningOne": "Vence em breve: 1 dia",
+      "overdueOne": "Vencida há 1 dia"
     },
     "categories": {
       "A": {
@@ -39660,7 +39664,9 @@
       "days": "{{ days }} dias",
       "immediate": "Imediato",
       "noLimit": "Sem prazo",
-      "years": "{{ years }} anos"
+      "years": "{{ years }} anos",
+      "dayOne": "1 dia",
+      "yearOne": "1 ano"
     },
     "dataKeys": {
       "users": {
@@ -39886,7 +39892,7 @@
       "filter": "Filtrar por situação",
       "allStatuses": "Todas as situações",
       "open": "Abrir",
-      "tier": "Nível",
+      "tier": "Quem resolve",
       "kpis": {
         "open": "Abertas",
         "overdue": "Vencidas",
@@ -39919,7 +39925,7 @@
       "subtitle": "Solicitação de dados pessoais",
       "loadError": "Não conseguimos carregar a solicitação.",
       "overdueMark": "Vencida",
-      "needsOtherSuperAdmin": "Requer outro super admin",
+      "needsOtherSuperAdmin": "É seu pedido: você não pode resolvê-lo",
       "own": "Este é um pedido seu: você não pode atuar nele. Outra pessoa resolve.",
       "tier": "Quem resolve",
       "saved": "Pronto, ficou registrado.",
@@ -39941,7 +39947,8 @@
         "lead": "Identidade e inventário são dados sensíveis. Para vê-los confirme que é você; a permissão dura 10 minutos.",
         "message": "Você poderá ver dados pessoais por 10 minutos. Cada leitura fica registrada.",
         "button": "Desbloquear por 10 minutos",
-        "left": "Restam {{ minutes }} minutos de acesso a dados pessoais."
+        "left": "Restam {{ minutes }} minutos de acesso a dados pessoais.",
+        "leftOne": "Resta 1 minuto de acesso a dados pessoais."
       },
       "reveal": {
         "title": "Revelar identidade selada",
@@ -40068,7 +40075,8 @@
           "message": "A pessoa recebe a resposta final e o pedido se encerra.",
           "button": "Marcar respondida"
         },
-        "deliveryFirst": "A pessoa escolheu o canal oficial: primeiro registre a entrega e depois marque o pedido como respondido."
+        "deliveryFirst": "A pessoa escolheu o canal oficial: primeiro registre a entrega e depois marque o pedido como respondido.",
+        "sentOne": "Enviada 1 vez"
       },
       "preview": {
         "title": "Pré-visualização da execução",
@@ -40312,7 +40320,10 @@
       },
       "newTitle": "Montar um lote",
       "newLead": "Siga os passos: pessoas, pré-visualização, motivo, confirmação, segunda aprovação e quarentena. Nada é apagado até o fim.",
-      "warning": "Não dá para desfazer: quando a quarentena termina e o lote executa, os dados de todas estas pessoas são apagados."
+      "warning": "Não dá para desfazer: quando a quarentena termina e o lote executa, os dados de todas estas pessoas são apagados.",
+      "peopleInvalidOne": "1 identificador não tem o formato correto.",
+      "previewLeadOne": "Este lote alcança 1 pessoa.",
+      "createMessageOne": "Um lote é criado para 1 pessoa. Ainda não se apaga nada."
     },
     "inactivity": {
       "lead": "Antes de remover uma conta inativa avisa-se por e-mail. Sem aviso entregue não há remoção.",
@@ -40332,7 +40343,9 @@
       "noWarningNoRemoval": "Sem aviso entregue não há remoção por inatividade.",
       "warnWhat": "Enviar avisos: mandamos um e-mail a cada uma destas contas para que saibam que serão removidas se não entrarem.",
       "batchWhat": "Montar um lote de baixa: reúne só as contas cujo aviso foi entregue. Depois precisa de duas aprovações e uma quarentena.",
-      "previewWhat": "Veja quantas contas não entram há tantos dias. É só uma pré-visualização: não avisa nem dá baixa em ninguém."
+      "previewWhat": "Veja quantas contas não entram há tantos dias. É só uma pré-visualização: não avisa nem dá baixa em ninguém.",
+      "foundOne": "1 conta sem entrar há {{ days }} dias ou mais.",
+      "warnMessageOne": "1 pessoa é avisada por e-mail que terá a conta removida se não entrar."
     },
     "audit": {
       "view": "Ver",
@@ -40416,25 +40429,27 @@
           "RUNNING": "Em andamento",
           "COMPLETED": "Completa",
           "FAILED": "Falhou"
-        }
+        },
+        "resultOne": "1 eliminação foi reaplicada."
       },
       "truncate": {
-        "title": "Truncar uma cadeia de auditoria",
-        "lead": "Só podem ser removidas entradas com mais de 1826 dias (5 anos). Fica uma âncora de controle, sem dados pessoais.",
-        "table": "Cadeia",
+        "title": "Reduzir o registro de movimentos",
+        "lead": "Remove movimentos com mais de 5 anos de um dos registros. Fica um ponto de controle que prova que não foi alterado, sem dados de ninguém. Não dá para desfazer.",
+        "table": "Registro",
         "tables": {
           "audit": "Ações",
           "access_log": "Leituras sensíveis",
           "request_log": "Solicitações",
           "erasure_ledger": "Livro de exclusões"
         },
-        "scopeKey": "Chave",
-        "scopeKeyHint": "Por exemplo, PLATFORM ou o identificador da instituição.",
-        "upToSeq": "Até a entrada número",
-        "upToSeqHint": "As entradas até esse número são removidas, se forem velhas o bastante.",
-        "run": "Truncar a cadeia",
-        "message": "As entradas vencidas desta cadeia são removidas para sempre.",
-        "result": "{{ count }} entradas foram removidas."
+        "scopeKey": "De quem é o registro",
+        "scopeKeyHint": "Digite PLATFORM para o da plataforma, ou o identificador da instituição.",
+        "upToSeq": "Remover até o movimento número",
+        "upToSeqHint": "Os movimentos até esse número são removidos, se forem antigos o bastante.",
+        "run": "Reduzir o registro",
+        "message": "Os movimentos vencidos deste registro são removidos para sempre.",
+        "result": "{{ count }} movimentos foram removidos.",
+        "resultOne": "1 movimento foi removido."
       }
     },
     "servicesTab": {
@@ -40460,7 +40475,8 @@
         "ENABLED": "Sua resposta é esperada",
         "PENDING_INTEGRATION": "Pendente de integração",
         "DISABLED": "Não é esperado"
-      }
+      },
+      "hourOne": "1 hora"
     },
     "help": {
       "deadline": {

@@ -28,8 +28,8 @@ describe('privacy console panes', () => {
         'panes'
       ] as Record<string, { title?: string; lead?: string }>;
       for (const tab of TABS) {
-        expect(panes[tab]?.title?.trim(), tab + ' title').toBeTruthy();
-        expect(panes[tab]?.lead?.trim(), tab + ' lead').toBeTruthy();
+        expect(panes[tab]?.title?.trim()).toBeTruthy();
+        expect(panes[tab]?.lead?.trim()).toBeTruthy();
       }
     });
   }

@@ -39542,7 +39542,8 @@
       "send": "Send request",
       "sent": "We received your request. We will tell you at every step.",
       "field": "Which data do you want to correct?",
-      "fieldHint": "For now your first and last name can be corrected."
+      "fieldHint": "For now your first and last name can be corrected.",
+      "blockedType": "You already have an open request of \"{{ type }}\" ({{ number }}). You can see it in My requests."
     },
     "types": {
       "ACCESS": {
@@ -39617,9 +39618,9 @@
       "REJECT": "Reject"
     },
     "tiers": {
-      "ORGANIZATION": "Resolved by your institution",
-      "PLATFORM": "Resolved by the platform",
-      "PLATFORM_PEER": "Needs another super admin"
+      "ORGANIZATION": "Your institution",
+      "PLATFORM": "The platform",
+      "PLATFORM_PEER": "Another super admin"
     },
     "deadline": {
       "ok": "{{ days }} days left",
@@ -39628,7 +39629,10 @@
       "okNoDate": "On time",
       "warningNoDate": "Due soon",
       "overdueNoDate": "Overdue",
-      "closed": "Closed"
+      "closed": "Closed",
+      "okOne": "1 day left",
+      "warningOne": "Due soon: 1 day",
+      "overdueOne": "Overdue by 1 day"
     },
     "categories": {
       "A": {
@@ -39660,7 +39664,9 @@
       "days": "{{ days }} days",
       "immediate": "Immediately",
       "noLimit": "No limit",
-      "years": "{{ years }} years"
+      "years": "{{ years }} years",
+      "dayOne": "1 day",
+      "yearOne": "1 year"
     },
     "dataKeys": {
       "users": {
@@ -39886,7 +39892,7 @@
       "filter": "Filter by status",
       "allStatuses": "All statuses",
       "open": "Open",
-      "tier": "Level",
+      "tier": "Resolved by",
       "kpis": {
         "open": "Open",
         "overdue": "Overdue",
@@ -39919,7 +39925,7 @@
       "subtitle": "Personal data request",
       "loadError": "We could not load the request.",
       "overdueMark": "Overdue",
-      "needsOtherSuperAdmin": "Needs another super admin",
+      "needsOtherSuperAdmin": "It is your request: you cannot resolve it",
       "own": "This is your own request: you cannot act on it. Someone else resolves it.",
       "tier": "Who resolves it",
       "saved": "Done, it is recorded.",
@@ -39941,7 +39947,8 @@
         "lead": "Identity and inventory are sensitive data. To see them confirm it is you; the permission lasts 10 minutes.",
         "message": "You will be able to see personal data for 10 minutes. Each read is recorded.",
         "button": "Unlock for 10 minutes",
-        "left": "{{ minutes }} minutes of access to personal data left."
+        "left": "{{ minutes }} minutes of access to personal data left.",
+        "leftOne": "You have 1 minute of access to personal data left."
       },
       "reveal": {
         "title": "Reveal sealed identity",
@@ -40068,7 +40075,8 @@
           "message": "The person gets the final answer and the request closes.",
           "button": "Mark answered"
         },
-        "deliveryFirst": "The person chose the official channel: record the delivery first, then mark the request as answered."
+        "deliveryFirst": "The person chose the official channel: record the delivery first, then mark the request as answered.",
+        "sentOne": "Sent 1 time"
       },
       "preview": {
         "title": "Preview of the execution",
@@ -40312,7 +40320,10 @@
       },
       "newTitle": "Build a batch",
       "newLead": "Follow the steps: people, preview, reason, confirmation, second approval and quarantine. Nothing is erased until the end.",
-      "warning": "It cannot be undone: once the quarantine ends and it runs, the data of all these people is erased."
+      "warning": "It cannot be undone: once the quarantine ends and it runs, the data of all these people is erased.",
+      "peopleInvalidOne": "1 identifier has the wrong format.",
+      "previewLeadOne": "This batch reaches 1 person.",
+      "createMessageOne": "A batch is created for 1 person. Nothing is erased yet."
     },
     "inactivity": {
       "lead": "An inactive account is warned by e-mail before removal. Without a delivered warning there is no removal.",
@@ -40332,7 +40343,9 @@
       "noWarningNoRemoval": "Without a delivered warning there is no removal for inactivity.",
       "warnWhat": "Send warnings: we e-mail each of these accounts so they know they will be removed if they do not sign in.",
       "batchWhat": "Build a removal batch: it gathers only the accounts whose warning was delivered. It then needs two approvals and a quarantine.",
-      "previewWhat": "See how many accounts have not signed in for that many days. It is only a preview: it warns and removes nobody."
+      "previewWhat": "See how many accounts have not signed in for that many days. It is only a preview: it warns and removes nobody.",
+      "foundOne": "1 account has not signed in for {{ days }} days or more.",
+      "warnMessageOne": "1 person is warned by e-mail that they will be removed if they do not sign in."
     },
     "audit": {
       "view": "View",
@@ -40416,25 +40429,27 @@
           "RUNNING": "Running",
           "COMPLETED": "Complete",
           "FAILED": "Failed"
-        }
+        },
+        "resultOne": "1 erasure was applied again."
       },
       "truncate": {
-        "title": "Truncate an audit chain",
-        "lead": "Only entries older than 1826 days (5 years) can be removed. A control anchor is left, with no personal data.",
-        "table": "Chain",
+        "title": "Trim the activity log",
+        "lead": "Removes entries older than 5 years from one of the logs. A checkpoint stays that proves it was not altered, with nobody's data. It cannot be undone.",
+        "table": "Log",
         "tables": {
           "audit": "Actions",
           "access_log": "Sensitive reads",
           "request_log": "Requests",
           "erasure_ledger": "Erasure ledger"
         },
-        "scopeKey": "Key",
-        "scopeKeyHint": "For example PLATFORM or the institution identifier.",
-        "upToSeq": "Up to entry number",
+        "scopeKey": "Whose log",
+        "scopeKeyHint": "Type PLATFORM for the platform one, or the identifier of the institution.",
+        "upToSeq": "Remove up to entry number",
         "upToSeqHint": "Entries up to that number are removed, if they are old enough.",
-        "run": "Truncate the chain",
-        "message": "The expired entries of this chain are removed for good.",
-        "result": "{{ count }} entries were removed."
+        "run": "Trim the log",
+        "message": "The expired entries of this log are removed for good.",
+        "result": "{{ count }} entries were removed.",
+        "resultOne": "1 entry was removed."
       }
     },
     "servicesTab": {
@@ -40460,7 +40475,8 @@
         "ENABLED": "Its answer is expected",
         "PENDING_INTEGRATION": "Pending integration",
         "DISABLED": "Not expected"
-      }
+      },
+      "hourOne": "1 hour"
     },
     "help": {
       "deadline": {

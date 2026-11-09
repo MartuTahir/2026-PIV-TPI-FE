@@ -172,9 +172,12 @@ export class ServicesTabComponent {
         timeout:
           service.responseTimeoutHours == null
             ? ''
-            : this.i18n.t('privacy.servicesTab.hoursValue', {
-                hours: service.responseTimeoutHours,
-              }),
+            : this.i18n.t(
+                service.responseTimeoutHours === 1
+                  ? 'privacy.servicesTab.hourOne'
+                  : 'privacy.servicesTab.hoursValue',
+                { hours: service.responseTimeoutHours },
+              ),
         locked: service.service === ALWAYS_ON,
         act: '',
       };

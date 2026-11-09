@@ -50,7 +50,12 @@
         @case ('identity') {
           @if (elevated()) {
             <generic-callout tone="info">
-              {{ 'privacy.drawer.elevation.left' | t: { minutes: minutesLeft() } }}
+              {{
+                (minutesLeft() === 1
+                  ? 'privacy.drawer.elevation.leftOne'
+                  : 'privacy.drawer.elevation.left'
+                ) | t: { minutes: minutesLeft() }
+              }}
             </generic-callout>
             <generic-data-list [items]="identityItems()" [columns]="1" />
             @if (reveal(); as revealed) {
@@ -321,7 +326,12 @@
             {{ 'privacy.drawer.execution.status.' + current.status | t }}
           </generic-badge>
           <span class="lead">
-            {{ 'privacy.drawer.execution.sent' | t: { count: current.resendCount } }}
+            {{
+              (current.resendCount === 1
+                ? 'privacy.drawer.execution.sentOne'
+                : 'privacy.drawer.execution.sent'
+              ) | t: { count: current.resendCount }
+            }}
           </span>
           @if (canResend()) {
             <generic-button size="sm" variant="secondary" [disabled]="!canAct()" (click)="resend()">

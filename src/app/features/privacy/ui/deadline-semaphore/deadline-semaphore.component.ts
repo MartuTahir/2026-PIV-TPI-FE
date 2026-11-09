@@ -51,6 +51,8 @@ export class DeadlineSemaphoreComponent {
     const { level, daysLeft } = this.state();
     if (level === 'closed') return 'privacy.deadline.closed';
     if (daysLeft === null) return `privacy.deadline.${level}NoDate`;
-    return `privacy.deadline.${level}`;
+    return daysLeft !== null && Math.abs(daysLeft) === 1
+      ? `privacy.deadline.${level}One`
+      : `privacy.deadline.${level}`;
   });
 }

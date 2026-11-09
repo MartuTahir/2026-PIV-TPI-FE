@@ -62,8 +62,10 @@ export class AppliedTermsTableComponent {
             : days === 0
               ? this.i18n.t('privacy.terms.immediate')
               : days >= 365 && days % 365 === 0
-                ? this.i18n.t('privacy.terms.years', { years: days / 365 })
-                : this.i18n.t('privacy.terms.days', { days }),
+                ? this.i18n.t(days === 365 ? 'privacy.terms.yearOne' : 'privacy.terms.years', {
+                    years: days / 365,
+                  })
+                : this.i18n.t(days === 1 ? 'privacy.terms.dayOne' : 'privacy.terms.days', { days }),
       };
     });
   });

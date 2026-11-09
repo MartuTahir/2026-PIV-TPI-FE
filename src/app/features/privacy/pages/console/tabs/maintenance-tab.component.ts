@@ -102,7 +102,12 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
           />
           @if (reapplied() !== null) {
             <generic-callout tone="success" [live]="true">
-              {{ 'privacy.maintenance.restore.result' | t: { count: reapplied() ?? 0 } }}
+              {{
+                (reapplied() === 1
+                  ? 'privacy.maintenance.restore.resultOne'
+                  : 'privacy.maintenance.restore.result'
+                ) | t: { count: reapplied() ?? 0 }
+              }}
             </generic-callout>
           }
         </section>
@@ -141,7 +146,12 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
           </div>
           @if (removed() !== null) {
             <generic-callout tone="success" [live]="true">
-              {{ 'privacy.maintenance.truncate.result' | t: { count: removed() ?? 0 } }}
+              {{
+                (removed() === 1
+                  ? 'privacy.maintenance.truncate.resultOne'
+                  : 'privacy.maintenance.truncate.result'
+                ) | t: { count: removed() ?? 0 }
+              }}
             </generic-callout>
           }
         </section>

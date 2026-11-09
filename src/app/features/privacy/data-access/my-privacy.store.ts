@@ -46,6 +46,15 @@ export const MyPrivacyStore = signalStore(
             .map(r => r.type),
         ),
     ),
+    /** The number of the open request of each type, to say which one blocks a new one. */
+    openNumbers: computed(
+      () =>
+        new Map(
+          (store.requests.value()?.content ?? [])
+            .filter(r => !['INFORMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(r.status))
+            .map(r => [r.type, r.number] as const),
+        ),
+    ),
   })),
   withMethods(store => ({
     setPage(page: number): void {

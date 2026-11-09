@@ -310,7 +310,9 @@ export class RequestDrawerComponent {
           ? this.i18n.t('privacy.terms.noLimit')
           : entry.termDays === 0
             ? this.i18n.t('privacy.terms.immediate')
-            : this.i18n.t('privacy.terms.days', { days: entry.termDays }),
+            : this.i18n.t(entry.termDays === 1 ? 'privacy.terms.dayOne' : 'privacy.terms.days', {
+                days: entry.termDays,
+              }),
       recipients: entry.recipients ?? '',
       flags: [
         entry.integrated ? '' : this.i18n.t('privacy.drawer.inventory.notIntegrated'),
