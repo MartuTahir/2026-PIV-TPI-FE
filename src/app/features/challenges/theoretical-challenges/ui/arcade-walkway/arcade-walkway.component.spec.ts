@@ -231,6 +231,25 @@ describe('ArcadeWalkwayComponent', () => {
     expect(walkway.playerMode()).toBe('walk');
   });
 
+  it('keeps the speed and the question chips under an open question, to move fast between them', () => {
+    const host = render('FREE', {}, 'PIRATE_ISLAND');
+    walkway.measure(1000, 600);
+    fixture.componentRef.setInput('autopilot', true);
+    vi.spyOn(
+      walkway as unknown as { autoWalkTo: (x: number, arrive: () => void) => void },
+      'autoWalkTo',
+    ).mockImplementation(() => undefined);
+
+    walkway.jumpTo(1);
+    fixture.detectChanges();
+
+    expect(walkway.openIndex()).toBe(1);
+    const hud = host.querySelector('.hud');
+    expect(hud).not.toBeNull();
+    expect(hud?.textContent).toContain(walkway.speedLabel());
+    expect(walkway.questionChips().find(chip => chip.current)?.number).toBe(2);
+  });
+
   it('shows an actionable empty-submission sign after delivery without waiting for outcomes', () => {
     const host = render('FREE', {}, 'PIRATE_ISLAND');
     const leave = vi.fn();

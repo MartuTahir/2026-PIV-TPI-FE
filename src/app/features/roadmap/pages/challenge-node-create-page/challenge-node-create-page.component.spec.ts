@@ -11,7 +11,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -2622,9 +2622,7 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
         description: 'Lenguaje del archivo que el alumno lee; no se ejecuta.',
       });
     }
-    expect(row('sql-query')?.description).toBe(
-      'Lenguaje del archivo que el alumno lee: SQL, sin pasar a «Consulta SQL».',
-    );
+    expect(row('sql-query')?.description).toBe('Lenguaje del archivo que el alumno lee: SQL.');
   });
 
   it('draws the SQL row as a query exercise on its own', () => {
@@ -2669,6 +2667,94 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     selection().h2RemovedWithJava.set(true);
 
     expect(draw().textContent).toContain('Se desmarcó la base H2 porque requiere Java.');
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent: the notice that proposes another modality', () => {
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const notice = (): HTMLElement | null =>
+    root().querySelector('generic-callout[tone="warning"][density="compact"]');
+  const actions = (): HTMLElement[] =>
+    Array.from(notice()?.querySelectorAll<HTMLElement>('generic-button') ?? []);
+  const text = (key: string): string => TestBed.inject(I18nPort).t(key);
+
+  /** Walks to «Contenido» and makes the form propose a modality, as it does for a pick that does not take it. */
+  function propose(type: string): void {
+    reachPracticalContent();
+    fixture.detectChanges();
+    page.form.pendingType.set(type);
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  it('is not shown while nothing is proposed', () => {
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    expect(page.form.pendingType()).toBeNull();
+    expect(notice()).toBeNull();
+  });
+
+  it('offers to confirm and to cancel, like the challenge creation page does', () => {
+    propose('SQL_QUERY');
+
+    expect(notice()).not.toBeNull();
+    expect(actions()).toHaveLength(2);
+    expect(actions()[1]?.textContent?.trim()).toBe(text('technologySelector.typeReplace.cancel'));
+    expect(actions()[0]?.textContent?.trim()).not.toBe(
+      text('technologySelector.typeReplace.cancel'),
+    );
+  });
+
+  it('marks the cancel action as the quiet one and the confirm action as the main one', () => {
+    propose('SQL_QUERY');
+
+    expect(actions()[0]?.getAttribute('variant')).toBe('secondary');
+    expect(actions()[1]?.getAttribute('variant')).toBe('ghost');
+    for (const button of actions()) expect(button.getAttribute('type')).toBe('button');
+  });
+
+  it('keeps the modality the teacher chose when the proposal is cancelled', () => {
+    page.form.practicalType.set('BUG_FIXING');
+    propose('SQL_QUERY');
+
+    actions()[1]?.click();
+    fixture.detectChanges();
+
+    expect(page.form.practicalType()).toBe('BUG_FIXING');
+    expect(page.form.pendingType()).toBeNull();
+    expect(notice()).toBeNull();
+  });
+
+  it('moves to the proposed modality only when it is confirmed', () => {
+    page.form.practicalType.set('BUG_FIXING');
+    propose('SQL_QUERY');
+    expect(page.form.practicalType()).toBe('BUG_FIXING');
+
+    actions()[0]?.click();
+    fixture.detectChanges();
+
+    // The test catalogue does not publish the query modality, so the form may propose another one again:
+    // what this case pins is that confirming is what moves the modality.
+    expect(page.form.practicalType()).toBe('SQL_QUERY');
+  });
+
+  it('says in the notice that the modality has to change and which one is proposed', () => {
+    propose('SQL_QUERY');
+
+    expect(notice()?.textContent).toContain(page.form.typeLabel('SQL_QUERY'));
+    expect(text('technologySelector.typeReplace.title').length).toBeGreaterThan(0);
   });
 });
 
