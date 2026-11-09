@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
@@ -14,6 +14,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AgentChat } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
+import { COURSE_LAST_ACCESS_KEY, lastAccessedCourseId } from '../../data-access/course-access.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -727,7 +728,10 @@ describe('CohortLayoutPageComponent', () => {
     class BlankSectionComponent {}
 
     async function renderSection(student: boolean): Promise<HTMLElement> {
-      Object.defineProperty(facade, 'isStudent', { value: signal(student) });
+      // The role of the session, not the membership, which may still be loading.
+      (TestBed.inject(TokenStoreService).roles as unknown as WritableSignal<Role[]>).set([
+        student ? 'STUDENT' : 'PROFESSOR',
+      ]);
       router.resetConfig([
         {
           path: 'courses/:cohortId/community',
@@ -750,6 +754,17 @@ describe('CohortLayoutPageComponent', () => {
       expect(page.querySelector('app-cohort-professor-header')).toBeNull();
       expect(page.querySelector('app-cohort-professor-nav')).toBeNull();
       expect(page.querySelector('app-course-switcher')).not.toBeNull();
+    });
+
+    it('records the course on screen as the one opened last', async () => {
+      localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
+      try {
+        await renderSection(true);
+
+        expect(lastAccessedCourseId()).toBe(mockCohort.id);
+      } finally {
+        localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
+      }
     });
 
     it('keeps the course header and tabs for a professor, who has the section as a tab', async () => {

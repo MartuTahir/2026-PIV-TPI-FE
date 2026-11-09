@@ -45,6 +45,7 @@ import {
   isMembershipAccessDenied,
 } from '../../data-access/cohort-membership.guard';
 import { CohortMembershipService } from '../../data-access/cohort-membership.service';
+import { recordCourseAccess } from '../../data-access/course-access.util';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -432,9 +433,13 @@ export class CohortLayoutPageComponent {
    * course is picked with a switcher instead: the market draws its own, the others (route data
    * `courseSwitcherSection`) get this layout's, which opens the same section of the picked course.
    * Only for the student: the professor reaches the same routes (Comunidad) as tabs of the course.
+   * The role of the session, as the sidebar reads it: known from the start, so the course header
+   * never shows for a moment while the membership loads.
    */
   readonly outsideCourse = computed(
-    () => this.isStudent() && this.sectionData('outsideCourse') === true,
+    () =>
+      primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
+      this.sectionData('outsideCourse') === true,
   );
   protected readonly switcherSection = computed(() =>
     this.outsideCourse()
@@ -615,6 +620,12 @@ export class CohortLayoutPageComponent {
       if (id && !this.facade.hasMembershipErrorFor(id)) {
         this.facade.loadCohort(id);
       }
+    });
+    // Whatever way the person came in (a switcher, the sidebar, a link), this is now the course
+    // opened last: the global sections (Recursos, the sidebar shortcuts) open it next time.
+    effect(() => {
+      const id = this.cohort()?.id;
+      if (id) recordCourseAccess(id);
     });
   }
 

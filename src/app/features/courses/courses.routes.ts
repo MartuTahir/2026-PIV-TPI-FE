@@ -866,6 +866,8 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'catalog',
+            // Names the market tab in the trail (Inicio › Mercado › Tienda), as the others do.
+            title: titleOf('marketplace.header.tabs.store'),
             loadComponent: () =>
               import('../marketplace/pages/catalog-page/catalog-page.component').then(
                 m => m.CatalogPageComponent,
@@ -889,6 +891,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'goals',
+            title: titleOf('marketplace.misc.header.section.goals'),
             loadComponent: () =>
               import('../marketplace/pages/course-goals-student-page/course-goals-student-page.component').then(
                 m => m.CourseGoalsStudentPageComponent,
