@@ -1297,7 +1297,7 @@
           "regraded": "Nota con las sugerencias",
           "useRegrade": "Usar esta nota",
           "finalLabel": "Nota de la solución (0 a 100)",
-          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
+          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Para publicar sin cambiar la nota, dejá vacíos la nota y el motivo.",
           "reasonLabel": "Motivo de la nota (opcional)",
           "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
           "lineWaived": "Nota vigente: {{ quality }} (revisión {{ revision }}, mínimos dispensados)",
@@ -1314,7 +1314,7 @@
           },
           "errors": {
             "quality": {
-              "required": "Ingresá la nota de la solución.",
+              "required": "Ingresá la nota de la solución, o borrá también el motivo para publicar sin cambiar la nota.",
               "invalid": "Ingresá una nota de 0 a 100 con hasta dos decimales."
             },
             "reason": {
