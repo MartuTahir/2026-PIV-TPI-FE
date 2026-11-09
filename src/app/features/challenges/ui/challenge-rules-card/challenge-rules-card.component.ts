@@ -15,6 +15,8 @@ import {
   GenericFilterChipOption,
   GenericFilterChips,
   GenericInput,
+  type GenericOptionCard,
+  GenericOptionCards,
   GenericSelect,
   type GenericSelectOption,
   GenericSwitch,
@@ -25,6 +27,7 @@ import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
+  ASSESSMENT_AI_CEILINGS,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
@@ -53,6 +56,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericButtonStyle,
     GenericFilterChips,
     GenericInput,
+    GenericOptionCards,
     GenericSelect,
     GenericSwitch,
     NumberStepperComponent,
@@ -184,10 +188,37 @@ export class ChallengeRulesCardComponent {
       errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
     }
 
+    // The exam ceiling has no default: a challenge with the AI on must say how far it may go.
+    if (settings.llmAllowed && !settings.assessmentAiCeiling) {
+      errors['assessmentAiCeiling'] = t('challengeCreate.rules.aiCeilingRequired');
+    }
+
     return errors;
   });
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
+
+  /** Whether the exam ceiling is asked: the challenge allows the AI and the block is shown. */
+  readonly asksCeiling = computed(() => !this.aiHidden() && this.settings().llmAllowed);
+
+  /** Cards of the exam ceiling choice, lowest first. */
+  readonly ceilingOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    const locked = this.fieldDisabled('ai') || this.aiLocked();
+    return ASSESSMENT_AI_CEILINGS.map(ceiling => ({
+      value: ceiling,
+      title: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.label`),
+      description: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.description`),
+      disabled: locked,
+    }));
+  });
+
+  /** Sets the exam ceiling; anything that is not one of the four values is ignored. */
+  setCeiling(value: string | undefined): void {
+    const ceiling = ASSESSMENT_AI_CEILINGS.find(candidate => candidate === value);
+    if (ceiling === undefined) return;
+    this.updateSettings({ assessmentAiCeiling: ceiling });
+  }
 
   updateGradingMode(value: string): void {
     if (this.gradingLocked() || !isOneOf(value, GRADING_MODES)) return;
