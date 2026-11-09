@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
@@ -38,14 +37,7 @@ import {
 @Component({
   selector: 'app-assistant-chat-body',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    GenericButton,
-    GenericButtonStyle,
-    GenericCallout,
-    GenericEmptyState,
-    GenericTextarea,
-    TPipe,
-  ],
+  imports: [GenericButtonStyle, GenericCallout, GenericEmptyState, GenericTextarea, TPipe],
   templateUrl: './assistant-chat-body.component.html',
   styleUrl: './assistant-chat-body.component.css',
 })

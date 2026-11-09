@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericButtonStyle,
   GenericIcon,
   GenericIconButton,
@@ -46,7 +45,6 @@ let nextId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown.escape)': 'close()' },
   imports: [
-    GenericButton,
     GenericButtonStyle,
     GenericIcon,
     GenericIconButton,
