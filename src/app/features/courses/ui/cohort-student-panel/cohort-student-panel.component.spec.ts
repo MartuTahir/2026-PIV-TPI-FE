@@ -178,6 +178,18 @@ describe('CohortStudentPanelComponent', () => {
       expect(help?.getAttribute('aria-label')).toBe('Ayuda: Vidas');
       expect(help?.tabIndex).toBe(0);
     });
+
+    it('keeps the help button out of the tooltip, so focusing it opens one bubble only', () => {
+      fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+      fixture.detectChanges();
+
+      const help = host().querySelector<HTMLButtonElement>('.hud-reserved app-help-hint button');
+      // The tooltip opens on any focus inside it and describes what got the focus.
+      expect(help?.closest('generic-tooltip')).toBeNull();
+      help?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(tooltipOf(help)).toBeNull();
+    });
   });
 
   it('keeps the links while the course economy has not answered yet', () => {
