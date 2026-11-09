@@ -19559,7 +19559,7 @@
       "presentationHint": "Look and behavior of the block inside the course.",
       "design": "Layout",
       "accentColor": "Section color",
-      "accentColorReset": "Remove the section color",
+      "accentColorReset": "Remove color",
       "collapsible": "Allow collapsing the section",
       "collapsedByDefault": "Start collapsed",
       "showDescription": "Show summary",

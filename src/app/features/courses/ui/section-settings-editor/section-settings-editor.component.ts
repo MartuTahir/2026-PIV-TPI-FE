@@ -264,15 +264,25 @@ export interface TinyMceEditorConfig {
                 [disabled]="saving()"
                 (valueChange)="setDisplayStyle($event)"
               />
-              <generic-palette-picker
-                class="color-field"
-                [ariaLabel]="'courses.sectionEditor.accentColor' | t"
-                [labels]="{ presets: 'courses.sectionEditor.accentColor' | t }"
-                [presets]="accentPresets()"
-                [allowCustom]="false"
-                [disabled]="saving()"
-                [(value)]="accentColor"
-              />
+              <div class="color-field">
+                <generic-palette-picker
+                  [ariaLabel]="'courses.sectionEditor.accentColor' | t"
+                  [labels]="{ presets: 'courses.sectionEditor.accentColor' | t }"
+                  [presets]="accentPresets()"
+                  [allowCustom]="false"
+                  [disabled]="saving()"
+                  [(value)]="accentColor"
+                />
+                <generic-button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="saving() || isDefaultAccent()"
+                  (click)="resetAccentColor()"
+                >
+                  {{ 'courses.sectionEditor.accentColorReset' | t }}
+                </generic-button>
+              </div>
             </div>
             <div class="switch-grid">
               <generic-switch
@@ -414,6 +424,8 @@ export interface TinyMceEditorConfig {
     /* In px like the kit's swatches: this width fits exactly four of them per row. */
     .color-field {
       flex: 0 0 208px;
+      display: grid;
+      gap: 0.5rem;
     }
     .inherit-row {
       display: grid;

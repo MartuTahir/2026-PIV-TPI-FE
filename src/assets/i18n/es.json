@@ -19562,7 +19562,7 @@
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
       "design": "Diseño",
       "accentColor": "Color de la sección",
-      "accentColorReset": "Quitar el color de la sección",
+      "accentColorReset": "Quitar color",
       "collapsible": "Permitir plegar la sección",
       "collapsedByDefault": "Iniciar plegada",
       "showDescription": "Mostrar resumen",

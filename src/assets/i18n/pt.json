@@ -19559,7 +19559,7 @@
       "presentationHint": "Aparência e comportamento do bloco dentro do curso.",
       "design": "Layout",
       "accentColor": "Cor da seção",
-      "accentColorReset": "Remover a cor da seção",
+      "accentColorReset": "Remover cor",
       "collapsible": "Permitir recolher a seção",
       "collapsedByDefault": "Comece a dobrar",
       "showDescription": "Mostrar resumo",
