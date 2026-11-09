@@ -15,10 +15,10 @@ export interface HelpChatRequest {
 /**
  * `POST /llm/v1/help/chat` answer. `reply` is plain text written from fixed phrases and the
  * manual: the numbered options it offers and the "seguir" invitation are part of the text, not
- * separate fields.
+ * separate fields. The server sends `session_id`; the case interceptor turns it into `sessionId`.
  */
 export interface HelpChatResponse {
-  readonly session_id: string;
+  readonly sessionId: string;
   readonly reply: string;
 }
 

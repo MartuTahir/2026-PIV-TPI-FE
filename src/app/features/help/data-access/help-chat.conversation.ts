@@ -96,7 +96,7 @@ export class HelpChatConversation {
   }
 
   private succeed(text: string, answer: HelpChatResponse): void {
-    this.sessionId.set(answer.session_id);
+    this.sessionId.set(answer.sessionId);
     this.messages.update(messages => [
       ...messages,
       { id: this.id(), role: 'student', text },

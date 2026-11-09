@@ -15,7 +15,7 @@ const failing =
 const answering =
   (sessionId: string, reply: string): Reply =>
   (): Observable<HelpChatResponse> =>
-    of({ session_id: sessionId, reply });
+    of({ sessionId, reply });
 
 const never: Reply = (): Observable<HelpChatResponse> => new Observable<HelpChatResponse>();
 
@@ -27,7 +27,7 @@ class ApiStub implements HelpChatApi {
   ask(message: string, sessionId?: string): Observable<HelpChatResponse> {
     this.asked.push({ message, sessionId });
     const next = this.replies.shift();
-    return next ? next() : of({ session_id: 's1', reply: 'ok' });
+    return next ? next() : of({ sessionId: 's1', reply: 'ok' });
   }
 
   close(sessionId: string): Observable<void> {
