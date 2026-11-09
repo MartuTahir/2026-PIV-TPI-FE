@@ -17231,8 +17231,8 @@
         "open": "Ver todos los movimientos de {{ student }}",
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
-        "count": "Transacciones: {{ count }}",
-        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes.",
+        "count": "Movimientos: {{ count }}",
+        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes: los totales salen de esos y el saldo es el actual.",
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
@@ -17243,6 +17243,7 @@
       "legajo": "Legajo {{ number }}",
       "balanceNone": "Sin saldo de coins",
       "totals": {
+        "balance": "Saldo",
         "movements": "Movimientos",
         "earned": "Acreditados (período)",
         "spent": "Utilizados (período)",
@@ -26697,89 +26698,6 @@
       }
     }
   },
-  "inventoryRm": {
-    "effect": {
-      "ABSORB_FAILURE": "Escudo: absorbe un fallo",
-      "XP_MULTIPLIER": "Multiplicador de XP",
-      "COIN_MULTIPLIER": "Multiplicador de monedas"
-    },
-    "itemType": {
-      "SHIELD": "Escudo",
-      "BOOST_XP": "Potenciador de XP",
-      "BOOST_COINS": "Potenciador de monedas",
-      "LIFE": "Vida extra",
-      "LOOT_CHEST": "Cofre"
-    },
-    "scope": {
-      "ALL": "Todos los desafíos",
-      "THEORETICAL_ONLY": "Solo teóricos",
-      "PRACTICAL_ONLY": "Solo prácticos",
-      "NO_EXAMS": "Sin exámenes"
-    },
-    "error": {
-      "notEnrolledTitle": "No estás inscripto en este curso",
-      "notEnrolledBody": "Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.",
-      "unavailableTitle": "Inventario no disponible",
-      "unavailableBody": "El servicio de inventario no está respondiendo en este momento. Probá de nuevo en unos minutos.",
-      "unknownTitle": "No se pudo cargar el inventario",
-      "unknownBody": "Volvé a intentar. Si el problema sigue, recargá la página."
-    },
-    "title": "MI INVENTARIO",
-    "lives": "{{ current }} de {{ max }} vidas",
-    "tally": "{{ free }} disponibles · {{ reserved }} reservadas · {{ coins }} monedas",
-    "staleTitle": "Datos desactualizados",
-    "staleDefault": "Accounting no respondió; se muestra la última información conocida.",
-    "lastRead": "Última lectura: {{ at }}",
-    "retry": "volver a intentar",
-    "emptyTitle": "Todavía no tenés ítems",
-    "emptyBody": "Los ítems se consiguen completando desafíos.",
-    "page": "INVENTARIO",
-    "back": "◀ Volver",
-    "loading": "Cargando inventario...",
-    "pageRetry": "Reintentar",
-    "blocked": {
-      "noCourseTitle": "Elegí un curso para ver tu inventario",
-      "noCourseBody": "Entrá al inventario desde uno de tus cursos: cada curso tiene el suyo.",
-      "chooseCourse": "Ir a mis cursos",
-      "notStudentTitle": "El inventario es para estudiantes",
-      "notStudentBody": "Ingresá con una cuenta de estudiante para ver tu inventario."
-    },
-    "livesCurrent": "{{ current }} vidas",
-    "livesOver": "{{ current }} vidas (el máximo del curso ahora es {{ max }})",
-    "board": {
-      "title": "Mi mochila",
-      "hint": "Tocá un ítem para sumarlo a tu equipo. Pasá el mouse o enfocalo para ver qué hace.",
-      "appliesTo": "Sirve en: {{ scope }}",
-      "owned": "Tenés {{ count }}",
-      "inTeam": "En tu equipo: {{ count }}",
-      "total": "{{ items }} ítems distintos · {{ units }} unidades",
-      "tipPress": "Tocá para sumarlo a tu equipo o sacarlo.",
-      "tipMore": "Tocá para sumar otra unidad.",
-      "tipFull": "Tu equipo está lleno. Sacá un ítem para sumar este.",
-      "tipRemove": "Tocá para sacarlo de tu equipo.",
-      "tipLocked": "Tus datos están desactualizados. Tocá «volver a intentar» arriba para actualizarlos.",
-      "type": "Tipo de desafío",
-      "typeAny": "Todos"
-    },
-    "dock": {
-      "lives": "Vidas",
-      "team": "Tu equipo · {{ count }}",
-      "teamHint": "Tocá un ítem del equipo para sacar una unidad.",
-      "teamEmpty": "Todavía no elegiste ítems.",
-      "full": "Tu equipo está lleno. Sacá un ítem para sumar otro.",
-      "stale": "Tus datos están desactualizados. Tocá «volver a intentar» para actualizarlos y poder equipar.",
-      "equip": "Equipar ({{ count }})",
-      "saveTeam": "Guardar equipo",
-      "saving": "Guardando..."
-    },
-    "equipErrorTitle": "No se pudo equipar",
-    "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
-    "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
-    "noneToEquipTitle": "No tenés ítems para equipar ahora",
-    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
-    "reservedIn": "Reservadas por: {{ titles }}",
-    "reservedUnknown": "Reservadas por intentos abiertos"
-  },
   "desktopGate": {
     "title": "Esta sección requiere una computadora",
     "note": "No está disponible en celulares, tablets ni pantallas chicas.",
@@ -26788,9 +26706,7 @@
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
     "streakBest": "Racha máxima: {{ n }} días",
-    "streakLost": "Sin racha",
-    "lives": "{{ filled }} de {{ max }} vidas",
-    "livesReserved": "reservadas: {{ reserved }}"
+    "streakLost": "Sin racha"
   },
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
@@ -29209,6 +29125,7 @@
       "confirm": "Reemplazar archivos",
       "bugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "refactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en Java 21, Maven y JUnit 5 para un desafío de **refactorización**.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
+      "refactoringReadmeCsharp": "# Entradas: tabla de precios\n\nProyecto de ejemplo en C# (.NET 10 y MSTest) para un desafío de **refactorización**.\n\n## Qué hace\n\n`TicketPricer.PriceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `ArgumentException`.\n\n## Qué se pide\n\nRefactorizá `src/Exercise/TicketPricer.cs` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\ndotnet test visible/VisibleTests.csproj\n```\n\nUn fallo de compilación no es parte del ejercicio: revisá tu código antes de seguir.",
       "springBugFixingReadme": "# Envíos: costo de despacho\n\nMódulo de ejemplo de Spring Boot (Java 21, Maven y JUnit 5) para un desafío de **corrección de errores**.\n\n## Dónde está el código\n\nEl módulo está en `components/api`: el código en `src/main/java`, los tests visibles en `src/test/java` y los tests privados aparte, en la carpeta `tests` del repositorio. `Application` y la configuración de Spring Boot ya están listas: no hace falta tocarlas.\n\n## Qué hace\n\n`ShippingCalculator.shippingCostCents` calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\ncd components/api\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "springRefactoringReadme": "# Entradas: tabla de precios\n\nMódulo de ejemplo de Spring Boot (Java 21, Maven y JUnit 5) para un desafío de **refactorización**.\n\n## Dónde está el código\n\nEl módulo está en `components/api`: el código en `src/main/java`, los tests visibles en `src/test/java` y los tests privados aparte, en la carpeta `tests` del repositorio. `Application` y la configuración de Spring Boot ya están listas: no hace falta tocarlas.\n\n## Qué hace\n\n`TicketPricer.priceCents` calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `IllegalArgumentException`.\n\n## Qué se pide\n\nRefactorizá `TicketPricer` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\ncd components/api\nmvn test\n```\n\nUn fallo de compilación, o un `mvn` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
       "error": "No se pudo cargar el desafío de ejemplo. El borrador no cambió.",
@@ -31767,7 +31684,7 @@
       "answers": {
         "title": "Respuestas de la comunidad",
         "step1": "Acá se listan todas las respuestas ordenadas por votos y relevancia.",
-        "step2": "El autor de la pregunta o un docente pueden marcar la respuesta que resuelve la duda."
+        "step2": "Solo el autor de la pregunta puede marcar la respuesta que resuelve la duda; la cátedra avala respuestas mediante la validación docente."
       },
       "yourAnswer": {
         "title": "Cómo responder",
@@ -31789,6 +31706,17 @@
         "step1": "Cada acción de moderación sobre el contenido (ocultar, restaurar, cerrar, bloquear, destacar o editar) queda registrada y no se puede borrar.",
         "step2": "Muestra quién la hizo, con qué rol, si actuó como alumno moderador y el motivo que escribió.",
         "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no."
+      },
+      "forums": {
+        "title": "Gestión de foros",
+        "step1": "Los foros organizan las publicaciones de la cursada en espacios temáticos.",
+        "step2": "Desde «+ Nuevo foro» creás un espacio y con «Ordenar foros» organizás la lista.",
+        "step3": "Un foro archivado queda en solo lectura; solo se puede eliminar un foro sin publicaciones."
+      },
+      "validation": {
+        "title": "Validación docente",
+        "step1": "«Validar» certifica con el aval de la cátedra que una respuesta o resolución es técnicamente correcta.",
+        "step2": "La respuesta recibe el sello «Validada por el docente» y se destaca en el feed del curso."
       }
     },
     "moderation": {
@@ -38656,6 +38584,9 @@
       },
       "ai-usage": {
         "title": "Consumo de IA"
+      },
+      "community": {
+        "title": "Comunidad"
       }
     },
     "guides": {
@@ -39679,6 +39610,106 @@
           "2": {
             "title": "Revisá la latencia",
             "body": "Un p95 alto indica que algunas llamadas tardan mucho. Los dominios sin llamadas no aparecen."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "Cómo buscar y recorrer publicaciones",
+        "goal": "encontrar preguntas de tu cohorte y ubicar las que ya tienen respuesta.",
+        "tip": "«Resuelta» quiere decir que el autor aceptó una respuesta. El sello «Validada por el docente» indica que la cátedra la avaló.",
+        "steps": {
+          "0": {
+            "title": "Entrá a la comunidad de tu curso",
+            "body": "Abrí el curso y andá a la sección «Comunidad»."
+          },
+          "1": {
+            "title": "Buscá preguntas",
+            "body": "Escribí en «Buscar preguntas». Se buscan palabras completas en títulos y contenido."
+          },
+          "2": {
+            "title": "Filtrá",
+            "body": "En «Filtros» elegí «Foro», «Etiqueta» y «Estado» (Todas, Destacadas, Respondidas, Sin respuesta, Resoluciones). Los filtros aplicados aparecen como chips; «Limpiar filtros» los saca todos."
+          },
+          "3": {
+            "title": "Cambiá la vista",
+            "body": "En «Explorar» elegí, por ejemplo, Populares, Recientes o Sin respuesta."
+          },
+          "4": {
+            "title": "Abrí una publicación",
+            "body": "Tocá su título para ver el hilo completo."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "Cómo hacer una pregunta y adjuntar archivos",
+        "goal": "compartir una duda con tu cohorte, con código o capturas de respaldo.",
+        "tip": "Antes de preguntar, buscá si alguien ya hizo la misma pregunta. Si una pregunta repite otra, moderación puede marcarla como duplicada.",
+        "steps": {
+          "0": {
+            "title": "Empezá la pregunta",
+            "body": "Tocá «Preguntar»."
+          },
+          "1": {
+            "title": "Elegí el foro",
+            "body": "Seleccioná el «Foro destino»."
+          },
+          "2": {
+            "title": "Escribí título y contenido",
+            "body": "El título va de 10 a 255 caracteres. El contenido admite Markdown y tiene «Vista previa»."
+          },
+          "3": {
+            "title": "Sumá etiquetas y adjuntos",
+            "body": "Hasta 5 etiquetas opcionales, separadas por coma o Enter. Podés adjuntar hasta 10 archivos de hasta 5 MB cada uno (.java, .sql, .txt, .pdf, .json, .zip, .png o .jpg)."
+          },
+          "4": {
+            "title": "Publicá tu pregunta",
+            "body": "Tocá «Publicar pregunta». También podés elegir «Resolución de desafío» si querés compartir la solución de un reto completado."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "Cómo responder, comentar, votar y aceptar una respuesta",
+        "goal": "ayudar a tus compañeros y destacar las respuestas útiles.",
+        "tip": "No podés votar tu propio contenido. En una publicación cerrada no se aceptan respuestas nuevas, y en una bloqueada tampoco se aceptan votos.",
+        "steps": {
+          "0": {
+            "title": "Respondé",
+            "body": "En «Sumate a la conversación» escribí tu respuesta y tocá «Publicar respuesta»."
+          },
+          "1": {
+            "title": "Comentá",
+            "body": "Usá «Comentar» para pedir una aclaración breve sobre la pregunta o sobre una respuesta."
+          },
+          "2": {
+            "title": "Votá",
+            "body": "Usá «Votar a favor» o «Votar en contra». Si tocás de nuevo, quitás tu voto."
+          },
+          "3": {
+            "title": "Aceptá la solución",
+            "body": "Si la pregunta es tuya, tocá «Aceptar respuesta» en la que resolvió tu duda."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "Cómo reportar contenido inapropiado",
+        "goal": "avisar a moderación cuando algo no respeta las normas de convivencia.",
+        "tip": "El autor y el resto de la cohorte no ven quién reportó, pero moderación sí. No podés reportar dos veces el mismo contenido.",
+        "steps": {
+          "0": {
+            "title": "Tocá «Reportar»",
+            "body": "En la pregunta, respuesta o comentario tocá «Reportar»."
+          },
+          "1": {
+            "title": "Elegí el motivo",
+            "body": "Elegí entre Spam, Ofensivo, Duplicado, Inapropiado u Otro."
+          },
+          "2": {
+            "title": "Describí lo que pasó",
+            "body": "La descripción es obligatoria si elegís «Otro»."
+          },
+          "3": {
+            "title": "Enviá el reporte",
+            "body": "Tocá «Enviar». Vas a ver el mensaje «Gracias, lo revisaremos»."
           }
         }
       }
