@@ -27,6 +27,7 @@ import {
   InstitutionalOfferService,
   OFFER_STALE_CODE,
 } from '../../data-access/institutional-offer-api';
+import { bundleFromDraft } from '../../data-access/bundle-draft';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   RubricBundle,
@@ -127,7 +128,12 @@ function mountFlow(
   mode: 'ai' | 'external' | 'manual' | 'scores' = 'external',
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
   offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>> = offersApi(),
-  base: { from: string; goldenSets: unknown[]; cases: unknown[] } | null = null,
+  base: {
+    from: string;
+    goldenSets: unknown[];
+    cases: unknown[];
+    casesParam?: string;
+  } | null = null,
   models: CourseCalibrationModels = twoModels,
   scope: AuthoringScope | null = null,
 ): ComponentFixture<AuthoringFlowPageComponent> {
@@ -143,7 +149,11 @@ function mountFlow(
         provide: ActivatedRoute,
         useValue: {
           queryParamMap: new BehaviorSubject(
-            convertToParamMap(base ? { mode, from: base.from } : { mode }),
+            convertToParamMap(
+              base
+                ? { mode, from: base.from, ...(base.casesParam ? { cases: base.casesParam } : {}) }
+                : { mode },
+            ),
           ),
         },
       },
@@ -741,6 +751,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     mode: 'manual' | 'scores' | 'ai' = 'manual',
     saved: string | null = null,
     savedSource?: Observable<string | null>,
+    casesParam?: string,
   ) => {
     const api = {
       detailedPrompt: vi.fn(() => savedSource ?? of(saved)),
@@ -764,7 +775,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       mode,
       { packs, templates: resource({ items: [] }) },
       undefined,
-      { from: 'p1', goldenSets, cases },
+      { from: 'p1', goldenSets, cases, casesParam },
     );
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     return { api, fixture, page: fixture.componentInstance };
@@ -896,6 +907,18 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       expect(body.user_prompt).toBe('Sugerido');
     });
 
+    it('forgets the prompt before "Regenerar" once a new proposal replaces the draft', () => {
+      const { page } = mount([goldenSet], baseCases, 'ai', SAVED);
+      page.store.editCriterion(0, 'weight', 80);
+      page.regeneratePrompt();
+      expect(page.promptBefore()).not.toBeNull();
+
+      page.request.proposal.set(bundleFromDraft(page.store.criteria(), page.store.draft()!));
+      page.reviewProposal();
+
+      expect(page.promptBefore()).toBeNull();
+    });
+
     it('is not blocked when the prompt is not regenerated', () => {
       const { api, page } = mount([goldenSet], baseCases, 'scores', SAVED);
       page.store.editCriterion(0, 'weight', 80);
@@ -903,6 +926,16 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       page.start();
       expect(api.confirm).toHaveBeenCalledOnce();
       expect(api.confirm.mock.calls[0][1]).not.toHaveProperty('user_prompt');
+    });
+
+    it('adjusts the cases the run calibrated, not the newest set prepared for the rubric', () => {
+      const newer = { ...goldenSet, id: 'g-newer', version: 2 };
+      const { page } = mount([goldenSet, newer], baseCases, 'scores', null, undefined, 'g-run');
+      const sets = TestBed.inject(CourseGoldenSetsService) as unknown as {
+        detail: ReturnType<typeof vi.fn>;
+      };
+      expect(sets.detail).toHaveBeenCalledWith('c1', 'g-run');
+      expect(page.scoresCasesMissing()).toBe(false);
     });
 
     it('cannot start when the cases of the base could not be read', () => {

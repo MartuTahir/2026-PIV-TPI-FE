@@ -119,7 +119,14 @@
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="!canLaunch() || !rubricId() || !casesId() || !modelReady() || launching()"
+          [disabled]="
+            !canLaunch() ||
+            profileUnknown() ||
+            !rubricId() ||
+            !casesId() ||
+            !modelReady() ||
+            launching()
+          "
           (click)="launch()"
         >
           <generic-icon name="play" [size]="16" />
@@ -131,6 +138,9 @@
       @if (rubricId() && cases().length) {
         <p class="hint">{{ 'calibrationFlow.launch.casesHint' | t }}</p>
       }
+      @if (profileChange()) {
+        <p class="hint">{{ 'calibrationFlow.launch.profileChange' | t }}</p>
+      }
       @if (canLaunch() && !modelReady() && models.options().length) {
         <p class="hint">{{ 'calibrationFlow.model.needChoice' | t }}</p>
       }
@@ -141,6 +151,14 @@
           [title]="'calibrationFlow.retire.inUseTitle' | t"
         >
           <p>{{ retirement.conflict() }}</p>
+        </generic-callout>
+      }
+      @if (profileUnknown()) {
+        <generic-callout tone="warning" density="compact">
+          <p>{{ 'calibrationFlow.launch.profileUnknown' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="retryProfile()">
+            {{ 'calibrationFlow.common.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
       @if (launchError()) {

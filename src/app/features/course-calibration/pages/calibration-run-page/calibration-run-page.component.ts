@@ -48,6 +48,7 @@ import {
   runTone,
   ScoreCorrection,
 } from '../../data-access/calibration.models';
+import { CalibrationModelsService, relaunchModelOf } from '../../data-access/calibration-models';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -113,6 +114,7 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
   private readonly challengeApi = inject(ChallengeCalibrationService);
   private readonly goldenSetsApi = inject(CourseGoldenSetsService);
   private readonly rubricsApi = inject(CourseRubricsService);
+  private readonly modelsApi = inject(CalibrationModelsService);
   private readonly corrections = inject(GoldenSetCorrectionService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -126,6 +128,10 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
   readonly maxMae = MAX_FINAL_MAE;
   readonly maxError = MAX_INDIVIDUAL_ERROR;
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The models a relaunch may use: the run's own, while it is still offered. */
+  private readonly models = this.modelsApi.modelsResource(() => this.courseId());
+  /** The models answered (or failed): publishing waits, so a slow read is not told as a failure. */
+  readonly modelsReady = computed(() => !!this.models.value() || !!this.models.error());
   /** The page shows a failed read of the run and of its metrics itself. */
   readonly run = this.challengeApi.runResource(() => {
     const courseId = this.courseId();
@@ -450,6 +456,7 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       !versionId ||
       this.pending().length === 0 ||
       this.publishing() ||
+      !this.modelsReady() ||
       this.newerVersion()
     ) {
       return;
@@ -492,16 +499,28 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     deploymentId: string | undefined,
   ): void {
     const launch = ['/courses', courseId, 'ai-consumption', 'calibration', 'launch'];
-    if (!rubricVersionId) {
+    const model = relaunchModelOf(
+      deploymentId,
+      this.models.value()?.items ?? [],
+      !!this.models.error(),
+    );
+    if (!rubricVersionId || !('id' in model)) {
+      // Never another model in its place: the corrections are published, the rest is up to them.
       this.publishing.set(false);
-      this.toast.success(
-        this.i18n.t('calibrationFlow.scores.published', { version: version.version }),
-      );
+      if (rubricVersionId && 'refusal' in model) {
+        this.toast.warning(
+          `${this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version })} ${this.i18n.t(`calibrationFlow.history.relaunch${model.refusal}`)}`,
+        );
+      } else {
+        this.toast.success(
+          this.i18n.t('calibrationFlow.scores.published', { version: version.version }),
+        );
+      }
       void this.router.navigate(launch);
       return;
     }
     this.runsApi
-      .start(courseId, rubricVersionId, version.id, crypto.randomUUID(), deploymentId)
+      .start(courseId, rubricVersionId, version.id, crypto.randomUUID(), model.id)
       .pipe(
         finalize(() => this.publishing.set(false)),
         takeUntilDestroyed(this.destroyRef),

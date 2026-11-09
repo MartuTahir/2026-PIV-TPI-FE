@@ -204,6 +204,8 @@ describe('platformCalibrationScope', () => {
     expect(scope().state()).toBe('active');
     expect(scope().currentName()).toBe('Institucional · v2 · Casos base · v1');
     expect(scope().evaluatorName?.()).toBe('gpt-b');
+    expect(scope().activeRubricId()).toBe('t1');
+    expect(scope().currentCasesId()).toBe('g1');
     expect(scope().capabilities).toMatchObject({ canActivate: false, showCourseHeader: false });
     expect(scope().launchLink()).toEqual(['/admin/llm/golden-set', 'launch']);
     expect(scope().newCasesLink()).toEqual(['/admin/llm/golden-set', 'new-cases']);

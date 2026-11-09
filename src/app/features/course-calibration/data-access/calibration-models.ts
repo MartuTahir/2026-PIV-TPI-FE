@@ -159,3 +159,40 @@ export function startingModelId(
   const listed = preferred.find(id => !!id && options.some(item => item.id === id));
   return listed ?? options[0]?.id ?? '';
 }
+
+/** Why a relaunch cannot reuse the model of a run. */
+export type RelaunchRefusal = 'ModelsPending' | 'ModelUnknown' | 'ModelGone';
+
+/**
+ * The model a relaunch uses: the one of the run, while it is still offered. Never another one in
+ * its place.
+ *
+ * @param model the model the run used, when known
+ * @param options the models offered now
+ * @param failed the list of models could not be read
+ * @returns the model to relaunch with, or the reason there is none
+ */
+export function relaunchModelOf(
+  model: string | undefined | null,
+  options: readonly { id: string }[],
+  failed: boolean,
+): { id: string } | { refusal: RelaunchRefusal } {
+  if (failed || options.length === 0) return { refusal: 'ModelsPending' };
+  if (!model) return { refusal: 'ModelUnknown' };
+  if (!options.some(item => item.id === model)) return { refusal: 'ModelGone' };
+  return { id: model };
+}
+
+/**
+ * @param options the models of the picker
+ * @param modelId the model chosen
+ * @param failed the list of models could not be read
+ * @returns whether a model of the list is chosen; never when the list could not be read
+ */
+export function isModelChosen(
+  options: readonly { id: string }[],
+  modelId: string,
+  failed: boolean,
+): boolean {
+  return !failed && options.some(item => item.id === modelId);
+}

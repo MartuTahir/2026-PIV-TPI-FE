@@ -182,11 +182,14 @@
         @if (publishProblem(); as problem) {
           <generic-callout tone="danger" [live]="true">{{ problem }}</generic-callout>
         }
+        @if (!modelsReady()) {
+          <p class="hint">{{ 'calibrationFlow.scores.waitingModels' | t }}</p>
+        }
         <div class="actions">
           <generic-button
             variant="primary"
             size="sm"
-            [disabled]="publishing() || !!newerVersion()"
+            [disabled]="publishing() || !modelsReady() || !!newerVersion()"
             (click)="publish()"
           >
             {{

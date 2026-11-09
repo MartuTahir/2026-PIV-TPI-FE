@@ -26,6 +26,7 @@ import { isMissingProfile } from '../../../data-access/calibration-facade';
 import { InstitutionalGoldenSetsService } from '../../12-golden-set-cases/data-access/institutional-golden-sets.service';
 import { CalibrationProfileService } from '../../12-golden-set-profile/data-access/calibration-profile.service';
 import {
+  readEvaluatorPromotion,
   toEvaluatorCandidate,
   toEvaluatorCandidates,
 } from '../../13-golden-set-runs/data-access/calibration-run.models';
@@ -192,12 +193,10 @@ function platformCalibration(): CalibrationScope {
             ),
         }).pipe(
           map(({ detail, metrics }) => {
-            const promotion = (detail as { evaluator_promotion?: { state?: unknown } | null })
-              ?.evaluator_promotion?.state;
             return {
               metrics,
               byCriterion: errorsByDimension(detail),
-              promotion: typeof promotion === 'string' ? promotion : null,
+              promotion: readEvaluatorPromotion(detail)?.state ?? null,
             };
           }),
         ),
@@ -253,6 +252,7 @@ function platformCalibration(): CalibrationScope {
       return [rubric, set].filter(part => !!part).join(' · ');
     }),
     activeRubricId: computed(() => pair()?.rubricId ?? null),
+    currentCasesId: computed(() => pair()?.goldenSetId ?? null),
     activeRunId: signal(null).asReadonly(),
     evaluatorName: computed(() => {
       const candidate = activeEvaluator();

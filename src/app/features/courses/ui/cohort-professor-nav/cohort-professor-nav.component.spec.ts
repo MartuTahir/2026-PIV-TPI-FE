@@ -146,7 +146,6 @@ describe('CohortProfessorNavComponent', () => {
       '/courses/test-cohort-123/progress',
       '/courses/test-cohort-123/ranking',
       '/courses/test-cohort-123/market',
-      '/courses/test-cohort-123/inventory',
       '/courses/test-cohort-123/community',
       '/courses/test-cohort-123/my-ai-credits',
     ]);

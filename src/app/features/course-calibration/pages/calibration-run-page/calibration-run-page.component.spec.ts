@@ -15,6 +15,7 @@ import {
   fakeResource,
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CalibrationModelsService } from '../../data-access/calibration-models';
 import {
   CalibrationRun,
   GoldenSetDetail,
@@ -130,6 +131,9 @@ describe('CalibrationRunPageComponent', () => {
   let toast: { success: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
   let start: ReturnType<typeof vi.fn>;
   let readOptions: { run?: unknown; metrics?: unknown };
+  let modelsResource: FakeResource<
+    { default_deployment_id: string | null; items: { id: string }[] } | undefined
+  >;
 
   beforeEach(() => {
     versions = [LATEST];
@@ -146,6 +150,7 @@ describe('CalibrationRunPageComponent', () => {
     toast = { success: vi.fn(), warning: vi.fn() };
     start = vi.fn(() => of({ ...FINISHED, id: 'run-2', state: 'QUEUED' }));
     readOptions = {};
+    modelsResource = fakeResource({ default_deployment_id: 'd1', items: [{ id: 'd1' }] });
     TestBed.configureTestingModule({
       imports: [CalibrationRunPageComponent],
       providers: [
@@ -192,6 +197,7 @@ describe('CalibrationRunPageComponent', () => {
               fakeResource<RubricVersion | undefined>(RUBRIC),
           },
         },
+        { provide: CalibrationModelsService, useValue: { modelsResource: () => modelsResource } },
         { provide: GoldenSetCorrectionService, useValue: corrections },
         { provide: ToastService, useValue: toast },
         {
@@ -302,6 +308,78 @@ describe('CalibrationRunPageComponent', () => {
       ['/courses', 'c1', 'ai-consumption', 'calibration', 'launch'],
       { queryParams: { run: 'run-2' } },
     );
+  });
+
+  it('never relaunches with another model when the one of the run is no longer offered', () => {
+    render(FINISHED);
+    modelsResource.value.set({ default_deployment_id: 'd2', items: [{ id: 'd2' }] });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(corrections.publishCorrections).toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(
+      'calibrationFlow.scores.relaunchFailed calibrationFlow.history.relaunchModelGone',
+    );
+    expect(navigate).toHaveBeenCalledWith([
+      '/courses',
+      'c1',
+      'ai-consumption',
+      'calibration',
+      'launch',
+    ]);
+  });
+
+  it('publishes but does not relaunch when the models could not be read', () => {
+    render(FINISHED);
+    modelsResource.value.set(undefined);
+    modelsResource.error.set(new HttpErrorResponse({ status: 503 }));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.modelsReady()).toBe(true);
+    expect(corrections.publishCorrections).toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(
+      'calibrationFlow.scores.relaunchFailed calibrationFlow.history.relaunchModelsPending',
+    );
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('waits for the models before publishing, so a slow read is not told as a failure', () => {
+    render(FINISHED);
+    modelsResource.value.set(undefined);
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.modelsReady()).toBe(false);
+    expect(corrections.publishCorrections).not.toHaveBeenCalled();
   });
 
   it('says the corrections were published when the new calibration cannot start', () => {

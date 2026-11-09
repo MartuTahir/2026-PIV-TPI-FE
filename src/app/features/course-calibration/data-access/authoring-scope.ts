@@ -1,4 +1,4 @@
-import { computed, inject, InjectionToken, Provider, Signal } from '@angular/core';
+import { computed, inject, InjectionToken, Provider, signal, Signal } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
 import { SafeResource } from '../../../core/http/safe-resource';
@@ -158,6 +158,8 @@ export interface CalibrationScope extends AuthoringScope {
   /** "Entrega TP1 · v2", the calibration in use; empty while unknown. */
   readonly currentName: Signal<string>;
   readonly activeRubricId: Signal<string | null>;
+  /** The test cases of the calibration in use, so a launch starts on them; null for a course. */
+  readonly currentCasesId: Signal<string | null>;
   /** The run of the active calibration, to mark it in the history; null for the platform. */
   readonly activeRunId: Signal<string | null>;
   /** The evaluator in use, for the platform's status line; null for a course. */
@@ -289,6 +291,7 @@ function courseCalibration(): CalibrationScope {
       return pack ? `${pack.name} · v${pack.version}` : '';
     }),
     activeRubricId,
+    currentCasesId: signal(null).asReadonly(),
     activeRunId,
     evaluatorName: null,
     canAuthor,
