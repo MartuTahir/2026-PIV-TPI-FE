@@ -248,7 +248,11 @@ function deleteCohortErrorKey(status: number): string {
           [gitConnected]="gitConnected()"
           [saveError]="saveError()"
           [saveSuccess]="saveSuccess()"
+          [streaksDirty]="streakPanel()?.dirty() ?? false"
+          [streaksInvalid]="streakPanel()?.invalid() ?? false"
           (saved)="save($event)"
+          (discarded)="streakPanel()?.discard()"
+          (streaksInvalidSubmitted)="streakPanel()?.showErrors()"
         >
           <app-cohort-streak-settings-panel settingsStreaks />
 
@@ -457,7 +461,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly externalGroups = inject(ExternalGroupsService);
-  private readonly streakPanel = viewChild(CohortStreakSettingsPanelComponent);
+  protected readonly streakPanel = viewChild(CohortStreakSettingsPanelComponent);
 
   readonly cohort = this.facade.cohort;
   /** External groups of the cohort, read to summarize the integrations while closed. */
@@ -649,11 +653,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private leaveAllowed = false;
 
   /** Whether a navigation away would lose edits: only an editable form can hold them. */
-  /** The settings form or the streaks panel, which saves on its own, holds unsaved changes. */
   private readonly losesChangesOnLeave = computed(
-    () =>
-      (this.hasUnsavedChanges() && this.readOnlyReason() === '') ||
-      (this.streakPanel()?.dirty() ?? false),
+    () => this.hasUnsavedChanges() && this.readOnlyReason() === '',
   );
 
   constructor() {
@@ -1090,6 +1091,10 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       });
   }
 
+  /**
+   * Saves the configuration and the streaks from the one save bar. They are two endpoints, so one
+   * can fail while the other is saved: what failed stays pending and its message shows in the bar.
+   */
   save(changes: UpdateCohortConfigurationRequest): void {
     const cohortId = this.cohort()?.id;
     if (!cohortId || this.readOnly()) return;
@@ -1097,19 +1102,29 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     this.isSaving.set(true);
     this.saveSuccess.set(false);
     this.saveError.set('');
-    this.service
-      .updateCohortConfiguration(cohortId, changes)
+    forkJoin([this.saveConfiguration(cohortId, changes), this.streakPanel()?.saveDraft() ?? of('')])
       .pipe(finalize(() => this.isSaving.set(false)))
-      .subscribe({
-        next: updated => {
-          this.facade.applyConfiguration(updated);
-          // The "Mis Cursos" list is cached app-wide; refresh it so the card shows the new data.
-          this.cohortList.reload();
-          this.saveSuccess.set(true);
-        },
-        error: (error: unknown) => {
-          this.saveError.set(configurationErrorMessage(error, this.i18n));
-        },
+      .subscribe(results => {
+        const errors = results.filter(Boolean);
+        this.saveError.set(errors.join(' '));
+        this.saveSuccess.set(errors.length === 0);
       });
+  }
+
+  /** Emits an empty string once saved or with nothing to save, or the message of the failure. */
+  private saveConfiguration(
+    cohortId: string,
+    changes: UpdateCohortConfigurationRequest,
+  ): Observable<string> {
+    if (Object.keys(changes).length === 0) return of('');
+    return this.service.updateCohortConfiguration(cohortId, changes).pipe(
+      map(updated => {
+        this.facade.applyConfiguration(updated);
+        // The "Mis Cursos" list is cached app-wide; refresh it so the card shows the new data.
+        this.cohortList.reload();
+        return '';
+      }),
+      catchError((error: unknown) => of(configurationErrorMessage(error, this.i18n))),
+    );
   }
 }

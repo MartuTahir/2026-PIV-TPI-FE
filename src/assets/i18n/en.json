@@ -23018,10 +23018,6 @@
         "enabled": "Enabled",
         "disabled": "Disabled",
         "enable": "Enable {{ name }}",
-        "save": "Save goals and streaks",
-        "saving": "Saving goals and streaks…",
-        "saved": "Goal and streak settings saved.",
-        "discard": "Discard changes",
         "errorTitle": "Could not save or load streak settings"
       },
       "validation": {

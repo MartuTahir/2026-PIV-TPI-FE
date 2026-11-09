@@ -23018,10 +23018,6 @@
         "enabled": "Ativada",
         "disabled": "Desativada",
         "enable": "Ativar {{ name }}",
-        "save": "Salvar metas e sequências",
-        "saving": "Salvando metas e sequências…",
-        "saved": "Configurações de metas e sequências salvas.",
-        "discard": "Descartar alterações",
         "errorTitle": "Não foi possível salvar ou carregar as configurações"
       },
       "validation": {

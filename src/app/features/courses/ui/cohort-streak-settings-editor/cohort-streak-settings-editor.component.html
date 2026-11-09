@@ -75,27 +75,6 @@
       </div>
     </section>
   }
-
-  @if (mutationError()) {
-    <generic-callout tone="danger" [title]="'courses.streaks.settings.errorTitle' | t" role="alert">
-      <p>{{ mutationError() }}</p>
-    </generic-callout>
-  }
-  @if (!readOnly()) {
-    <div class="actions">
-      <generic-button
-        variant="ghost"
-        destructive
-        [disabled]="saving() || !dirty()"
-        (click)="discard()"
-      >
-        {{ 'courses.streaks.settings.discard' | t }}
-      </generic-button>
-      <generic-button [disabled]="saving() || !dirty()" (click)="submit()">
-        {{ (saving() ? 'courses.streaks.settings.saving' : 'courses.streaks.settings.save') | t }}
-      </generic-button>
-    </div>
-  }
 </div>
 <generic-confirm-modal
   [(open)]="leaveOpen"

@@ -119,8 +119,8 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
  * collapsible sections of which only one stays open. It only emits the fields
  * that changed, so untouched settings are never overwritten. The page projects
  * the goals and streaks panel (`[settingsStreaks]`), the integrations
- * panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`). The streaks
- * panel saves on its own, so it never marks this form as modified.
+ * panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`). The save
+ * bar also covers the streaks panel, which reports its state through the `streaks*` inputs.
  *
  * The container is not a `<form>`: the projected integrations panel has its own
  * form, and nesting them would submit this one too.
@@ -569,8 +569,16 @@ export class CohortSettingsFormComponent {
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
   readonly saveSuccess = input(false);
+  /** Whether the streaks panel holds unsaved changes, which this save bar also saves. */
+  readonly streaksDirty = input(false);
+  /** Whether those streak changes cannot be saved as they are typed. */
+  readonly streaksInvalid = input(false);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
+  /** The save bar discarded its changes, so the streaks panel has to discard its own. */
+  readonly discarded = output<void>();
+  /** The save bar stopped at the streaks section, which has to show what to fix. */
+  readonly streaksInvalidSubmitted = output<void>();
   /** Asks to read the subjects again after they failed. */
   readonly subjectsRetry = output<void>();
   /**
@@ -853,6 +861,7 @@ export class CohortSettingsFormComponent {
     ) {
       invalid.add('enrollment');
     }
+    if (this.streaksInvalid()) invalid.add('streaks');
     return invalid;
   });
 
@@ -944,7 +953,9 @@ export class CohortSettingsFormComponent {
     return changes;
   });
 
-  readonly hasChanges = computed(() => Object.keys(this.changes()).length > 0);
+  readonly hasChanges = computed(
+    () => Object.keys(this.changes()).length > 0 || this.streaksDirty(),
+  );
 
   /** Sections holding at least one unsaved change. */
   readonly changedSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
@@ -954,14 +965,14 @@ export class CohortSettingsFormComponent {
   });
 
   /**
-   * Number of fields with unsaved changes. The legacy `description` copy travels with the
-   * short description, so each field counts once.
+   * Number of fields with unsaved changes, counting the streaks as one. The legacy
+   * `description` copy travels with the short description, so each field counts once.
    */
   readonly changeCount = computed(() => {
     const { settings, ...topLevel } = this.changes();
     const fields = new Set([...Object.keys(topLevel), ...Object.keys(settings ?? {})]);
     fields.delete('description');
-    return fields.size;
+    return fields.size + (this.streaksDirty() ? 1 : 0);
   });
 
   /** Save bar text for the pending changes, in singular or plural. */
@@ -1106,6 +1117,7 @@ export class CohortSettingsFormComponent {
     if (this.locked()) return;
     const invalidSection = this.firstInvalidSection();
     if (invalidSection) {
+      if (invalidSection === 'streaks') this.streaksInvalidSubmitted.emit();
       this.submitHint.set(this.i18n.t('courses.settingsForm.reviewFields'));
       this.revealSection(invalidSection);
       return;
@@ -1144,6 +1156,7 @@ export class CohortSettingsFormComponent {
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
     this.submitHint.set('');
+    this.discarded.emit();
   }
 
   /** Opens the section with an invalid field and moves the focus to that field. */

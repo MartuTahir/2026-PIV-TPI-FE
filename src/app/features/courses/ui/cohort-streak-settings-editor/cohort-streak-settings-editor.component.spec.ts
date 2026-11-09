@@ -5,7 +5,6 @@ import { GenericCombobox, GenericInput, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { CohortStreakSettings } from '../../data-access/course-streaks.models';
 import { streakSettingsFixture } from '../../data-access/course-streaks.testing';
 import { CohortStreakSettingsEditorComponent } from './cohort-streak-settings-editor.component';
 
@@ -14,8 +13,6 @@ const es = spanishI18n();
 describe('CohortStreakSettingsEditorComponent', () => {
   let fixture: ComponentFixture<CohortStreakSettingsEditorComponent>;
   let component: CohortStreakSettingsEditorComponent;
-  let saved: CohortStreakSettings[];
-  let invalidSubmissions: number;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -25,10 +22,6 @@ describe('CohortStreakSettingsEditorComponent', () => {
     fixture = TestBed.createComponent(CohortStreakSettingsEditorComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('settings', streakSettingsFixture());
-    saved = [];
-    invalidSubmissions = 0;
-    component.save.subscribe(value => saved.push(value));
-    component.invalidSubmitted.subscribe(() => invalidSubmissions++);
     fixture.detectChanges();
   });
 
@@ -69,22 +62,21 @@ describe('CohortStreakSettingsEditorComponent', () => {
     expect(component.dirty()).toBe(true);
   });
 
-  it('updates from kit events and emits the complete settings', () => {
+  it('updates from kit events and hands over the complete settings', () => {
     const control = fixture.debugElement.query(By.directive(GenericSwitch))
       .componentInstance as GenericSwitch;
     control.checked.set(true);
     component.updateNumber('dailyGoal', 'targetChallenges', '5');
     component.updateRule('DAILY_GOAL');
-    component.submit();
-    expect(saved.length).toBe(1);
-    expect(saved[0].dailyGoal).toEqual({
+    const payload = component.payload();
+    expect(payload?.dailyGoal).toEqual({
       enabled: true,
       targetChallenges: 5,
       bonusXp: 50,
       bonusCoins: 100,
     });
-    expect(saved[0].dailyStreak.dayRule).toBe('DAILY_GOAL');
-    expect(saved[0].challengeStreak).toEqual(streakSettingsFixture().challengeStreak);
+    expect(payload?.dailyStreak.dayRule).toBe('DAILY_GOAL');
+    expect(payload?.challengeStreak).toEqual(streakSettingsFixture().challengeStreak);
   });
 
   it('does not mutate its input and resets after discarding or receiving saved settings', () => {
@@ -100,30 +92,29 @@ describe('CohortStreakSettingsEditorComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('keeps invalid input, requests the settings disclosure to open, and focuses the first invalid field', async () => {
+  it('keeps invalid input, reports it and marks the field once errors are shown', () => {
     component.updateNumber('dailyStreak', 'minDays', '');
-    component.submit();
+    component.showErrors();
     fixture.detectChanges();
-    await fixture.whenStable();
-    expect(saved).toEqual([]);
-    expect(invalidSubmissions).toBe(1);
+    expect(component.payload()).toBeNull();
+    expect(component.invalid()).toBe(true);
     expect(component.draft().groups.dailyStreak.values.minDays).toBe('');
-    const invalid = (fixture.nativeElement as HTMLElement).querySelector('[aria-invalid="true"]');
-    expect(invalid).not.toBeNull();
-    expect(document.activeElement).toBe(invalid);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[aria-invalid="true"]'),
+    ).not.toBeNull();
   });
 
-  it('validates timezone and rule before emitting', () => {
+  it('validates timezone and rule before handing over the settings', () => {
     component.updateTimezone('No/Zone');
     component.updateRule('INVALID');
-    component.submit();
-    expect(saved).toEqual([]);
+    component.showErrors();
+    expect(component.payload()).toBeNull();
     expect(component.fieldError('timezone')).toBe('courses.streaks.validation.timezone');
     expect(component.fieldError('dailyStreak.dayRule')).toBe('courses.streaks.validation.dayRule');
   });
 
   for (const locked of ['readOnly', 'saving']) {
-    it(`blocks edits, submit and discard while ${locked}`, () => {
+    it(`blocks edits and discard while ${locked}`, () => {
       component.updateEnabled('dailyGoal', true);
       fixture.componentRef.setInput(locked, true);
       fixture.detectChanges();
@@ -131,11 +122,9 @@ describe('CohortStreakSettingsEditorComponent', () => {
       component.updateEnabled('dailyGoal', false);
       component.updateNumber('dailyGoal', 'targetChallenges', '9');
       component.discard();
-      component.submit();
       expect(component.draft().timezone).toBe('America/Argentina/Cordoba');
       expect(component.draft().groups.dailyGoal.enabled).toBe(true);
       expect(component.draft().groups.dailyGoal.values.targetChallenges).toBe('3');
-      expect(saved).toEqual([]);
       expect(
         fixture.debugElement
           .queryAll(By.directive(GenericInput))
@@ -150,16 +139,12 @@ describe('CohortStreakSettingsEditorComponent', () => {
     });
   }
 
-  it('shows safe mutation feedback while retaining the draft', () => {
+  it('marks the fields the server rejected while retaining the draft', () => {
     component.updateTimezone('UTC');
-    fixture.componentRef.setInput('mutationError', 'Please check your settings');
     fixture.componentRef.setInput('serverFields', new Set(['timezone']));
     fixture.detectChanges();
     expect(component.draft().timezone).toBe('UTC');
     expect(component.fieldError('timezone')).toBe('courses.streaks.validation.server');
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent,
-    ).toContain('Please check your settings');
   });
 
   it('guards unsaved changes, reuses a pending confirmation, and supports cancel and confirm', async () => {

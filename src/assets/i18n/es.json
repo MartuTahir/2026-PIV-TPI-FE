@@ -23021,10 +23021,6 @@
         "enabled": "Activada",
         "disabled": "Desactivada",
         "enable": "Activar {{ name }}",
-        "save": "Guardar metas y rachas",
-        "saving": "Guardando metas y rachas…",
-        "saved": "Se guardó la configuración de metas y rachas.",
-        "discard": "Descartar cambios",
         "errorTitle": "No se pudo guardar o cargar la configuración"
       },
       "validation": {
