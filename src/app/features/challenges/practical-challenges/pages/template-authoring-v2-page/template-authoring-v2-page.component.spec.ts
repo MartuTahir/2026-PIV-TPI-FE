@@ -5251,7 +5251,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.activeTab()).toBe('content');
   });
 
-  it('infers directories from folder context and always creates at root from toolbar actions', () => {
+  it('creates a file from the toolbar button inside the selected folder', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'tests/.gitkeep', content: '' }]);
+    const page = fixture.componentInstance;
+    page.selectedFolder.set('tests');
+    const newFileButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.explorer-actions button[aria-label="Crear archivo"]',
+    )!;
+    newFileButton.click();
+    page.newName.set('refactoring.yml');
+    page.createEntry();
+    expect(page.selectedPath()).toBe('tests/refactoring.yml');
+  });
+
+  it('infers directories from folder context and creates at root when no folder is given', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'main/java/.gitkeep', content: '' }]);
     const page = fixture.componentInstance;

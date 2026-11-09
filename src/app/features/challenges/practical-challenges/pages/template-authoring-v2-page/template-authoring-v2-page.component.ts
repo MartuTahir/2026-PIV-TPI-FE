@@ -894,7 +894,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                       [disabled]="saving()"
                       [attr.aria-label]="'practicalAuthoringV2.newFile' | t"
                       [title]="'practicalAuthoringV2.newFile' | t"
-                      (click)="beginCreation('file')"
+                      (click)="beginCreation('file', selectedFolder())"
                     >
                       <i class="codicon codicon-new-file" aria-hidden="true"></i>
                     </button>
@@ -905,7 +905,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                       [disabled]="saving()"
                       [attr.aria-label]="'practicalAuthoringV2.newFolder' | t"
                       [title]="'practicalAuthoringV2.newFolder' | t"
-                      (click)="beginCreation('folder')"
+                      (click)="beginCreation('folder', selectedFolder())"
                     >
                       <i class="codicon codicon-new-folder" aria-hidden="true"></i>
                     </button>
@@ -916,7 +916,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                       [disabled]="saving()"
                       [attr.aria-label]="'practicalAuthoringV2.fromTemplate' | t"
                       [title]="'practicalAuthoringV2.fromTemplate' | t"
-                      (click)="beginCreation('template')"
+                      (click)="beginCreation('template', selectedFolder())"
                     >
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
                     </button>
