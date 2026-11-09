@@ -29,6 +29,7 @@ import {
   CourseBudgetRequest,
   CredentialFunds,
   CredentialsConsumption,
+  CredentialsQuery,
   DomainDetail,
   DomainsConsumption,
   KeyFundsMovementKind,
@@ -282,7 +283,7 @@ export class AiConsumptionService {
   }
 
   /**
-   * Approximate balance of every global and course key, with what each one spent in the period
+   * Approximate balance of a page of global and course keys, with what each one spent in the period
    * [4.17.0]; personal keys are each teacher's and are not listed.
    *
    * @param filters period and courses without AI (optional); undefined lets the backend use the
@@ -290,13 +291,21 @@ export class AiConsumptionService {
    * @returns the reactive query.
    */
   credentialsResource(
-    filters?: () => ConsumptionFilters | undefined,
+    filters?: () => CredentialsQuery | undefined,
   ): HttpResourceRef<CredentialsConsumption | undefined> {
     return this.query<CredentialsConsumption>(() => {
       const current = filters?.();
       return {
         url: `${AI_CONSUMPTION_API_BASE}/credentials`,
-        params: current ? toFilterParams(current) : {},
+        params: current
+          ? {
+              ...toFilterParams(current),
+              page: current.page,
+              size: current.size,
+              q: current.q,
+              sort: current.sort,
+            }
+          : {},
       };
     });
   }

@@ -12701,6 +12701,7 @@
         "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed. Spent in period is what each key used between the chosen dates; each provider adds up its keys.",
         "tableCaption": "Approximate balance of each global and course key",
         "empty": "There are no active global or course keys.",
+        "noResults": "No keys match this search.",
         "notLoaded": "Not loaded",
         "topUp": "Add funds",
         "correct": "Correct balance",

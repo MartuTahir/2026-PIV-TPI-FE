@@ -12701,6 +12701,7 @@
         "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan. El gasto del período es lo que usó cada key entre las fechas elegidas; cada proveedor suma el de sus keys.",
         "tableCaption": "Saldo aproximado de cada key global y de curso",
         "empty": "No hay keys globales ni de curso activas.",
+        "noResults": "No hay keys que coincidan con la búsqueda.",
         "notLoaded": "Sin cargar",
         "topUp": "Agregar saldo",
         "correct": "Corregir saldo",
