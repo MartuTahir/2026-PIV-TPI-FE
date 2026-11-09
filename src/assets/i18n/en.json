@@ -32857,6 +32857,7 @@
         "allAdded": "You have added every widget.",
         "move": "Move {{ title }}, position {{ position }} of {{ total }}. Drag it or use the arrow keys.",
         "moved": "{{ title }} is now in position {{ position }} of {{ total }}.",
+        "removed": "{{ title }} removed.",
         "preview": {
           "course": "Programming IV",
           "grade1": "Normalization exam",

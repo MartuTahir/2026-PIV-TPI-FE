@@ -274,7 +274,21 @@ export class StudentHomeComponent {
   }
 
   protected removeWidget(id: HomeWidgetKind): void {
-    this.saveLayout(this.layout().filter(widget => widget.id !== id));
+    const index = this.layout().findIndex(widget => widget.id === id);
+    const layout = this.layout().filter(widget => widget.id !== id);
+    this.saveLayout(layout);
+    void this.announcer.announce(
+      this.i18n.t(`${KEY}.widgets.removed`, { title: this.titleOf(id) }),
+    );
+    // The menu that removed it is gone; focus the widget now in its place, or the empty box.
+    const next = layout[Math.min(index, layout.length - 1)];
+    this.focusAfterRender(next ? `[data-widget="${next.id}"] .grip` : 'generic-widget-grid button');
+  }
+
+  private focusAfterRender(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   /** A widget dropped in another place of the grid. */
@@ -288,26 +302,26 @@ export class StudentHomeComponent {
   /** Keyboard alternative to dragging: the arrows on the grip move the widget one place. */
   protected onGripKey(event: KeyboardEvent, id: HomeWidgetKind): void {
     const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-    if (!step) return;
+    // Alt/Ctrl/Meta + arrow belong to the browser (back, forward, word jumps).
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const layout = [...this.layout()];
     const from = layout.findIndex(widget => widget.id === id);
-    const to = from + step;
-    if (from < 0 || to < 0 || to >= layout.length) return;
-    moveItemInArray(layout, from, to);
-    this.saveLayout(layout);
+    if (from < 0) return;
+    // At either end it stays put, and the announcement says where it is.
+    const to = Math.min(Math.max(from + step, 0), layout.length - 1);
+    if (to !== from) {
+      moveItemInArray(layout, from, to);
+      this.saveLayout(layout);
+      // Moving the widget in the DOM drops focus; give it back to the same grip.
+      this.focusAfterRender(`[data-widget="${id}"] .grip`);
+    }
     void this.announcer.announce(
       this.i18n.t(`${KEY}.widgets.moved`, {
         title: this.titleOf(id),
         position: to + 1,
         total: layout.length,
       }),
-    );
-    // Moving the widget in the DOM drops focus; give it back to the same grip.
-    afterNextRender(
-      () =>
-        this.host.nativeElement.querySelector<HTMLElement>(`[data-widget="${id}"] .grip`)?.focus(),
-      { injector: this.injector },
     );
   }
 

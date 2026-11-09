@@ -32857,6 +32857,7 @@
         "allAdded": "Ya agregaste todos los widgets.",
         "move": "Mover {{ title }}, posición {{ position }} de {{ total }}. Arrastralo o usá las flechas.",
         "moved": "{{ title }} quedó en la posición {{ position }} de {{ total }}.",
+        "removed": "Quitaste {{ title }}.",
         "preview": {
           "course": "Programación IV",
           "grade1": "Parcial de normalización",
