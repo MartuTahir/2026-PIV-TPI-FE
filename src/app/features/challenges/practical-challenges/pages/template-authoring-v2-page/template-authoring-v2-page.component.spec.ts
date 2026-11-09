@@ -77,6 +77,7 @@ import { WorkspaceFileDto } from '../../data-access/practical-challenges.models'
 import {
   buildCsharpRefactoringSample,
   CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
+  CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH,
 } from '../../data-access/sample-refactoring-csharp.fixture';
 import {
   BUG_FIXING_SAMPLE_MAIN_PATH,
@@ -6464,6 +6465,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
         render([], { type: 'BUG_FIXING' });
         expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+      } finally {
+        challenge.language = 'JAVA';
+      }
+    });
+
+    it('keeps the C# build files when the refactoring sample is loaded', async () => {
+      challenge.language = 'CSHARP';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(
+          [
+            { path: 'global.json', content: '{"sdk":{"version":"10.0.401"}}' },
+            { path: 'NuGet.Config', content: '<configuration/>' },
+            { path: 'src/Exercise/packages.lock.json', content: '{}' },
+            { path: 'visible/packages.lock.json', content: '{}' },
+            { path: 'tests/hidden/packages.lock.json', content: '{}' },
+            { path: 'src/Exercise/Solution.cs', content: 'class Solution {}' },
+          ],
+          { type: 'REFACTORING' },
+        );
+
+        const component = fixture.componentInstance;
+        await component.loadSample();
+
+        const paths = component.draftFiles().map(file => file.path);
+        expect(paths).toContain('global.json');
+        expect(paths).toContain('NuGet.Config');
+        expect(paths).toContain('src/Exercise/packages.lock.json');
+        expect(paths).toContain('visible/packages.lock.json');
+        expect(paths).toContain('tests/hidden/packages.lock.json');
+        expect(paths).not.toContain('src/Exercise/Solution.cs');
+        expect(paths).toContain(CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH);
       } finally {
         challenge.language = 'JAVA';
       }

@@ -4968,7 +4968,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         const csharp = await import('../../data-access/sample-refactoring-csharp.fixture');
         const readme = this.i18n.t('practicalAuthoringV2.loadSample.refactoringReadmeCsharp');
         return {
-          files: csharp.buildCsharpRefactoringSample(readme).map(file => ({ ...file })),
+          files: csharp.replaceCsharpExercise(draft, readme).map(file => ({ ...file })),
           mainPath: csharp.CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
         };
       }

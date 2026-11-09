@@ -4,6 +4,7 @@ import {
   buildCsharpRefactoringSample,
   CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
   CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH,
+  replaceCsharpExercise,
 } from './sample-refactoring-csharp.fixture';
 
 /** Shape checks of the C# refactoring sample; compiling it is proven by running it with the .NET SDK. */
@@ -26,7 +27,7 @@ describe('C# refactoring sample fixture', () => {
     expect(content(CSHARP_REFACTORING_SAMPLE_MAIN_PATH)).toContain('class TicketPricer');
     expect(content('visible/VisibleTests.csproj')).toContain('IsTestProject');
     expect(content('tests/hidden/HiddenTests.csproj')).toContain('IsTestProject');
-    const tests = files.filter(file => /Tests\.cs$/.test(file.path)).map(file => file.path);
+    const tests = files.filter(file => file.path.endsWith('Tests.cs')).map(file => file.path);
     expect(tests.length).toBeGreaterThanOrEqual(3);
     expect(tests.every(path => validLanguageTestPath(path, csharp))).toBe(true);
   });
@@ -65,5 +66,53 @@ describe('C# refactoring sample fixture', () => {
   it('returns fresh objects on every call', () => {
     expect(buildCsharpRefactoringSample(readme)).not.toBe(files);
     expect(buildCsharpRefactoringSample(readme)[0]).not.toBe(files[0]);
+  });
+
+  it('keeps the reference on the hidden tests branch, never on the student branch', () => {
+    expect(CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH.startsWith('tests/')).toBe(true);
+    expect(files.some(file => file.path.startsWith('reference/'))).toBe(false);
+  });
+
+  it('keeps the build files the C# layout requires and drops the old exercise', () => {
+    const draft = [
+      { path: 'global.json', content: '{"sdk":{"version":"10.0.401"}}' },
+      { path: 'NuGet.Config', content: '<configuration/>' },
+      { path: 'src/Exercise/packages.lock.json', content: '{}' },
+      { path: 'visible/packages.lock.json', content: '{}' },
+      { path: 'tests/hidden/packages.lock.json', content: '{}' },
+      { path: '.gitignore', content: 'bin/' },
+      { path: '.vscode/tasks.json', content: '{}' },
+      { path: 'custom/keep.txt', content: 'keep' },
+      { path: 'src/Exercise/Solution.cs', content: 'class Solution {}' },
+      { path: 'visible/AdditionTests.cs', content: 'class AdditionTests {}' },
+      { path: 'tests/hidden/AdditionTests.cs', content: 'class AdditionTests {}' },
+      { path: 'reference/TicketPricer.cs', content: 'class TicketPricer {}' },
+      { path: 'tests/reference/Solution.cs', content: 'class Solution {}' },
+    ];
+
+    const paths = replaceCsharpExercise(draft, readme).map(file => file.path);
+
+    for (const path of [
+      'global.json',
+      'NuGet.Config',
+      'src/Exercise/packages.lock.json',
+      'visible/packages.lock.json',
+      'tests/hidden/packages.lock.json',
+      '.gitignore',
+      '.vscode/tasks.json',
+      'custom/keep.txt',
+      CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH,
+    ]) {
+      expect(paths).toContain(path);
+    }
+    for (const path of [
+      'src/Exercise/Solution.cs',
+      'visible/AdditionTests.cs',
+      'tests/hidden/AdditionTests.cs',
+      'reference/TicketPricer.cs',
+      'tests/reference/Solution.cs',
+    ]) {
+      expect(paths).not.toContain(path);
+    }
   });
 });

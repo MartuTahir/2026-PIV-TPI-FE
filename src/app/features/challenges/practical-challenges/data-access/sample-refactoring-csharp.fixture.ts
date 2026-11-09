@@ -6,8 +6,8 @@ import { REFACTORING_SAMPLE_POLICY_PATH } from './sample-refactoring.fixture';
 /** File the editor opens after the C# refactoring sample is loaded: the one the student has to refactor. */
 export const CSHARP_REFACTORING_SAMPLE_MAIN_PATH = 'src/Exercise/TicketPricer.cs';
 
-/** Reference refactoring of the sample, kept out of the student-visible folders. */
-export const CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH = 'reference/TicketPricer.cs';
+/** Reference refactoring of the sample, kept on the hidden tests branch like the base template's reference. */
+export const CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH = 'tests/reference/TicketPricer.cs';
 
 /** Fully qualified names of the hidden regression classes, as `tests/grading.yml` selects them. */
 const PRICE_TABLE_CLASS = 'Exercise.Hidden.TicketPriceTableTests';
@@ -348,4 +348,42 @@ export function buildCsharpRefactoringSample(readme: string): readonly Workspace
       ),
     },
   ];
+}
+
+/**
+ * Exercise files of the C# base template that the sample replaces or removes. Everything else in the draft
+ * (`global.json`, `NuGet.Config`, the `packages.lock.json` files, `.gitignore`, `.vscode/`) is kept: the backend
+ * requires those files for a C# template to be complete, and dropping them makes the save fail.
+ */
+const CSHARP_EXERCISE_PATHS: ReadonlySet<string> = new Set([
+  'README.md',
+  'src/Exercise/Exercise.csproj',
+  'src/Exercise/Solution.cs',
+  'visible/VisibleTests.csproj',
+  'visible/AdditionTests.cs',
+  'tests/hidden/HiddenTests.csproj',
+  'tests/hidden/AdditionTests.cs',
+  'tests/grading.yml',
+  'tests/reference/Solution.cs',
+  'reference/TicketPricer.cs',
+]);
+
+/**
+ * Replaces the exercise of a C# draft with the refactoring sample and keeps the rest of the repository, so the
+ * SDK pin, the NuGet configuration and the lock files the C# layout requires survive the load.
+ *
+ * @param draft files of the draft the sample is loaded into
+ * @param readme assignment text for the student, already translated
+ * @returns the whole new draft
+ */
+export function replaceCsharpExercise(
+  draft: readonly WorkspaceFileDto[],
+  readme: string,
+): readonly WorkspaceFileDto[] {
+  const sample = buildCsharpRefactoringSample(readme);
+  const samplePaths = new Set(sample.map(file => file.path));
+  const kept = draft.filter(
+    file => !CSHARP_EXERCISE_PATHS.has(file.path) && !samplePaths.has(file.path),
+  );
+  return [...kept, ...sample];
 }
