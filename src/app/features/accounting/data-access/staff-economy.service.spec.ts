@@ -167,6 +167,17 @@ describe('StaffEconomyService', () => {
     expect(read?.cut).toBe(false);
   });
 
+  it('reads the sales of one student in the whole course, without days', () => {
+    service.sales('c1', { studentId: 's1' }).subscribe();
+
+    const sales = http.expectOne(r => r.url.endsWith('/sales/history'));
+    expect(sales.request.params.get('student_id')).toBe('s1');
+    expect(sales.request.params.has('from')).toBe(false);
+    expect(sales.request.params.has('to')).toBe(false);
+    expect(sales.request.params.has('studentId')).toBe(false);
+    sales.flush({ content: [] });
+  });
+
   it('says when the sales of the window are more than a read takes', () => {
     let read: SalesRead | undefined;
     service

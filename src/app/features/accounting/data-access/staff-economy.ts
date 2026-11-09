@@ -325,16 +325,17 @@ export const staffPartRank = (movement: StaffMovement): number =>
  * One row per transaction: a Mercado purchase is the coins debit and the item (or life) it
  * credited; a challenge its coins, its life and the charges it spent; a reversal all it undid.
  * Several units of one item add up into one leg. A transaction is its student and the
- * `transaction_ref` of Accounting, which names each rectification by its revision, so no time
- * rule splits them. A movement without a reference stays a row of its own.
+ * `transaction_ref` of Accounting, which names each rectification by its revision; one worked out
+ * by the front (see `rowRef`) has none, and time tells its rectifications apart, as before. A
+ * movement without a reference stays a row of its own.
  */
 export function joinStaffTransactions(movements: readonly StaffMovement[]): StaffMovement[] {
   return joinTransactions(movements, {
+    // The student goes after the reference, so a rectification still reads as `fix:...`.
     ref: movement =>
-      movement.transactionRef ? `${movement.studentId}:${movement.transactionRef}` : null,
+      movement.transactionRef ? `${movement.transactionRef}@${movement.studentId}` : null,
     rank: staffPartRank,
     time: movement => movement.occurredAt.getTime(),
-    splitRectifications: false,
   }).map(({ head, legs }) => {
     if (!legs.length) return head;
     // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
@@ -595,27 +596,32 @@ export function periodDays(
   return { from: isoDay(start), to: isoDay(today) };
 }
 
-/** Days of Mercado's sales that cover the direct purchases of a list. */
+/**
+ * Which of Mercado's sales to read: days of the period (both optional and inclusive; without
+ * them, since the store opened) and, for the panel of one student, that student.
+ */
 export interface SalesWindow {
-  from: string;
-  to: string;
+  from?: string;
+  to?: string;
+  studentId?: string;
+}
+
+/** `YYYY-MM-DD` moved some days. */
+function shiftDay(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 /**
- * The days that cover every direct purchase of the list, to read their sales in one query: what
- * each one bought, and whether it was a chest. It widens a day each way: the ledger and Mercado
- * may disagree on the day of a purchase made near midnight, and the sale is then found by its
- * order, so a wider window cannot match the wrong one. Undefined without a direct purchase.
+ * The sales of a period of the list (its "from" and "to" days, either one empty), read once for
+ * every page: what each purchase bought, and whether it was a chest. It widens a day each way:
+ * the ledger and Mercado may disagree on the day of a purchase made near midnight, and the sale is
+ * then found by its order, so a wider window cannot match the wrong one.
  */
-export function salesWindow(movements: readonly StaffMovement[]): SalesWindow | undefined {
-  const times = movements.flatMap(movement =>
-    movement.orderRef ? [movement.occurredAt.getTime()] : [],
-  );
-  if (!times.length) return undefined;
-  const shifted = (time: number, days: number): string => {
-    const date = new Date(time);
-    date.setUTCDate(date.getUTCDate() + days);
-    return argentinaDay(date);
+export function periodSalesWindow(fromDay: string, toDay: string): SalesWindow {
+  return {
+    ...(fromDay ? { from: shiftDay(fromDay, -1) } : {}),
+    ...(toDay ? { to: shiftDay(toDay, 1) } : {}),
   };
-  return { from: shifted(Math.min(...times), -1), to: shifted(Math.max(...times), 1) };
 }

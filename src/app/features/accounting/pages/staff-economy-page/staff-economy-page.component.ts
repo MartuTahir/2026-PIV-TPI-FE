@@ -11,10 +11,11 @@ import {
   signal,
   untracked,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
+import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -27,6 +28,7 @@ import {
   GenericSearchField,
   GenericSelect,
   GenericSkeleton,
+  GenericSpinner,
   GenericCallout,
   GenericPopover,
   type GenericSelectOption,
@@ -71,7 +73,7 @@ import {
   matchingStudentIds,
   matchingStudents,
   periodDays,
-  salesWindow,
+  periodSalesWindow,
   toStaffMovements,
   withoutIds,
   type BackendSale,
@@ -96,7 +98,6 @@ import { studentFigures } from '../../data-access/staff-student-summary';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
-  type SalesRead,
   type StaffMovementsRead,
 } from '../../data-access/staff-economy.service';
 import { CoinAdjustmentPanelComponent } from '../../ui/coin-adjustment-panel/coin-adjustment-panel.component';
@@ -144,16 +145,38 @@ const PAGE_SIZE = 10;
 const lastPageOf = (read: StaffMovementsRead | undefined): number | null =>
   read?.paged && read.totalPages > 0 && read.page >= read.totalPages ? read.totalPages - 1 : null;
 
-/** What the table shows at once: its rows, the transactions it counts and the page open. */
+/** What a list shows at once: its rows and the transactions it counts. */
 interface ListView {
   rows: StaffMovementRow[];
   total: number;
-  page: number;
   /** Built from a read that settled: false until the first one, which shows the skeleton. */
   ready: boolean;
 }
 
-const NO_VIEW: ListView = { rows: [], total: 0, page: 0, ready: false };
+const NO_VIEW: ListView = { rows: [], total: 0, ready: false };
+
+/** What a list would show now, whether a read of it is on its way, and whose list it is. */
+interface ViewSource {
+  next: ListView;
+  loading: boolean;
+  /** Another key (another student) starts over instead of keeping the list of the previous one. */
+  key?: unknown;
+}
+
+/**
+ * What a list shows, from one settled read: while the next one is on its way (another page,
+ * another filter, a reload) it keeps the rows and total it shows, instead of mixing new ones with
+ * old ones (E-04). The pager follows the page asked for at once; only the rows wait.
+ */
+function heldView(source: () => ViewSource): WritableSignal<ListView> {
+  return linkedSignal<ViewSource, ListView>({
+    source,
+    computation: ({ next, loading, key }, previous) => {
+      if (!loading) return next;
+      return previous && previous.source.key === key ? previous.value : NO_VIEW;
+    },
+  });
+}
 /** Wait after the last keystroke: the search asks the server, and typing a year emits partial dates. */
 const DEBOUNCE_MS = 300;
 
@@ -190,6 +213,7 @@ const courseLastDay = (): string => argentinaDay(new Date());
     GenericSelect,
     MultiSelectDropdownComponent,
     GenericSkeleton,
+    GenericSpinner,
     ManageForbiddenStateComponent,
     OverlayFocusDirective,
     StaffEconomySummaryComponent,
@@ -522,21 +546,23 @@ export class StaffEconomyPageComponent {
 
   // --- What other services say about the rows ---
 
-  /** Days of the direct purchases of the period, read once from Mercado's sales. */
+  /**
+   * The sales of the period, read once for every page, filter and export of it: another page
+   * never waits for Mercado again, and the titles of its purchases are there with its rows.
+   */
   private readonly salesQuery = computed<{ courseId: string; window: SalesWindow } | undefined>(
     () => {
       const courseId = this.course();
-      const window = salesWindow(this.transactions());
-      return courseId && window ? { courseId, window } : undefined;
+      const { from, to } = this.applied();
+      return courseId && this.window()
+        ? { courseId, window: periodSalesWindow(from, to) }
+        : undefined;
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
 
   /** What each direct purchase of the period bought, and whether it was a chest. */
-  private readonly sales = rxResource({
-    params: this.salesQuery,
-    stream: ({ params }) => this.economy.sales(params.courseId, params.window),
-  });
+  private readonly sales = this.economy.salesResource(this.salesQuery);
 
   /**
    * The sales could not be read, and the filter depends on them: a chest that gave an item reads
@@ -564,23 +590,15 @@ export class StaffEconomyPageComponent {
     this.toRows(this.ledger(), this.salesByOrder(), this.chestOrders()),
   );
 
-  /**
-   * What the table shows: its rows, its total and its page, always from the same read. While the
-   * next one is on its way (another page, another filter, a reload) the list keeps the one it
-   * shows, dimmed (E-04), instead of mixing the new page number or total with the old rows.
-   */
-  protected readonly view = linkedSignal<{ loading: boolean; next: ListView }, ListView>({
-    source: () => ({
-      loading: this.loading(),
-      next: {
-        rows: this.rows(),
-        total: this.total(),
-        page: this.shownPage(),
-        ready: !!this.lastPage() || this.nobodyMatched(),
-      },
-    }),
-    computation: ({ loading, next }, previous) => (loading ? (previous?.value ?? NO_VIEW) : next),
-  });
+  /** What the table shows: its rows and total, from one settled read (see `heldView`). */
+  protected readonly view = heldView(() => ({
+    loading: this.loading(),
+    next: {
+      rows: this.rows(),
+      total: this.total(),
+      ready: !!this.lastPage() || this.nobodyMatched(),
+    },
+  }));
 
   /** Every page of the period is being read for the export: the button says so. */
   protected readonly exporting = signal(false);
@@ -642,18 +660,20 @@ export class StaffEconomyPageComponent {
     joinStaffTransactions(toStaffMovements(this.historyRead()?.content ?? [])),
   );
 
-  /** What the purchases of the student bought, and which ones were chests. */
-  private readonly historySales = rxResource({
-    params: computed<{ courseId: string; window: SalesWindow } | undefined>(
+  /**
+   * What the purchases of the student bought, and which ones were chests: the sales of that
+   * student in the whole course, read once with the panel, as its movements are.
+   */
+  private readonly historySales = this.economy.salesResource(
+    computed<{ courseId: string; window: SalesWindow } | undefined>(
       () => {
         const courseId = this.course();
-        const window = salesWindow(this.historyTransactions());
-        return courseId && window ? { courseId, window } : undefined;
+        const student = this.historyStudent();
+        return courseId && student ? { courseId, window: { studentId: student.id } } : undefined;
       },
       { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
     ),
-    stream: ({ params }) => this.economy.sales(params.courseId, params.window),
-  });
+  );
   private readonly historySalesByOrder = computed(
     () => valueOr(this.historySales, undefined)?.byOrder ?? new Map<string, BackendSale>(),
   );
@@ -692,29 +712,14 @@ export class StaffEconomyPageComponent {
   });
 
   /**
-   * What the panel shows, from one read as the table does: another student, or a reload after an
-   * adjustment, keeps what is shown until it and its sales arrive. Another student starts over,
-   * with the skeleton.
+   * What the panel shows, from one settled read as the table does (see `heldView`). A reload
+   * after an adjustment keeps what is shown; another student starts over, with the skeleton.
    */
-  protected readonly historyView = linkedSignal<
-    { student: string | undefined; loading: boolean; next: ListView },
-    ListView
-  >({
-    source: () => ({
-      student: this.historyStudent()?.id,
-      loading: this.historyLoading(),
-      next: {
-        rows: this.historyRows(),
-        total: this.historyTotal(),
-        page: this.historyShownPage(),
-        ready: !!this.historyRead(),
-      },
-    }),
-    computation: ({ student, loading, next }, previous) => {
-      const kept = previous && previous.source.student === student ? previous.value : NO_VIEW;
-      return loading ? kept : next;
-    },
-  });
+  protected readonly historyView = heldView(() => ({
+    key: this.historyStudent()?.id,
+    loading: this.historyLoading(),
+    next: { rows: this.historyRows(), total: this.historyTotal(), ready: !!this.historyRead() },
+  }));
 
   /** The course of the student, or the sales that name its purchases, is on its way. */
   protected readonly historyLoading = computed(
@@ -987,51 +992,38 @@ export class StaffEconomyPageComponent {
   protected exportCsv(): void {
     if (!this.canExport()) return;
     const query = this.baseQuery();
-    const courseId = this.course();
-    if (!this.lastPage()?.paged || !query || !courseId) {
+    if (!this.lastPage()?.paged || !query) {
       this.writeCsv(this.filtered(), this.salesByOrder(), this.chestOrders());
       return;
     }
-    // The filters of the click: changing one while the pages are read does not change the file.
+    // What the list has at the click: its filters, and the sales of the period, already read for
+    // every page. Changing a filter while the pages are read does not change the file.
     const filters = this.listFilters();
+    const sales = this.salesByOrder();
+    const chests = this.chestOrders();
+    const salesFailed = !!this.sales.error();
+    const salesCut = !!valueOr(this.sales, undefined)?.cut;
     this.exporting.set(true);
     this.economy
       .movements(query)
       .pipe(
-        map(read => ({
-          transactions: joinStaffTransactions(toStaffMovements(read.content)),
-          cut: read.cut,
-        })),
-        switchMap(({ transactions, cut }) => {
-          const window = salesWindow(transactions);
-          // Without the sales the purchases keep their plain title; the file says so after.
-          const sales: Observable<Pick<SalesRead, 'byOrder' | 'cut'> & { failed: boolean }> = window
-            ? this.economy.sales(courseId, window).pipe(
-                map(read => ({ ...read, failed: false })),
-                catchError(() =>
-                  of({ byOrder: new Map<string, BackendSale>(), cut: false, failed: true }),
-                ),
-              )
-            : of({ byOrder: new Map<string, BackendSale>(), cut: false, failed: false });
-          return sales.pipe(map(read => ({ transactions, cut, sales: read })));
-        }),
         finalize(() => this.exporting.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ transactions, cut, sales }) => {
-          const chests = chestOrdersOf(sales.byOrder);
-          this.writeCsv(applyListFilters(transactions, filters, chests), sales.byOrder, chests);
+        next: read => {
+          const transactions = joinStaffTransactions(toStaffMovements(read.content));
+          this.writeCsv(applyListFilters(transactions, filters, chests), sales, chests);
           // The paged list shows none of these notices: without a word the file would differ.
-          if (cut) {
+          if (read.cut) {
             this.toast.warning(
               this.i18n.t('accounting.staffEconomy.export.cut', {
                 count: String(transactions.length),
               }),
             );
           }
-          if (sales.failed) this.toast.warning(this.i18n.t('accounting.staffEconomy.salesFailed'));
-          else if (sales.cut) this.toast.warning(this.i18n.t('accounting.staffEconomy.salesCut'));
+          if (salesFailed) this.toast.warning(this.i18n.t('accounting.staffEconomy.salesFailed'));
+          else if (salesCut) this.toast.warning(this.i18n.t('accounting.staffEconomy.salesCut'));
         },
         error: (error: unknown) => {
           const kind = toAccountingLoadError(error).kind;

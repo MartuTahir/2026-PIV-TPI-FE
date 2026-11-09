@@ -228,12 +228,22 @@
               }
             </generic-empty-state>
           } @else {
-            <app-staff-movements-table
-              [movements]="view().rows"
-              [challengeTitles]="challengeTitles()"
-              (opened)="onOpened($event)"
-              (studentPicked)="openHistory($event)"
-            />
+            <!-- The rows shown stay, at full contrast and out of reach, until the next read
+                 arrives: the status above says it to a screen reader, the spinner to the eye. -->
+            <div class="table-wrap">
+              @if (loading()) {
+                <div class="busy" aria-hidden="true">
+                  <generic-spinner size="sm" [label]="'accounting.movements.loading' | t" />
+                </div>
+              }
+              <app-staff-movements-table
+                [inert]="loading()"
+                [movements]="view().rows"
+                [challengeTitles]="challengeTitles()"
+                (opened)="onOpened($event)"
+                (studentPicked)="openHistory($event)"
+              />
+            </div>
             @if (view().total > pageSize) {
               <generic-pagination
                 appAnnouncePagination
@@ -246,7 +256,7 @@
                 [previousLabel]="'accounting.movements.pagination.previous' | t"
                 [nextLabel]="'accounting.movements.pagination.next' | t"
                 [pageLabel]="'accounting.movements.pagination.page' | t"
-                [page]="view().page"
+                [page]="shownPage()"
                 [pageSize]="pageSize"
                 [pageSizeOptions]="[]"
                 [total]="view().total"
@@ -347,13 +357,21 @@
             [earned]="historyFigures().earned"
             [spent]="historyFigures().spent"
           />
-          <app-staff-movements-table
-            idPrefix="history-"
-            [showStudent]="false"
-            [movements]="historyView().rows"
-            [challengeTitles]="challengeTitles()"
-            (opened)="onOpened($event)"
-          />
+          <div class="table-wrap">
+            @if (historyLoading()) {
+              <div class="busy" aria-hidden="true">
+                <generic-spinner size="sm" [label]="'accounting.movements.loading' | t" />
+              </div>
+            }
+            <app-staff-movements-table
+              [inert]="historyLoading()"
+              idPrefix="history-"
+              [showStudent]="false"
+              [movements]="historyView().rows"
+              [challengeTitles]="challengeTitles()"
+              (opened)="onOpened($event)"
+            />
+          </div>
           @if (historyView().total > pageSize) {
             <generic-pagination
               appAnnouncePagination
@@ -366,7 +384,7 @@
               [previousLabel]="'accounting.movements.pagination.previous' | t"
               [nextLabel]="'accounting.movements.pagination.next' | t"
               [pageLabel]="'accounting.movements.pagination.page' | t"
-              [page]="historyView().page"
+              [page]="historyShownPage()"
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
               [total]="historyView().total"

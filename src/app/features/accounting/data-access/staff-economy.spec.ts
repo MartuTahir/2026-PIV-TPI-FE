@@ -8,7 +8,7 @@ import {
   periodDays,
   applyFilter,
   chipOf,
-  salesWindow,
+  periodSalesWindow,
   toStaffMovements,
   withoutIds,
   type BackendStaffMovement,
@@ -279,27 +279,22 @@ describe('periodDays', () => {
   });
 });
 
-describe('salesWindow', () => {
-  it('covers every direct purchase, a day wider each way, whoever made it', () => {
-    const rows = toStaffMovements([
-      coinsRow({
-        movementType: 'DIRECT_PURCHASE_DEBIT',
-        sourceReferenceId: 'o1',
-        createdDatetime: '2026-10-12T15:00:00Z',
-      }),
-      coinsRow({
-        id: 'c2',
-        movementType: 'DIRECT_PURCHASE_DEBIT',
-        sourceReferenceId: 'o2',
-        createdDatetime: '2026-10-10T15:00:00Z',
-      }),
-      coinsRow({ id: 'c3', createdDatetime: '2026-01-01T15:00:00Z' }),
-    ]);
-    expect(salesWindow(rows)).toEqual({ from: '2026-10-09', to: '2026-10-13' });
+describe('periodSalesWindow', () => {
+  it('covers the days of the period, a day wider each way', () => {
+    expect(periodSalesWindow('2026-10-10', '2026-10-12')).toEqual({
+      from: '2026-10-09',
+      to: '2026-10-13',
+    });
+    // Across a month and a year.
+    expect(periodSalesWindow('2026-01-01', '2026-12-31')).toEqual({
+      from: '2025-12-31',
+      to: '2027-01-01',
+    });
   });
 
-  it('asks nothing without a direct purchase', () => {
-    expect(salesWindow(toStaffMovements([coinsRow({})]))).toBeUndefined();
+  it('leaves out a day the period does not set: the whole course reads every sale', () => {
+    expect(periodSalesWindow('', '2026-10-12')).toEqual({ to: '2026-10-13' });
+    expect(periodSalesWindow('', '')).toEqual({});
   });
 });
 
@@ -469,6 +464,32 @@ describe('joinStaffTransactions', () => {
     );
     expect(rows.map(row => [row.id, row.legs?.map(leg => leg.resource)])).toEqual([
       ['coins-c1', ['items']],
+    ]);
+  });
+
+  it('tells two rectifications apart by time when the reference has no revision', () => {
+    /** A rectification of attempt a-1 as an older Accounting sends it: no `transaction_ref`. */
+    const fix = (id: string, at: string): BackendStaffMovement => {
+      const { transactionRef: _ref, ...row } = coinsRow({
+        id,
+        movementType: 'CHALLENGE_ADJUSTMENT_CREDIT',
+        sourceReferenceId: 'a-1',
+        amount: 10,
+        createdDatetime: at,
+      });
+      return row;
+    };
+    const rows = joinStaffTransactions(
+      toStaffMovements([
+        fix('second', '2026-10-08T22:00:00Z'),
+        // An hour before: another rectification of the same attempt.
+        fix('first-b', '2026-10-08T21:00:30Z'),
+        fix('first-a', '2026-10-08T21:00:00Z'),
+      ]),
+    );
+    expect(rows.map(row => [row.id, row.amount])).toEqual([
+      ['coins-second', 10],
+      ['coins-first-b', 20],
     ]);
   });
 

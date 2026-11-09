@@ -19,12 +19,6 @@ export interface TransactionKeys<T> {
   rank: (movement: T) => number;
   /** When it happened, in milliseconds. */
   time: (movement: T) => number;
-  /**
-   * Whether a rectification further than {@link RECTIFICATION_GAP_MS} from the previous movement
-   * of its attempt starts another transaction. True by default: the `/me` routes carry no
-   * revision. References that carry their revision (`fix:<attempt>:<revision>`) pass false.
-   */
-  splitRectifications?: boolean;
 }
 
 /**
@@ -127,12 +121,20 @@ export function isOrderRef(ref: string | null | undefined): boolean {
  */
 export const RECTIFICATION_GAP_MS = 5 * 60 * 1000;
 
-const gapOf = (ref: string): number => (ref.startsWith('fix:') ? RECTIFICATION_GAP_MS : Infinity);
+/**
+ * Longest gap inside one transaction of this reference. A rectification named by its attempt alone
+ * (`fix:<attempt>`, as the front works it out: the `/me` routes, or a deploy without
+ * tpi-accounting#481) has no revision to tell two apart, so time does. One that carries its
+ * revision (`fix:<attempt>:<revision>`, from Accounting) needs no time rule. Anything after the
+ * reference that has no `:` (the `@<student>` of the professor's list) does not count.
+ */
+const gapOf = (ref: string): number =>
+  ref.startsWith('fix:') && ref.split(':').length === 2 ? RECTIFICATION_GAP_MS : Infinity;
 
 /**
  * Joins the movements that share a transaction reference into one, at the place of its head. A
  * rectification further than {@link RECTIFICATION_GAP_MS} from the previous movement of the same
- * attempt starts another, unless `splitRectifications` is false. A movement without a reference is a transaction of its own, and so is
+ * attempt starts another, when its reference carries no revision. A movement without a reference is a transaction of its own, and so is
  * one whose partners are outside the list (another period): nothing listed disappears.
  */
 export function joinTransactions<T>(
@@ -141,12 +143,11 @@ export function joinTransactions<T>(
 ): Transaction<T>[] {
   const groups: T[][] = [];
   const open = new Map<string, { members: T[]; last: number }>();
-  const split = keys.splitRectifications ?? true;
   for (const movement of movements) {
     const ref = keys.ref(movement)?.toLowerCase();
     const time = keys.time(movement);
     const group = ref ? open.get(ref) : undefined;
-    if (ref && group && (!split || Math.abs(time - group.last) <= gapOf(ref))) {
+    if (ref && group && Math.abs(time - group.last) <= gapOf(ref)) {
       group.members.push(movement);
       group.last = time;
       continue;

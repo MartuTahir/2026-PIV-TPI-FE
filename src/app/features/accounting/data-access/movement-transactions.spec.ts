@@ -92,10 +92,20 @@ describe('joinTransactions', () => {
       { id: 'xp-1', ref: 'fix:a:1', rank: 0, at: later },
       { id: 'coins-1', ref: 'fix:a:1', rank: 1, at: 0 },
     ];
-    expect(ids(joinTransactions(entries, { ...keys, splitRectifications: false }))).toEqual([
-      ['coins-2'],
-      ['xp-1', 'coins-1'],
-    ]);
+    expect(ids(joinTransactions(entries, keys))).toEqual([['coins-2'], ['xp-1', 'coins-1']]);
+  });
+
+  it('reads the reference before the student of the list of the professor', () => {
+    const later = RECTIFICATION_GAP_MS * 3;
+    const entries: Entry[] = [
+      // Without the revision, time still tells two rectifications apart.
+      { id: 'b', ref: 'fix:a@s1', rank: 1, at: later },
+      { id: 'a', ref: 'fix:a@s1', rank: 1, at: 0 },
+      // With it, they join whatever the time.
+      { id: 'd', ref: 'fix:a:1@s1', rank: 1, at: later },
+      { id: 'c', ref: 'fix:a:1@s1', rank: 1, at: 0 },
+    ];
+    expect(ids(joinTransactions(entries, keys))).toEqual([['b'], ['a'], ['d', 'c']]);
   });
 
   it('joins a closure whatever the time between its parts', () => {

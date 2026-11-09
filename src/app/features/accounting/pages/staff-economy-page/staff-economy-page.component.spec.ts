@@ -514,6 +514,12 @@ describe('StaffEconomyPageComponent', () => {
     expect(pager.total()).toBe(12);
 
     pager.page.set(1);
+    await settle();
+    // The pager shows the page asked for at once, while the rows of the first one wait for it,
+    // and another page never asks Mercado's sales again: they are read once for the period.
+    expect(pager.page()).toBe(1);
+    expect(rows()).toBe(10);
+    expect(http.match(request => request.url.endsWith('/sales/history')).length).toBe(0);
     await answerPage(1);
     expect(rows()).toBe(2);
   });
@@ -691,18 +697,23 @@ describe('StaffEconomyPageComponent', () => {
       expect(await sizeFor(() => typeAmount('max', '50'))).toBe('100');
     });
 
-    it('keeps the rows, the total and the page it shows, dimmed, until the next read arrives', async () => {
+    it('keeps the rows and the total it shows, out of reach, until the next read arrives', async () => {
       expect(rows()).toBe(2);
       pickDirection('debit');
       await settle();
-      // The whole period is on its way: nothing of the page read before is filtered again.
+      // The whole period is on its way: nothing of the page read before is filtered again, and
+      // the rows shown stay out of reach of the mouse and the keyboard, with a spinner.
       expect(rows()).toBe(2);
       expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('true');
+      expect(host().querySelector<HTMLElement>('app-staff-movements-table')?.inert).toBe(true);
+      expect(host().querySelector('.table-wrap generic-spinner')).not.toBeNull();
 
       answerReads();
       await answer(twoMovements);
       expect(rows()).toBe(1);
       expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('false');
+      expect(host().querySelector<HTMLElement>('app-staff-movements-table')?.inert).toBe(false);
+      expect(host().querySelector('.table-wrap generic-spinner')).toBeNull();
     });
 
     it('goes back to the last page when a reload leaves fewer pages than the one open', async () => {
@@ -940,8 +951,13 @@ describe('StaffEconomyPageComponent', () => {
       expect(exportButton()?.textContent).toContain('accounting.staffEconomy.export.button');
     });
 
-    it('exports without the names of the purchases when the sales fail, and says so', async () => {
+    it('exports with the sales of the period, read once; without them it says so', async () => {
       const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+      await settle();
+      // The sales of the period could not be read.
+      for (const sales of http.match(request => request.url.endsWith('/sales/history'))) {
+        sales.flush({}, { status: 500, statusText: 'Error' });
+      }
       const whole = await exportPagedList();
       whole.flush({
         content: [...purchases, credit],
@@ -951,9 +967,8 @@ describe('StaffEconomyPageComponent', () => {
         totalPages: 1,
       });
       await settle();
-      for (const sales of http.match(request => request.url.endsWith('/sales/history'))) {
-        sales.flush({}, { status: 500, statusText: 'Error' });
-      }
+      // The export reads no sales of its own: it takes those of the list.
+      expect(http.match(request => request.url.endsWith('/sales/history')).length).toBe(0);
       await answer(backend);
 
       expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);

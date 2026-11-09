@@ -57,11 +57,20 @@ h2 {
   margin-top: var(--space-3);
 }
 
-/* While the next page (or the sales that name it) is read, the rows shown stay, dimmed (E-01, E-04). */
-.list[aria-busy='true'] app-staff-movements-table,
-.history[aria-busy='true'] app-staff-movements-table {
-  opacity: 0.6;
-  pointer-events: none;
+/*
+ * While the next read is on its way the rows shown stay, inert and at full contrast (E-04), and a
+ * small spinner in their corner says it (E-01): it floats, so nothing moves when it comes and goes.
+ */
+.table-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.busy {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 1;
 }
 
 /* The panel of one student: its notices, the count and the list, one under the other. */

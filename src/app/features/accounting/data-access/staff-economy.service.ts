@@ -211,16 +211,35 @@ export class StaffEconomyService {
   }
 
   /**
+   * The sales of a query, read once for the list it names (see {@link sales}): the professor's
+   * list reads its period, the panel of a student that student. Idle without a query.
+   */
+  salesResource(
+    query: () => { courseId: string; window: SalesWindow } | undefined,
+  ): ResourceRef<SalesRead | undefined> {
+    return rxResource({
+      params: query,
+      stream: ({ params }) => this.sales(params.courseId, params.window),
+    });
+  }
+
+  /**
    * The sales of the course in a window, by order reference in lower case: what each direct
    * purchase bought and whether it was a chest. A failure is an error of the read: the rows keep
    * the plain title, and the screen says the purchases and chests may be mixed up.
    */
   sales(courseId: string, window: SalesWindow): Observable<SalesRead> {
     const url = `/market/courses/${encodeURIComponent(courseId)}/sales/history`;
+    const { studentId, ...days } = window;
     return readAllPages(
       page =>
         this.http.get<SalesPage>(url, {
-          params: { ...window, page, size: SALES_PAGE_SIZE },
+          params: {
+            ...days,
+            ...(studentId ? { student_id: studentId } : {}),
+            page,
+            size: SALES_PAGE_SIZE,
+          },
           context: skipErrorToast(),
         }),
       sale => sale.orderRef ?? '',
