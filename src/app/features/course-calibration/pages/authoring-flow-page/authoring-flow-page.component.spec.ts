@@ -752,9 +752,11 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     saved: string | null = null,
     savedSource?: Observable<string | null>,
     casesParam?: string,
+    scope: AuthoringScope | null = null,
   ) => {
     const api = {
       detailedPrompt: vi.fn(() => savedSource ?? of(saved)),
+      platformGoldenSets: vi.fn(() => of({ items: [] })),
       lock: vi.fn(() => of({ blocked: false, attempts_used: 0 })),
       previewPrompt: vi.fn(() =>
         of({ user_prompt: 'Sugerido', template_version: 'v1', case_count: 3 }),
@@ -776,6 +778,8 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       { packs, templates: resource({ items: [] }) },
       undefined,
       { from: 'p1', goldenSets, cases, casesParam },
+      undefined,
+      scope,
     );
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     return { api, fixture, page: fixture.componentInstance };
@@ -834,6 +838,36 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(page.request.prompt()).toBe('Mi pedido guardado');
     expect(page.request.preloaded()).toBe(true);
     expect(api.previewPrompt).not.toHaveBeenCalled();
+  });
+
+  it('reads the prompt of the institutional template for the admin', () => {
+    const scope: AuthoringScope = {
+      id: signal('platform').asReadonly(),
+      platform: true,
+      rubrics: packs as unknown as AuthoringScope['rubrics'],
+      templates: null,
+      hubLink: signal(['/admin/institutional-calibration']).asReadonly(),
+      models: {
+        options: signal([{ id: 'd1', label: 'anthropic · claude-a' }]),
+        defaultId: signal('d1'),
+        loading: signal(false),
+        failed: signal(false),
+        defaultMissing: signal(false),
+        manageLink: signal(null),
+        reload: vi.fn(),
+      },
+    };
+    const { api, page } = mount(
+      [goldenSet],
+      baseCases,
+      'ai',
+      'Prompt de la plantilla',
+      undefined,
+      undefined,
+      scope,
+    );
+    expect(api.detailedPrompt).toHaveBeenCalledWith('platform', 'p1');
+    expect(page.store.savedPrompt()).toBe('Prompt de la plantilla');
   });
 
   it('waits for the saved prompt before it opens the AI request', () => {

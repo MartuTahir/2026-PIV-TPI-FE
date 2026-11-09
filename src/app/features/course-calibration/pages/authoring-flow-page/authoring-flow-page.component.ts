@@ -373,11 +373,10 @@ export class AuthoringFlowPageComponent {
 
   /**
    * Reads the prompt saved with the base, so the platform AI request starts from what the teacher
-   * sent last time instead of a new suggestion. The platform cannot read it yet (pending in
-   * llm-service): the admin starts from the suggested prompt.
+   * sent last time instead of a new suggestion. The admin reads it from the institutional template
+   * (llm-service 4.59.0); a template with none starts from the suggested prompt.
    */
   private loadSavedPrompt(courseId: string, baseId: string): void {
-    if (this.scope.platform) return;
     this.savedPromptPending.set(true);
     // error-toast-exempt: a convenience; without it the dialog starts from the suggested prompt.
     this.api
