@@ -65,7 +65,6 @@ export const STUDENT_COURSE_TABS: readonly NavTab[] = [
   { id: 'progress', label: 'courses.nav.myProgress', path: 'progress', icon: 'map' },
   { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
-  { id: 'inventory', label: 'courses.nav.inventory', path: 'inventory', icon: 'backpack' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
 ];
 
