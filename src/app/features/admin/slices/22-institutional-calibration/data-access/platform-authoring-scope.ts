@@ -1,5 +1,5 @@
 import { computed, inject, Provider, signal } from '@angular/core';
-import { defer, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, defer, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import {
@@ -187,6 +187,11 @@ function platformCalibration(): CalibrationScope {
       saveProfile(rubricId, casesId).pipe(
         switchMap(() => runsApi.startRun(deploymentId, key)),
         map(run => (run?.id ? { id: run.id } : null)),
+        // The profile may already be saved when the run fails: read it again so the pair is real.
+        catchError((failure: unknown) => {
+          profile.reload();
+          return throwError(() => failure);
+        }),
       ),
     retireRubric: versionId => templatesApi.retire(versionId),
     // Active once the profile is set and a calibrated evaluator grades the platform.

@@ -25,6 +25,7 @@
           [rows]="12"
           [error]="prompt().trim() ? '' : ('calibrationFlow.prompt.empty' | t)"
           [value]="prompt()"
+          [disabled]="regenerating()"
           [hint]="preloaded() ? ('calibrationFlow.prompt.preloaded' | t) : ''"
           (valueChange)="promptChange.emit($event)"
         />

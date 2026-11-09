@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { describe, expect, it, Mock, vi } from 'vitest';
 
 import { PermissionsService } from '../../../../../core/services/permissions.service';
@@ -44,6 +44,7 @@ const SETS = [
 interface Mounted {
   runs: Record<string, unknown>;
   profileApi: { configure: Mock };
+  profile: { reload: Mock };
   templatesApi: { retire: Mock };
   calls: string[];
 }
@@ -76,14 +77,14 @@ function services(
       return of({});
     }),
   };
+  const profile = fakeHttpResource<unknown>({
+    rubric_version_id: 't1',
+    golden_set_version_id: 'g1',
+  });
   const profileApi = {
     profileResource: () => {
-      const resource = fakeHttpResource<unknown>({
-        rubric_version_id: 't1',
-        golden_set_version_id: 'g1',
-      });
-      if (profileError) resource.error.set(profileError);
-      return resource;
+      if (profileError) profile.error.set(profileError);
+      return profile;
     },
     configure: vi.fn(() => {
       calls.push('profile');
@@ -107,7 +108,7 @@ function services(
       { provide: PermissionsService, useValue: { can: () => true } },
     ],
   });
-  return { runs, profileApi, templatesApi, calls };
+  return { runs, profileApi, profile, templatesApi, calls };
 }
 
 function models(target: unknown): CalibrationModelChoice {
@@ -173,6 +174,25 @@ describe('platformCalibrationScope', () => {
       goldenSetVersionId: 'g2',
     });
     expect(calls).toEqual(['profile', 'start']);
+  });
+
+  it('reads the profile again, and fails the same way, when the run fails after saving it', () => {
+    const { runs, profile } = services();
+    (runs['startRun'] as Mock).mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 422 })),
+    );
+    let failure: unknown;
+    scope()
+      .start('t3', 'g2', 'd1', 'key-1')
+      .subscribe({ error: (cause: unknown) => (failure = cause) });
+    expect((failure as HttpErrorResponse).status).toBe(422);
+    expect(profile.reload).toHaveBeenCalledOnce();
+  });
+
+  it('does not read the profile again when the run starts', () => {
+    const { profile } = services();
+    scope().start('t3', 'g2', 'd1', 'key-1').subscribe();
+    expect(profile.reload).not.toHaveBeenCalled();
   });
 
   it('reads each run as a start of its own, and its numbers per criterion', () => {

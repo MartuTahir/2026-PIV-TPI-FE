@@ -37634,6 +37634,7 @@
       "change": "Alterar esta rubrica",
       "changeNotYet": "Alterar esta rubrica ainda não está disponível: o servidor ainda não salva a versão seguinte.",
       "relaunch": "Lançar de novo",
+      "relaunchModelGone": "O modelo usado nessa calibração já não é oferecido, então ela não é lançada de novo com outro sem que você o escolha. Escolha um modelo e lance de novo daqui.",
       "status": {
         "active": "Ativa",
         "running": "Em andamento",

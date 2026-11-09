@@ -732,7 +732,7 @@ export class AuthoringFlowPageComponent {
   reviewProposal(): void {
     const bundle = this.request.proposal();
     if (!bundle) return;
-    this.store.setDraft(bundle, this.request.prompt().trim());
+    this.store.setDraft(bundle, this.request.prompt().trim(), 'AI_ASSISTED');
     this.request.finish();
     this.store.step.set('levels');
   }
@@ -865,7 +865,7 @@ export class AuthoringFlowPageComponent {
         next: result => {
           if (!isCurrent()) return;
           if (result.valid && result.bundle) {
-            this.store.setDraft(result.bundle, this.store.userPrompt());
+            this.store.setDraft(result.bundle, this.store.userPrompt(), 'EXTERNAL_AI');
             this.pasteCheck.set({ valid: true });
             return;
           }

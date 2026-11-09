@@ -37637,6 +37637,7 @@
       "change": "Cambiar esta rúbrica",
       "changeNotYet": "Cambiar esta rúbrica todavía no está disponible: el servidor aún no guarda la versión siguiente.",
       "relaunch": "Volver a lanzar",
+      "relaunchModelGone": "El modelo con el que se hizo esa calibración ya no se ofrece, así que no se vuelve a lanzar con otro sin que lo elijas. Elegí un modelo y lanzala de nuevo desde acá.",
       "status": {
         "active": "Activa",
         "running": "En curso",

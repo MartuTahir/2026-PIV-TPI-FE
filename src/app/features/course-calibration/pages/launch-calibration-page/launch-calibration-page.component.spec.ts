@@ -124,7 +124,7 @@ describe('LaunchCalibrationPageComponent', () => {
   let models: FakeResource<CourseCalibrationModels>;
   let metrics: Mock;
   let preview: Mock;
-  let toast: { success: Mock; error: Mock };
+  let toast: { success: Mock; error: Mock; warning: Mock };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const create = (
@@ -143,7 +143,7 @@ describe('LaunchCalibrationPageComponent', () => {
     preview = vi.fn(() =>
       of({ preview_token: 't', migrable_challenge_ids: [], locked_challenge_ids: [] }),
     );
-    toast = { success: vi.fn(), error: vi.fn() };
+    toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LaunchCalibrationPageComponent],
       providers: [
@@ -353,6 +353,19 @@ describe('LaunchCalibrationPageComponent', () => {
       page.relaunchSelected();
       expect(page.relaunchOpen()).toBe(false);
       expect(start).toHaveBeenCalledWith('c1', 'p1', 'g1', expect.any(String), 'd1');
+    });
+
+    it('does not relaunch with another model when the one of the run is no longer offered', () => {
+      models.value.set({
+        default_deployment_id: 'd2',
+        items: twoModels.items.filter(item => item.id !== 'd1'),
+      });
+      page.openRun('r1');
+      page.relaunchSelected();
+      expect(start).not.toHaveBeenCalled();
+      expect(page.relaunchOpen()).toBe(false);
+      expect(page.launchError()).toContain('ya no se ofrece');
+      expect(toast.warning).toHaveBeenCalledOnce();
     });
   });
 

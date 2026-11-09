@@ -2,7 +2,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { OrganizationScopedStorageService } from '../../../core/organization/organization-scoped-storage.service';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -394,6 +394,39 @@ describe('PlatformAiRequest', () => {
       request.regenerate();
       expect(request.prompt()).toBe(suggested(two(30, 70)));
       expect(request.weightsWarning()).toBeNull();
+    });
+
+    it('drops a late suggestion when the dialog is closed or opened again meanwhile', () => {
+      serve();
+      request.open({ ...input, criteria: two(30, 70) });
+      request.setPrompt(suggested(two(60, 40)));
+      request.send();
+      const late = new Subject<{
+        user_prompt: string;
+        template_version: string;
+        case_count: number;
+      }>();
+      api['previewPrompt'].mockReturnValueOnce(late);
+      request.regenerate();
+      expect(request.regenerating()).toBe(true);
+      request.backToEdit();
+      request.close();
+      expect(request.regenerating()).toBe(false);
+      late.next({ user_prompt: 'tarde', template_version: 'v1', case_count: 3 });
+      expect(request.prompt()).not.toBe('tarde');
+
+      const second = new Subject<{
+        user_prompt: string;
+        template_version: string;
+        case_count: number;
+      }>();
+      api['previewPrompt'].mockReturnValueOnce(second);
+      request.open({ ...input, criteria: two(30, 70) }, suggested(two(60, 40)));
+      request.regenerate();
+      request.open({ ...input, criteria: two(30, 70) }, 'texto nuevo');
+      second.next({ user_prompt: 'tarde 2', template_version: 'v1', case_count: 3 });
+      expect(request.prompt()).toBe('texto nuevo');
+      expect(request.regenerating()).toBe(false);
     });
 
     it('keeps the text and says so when it cannot be regenerated', () => {

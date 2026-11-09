@@ -158,6 +158,17 @@ describe('EvaluatorChangeNoticeHostComponent', () => {
     expect(text()).toContain('gpt-5');
   });
 
+  it('does not carry what it said about one course over to the next', () => {
+    render();
+    refuse(409, { code: CANDIDATE_NOT_ACTIVATABLE_CODE });
+    press('switchModel');
+    expect(text()).toContain('ya no se puede usar para calibrar');
+    fixture.componentRef.setInput('courseId', 'c2');
+    fixture.detectChanges();
+    expect(text()).not.toContain('ya no se puede usar para calibrar');
+    expect(notice()).toBeDefined();
+  });
+
   it('404: the notice was already answered, so it is hidden without an error', () => {
     render();
     refuse(404);

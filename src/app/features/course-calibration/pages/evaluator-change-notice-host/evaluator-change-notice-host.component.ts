@@ -53,9 +53,15 @@ export class EvaluatorChangeNoticeHostComponent {
   readonly notice = computed(() => (this.closed() ? null : (this.read.value() ?? null)));
   readonly busy = signal<EvaluatorNoticeDecision | null>(null);
   /** i18n key of a refusal told next to the notice, which stays up. */
-  readonly error = signal<string | null>(null);
-  /** i18n key of why the server closed the notice, told in its place. */
-  readonly closedReason = signal<string | null>(null);
+  readonly error = linkedSignal<string, string | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
+  /** i18n key of why the server closed the notice, told in its place; per course, like `closed`. */
+  readonly closedReason = linkedSignal<string, string | null>({
+    source: this.courseId,
+    computation: () => null,
+  });
 
   decide(decision: EvaluatorNoticeDecision): void {
     const courseId = this.courseId();

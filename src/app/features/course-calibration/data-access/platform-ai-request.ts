@@ -85,6 +85,8 @@ export class PlatformAiRequest {
   private readonly api = inject(RubricAuthoringService);
   private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
   private running: Subscription | null = null;
+  /** The suggestion being asked for: its answer is dropped if the dialog closes or opens again. */
+  private regeneration: Subscription | null = null;
   private input: RequestInput | null = null;
 
   readonly phase = signal<RequestPhase>('closed');
@@ -110,7 +112,10 @@ export class PlatformAiRequest {
   readonly closable = computed(() => !['checking', 'proposing', 'ready'].includes(this.phase()));
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.running?.unsubscribe();
+      this.regeneration?.unsubscribe();
+    });
   }
 
   /**
@@ -122,6 +127,7 @@ export class PlatformAiRequest {
    * @param preloaded `initial` is the prompt saved for the base rubric, not one typed here
    */
   open(input: RequestInput, initial: string | null = null, preloaded = false): void {
+    this.regeneration?.unsubscribe();
     this.input = input;
     this.failure.set(null);
     this.missing.set([]);
@@ -171,7 +177,7 @@ export class PlatformAiRequest {
     this.regenerating.set(true);
     this.regenerateFailed.set(false);
     // error-toast-exempt: the warning callout says the text could not be regenerated and stays as it was.
-    this.api
+    this.regeneration = this.api
       .previewPrompt(input.courseId, toDimensionInputs(input.criteria), input.caseCount)
       .pipe(finalize(() => this.regenerating.set(false)))
       .subscribe({
@@ -198,6 +204,7 @@ export class PlatformAiRequest {
   close(): void {
     if (!this.closable()) return;
     this.running?.unsubscribe();
+    this.regeneration?.unsubscribe();
     this.phase.set('closed');
   }
 

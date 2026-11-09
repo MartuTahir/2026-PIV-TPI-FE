@@ -177,6 +177,29 @@ describe('AuthoringFlowStore', () => {
     expect(store.draft()!.dimensions[0].levels[0].behavior).toBe('b');
   });
 
+  it('keeps the origin the draft was made with, not the mode or the prompt written after', () => {
+    store.start('external', null);
+    store.setDraft(bundle(['claridad', 'correccion']), 'Texto copiado', 'EXTERNAL_AI');
+    expect(store.origin()).toBe('EXTERNAL_AI');
+    store.start('ai', { ...template, id: 'p1', name: 'TP1' });
+    store.loadBaseDraft(
+      [0, 1].map(() => ({
+        levels: [
+          { behavior: 'b', example: 'e', score: 20 },
+          { behavior: 'b', example: 'e', score: 50 },
+          { behavior: 'b', example: 'e', score: 90 },
+        ],
+      })),
+      null,
+    );
+    store.userPrompt.set('Un prompt regenerado para los criterios');
+    expect(store.origin()).toBe('MANUAL');
+    store.setDraft(bundle(['claridad', 'correccion']), 'Armá una rúbrica', 'AI_ASSISTED');
+    expect(store.origin()).toBe('AI_ASSISTED');
+    store.setDraft(bundle(['claridad', 'correccion']), '', 'EXTERNAL_AI');
+    expect(store.origin()).toBe('MANUAL');
+  });
+
   it('saves a draft that asked no AI as MANUAL, and one made from a prompt with its mode', () => {
     store.start('ai', { ...template, id: 'p1', name: 'TP1' });
     store.loadBaseDraft(

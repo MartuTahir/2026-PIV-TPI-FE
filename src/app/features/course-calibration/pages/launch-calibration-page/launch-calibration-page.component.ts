@@ -673,20 +673,48 @@ export class LaunchCalibrationPageComponent {
   readonly relaunchOpen = signal(false);
 
   relaunchSelected(): void {
-    if (!this.canLaunch() || !this.selected()?.rubric_version_id) return;
+    const run = this.selected();
+    if (!this.canLaunch() || !run?.rubric_version_id) return;
+    if (this.modelGone(run)) {
+      this.refuseRelaunch();
+      return;
+    }
     if (this.scope.capabilities.confirmRelaunch) this.relaunchOpen.set(true);
     else this.confirmRelaunch();
   }
 
-  /** The same rubric, cases and model of the run; its model only while it is still offered. */
+  /** The model of the run is known and no longer offered: a relaunch would use another one. */
+  private modelGone(run: HistoryRun): boolean {
+    return (
+      !!run.model_deployment_id &&
+      this.models.options().length > 0 &&
+      !this.offered(run.model_deployment_id)
+    );
+  }
+
+  private offered(model: string | undefined): model is string {
+    return !!model && this.models.options().some(item => item.id === model);
+  }
+
+  /** Says why it was not relaunched: it never changes the model without the person choosing it. */
+  private refuseRelaunch(): void {
+    const message = this.i18n.t('calibrationFlow.history.relaunchModelGone');
+    this.launchError.set(message);
+    this.toast.warning(message);
+  }
+
+  /** The same rubric, cases and model of the run, never another model in its place. */
   confirmRelaunch(): void {
     const run = this.selected();
     if (!run?.rubric_version_id || !run.golden_set_version_id) return;
-    const model = run.model_deployment_id;
+    if (this.modelGone(run)) {
+      this.refuseRelaunch();
+      return;
+    }
     this.launch(
       run.rubric_version_id,
       run.golden_set_version_id,
-      model && this.models.options().some(item => item.id === model) ? model : this.modelId(),
+      this.offered(run.model_deployment_id) ? run.model_deployment_id : this.modelId(),
     );
   }
 

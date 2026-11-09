@@ -91,6 +91,11 @@ export class AuthoringFlowStore {
   readonly draft = signal<BundleDraft | null>(null);
   private readonly draftFor = signal<string | null>(null);
   /**
+   * Who made the levels and cases of the draft: the AI proposal, a pasted answer or the base they
+   * were taken from (none). A prompt written later for a draft nobody generated does not change it.
+   */
+  private readonly draftOrigin = signal<AuthoringOrigin | null>(null);
+  /**
    * The prompt the draft was made from, exactly as it was sent: it is saved with the rubric. Empty
    * when nothing was asked to an AI (by hand, or the levels and cases of the base as loaded).
    */
@@ -130,7 +135,7 @@ export class AuthoringFlowStore {
    * the levels and cases of its base): it is saved as MANUAL, which the server takes without one.
    */
   readonly origin = computed<AuthoringOrigin>(() =>
-    this.userPrompt() ? ORIGIN[this.mode()] : 'MANUAL',
+    this.userPrompt() ? (this.draftOrigin() ?? 'MANUAL') : 'MANUAL',
   );
   readonly total = computed(() => weightTotal(this.criteria()));
   /**
@@ -252,6 +257,7 @@ export class AuthoringFlowStore {
     };
     this.draft.set(draft);
     this.draftFor.set(this.signature());
+    this.draftOrigin.set(null);
     this.userPrompt.set('');
     this.confirmKey.set(crypto.randomUUID());
     this.serverProblems.set([]);
@@ -394,9 +400,14 @@ export class AuthoringFlowStore {
   }
 
   /** Keeps the levels and cases the server proposed or validated for the current criteria. */
-  setDraft(bundle: RubricBundle, userPrompt: string): void {
+  setDraft(
+    bundle: RubricBundle,
+    userPrompt: string,
+    origin: AuthoringOrigin = ORIGIN[this.mode()],
+  ): void {
     this.draft.set(draftFromBundle(bundle, this.criteria()));
     this.draftFor.set(this.signature());
+    this.draftOrigin.set(origin);
     this.userPrompt.set(userPrompt);
     this.confirmKey.set(crypto.randomUUID());
     this.serverProblems.set([]);
@@ -412,6 +423,7 @@ export class AuthoringFlowStore {
     if (this.draftReady()) return;
     this.draft.set(blankDraft(this.criteria().length, this.caseCount()));
     this.draftFor.set(this.signature());
+    this.draftOrigin.set(null);
     this.userPrompt.set('');
     this.confirmKey.set(crypto.randomUUID());
     this.serverProblems.set([]);
@@ -422,6 +434,7 @@ export class AuthoringFlowStore {
   clearDraft(): void {
     this.draft.set(null);
     this.draftFor.set(null);
+    this.draftOrigin.set(null);
     this.userPrompt.set('');
     this.serverProblems.set([]);
   }

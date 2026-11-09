@@ -37634,6 +37634,7 @@
       "change": "Change this rubric",
       "changeNotYet": "Changing this rubric is not available yet: the server does not save the next version yet.",
       "relaunch": "Launch again",
+      "relaunchModelGone": "The model that calibration used is no longer offered, so it is not launched again with another one unless you pick it. Choose a model and launch it again from here.",
       "status": {
         "active": "Active",
         "running": "Running",
