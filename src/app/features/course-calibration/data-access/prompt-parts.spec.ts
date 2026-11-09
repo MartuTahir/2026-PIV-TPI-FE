@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { agreesWithCriteria, criteriaBlock, hasStaleWeights } from './prompt-parts';
+import { hasStaleWeights } from './prompt-parts';
 
 const criteria = [
   { name: 'Claridad', weight: 40.5, description: 'Explica.' },
@@ -11,17 +11,6 @@ const block =
 const text = `Quiero evaluar:\n${block}\nPara cada dimensión, tres niveles.\n\nArmá 3 casos.`;
 
 describe('prompt parts', () => {
-  it('writes the lines the server writes: name, key and weight', () => {
-    expect(criteriaBlock(criteria)).toBe(block);
-  });
-
-  it('agrees only when the whole text names the weights of the criteria', () => {
-    const other = [{ ...criteria[0], weight: 50 }, criteria[1]];
-    expect(agreesWithCriteria(text, criteria)).toBe(true);
-    expect(agreesWithCriteria(text, other)).toBe(false);
-    expect(agreesWithCriteria(text, [])).toBe(false);
-  });
-
   it('tells a prompt made for other weights from one with no criteria lines at all', () => {
     const other = [{ ...criteria[0], weight: 50 }, criteria[1]];
     expect(hasStaleWeights(text, other)).toBe(true);
@@ -49,5 +38,11 @@ describe('prompt parts', () => {
 
   it('is stale when it names a criterion the rubric no longer has', () => {
     expect(hasStaleWeights(text, [criteria[0]])).toBe(true);
+  });
+
+  it('is stale when a criterion of the rubric is left out of a prompt that names the others', () => {
+    const added = [...criteria, { name: 'Ortografía', weight: 10, description: 'Escribe bien.' }];
+    expect(hasStaleWeights(text, added)).toBe(true);
+    expect(hasStaleWeights('Armá una rúbrica', added)).toBe(false);
   });
 });

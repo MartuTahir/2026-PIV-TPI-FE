@@ -11,6 +11,7 @@ import {
   modelFailureKey,
   modelOptionLabel,
   modelOptionsOf,
+  relaunchModelOf,
   startingModelId,
 } from './calibration-models';
 
@@ -68,6 +69,21 @@ describe('calibration models', () => {
       ),
     ).toBeNull();
     expect(modelFailureKey(new Error('x'))).toBeNull();
+  });
+});
+
+describe('relaunchModelOf', () => {
+  const options = [{ id: 'd1' }, { id: 'd2' }];
+
+  it('keeps the model of the run while it is still offered', () => {
+    expect(relaunchModelOf('d2', options, false)).toEqual({ id: 'd2' });
+  });
+
+  it('never picks another model: it says why there is none', () => {
+    expect(relaunchModelOf('d1', [], false)).toEqual({ refusal: 'ModelsPending' });
+    expect(relaunchModelOf('d1', options, true)).toEqual({ refusal: 'ModelsPending' });
+    expect(relaunchModelOf(undefined, options, false)).toEqual({ refusal: 'ModelUnknown' });
+    expect(relaunchModelOf('d9', options, false)).toEqual({ refusal: 'ModelGone' });
   });
 });
 
