@@ -9944,7 +9944,7 @@
         "character": "Personaje {{number}}",
         "question": "Pregunta {{number}}",
         "speed": "Velocidad del personaje: {{speed}}. Cambiar",
-        "deliver": "Entregar",
+        "deliver": "Responder",
         "skip": "Omitir",
         "skipFreeHint": "Pasá a la siguiente: podés volver a esta cuando quieras.",
         "skipWarning": "Si omitís esta pregunta, queda sin completar y vale 0. No vas a poder volver a responderla.",
