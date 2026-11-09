@@ -257,8 +257,9 @@ const handleMockLogin = (req, res) => {
     challengeId,
     challenge_id: challengeId,
     message: 'Te enviamos un código por email.',
-    second_factor: 'EMAIL',
-    masked_email: user.email.replace(/^(.).*(@.*)$/, '$1***$2'),
+    // The admins of the mock have the authenticator app: resolver actions of privacy need it.
+    second_factor: user.role === 'ADMIN' ? 'TOTP' : 'EMAIL',
+    masked_email: user.role === 'ADMIN' ? null : user.email.replace(/^(.).*(@.*)$/, '$1***$2'),
     remember_device_allowed: trustedDevices.rememberAllowed(),
   });
 };
