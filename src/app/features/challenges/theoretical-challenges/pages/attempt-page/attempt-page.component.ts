@@ -694,7 +694,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                    the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
                 @if (returnLink) {
-                  <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+                  <generic-button
+                    class="scene-back"
+                    variant="ghost"
+                    size="sm"
+                    (click)="backToRoadmap()"
+                  >
                     {{ backLabelKey | t }}
                   </generic-button>
                 }
@@ -917,6 +922,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         color: var(--sign-paper-ink, var(--tpi-text));
         filter: drop-shadow(0 1px 0 var(--sign-edge, var(--tpi-bg)))
           drop-shadow(0 0 2px var(--tpi-overlay));
+      }
+
+      /* The way back wears the kit's hover look at rest: a bare outline does not read over the sky. */
+      .scene-controls .scene-back ::ng-deep button.tpi-btn {
+        background: var(--bg-surface-alt);
+        border-color: var(--border-highlight);
       }
 
       /* The small buttons have their own surface, since the scene behind them is a picture. */
