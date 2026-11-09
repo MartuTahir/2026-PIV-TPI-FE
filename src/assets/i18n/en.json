@@ -39616,7 +39616,13 @@
     "legend": "I explain how to use the platform.",
     "author": "Help",
     "emptyTitle": "How do you use the platform?",
-    "emptyBody": "I answer from the help manual. I do not know the content of your courses.",
+    "emptyBody": "I answer from the platform help manual.",
+    "emptyBodyByRole": {
+      "STUDENT": "I answer from the student help manual: how to find your way around and study on the platform.",
+      "PROFESSOR": "I answer from the teacher help manual: how to manage your courses on the platform.",
+      "GESTOR": "I answer from the manager help manual: how to run your organization on the platform.",
+      "ADMIN": "I answer from the administrator help manual: how to configure and operate the platform."
+    },
     "placeholder": "Ask how to do something…",
     "failure": {
       "unavailable": "I cannot answer from here right now. Try again later.",

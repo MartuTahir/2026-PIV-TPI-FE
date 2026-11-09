@@ -12,7 +12,7 @@ import {
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/agent-chat.models';
-import { dragTransform } from './agent-chat-bubble-motion';
+import { dragTransform } from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble-motion';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import { CourseAgentChatComponent } from './course-agent-chat.component';

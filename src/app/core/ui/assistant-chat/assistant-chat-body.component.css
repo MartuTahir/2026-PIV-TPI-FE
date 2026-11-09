@@ -79,6 +79,17 @@
 .assistant-chat-input {
   flex: 1;
   min-inline-size: 0;
+
+  /* Softer corners than the kit's 4px control radius, without turning it into a pill. */
+  --radius-control: 0.625rem;
+}
+
+/* One row that grows with the text, like a messaging app; the send button is a square beside it. */
+.assistant-chat-input ::ng-deep .tpi-control {
+  min-block-size: var(--assistant-chat-control-size);
+  max-block-size: 7.5rem;
+  resize: none;
+  field-sizing: content;
 }
 
 .assistant-chat-send {
@@ -87,6 +98,7 @@
   block-size: var(--assistant-chat-control-size);
   min-inline-size: var(--assistant-chat-control-size);
   padding: 0;
+  border-radius: 0.75rem;
   justify-content: center;
 }
 

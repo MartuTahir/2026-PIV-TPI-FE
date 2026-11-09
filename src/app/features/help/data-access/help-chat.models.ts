@@ -1,10 +1,11 @@
 import { errorStatus } from '../../../core/http/user-error-message';
 
 /**
- * Longest message the help chat takes, in characters. llm-service refuses anything longer with a
- * 400 (`HelpChatRequest.MAX_MESSAGE_LENGTH`), so the composer stops there.
+ * Longest message the help chat takes, in characters. A help question is a sentence or two, so
+ * the composer stops at 1000, well under the 2000 llm-service refuses with a 400
+ * (`HelpChatRequest.MAX_MESSAGE_LENGTH`).
  */
-export const HELP_CHAT_MAX_LENGTH = 2000;
+export const HELP_CHAT_MAX_LENGTH = 1000;
 
 /** `POST /llm/v1/help/chat` body. `session_id` is absent on the first message. */
 export interface HelpChatRequest {

@@ -1,5 +1,6 @@
 import { Injectable, OnDestroy, computed, inject } from '@angular/core';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AssistantHelpOffer } from '../../../../core/ui/assistant-chat/assistant-chat-help';
@@ -25,6 +26,7 @@ export const HELP_TARGET_ID = 'help';
 export class HelpAssistantStore implements AssistantHelpOffer, OnDestroy {
   private readonly permissions = inject(PermissionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly auth = inject(AuthService);
 
   readonly chat = new HelpChatConversation(inject(HelpChatService));
 
@@ -40,12 +42,20 @@ export class HelpAssistantStore implements AssistantHelpOffer, OnDestroy {
     author: this.i18n.t('helpAssistant.author'),
     icon: 'book',
     emptyTitle: this.i18n.t('helpAssistant.emptyTitle'),
-    emptyBody: this.i18n.t('helpAssistant.emptyBody'),
+    emptyBody: this.emptyBody(),
     examples: [],
     placeholder: this.i18n.t('helpAssistant.placeholder'),
     maxLength: HELP_CHAT_MAX_LENGTH,
     available: true,
   }));
+
+  /** What the help answers, in the words of the manual of this person's audience. */
+  private readonly emptyBody = computed(() => {
+    const role = this.auth.roles();
+    return role
+      ? this.i18n.t(`helpAssistant.emptyBodyByRole.${role}`)
+      : this.i18n.t('helpAssistant.emptyBody');
+  });
 
   readonly messages = computed<readonly AssistantChatMessage[]>(() =>
     this.chat.messages().map(message => ({

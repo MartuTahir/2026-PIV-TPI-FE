@@ -54,8 +54,8 @@ import {
   rootScale,
   saveBubbleBottom,
   saveBubbleEdge,
-} from './agent-chat-bubble';
-import { BubbleDragController } from './agent-chat-bubble-drag';
+} from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble';
+import { BubbleDragController } from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble-drag';
 import { messageInstant } from './agent-chat-time';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';

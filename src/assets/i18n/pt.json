@@ -39616,7 +39616,13 @@
     "legend": "Eu explico como usar a plataforma.",
     "author": "Ajuda",
     "emptyTitle": "Como você usa a plataforma?",
-    "emptyBody": "Respondo com o manual de ajuda. Não conheço o conteúdo dos seus cursos.",
+    "emptyBody": "Respondo com o manual de ajuda da plataforma.",
+    "emptyBodyByRole": {
+      "STUDENT": "Respondo com o manual de ajuda para estudantes: como se orientar e estudar na plataforma.",
+      "PROFESSOR": "Respondo com o manual de ajuda para docentes: como gerenciar seus cursos na plataforma.",
+      "GESTOR": "Respondo com o manual de ajuda para gestores: como administrar sua organização na plataforma.",
+      "ADMIN": "Respondo com o manual de ajuda para administradores: como configurar e operar a plataforma."
+    },
     "placeholder": "Pergunte como fazer algo…",
     "failure": {
       "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",
