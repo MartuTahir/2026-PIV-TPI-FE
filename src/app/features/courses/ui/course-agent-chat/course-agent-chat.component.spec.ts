@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
@@ -52,6 +52,9 @@ class AgentChatServiceStub {
   /** No sources by default: the chat then asks with all the material, as before sources. */
   readonly sourcesValue = signal<AgentChatSources | undefined>(undefined);
   readonly reloadSources = vi.fn<() => void>();
+  /** `resolved` by default; a spec sets `loading` or `error` to see the list on its way or failed. */
+  readonly sourcesStatus = signal<'idle' | 'loading' | 'resolved' | 'error'>('resolved');
+  readonly sourcesError = signal<unknown>(undefined);
   replies = new Subject<AgentChatTurn>();
   readonly ask = vi.fn<
     (
@@ -73,7 +76,13 @@ class AgentChatServiceStub {
 
   sources(): HttpResourceRef<AgentChatSources | undefined> {
     return {
-      value: this.sourcesValue,
+      value: computed(() => {
+        if (this.sourcesStatus() === 'error') throw new Error('Resource is in an error state');
+        return this.sourcesValue();
+      }),
+      hasValue: () => this.sourcesStatus() !== 'error' && this.sourcesValue() !== undefined,
+      status: this.sourcesStatus,
+      error: this.sourcesError,
       reload: this.reloadSources,
     } as unknown as HttpResourceRef<AgentChatSources | undefined>;
   }
@@ -1052,6 +1061,16 @@ describe('CourseAgentChatComponent', () => {
         'Elegí al menos una fuente para preguntarle al agente.',
       );
       expect(host.textContent).not.toContain('Reintentar');
+    });
+
+    it('asks with all the material, without an error, while the endpoint is not there (404)', async () => {
+      service.sourcesError.set(new HttpErrorResponse({ status: 404 }));
+      service.sourcesStatus.set('error');
+      await open();
+
+      await ask('¿Qué es una pila?');
+
+      expect(service.ask.mock.calls[0][3]).toBeUndefined();
     });
 
     it('does not carry the choice to another course', async () => {

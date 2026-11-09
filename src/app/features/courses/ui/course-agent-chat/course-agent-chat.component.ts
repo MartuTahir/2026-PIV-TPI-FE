@@ -28,6 +28,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http/safe-resource';
 import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
@@ -186,12 +187,12 @@ export class CourseAgentChatComponent {
       if (chat) untracked(() => this.state.load(chat));
     });
     effect(() => {
-      const sources = this.sourcesRef.value();
-      if (sources) {
-        untracked(() =>
-          this.state.loadSources(sources.items, loadUnselectedSources(this.cohortId())),
-        );
-      }
+      // `value()` throws while the resource is in error (e.g. 404 before the backend ships it).
+      const sources = valueOr(this.sourcesRef, undefined);
+      if (!sources) return;
+      untracked(() =>
+        this.state.loadSources(sources.items, loadUnselectedSources(this.cohortId())),
+      );
     });
   }
 
