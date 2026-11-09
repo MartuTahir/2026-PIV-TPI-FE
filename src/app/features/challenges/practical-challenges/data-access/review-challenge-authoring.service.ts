@@ -9,6 +9,9 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import {
+  VpcrAnchorPreviewRequest,
+  VpcrAnchorPreviewResponse,
+  VpcrContentStatusResponse,
   VpcrReviewChallengeAuthoringResponse,
   VpcrReviewChallengePreviewResponse,
   VpcrReviewChallengeRequest,
@@ -131,6 +134,74 @@ export class ReviewChallengeAuthoringService {
               new Error(
                 body?.detail ??
                   `Failed to publish VPCR content: ${httpStatusOf(error) ?? 'Unknown error'}`,
+              ),
+          );
+        }),
+      );
+  }
+
+  /**
+   * Reports whether the VPCR authoring content of a challenge is READY and which version
+   * carries it. Not toasted: the caller decides how to surface a not-ready state.
+   */
+  contentStatus(challengeId: string): ResourceRef<VpcrContentStatusResponse | undefined> {
+    return rxResource({
+      stream: () => {
+        const id = challengeId;
+        if (!id) {
+          return throwError(() => new Error('Challenge ID is required'));
+        }
+        return this.http
+          .get<VpcrContentStatusResponse>(
+            `${VPCR_API_PATH}/challenges/${id}/review-content/status`,
+            { context: inlineErrors() },
+          )
+          .pipe(
+            catchError(error => {
+              const status = httpStatusOf(error);
+              if (status === 404) {
+                return throwError(
+                  () => new Error('VPCR content status not found for this challenge'),
+                );
+              }
+              const body = errorBody(error) as { type?: string; detail?: string } | null;
+              return throwError(
+                () =>
+                  new Error(
+                    body?.detail ??
+                      `Failed to load VPCR content status: ${status ?? 'Unknown error'}`,
+                  ),
+              );
+            }),
+          );
+      },
+    });
+  }
+
+  /**
+   * Previews the identity of an anchor on the served diff without persisting.
+   * Returns the diff hash, fingerprint, validity and any anchor problems.
+   */
+  anchorPreview(
+    challengeId: string,
+    request: VpcrAnchorPreviewRequest,
+  ): Observable<VpcrAnchorPreviewResponse> {
+    return this.http
+      .post<VpcrAnchorPreviewResponse, VpcrAnchorPreviewRequest>(
+        `${VPCR_API_PATH}/challenges/${challengeId}/review-content/anchors/preview`,
+        request,
+        { context: inlineErrors() },
+      )
+      .pipe(
+        catchError(error => {
+          const body = errorBody(error) as { type?: string; detail?: string } | null;
+          return throwError(
+            () =>
+              new Error(
+                body?.detail ??
+                  `Failed to generate VPCR anchor preview: ${
+                    httpStatusOf(error) ?? 'Unknown error'
+                  }`,
               ),
           );
         }),

@@ -6,6 +6,12 @@
 /** VPCR content lifecycle status. */
 export type VpcrContentStatus = 'DRAFT' | 'READY';
 
+/** Whether VPCR authoring content for a challenge is READY and which version carries it. */
+export interface VpcrContentStatusResponse {
+  readonly content_ready: boolean;
+  readonly version_number: number | null;
+}
+
 /** Review decision submitted by a student. */
 export type VpcrDecision = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT_ONLY';
 
@@ -116,6 +122,28 @@ export interface VpcrChallengeValidationProblem {
   readonly code: string | null;
 }
 
+/** Anchor input for the anchor preview endpoint. */
+export interface VpcrAnchorInput {
+  readonly file_path: string | null;
+  readonly side: string | null;
+  readonly start_line: number | null;
+  readonly end_line: number | null;
+}
+
+/** Anchor preview request (authoring content + anchor range). */
+export interface VpcrAnchorPreviewRequest {
+  readonly content: VpcrReviewChallengeRequest;
+  readonly anchor: VpcrAnchorInput;
+}
+
+/** Anchor preview response (diff_hash + fingerprint). */
+export interface VpcrAnchorPreviewResponse {
+  readonly diff_hash: string;
+  readonly fingerprint: string | null;
+  readonly valid: boolean;
+  readonly problems: readonly VpcrChallengeValidationProblem[];
+}
+
 /** Expected finding anchor in authoring response. */
 export interface VpcrExpectedFindingAnchor {
   readonly side: string | null;
@@ -150,6 +178,7 @@ export interface VpcrReviewChallengeAuthoringResponse {
   readonly lockVersion: number | null;
   readonly status: VpcrContentStatus | null;
   readonly contentHash: string | null;
+  readonly diff_hash: string | null;
   readonly problems: readonly VpcrChallengeValidationProblem[] | null;
   readonly warnings: readonly VpcrChallengeValidationProblem[] | null;
   readonly expectedFindings: readonly VpcrExpectedFindingResponse[] | null;
@@ -186,6 +215,7 @@ export interface VpcrDiffFile {
 export interface VpcrReviewChallengePreviewResponse {
   readonly files: readonly VpcrDiffFile[] | null;
   readonly warnings: readonly string[] | null;
+  readonly diff_hash: string | null;
 }
 
 /** Limits for student submission. */
@@ -241,6 +271,7 @@ export interface VpcrReviewSubmissionResponse {
   readonly submittedAt: string | null;
   readonly status: string | null;
   readonly comments: readonly VpcrReviewCommentResponse[] | null;
+  readonly challenge_type: string | null;
 }
 
 // ============================================================================
