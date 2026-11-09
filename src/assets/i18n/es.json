@@ -22751,6 +22751,7 @@
       "risksLife": "Tu próximo intento arriesga una vida.",
       "awaitingCorrection": "Tu entrega está pendiente de corrección. Vas a poder intentarlo de nuevo cuando termine la corrección.",
       "openFromMap": "Abrí el desafío desde el mapa del curso para empezarlo.",
+      "goToMap": "Ir al mapa del curso",
       "errorTitle": "No pudimos cargar el desafío",
       "errorDescription": "Volvé a intentarlo en unos segundos.",
       "retry": "Reintentar",
