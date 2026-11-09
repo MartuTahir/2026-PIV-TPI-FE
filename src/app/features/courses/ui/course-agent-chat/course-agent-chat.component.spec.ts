@@ -1079,6 +1079,38 @@ describe('CourseAgentChatComponent', () => {
       expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBeNull();
     });
 
+    it('keeps the choice in memory when the list comes again', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      await untick('colas.pdf');
+      // Blocked or emptied storage must not tick it again on a reload.
+      localStorage.clear();
+      service.sourcesValue.set({ items: [...sources.items] });
+      await render();
+
+      expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+    });
+
+    it('brings the stored choice back after a trip to another course that never loaded', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      await untick('colas.pdf');
+
+      service.sourcesValue.set(undefined);
+      service.sourcesStatus.set('loading');
+      fixture.componentRef.setInput('cohortId', 'c2');
+      await render();
+      fixture.componentRef.setInput('cohortId', 'c1');
+      service.sourcesValue.set({ items: [...sources.items] });
+      service.sourcesStatus.set('resolved');
+      await render();
+
+      expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+      expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBe('["d2"]');
+    });
+
     it('does not carry the choice to another course', async () => {
       await withSources();
       toggle().click();

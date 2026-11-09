@@ -120,6 +120,8 @@ export class CourseAgentChatComponent {
   readonly sourcesRef = this.service.sources(() => this.cohortId());
   /** The list of sources to tick, folded under its button so the history keeps the room. */
   readonly sourcesOpen = signal(false);
+  /** The remembered choice of this course was already read: a reload keeps the one in memory. */
+  private sourcesSeeded = false;
   readonly sourceGroups = computed(() => groupSourcesByUnit(this.state.sources()));
   /** The server answered 403: this person is not an active student of the course. */
   private readonly forbidden = signal(false);
@@ -178,6 +180,8 @@ export class CourseAgentChatComponent {
       untracked(() => {
         this.inFlight?.unsubscribe();
         this.state.reset();
+        // The next list of this course reads its remembered choice again: reset emptied it.
+        this.sourcesSeeded = false;
         this.forbidden.set(false);
         this.sourcesOpen.set(false);
       });
@@ -192,7 +196,11 @@ export class CourseAgentChatComponent {
       if (!sources) return;
       untracked(() => {
         const cohortId = this.cohortId();
-        this.state.loadSources(sources.items, loadUnselectedSources(cohortId));
+        this.state.loadSources(
+          sources.items,
+          this.sourcesSeeded ? undefined : loadUnselectedSources(cohortId),
+        );
+        this.sourcesSeeded = true;
         // The pruned choice goes back, so a source that is gone does not stay stored.
         saveUnselectedSources(cohortId, this.state.unselected());
       });
