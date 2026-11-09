@@ -132,7 +132,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         @for (course of visible(); track course.id) {
           <generic-content-card
             [headingLevel]="2"
-            [title]="course.subject"
+            [title]="course.name"
             [subtitle]="periodOf(course.startDate, course.endDate)"
             [color]="(course.color | visionColor) ?? 'var(--tpi-primary)'"
             cover
