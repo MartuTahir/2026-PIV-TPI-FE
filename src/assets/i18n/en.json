@@ -3642,6 +3642,11 @@
       "failed": "Closed without result",
       "unknown": "Unrecognized status"
     },
+    "correctionProgress": {
+      "inProgress": "Correction in progress",
+      "ready": "Ready to grade",
+      "readyAnnouncement": "The submission of {{ names }} is ready to grade."
+    },
     "viewDelivery": "View delivery",
     "viewDeliveryFor": "View delivery of {{ label }}",
     "unknownTitle": "Challenge",

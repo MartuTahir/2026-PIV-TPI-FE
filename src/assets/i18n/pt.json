@@ -3642,6 +3642,11 @@
       "failed": "Fechado sem resultado",
       "unknown": "Estado não reconhecido"
     },
+    "correctionProgress": {
+      "inProgress": "Correção em andamento",
+      "ready": "Pronta para corrigir",
+      "readyAnnouncement": "A entrega de {{ names }} já pode ser corrigida."
+    },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
     "unknownTitle": "Desafio",
