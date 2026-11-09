@@ -362,28 +362,21 @@ describe('IngestionMonitorPageComponent', () => {
     expect(fakes.overview.reloadCalls).toBe(1);
   });
 
-  it('dateRangeFilters_resolveCustomWindowForOverviewAndClearOnPresetChange', async () => {
+  it('presetPeriod_updatesOverviewWindow', async () => {
     // GIVEN
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-10-28T12:00:00Z'));
     await createFixture({ period: '24h' });
 
-    // WHEN
-    fixture.componentInstance.dateFrom.set('2026-10-15');
-    fixture.componentInstance.dateTo.set('2026-10-16');
-    fixture.detectChanges();
-
-    // THEN
-    expect(fakes.overviewFrom[0]()).toBe('2026-10-15T03:00:00.000Z');
-    expect(fakes.overviewTo[0]()).toBe('2026-10-17T03:00:00.000Z');
-    expect(text()).toContain('Mostrando el rango de fechas elegido en lugar del período general.');
-
-    // WHEN selecting a preset again
+    // WHEN selecting 7d preset
     (fixture.componentInstance as unknown as { setPeriod: (val: string) => void }).setPeriod('7d');
     fixture.detectChanges();
 
-    // THEN custom dates are cleared
-    expect(fixture.componentInstance.dateFrom()).toBe('');
-    expect(fixture.componentInstance.dateTo()).toBe('');
-    expect(fakes.overviewTo[0]()).toBeUndefined();
+    // THEN preset and overview query window are updated
+    expect(fixture.componentInstance.selectedPeriod()).toBe('7d');
+    expect(fixture.componentInstance.from()).toBe('2026-10-21T12:00:00.000Z');
+    expect(fixture.componentInstance.to()).toBe('2026-10-28T12:00:00.000Z');
+    expect(fakes.overviewFrom[0]()).toBe('2026-10-21T12:00:00.000Z');
   });
 
   it('summaryCards_renderSemanticTonesWithoutHintDescriptions', async () => {
