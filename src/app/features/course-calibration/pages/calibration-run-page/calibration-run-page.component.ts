@@ -507,9 +507,9 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     if (!rubricVersionId || !('id' in model)) {
       // Never another model in its place: the corrections are published, the rest is up to them.
       this.publishing.set(false);
-      if (rubricVersionId) {
+      if (rubricVersionId && 'refusal' in model) {
         this.toast.warning(
-          this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version }),
+          `${this.i18n.t('calibrationFlow.scores.relaunchFailed', { version: version.version })} ${this.i18n.t(`calibrationFlow.history.relaunch${model.refusal}`)}`,
         );
       } else {
         this.toast.success(

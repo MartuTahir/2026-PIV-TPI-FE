@@ -327,7 +327,9 @@ describe('CalibrationRunPageComponent', () => {
 
     expect(corrections.publishCorrections).toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
-    expect(toast.warning).toHaveBeenCalledWith('calibrationFlow.scores.relaunchFailed');
+    expect(toast.warning).toHaveBeenCalledWith(
+      'calibrationFlow.scores.relaunchFailed calibrationFlow.history.relaunchModelGone',
+    );
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
@@ -356,7 +358,9 @@ describe('CalibrationRunPageComponent', () => {
     expect(page.modelsReady()).toBe(true);
     expect(corrections.publishCorrections).toHaveBeenCalled();
     expect(start).not.toHaveBeenCalled();
-    expect(toast.warning).toHaveBeenCalledWith('calibrationFlow.scores.relaunchFailed');
+    expect(toast.warning).toHaveBeenCalledWith(
+      'calibrationFlow.scores.relaunchFailed calibrationFlow.history.relaunchModelsPending',
+    );
     expect(navigate).toHaveBeenCalled();
   });
 
