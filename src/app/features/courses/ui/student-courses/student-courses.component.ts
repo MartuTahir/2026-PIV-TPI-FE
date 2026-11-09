@@ -11,7 +11,7 @@ import {
 import { Router } from '@angular/router';
 
 import {
-  GenericContentCard,
+  GenericCourseCard,
   GenericEmptyState,
   GenericSearchField,
   GenericSegmented,
@@ -38,6 +38,8 @@ import {
   StudentCourseSort,
   StudentCourseTab,
   filterStudentCourses,
+  hasXpMetrics,
+  xpPercent,
 } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
 
@@ -62,7 +64,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     GenericTitle,
     GenericSegmented,
     HelpHintComponent,
-    GenericContentCard,
+    GenericCourseCard,
     StudentCourseCardComponent,
     TPipe,
   ],
@@ -129,14 +131,25 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       </div>
     } @else {
       <div class="courses-grid" aria-live="polite">
-        @for (course of visible(); track course.id) {
-          <generic-content-card
+        @for (course of visible(); track course.id; let index = $index) {
+          <!-- Same card as the home: tinted with the course colour, or a kit category by position. -->
+          <generic-course-card
+            [class]="'category-' + ((index % 8) + 1)"
+            [style.--accent-primary-fill]="course.color | visionColor"
             [headingLevel]="2"
             [title]="course.subject"
-            [subtitle]="periodOf(course.startDate, course.endDate)"
-            [color]="(course.color | visionColor) ?? 'var(--tpi-primary)'"
-            cover
+            [dates]="periodOf(course.startDate, course.endDate)"
+            [level]="course.stats?.level ?? 0"
+            [progress]="progressOf(course)"
+            [progressLabel]="progressLabelOf(course)"
+            [lives]="course.stats?.lives ?? null"
+            [maxLives]="course.stats?.maxLives ?? null"
             [href]="'/courses/' + course.id"
+            [levelLabel]="'courses.student.card.level' | t"
+            [progressAriaLabel]="
+              'courses.student.card.progressAria' | t: { course: course.subject }
+            "
+            [livesLabel]="'courses.student.card.lives' | t"
             (opened)="openCard($event, course.id)"
           />
         }
@@ -202,12 +215,53 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       gap: 1rem;
     }
 
-    /* The cards are square: auto-fill keeps empty tracks, so few courses never stretch them. */
+    /* Kit grid for course cards; every row is as tall as its tallest card, so all match. */
     .courses-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
       grid-auto-rows: 1fr;
-      gap: 1.5rem;
+      gap: var(--space-4);
+    }
+
+    /* The grid host stretches the kit's inner card to the row height; the level text takes the
+       course colour too. */
+    .courses-grid generic-course-card {
+      --accent-primary-text: var(--accent-primary-fill);
+
+      display: grid;
+    }
+
+    /* Fallback course colours, by position, for a course without its own colour. */
+    .category-1 {
+      --accent-primary-fill: var(--category-1);
+    }
+
+    .category-2 {
+      --accent-primary-fill: var(--category-2);
+    }
+
+    .category-3 {
+      --accent-primary-fill: var(--category-3);
+    }
+
+    .category-4 {
+      --accent-primary-fill: var(--category-4);
+    }
+
+    .category-5 {
+      --accent-primary-fill: var(--category-5);
+    }
+
+    .category-6 {
+      --accent-primary-fill: var(--category-6);
+    }
+
+    .category-7 {
+      --accent-primary-fill: var(--category-7);
+    }
+
+    .category-8 {
+      --accent-primary-fill: var(--category-8);
     }
 
     .courses-rows {
@@ -291,6 +345,19 @@ export class StudentCoursesComponent {
 
   protected periodOf(startDate: string, endDate: string): string {
     return courseTermLabel(startDate, endDate, this.i18n);
+  }
+
+  protected progressOf(course: StudentCourse): number {
+    return course.stats ? xpPercent(course.stats) : 0;
+  }
+
+  protected progressLabelOf(course: StudentCourse): string {
+    const stats = course.stats;
+    if (!stats || !hasXpMetrics(stats)) return '';
+    return this.i18n.t('courses.student.card.progress', {
+      percent: xpPercent(stats),
+      xp: Math.max(0, (stats.levelXp ?? 0) - (stats.currentXp ?? 0)),
+    });
   }
 
   protected openCard(event: MouseEvent, courseId: string): void {

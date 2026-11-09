@@ -600,7 +600,7 @@ describe('CourseListPageComponent', () => {
 
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
-      expect(studentEl.querySelectorAll('generic-content-card').length).toBe(1);
+      expect(studentEl.querySelectorAll('generic-course-card').length).toBe(1);
       expect(studentEl.textContent).toContain('Legislación');
       expect(studentEl.textContent).not.toContain('Fabio');
     });
@@ -674,7 +674,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl.querySelector<HTMLElement>('generic-content-card a')!.click();
+      studentEl.querySelector<HTMLElement>('generic-course-card a')!.click();
 
       expect(navigated).toEqual(['/courses', 'cohort-201']);
     });
