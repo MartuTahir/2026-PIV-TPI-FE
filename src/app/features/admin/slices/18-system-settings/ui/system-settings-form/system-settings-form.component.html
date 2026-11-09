@@ -388,6 +388,70 @@
               }
             </div>
           </generic-disclosure>
+<<<<<<< HEAD
+=======
+        </fieldset>
+      }
+      <!-- Saved with the rest like the repository linking, and like it an organization setting of
+         users-service: it loads and fails on its own, without the others. -->
+      @if (showMascot()) {
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="mascot"
+          [attr.aria-labelledby]="mascotGroup.titleId"
+        >
+          <generic-disclosure
+            #mascotGroup
+            icon="bot"
+            [title]="'admin.settings.groups.mascot' | t"
+            [summary]="summaries().mascot"
+            [(open)]="mascotOpen"
+          >
+            <app-help-hint
+              disclosureBadges
+              [title]="'mascot.settings.title' | t"
+              [steps]="['mascot.settings.hint' | t]"
+            />
+            <div class="group-body">
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.mascot' | t }}
+              </p>
+
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let mascotField = mascot();
+              @if (mascotField.status === 'ready') {
+                <app-mascot-settings-fields
+                  [value]="mascotField.value"
+                  (valueChange)="mascotChange.emit($event)"
+                  [disabled]="saving()"
+                  [showHint]="false"
+                />
+                @if (mascotField.error) {
+                  <!-- Focusable: the fields have no invalid state, so focus comes here after a failed save. -->
+                  <generic-callout #mascotError tone="danger" [live]="true" tabindex="-1">
+                    {{ mascotField.error | t }}
+                  </generic-callout>
+                }
+              } @else if (mascotField.status === 'failed') {
+                <generic-callout tone="danger" density="compact">
+                  {{ 'admin.settings.mascot.loadError' | t }}
+                  <generic-button
+                    action
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    (click)="mascotRetry.emit()"
+                  >
+                    {{ 'admin.settings.load.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              } @else {
+                <generic-skeleton variant="text" [lines]="2" />
+              }
+            </div>
+          </generic-disclosure>
+>>>>>>> origin/develop
         </fieldset>
       }
       @if (showTrustedDevices()) {
@@ -406,6 +470,7 @@
             [summary]="summaries().trustedDevices"
             [(open)]="trustedDevicesOpen"
           >
+            <app-help-hint disclosureBadges [topic]="help().trustedDevices" />
             <div class="group-body">
               <p class="group-description">
                 {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
@@ -743,6 +808,12 @@
                       }
                     }
                   </dd>
+                </div>
+              }
+              @if (showMascot()) {
+                <div class="preview-row">
+                  <dt>{{ 'admin.settings.preview.mascot' | t }}</dt>
+                  <dd>{{ preview().mascot ? summaries().mascot : '—' }}</dd>
                 </div>
               }
               @if (showTrustedDevices()) {

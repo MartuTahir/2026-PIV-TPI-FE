@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { OrganizationLogoPickerComponent } from './organization-logo-picker.component';
 
 describe('OrganizationLogoPickerComponent', () => {
@@ -38,6 +40,48 @@ describe('OrganizationLogoPickerComponent', () => {
     expect(root().querySelector('img.organization-logo')?.getAttribute('src')).toBe(
       '/api/users/public/organizations/eng/logo/1',
     );
+  });
+
+  it('names the field "Logo" with a help beside it, and no loose lines of text below', () => {
+    const row = root().querySelector('.title-row');
+
+    expect(row?.querySelector('.title')?.textContent?.trim()).toBe('Logo');
+    expect(row?.querySelector('app-help-hint')).not.toBeNull();
+    expect(root().querySelector('.hint')).toBeNull();
+    expect(root().querySelector('.note')).toBeNull();
+  });
+
+  it('explains the format and size in the help, and adds the note of the page when given', () => {
+    const steps = (): readonly string[] =>
+      (
+        fixture.debugElement.query(By.directive(HelpHintComponent))
+          .componentInstance as HelpHintComponent
+      ).steps();
+
+    expect(steps()).toEqual([
+      'Opcional. Imagen JPG, PNG o WebP de hasta 20 MB; se reduce antes de subirla.',
+    ]);
+
+    fixture.componentRef.setInput('savedNote', 'organization.platform.brand.logoSavedHint');
+    fixture.detectChanges();
+
+    expect(steps()).toEqual([
+      'Opcional. Imagen JPG, PNG o WebP de hasta 20 MB; se reduce antes de subirla.',
+      'El logo se guarda al instante: Cancelar no lo revierte.',
+    ]);
+  });
+
+  it('shows the preview first, then the actions with "Reemplazar" at the far right', () => {
+    fixture.componentRef.setInput('logoUrl', '/logo/1');
+    fixture.detectChanges();
+    const preview = root().querySelector('app-organization-brand-preview')!;
+    const actions = root().querySelector('.actions')!;
+
+    expect(
+      preview.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const order = Array.from(actions.children).map(child => child.tagName.toLowerCase());
+    expect(order).toEqual(['generic-button', 'generic-import-button']);
   });
 
   it('emits the picked file', () => {

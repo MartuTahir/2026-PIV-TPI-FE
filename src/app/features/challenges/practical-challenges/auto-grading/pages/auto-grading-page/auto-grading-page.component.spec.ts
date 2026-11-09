@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, output, signal } from '@angular/core';
+import { Component, DebugElement, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -11,8 +11,9 @@ import { WorkspaceFileDto } from '../../../data-access/practical-challenges.mode
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AutoGradingProfilesStatus, AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ExecutionTargetAssignment } from '../../data-access/execution-target/execution-target.models';
+import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
 import { ExecutionTargetService } from '../../data-access/execution-target/execution-target.service';
 import {
   compileGradingYaml,
@@ -31,6 +32,10 @@ import { AutoGradingPageComponent } from './auto-grading-page.component';
 @Component({ selector: 'app-test-cards-section', template: '' })
 class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
 }
 
 /** Stands in for the YAML panel, which has its own spec and loads Monaco lazily. */
@@ -165,6 +170,7 @@ describe('AutoGradingPageComponent', () => {
       providers: [
         { provide: AutoGradingStore, useValue: storeMock },
         { provide: ExecutionTargetService, useValue: targetService },
+        ExecutionTargetStore,
         provideFakeI18n({
           'autoGrading.title': 'Ejecución y límites',
           'autoGrading.configure': 'Configurar',
@@ -474,6 +480,22 @@ describe('AutoGradingPageComponent', () => {
         'JENKINS',
         'GITHUB_ACTIONS',
       ]);
+    });
+
+    it('keepsTheLoadedTargetsInTheFormWhileTheyAreRequestedAgain', () => {
+      component.openLimitsEditor();
+      fixture.detectChanges();
+      targetService.get.mockReturnValueOnce(new Subject<ExecutionTargetAssignment>());
+
+      // A reload, or the reload after a save, asks again while the old answer is still valid.
+      component.executionTarget.load({ testsRepo: 'org/repo', testsPath: 'tests' });
+      fixture.detectChanges();
+
+      const form = fixture.debugElement.query(By.directive(ExecutionLimitsFormComponent))
+        .componentInstance as ExecutionLimitsFormComponent;
+      expect(component.executionTarget.status()).toBe('loading');
+      expect(form.targetsLoading()).toBe(false);
+      expect(form.targetOptions().length).toBe(2);
     });
 
     it('countsAChangedTargetAsUnsavedChanges', () => {
@@ -1253,7 +1275,7 @@ suites: []
     });
   });
 
-  it('renders the test cards section with the template files', () => {
+  it('renders the test cards section with the template files and the language of the challenge', () => {
     const files: WorkspaceFileDto[] = [
       { path: 'tests/src/test/java/a/HiddenTest.java', content: 'class HiddenTest {}' },
     ];
@@ -1265,7 +1287,64 @@ suites: []
     const section = fixture.debugElement.query(
       element => element.componentInstance instanceof TestCardsSectionStubComponent,
     );
-    expect((section.componentInstance as TestCardsSectionStubComponent).testFiles()).toEqual(files);
+    const stub = section.componentInstance as TestCardsSectionStubComponent;
+    expect(stub.testFiles()).toEqual(files);
+    expect(stub.language()?.javaTestSelectors).toBe(true);
+    expect(stub.language()?.gradingProfile).toBe('java21-junit');
+  });
+
+  it('offers the test cards of a composition even when the challenge language authors tests as files', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'JAVASCRIPT');
+    fixture.componentRef.setInput('testFiles', [
+      { path: '.tpi/composition.json', content: '{}' },
+      {
+        path: 'tests/components/web/src/sum.spec.ts',
+        content: "it('adds, but slowly', () => {});",
+      },
+    ]);
+    fixture.detectChanges();
+
+    const section = fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+    expect(section).not.toBeNull();
+  });
+
+  const cardsSection = (): DebugElement | null =>
+    fixture.debugElement.query(
+      element => element.componentInstance instanceof TestCardsSectionStubComponent,
+    );
+
+  it.each([
+    ['JAVASCRIPT', 'tests/hidden/index.spec.js'],
+    ['TYPESCRIPT', 'tests/hidden/index.spec.ts'],
+    ['CSHARP', 'tests/hidden/SumTests.cs'],
+  ])('offers the test cards of a %s challenge without a composition', (language, path) => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', language);
+    fixture.componentRef.setInput('testFiles', [{ path, content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'autoGrading.languageFileTests',
+    );
+  });
+
+  it('keeps the file-tests note of a language without a grading profile', () => {
+    statusSignal.set('loaded');
+    profilesSignal.set([SAMPLE_PROFILE]);
+    fixture.componentRef.setInput('languageCode', 'SQL');
+    fixture.componentRef.setInput('testFiles', [{ path: 'tests/hidden/check.sql', content: '' }]);
+    fixture.detectChanges();
+
+    expect(cardsSection()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'autoGrading.languageFileTests',
+    );
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
@@ -1664,6 +1743,43 @@ suites: []
       expect(component.profileNote()?.lines[0]).toBe(
         'Cambiaste el perfil a Python 3 + PyTest: los límites pasaron a 30 s y 512 MB.',
       );
+    });
+
+    it.each([
+      ['JAVA', 'autoGrading.saveBar.profileAvailableClasses'],
+      ['CSHARP', 'autoGrading.saveBar.profileAvailableClasses'],
+      ['JAVASCRIPT', 'autoGrading.saveBar.profileAvailableFiles'],
+    ])('names the %s tests by the selector dialect in the profile note', (language, key) => {
+      const otherProfile: GradingProfile = {
+        ...SAMPLE_PROFILE,
+        id: 'python3-pytest',
+        displayName: 'Python 3 + PyTest',
+      };
+      profilesSignal.set([SAMPLE_PROFILE, otherProfile]);
+      fixture.componentRef.setInput('languageCode', language);
+      cardsSignal.set([
+        {
+          uid: 'card-1',
+          typeId: 'methods',
+          name: 'Sum',
+          id: 'sum',
+          idEdited: false,
+          points: 100,
+          scoring: 'proportional',
+          visibility: 'tests',
+          className: 'SumTests',
+          methods: ['Sum'],
+          collapsed: false,
+        },
+      ]);
+      selectProfileMock.mockImplementation((id: string | null) => selectedProfileIdSignal.set(id));
+      component.openLimitsEditor();
+      fixture.detectChanges();
+
+      component.onProfileChange(otherProfile.id);
+      fixture.detectChanges();
+
+      expect(component.profileNote()?.lines[1]).toBe(key);
     });
 
     it('triggers preventDefault on beforeunload when isDirty is true', () => {

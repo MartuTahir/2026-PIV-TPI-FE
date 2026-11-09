@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
-  GenericCoinDelta,
   GenericEmptyState,
   GenericItemIcon,
   GenericSectionCard,
@@ -14,6 +13,10 @@ import {
 import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ResourceAmountComponent } from '../resource-amount/resource-amount.component';
+
+/** Movements the card lists: the latest ones, so it never scrolls nor grows. */
+export const ITEM_LEDGER_ROWS = 10;
 
 /**
  * Ledger of item movements beside the equipment: purchases, charges spent or given back and
@@ -24,11 +27,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   imports: [
     GenericButton,
     GenericButtonStyle,
-    GenericCoinDelta,
     GenericEmptyState,
     GenericItemIcon,
     GenericSectionCard,
     GenericSkeleton,
+    ResourceAmountComponent,
     RouterLink,
     TPipe,
   ],
@@ -48,6 +51,9 @@ export class ItemLedgerComponent {
 
   /** Asks to read the ledger again after a failure. */
   readonly retry = output<void>();
+
+  /** The latest {@link ITEM_LEDGER_ROWS} movements; "Ver más" opens the full list. */
+  protected readonly latest = computed(() => this.entries().slice(0, ITEM_LEDGER_ROWS));
 
   protected readonly moreParams = computed(() => ({
     course: this.courseId(),

@@ -101,6 +101,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       points: '2,50',
       matchedTerms: ['pila'],
       missingTerms: ['cola'],
+      aiFailed: false,
     });
 
     expect(text(fixture)).toContain('Por términos clave:');
@@ -109,6 +110,27 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
     expect(text(fixture)).toContain('pila');
     expect(text(fixture)).toContain('Faltan:');
     expect(text(fixture)).toContain('cola');
+    expect(text(fixture)).not.toContain('La IA no pudo corregir');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
+  });
+
+  it('warns that the AI failed above a suggestion by key terms that is a fallback', () => {
+    const fixture = render({
+      kind: 'terms',
+      correct: false,
+      points: '1,00',
+      matchedTerms: [],
+      missingTerms: ['cola'],
+      aiFailed: true,
+    });
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+
+    expect(callout?.textContent).toContain(
+      'La IA no pudo corregir esta respuesta. Esta sugerencia es por términos clave: revisala antes de poner la nota.',
+    );
+    expect(callout?.getAttribute('tone')).toBe('warning');
+    expect(text(fixture)).toContain('Por términos clave:');
+    expect(text(fixture)).toContain('Incorrecta');
   });
 
   it('says in one line why there is no usable suggestion', () => {

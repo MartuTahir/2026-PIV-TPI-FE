@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { NodeInspectorComponent } from './node-inspector.component';
 
@@ -57,14 +58,8 @@ describe('NodeInspectorComponent', () => {
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const stat = element.querySelector<HTMLElement>('.window-bounded')!;
-    const expected = new Intl.DateTimeFormat('es-AR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date('2026-11-01T01:40:00Z'));
+    // The component formats with the active system settings (SYS-02/03/04), not raw `Intl`.
+    const expected = TestBed.inject(RegionalFormatService).dateTime('2026-11-01T01:40:00Z');
     expect(stat.textContent).toContain(`Desde ${expected}`);
     expect(stat.textContent).toContain('Hasta ');
     expect(stat.textContent).not.toContain('2026-11-01T01:40:00Z');

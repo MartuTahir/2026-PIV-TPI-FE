@@ -236,6 +236,59 @@ describe('RoadmapLayoutStore remote saves', () => {
     TestBed.resetTestingModule();
   });
 
+  it('does not resolve a late conflict against the newly configured roadmap', async () => {
+    const firstSave = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const port = {
+      loadLayout: vi.fn(() => of({ document: region(0), etag: 'e1' })),
+      saveLayout: vi.fn(() => firstSave),
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('old-roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(port.saveLayout).toHaveBeenCalledTimes(1);
+
+    const nextKey = `${key}.next`;
+    store.configure('new-roadmap', nextKey, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+    const loadsBeforeConflict = port.loadLayout.mock.calls.length;
+    firstSave.error({ status: 412 });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(port.loadLayout).toHaveBeenCalledTimes(loadsBeforeConflict);
+    expect(port.saveLayout).toHaveBeenCalledTimes(1);
+    TestBed.resetTestingModule();
+    for (const suffix of ['', '.routes', '.pending', '.synced'])
+      localStorage.removeItem(nextKey + suffix);
+  });
+
+  it('does not start conflict recovery after the editor is destroyed', async () => {
+    const firstSave = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const port = {
+      loadLayout: vi.fn(() => of({ document: region(0), etag: 'e1' })),
+      saveLayout: vi.fn(() => firstSave),
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    TestBed.resetTestingModule();
+    const loadsBeforeConflict = port.loadLayout.mock.calls.length;
+    firstSave.error({ status: 412 });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(port.loadLayout).toHaveBeenCalledTimes(loadsBeforeConflict);
+    expect(port.saveLayout).toHaveBeenCalledTimes(1);
+  });
+
   it('backs up remote edits immediately, before the debounce or page destruction', async () => {
     const port = { loadLayout: () => of({ document: region(0), etag: 'e1' }) };
     TestBed.configureTestingModule({
@@ -363,6 +416,43 @@ describe('RoadmapLayoutStore remote saves', () => {
 
     expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toEqual([['A', { x: 20, y: 0 }]]);
     expect(localStorage.getItem(`${key}.pending`)).not.toBeNull();
+  });
+
+  it('keeps the previous map backup when the new map reaches the same revision', async () => {
+    const previousSave = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
+    const nextKey = `${key}.next`;
+    const port = {
+      loadLayout: () => of({ document: region(0), etag: 'e1' }),
+      saveLayout: (id: string, document: RoadmapLayoutDocument) =>
+        id === 'previous' ? previousSave : of({ document, etag: 'e2' }),
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    try {
+      store.configure('previous', key, true, new Map());
+      await vi.advanceTimersByTimeAsync(0);
+      store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+      await vi.advanceTimersByTimeAsync(600);
+      // The first save only carries x=10. The later edit is backed up before switching maps.
+      store.setOffsets(new Map([['A', { x: 20, y: 0 }]]));
+
+      store.configure('next', nextKey, true, new Map());
+      await vi.advanceTimersByTimeAsync(0);
+      store.setOffsets(new Map([['A', { x: 30, y: 0 }]]));
+      previousSave.next({ document: region(10), etag: 'e2' });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toEqual([['A', { x: 20, y: 0 }]]);
+      expect(JSON.parse(localStorage.getItem(`${key}.pending`) ?? 'null')).toEqual(region(0));
+      expect(store.regionOffsets().get('A')).toEqual({ x: 30, y: 0 });
+      await vi.advanceTimersByTimeAsync(600);
+      expect(localStorage.getItem(`${nextKey}.pending`)).toBeNull();
+    } finally {
+      for (const suffix of ['', '.routes', '.pending', '.synced'])
+        localStorage.removeItem(nextKey + suffix);
+    }
   });
 
   it('resends the backup left by a save on leaving instead of replacing it with the server copy', async () => {

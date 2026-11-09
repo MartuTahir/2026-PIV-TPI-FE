@@ -24,6 +24,9 @@
 .world-menu-profile-balances {
   grid-column: 1;
   display: flex;
+
+  /* Top-aligned: the held-life note is a row of its own and must not move the other stats. */
+  align-items: flex-start;
   gap: var(--space-4);
   font-size: var(--fs-micro);
 }

@@ -26,6 +26,7 @@ import {
   GroupOption,
   GroupSelection,
   ItemEffect,
+  ITEM_EFFECTS,
   MaterialChoices,
   MaterialSection,
   NewActivity,
@@ -40,6 +41,7 @@ import {
   Section,
   SectionMaterials,
   SectionSyncState,
+  type ShortTitleSection,
   sortOrderOf,
   withSubsections,
   zonesOf,
@@ -116,6 +118,79 @@ function statusOf(err: unknown): number | undefined {
  */
 const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
 
+/**
+ * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` of the backend: a Courses section has
+ * a title shorter than a unit accepts. The teacher can fix it by renaming the section, so the sync
+ * failure names the sections instead of sending them to support.
+ */
+export const SECTION_TITLE_TOO_SHORT_CODE = 'ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT';
+
+/** Minimum title of a unit when the backend does not say it (`GraphValidation.NAME_MIN_LENGTH`). */
+const DEFAULT_TITLE_MIN = 3;
+
+/** The `params` of a port error, read structurally like the status. Empty when absent. */
+function paramsOf(err: unknown): Record<string, unknown> {
+  if (typeof err !== 'object' || err === null || !('params' in err)) return {};
+  const { params } = err as { params?: unknown };
+  return typeof params === 'object' && params !== null && !Array.isArray(params)
+    ? (params as Record<string, unknown>)
+    : {};
+}
+
+/** A positive whole number from a param that may come as text (`"3"`) or as a number. */
+function positiveIntOf(value: unknown): number | undefined {
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  return typeof parsed === 'number' && Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/**
+ * The sections a `ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT` names. The interceptor camelCases the
+ * body, so each one carries `sectionId`; `section_id` is read too in case a body skips it. An
+ * older backend only names the first section on the top level: that one is used then.
+ */
+export function shortTitlesOf(err: unknown): ShortTitleSection[] {
+  const params = paramsOf(err);
+  const raw = Array.isArray(params['sections']) ? (params['sections'] as unknown[]) : [params];
+  const sections: ShortTitleSection[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const entry = item as Record<string, unknown>;
+    const id = entry['sectionId'] ?? entry['section_id'];
+    const position = positiveIntOf(entry['position']);
+    if (typeof id !== 'string' || typeof entry['title'] !== 'string' || position === undefined) {
+      continue;
+    }
+    sections.push({ courseSectionId: id, title: entry['title'], position });
+  }
+  return sections;
+}
+
+/**
+ * A sync refused for short titles: the message says which section (or how many) and what to do,
+ * and the state lists them so the editor can offer to rename each one. Asking again cannot help
+ * until they are renamed, so there is no retry.
+ */
+function shortTitleFailure(i18n: I18nPort, err: unknown): SectionSyncState {
+  const params = paramsOf(err);
+  const min = positiveIntOf(params['min']) ?? DEFAULT_TITLE_MIN;
+  const shortTitles = shortTitlesOf(err);
+  const count = positiveIntOf(params['count']) ?? shortTitles.length;
+  const first = shortTitles[0];
+  let message: string;
+  if (count > 1) {
+    message = i18n.t('roadmapStore.syncTitleTooShortMany', { count, min });
+  } else if (first) {
+    message = i18n.t('roadmapStore.syncTitleTooShortOne', {
+      title: first.title,
+      position: first.position,
+      min,
+    });
+  } else {
+    message = i18n.t('roadmapStore.syncRejected');
+  }
+  return { status: 'error', message, retryable: false, shortTitles };
+}
+
 /** The `code` of a port error, read structurally like the status (see `traceIdOf`). */
 function codeOf(err: unknown): string | undefined {
   return typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
@@ -173,6 +248,7 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
     // validation or the gateway — gets a generic message instead of blaming the subject. Neither
     // is worth a retry: asking again would fail the same way.
     case 400:
+      if (codeOf(err) === SECTION_TITLE_TOO_SHORT_CODE) return shortTitleFailure(i18n, err);
       return {
         status: 'error',
         message:
@@ -1278,7 +1354,7 @@ export class RoadmapStore {
           }
           // An empty list is sent too: it means "no item", while leaving the field out means no
           // override, which the Motor reads as every item allowed.
-          if (dto.allowedItemEffects !== undefined) {
+          if (dto.allowedItemEffects !== undefined && dto.allowedItemEffects !== null) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
                 catchError((err: unknown) => {
@@ -1340,6 +1416,75 @@ export class RoadmapStore {
           onError(err);
         },
       });
+  }
+
+  /** Saves the node and its independently persisted settings in order. */
+  saveNodeEdit(
+    sectionId: string,
+    current: Activity,
+    dto: NewActivity,
+    changes: {
+      available?: boolean;
+      usesAi?: boolean | null;
+      allowedItemEffects?: ItemEffect[] | null;
+      ruleIds?: string[];
+      ruleMode?: PrerequisiteMode;
+      rule?: RuleGroup;
+    },
+    onOk: () => void,
+    onError: (error: unknown) => void,
+    options: {
+      inlineError?: boolean;
+      onInlineError?: (error: unknown) => void;
+      onTurnOffError?: (error: unknown) => void;
+    } = {},
+  ): void {
+    const id = current.id;
+    const saveAi = (): void => {
+      const next = changes.usesAi === undefined ? (current.usesAi ?? null) : changes.usesAi;
+      if (next === (current.usesAi ?? null)) onOk();
+      else this.updateAiUsage(id, next, onOk, onError);
+    };
+    const saveEffects = (): void => {
+      const effects = changes.allowedItemEffects;
+      const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
+      if (
+        effects === undefined ||
+        (effects === null && current.allowedItemEffects == null) ||
+        (effects !== null &&
+          effects.length === previous.length &&
+          effects.every(effect => previous.includes(effect)))
+      )
+        saveAi();
+      else this.updateItemEffects(id, effects, saveAi, onError);
+    };
+    const saveRules = (): void => {
+      if (dto.livesPolicy === 'RECOVERY' || changes.ruleIds === undefined) return saveEffects();
+      this.saveRules(
+        id,
+        {
+          mode: changes.ruleMode ?? 'AND',
+          prerequisiteIds: [...changes.ruleIds],
+          ...(changes.rule ? { rule: changes.rule } : {}),
+        },
+        saveEffects,
+        options.onInlineError ?? onError,
+        { inlineError: options.inlineError },
+      );
+    };
+    const saveAvailability = (): void => {
+      if (changes.available === undefined || changes.available === (current.available ?? true))
+        saveRules();
+      else if (!changes.available)
+        this.turnOff(id, saveRules, options.onTurnOffError ?? onError, {
+          silent: options.inlineError,
+          inlineError: options.inlineError,
+        });
+      else this.updateAvailability(id, true, saveRules, onError);
+    };
+    this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
+      inlineError: options.inlineError,
+    });
   }
 
   /**
@@ -1414,10 +1559,16 @@ export class RoadmapStore {
    * of other nodes that require it. A recovery node may have none of those.
    */
   private recoveryCleanupNeeded(activityId: string, before: Activity | undefined): boolean {
+<<<<<<< HEAD
     if (before?.livesPolicy !== 'RECOVERY') return true;
     // A flat rule lives only in the connections; the tree lives in the activity.
     if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
     const ownTree = combinedRuleOf(before);
+=======
+    // A flat rule lives only in the connections; the tree lives in the activity.
+    if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
+    const ownTree = before ? combinedRuleOf(before) : undefined;
+>>>>>>> origin/develop
     if (ownTree && ruleLeaves(ownTree).length > 0) return true;
     return withSubsections(this.sections()).some(other => {
       if (other.id === activityId) return false;
@@ -2170,7 +2321,7 @@ export class RoadmapStore {
   /** Effects of the items the node allows; empty means none. */
   updateItemEffects(
     nodeId: string,
-    effects: readonly ItemEffect[],
+    effects: readonly ItemEffect[] | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
   ): void {

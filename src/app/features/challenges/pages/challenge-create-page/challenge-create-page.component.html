@@ -30,6 +30,7 @@
     [hidden]="(isEditing() && !isFormInitialized()) || archivedView()"
     [attr.aria-busy]="submitting()"
     (submit)="$event.preventDefault(); onSubmit()"
+    (keydown.enter)="submitOnEnter($event)"
     novalidate
   >
     @if (errorMessage()) {
@@ -64,18 +65,17 @@
     <header class="headrow">
       <h1 id="pageTitle">{{ pageHeadingKey() | t }}</h1>
       <span class="sp"></span>
-      <button
-        genericButton
+      <generic-button
         variant="secondary"
         size="sm"
         type="button"
-        class="btn io-open"
+        class="io-open"
         [disabled]="fieldsDisabled()"
         (click)="importExportOpen.set(true)"
       >
         <generic-icon name="sort" [size]="12" />
         {{ 'challengeCreate.io.openLabel' | t }}
-      </button>
+      </generic-button>
     </header>
     @if (hasSubmitted() && titleError()) {
       <generic-callout
@@ -109,6 +109,7 @@
           [descriptionError]="descriptionError()"
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
+          [modalityHint]="practicalTypeHint()"
         >
           @if (pendingType(); as replacement) {
             <generic-callout
@@ -141,8 +142,20 @@
             </generic-callout>
           }
         </app-challenge-definition-card>
-        @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
-          <p class="create-blocked" role="alert">
+        @if (cohortPickerVisible()) {
+          <app-teaching-destination-picker
+            [(selection)]="manualDestination"
+            [options]="teaching.options()"
+            [disabled]="fieldsDisabled()"
+          />
+        }
+        @if (
+          needsPracticalPreparation() &&
+          !teaching.loading() &&
+          !practicalDestination() &&
+          !cohortPickerVisible()
+        ) {
+          <p class="create-blocked" role="alert" #destinationNotice tabindex="-1">
             @if (teaching.error() || !teaching.enabled()) {
               {{ 'teachingDestination.failed' | t }}
             } @else if (hasCourseDestinationContext()) {
@@ -151,15 +164,14 @@
               {{ 'challengeForm.practical.destinationRequired' | t }}
             }
             @if (teaching.enabled()) {
-              <button
-                genericButton
+              <generic-button
                 variant="link"
                 type="button"
-                class="btn btn-link"
+                class="btn-link"
                 (click)="teaching.reload()"
               >
                 {{ 'teachingDestination.retry' | t }}
-              </button>
+              </generic-button>
             }
           </p>
         }
@@ -167,7 +179,6 @@
           [(settings)]="settings"
           [(approvalThreshold)]="approvalThreshold"
           [(retries)]="retries"
-          [context]="settingsContext()"
           [type]="type()"
           [disabled]="fieldsDisabled()"
           [validationErrors]="{
@@ -175,8 +186,6 @@
             retries: retriesError(),
             itemsAllowed: itemsRefusalMessage(),
           }"
-          [xpUnavailable]="xpUnavailable()"
-          (xpRetry)="retryXpParameters()"
           [aiPermission]="aiPermission()"
           [aiHidden]="aiHidden()"
           [(aiEvaluator)]="aiEvaluator"
@@ -254,22 +263,7 @@
         [disabled]="submitting() || titleBlocksCreate()"
         (click)="canContinueToContent() ? submitEdit(true) : onSubmit()"
       >
-        {{
-          (submitting()
-            ? preparingPractical()
-              ? 'challengeForm.practical.preparing'
-              : isEditing()
-                ? 'challengeForm.saving'
-                : 'challengeForm.creating'
-            : createdChallenge()
-              ? 'challengeForm.practical.retry'
-              : isEditing()
-                ? canContinueToContent()
-                  ? 'challengeForm.saveAndContinue'
-                  : 'challengeForm.save'
-                : 'challengeCreate.ui.page.continue'
-          ) | t
-        }}
+        {{ submitLabelKey() | t }}
       </button>
     }
   </footer>

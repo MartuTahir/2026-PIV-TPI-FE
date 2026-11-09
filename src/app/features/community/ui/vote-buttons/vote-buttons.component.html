@@ -3,7 +3,7 @@
     type="button"
     genericButton
     variant="quiet"
-    size="sm"
+    size="md"
     iconOnly
     class="community-vote-btn"
     [class.is-active-up]="myVote() === 1"
@@ -12,7 +12,7 @@
     [disabled]="isBlocked()"
     (click)="onUpvote()"
   >
-    <generic-icon name="arrow-up" [size]="16" />
+    <generic-icon name="arrow-up" [size]="20" />
   </button>
 
   <span
@@ -30,7 +30,7 @@
     type="button"
     genericButton
     variant="quiet"
-    size="sm"
+    size="md"
     iconOnly
     class="community-vote-btn"
     [class.is-active-down]="myVote() === -1"
@@ -39,7 +39,7 @@
     [disabled]="isBlocked()"
     (click)="onDownvote()"
   >
-    <generic-icon name="arrow-down" [size]="16" />
+    <generic-icon name="arrow-down" [size]="20" />
   </button>
   @if (ownContent()) {
     <span class="community-vote-own tpi-sr-only">{{ 'community.votes.ownContent' | t }}</span>

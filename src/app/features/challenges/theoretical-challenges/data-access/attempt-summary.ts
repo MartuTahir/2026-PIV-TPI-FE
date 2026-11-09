@@ -4,6 +4,10 @@ import type {
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { lostALife } from '../../../accounting/data-access/attempt-rewards';
 import { ItemArt, itemArt } from '../../../accounting/data-access/item-art';
+<<<<<<< HEAD
+=======
+import type { AttemptLifeOutcomeState } from '../../data-access/attempt-life-outcome.models';
+>>>>>>> origin/develop
 import type { AttemptItemRecapItem } from '../../data-access/node-feedback.service';
 import type { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
 import { splitDuration } from '../../practical-review/data-access/attempt-feedback.rules';
@@ -43,6 +47,31 @@ export function shieldAbsorbedFailure(
 }
 
 /**
+<<<<<<< HEAD
+=======
+ * Resolves the life outcome from Motor's authoritative `/attempts/{attemptId}/life-outcome` state.
+ * Never infers confirmation from `verdict === 'passed'`, ledger absence, `rewards_suppressed`,
+ * `life_at_stake`, `subtract_live`, timeouts, or errors.
+ */
+export function resolveConfirmedLifeOutcome(
+  lifeOutcome: AttemptLifeOutcomeState | null | undefined,
+  verdict: AttemptVerdict,
+  shielded: boolean,
+): LifeOutcome {
+  if (lifeOutcome?.kind !== 'confirmed' || lifeOutcome.outcome === 'unknown') {
+    return 'unknown';
+  }
+  if (lifeOutcome.outcome === 'loss') {
+    return 'lost';
+  }
+  if (verdict === 'failed' && shielded) {
+    return 'shielded';
+  }
+  return 'unchanged';
+}
+
+/**
+>>>>>>> origin/develop
  * Infers what happened to the lives of an attempt.
  *
  * This is an INFERENCE, not a field: Motor decides whether a failed attempt costs a life, and
@@ -70,7 +99,15 @@ export function inferLifeOutcome(
   lives: readonly BackendLivesMovement[],
   shielded: boolean,
   attemptId: string,
+<<<<<<< HEAD
 ): LifeOutcome {
+=======
+  lifeOutcome?: AttemptLifeOutcomeState | null,
+): LifeOutcome {
+  if (lifeOutcome !== undefined && lifeOutcome !== null) {
+    return resolveConfirmedLifeOutcome(lifeOutcome, verdict, shielded);
+  }
+>>>>>>> origin/develop
   if (lostALife(lives, attemptId)) return 'lost';
   if (verdict === 'passed') return 'unchanged';
   if (verdict === 'failed' && shielded) return 'shielded';

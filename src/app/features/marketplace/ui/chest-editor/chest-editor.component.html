@@ -1,5 +1,5 @@
 <div class="chest-editor">
-  <generic-card class="form-card">
+  <generic-card class="form-card" padding="none">
     <div class="form-wrapper">
       <generic-stepper [steps]="steps()" [currentIndex]="step()" (stepClick)="goTo($event.index)" />
 
@@ -75,7 +75,6 @@
             <app-chest-step-prizes
               [form]="value()"
               [offers]="pickerOffers()"
-              [prizeValues]="prizeValues()"
               [blockedPrizeNames]="blockedPrizeNames()"
               [keptOfferIds]="keptOfferIds()"
               [isFrozen]="frozen()"
@@ -133,7 +132,11 @@
               {{ actionLabel(actions().secondary) }}
             </generic-button>
             <generic-button
+<<<<<<< HEAD
               [variant]="actions().primary === 'publish' ? 'success' : 'primary'"
+=======
+              variant="primary"
+>>>>>>> origin/develop
               [disabled]="isBusy()"
               (click)="act(actions().primary)"
             >

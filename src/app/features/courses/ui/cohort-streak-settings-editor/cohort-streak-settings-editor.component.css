@@ -14,10 +14,32 @@
   border-block-start: 1px solid var(--tpi-border);
 }
 
+<<<<<<< HEAD
 .group-fields h3 {
   margin: 0;
 }
 
+=======
+.group-heading,
+.help-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.group-heading h3 {
+  margin: 0;
+}
+
+.help-row {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+>>>>>>> origin/develop
 .number-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));

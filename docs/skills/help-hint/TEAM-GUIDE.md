@@ -44,8 +44,12 @@ exists in `src/app/core/ui/help-hint/`: there is nothing to build. The full rule
   left out.
 - Check that the definition matches **what the screen shows** (for example, if it shows the
   available balance, do not call it "total").
-- **The same text for every role.** The component does not filter by role; if only some roles
-  should see it, decide it with an `@if` in your template.
+- **One text, two presentations.** The student goes through the steps with the mascot; staff
+  (professor, manager, admin) reads all the steps joined in one tooltip. You always write
+  `<app-help-hint>`: it chooses by role. So each step should also read well right after the
+  previous one. If only some roles should see a concept, decide it with an `@if` in your template.
+- A topic can have an optional **short text for staff** (`staffKey`) if the joined steps come out
+  too long. Write it yourself and add it in Spanish and in English; students never see it.
 - If the data belongs to another service (for example, the XP in Accounting comes from Roadmap),
   do not define it from your feature: ask its owner.
 - Only components and tokens of `@2026-p4-fe/ui`. If something is missing: `npm run ui-kit:issue`,

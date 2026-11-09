@@ -54,11 +54,6 @@ p {
   font-weight: 600;
 }
 
-.invitation-actions {
-  display: flex;
-  gap: var(--space-1);
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;

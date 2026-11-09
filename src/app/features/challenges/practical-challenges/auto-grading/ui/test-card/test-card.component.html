@@ -36,6 +36,12 @@
             </span>
           </generic-title>
           <span class="test-card-class" data-testid="class-name">{{ classNameText() }}</span>
+<<<<<<< HEAD
+=======
+          @if (componentText(); as component) {
+            <span class="test-card-component" data-testid="component-name">{{ component }}</span>
+          }
+>>>>>>> origin/develop
         </div>
         <!-- Expanded, the weight and its percentage live in the field, so the summary line is only for the collapsed card. -->
         @if (card().collapsed) {
@@ -91,6 +97,10 @@
             [showManualNotice]="false"
             [treeStatus]="treeStatus()"
             [classes]="classes()"
+<<<<<<< HEAD
+=======
+            [selectorKind]="selectorKind()"
+>>>>>>> origin/develop
             [selectsMethods]="selectsMethods()"
             [className]="card().className"
             [classServerError]="classServerError()"
@@ -143,6 +153,7 @@
             mode="methods-only"
             [treeStatus]="treeStatus()"
             [classes]="classes()"
+            [selectorKind]="selectorKind()"
             [selectsMethods]="selectsMethods()"
             [className]="card().className"
             [methods]="card().methods"

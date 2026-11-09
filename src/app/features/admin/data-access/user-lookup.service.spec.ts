@@ -56,6 +56,23 @@ describe('UserLookupService', () => {
     second.flush(wireProfile('u-2'));
   });
 
+  it('asks the cohort endpoint for each id when scoped to a cohort of the caller', () => {
+    service.scopeToCohort('c-1');
+    service.request(['u-1']);
+
+    controller.expectOne(API.profileInCohort('u-1', 'c-1')).flush(wireProfile('u-1'));
+    controller.expectNone(API.profile('u-1'));
+    expect(service.users().get('u-1')?.email).toBe('u-1@utn.edu.ar');
+  });
+
+  it('goes back to the general profile endpoint when the cohort scope is cleared', () => {
+    service.scopeToCohort('c-1');
+    service.scopeToCohort(null);
+    service.request(['u-2']);
+
+    controller.expectOne(API.profile('u-2')).flush(wireProfile('u-2'));
+  });
+
   it('marks every lookup as optional so a failure raises no global toast', () => {
     service.request(['u-1', 'u-2']);
 
@@ -81,6 +98,34 @@ describe('UserLookupService', () => {
     });
     expect(service.failed().size).toBe(0);
   });
+
+  it('carries the photo of the account when users-service sends one', () => {
+    // GIVEN
+    service.request(['u-1']);
+
+    // WHEN
+    controller
+      .expectOne(API.profile('u-1'))
+      .flush({ ...wireProfile('u-1'), avatar_url: 'https://storage/ana.png' });
+
+    // THEN
+    expect(service.users().get('u-1')?.avatarUrl).toBe('https://storage/ana.png');
+  });
+
+  for (const avatarUrl of [null, '']) {
+    it(`leaves the photo out when users-service sends ${JSON.stringify(avatarUrl)}`, () => {
+      // GIVEN
+      service.request(['u-1']);
+
+      // WHEN
+      controller
+        .expectOne(API.profile('u-1'))
+        .flush({ ...wireProfile('u-1'), avatar_url: avatarUrl });
+
+      // THEN
+      expect('avatarUrl' in (service.users().get('u-1') ?? {})).toBe(false);
+    });
+  }
 
   it('keys a resolved account by the id that was asked for, whatever id the answer carries', () => {
     service.request(['a1b2-c3d4']);

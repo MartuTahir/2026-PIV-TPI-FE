@@ -88,7 +88,14 @@ import {
               </span>
             }
           } @else {
-            <span class="vit-figure">{{ 'marketplace.misc.vitrina.noOffers' | t }}</span>
+            <span class="vit-figure">
+              {{
+                (enterMode()
+                  ? 'marketplace.misc.vitrina.noOffersStudent'
+                  : 'marketplace.misc.vitrina.noOffers'
+                ) | t
+              }}
+            </span>
           }
         } @else if (summary() === null) {
           <span aria-hidden="true">—</span>

@@ -127,6 +127,7 @@
                   }
                   @if (studentNodeState(node) === 'resolved') {
                     <span class="node-actions">
+<<<<<<< HEAD
                       <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
                         {{ 'hexWorld.viewAttempts' | t }}
                       </generic-button>
@@ -138,6 +139,27 @@
                       >
                         {{ 'hexWorld.repeat' | t }}
                       </generic-button>
+=======
+                      @if (!isRecovery(node)) {
+                        <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
+                          {{ 'hexWorld.viewAttempts' | t }}
+                        </generic-button>
+                      }
+                      @if (isRecovery(node)) {
+                        @if (repeatRefusalOf(node); as refusal) {
+                          <span class="node-repeat-reason">{{ blockReasonLabel(refusal) }}</span>
+                        } @else {
+                          <generic-button
+                            variant="gold"
+                            size="sm"
+                            [disabled]="isChallengeLocked(node.id)"
+                            (click)="openChallenge(node)"
+                          >
+                            {{ 'hexWorld.recoverLife' | t }}
+                          </generic-button>
+                        }
+                      }
+>>>>>>> origin/develop
                     </span>
                   }
                 </span>
@@ -210,6 +232,10 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
+<<<<<<< HEAD
+=======
+  [exact]="entryConfirmation()?.exact ?? false"
+>>>>>>> origin/develop
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

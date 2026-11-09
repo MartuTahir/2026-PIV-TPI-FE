@@ -10,6 +10,7 @@
         <app-course-picker
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
+          [allLabel]="'admin.courseCatalog.allCourses' | t"
           [allowAll]="canReadPlatformOverview()"
           [value]="selectedCourse() ?? ''"
           [extraIds]="seenCourseIds()"
@@ -78,7 +79,7 @@
                 ? ('admin.backoffice.home.stats.data.of' | t: { total: sourceTotal() })
                 : ''
             "
-            [tone]="staleSourceCount() > 0 ? 'gold' : 'success'"
+            [tone]="sourcesNeedingAttention() > 0 ? 'gold' : 'success'"
             [hint]="sourcesState() === 'ready' ? dataHint() : ''"
           />
         </a>
@@ -175,7 +176,13 @@
                   {{ 'admin.backoffice.home.dashboards.subtitle' | t }}
                 </p>
               </div>
-              <a genericButton variant="secondary" size="sm" routerLink="/admin/dashboards">
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                [routerLink]="scopePath('/admin/dashboards')"
+                [queryParams]="dashboardAllQueryParams()"
+              >
                 {{ 'admin.backoffice.home.dashboards.all' | t }}
               </a>
             </div>
@@ -186,7 +193,7 @@
                   <a
                     class="dashboard-shortcut"
                     aria-labelledby="dashboard-users-title"
-                    routerLink="/admin/dashboards"
+                    [routerLink]="scopePath('/admin/dashboards')"
                     [queryParams]="{ tab: 'users' }"
                   >
                     <generic-card class="dashboard-tile" padding="sm">
@@ -233,7 +240,7 @@
                   <a
                     class="dashboard-shortcut"
                     aria-labelledby="dashboard-courses-title"
-                    routerLink="/admin/dashboards"
+                    [routerLink]="scopePath('/admin/dashboards')"
                     [queryParams]="dashboardCourseQueryParams()"
                   >
                     <generic-card class="dashboard-tile" padding="sm">
@@ -283,7 +290,7 @@
                     <a
                       class="dashboard-shortcut"
                       aria-labelledby="dashboard-accounting-title"
-                      routerLink="/admin/dashboards"
+                      [routerLink]="scopePath('/admin/dashboards')"
                       [queryParams]="{ tab: 'accounting' }"
                     >
                       <generic-card class="dashboard-tile" padding="sm">
@@ -325,7 +332,7 @@
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
               @if (riskState() === 'ready' && riskFacts()) {
-                <span class="meta sub">{{ riskFacts() }}</span>
+                <span class="meta sub" role="status">{{ riskFacts() }}</span>
               }
             </div>
             @switch (riskState()) {
@@ -552,31 +559,8 @@
                         @for (row of freshnessRows(); track row.name) {
                           <li class="fresh-row">
                             <span class="source">{{ row.name }}</span>
-                            <generic-progress
-                              aria-hidden="true"
-                              size="sm"
-                              [tone]="row.stale ? 'gold' : 'primary'"
-                              [value]="row.value"
-                              [max]="row.max"
-                            />
-                            <span class="reading">
-                              @if (row.minutes === null) {
-                                {{ 'admin.backoffice.home.freshness.never' | t }}
-                              } @else {
-                                {{
-                                  'admin.backoffice.home.freshness.minutes'
-                                    | t: { count: row.minutes }
-                                }}
-                              }
-                              @if (row.stale) {
-                                <span class="late">
-                                  <generic-icon name="clock" [size]="14" />
-                                  <span class="tpi-sr-only">
-                                    {{ 'admin.backoffice.home.freshness.late' | t }}
-                                  </span>
-                                </span>
-                              }
-                            </span>
+                            <generic-status-label [label]="row.status" [tone]="row.tone" />
+                            <span class="reading">{{ row.lastEvent }}</span>
                           </li>
                         }
                       </ul>
@@ -626,7 +610,7 @@
 }
 
 <ng-template #loadingBlock let-lines="lines">
-  <span class="tpi-sr-only">{{ 'admin.backoffice.home.state.loading' | t }}</span>
+  <span class="tpi-sr-only" role="status">{{ 'admin.backoffice.home.state.loading' | t }}</span>
   <generic-skeleton variant="text" [lines]="lines" />
 </ng-template>
 

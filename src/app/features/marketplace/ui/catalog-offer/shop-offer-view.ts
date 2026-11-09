@@ -82,7 +82,6 @@ export function toShopOffer(
       stock,
       sold: '',
       publicationExpiry: expiry,
-      facts: [stock, ...(expiry ? [expiry] : [])],
     },
   };
 }

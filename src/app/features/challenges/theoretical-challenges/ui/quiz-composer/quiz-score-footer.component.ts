@@ -20,6 +20,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 
 export type ScoreTone = 'success' | 'danger' | 'gold';
 
@@ -39,7 +41,8 @@ export function scoreTone(
 
 /**
  * The footer of the composer's question step: one row, in this order: how the student moves
- * through the quiz, whether the questions come in a random order, the score bar, "Repartir equitativamente"
+ * through the quiz, whether each student gets only some of the questions, whether they come in a
+ * random order, the score bar, "Repartir equitativamente"
  * and "Revisar y guardar". Presentational: the page owns the points, the settings and the steps.
  */
 @Component({
@@ -52,12 +55,14 @@ export function scoreTone(
     GenericSwitch,
     GenericTooltip,
     TPipe,
+    HelpHintComponent,
   ],
   templateUrl: './quiz-score-footer.component.html',
   styleUrl: './quiz-score-footer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizScoreFooterComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   /** The sum of the points, in cents of the scale. */
   readonly totalCents = input.required<number>();
   /** The full score, in cents of the scale. */
@@ -70,7 +75,6 @@ export class QuizScoreFooterComponent {
   readonly canSplit = input(false);
   readonly navigationOptions = input.required<GenericSelectOption[]>();
   readonly navigation = input.required<string>();
-  readonly navigationHint = input('');
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
@@ -79,6 +83,13 @@ export class QuizScoreFooterComponent {
    * the even split have nothing left to do, so they go away.
    */
   readonly drawMode = input(false);
+  /** Whether the quiz can draw at all: a wizard quiz never does, so it has no switch. */
+  readonly drawAvailable = input(true);
+  /** The switch shows but does not move: the quiz mixes fixed and drawn questions. */
+  readonly drawDisabled = input(false);
+  /** What the draw does, or why it cannot be turned on, in the "?" beside the switch. */
+  readonly drawHelp = input('');
+  readonly drawModeChange = output<boolean>();
   readonly canSave = input(false);
   /** Why the quiz cannot be saved yet; null when it can. */
   readonly blockedReason = input<string | null>(null);

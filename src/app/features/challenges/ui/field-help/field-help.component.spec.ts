@@ -24,7 +24,7 @@ describe('FieldHelpComponent', () => {
   }
 
   it('renders one real button that is not a submit, so it never sends a form', async () => {
-    await render('coins');
+    await render('itemsAllowed');
 
     expect(button().type).toBe('button');
   });
@@ -36,7 +36,7 @@ describe('FieldHelpComponent', () => {
   });
 
   it('opens to the left unless the screen asks for another side', async () => {
-    await render('coins');
+    await render('itemsAllowed');
     const hint = (): HTMLElement =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-help-hint')!;
     const placement = (): string =>
@@ -53,7 +53,7 @@ describe('FieldHelpComponent', () => {
   });
 
   it('uses the shared information icon for every field help button', async () => {
-    await render('coins');
+    await render('itemsAllowed');
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('generic-status-icon[tone="info"]')).not.toBeNull();
@@ -61,7 +61,7 @@ describe('FieldHelpComponent', () => {
   });
 
   it('is reachable by keyboard like any button', async () => {
-    await render('coins');
+    await render('itemsAllowed');
 
     expect(button().tabIndex).toBeGreaterThanOrEqual(0);
     button().focus();

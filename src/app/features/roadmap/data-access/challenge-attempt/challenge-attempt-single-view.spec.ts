@@ -69,6 +69,11 @@ describe('Practical attempt single-view opening', () => {
   afterEach(() => http.verify());
   function open(): void {
     service.open(command);
+<<<<<<< HEAD
+=======
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(gate).flush(eligible);
+>>>>>>> origin/develop
     service.confirmEntry();
   }
   it('opens the pending route immediately and replaces its parameter after navigation is confirmed', async () => {

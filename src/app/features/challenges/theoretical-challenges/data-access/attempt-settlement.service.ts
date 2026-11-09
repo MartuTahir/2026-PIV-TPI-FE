@@ -193,9 +193,18 @@ export interface AttemptSettlementTimeout {
   verdict?: AttemptVerdict;
   /**
    * `unconfirmed`: Accounting answered that the account's ledgers do not exist (404), so waiting
+<<<<<<< HEAD
    * would not help and nothing can be confirmed. Absent: the movements were only late.
    */
   reason?: 'unconfirmed';
+=======
+   * would not help and nothing can be confirmed.
+   * `unverified`: the result is final but the attempt predates lives tracking (Motor reports its
+   * life outcome as `UNVERIFIED`), so no lives effect exists to report and nothing arrives by
+   * waiting. Absent: the movements were only late.
+   */
+  reason?: 'unconfirmed' | 'unverified';
+>>>>>>> origin/develop
   /**
    * What is known even so, so the summary marks only the missing values. Absent when the wait
    * ended before Motor finished the correction: then nothing past the facts is known.
@@ -205,6 +214,11 @@ export interface AttemptSettlementTimeout {
   maxLives?: number | null;
   /** Experience Motor awarded once the correction was done; absent when Motor did not say yet. */
   xp?: number;
+<<<<<<< HEAD
+=======
+  /** Coins the ledgers already confirmed for the attempt; absent when they are still unknown. */
+  coins?: number;
+>>>>>>> origin/develop
 }
 
 /** The final answer of the settlement. */

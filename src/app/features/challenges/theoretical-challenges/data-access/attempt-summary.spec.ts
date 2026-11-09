@@ -11,6 +11,10 @@ import {
   durationParts,
   inferLifeOutcome,
   lifeOutcomeWithItems,
+<<<<<<< HEAD
+=======
+  resolveConfirmedLifeOutcome,
+>>>>>>> origin/develop
   shieldAbsorbedFailure,
 } from './attempt-summary';
 import type { ConsumedItem } from './attempt-summary';
@@ -49,6 +53,11 @@ const owned = (overrides: Partial<BackendInventoryItem> = {}): BackendInventoryI
   itemInstanceId: 'inst-1',
   itemName: 'Escudo de roble',
   itemType: 'SHIELD',
+<<<<<<< HEAD
+=======
+  applicableChallengeScope: 'ALL',
+  usableInExams: true,
+>>>>>>> origin/develop
   status: 'CONSUMED',
   createdDatetime: '2026-10-27T09:00:00Z',
   maxCharges: 3,
@@ -129,6 +138,61 @@ describe('inferLifeOutcome', () => {
   it('says nothing without a verdict and without a deduction', () => {
     expect(inferLifeOutcome('unknown', [], false, ATTEMPT)).toBe('unknown');
   });
+<<<<<<< HEAD
+=======
+
+  it('uses explicit Motor life-outcome confirmation when provided without inferring from passed or ledger absence', () => {
+    expect(
+      resolveConfirmedLifeOutcome(
+        {
+          kind: 'pending',
+          attemptId: ATTEMPT,
+          status: 'PENDING',
+          lifeDelta: null,
+          reason: null,
+          resultRevision: 1,
+          confirmedAt: null,
+        },
+        'passed',
+        false,
+      ),
+    ).toBe('unknown');
+
+    expect(
+      resolveConfirmedLifeOutcome(
+        {
+          kind: 'confirmed',
+          attemptId: ATTEMPT,
+          status: 'CONFIRMED_NO_LOSS',
+          outcome: 'no-loss',
+          lifeDelta: 0,
+          reason: 'REWARDS_SUPPRESSED',
+          resultRevision: 1,
+          confirmedAt: '2026-10-27T10:00:05Z',
+        },
+        'failed',
+        false,
+      ),
+    ).toBe('unchanged');
+
+    expect(
+      resolveConfirmedLifeOutcome(
+        {
+          kind: 'confirmed',
+          attemptId: ATTEMPT,
+          status: 'CONFIRMED_LOSS',
+          outcome: 'loss',
+          lifeDelta: -1,
+          reason: 'ATTEMPT_FAILED',
+          resultRevision: 1,
+          confirmedAt: '2026-10-27T10:00:05Z',
+        },
+        'failed',
+        false,
+      ),
+    ).toBe('lost');
+  });
+>>>>>>> origin/develop
 });
 
 describe('lifeOutcomeWithItems', () => {

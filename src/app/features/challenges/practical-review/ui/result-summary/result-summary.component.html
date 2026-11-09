@@ -4,7 +4,7 @@
   [class.bar-only]="barOnly()"
   [attr.aria-labelledby]="compact() || barOnly() ? null : verdictId"
 >
-  @if (compact() && criteriaInteractive()) {
+  @if ((compact() || barOnly()) && criteriaInteractive()) {
     <button
       class="compact-review-action"
       genericButton
@@ -159,8 +159,9 @@
           [class.has-active]="activeXpLabel() !== null"
           [class.is-counting]="showAnimatedText()"
         >
-          @if (!compact()) {
+          @if (!compact() && !barOnly()) {
             <div class="xp-journey-heading">
+<<<<<<< HEAD
               @if (barOnly()) {
                 <span>{{ 'attemptResult.reward.xpLabel' | t }}</span>
                 <strong class="num">
@@ -175,6 +176,12 @@
                   {{ xpHeader().value }}
                 </strong>
               }
+=======
+              <span>{{ xpHeader().label }}</span>
+              <strong class="num" [style.color]="xpHighlightColor()">
+                {{ xpHeader().value }}
+              </strong>
+>>>>>>> origin/develop
             </div>
           }
           <!-- ui-review: GenericProgress is single-value; this visualization needs colored XP segments linked to evaluations. -->

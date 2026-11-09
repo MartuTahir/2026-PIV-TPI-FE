@@ -23,6 +23,8 @@ export interface UserLookup {
   lastNames: string;
   email: string | null;
   legajo?: string | null;
+  /** Photo of the account, when it has one. Absent otherwise, so a lookup never carries a null photo. */
+  avatarUrl?: string;
 }
 
 /** Lookups in flight at once: a page of ten students takes three rounds, never a burst. */
@@ -42,6 +44,7 @@ function toUserLookup(requestedId: string, profile: PublicProfile): UserLookup {
     lastNames: profile.lastNames,
     email: profile.email,
     legajo: profile.legajo,
+    ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
   };
 }
 
@@ -91,14 +94,33 @@ export class UserLookupService {
   /** True while some lookup has not answered yet. */
   readonly pending = computed(() => this.unanswered() > 0);
 
+  /**
+   * Cohort the lookups are made in, when the screen is a professor's tab of that cohort: the names
+   * are then read through the cohort endpoint, which users-service only answers for its students.
+   */
+  private cohortId: string | null = null;
+
+  /**
+   * Reads the names through the cohort endpoint (`null` goes back to the general profile). Set it
+   * before asking for ids: an id already asked for keeps the answer it got.
+   */
+  scopeToCohort(cohortId: string | null): void {
+    this.cohortId = cohortId;
+  }
+
   private readonly lookups = this.queue
     .pipe(
       mergeMap(
         id =>
           this.httpService
-            .get<PublicProfile>(API.profile(encodeURIComponent(id)), {
-              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-            })
+            .get<PublicProfile>(
+              this.cohortId
+                ? API.profileInCohort(id, this.cohortId)
+                : API.profile(encodeURIComponent(id)),
+              {
+                context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+              },
+            )
             .pipe(
               map((profile): { id: string; outcome: LookupOutcome } => ({
                 id,

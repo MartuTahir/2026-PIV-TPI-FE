@@ -50,11 +50,19 @@ describe('institutional calibration view', () => {
     expect(candidateLabel({ id: 'd1' })).toBe('d1');
   });
 
+<<<<<<< HEAD
   it('supports run_id/runId and status/verdict fallbacks in historyRunsOf', () => {
     const runs = historyRunsOf({
       items: [
         { run_id: 'r-alt-1', status: 'COMPLETED' },
         { runId: 'r-alt-2', verdict: 'FAILED' },
+=======
+  it('supports run_id/runId id fallbacks in historyRunsOf', () => {
+    const runs = historyRunsOf({
+      items: [
+        { run_id: 'r-alt-1', status: 'COMPLETED' },
+        { runId: 'r-alt-2', status: 'FAILED' },
+>>>>>>> origin/develop
       ],
     });
 

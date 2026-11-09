@@ -25,7 +25,12 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeCountedAttempt } from '../../../challenges/data-access/node-feedback.service';
 import type { MissingRule, NodeType } from '../../data-access/roadmap/roadmap.models';
-import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
+import {
+  availabilityNoticeOf,
+  availabilityWindowStateOf,
+  type AvailabilityNotice,
+  type UnitNodeEntry,
+} from '../../data-access/roadmap/unit-content';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { explainRule, type ExplainedGroup } from '../../domain/missing-rule';
 import { resolveStudentNodeStatus } from '../../domain/node-student-status';
@@ -69,6 +74,14 @@ interface RowAction {
   button: boolean;
 }
 
+/** Availability window written next to the status; color is never its only cue. */
+export type NodeAvailabilityNotice = AvailabilityNotice;
+
+/** The lock comes from the date window, not from a prerequisite. */
+function isDateLocked(node: UnitNodeEntry): boolean {
+  return node.blockReason === 'date_restricted' || node.blockReason === 'exam_date_restricted';
+}
+
 /** One row of the list, already resolved for the template. */
 export interface NodeRow {
   id: string;
@@ -93,6 +106,10 @@ export interface NodeRow {
   notes: string[];
   /** Written note for a node under the fog; empty when it is not. */
   fog: string;
+  /** Opening or closing date, with an explicit urgency label when the deadline is close. */
+  availability?: NodeAvailabilityNotice;
+  /** True when the lock is the date window itself, which `availability` already explains. */
+  dateLocked?: boolean;
   /** The rule marked with what the student did, when the backend says what is left (T-59.3). */
   missingRule?: { explained: ExplainedGroup; missing: MissingRule };
   action?: RowAction;
@@ -187,6 +204,8 @@ export class UnitNodeListComponent {
   readonly picked = output<string>();
   /** Compact map index keeps status and actions visible; explanatory text belongs to the detail. */
   readonly compact = input(false);
+  /** Free lives of the student: a recovery node is offered only without them. */
+  readonly freeLives = input<number | null>(null);
   readonly detailsRequested = output<NodeRow>();
   /** The node the pointer or the focus is on, or null when it leaves: the map lights it. */
   readonly highlighted = output<string | null>();
@@ -279,6 +298,7 @@ export class UnitNodeListComponent {
     position: number,
     byId: ReadonlyMap<string, UnitNodeEntry>,
   ): NodeRow {
+    const isRecovery = node.livesPolicy === 'RECOVERY';
     const names = this.visibleNames();
     const pendingIds = this.pendingIdsOf(node, byId);
     const pendingNames = pendingIds.flatMap(id => {
@@ -298,10 +318,19 @@ export class UnitNodeListComponent {
       return !!entry && entry.status !== 'locked' && !!names.get(id);
     });
     const targetName = target ? names.get(target) : undefined;
+<<<<<<< HEAD
     const title = this.i18n.t('unitNodeList.lockedTitle', {
       type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
       position,
     });
+=======
+    const title = isRecovery
+      ? (node.title ?? this.i18n.t('roadmapLabels.livesPolicy.RECOVERY'))
+      : this.i18n.t('unitNodeList.lockedTitle', {
+          type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+          position,
+        });
+>>>>>>> origin/develop
     return {
       id: node.id,
       group: 'locked',
@@ -309,21 +338,25 @@ export class UnitNodeListComponent {
       title,
       meta: '',
       detailMeta: this.i18n.t('unitNodeList.meta', {
-        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+        type: this.i18n.t(
+          isRecovery ? 'roadmapLabels.livesPolicy.RECOVERY' : NODE_TYPE_LABEL[node.type],
+        ),
         requirement: this.i18n.t(
           node.isMandatory ? 'unitNodeList.mandatory' : 'unitNodeList.optional',
         ),
       }),
       reason,
-      typeIcon: TYPE_ICON[node.type],
+      typeIcon: isRecovery ? 'heart' : TYPE_ICON[node.type],
       isExam: node.type === 'boss',
       statusLabel: this.i18n.t('unitNodeList.locked'),
       statusTone: 'gold',
-      statusIcon: 'lock',
+      statusIcon: isRecovery ? 'heart' : 'lock',
       selected: false,
       next: false,
       notes,
       fog: '',
+      availability: this.availabilityOf(node),
+      dateLocked: isDateLocked(node),
       missingRule,
       action: target && targetName ? this.goToAction(target, targetName) : undefined,
       locate: this.locateAction(node.id, title),
@@ -362,8 +395,16 @@ export class UnitNodeListComponent {
     byId: ReadonlyMap<string, UnitNodeEntry>,
     lockedPosition?: number,
   ): NodeRow {
-    const done = isDone(node);
+    const isRecovery = node.livesPolicy === 'RECOVERY';
+    // A recovery node is a repeatable utility: it never joins the done group, because it rotates
+    // its challenge and is offered again every time the student runs out of lives.
+    const done = !isRecovery && isDone(node);
     const status = this.statusOf(node);
+    const freeLives = this.freeLives();
+    // Null means the lives are still unknown: the row must not claim the recovery is available
+    // (or unavailable) until progress confirms it.
+    const recoveryKnown = freeLives !== null;
+    const recoveryAvailable = freeLives !== null && freeLives <= 0;
     const fogged = done ? undefined : this.fogged().get(node.id);
     const blockerTarget =
       fogged?.blockerId && fogged.blockerName
@@ -381,23 +422,31 @@ export class UnitNodeListComponent {
         : (node.title ?? '');
     return {
       id: node.id,
-      group: done ? 'done' : fogged ? 'locked' : 'open',
+      group: isRecovery ? 'open' : done ? 'done' : fogged ? 'locked' : 'open',
       locked: false,
       title,
       meta: this.i18n.t('unitNodeList.meta', {
-        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+        type: this.i18n.t(
+          isRecovery ? 'roadmapLabels.livesPolicy.RECOVERY' : NODE_TYPE_LABEL[node.type],
+        ),
         requirement: this.i18n.t(
           node.isMandatory ? 'unitNodeList.mandatory' : 'unitNodeList.optional',
         ),
       }),
       reason: '',
-      typeIcon: TYPE_ICON[node.type],
+      typeIcon: isRecovery ? 'heart' : TYPE_ICON[node.type],
       isExam: node.type === 'boss',
-      statusLabel: fogged ? this.i18n.t('unitNodeList.locked') : status.label,
-      statusTone: fogged ? 'gold' : status.tone,
-      statusIcon: fogged ? 'lock' : status.icon,
+      statusLabel: isRecovery
+        ? recoveryKnown
+          ? this.i18n.t(recoveryAvailable ? 'hexWorld.recoverLife' : 'unitNodeList.recoveryWaiting')
+          : this.i18n.t('roadmapLabels.livesPolicy.RECOVERY')
+        : fogged
+          ? this.i18n.t('unitNodeList.locked')
+          : status.label,
+      statusTone: isRecovery || fogged ? 'gold' : status.tone,
+      statusIcon: isRecovery ? 'heart' : fogged ? 'lock' : status.icon,
       selected: node.id === this.selectedNodeId(),
-      next: !done && !fogged && node.id === this.nextNodeId(),
+      next: !isRecovery && !done && !fogged && node.id === this.nextNodeId(),
       notes: [],
       fog: fogged
         ? fogged.blockerName
@@ -409,6 +458,7 @@ export class UnitNodeListComponent {
             : this.i18n.t('unitNodeList.fogBy', { name: fogged.blockerName })
           : this.i18n.t('unitNodeList.fogPlain')
         : '',
+      availability: this.availabilityOf(node),
       action: blockerTarget ?? {
         targetId: node.id,
         label,
@@ -458,13 +508,21 @@ export class UnitNodeListComponent {
   private lockReasonOf(node: UnitNodeEntry): string {
     const unitLockReason = this.unitLockReason();
     if (node.blockReason === 'unit_prerequisite_pending' && unitLockReason) return unitLockReason;
-    if (node.blockReason === 'date_restricted' && node.availableAt) {
-      const { date } = this.formatUnlockDate(node.availableAt);
-      return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
-    }
-    if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
-      const { date, time } = this.formatUnlockDate(node.availableAt);
-      return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
+    if (isDateLocked(node)) {
+      // With the window dates the availability notice already says when it opens or that it
+      // closed: a reason would repeat it, or contradict it when `availableAt` is in the past.
+      const state = availabilityWindowStateOf(node);
+      if (state === 'scheduled' || state === 'expired') return '';
+      if (node.blockReason === 'date_restricted' && node.availableAt) {
+        const { date } = this.formatUnlockDate(node.availableAt);
+        return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
+      }
+      if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
+        const { date, time } = this.formatUnlockDate(node.availableAt);
+        return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
+      }
+      // No unlock instant: never print "Se habilita el" with nothing after it.
+      return this.i18n.t('unitNodeList.availability.dateLocked');
     }
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);
   }
@@ -514,5 +572,14 @@ export class UnitNodeListComponent {
       };
     }
     return { label: this.i18n.t('unitNodeList.available'), tone: 'neutral', icon: 'arrow-right' };
+  }
+
+  /** Date window of a node, with stronger language only as its closing instant approaches. */
+  private availabilityOf(node: UnitNodeEntry): NodeAvailabilityNotice | undefined {
+    return availabilityNoticeOf(node, {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
   }
 }

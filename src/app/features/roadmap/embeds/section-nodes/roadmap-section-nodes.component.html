@@ -200,6 +200,7 @@
   section card, its stacking context would leave them under the app header.
 -->
 <ng-template #dialogs>
+<<<<<<< HEAD
   @if (editing(); as e) {
     <app-entity-editor-dialog
       kind="node"
@@ -312,6 +313,8 @@
     />
   }
 
+=======
+>>>>>>> origin/develop
   @if (rulesNodeId(); as nodeId) {
     <app-rules-wizard
       kind="node"
@@ -387,5 +390,13 @@
         (cancelled)="cancelRemoval()"
       />
     }
+  }
+
+  @if (replacingResource(); as resource) {
+    <app-content-replace-dialog
+      [resource]="resource"
+      (replaced)="onResourceReplaced()"
+      (closed)="replacingResource.set(null)"
+    />
   }
 </ng-template>

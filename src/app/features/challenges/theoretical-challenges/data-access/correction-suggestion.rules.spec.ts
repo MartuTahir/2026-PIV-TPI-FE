@@ -5,6 +5,7 @@ import {
   isSuspectAnswer,
   suggestionView,
 } from './correction-suggestion.rules';
+import { formatInScale } from './grade-scale';
 import { CorrectionSuggestion } from './manual-correction.models';
 
 const suggestion = (overrides: Partial<CorrectionSuggestion> = {}): CorrectionSuggestion => ({
@@ -55,8 +56,47 @@ describe('correction suggestion rules (HU123)', () => {
       expect(suggestionView(suggestion({ status: 'UNAVAILABLE' }), 100)).toEqual({
         kind: 'unavailable',
       });
-      expect(suggestionView(suggestion({ aiOutcome: 'UNAVAILABLE' }), 100)).toEqual({
-        kind: 'unavailable',
+    });
+
+    describe('when the AI failed (ai_outcome UNAVAILABLE)', () => {
+      const aiFailed = (overrides: Partial<CorrectionSuggestion> = {}): CorrectionSuggestion =>
+        byTerms({ aiOutcome: 'UNAVAILABLE', correctionPath: 'AI', ...overrides });
+
+      it('falls back to the suggestion by key terms, flagged as a fallback, when it has a verdict', () => {
+        expect(suggestionView(aiFailed({ correct: false, suggestedPoints: 10 }), 100)).toEqual({
+          kind: 'terms',
+          correct: false,
+          points: formatInScale(10, 100),
+          matchedTerms: ['pila'],
+          missingTerms: ['cola'],
+          aiFailed: true,
+        });
+      });
+
+      it('says the AI could not help when the key terms found no support', () => {
+        expect(suggestionView(aiFailed({ reviewReason: 'NO_SUPPORT' }), 100)).toEqual({
+          kind: 'unavailable',
+        });
+      });
+
+      it('says the AI could not help when the reason is unknown or undecided', () => {
+        expect(suggestionView(aiFailed({ reviewReason: 'SOMETHING_NEW' }), 100)).toEqual({
+          kind: 'unavailable',
+        });
+        expect(suggestionView(aiFailed({ reviewReason: 'REVIEW' }), 100)).toEqual({
+          kind: 'unavailable',
+        });
+      });
+
+      it('says the AI could not help without a verdict or without points', () => {
+        expect(suggestionView(aiFailed({ correct: null }), 100)).toEqual({ kind: 'unavailable' });
+        expect(suggestionView(aiFailed({ suggestedPoints: null }), 100)).toEqual({
+          kind: 'unavailable',
+        });
+      });
+
+      it('does not let the professor accept the fallback with one click', () => {
+        expect(canAcceptSuggestion(suggestionView(aiFailed(), 100))).toBe(false);
       });
     });
 
@@ -178,6 +218,7 @@ describe('correction suggestion rules (HU123)', () => {
         points: '0,00',
         matchedTerms: ['pila'],
         missingTerms: ['cola'],
+        aiFailed: false,
       });
     });
 
@@ -193,6 +234,7 @@ describe('correction suggestion rules (HU123)', () => {
         points: '25,00',
         matchedTerms: [],
         missingTerms: [],
+        aiFailed: false,
       });
     });
 

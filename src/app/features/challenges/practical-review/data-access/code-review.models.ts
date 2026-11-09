@@ -136,6 +136,8 @@ export interface StudentCodeReviews {
 export interface CodeReviewView {
   readonly published: readonly {
     readonly publishedAt: string | null;
+    /** What the teacher wrote for the whole round; a round may carry only this, with no comment. */
+    readonly summary?: string | null;
     readonly comments: readonly PublishedCodeComment[];
   }[];
   readonly draft?: { readonly comments: readonly PublishedCodeComment[] } | null;

@@ -20,8 +20,6 @@ export type HelpField =
   | 'scoreRounding'
   | 'countedAttempt'
   | 'retryPenaltyPercent'
-  | 'coins'
-  | 'xp'
   | 'qualityVariationEnabled'
   | 'aiAdjustmentEnabled'
   | 'itemsAllowed'
@@ -53,8 +51,6 @@ const LABEL_KEYS: Record<HelpField, string> = {
   scoreRounding: 'challengeSettings.grading.scoreRounding',
   countedAttempt: 'challengeSettings.grading.countedAttempt',
   retryPenaltyPercent: 'challengeSettings.grading.retryPenaltyPercent',
-  coins: 'challengeSettings.rewards.coins',
-  xp: 'challengeSettings.rewards.xpHelpName',
   qualityVariationEnabled: 'challengeSettings.rewards.qualityVariationEnabled',
   aiAdjustmentEnabled: 'challengeSettings.rewards.aiAdjustmentEnabled',
   itemsAllowed: 'challengeSettings.items.itemsAllowed',

@@ -200,6 +200,13 @@ describe('CohortParametersPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.parameters-page > generic-callout'),
     ).toBeNull();
+<<<<<<< HEAD
+=======
+    // The streaks moved to their own section of the settings screen.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-cohort-streak-settings-editor'),
+    ).toBeNull();
+>>>>>>> origin/develop
   });
 
   it('shows nothing to edit until the cohort is loaded', () => {

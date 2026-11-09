@@ -44,7 +44,11 @@ const OPEN_DETAIL = {
     item_type: 'SHIELD',
     name: 'Escudo del final',
     description: 'Absorbe 2 fallos en exámenes teóricos.',
-    configuration: { charges: 2, applicable_challenges: 'THEORETICAL_ONLY' },
+    configuration: {
+      charges: 2,
+      applicable_challenges: 'THEORETICAL_ONLY',
+      usable_in_exams: true,
+    },
   },
   starts_at: '2026-10-19T18:00:00',
   ends_at: '2026-10-22T18:00:00',
@@ -76,6 +80,9 @@ describe('AuctionDetailManagePageComponent', () => {
       }),
     );
 
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
+
   async function render(
     readOnly = false,
     bidsOrProblemJson: object | boolean = NO_BIDS,
@@ -97,6 +104,8 @@ describe('AuctionDetailManagePageComponent', () => {
         courseMarketContextDouble(signal(false), {
           name: signal('Programación II'),
           readOnly: signal(readOnly),
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -119,6 +128,8 @@ describe('AuctionDetailManagePageComponent', () => {
     try {
       http.verify();
     } finally {
+      contextFailed.set(false);
+      retryCourse.mockClear();
       TestBed.resetTestingModule();
     }
   });
@@ -126,6 +137,30 @@ describe('AuctionDetailManagePageComponent', () => {
   function text(): string {
     return textOf(fixture);
   }
+
+  it('says why Edit, Close and Cancel are missing when the course lookup failed, and retries it', async () => {
+    contextFailed.set(true);
+    await render(true);
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    expect(text()).toContain('No pudimos cargar el curso');
+    expect(text()).toContain(
+      'Sin eso no sabemos si podés editar, cerrar o cancelar la subasta acá.',
+    );
+    Array.from(elementOf(fixture).querySelectorAll<HTMLButtonElement>('.course-failed button'))
+      .find(button => button.textContent?.includes('Reintentar'))
+      ?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no lookup failure while the course answers', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    expect(text()).not.toContain('No pudimos cargar el curso');
+  });
 
   it('heads the detail with a way back to Subastas, the lot and the course', async () => {
     await render();
@@ -186,7 +221,7 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(text()).toContain('En curso');
     expect(text()).toContain('Puja visible');
-    expect(text()).toContain('Escudo · Cargas: 2 · Solo teóricos');
+    expect(text()).toContain('Escudo · Cargas: 2 · Solo teóricos · También se permite en exámenes');
     expect(text()).toContain('Absorbe 2 fallos en exámenes teóricos.');
     const stats = Array.from(elementOf(fixture).querySelectorAll('dl.stats > div')).map(
       stat =>

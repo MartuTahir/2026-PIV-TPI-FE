@@ -17,6 +17,8 @@ import {
   cohortProgressEndpoint,
   cohortRiskEndpoint,
   cohortSummaryEndpoint,
+  SurveyCommentsQuery,
+  cohortSurveyCommentsEndpoint,
   cohortSurveyKpiEndpoint,
   cohortXpTimelineEndpoint,
 } from './cohort-dashboard.service';
@@ -923,5 +925,85 @@ describe('CohortDashboardService (Risk, Survey)', () => {
     expect(val?.responses).toBe(28);
     expect(val?.satisfiedPct).toBe(92.5);
     expect(val?.distribution[5]).toBe(14);
+  });
+});
+
+describe('cohortSurveyCommentsEndpoint', () => {
+  it('cohortSurveyCommentsEndpoint_cohortId_pointsAtTheCoursesCommentsAndIsEncoded', () => {
+    // GIVEN / WHEN / THEN
+    expect(cohortSurveyCommentsEndpoint('c 1')).toBe(
+      '/course/course-cohorts/c%201/survey/analytics/comments',
+    );
+  });
+});
+
+describe('CohortDashboardService (survey comments)', () => {
+  let service: CohortDashboardService;
+  let http: HttpTestingController;
+  const url = '/api/course/course-cohorts/cohort-1/survey/analytics/comments';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CohortDashboardService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('surveyCommentsResource_noQuery_sendsNoRequest', () => {
+    // GIVEN
+    const query = signal<SurveyCommentsQuery | undefined>(undefined);
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.surveyCommentsResource(query));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('surveyCommentsResource_query_asksThePageOfTwentyWithoutTheGlobalToast', () => {
+    // GIVEN
+    const query = signal<SurveyCommentsQuery | undefined>({ cohortId: 'cohort-1', page: 2 });
+    TestBed.runInInjectionContext(() => service.surveyCommentsResource(query));
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN
+    const request = http.expectOne(req => req.url === url);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('20');
+    expect(request.request.params.has('questionId')).toBe(false);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush([]);
+  });
+
+  it('surveyCommentsResource_wireBody_isReadAsCommentsWithoutIdsOrEmptyTexts', async () => {
+    // GIVEN
+    const query = signal<SurveyCommentsQuery | undefined>({ cohortId: 'cohort-1', page: 0 });
+    const comments = TestBed.runInInjectionContext(() => service.surveyCommentsResource(query));
+    TestBed.tick();
+
+    // WHEN
+    http
+      .expectOne(req => req.url === url)
+      .flush([
+        { answer_id: 'a-1', question_text: '¿Qué mejorarías?', text_value: 'Más práctica' },
+        { answer_id: 'a-2', question_text: '¿Qué mejorarías?', text_value: '' },
+      ]);
+    await settle();
+
+    // THEN
+    expect(comments.value()).toEqual({
+      comments: [{ text: 'Más práctica', questionText: '¿Qué mejorarías?' }],
+      received: 2,
+    });
   });
 });

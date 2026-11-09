@@ -27,8 +27,8 @@ describe('EconomyNavComponent', () => {
   });
 
   it('links the wallet and the inventory of Economía in order, without a market tab', () => {
-    expect(links().map(link => link.textContent?.trim())).toEqual(['Inventario', 'Equipamiento']);
-    expect(hrefOf('Inventario')).toBe('/accounting');
+    expect(links().map(link => link.textContent?.trim())).toEqual(['Recursos', 'Equipamiento']);
+    expect(hrefOf('Recursos')).toBe('/accounting');
     expect(hrefOf('Equipamiento')).toBe('/accounting/inventory');
   });
 
@@ -44,7 +44,7 @@ describe('EconomyNavComponent', () => {
     fixture.componentRef.setInput('course', 'course-node-api');
     fixture.detectChanges();
 
-    expect(hrefOf('Inventario')).toBe('/accounting?course=course-node-api');
+    expect(hrefOf('Recursos')).toBe('/accounting?course=course-node-api');
     expect(hrefOf('Equipamiento')).toBe('/accounting/inventory?course=course-node-api');
   });
 
@@ -62,6 +62,6 @@ describe('EconomyNavComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Economy sections');
-    expect(links().map(link => link.textContent?.trim())).toEqual(['Inventory', 'Equipment']);
+    expect(links().map(link => link.textContent?.trim())).toEqual(['Resources', 'Equipment']);
   });
 });

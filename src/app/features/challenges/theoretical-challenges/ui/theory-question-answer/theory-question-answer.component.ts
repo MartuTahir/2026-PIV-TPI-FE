@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  signal,
+} from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { IntegrityCaptureDirective } from '../integrity-capture.directive';
@@ -145,7 +153,7 @@ import {
                 [correctOptionId]="correctChoice()"
                 (valueChange)="chooseOption($event)"
               />
-              @if (canClearChoice()) {
+              @if (canClearChoice() && !toggleSelected()) {
                 <generic-button variant="ghost" size="sm" (click)="clearChoice()">
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
@@ -175,7 +183,7 @@ import {
                 [value]="trueFalseValue()"
                 (valueChange)="chooseTrueFalse($event)"
               />
-              @if (canClearChoice()) {
+              @if (canClearChoice() && !toggleSelected()) {
                 <generic-button variant="ghost" size="sm" (click)="clearChoice()">
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
@@ -212,6 +220,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -223,6 +232,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -234,6 +244,7 @@ import {
               [placeholder]="'theoryQuestion.answerNumeric' | t"
               [disabled]="disabled()"
               [value]="textValue('value')"
+              [error]="numberError()"
               (valueChange)="setNumber($event)"
             />
           }
@@ -280,6 +291,14 @@ import {
                 </li>
               }
             </ol>
+            @if (!disabled() && response() === undefined) {
+              <p class="ordering-pending">
+                {{ 'theoryQuestion.orderPending' | t }}
+                <generic-button variant="secondary" size="sm" (click)="confirmOrder()">
+                  {{ 'theoryQuestion.confirmOrder' | t }}
+                </generic-button>
+              </p>
+            }
           }
           @case ('MISSING_WORD') {
             <p class="missing-word-text">
@@ -385,6 +404,14 @@ import {
       }
     </generic-card>
   `,
+<<<<<<< HEAD
+=======
+  host: {
+    '(pointerdown)': 'rememberPressed($event)',
+    '(click)': 'clearRepeated($event)',
+    '(keydown)': 'clearSelectedWithKeyboard($event)',
+  },
+>>>>>>> origin/develop
   styleUrls: ['./theory-question-answer.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -412,6 +439,9 @@ export class TheoryQuestionAnswerComponent {
 
   /** True once the attempt was submitted: the answer can no longer change. */
   readonly disabled = input(false);
+
+  /** Let the selected radio be cleared in place, without a separate clear action. */
+  readonly toggleSelected = input(false);
 
   /** The answer, in the shape the backend corrector reads; undefined until answered. */
   readonly response = model<unknown>();
@@ -737,6 +767,15 @@ export class TheoryQuestionAnswerComponent {
     this.response.set(undefined);
   }
 
+  /** Clears the selected radio with Space, without affecting arrow-key navigation. */
+  protected clearSelectedWithKeyboard(event: KeyboardEvent): void {
+    if (!this.toggleSelected() || event.key !== ' ' || event.repeat) return;
+    const radio = this.radioOf(event);
+    if (!radio?.checked) return;
+    event.preventDefault();
+    this.response.set(undefined);
+  }
+
   /** Whether a single choice or a true/false has an answer the student can still take back. */
   protected readonly canClearChoice = computed(
     () =>
@@ -789,9 +828,22 @@ export class TheoryQuestionAnswerComponent {
    */
   protected setNumber(raw: string): void {
     const parsed = Number(raw.replace(',', '.'));
-    this.response.set(
-      raw.trim() === '' || !Number.isFinite(parsed) ? undefined : { value: parsed },
-    );
+    const invalid = raw.trim() !== '' && !Number.isFinite(parsed);
+    this.numberInvalid.set(invalid);
+    this.response.set(raw.trim() === '' || invalid ? undefined : { value: parsed });
+  }
+
+  /** True while the numeric field holds text that is not a number, so the answer stays empty. */
+  protected readonly numberInvalid = signal(false);
+
+  /** The message under the numeric field when its text is not a number; '' when there is none. */
+  protected readonly numberError = computed(() =>
+    this.numberInvalid() ? this.i18n.t('theoryQuestion.numberInvalid') : '',
+  );
+
+  /** Confirms the order shown as the answer, for a student who leaves it as it is. */
+  protected confirmOrder(): void {
+    this.response.set({ order: this.order() });
   }
 
   /**

@@ -218,6 +218,14 @@ th[aria-sort='descending'] .th-sort-btn {
   border-top: 2px dashed currentcolor;
 }
 
+<<<<<<< HEAD
+=======
+.blurred {
+  filter: blur(5px);
+  user-select: none;
+}
+
+>>>>>>> origin/develop
 .visually-hidden {
   position: absolute;
   width: 1px;

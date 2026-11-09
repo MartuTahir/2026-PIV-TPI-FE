@@ -92,6 +92,14 @@
   border-bottom: 1px solid var(--tpi-border);
 }
 
+/* The title, and what an embedding page puts beside it (now or later), on one line. */
+.quiz-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
 .quiz-head-title h2 {
   margin: 0;
   font-size: 1.35rem;
@@ -123,13 +131,6 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-/* Question pool: the switch and its "?" sit together, on the left of the list tools. */
-.draw-toggle {
-  display: inline-flex;
-  align-items: center;
   gap: 0.5rem;
 }
 
@@ -222,7 +223,7 @@
 
 .question-list {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -279,6 +280,13 @@
   color: var(--tpi-text-secondary);
 }
 
+<<<<<<< HEAD
+=======
+.editor-status:empty {
+  margin: 0;
+}
+
+>>>>>>> origin/develop
 .editor-slot {
   flex: 1;
   min-height: 0;

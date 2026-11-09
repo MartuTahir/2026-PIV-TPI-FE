@@ -1,6 +1,8 @@
 import {
   GradingYamlParseError,
   patchGradingExecution,
+  patchGradingRetiredIds,
+  patchGradingSuites,
   readGradingExecution,
 } from './grading-yaml.util';
 
@@ -395,6 +397,65 @@ suites:
       profile: 'java21-junit',
       timeoutSec: null,
       memoryMb: null,
+    });
+  });
+
+  describe('suite_to_component written by the server', () => {
+    const WITH_MAP = `schemaVersion: 1
+profile: node22-vitest
+suites:
+  - id: web-tests
+    points: 30
+    scoring: proportional
+    select:
+      classes:
+        - src/sum.spec.ts
+suite_to_component:
+  web-tests: web
+`;
+
+    const NEW_SUITES = `suites:
+  - id: web-tests
+    points: 60
+    scoring: proportional
+    select:
+      classes:
+        - src/sum.spec.ts
+`;
+
+    it('keeps the map byte for byte when the form rewrites the suites', () => {
+      const patched = patchGradingSuites(WITH_MAP, NEW_SUITES);
+
+      expect(patched).toBe(
+        WITH_MAP.replace(
+          `suites:
+  - id: web-tests
+    points: 30
+    scoring: proportional
+    select:
+      classes:
+        - src/sum.spec.ts
+`,
+          NEW_SUITES,
+        ),
+      );
+      expect(patched).toContain('suite_to_component:\n  web-tests: web\n');
+    });
+
+    it('does not change the file when the suites it writes are the ones it already has', () => {
+      const suites = WITH_MAP.slice(
+        WITH_MAP.indexOf('suites:'),
+        WITH_MAP.indexOf('suite_to_component:'),
+      );
+
+      expect(patchGradingSuites(WITH_MAP, suites)).toBe(WITH_MAP);
+    });
+
+    it('keeps the map when the retired ids are written too', () => {
+      const patched = patchGradingRetiredIds(patchGradingSuites(WITH_MAP, NEW_SUITES), '');
+
+      expect(patched).toContain('suite_to_component:\n  web-tests: web\n');
+      expect(patched).not.toContain('retiredIds');
     });
   });
 });

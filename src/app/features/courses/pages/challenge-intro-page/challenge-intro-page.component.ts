@@ -8,6 +8,9 @@ import {
   signal,
 } from '@angular/core';
 
+import { rxResource } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
+
 import {
   GenericBadge,
   GenericButtonStyle,
@@ -16,6 +19,8 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { Router, UrlTree } from '@angular/router';
+
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
@@ -23,19 +28,28 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
+  AttemptKind,
   AttemptNodeType,
   OpenAttemptCommand,
+  attemptKindOf,
+  nextAttemptRisksLife,
 } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
+import {
+  attemptsLeftOf,
+  attemptsUsedOf,
+  awaitingCorrectionOf,
+  budgetSpentOf,
+  correctionBlocksNewAttempt,
+  runningAttemptOf,
+} from '../../data-access/attempt-budget';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
-
-/** Attempt statuses that are still running, so the student resumes instead of starting over. */
-const RUNNING_STATUSES = new Set(['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING']);
 
 /** Read error statuses that a retry cannot fix: the challenge is not there for this student. */
 const UNAVAILABLE_STATUSES = new Set([403, 404]);
@@ -76,6 +90,7 @@ export class ChallengeIntroPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
+  private readonly router = inject(Router);
 
   /**
    * Entry this page asked for. The question «enter with these items?» lives in a shared service,
@@ -111,6 +126,14 @@ export class ChallengeIntroPageComponent {
   readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
+<<<<<<< HEAD
+=======
+  /**
+   * The page the student came from (the course's list, with its unit and fragment). The way back
+   * returns there; without it, the course page of the cohort is the fallback.
+   */
+  readonly returnUrl = input<string>();
+>>>>>>> origin/develop
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
@@ -135,8 +158,14 @@ export class ChallengeIntroPageComponent {
     return status !== null && UNAVAILABLE_STATUSES.has(status);
   });
 
-  /** Way back to the course page the student came from. */
-  readonly backLink = computed(() => {
+  /**
+   * Way back to the page the student came from, keeping its unit and its scroll position. The
+   * origin travels as a `UrlTree`: as a plain string, `routerLink` takes the whole address as one
+   * path segment and escapes its `?` and `#`.
+   */
+  readonly backLink = computed<UrlTree | string>(() => {
+    const origin = roadmapReturnTarget(this.router, this.router.url, this.returnUrl() ?? null);
+    if (origin) return origin.tree;
     const cohort = this.cohortId();
     return cohort ? `/courses/${cohort}/general` : '/courses';
   });
@@ -150,9 +179,36 @@ export class ChallengeIntroPageComponent {
   /** Whether the student's history was read: until then the attempts used are unknown, not zero. */
   readonly historyReady = computed(() => this.history.hasValue());
 
-  readonly attemptsUsed = computed(
-    () => this.ownChallenge()?.attemptsUsed ?? this.ownChallenge()?.attempts.length ?? 0,
-  );
+  readonly attemptsUsed = computed(() => attemptsUsedOf(this.ownChallenge()));
+
+  /** Whether the challenge is already approved: repeating it earns nothing and costs no life. */
+  readonly alreadyPassed = computed(() => {
+    const challenge = this.ownChallenge();
+    return challenge?.verdict === 'PASSED' || challenge?.status === 'COMPLETED';
+  });
+
+  /** Whether the last delivery still waits for a correction, so a new attempt cannot open. */
+  readonly awaitingCorrection = computed(() => awaitingCorrectionOf(this.ownChallenge()));
+
+  /** Free attempts: the node override, or the challenge's own value when it sets none. */
+  readonly effectiveRetries = computed<number | null>(() => {
+    const override = countOrNull(this.nodeAllowedRetries());
+    return override ?? this.data()?.retries ?? null;
+  });
+
+  /**
+   * Attempts still inside the Motor's `1 + retries` budget. It follows the Motor's
+   * `ProgressRules.attemptsLeft` instead of the reported `attempts_left`, which clamps at zero
+   * once issue #449 admits attempts past the budget: the warning cannot drift from the rule.
+   * Null when the series is unlimited or the history is still unknown.
+   * The node override wins over the challenge gradebook, which counts the challenge and not the
+   * node: with an override the per-node count is not available here, so a challenge shared by
+   * several nodes can warn early or late. It only feeds the warning; the gate and the Motor decide.
+   */
+  readonly attemptsLeft = computed<number | null>(() => {
+    if (!this.historyReady()) return null;
+    return attemptsLeftOf(this.effectiveRetries(), this.attemptsUsed());
+  });
 
   /** Free attempts: the node override, or the challenge's own value when it sets none. */
   readonly effectiveRetries = computed<number | null>(() => {
@@ -161,11 +217,9 @@ export class ChallengeIntroPageComponent {
   });
 
   /** Whether an attempt of this challenge is still running, so the button resumes it. */
-  readonly running = computed(
-    () =>
-      this.ownChallenge()?.attempts.some(attempt => RUNNING_STATUSES.has(attempt.status)) ?? false,
-  );
+  readonly running = computed(() => runningAttemptOf(this.ownChallenge()));
 
+<<<<<<< HEAD
   /**
    * No attempt left. That hard limit exists only for an exam, which never risks a life and cannot
    * pay for one: a normal attempt past its free ones is always admitted and stakes a life.
@@ -184,10 +238,64 @@ export class ChallengeIntroPageComponent {
     if (left !== null && left !== undefined) return left <= 0;
     // An exam never pays with a life, so it keeps one attempt per retry plus the first one.
     return this.attemptsUsed() >= retries + 1;
+=======
+  /** Whether the hard `1 + retries` budget is spent for this node. */
+  private readonly budgetSpent = computed(() => {
+    // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
+    if (!this.historyReady() || this.running()) return false;
+    return budgetSpentOf(this.effectiveRetries(), this.attemptsUsed());
+>>>>>>> origin/develop
   });
+
+  /**
+   * No attempt left. Only an exam exhausts: it never puts a life at stake, so it keeps the hard
+   * `1 + retries` limit. A normal challenge keeps opening and pays with a life until the gate
+   * reports no free lives; a recovery or LLM node is never numbered.
+   */
+  readonly exhausted = computed(() => this.effectiveAttemptKind() === 'EXAM' && this.budgetSpent());
+
+  /**
+   * Whether a pending correction blocks a new attempt. A resumable attempt wins: the student
+   * continues it instead of waiting for a correction that belongs to an older delivery.
+   */
+  readonly correctionBlocksStart = computed(() => correctionBlocksNewAttempt(this.ownChallenge()));
+
+  /**
+   * Whether the next attempt spends a life. A normal challenge with no free attempts left still
+   * opens: the Motor charges one life on the failure, and the gate refuses only at zero free lives.
+   */
+  readonly risksLife = computed(
+    () =>
+      this.historyReady() &&
+      !this.running() &&
+      !this.awaitingCorrection() &&
+      !this.alreadyPassed() &&
+      nextAttemptRisksLife(
+        this.attemptsLeft(),
+        this.livesPolicyKind(),
+        this.effectiveAttemptKind(),
+      ),
+  );
 
   /** Whether the node is an exam (boss): the attempt opens as an exam, without lives at stake. */
   readonly isExam = computed(() => this.nodeType() === 'boss');
+
+  /** Lives policy of the node, when the route carries a known one. */
+  private readonly livesPolicyKind = computed<LivesPolicy | undefined>(() => {
+    const policy = this.livesPolicy();
+    return (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
+      ? (policy as LivesPolicy)
+      : undefined;
+  });
+
+  /**
+   * Attempt kind the gate reports, or the node policy when it cannot be consulted. The gate is
+   * authoritative: the route copy can be stale after a professor edits the node.
+   */
+  private readonly effectiveAttemptKind = computed<AttemptKind>(() => {
+    const eligibility = this.gate.hasValue() ? this.gate.value() : null;
+    return eligibility?.attemptType ?? attemptKindOf(this.livesPolicyKind(), this.isExam());
+  });
 
   /**
    * Content type the attempt opens with. A challenge node carries it; an exam node does not, so it
@@ -205,6 +313,28 @@ export class ChallengeIntroPageComponent {
 
   /** Whether the route carries what the node needs to open the attempt. */
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
+
+  /**
+   * The gate's answer for this node, read when the page opens. The list the student came from may
+   * hold an older copy of the roadmap (a professor can change a node's lives policy while the page
+   * stays open), so the entry decision is asked to the Motor, never taken from the copy.
+   */
+  private readonly gate = rxResource({
+    params: () => ({ courseId: this.cohortId(), nodeId: this.nodeId() }),
+    stream: ({ params }) =>
+      params.courseId && params.nodeId
+        ? this.attempts
+            .eligibilityOf(params.courseId, params.nodeId)
+            .pipe(catchError(() => of(null)))
+        : of(null),
+  });
+
+  /** Why the student cannot enter right now, in the gate's words; null when it allows the entry. */
+  readonly gateRefusal = computed(() => {
+    const eligibility = this.gate.hasValue() ? this.gate.value() : null;
+    if (!eligibility || eligibility.eligible) return null;
+    return this.attempts.gateRefusalText(eligibility.reason, this.cohortId());
+  });
 
   readonly opening = this.attempts.opening;
   /** True while the service reads the entry: a start asked then would be refused. */
@@ -321,12 +451,23 @@ export class ChallengeIntroPageComponent {
     const challengeId = this.challengeId();
     const nodeId = this.nodeId();
     const nodeType = this.attemptNodeType();
-    if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
+    if (
+      !cohortId ||
+      !challengeId ||
+      !nodeId ||
+      !nodeType ||
+      this.exhausted() ||
+      this.correctionBlocksStart()
+    ) {
+      return;
+    }
+    // The gate already refused this node: the Motor would refuse the attempt too, and the notice
+    // on screen says why. Nothing to ask the shared service for.
+    if (this.gateRefusal()) return;
     // The service refuses while it reads or asks (open() returns early): overwriting
     // askedEntry there would orphan the question — its command would never match this
     // page's, the modal would not open and the leaving cancel could not drop it.
     if (this.entryLocked()) return;
-    const policy = this.livesPolicy();
     const sectionId = this.sectionId();
     const itemsAllowed = this.data()?.itemsAllowed;
     const command: OpenAttemptCommand = {
@@ -335,9 +476,9 @@ export class ChallengeIntroPageComponent {
       challengeId,
       nodeType,
       sectionId,
-      livesPolicy: (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
-        ? (policy as LivesPolicy)
-        : undefined,
+      livesPolicy: this.livesPolicyKind(),
+      // The attempt keeps the origin so its way back is this page and not the world.
+      ...(this.returnUrl() ? { returnUrl: this.returnUrl() } : {}),
       ...(this.isExam() ? { isExam: true } : {}),
       ...nodeItemEffects(this.itemEffects()),
       // The intro is on screen: the entry question does not read it again.

@@ -15,7 +15,13 @@ import {
 } from '../../../../../core/interceptors/case-converter.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 
-import { PARAMETERS_ENDPOINT, ParametersService } from './parameters.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+
+import {
+  PARAMETERS_ENDPOINT,
+  PARAMETERS_EXPORT_ENDPOINT,
+  ParametersService,
+} from './parameters.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -90,6 +96,44 @@ describe('ParametersService wire contract', () => {
 
   afterEach(() => {
     httpTesting.verify();
+  });
+
+  it('downloadParametersExport_tabAndFormat_asksTheExportEndpointForAFile', () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+    let received: Blob | undefined;
+
+    // WHEN
+    service.downloadParametersExport('SYSTEM', 'PDF').subscribe(blob => (received = blob));
+    const request = httpTesting.expectOne(
+      candidate => candidate.url === '/api/backoffice/parameters/export',
+    );
+    request.flush(new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+
+    // THEN
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('type')).toBe('SYSTEM');
+    expect(request.request.params.get('format')).toBe('PDF');
+    expect(request.request.responseType).toBe('blob');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(received?.size).toBeGreaterThan(0);
+    expect(PARAMETERS_EXPORT_ENDPOINT).toBe('/backoffice/parameters/export');
+  });
+
+  it('downloadParametersExport_courseExcel_sendsTheCourseTabAndTheXlsxFormat', () => {
+    // GIVEN
+    const service = TestBed.inject(ParametersService);
+
+    // WHEN
+    service.downloadParametersExport('COURSE', 'XLSX').subscribe();
+    const request = httpTesting.expectOne(
+      candidate => candidate.url === '/api/backoffice/parameters/export',
+    );
+    request.flush(new Blob(['PK']));
+
+    // THEN
+    expect(request.request.params.get('type')).toBe('COURSE');
+    expect(request.request.params.get('format')).toBe('XLSX');
   });
 
   it('parametersResource_snakeCaseResponse_readsCamelCaseFields', async () => {

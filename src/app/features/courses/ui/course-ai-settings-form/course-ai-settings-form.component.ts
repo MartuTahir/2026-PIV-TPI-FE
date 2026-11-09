@@ -31,6 +31,11 @@ export class CourseAiSettingsFormComponent {
   /** @param on the new state of "Usar IA": a switch is a decision, so it is saved right away */
   setAi(on: boolean): void {
     this.aiEnabled.set(on);
+<<<<<<< HEAD
+=======
+    // Authoring needs AI: turning AI off takes authoring with it, in the same save (like the bar).
+    if (!on) this.authoringEnabled.set(false);
+>>>>>>> origin/develop
     this.save.emit();
   }
 

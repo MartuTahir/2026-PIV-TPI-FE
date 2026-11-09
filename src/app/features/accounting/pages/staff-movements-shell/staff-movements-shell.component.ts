@@ -1,58 +1,71 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 
-import { filter, map } from 'rxjs';
-
-import { GenericSegmented, type GenericSegmentedOption } from '@2026-p4-fe/ui';
-
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ManageMarketNavComponent } from '../../../marketplace/pages/manage-market-nav/manage-market-nav.component';
-
-const RANKING = 'ranking';
-const ECONOMY = 'economy';
+import { RegionalFormatService } from '../../../../core/format';
+import { I18nPort } from '../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
+import {
+  CourseSwitcherComponent,
+  SwitchableCourse,
+} from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import { courseSwitcherNames } from '../accounting-page/course-switcher-names';
 
 /**
- * "Movimientos" section of the professor market: its tabs, the Economía / Ranking selector on the
- * right and the screen picked. Each screen is a route, so a link can open either one.
+ * "Movimientos" of a course, reached from the shell sidebar: the economy of the course under a
+ * switcher of the professor's courses. The market tabs stay out (the sidebar already leads to the
+ * market) and the course header takes its compact form (see the route data).
  */
 @Component({
   selector: 'app-staff-movements-shell',
-  imports: [GenericSegmented, ManageMarketNavComponent, RouterOutlet, TPipe],
+  imports: [CourseSwitcherComponent, RouterOutlet],
   templateUrl: './staff-movements-shell.component.html',
   styleUrl: './staff-movements-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StaffMovementsShellComponent {
-  private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
 
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter(event => event instanceof NavigationEnd),
-      map(() => this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
+  /** The active courses of the person, read once: switching course keeps the same list. */
+  private readonly cohorts = inject(CoursesService).getMyActiveCohortsResource(() => true);
 
-  protected readonly screen = computed(() =>
-    this.url().includes(`/movements/${RANKING}`) ? RANKING : ECONOMY,
-  );
-
-  protected readonly options = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [ECONOMY, RANKING].map(value => ({
-      value,
-      label: this.i18n.t(`accounting.staffEconomy.screens.${value}`),
-    }));
+  /** The courses of the switcher, named apart when two share a subject (as the crumbs do). */
+  protected readonly courses = computed((): SwitchableCourse[] => {
+    const cohorts = this.cohorts.value()?.content ?? [];
+    return courseSwitcherNames(
+      this.i18n,
+      this.regionalFormat,
+      cohorts.map(cohort => ({
+        courseId: cohort.id,
+        courseName: cohortDisplayName(cohort),
+        startDate: cohort.startDate,
+        endDate: cohort.endDate,
+      })),
+    );
   });
 
-  protected pick(screen: string): void {
-    const target = screen === RANKING ? [RANKING, this.courseId()] : ['./'];
-    void this.router.navigate(target, { relativeTo: this.route });
+  /** The course on screen as the switcher names it; a generic name while the list loads. */
+  protected readonly currentName = computed(() => {
+    this.i18n.lang();
+    return (
+      this.courses().find(course => course.id === this.courseId())?.name ??
+      this.i18n.t('marketplace.misc.header.course')
+    );
+  });
+
+  /** The movements of another course of the person: the same screen, that course in the URL. */
+  protected switchCourse(courseId: string): void {
+    const path = `/courses/${encodeURIComponent(courseId)}/market/movements`;
+    void this.router.navigateByUrl(
+      scopeOrganizationPath(organizationPathPrefix(this.router.url), path),
+    );
   }
 }

@@ -89,6 +89,12 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
       </div>
     } @else if (terms(); as terms) {
       <div class="suggestion">
+        @if (terms.aiFailed) {
+          <!-- The AI failed: this is the fallback by key terms, so it is flagged before the verdict. -->
+          <generic-callout tone="warning" density="compact">
+            <p>{{ 'manualCorrection.suggestion.aiFailedTerms' | t }}</p>
+          </generic-callout>
+        }
         <span class="source">{{ 'manualCorrection.suggestion.termsSource' | t }}</span>
         <p class="verdict">
           <generic-badge [tone]="terms.correct ? 'success' : 'danger'" appearance="soft" size="sm">

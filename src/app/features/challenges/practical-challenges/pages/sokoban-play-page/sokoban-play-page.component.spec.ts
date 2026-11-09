@@ -283,11 +283,14 @@ describe('SokobanPlayPageComponent', () => {
       expect(store.retry).toHaveBeenCalled();
     });
 
-    it('keeps a title in the states without the side panel, so the page always has an h1', () => {
+    it('keeps a heading in the states without the side panel, so the page always has one', () => {
       store.phase.set('error');
       render();
 
-      expect(host().querySelector('h1')!.textContent).toContain('Depósito — Bloques de Código');
+      // The kit title is the page's heading: a div with role=heading + aria-level=1.
+      expect(host().querySelector('h1, generic-title')!.textContent).toContain(
+        'Depósito — Bloques de Código',
+      );
     });
 
     it('shows the error of an action over the board', () => {

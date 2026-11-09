@@ -9,7 +9,9 @@
   gap: var(--space-3);
 }
 
-.screens {
+/* The switcher of the person's courses sits where the market tabs used to be. */
+.head {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  min-width: 0;
 }

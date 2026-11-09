@@ -39,6 +39,23 @@ describe('CourseAiSettingsFormComponent', () => {
     expect(ai).toHaveBeenCalledWith(false);
   });
 
+<<<<<<< HEAD
+=======
+  it('turns authoring off when AI is turned off, before saving', () => {
+    fixture.componentRef.setInput('authoringEnabled', true);
+    fixture.detectChanges();
+    const authoringAtSave: boolean[] = [];
+    fixture.componentInstance.save.subscribe(() =>
+      authoringAtSave.push(fixture.componentInstance.authoringEnabled()),
+    );
+
+    switches()[0].click();
+
+    expect(fixture.componentInstance.aiEnabled()).toBe(false);
+    expect(authoringAtSave).toEqual([false]);
+  });
+
+>>>>>>> origin/develop
   it('asks to save as soon as a switch is flipped, with no button in between', () => {
     const save = vi.fn();
     fixture.componentInstance.save.subscribe(save);

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericTable } from '@2026-p4-fe/ui';
+import { GenericTable, GenericDropdown } from '@2026-p4-fe/ui';
 
 import en from '../../../../../../../assets/i18n/en.json';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -57,6 +57,20 @@ function subLines(fixture: ComponentFixture<AdminAuditTableComponent>): (string 
   );
 }
 
+// Selects the detail through the real kit menu, including its CDK overlay.
+function openDetailMenu(
+  fixture: ComponentFixture<AdminAuditTableComponent>,
+): HTMLButtonElement | null {
+  const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+    'generic-table generic-dropdown button[aria-haspopup="menu"]',
+  );
+  trigger?.click();
+  fixture.detectChanges();
+  document.body.querySelector<HTMLButtonElement>('[role="menuitem"]')?.click();
+  fixture.detectChanges();
+  return trigger;
+}
+
 describe('AdminAuditTableComponent', () => {
   let fixture: ComponentFixture<AdminAuditTableComponent>;
   let component: AdminAuditTableComponent;
@@ -68,6 +82,24 @@ describe('AdminAuditTableComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditTableComponent);
     component = fixture.componentInstance;
+  });
+
+  it('rowMenu_usesTheKitGhostSmallIconTrigger', () => {
+    fixture.componentRef.setInput('entries', [entry]);
+    fixture.detectChanges();
+    const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+      .componentInstance as GenericDropdown;
+    expect(menu.iconOnly()).toBe(true);
+    expect(menu.iconOnlyTouchTarget()).toBe(true);
+    expect(menu.variant()).toBe('ghost');
+    expect(menu.size()).toBe('sm');
+    expect(menu.label()).toBe('Acciones: PAR-13');
+    expect(menu.items().map(item => item.label)).toEqual(['Ver detalles']);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'button.tpi-btn-ghost.tpi-btn-sm.tpi-btn-icon',
+      ),
+    ).not.toBeNull();
   });
 
   it('rows_entryGiven_holdTheVisibleTextOfEveryCell', () => {
@@ -289,7 +321,11 @@ describe('AdminAuditTableComponent', () => {
       .columns()
       .filter(column => column.sortable)
       .map(column => column.key);
+<<<<<<< HEAD
     expect(sortable).toEqual(['occurredAt']);
+=======
+    expect(sortable).toEqual(['occurredAt', 'resource']);
+>>>>>>> origin/develop
   });
 
   it('template_computedColumns_renderNoSortButton', () => {
@@ -299,13 +335,23 @@ describe('AdminAuditTableComponent', () => {
     // WHEN
     fixture.detectChanges();
 
+<<<<<<< HEAD
     // THEN: only the date header sorts; the others are plain headers
+=======
+    // THEN: only the date and the record headers sort; the others are plain headers
+>>>>>>> origin/develop
     const headers = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('thead th'),
     );
     const sortableHeaders = headers.filter(th => th.querySelector('button') !== null);
+<<<<<<< HEAD
     expect(sortableHeaders.length).toBe(1);
     expect(sortableHeaders[0].textContent).toContain('Fecha y hora');
+=======
+    expect(sortableHeaders.length).toBe(2);
+    expect(sortableHeaders[0].textContent).toContain('Fecha y hora');
+    expect(sortableHeaders[1].textContent).toContain(component.columns()[3].header);
+>>>>>>> origin/develop
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
@@ -336,11 +382,22 @@ describe('AdminAuditTableComponent', () => {
 
     // WHEN
     table.triggerEventHandler('sortChange', { key: 'resourceKey', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'resourceKey', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'occurredAt', direction: 'asc' });
     table.triggerEventHandler('sortChange', { key: 'occurredAt', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'resource', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'resource', direction: 'desc' });
     table.triggerEventHandler('sortChange', { key: 'actor', direction: 'asc' });
 
     // THEN: a column the backend cannot order asks nothing
-    expect(requested).toEqual(['entity_key,asc', 'occurred_at,desc']);
+    expect(requested).toEqual([
+      'entity_key,asc',
+      'entity_key,desc',
+      'occurred_at,asc',
+      'occurred_at,desc',
+      'entity_name,asc',
+      'entity_name,desc',
+    ]);
   });
 
   it('template_anyEntry_leavesTheTraceOutOfTheGrid', () => {
@@ -602,12 +659,11 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
     const element = render([change]);
 
     // WHEN
-    const button = element.querySelector<HTMLButtonElement>('.table-actions button.view-change');
-    button?.click();
+    const button = openDetailMenu(fixture);
 
     // THEN
-    expect(button?.textContent?.trim()).toBe('Ver detalles');
-    expect(button?.getAttribute('aria-label')).toBe('Ver detalles de Intentos por desafío');
+    expect(button).not.toBeNull();
+    expect(button?.getAttribute('aria-label')).toBe('Acciones: Intentos por desafío');
     expect(requested).toEqual(['evt-1']);
     expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
@@ -619,12 +675,11 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
 
     // WHEN
     const element = render([entry]);
-    const button = element.querySelector<HTMLButtonElement>('.table-actions button.view-change');
-    button?.click();
+    const button = openDetailMenu(fixture);
 
     // THEN
-    expect(button?.textContent?.trim()).toBe('Ver detalles');
-    expect(button?.getAttribute('aria-label')).toBe('Ver detalles de PAR-13');
+    expect(button).not.toBeNull();
+    expect(button?.getAttribute('aria-label')).toBe('Acciones: PAR-13');
     expect(requested).toEqual(['evt-1']);
     expect(element.querySelector('.cell-sub.change')).toBeNull();
   });
@@ -640,9 +695,9 @@ describe('AdminAuditTableComponent before/after (S3-15)', () => {
       header: 'Acciones',
       align: 'right',
       sticky: 'end',
-      width: '8rem',
+      width: '5rem',
     });
-    expect(element.querySelector('.table-actions button.view-change')).not.toBeNull();
+    expect(element.querySelector('generic-dropdown button[aria-haspopup="menu"]')).not.toBeNull();
     expect(element.querySelector('.cell-line button.view-change')).toBeNull();
   });
 });

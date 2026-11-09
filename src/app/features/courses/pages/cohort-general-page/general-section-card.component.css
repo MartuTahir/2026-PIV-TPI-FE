@@ -5,6 +5,17 @@
 
   /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
   scroll-margin-top: 9rem;
+<<<<<<< HEAD
+=======
+}
+
+/* The student's section is the kit disclosure: a long title (even one unbroken word) wraps
+   inside it instead of pushing the row off the screen. The kit's title inherits the wrap. */
+.student-section {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+>>>>>>> origin/develop
 }
 
 .section-heading,
@@ -30,6 +41,16 @@
 .section-card {
   --section-accent: var(--tpi-primary);
 
+<<<<<<< HEAD
+=======
+  /* How much of the color each design mixes in. A light background washes a tint out, so light
+     uses about twice what dark needs; the dark theme puts back the values it was designed with. */
+  --tint-banner: 34%;
+  --tint-summary: 45%;
+  --tint-body: 26%;
+  --tint-node: 38%;
+
+>>>>>>> origin/develop
   min-width: 0;
   max-width: 100%;
 
@@ -52,7 +73,7 @@
   --summary-tint: var(--tpi-bg);
   --summary-image: linear-gradient(
     100deg,
-    color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg)),
+    color-mix(in srgb, var(--section-accent) var(--tint-banner), var(--tpi-bg)),
     var(--tpi-bg)
   );
 }
@@ -60,9 +81,15 @@
 /* The painted section carries the color everywhere: the header, the sheet of the content and the
    rows of its nodes. Each one reads its own variable. */
 .section-card.painted {
+<<<<<<< HEAD
   --summary-tint: color-mix(in srgb, var(--section-accent) 16%, var(--tpi-bg));
   --body-tint: color-mix(in srgb, var(--section-accent) 8%, var(--tpi-bg));
   --node-surface: color-mix(in srgb, var(--section-accent) 14%, var(--tpi-bg));
+=======
+  --summary-tint: color-mix(in srgb, var(--section-accent) var(--tint-summary), var(--tpi-bg));
+  --body-tint: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
+  --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
+>>>>>>> origin/develop
 }
 
 .section-disclosure {
@@ -96,6 +123,7 @@
   margin: 0 0 0.75rem;
 }
 
+<<<<<<< HEAD
 .section-summary {
   display: flex;
   align-items: flex-start;
@@ -128,6 +156,8 @@
   outline-offset: -3px;
 }
 
+=======
+>>>>>>> origin/develop
 /* The only place a drag starts: a 44 × 44 touch target around the 16px grip. The negative margins
    take back the 1.65rem the wider box adds, so the row keeps the 1.1rem it used before. */
 .drag-handle {
@@ -154,10 +184,11 @@
   fill: currentcolor;
 }
 
-.section-summary.can-drag:hover .drag-handle {
+.section-disclosure:hover .drag-handle {
   opacity: 1;
 }
 
+<<<<<<< HEAD
 .section-summary-copy {
   min-width: 0;
   max-width: 100%;
@@ -175,14 +206,12 @@
 
 .section-side-top {
   display: flex;
+=======
+.section-header-actions {
+  display: inline-flex;
+>>>>>>> origin/develop
   align-items: center;
-  gap: var(--space-3);
-}
-
-.section-unit-settings {
-  flex-shrink: 0;
-  cursor: default;
-  user-select: auto;
+  gap: var(--space-2);
 }
 
 .section-stats {
@@ -195,37 +224,9 @@
   white-space: nowrap;
 }
 
-/* The locked header has no right column: its stats stay centered on their own. */
-.locked-node .section-stats {
-  align-self: center;
-}
-
 .stat-separator {
   color: var(--tpi-text-secondary);
   opacity: 0.6;
-}
-
-.section-chevron {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--tpi-text-secondary);
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition:
-    transform 0.2s ease,
-    stroke 0.15s ease;
-  flex-shrink: 0;
-  align-self: center;
-}
-
-.section-summary:hover .section-chevron {
-  stroke: var(--tpi-primary);
-}
-
-.section-disclosure[open] .section-chevron {
-  transform: rotate(180deg);
 }
 
 .section-expanded {
@@ -239,8 +240,13 @@
   background: var(--body-tint, transparent);
 }
 
+<<<<<<< HEAD
 .section-card.compact .section-summary {
   padding-block: 0.55rem;
+=======
+.section-card.compact .section-body {
+  padding-block: 0.3rem 0.4rem;
+>>>>>>> origin/develop
 }
 
 .section-card.compact .section-body {
@@ -293,15 +299,6 @@
   font-size: var(--fs-small);
 }
 
-/* A collapsed header shows one line of the description; opening the section shows it whole. */
-.section-disclosure:not([open]) .section-summary .section-description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-
 .section-content {
   margin: 0;
   color: var(--tpi-text-secondary);
@@ -342,18 +339,17 @@
 
 .subsection-list {
   display: grid;
+<<<<<<< HEAD
 }
 
 .subsection-list > app-general-subsection-card + app-general-subsection-card {
   border-top: 1px solid var(--tpi-border);
+=======
+>>>>>>> origin/develop
 }
 
-/* Centered on the header row: lines up with the biome picker, also when the unit is expanded. */
-.section-menu-slot {
-  position: absolute;
-  top: 1.25rem;
-  right: 0.5rem;
-  z-index: 5;
+.subsection-list > app-general-subsection-card + app-general-subsection-card {
+  border-top: 1px solid var(--tpi-border);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -370,11 +366,6 @@
 }
 
 @media (width <= 560px) {
-  .section-summary {
-    gap: 0.5rem;
-  }
-
-  .section-index,
   .section-stats {
     display: none;
   }
@@ -395,3 +386,20 @@ app-section-resources-container {
 .section-card.painted app-section-resources-container {
   --tpi-surface: var(--node-surface);
 }
+<<<<<<< HEAD
+=======
+
+/* The dark theme keeps the tints the designs were made with (see .section-card). */
+:host-context([data-theme='dark']) .section-card {
+  --tint-banner: 10%;
+  --tint-summary: 16%;
+  --tint-body: 8%;
+  --tint-node: 14%;
+}
+
+/* The kit's disclosure title never breaks a long word, so it spills over the status and the
+   chevron (TODO(ui-kit#401): drop once GenericDisclosure wraps its own title). */
+generic-disclosure ::ng-deep .title-text {
+  overflow-wrap: anywhere;
+}
+>>>>>>> origin/develop

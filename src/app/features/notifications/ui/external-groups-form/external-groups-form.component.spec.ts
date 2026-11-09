@@ -25,18 +25,19 @@ describe('ExternalGroupsFormComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders a spinner only while saving', async () => {
+  it('says it is saving on the button, with no spinner inside it', async () => {
     fixture.componentRef.setInput('saving', false);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(host().querySelector('generic-spinner')).toBeNull();
+    expect(host().textContent).not.toContain('common.actions.saving');
 
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(host().querySelector('generic-spinner')).not.toBeNull();
+    expect(host().textContent).toContain('common.actions.saving');
+    expect(host().querySelector('generic-spinner')).toBeNull();
   });
 
   it('initializes invite and thread fields with provided initial values', async () => {
@@ -118,6 +119,20 @@ describe('ExternalGroupsFormComponent', () => {
     fixture.detectChanges();
 
     expect(component.telegramInviteUrl()).toBe('https://t.me/new-course');
+  });
+
+  it('puts the primary save last, after the secondary actions', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const actions = [...host().querySelectorAll('.groups-actions generic-button')];
+    const labels = actions.map(button => button.textContent?.trim() ?? '');
+
+    expect(labels.length).toBe(3);
+    expect(actions.at(-1)?.querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(
+      true,
+    );
+    expect(actions[0]?.querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(false);
   });
 
   it('emits requestBindCode when clicking generate bind-code button', async () => {

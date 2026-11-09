@@ -100,6 +100,7 @@ import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import { arrowPaging } from '../../ui/arrow-paging';
 import { windowFitHeight } from '../../ui/window-fit';
+import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Select value that stands for "every type". */
 export const ALL_TYPES = 'ALL';
@@ -118,6 +119,9 @@ export const CAPACITY_DELAY_MS = 200;
 
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
+
+/** Page sizes offered in the table view; cards keep their viewport-based capacity. */
+export const LIST_PAGE_SIZE_OPTIONS = [8, 10, 20] as const;
 
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
@@ -141,10 +145,6 @@ export const CARDS_FIT = {
   footerHeight: 70,
   maxColumns: 4,
 } as const;
-
-/** Lower case and without accents, to compare a search with a statement. */
-const foldText = (text: string): string =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /**
  * The view of the bank the professor chose last.
@@ -247,6 +247,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         [description]="'theoryBankUi.subtitle' | t"
       >
         <ng-container ngProjectAs="[actions]">
+<<<<<<< HEAD
           <!-- HU110: the categories are the course's; the bank without a course has none. -->
           @if (cohortId()) {
             <button
@@ -261,19 +262,11 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               {{ 'theoryBankUi.categories.manage' | t }}
             </button>
           }
+=======
+>>>>>>> origin/develop
           <!-- HU111: the bank is always that of a course, read from the route. -->
-          @if (cohortId(); as course) {
-            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              [routerLink]="importQuestionsLink()"
-              queryParamsHandling="preserve"
-            >
-              {{ 'theoryBankUi.import.open' | t }}
-            </a>
-            <!-- HU120: with AI, a new question is written by hand or generated; without it, only by hand. -->
+          @if (cohortId()) {
+            <!-- The main action first. HU120: with AI, a new question is written by hand or generated. -->
             @if (offersGenerator()) {
               <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
               <generic-dropdown
@@ -288,6 +281,28 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 {{ 'theoryBankUi.newQuestion' | t }}
               </a>
             }
+            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="importQuestionsLink()"
+              queryParamsHandling="preserve"
+            >
+              {{ 'theoryBankUi.import.open' | t }}
+            </a>
+            <!-- HU110: the categories are the course's; the bank without a course has none. -->
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="managerOpen()"
+              (click)="managerOpen.set(true)"
+            >
+              {{ 'theoryBankUi.categories.manage' | t }}
+            </button>
           }
         </ng-container>
       </app-course-tab-header>
@@ -312,6 +327,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onTypeChange($event)"
           />
         </div>
+<<<<<<< HEAD
         @if (cohortId()) {
           <div class="bank-filter">
             <generic-select
@@ -333,6 +349,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             </div>
           }
         }
+=======
+>>>>>>> origin/develop
         <div class="bank-filter">
           <generic-select
             [label]="'theoryBankUi.sortLabel' | t"
@@ -341,6 +359,28 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onSortChange($event)"
           />
         </div>
+        <!-- The category filters go last; HU110: the bank without a course has no categories. -->
+        @if (cohortId()) {
+          <div class="bank-filter">
+            <generic-select
+              [label]="'theoryBankUi.categories.filterLabel' | t"
+              [options]="categoryOptions()"
+              [value]="selectedCategoryValue()"
+              (valueChange)="onCategoryChange($event)"
+            />
+          </div>
+          <!-- The subcategories of the category chosen; «Todas» keeps all of them. -->
+          @if (subcategoryOptions().length > 0) {
+            <div class="bank-filter">
+              <generic-select
+                [label]="'theoryBankUi.categories.subFilterLabel' | t"
+                [options]="subcategoryOptions()"
+                [value]="selectedSubcategoryValue()"
+                (valueChange)="onSubcategoryChange($event)"
+              />
+            </div>
+          }
+        }
         @if (activeFilterCount() > 0) {
           <generic-button class="clear-filters" variant="ghost" size="sm" (click)="clearFilters()">
             {{ 'common.actions.clearFiltersCount' | t: { count: activeFilterCount() } }}
@@ -463,14 +503,15 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 (action)="onRowAction($event)"
               />
             }
-            @if (totalItems() > pageSize()) {
+            @if (totalItems() > pageSize() || viewMode() === 'list') {
               <div class="pagination">
                 <generic-pagination
                   [page]="currentPage()"
                   (pageChange)="goToPage($event)"
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="[]"
+                  [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -536,7 +577,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               {{ 'theoryBankUi.preview.studentView' | t }}
             </h3>
             @if (preview.isLoading()) {
-              <generic-spinner [label]="'theoryBankUi.preview.loading' | t" />
+              <generic-spinner size="sm" [label]="'theoryBankUi.preview.loading' | t" />
             } @else if (preview.error()) {
               <generic-callout tone="danger" [title]="'theoryBankUi.preview.failed' | t">
                 <generic-button variant="ghost" size="sm" (click)="preview.reload()">
@@ -725,6 +766,17 @@ export class TheoryBankPageComponent implements OnInit {
   /** One-based page of the URL. */
   readonly page = input<string | undefined>();
 
+  /** Professor-selected table page size; cards use the measured viewport capacity instead. */
+  readonly listPageSize = signal(BANK_LIST_PAGE_SIZE);
+  /** Once the professor picks a table size, viewport changes no longer override that choice. */
+  readonly listPageSizeSelected = signal(false);
+  /** Keep the auto-fit size available until the professor chooses a stable table size. */
+  readonly listPageSizeOptions = computed(() =>
+    [...new Set([...LIST_PAGE_SIZE_OPTIONS, this.listPageSize()])].sort(
+      (left, right) => left - right,
+    ),
+  );
+
   /** The question the professor just created or saved, marked in the list. */
   readonly highlightedId = signal<number | null>(null);
 
@@ -736,7 +788,14 @@ export class TheoryBankPageComponent implements OnInit {
    * @param mode the chosen view
    */
   setViewMode(mode: ViewMode): void {
+    if (mode === this.viewMode()) return;
     this.viewMode.set(mode);
+    if (mode === 'list') {
+      clearTimeout(this.capacityTimer);
+      if (this.listPageSizeSelected()) {
+        this.service.setPageSize(this.listPageSize());
+      }
+    }
     try {
       localStorage.setItem(VIEW_KEY, mode);
     } catch {
@@ -942,6 +1001,12 @@ export class TheoryBankPageComponent implements OnInit {
   onCapacity(capacity: GenericPageCapacity): void {
     this.cardColumns.set(capacity.columns);
     clearTimeout(this.capacityTimer);
+    if (this.viewMode() === 'list' && this.listPageSizeSelected()) {
+      return;
+    }
+    if (this.viewMode() === 'list') {
+      this.listPageSize.set(capacity.pageSize);
+    }
     if (this.service.pageSizeMeasured()) {
       // While the window is being resized, ask for the new size once it settles.
       this.capacityTimer = setTimeout(
@@ -954,6 +1019,17 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   private capacityTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Changes the table page size and returns to its first page. */
+  onListPageSizeChange(size: number): void {
+    if (!this.listPageSizeOptions().includes(size)) return;
+    clearTimeout(this.capacityTimer);
+    this.listPageSize.set(size);
+    this.listPageSizeSelected.set(true);
+    this.service.setPageSize(size);
+    this.service.goToPage(0);
+    this.results()?.nativeElement.focus();
+  }
 
   /** Questions of the current page. */
   readonly pageItems = computed(() => this.lastPage()?.content ?? []);

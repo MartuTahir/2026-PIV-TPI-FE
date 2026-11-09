@@ -211,9 +211,14 @@ describe('CharacterModalComponent', () => {
 
     expect(mockAvatarService.save).toHaveBeenCalledWith(modifiedConfig);
     expect(mockAvatarService.flush).toHaveBeenCalled();
+<<<<<<< HEAD
     expect(mockProfessorService.saveMyCharacter).toHaveBeenCalledWith(modifiedConfig, [
       'Hola, soy Profesor Tpi',
     ]);
+=======
+    // The default greeting is never stored: only the lines the professor wrote.
+    expect(mockProfessorService.saveMyCharacter).toHaveBeenCalledWith(modifiedConfig, []);
+>>>>>>> origin/develop
     expect(avatarChangedSpy).toHaveBeenCalled();
     expect(component.dirty()).toBe(false);
     expect(root().querySelector('.character-modal-applied')?.textContent).toContain(
@@ -249,6 +254,29 @@ describe('CharacterModalComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
+<<<<<<< HEAD
+=======
+  it('keeps a line that starts like the greeting and never stores the default one', async () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const own = 'Hola, soy Profesor Tpi y hoy repasamos recursión';
+    (component as unknown as { updateDialogues: (d: string[]) => void }).updateDialogues([
+      'Hello, I am Profesor Tpi',
+      own,
+    ]);
+    fixture.detectChanges();
+
+    root().querySelectorAll<HTMLButtonElement>('.character-modal-footer button')[1]?.click();
+    fixture.detectChanges();
+
+    expect(mockProfessorService.saveMyCharacter).toHaveBeenCalledWith(expect.anything(), [own]);
+    expect(component.dirty()).toBe(false);
+  });
+
+>>>>>>> origin/develop
   it('closes and resets draft on close', async () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();

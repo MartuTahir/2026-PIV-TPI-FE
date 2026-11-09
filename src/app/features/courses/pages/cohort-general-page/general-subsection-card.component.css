@@ -5,6 +5,21 @@
 }
 
 .subsection-card {
+<<<<<<< HEAD
+=======
+  /* Each subsection paints only with its own color: without this a subsection with none would
+     inherit the color of the section or subsection around it. The inline binding overrides it. */
+  --section-accent: initial;
+
+  /* The chosen color; without one (removed with the cross) the designs tint with a neutral. */
+  --subsection-tint: var(--section-accent, var(--tpi-text));
+
+  /* As on a section: light needs about twice the tint dark does to read on its background. */
+  --tint-banner: 45%;
+  --tint-body: 26%;
+  --tint-node: 38%;
+
+>>>>>>> origin/develop
   /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
   scroll-margin-top: 9rem;
 
@@ -14,6 +29,7 @@
   display: grid;
   gap: 0.65rem;
   padding: 0.85rem 0 0.85rem 1rem;
+<<<<<<< HEAD
   min-width: 0;
   max-width: 100%;
 }
@@ -79,6 +95,36 @@
   gap: 0.5rem;
   min-width: 0;
   max-width: 100%;
+=======
+  min-width: 0;
+  max-width: 100%;
+}
+
+:host-context([data-theme='dark']) .subsection-card {
+  --tint-banner: 16%;
+  --tint-body: 8%;
+  --tint-node: 14%;
+}
+
+/* The guide takes the color of the subsection, or the primary one when it has none. It is shorter
+   than the card, so it never touches the one of the next subsection. */
+.subsection-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 1.1rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(
+    in srgb,
+    var(--section-accent, var(--tpi-primary)) calc(100% - (var(--depth, 2) - 2) * 15%),
+    transparent
+  );
+}
+
+.subsection-card.locked-node::before {
+  background: color-mix(in srgb, var(--tpi-border) 80%, transparent);
+>>>>>>> origin/develop
 }
 
 .subsection-desc {
@@ -159,4 +205,39 @@
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Same designs as a section, scaled to the flat subsection. */
+.subsection-card.compact {
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+/* The painted subsection carries the color on the whole block and on the rows of its nodes. */
+.subsection-card.painted {
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--subsection-tint) var(--tint-body), var(--tpi-bg));
+}
+
+.subsection-card.painted app-section-resources-container {
+  --tpi-surface: color-mix(in srgb, var(--subsection-tint) var(--tint-node), var(--tpi-bg));
+}
+
+.subsection-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.subsection-content {
+  display: block;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.subsection-content.plain-text {
+  white-space: pre-wrap;
 }

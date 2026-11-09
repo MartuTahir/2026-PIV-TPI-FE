@@ -160,10 +160,8 @@
   font-size: var(--fs-micro);
 }
 
-/* The loading state takes the width and the height of the queue it stands in for, centered. */
+/* The first-load skeleton takes the width and the height of the queue it stands in for. */
 .loading {
-  display: grid;
-  place-items: center;
   width: 100%;
   min-height: 12rem;
 }

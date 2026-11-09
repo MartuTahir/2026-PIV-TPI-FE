@@ -8,11 +8,6 @@
   list-style: none;
 }
 
-.list:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
 /* Same row as the latest movements of the wallet (accounting-page .recent-row). */
 .row {
   display: grid;
@@ -87,8 +82,9 @@
   font-size: var(--fs-small);
 }
 
-/* Beside the equipment the card is as tall as the suitcase and the list scrolls inside it,
-   so a long ledger never stretches the row. */
+/* Beside the equipment the card is as tall as the suitcase, whatever it lists. It shows the
+   latest ten movements in ten slots of the same height, so it neither scrolls nor grows, and a
+   row sits in the same place with one movement or with ten. */
 @media (width >= 1200px) {
   :host,
   .ledger {
@@ -115,12 +111,15 @@
   }
 
   .list {
+    display: grid;
     flex: 1 1 0;
-    min-height: 10rem;
-    overflow-y: auto;
+    grid-template-rows: repeat(10, minmax(0, 1fr));
+    min-height: 0;
+    overflow: hidden;
+  }
 
-    /* The scrollbar keeps its own room, so it never covers the amounts. */
-    padding-right: var(--space-2);
-    scrollbar-gutter: stable;
+  .row {
+    min-height: 0;
+    padding: 0;
   }
 }

@@ -1,13 +1,34 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
+import { DebugElement, getDebugNode, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
+<<<<<<< HEAD
+=======
+import { GenericInput, GenericPagination, GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
+
+>>>>>>> origin/develop
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+<<<<<<< HEAD
 import { argentinaDay } from '../../data-access/staff-economy';
+=======
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import type { CoinAdjustmentDraft } from '../../data-access/coin-adjustment';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import { argentinaDay } from '../../data-access/staff-economy';
+import { StaffEconomyTotalsComponent } from '../../ui/staff-economy-totals/staff-economy-totals.component';
+>>>>>>> origin/develop
 import { StaffEconomyPageComponent } from './staff-economy-page.component';
 
 /** Every figure is unique, so finding it on screen proves which answer it came from. */
@@ -56,10 +77,13 @@ const MOVEMENTS = {
 describe('StaffEconomyPageComponent', () => {
   let fixture: ComponentFixture<StaffEconomyPageComponent>;
   let http: HttpTestingController;
+  const exporter = { exportToCsv: vi.fn() };
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const cards = (): string =>
     host().querySelector('app-staff-economy-summary')?.textContent?.replace(/\s+/g, ' ') ?? '';
+  const totals = (): HTMLElement | null => host().querySelector('app-staff-economy-totals');
+  const totalsText = (): string => totals()?.textContent?.replace(/\s+/g, ' ') ?? '';
 
   /** Lets the page render and ask. Not `whenStable`: these specs leave requests open on purpose. */
   async function settle(): Promise<void> {
@@ -79,6 +103,41 @@ describe('StaffEconomyPageComponent', () => {
     }
     await settle();
   }
+
+  /** The filters panel; it lives in an overlay, outside the page, and only while open. */
+  const panel = (): HTMLElement | null => document.querySelector<HTMLElement>('.filters-panel');
+  /** Opens the filters popover of the bar. */
+  async function openFilters(): Promise<void> {
+    const popover = fixture.debugElement.query(By.directive(GenericPopover))
+      .componentInstance as GenericPopover;
+    // A click outside closes it: a panel still fading out is no open one.
+    if (!popover.open()) popover.open.set(true);
+    await settle();
+  }
+  /** The controls of a kind inside the panel, in their order. */
+  const parts = (tag: string): DebugElement[] =>
+    Array.from(panel()?.querySelectorAll(tag) ?? []).map(
+      element => getDebugNode(element) as DebugElement,
+    );
+  const periodSelect = (): DebugElement => parts('generic-select')[0];
+  const pickPeriod = (value: string): void =>
+    periodSelect().triggerEventHandler('valueChange', value);
+  const directionSelect = (): DebugElement => parts('generic-select')[1];
+  const pickDirection = (value: string): void =>
+    directionSelect().triggerEventHandler('valueChange', value);
+  const pickTypes = (values: string[]): void =>
+    parts('app-multi-select-dropdown')[0].triggerEventHandler('selectionChange', values);
+  /** "Desde" and "Hasta" of the days, then of the amount. */
+  const fields = (): GenericInput[] =>
+    parts('generic-input').map(input => input.componentInstance as GenericInput);
+  const typeAmount = (bound: 'min' | 'max', text: string): void =>
+    parts('generic-input')[bound === 'min' ? 2 : 3].triggerEventHandler('valueChange', text);
+  /** "Limpiar filtros (n)" of the bar; null while no filter is on. */
+  const clearAll = (): HTMLButtonElement | null =>
+    host().querySelector<HTMLButtonElement>('app-list-filter-bar .clear button');
+  /** The count on "Filtros"; empty while no filter is on. */
+  const badge = (): string =>
+    host().querySelector('.filters-trigger generic-badge')?.textContent?.trim() ?? '';
 
   const backend = (url: string): object | undefined => {
     if (url.endsWith('/economy/movements')) return MOVEMENTS;
@@ -113,8 +172,9 @@ describe('StaffEconomyPageComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideFakeI18n(),
+        provideFakeI18n({ 'accounting.staffEconomy.legajo': 'Legajo {{ number }}' }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: ExportService, useValue: exporter },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -126,6 +186,8 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
     expect(cards()).not.toMatch(/\d/);
     expect(cards()).toContain('—');
+    expect(totalsText()).not.toMatch(/\d/);
+    expect(totalsText()).toContain('—');
     expect(host().querySelector('app-staff-movements-table')).toBeNull();
   });
 
@@ -199,8 +261,9 @@ describe('StaffEconomyPageComponent', () => {
 
     const buttons = (): HTMLButtonElement[] =>
       Array.from(host().querySelectorAll<HTMLButtonElement>('button.more'));
-    expect(buttons().length).toBe(3);
-    for (let index = 0; index < 3; index++) {
+    // The item shares the order of the purchase, so the two are one row; its name is checked there.
+    expect(buttons().length).toBe(2);
+    for (let index = 0; index < 2; index++) {
       buttons()[index].click();
       await settle();
       const text = host().textContent ?? '';
@@ -252,6 +315,29 @@ describe('StaffEconomyPageComponent', () => {
     });
   });
 
+  it('shows the totals of the period from the summary, and the transactions listed', async () => {
+    await answer(backend);
+    const figures = Array.from(totals()?.querySelectorAll('li') ?? []).map(li =>
+      li.textContent?.replace(/\s+/g, ' ').trim().split(' ').pop(),
+    );
+    // One transaction; 112 credited, 113 used: a net of −1.
+    expect(figures).toEqual(['1', '+112', '−113', '−1']);
+  });
+
+  it('tells a failed summary in the totals bar and retries it', async () => {
+    await settle();
+    for (const request of http.match(r => r.url.endsWith('/economy/summary'))) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(totals()?.querySelector('generic-callout')).not.toBeNull();
+    expect(totals()?.querySelector('.totals')).toBeNull();
+
+    totals()?.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    await settle();
+    expect(http.match(r => r.url.endsWith('/economy/summary')).length).toBe(1);
+  });
+
   it('takes the coins of the catalog from the sales of Mercado, never from units by price', async () => {
     await answer(backend);
     expect(cards()).toContain('141');
@@ -268,13 +354,95 @@ describe('StaffEconomyPageComponent', () => {
     await answer(backend);
     const table = host().querySelector('app-staff-movements-table');
     expect(table?.textContent).toContain('Ana Real');
-    expect(table?.textContent).toContain('45678');
+    expect(table?.textContent).toContain('Legajo 45678');
     expect(table?.textContent).toContain('151');
 
     host().querySelector<HTMLButtonElement>('button.more')?.click();
     await settle();
     expect(table?.textContent).toContain('Escudo de prueba');
     expect(table?.textContent).toContain('152');
+  });
+
+  it('opens every movement of the student of a row in a panel, for the whole course', async () => {
+    await answer(backend);
+    host().querySelector<HTMLButtonElement>('button.more')?.click();
+    await settle();
+    host().querySelector<HTMLButtonElement>('.student-action button')?.click();
+    await settle();
+
+    const asked = http.match(
+      request =>
+        request.url.endsWith('/economy/movements') && request.params.get('student_id') === 's1',
+    );
+    expect(asked.length).toBe(1);
+    // Whatever the period of the page: the panel tells the whole course of the student.
+    expect(asked[0].request.params.has('from')).toBe(false);
+    expect(asked[0].request.params.has('to')).toBe(false);
+
+    asked[0].flush(MOVEMENTS);
+    await answer(backend);
+    const drawer = host().querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Ana Real');
+    expect(drawer?.textContent).toContain('accounting.staffEconomy.history.subtitleWithNumber');
+    const list = drawer?.querySelector('app-staff-movements-table');
+    expect(list?.textContent).toContain('151');
+    expect(list?.querySelector('[id="history-more-coins-c1"]')).not.toBeNull();
+
+    // The close button of the panel takes it away, and the table behind it stays.
+    drawer?.querySelector<HTMLButtonElement>('button[aria-label="common.actions.close"]')?.click();
+    await settle();
+    expect(drawer?.querySelector('app-staff-movements-table')).toBeNull();
+    expect(host().querySelector('app-staff-movements-table')).not.toBeNull();
+  });
+
+  it('cuts pages of ten transactions, whatever ledgers each one wrote', async () => {
+    // Twelve purchases, each a coins debit and the item it gave: 24 entries, 12 rows.
+    const at = (index: number): string =>
+      new Date(Date.UTC(2026, 9, 1, 0, 30 - index)).toISOString();
+    const purchases = Array.from({ length: 12 }, (_, index) => [
+      {
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: `c${index}`,
+          sourceReferenceId: `order-${index}`,
+          createdDatetime: at(index),
+        },
+      },
+      {
+        resource: 'ITEMS',
+        studentId: 's1',
+        coins: null,
+        lives: null,
+        item: {
+          id: `i${index}`,
+          itemInstanceId: `inst-${index}`,
+          itemName: 'Escudo',
+          itemType: 'SHIELD',
+          movementType: 'ACQUIRED',
+          remainingUsesAfter: 1,
+          maxCharges: 1,
+          challengeId: null,
+          orderId: `ORDER-${index}`,
+          createdDatetime: at(index),
+        },
+        requestedByRole: null,
+      },
+    ]).flat();
+    await answer(url =>
+      url.endsWith('/economy/movements')
+        ? { content: purchases, page: 0, size: 100, totalElements: 24, totalPages: 1 }
+        : backend(url),
+    );
+    const rows = (): number => host().querySelectorAll('button.more').length;
+    expect(rows()).toBe(10);
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+    expect(pager.total()).toBe(12);
+
+    pager.page.set(1);
+    await settle();
+    expect(rows()).toBe(2);
   });
 
   it('does not cancel and repeat its first reads when the debounce applies unchanged filters', async () => {
@@ -309,9 +477,268 @@ describe('StaffEconomyPageComponent', () => {
     }
   });
 
+<<<<<<< HEAD
   describe('default dates', () => {
     const dateInputs = (): HTMLInputElement[] =>
       Array.from(host().querySelectorAll<HTMLInputElement>('generic-input input[type="date"]'));
+=======
+  describe('filters', () => {
+    // A purchase of 151 coins and a challenge that gave 40.
+    const credit = {
+      ...MOVEMENTS.content[0],
+      coins: {
+        ...MOVEMENTS.content[0].coins,
+        id: 'c2',
+        amount: 40,
+        balanceAfter: 192,
+        movementType: 'CHALLENGE_CREDIT',
+        sourceReferenceId: 'attempt-1',
+        createdDatetime: '2026-10-09T10:00:00Z',
+      },
+    };
+    const twoMovements = (url: string): object | undefined =>
+      url.endsWith('/economy/movements')
+        ? { ...MOVEMENTS, content: [...MOVEMENTS.content, credit], totalElements: 2 }
+        : backend(url);
+    const rows = (): number => host().querySelectorAll('button.more').length;
+    const movementReads = (): TestRequest[] =>
+      http.match(request => request.url.endsWith('/economy/movements'));
+    const multiSelect = (index: number): MultiSelectDropdownComponent =>
+      parts('app-multi-select-dropdown')[index].componentInstance as MultiSelectDropdownComponent;
+
+    beforeEach(async () => {
+      await answer(twoMovements);
+      await openFilters();
+    });
+
+    it('puts the period, the dates, the type, credits or debits and the amount in one panel', () => {
+      expect(host().querySelector('.head-row generic-select')).toBeNull();
+      expect(
+        (periodSelect().componentInstance as GenericSelect).options().map(option => option.value),
+      ).toEqual(['today', 'days7', 'days30', 'month', 'week', 'course', 'custom']);
+      // Nothing checked is every type: "Todos" is no option.
+      expect(
+        multiSelect(0)
+          .options()
+          .map(option => option.value),
+      ).not.toContain('all');
+      expect(
+        (directionSelect().componentInstance as GenericSelect)
+          .options()
+          .map(option => option.value),
+      ).toEqual(['all', 'credit', 'debit']);
+      expect(fields().length).toBe(4);
+    });
+
+    it('keeps only the debits without reading the movements again, and "all" is every one', async () => {
+      expect(rows()).toBe(2);
+      pickDirection('debit');
+      await settle();
+      expect(rows()).toBe(1);
+      expect(movementReads().length).toBe(0);
+
+      pickDirection('all');
+      await settle();
+      expect(rows()).toBe(2);
+      expect((directionSelect().componentInstance as GenericSelect).value()).toBe('all');
+    });
+
+    it('asks the server for one type, and for every one when several are checked', async () => {
+      pickTypes(['purchase']);
+      await settle();
+      expect(movementReads()[0].request.params.getAll('movement_type')).toContain(
+        'DIRECT_PURCHASE_DEBIT',
+      );
+      await answer(twoMovements);
+      expect(rows()).toBe(1);
+
+      pickTypes(['purchase', 'auction']);
+      await settle();
+      expect(movementReads()[0].request.params.has('movement_type')).toBe(false);
+      await answer(twoMovements);
+      // The challenge credit is of neither type.
+      expect(rows()).toBe(1);
+      expect(badge()).toBe('1');
+    });
+
+    it('fills the dates from the period, and the whole course is no filter', async () => {
+      pickPeriod('days7');
+      await answer(twoMovements);
+      await openFilters();
+      expect(fields()[1].value()).toBe(argentinaDay(new Date()));
+      expect(fields()[0].value()).not.toBe('');
+      expect(badge()).toBe('1');
+
+      pickPeriod('course');
+      await answer(twoMovements);
+      await openFilters();
+      expect(fields()[0].value()).toBe('');
+      expect(clearAll()).toBeNull();
+    });
+
+    it('filters by amount on what was read, and an invalid range filters nothing', async () => {
+      typeAmount('min', '100');
+      await settle();
+      expect(rows()).toBe(1);
+      expect(movementReads().length).toBe(0);
+
+      typeAmount('max', '50');
+      await settle();
+      expect(rows()).toBe(2);
+      expect(fields()[3].error()).toBe('accounting.staffEconomy.filters.amountOrder');
+    });
+
+    it('counts the filters in use on "Filtros" and clears them all', async () => {
+      expect(badge()).toBe('');
+      pickPeriod('days7');
+      pickTypes(['coins']);
+      pickDirection('credit');
+      typeAmount('min', '1');
+      await answer(twoMovements);
+      expect(badge()).toBe('4');
+      const bar = fixture.debugElement.query(By.directive(ListFilterBarComponent))
+        .componentInstance as ListFilterBarComponent;
+      expect(bar.activeCount()).toBe(4);
+
+      clearAll()!.click();
+      await answer(twoMovements);
+      expect(clearAll()).toBeNull();
+      expect(badge()).toBe('');
+      expect(rows()).toBe(2);
+    });
+
+    it('counts min and max amount range together as one filter in activeCount', async () => {
+      expect(badge()).toBe('');
+      typeAmount('min', '10');
+      await settle();
+      expect(badge()).toBe('1');
+      typeAmount('max', '50');
+      await settle();
+      expect(badge()).toBe('1');
+    });
+
+    it('sets aria-label on the popover trigger announcing active filters', async () => {
+      const popover = fixture.debugElement.query(By.directive(GenericPopover))
+        .componentInstance as GenericPopover;
+      expect(popover.triggerLabel()).toBe('accounting.staffEconomy.filters.button');
+
+      pickDirection('credit');
+      await settle();
+      expect(popover.triggerLabel()).toBe(
+        'accounting.staffEconomy.filters.button, accounting.staffEconomy.filters.activeCountOne',
+      );
+
+      pickTypes(['coins']);
+      await settle();
+      expect(popover.triggerLabel()).toBe(
+        'accounting.staffEconomy.filters.button, accounting.staffEconomy.filters.activeCountOther',
+      );
+    });
+
+    it('preserves period totals from summary when list filters are active', async () => {
+      const totals = fixture.debugElement.query(By.directive(StaffEconomyTotalsComponent))
+        .componentInstance as StaffEconomyTotalsComponent;
+
+      expect(totals.earned()).toBe(SUMMARY.coins.earned);
+      expect(totals.spent()).toBe(SUMMARY.coins.spent);
+
+      pickDirection('credit');
+      await settle();
+      expect(totals.earned()).toBe(SUMMARY.coins.earned);
+      expect(totals.spent()).toBe(SUMMARY.coins.spent);
+    });
+  });
+
+  describe('export', () => {
+    const exportButton = (): HTMLButtonElement | null =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>('.filter-bar generic-button button'),
+      ).find(button => button.textContent?.includes('accounting.staffEconomy.export.button')) ??
+      null;
+
+    beforeEach(() => exporter.exportToCsv.mockClear());
+
+    it('exports every filtered transaction, not only the page, with translated headers', async () => {
+      // Twelve purchases and one credit: the page shows ten, the debits are twelve.
+      const purchases = Array.from({ length: 12 }, (_, index) => ({
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: `c${index}`,
+          sourceReferenceId: `order-${index}`,
+          createdDatetime: new Date(Date.UTC(2026, 9, 8, 21, 47 - index)).toISOString(),
+        },
+      }));
+      const credit = {
+        ...MOVEMENTS.content[0],
+        coins: {
+          ...MOVEMENTS.content[0].coins,
+          id: 'credit',
+          amount: 40,
+          movementType: 'CHALLENGE_CREDIT',
+          sourceReferenceId: 'attempt-1',
+        },
+      };
+      await answer(url =>
+        url.endsWith('/economy/movements')
+          ? { content: [...purchases, credit], page: 0, size: 100, totalElements: 13 }
+          : backend(url),
+      );
+      await openFilters();
+      pickDirection('debit');
+      await settle();
+      expect(host().querySelectorAll('button.more').length).toBe(10);
+
+      exportButton()?.click();
+      expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);
+      const [data, filename, columns] = exporter.exportToCsv.mock.calls[0] as [
+        Record<string, unknown>[],
+        string,
+        { key: string; header: string }[],
+      ];
+      expect(data.length).toBe(12);
+      expect(data[0]).toEqual({
+        // 21:47 UTC is 18:47 in Argentina.
+        date: '2026-10-08 18:47',
+        student: 'Ana Real',
+        legajo: '45678',
+        type: 'accounting.staffEconomy.chip.purchase',
+        movement: data[0]['movement'],
+        amount: -151,
+        balance: 152,
+      });
+      expect(columns.map(column => column.header)).toEqual([
+        'accounting.staffEconomy.export.col.date',
+        'accounting.staffEconomy.export.col.student',
+        'accounting.staffEconomy.export.col.legajo',
+        'accounting.staffEconomy.export.col.type',
+        'accounting.staffEconomy.export.col.movement',
+        'accounting.staffEconomy.export.col.amount',
+        'accounting.staffEconomy.export.col.balance',
+      ]);
+      expect(filename).toBe(
+        `accounting.staffEconomy.export.filenamePrefix-${argentinaDay(new Date())}`,
+      );
+      // Exporting reads nothing new.
+      expect(http.match(request => request.url.endsWith('/economy/movements')).length).toBe(0);
+    });
+
+    it('cannot export without rows', async () => {
+      await answer(url =>
+        url.endsWith('/economy/movements')
+          ? { ...MOVEMENTS, content: [], totalElements: 0 }
+          : backend(url),
+      );
+      expect(exportButton()?.disabled).toBe(true);
+      exportButton()?.click();
+      expect(exporter.exportToCsv).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('default dates', () => {
+    const dateInputs = (): HTMLInputElement[] =>
+      Array.from(panel()?.querySelectorAll<HTMLInputElement>('input[type="date"]') ?? []);
+>>>>>>> origin/develop
     const clearButton = (): HTMLButtonElement | null =>
       host().querySelector<HTMLButtonElement>('generic-empty-state generic-button button');
     const noMovements = (url: string): object | undefined =>
@@ -329,6 +756,10 @@ describe('StaffEconomyPageComponent', () => {
       fixture = TestBed.createComponent(StaffEconomyPageComponent);
       fixture.componentRef.setInput('courseId', 'c1');
       await settle();
+<<<<<<< HEAD
+=======
+      await openFilters();
+>>>>>>> origin/develop
 
       expect(dateInputs().map(input => input.value)).toEqual(['', '2026-11-03']);
       const movements = http.match(request => request.url.endsWith('/economy/movements'))[0];
@@ -341,16 +772,238 @@ describe('StaffEconomyPageComponent', () => {
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
       expect(clearButton()).toBeNull();
 
+<<<<<<< HEAD
+=======
+      await openFilters();
+>>>>>>> origin/develop
       const to = dateInputs()[1];
       to.value = '2026-10-01';
       to.dispatchEvent(new Event('input'));
       await new Promise(resolve => setTimeout(resolve, 350));
       await answer(noMovements);
       clearButton()?.click();
+<<<<<<< HEAD
       await settle();
+=======
+      await openFilters();
+>>>>>>> origin/develop
 
       expect(dateInputs().map(input => input.value)).toEqual(['', argentinaDay(new Date())]);
       expect(clearButton()).toBeNull();
     });
   });
+<<<<<<< HEAD
+=======
+});
+
+describe('StaffEconomyPageComponent credit adjustment', () => {
+  let fixture: ComponentFixture<StaffEconomyPageComponent>;
+  let http: HttpTestingController;
+  const archived = signal(false);
+
+  const POLICY = {
+    allowed_targets: ['SINGLE', 'SELECTED'],
+    debit_enabled: true,
+    max_amount: 100,
+    max_students: null,
+    concepts: [
+      {
+        code: 'CLASS_PARTICIPATION',
+        label: 'Participación en clase',
+        operations: ['CREDIT'],
+        requires_reason: false,
+      },
+    ],
+  };
+  const CONCEPT = {
+    code: 'CLASS_PARTICIPATION',
+    label: 'Participación en clase',
+    operations: ['CREDIT' as const],
+    requiresReason: false,
+  };
+
+  /** The page through the protected API the panel and the confirmation drive. */
+  interface AdjustApi {
+    canAdjust(): boolean;
+    askConfirm(draft: CoinAdjustmentDraft): void;
+    confirmGrant(): void;
+    confirmMessage(): string;
+    grantFailure(): { kind: string } | null;
+    historyStudent: {
+      (): { id: string } | null;
+      set(value: { id: string; name: string; studentNumber: string | null }): void;
+    };
+    adjustHistoryStudent(): void;
+    adjustOpen(): boolean;
+    adjustPreselected(): readonly string[];
+    adjustStudents(): readonly { userId: string }[];
+  }
+  const page = (): AdjustApi => fixture.componentInstance as unknown as AdjustApi;
+
+  const draft = (amount = 50.5): CoinAdjustmentDraft => ({
+    mode: 'credit',
+    recipients: { target: 'SELECTED', studentIds: ['s1', 's2'] },
+    amount,
+    concept: CONCEPT,
+  });
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  /** Answers the policy request, with its body or with a failure status. */
+  async function answerPolicy(status = 200): Promise<void> {
+    await settle();
+    const request = http.expectOne(candidate => candidate.url.endsWith('/coin-grants/policy'));
+    if (status === 200) request.flush(POLICY);
+    else request.flush(null, { status, statusText: 'x' });
+    await settle();
+  }
+
+  /** Confirms a draft and returns the grant it sent. */
+  async function send(next: CoinAdjustmentDraft): Promise<TestRequest> {
+    page().askConfirm(next);
+    page().confirmGrant();
+    await settle();
+    return http.expectOne(request => request.url.endsWith('/coin-grants'));
+  }
+
+  const bodyOf = (request: TestRequest): Record<string, unknown> =>
+    request.request.body as Record<string, unknown>;
+
+  beforeEach(async () => {
+    archived.set(false);
+    await TestBed.configureTestingModule({
+      imports: [StaffEconomyPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideFakeI18n(),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1' }), isArchived: archived },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(StaffEconomyPageComponent);
+    fixture.componentRef.setInput('courseId', 'c1');
+  });
+
+  it('shows the adjustment when Accounting answers the policy', async () => {
+    await answerPolicy();
+    expect(page().canAdjust()).toBe(true);
+  });
+
+  it('hides it when the policy answers 403', async () => {
+    await answerPolicy(403);
+    expect(page().canAdjust()).toBe(false);
+  });
+
+  it('hides it on an archived cohort, without asking the policy', async () => {
+    archived.set(true);
+    await settle();
+    expect(http.match(request => request.url.endsWith('/coin-grants/policy'))).toEqual([]);
+    expect(page().canAdjust()).toBe(false);
+  });
+
+  it('goes from the history of a student to the adjustment, with that student picked', async () => {
+    await answerPolicy();
+    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
+    page().adjustHistoryStudent();
+    expect(page().historyStudent()).toBeNull();
+    expect(page().adjustOpen()).toBe(true);
+    expect(page().adjustPreselected()).toEqual(['s1']);
+  });
+
+  it('confirms with the label of the concept', async () => {
+    await answerPolicy();
+    page().askConfirm(draft());
+    expect(page().confirmMessage()).toContain('accounting.coinAdjustment.confirm.message.credit');
+  });
+
+  it('retries a lost grant with the same grant id, and a changed one with a new id', async () => {
+    await answerPolicy();
+    const first = await send(draft());
+    const id = bodyOf(first)['grantId'];
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    expect([
+      bodyOf(first)['operation'],
+      bodyOf(first)['concept'],
+      bodyOf(first)['target'],
+      bodyOf(first)['studentIds'],
+      'reason' in bodyOf(first),
+    ]).toEqual(['CREDIT', 'CLASS_PARTICIPATION', 'SELECTED', ['s1', 's2'], false]);
+    first.flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(page().grantFailure()).toEqual({ kind: 'retry' });
+
+    const retry = await send(draft());
+    expect(bodyOf(retry)['grantId']).toBe(id);
+    retry.flush(null, { status: 503, statusText: 'Unavailable' });
+    await settle();
+
+    const changed = await send(draft(60));
+    expect(bodyOf(changed)['grantId']).not.toBe(id);
+  });
+
+  it('reads the policy again when the cap was lowered under the panel', async () => {
+    await answerPolicy();
+    const grant = await send(draft());
+    grant.flush(
+      { status: 422, code: 'ACCOUNTING_COIN_GRANT_AMOUNT_LIMIT_EXCEEDED' },
+      { status: 422, statusText: 'Unprocessable' },
+    );
+    await settle();
+    expect(http.match(request => request.url.endsWith('/coin-grants/policy')).length).toBe(1);
+  });
+
+  it('offers only the students with an active account in the course', async () => {
+    await settle();
+    // In camelCase, as the case-converter interceptor hands it over: the panel renders with it.
+    http
+      .expectOne(candidate => candidate.url.endsWith('/coin-grants/policy'))
+      .flush({
+        allowedTargets: ['SINGLE', 'SELECTED'],
+        debitEnabled: true,
+        maxAmount: 100,
+        maxStudents: null,
+        concepts: [CONCEPT],
+      });
+    await settle();
+    page().historyStudent.set({ id: 's1', name: 'Ana Real', studentNumber: null });
+    page().adjustHistoryStudent();
+    await settle();
+    for (const request of http.match(
+      candidate =>
+        candidate.url.endsWith('/participants') && candidate.params.get('role') === 'STUDENT',
+    )) {
+      request.flush({
+        content: [
+          { userId: 's1', fullName: 'Ana Real', studentNumber: '1' },
+          { userId: 's2', fullName: 'Luis Gómez', studentNumber: '2' },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 1,
+      });
+    }
+    const accounts = http.expectOne(request =>
+      request.url.endsWith('/courses/c1/accounts/balances'),
+    );
+    expect(accounts.request.params.get('status')).toBe('ACTIVE');
+    accounts.flush({ content: [{ studentId: 's2' }], totalPages: 1 });
+    await settle();
+    expect(
+      page()
+        .adjustStudents()
+        .map(student => student.userId),
+    ).toEqual(['s2']);
+  });
+>>>>>>> origin/develop
 });

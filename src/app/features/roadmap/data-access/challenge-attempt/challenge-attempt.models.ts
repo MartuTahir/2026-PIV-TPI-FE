@@ -21,14 +21,18 @@ export function attemptKindOf(livesPolicy: LivesPolicy | undefined, isExam = fal
 
 /**
  * Whether the next attempt puts a life at stake (same rule as the Motor's `lifeAtStake`: the
- * attempt number reaches `1 + retries`, i.e. one attempt is left). Only NORMAL attempts risk a
- * life; RECOVERY and LLM nodes never do.
+ * attempt number reaches `1 + retries`, i.e. one attempt is left). Only a NORMAL attempt risks a
+ * life; LIVES, LLM and EXAM attempts never do.
+ * @param attemptsLeft attempts still inside the budget, or null when it is unknown/unlimited
+ * @param livesPolicy node policy, used when the caller has no gate answer
+ * @param attemptKind the type the gate decided; when given it wins over the node policy copy
  */
 export function nextAttemptRisksLife(
   attemptsLeft: number | null | undefined,
   livesPolicy: LivesPolicy | undefined,
+  attemptKind: AttemptKind = attemptKindOf(livesPolicy),
 ): boolean {
-  return attemptKindOf(livesPolicy) === 'NORMAL' && attemptsLeft != null && attemptsLeft <= 1;
+  return attemptKind === 'NORMAL' && attemptsLeft != null && attemptsLeft <= 1;
 }
 
 /**
@@ -102,6 +106,15 @@ export interface OpenAttemptCommand {
    */
   itemsAllowed?: boolean;
   /**
+<<<<<<< HEAD
+=======
+   * The place the student came from (a course page or a world), as an address of this app. The
+   * attempt keeps it so its way back returns to the view that opened it instead of guessing
+   * between the list and the 3D world.
+   */
+  returnUrl?: string;
+  /**
+>>>>>>> origin/develop
    * Runs once the attempt is really asked for: when the student confirms the entry question, or
    * right away when an open attempt is resumed. What a screen records for an attempt (the lives at
    * stake, the way back) goes here, so a declined question leaves nothing behind.

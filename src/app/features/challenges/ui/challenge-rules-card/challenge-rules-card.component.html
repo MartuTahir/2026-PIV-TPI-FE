@@ -16,7 +16,7 @@
         [labelHidden]="true"
         [options]="options().gradingMode"
         [value]="settings().gradingMode"
-        [disabled]="disabled() || gradingLocked()"
+        [disabled]="generalFieldDisabled() || gradingLocked()"
         [error]="validationErrors()['gradingMode'] || ''"
         (valueChange)="updateGradingMode($event)"
       />
@@ -37,7 +37,7 @@
         [labelHidden]="true"
         [options]="options().scoreRounding"
         [value]="settings().scoreRounding"
-        [disabled]="disabled()"
+        [disabled]="generalFieldDisabled()"
         (valueChange)="updateRounding($event)"
       />
     </div>
@@ -58,70 +58,12 @@
         [label]="'challengeCreate.rules.approvalThresholdLabel' | t"
         [labelHidden]="true"
         [required]="true"
-        [disabled]="disabled()"
+        [ariaDescribedBy]="thresholdHintId"
+        [disabled]="generalFieldDisabled()"
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
-    </div>
-
-    <div class="field field-coins">
-      <div class="lbl">
-        {{ 'challengeCreate.rules.coinsLabel' | t }}
-        <app-field-help placement="right" field="coins" />
-      </div>
-      <generic-input
-        type="number"
-        name="coins"
-        [value]="coinsValue()"
-        [min]="0"
-        [max]="100000"
-        [unit]="'challengeCreate.rules.coinsSuffix' | t"
-        [label]="'challengeCreate.rules.coinsLabel' | t"
-        [labelHidden]="true"
-        [disabled]="disabled()"
-        [error]="errors()['coins'] || ''"
-        (valueChange)="updateCoins($event)"
-      />
-    </div>
-
-    <div class="field field-xp">
-      <div class="lbl">
-        {{ xpLabel() }}
-        <app-field-help placement="right" field="xp" />
-      </div>
-      <generic-input
-        type="number"
-        name="xp"
-        [value]="xpPoints()"
-        [placeholder]="xpPlaceholder()"
-        [min]="xpRange().min"
-        [max]="xpRange().max"
-        [unit]="'challengeCreate.rules.xpSuffix' | t"
-        [label]="xpLabel()"
-        [labelHidden]="true"
-        [ariaDescribedBy]="xpHint() ? 'xpStdLabel' : ''"
-        [disabled]="disabled() || context().baseXp === null"
-        [error]="errors()['xp'] || ''"
-        (valueChange)="updateXp($event)"
-      />
-      @if (xpUnavailable()) {
-        <div class="hint hint-notice xp-unavailable" role="status">
-          <span>{{ 'challengeCreate.rules.xpUnavailable' | t }}</span>
-          <button
-            genericButton
-            variant="link"
-            type="button"
-            class="xp-retry"
-            (click)="xpRetry.emit()"
-          >
-            {{ 'challengeCreate.rules.xpRetry' | t }}
-          </button>
-        </div>
-      }
-      @if (xpHint(); as hint) {
-        <!-- Read with the field; the visible help of the field is its "i". -->
-        <span class="tpi-sr-only" id="xpStdLabel">{{ hint }}</span>
-      }
+      <p class="threshold-hint" [id]="thresholdHintId">{{ thresholdHint() }}</p>
     </div>
 
     <div class="field field-retries">
@@ -135,7 +77,7 @@
           [labelHidden]="true"
           [options]="retryOptions()"
           [value]="retries()"
-          [disabled]="disabled()"
+          [disabled]="fieldDisabled('retries')"
           [error]="validationErrors()['retries'] || ''"
           (valueChange)="setRetries($event)"
         />
@@ -151,7 +93,11 @@
           [min]="0"
           [max]="99"
           [value]="retriesNumber()"
+<<<<<<< HEAD
           [disabled]="disabled()"
+=======
+          [disabled]="fieldDisabled('retries')"
+>>>>>>> origin/develop
           (valueChange)="updateRetries($event)"
         />
         @if (validationErrors()['retries']) {
@@ -166,7 +112,7 @@
         <div class="lbl">
           <generic-switch
             [label]="'challengeCreate.rules.timeLimitLabel' | t"
-            [disabled]="disabled()"
+            [disabled]="fieldDisabled('timeLimit')"
             [checked]="timeLimit() !== null"
             (checkedChange)="setTimeLimitOn($event)"
           />
@@ -182,7 +128,11 @@
             [unit]="'challengeCreate.rules.timeHoursUnit' | t"
             [label]="'challengeCreate.rules.timeHours' | t"
             [labelHidden]="true"
+<<<<<<< HEAD
             [disabled]="disabled() || timeLimit() === null"
+=======
+            [disabled]="fieldDisabled('timeLimit') || timeLimit() === null"
+>>>>>>> origin/develop
             (valueChange)="setTimeHours($event)"
           />
           <generic-input
@@ -194,7 +144,11 @@
             [unit]="'challengeCreate.rules.timeMinutesUnit' | t"
             [label]="'challengeCreate.rules.timeMinutes' | t"
             [labelHidden]="true"
+<<<<<<< HEAD
             [disabled]="disabled() || timeLimit() === null"
+=======
+            [disabled]="fieldDisabled('timeLimit') || timeLimit() === null"
+>>>>>>> origin/develop
             (valueChange)="setTimeMinutes($event)"
           />
         </div>
@@ -215,7 +169,7 @@
           [max]="10080"
           [value]="timeLimit()"
           [emptyAllowed]="true"
-          [disabled]="disabled()"
+          [disabled]="fieldDisabled('timeLimit')"
           [placeholder]="'challengeCreate.rules.timeLimitPlaceholder' | t"
           (valueChange)="updateTimeLimit($event)"
         />
@@ -231,7 +185,7 @@
         <generic-switch
           id="itemsSwitch"
           [checked]="settings().itemsAllowed"
-          [disabled]="disabled()"
+          [disabled]="generalFieldDisabled()"
           [hint]="errors()['allowedItemEffects'] || validationErrors()['itemsAllowed'] || ''"
           [label]="
             (settings().itemsAllowed
@@ -252,9 +206,10 @@
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
+        [hint]="timeLimit() === null ? ('challengeCreate.rules.timeLimitActionHint' | t) : ''"
         [options]="options().onTimeLimit"
         [value]="settings().onTimeLimit ?? defaultAction()"
-        [disabled]="disabled() || timeLimit() === null"
+        [disabled]="generalFieldDisabled() || timeLimit() === null"
         (valueChange)="updateTimeLimitAction($event)"
       />
     </div>
@@ -275,13 +230,13 @@
             <generic-switch
               [label]="'challengeCreate.rules.aiTutor' | t"
               [checked]="aiUses().includes('tutor')"
-              [disabled]="aiDisabled()"
+              [disabled]="aiDisabled() || fieldDisabled('ai')"
               (checkedChange)="setAiUse('tutor', $event)"
             />
             <generic-switch
               [label]="'challengeCreate.rules.aiEvaluator' | t"
               [checked]="aiUses().includes('evaluator')"
-              [disabled]="evaluatorDisabled()"
+              [disabled]="evaluatorDisabled() || fieldDisabled('ai')"
               (checkedChange)="setAiUse('evaluator', $event)"
             />
           </div>
@@ -296,7 +251,7 @@
               [value]="aiUses()"
               (valueChange)="setAiUses($event)"
               [multiple]="true"
-              [disabled]="disabled() || aiLocked()"
+              [disabled]="fieldDisabled('ai') || aiLocked()"
               [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
             />
           </div>

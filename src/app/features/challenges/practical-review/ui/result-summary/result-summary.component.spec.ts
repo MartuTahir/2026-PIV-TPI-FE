@@ -72,6 +72,7 @@ const row = (patch: Partial<BreakdownRow>): BreakdownRow => ({
   testsTotal: null,
   failedCases: [],
   suites: [],
+  components: [],
   avgExecutionTimeMs: null,
   avgRamKb: null,
   timedOutCount: null,
@@ -249,9 +250,17 @@ describe('ResultSummaryComponent', () => {
       ],
     });
     fixture.detectChanges();
+<<<<<<< HEAD
     expect(host.querySelector('.xp-journey-heading')?.textContent?.replace(/\s+/g, ' ')).toContain(
       '84 / 100',
     );
+=======
+    expect(host.querySelector('.xp-journey-heading')).toBeNull();
+    let requests = 0;
+    component.reviewRequested.subscribe(() => requests++);
+    host.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
+    expect(requests).toBe(1);
+>>>>>>> origin/develop
     expect(host.querySelectorAll('.xp-journey-label').length).toBe(3);
     expect(
       component
@@ -644,5 +653,43 @@ describe('ResultSummaryComponent', () => {
     expect(component.checks().find(check => check.decisive)?.key).toBe('minimum-tests');
     expect(text).toContain('Sin XP');
     expect(component.gateFlag()?.text).toBe('Tests bajo el mínimo');
+  });
+
+  it('says the result reached the mark when a strict threshold still fails it', () => {
+    fixture.componentRef.setInput('verdict', 'FAILED');
+    fixture.componentRef.setInput('score', 60);
+    fixture.componentRef.setInput('maxScore', 100);
+    fixture.componentRef.setInput('breakdown', passed);
+    fixture.detectChanges();
+
+    const text = host.textContent ?? '';
+    expect(text).toContain(
+      'Tu resultado llegó a los 60 puntos, pero para aprobar hay que superarlos.',
+    );
+    expect(text).not.toContain('no llegó a los 60 puntos');
+  });
+
+  it('still says the result did not reach the mark when it sits below the threshold', () => {
+    fixture.componentRef.setInput('verdict', 'FAILED');
+    fixture.componentRef.setInput('score', 55);
+    fixture.componentRef.setInput('maxScore', 100);
+    fixture.componentRef.setInput('breakdown', passed);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Tu resultado no llegó a los 60 puntos.');
+    expect(host.textContent).not.toContain('pero para aprobar hay que superarlos');
+  });
+
+  it('reads the boundary at the rounded score the engine compares, not the raw one', () => {
+    fixture.componentRef.setInput('verdict', 'FAILED');
+    fixture.componentRef.setInput('score', 59.5);
+    fixture.componentRef.setInput('maxScore', 100);
+    fixture.componentRef.setInput('breakdown', passed);
+    fixture.detectChanges();
+
+    // HALF_UP rounds 59.5 to 60 before the strict comparison, so it never fell short of the mark.
+    expect(host.textContent).toContain(
+      'Tu resultado llegó a los 60 puntos, pero para aprobar hay que superarlos.',
+    );
   });
 });

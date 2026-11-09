@@ -17,12 +17,10 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCheckbox,
-  GenericEmptyState,
   GenericIcon,
   GenericIconButton,
   GenericPopover,
-  GenericSpinner,
+  GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
@@ -113,10 +111,8 @@ interface PeekState {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCheckbox,
-    GenericEmptyState,
     GenericPopover,
-    GenericSpinner,
+    GenericSkeleton,
     NgTemplateOutlet,
     CountBubbleDirective,
     NotificationFiltersComponent,
@@ -229,10 +225,6 @@ export class NotificationBellComponent {
 
   applyFilters(filters: NotificationFilters): void {
     this.service.setFilters(filters, PANEL_PAGE_SIZE);
-  }
-
-  setUnreadOnly(unreadOnly: boolean): void {
-    this.applyFilters({ ...this.service.filters(), unreadOnly });
   }
 
   clearFilters(): void {

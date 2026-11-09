@@ -533,6 +533,11 @@
             [attr.aria-label]="'chat.difusion.messageHistory' | t"
           >
             <h3 class="difusion-card-title">{{ 'chat.difusion.messageHistory' | t }}</h3>
+            <p class="tpi-sr-only" role="status">
+              @if (difusionThreadLoading()) {
+                {{ 'chat.difusion.loading' | t }}
+              }
+            </p>
             @if (difusionThreadFailed()) {
               <generic-callout tone="danger" [title]="'chat.difusion.errors.threadTitle' | t">
                 <p>{{ 'chat.difusion.errors.thread' | t }}</p>
@@ -547,9 +552,11 @@
                 </button>
               </generic-callout>
             } @else if (difusionThreadLoading() && difusionVisibleMessages().length === 0) {
-              <p class="difusion-empty" role="status">{{ 'chat.difusion.loading' | t }}</p>
+              <div aria-busy="true">
+                <generic-skeleton variant="text" [lines]="3" />
+              </div>
             } @else if (difusionVisibleMessages().length === 0) {
-              <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
+              <generic-empty-state [title]="'chat.difusion.historyEmpty' | t" />
             } @else {
               <ul class="difusion-message-list" [attr.aria-busy]="difusionThreadLoading()">
                 @for (message of difusionVisibleMessages(); track message.messageId) {
@@ -568,36 +575,24 @@
                   </li>
                 }
               </ul>
-              <p class="difusion-pager">
-                <button
-                  genericIconButton
-                  type="button"
-                  [disabled]="difusionMessagePage() === 0 || difusionThreadLoading()"
-                  [attr.aria-label]="'chat.difusion.previousPage' | t"
-                  [attr.title]="'chat.difusion.previousPage' | t"
-                  (click)="shiftDifusionPage(-1)"
-                >
-                  <generic-icon name="chevron" [size]="14" />
-                </button>
-                <span>
-                  {{
-                    'chat.difusion.page'
-                      | t: { page: difusionMessagePage() + 1, total: difusionPageCount() }
-                  }}
-                </span>
-                <button
-                  genericIconButton
-                  type="button"
-                  [disabled]="
-                    difusionMessagePage() + 1 >= difusionPageCount() || difusionThreadLoading()
-                  "
-                  [attr.aria-label]="'chat.difusion.nextPage' | t"
-                  [attr.title]="'chat.difusion.nextPage' | t"
-                  (click)="shiftDifusionPage(1)"
-                >
-                  <generic-icon class="difusion-pager-next" name="chevron" [size]="14" />
-                </button>
-              </p>
+              @if (difusionPageCount() > 1) {
+                <generic-pagination
+                  [page]="difusionMessagePage()"
+                  (pageChange)="showDifusionPage($event)"
+                  [pageSize]="difusionPageSize"
+                  [pageSizeOptions]="[]"
+                  [total]="difusionThread()?.messageCount ?? 0"
+                  [noun]="'chat.difusion.messagesNoun' | t"
+                  [showSummary]="false"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                />
+              }
             }
           </section>
         </div>
@@ -641,6 +636,11 @@
             <generic-icon name="plus" [size]="16" />
           </button>
         </header>
+        <p class="tpi-sr-only" role="status">
+          @if (difusionHistoryStatus() === 'loading') {
+            {{ 'chat.difusion.loading' | t }}
+          }
+        </p>
         @if (difusionHistoryStatus() === 'error') {
           <generic-callout tone="danger" [title]="'chat.difusion.errors.historyTitle' | t">
             <p>{{ 'chat.difusion.errors.history' | t }}</p>
@@ -655,9 +655,11 @@
             </button>
           </generic-callout>
         } @else if (difusionHistoryStatus() !== 'ready' && difusionHistory().length === 0) {
-          <p class="difusion-empty" role="status">{{ 'chat.difusion.loading' | t }}</p>
+          <div aria-busy="true">
+            <generic-skeleton variant="text" [lines]="3" />
+          </div>
         } @else if (difusionHistory().length === 0) {
-          <p class="difusion-empty">{{ 'chat.difusion.historyEmpty' | t }}</p>
+          <generic-empty-state [title]="'chat.difusion.historyEmpty' | t" />
         } @else {
           <ul class="difusion-rail-list">
             @for (item of difusionHistory(); track item.broadcastId) {

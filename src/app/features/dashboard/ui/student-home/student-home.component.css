@@ -14,6 +14,7 @@
   grid-template-columns: 21rem minmax(0, 1fr);
 }
 
+<<<<<<< HEAD
 /* Softer than on the sign-in screen: here the message has to lead, not the robot. */
 .robot {
   width: 100%;
@@ -21,6 +22,21 @@
   opacity: 0.8;
 }
 
+=======
+/* Without a mascot the bubble takes the whole row and loses the tail that pointed at it. */
+.hero.no-mascot,
+.hero.first.no-mascot {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Softer than on the sign-in screen: here the message has to lead, not the robot. */
+.robot {
+  width: 100%;
+  filter: saturate(0.55);
+  opacity: 0.8;
+}
+
+>>>>>>> origin/develop
 .bubble {
   position: relative;
   padding: var(--space-5);
@@ -44,6 +60,14 @@
   translate: 0 -50%;
 }
 
+<<<<<<< HEAD
+=======
+/* No robot to point at: the tail goes too. */
+.no-mascot .bubble::before {
+  display: none;
+}
+
+>>>>>>> origin/develop
 /* Two lines at most: a long challenge name cannot push the page down. */
 .bubble h1 {
   display: -webkit-box;

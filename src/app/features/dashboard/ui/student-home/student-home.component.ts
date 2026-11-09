@@ -11,7 +11,11 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
+<<<<<<< HEAD
 import { catchError, of } from 'rxjs';
+=======
+import { catchError, forkJoin, map, of } from 'rxjs';
+>>>>>>> origin/develop
 
 import {
   AppearanceService,
@@ -29,8 +33,18 @@ import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+<<<<<<< HEAD
 import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
+=======
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
+>>>>>>> origin/develop
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
+import {
+  AttemptLifeOutcomeService,
+  LIST_LIFE_OUTCOME_OPTIONS,
+} from '../../../challenges/data-access/attempt-life-outcome.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -83,7 +97,11 @@ const MAX_WAIT_MS = 4000;
     GenericInsigniaIcon,
     GenericProgress,
     GenericXpBar,
+<<<<<<< HEAD
     MascotComponent,
+=======
+    PlatformMascotComponent,
+>>>>>>> origin/develop
     TPipe,
     VisionColorPipe,
   ],
@@ -99,9 +117,17 @@ export class StudentHomeComponent {
   private readonly statsService = inject(CourseStudentStatsService);
   private readonly stats = this.statsService.statsByCourse;
   private readonly attemptsService = inject(MyAttemptsService);
+<<<<<<< HEAD
 
   private readonly storage = inject(OrganizationScopedStorageService);
   private readonly appearance = inject(AppearanceService);
+=======
+  private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
+
+  private readonly storage = inject(OrganizationScopedStorageService);
+  private readonly appearance = inject(AppearanceService);
+  protected readonly mascotKind = inject(MascotVisibilityService).appMascot;
+>>>>>>> origin/develop
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   readonly firstName = input('');
@@ -121,6 +147,7 @@ export class StudentHomeComponent {
   private readonly openAttempts = this.attemptsService.resource(
     () => ({ page: 0, size: 1, search: '', status: 'STARTED', type: '' }),
     skipErrorToast,
+<<<<<<< HEAD
   );
   // An attempt still provisioning is open too: the student resumes it like a started one.
   private readonly provisioningAttempts = this.attemptsService.resource(
@@ -146,6 +173,58 @@ export class StudentHomeComponent {
     () => this.attempts.hasValue() && this.attempts.value().data.length > 0,
   );
 
+=======
+  );
+  // An attempt still provisioning is open too: the student resumes it like a started one.
+  private readonly provisioningAttempts = this.attemptsService.resource(
+    () => ({ page: 0, size: 1, search: '', status: 'PROVISIONING', type: '' }),
+    skipErrorToast,
+  );
+
+  protected readonly openAttempt = computed(
+    () =>
+      [this.openAttempts, this.provisioningAttempts]
+        .map(source => (source.hasValue() ? source.value().data[0] : undefined))
+        .find(Boolean) ?? null,
+  );
+  private readonly resultCandidates = computed(() =>
+    (this.attempts.hasValue() ? this.attempts.value().data : []).filter(
+      attempt => attempt.detail.status === 'COMPLETED' && attempt.detail.score !== null,
+    ),
+  );
+  private readonly confirmedResults = rxResource({
+    params: () => this.resultCandidates(),
+    stream: ({ params }) =>
+      params.length
+        ? forkJoin(
+            params.map(attempt =>
+              this.lifeOutcomes
+                .resolve(attempt.detail.attemptId, LIST_LIFE_OUTCOME_OPTIONS)
+                .pipe(
+                  map(outcome => (outcome.kind === 'confirmed' ? attempt.detail.attemptId : null)),
+                ),
+            ),
+          )
+        : of([]),
+  });
+  protected readonly results = computed(() => {
+    const confirmed = this.confirmedResults.isLoading()
+      ? []
+      : this.confirmedResults.hasValue()
+        ? this.confirmedResults.value()
+        : [];
+    return this.resultCandidates()
+      .filter(attempt => confirmed.includes(attempt.detail.attemptId))
+      .slice(0, 3);
+  });
+  /** Where each result opens: its own review, so a row never lands in another course. */
+  protected readonly actionOf = myAttemptAction;
+
+  private readonly hasAttempts = computed(
+    () => this.attempts.hasValue() && this.attempts.value().data.length > 0,
+  );
+
+>>>>>>> origin/develop
   /** Courses that report XP, closest to the next level first. */
   protected readonly progress = computed(() =>
     this.courseCards()

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
 import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -16,6 +17,7 @@ import {
   ReportExportNotice,
   ReportExportRequest,
   reportExportFileName,
+  reportExportFileStamp,
   reportExportLabelKey,
 } from './report-export.models';
 import { ExportFollowTimeoutError, ReportExportService } from './report-export.service';
@@ -36,6 +38,7 @@ export class ReportExportTracker {
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   // Names the courses of the exports; the section that provides this tracker provides it too.
   private readonly courses = inject(CourseLookupService, { optional: true });
 
@@ -109,7 +112,10 @@ export class ReportExportTracker {
       .subscribe({
         next: blob => {
           this.downloadingJobId.set(null);
-          this.files.saveBlob(blob, reportExportFileName(job, this.courseNameOf(job.courseId)));
+          this.files.saveBlob(
+            blob,
+            reportExportFileName(job, this.courseNameOf(job.courseId), this.stampOf(job)),
+          );
           if (this.readyJob()?.jobId === job.jobId) {
             this.readyJob.set(null);
           }
@@ -201,6 +207,14 @@ export class ReportExportTracker {
   }
 
   // Name of the course when it is known; never its id.
+  // The date and time of the export as the system settings write them (SYS-02 zone, SYS-03
+  // pattern), safe for a file name. A job without a date is stamped with the moment of the download.
+  private stampOf(job: ReportExportJob): string {
+    return reportExportFileStamp(
+      this.regional.dateTime(job.completedAt ?? job.createdAt ?? new Date()),
+    );
+  }
+
   private courseNameOf(courseId: string | null): string | undefined {
     return courseId === null ? undefined : this.courses?.names().get(courseId);
   }

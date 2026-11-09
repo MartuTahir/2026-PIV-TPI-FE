@@ -7,10 +7,11 @@ import {
   input,
   linkedSignal,
   output,
+  untracked,
   viewChild,
 } from '@angular/core';
 
-import { GenericIcon, GenericItemIcon, GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericInput, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -25,12 +26,23 @@ import {
 } from '../../data-access/goal-contribution-rules';
 
 const CONTRIBUTE = 'marketplace.goals.student.contribute';
+/** Coins the stepper moves the amount by. */
+const STEP = 50;
+/** Quick amounts besides the minimum and what is missing, as the prototype offers them. */
+const QUICK_AMOUNTS: readonly number[] = [100, 250, 500];
+
+/** One quick amount: the minimum, a round figure, or everything that is missing. */
+interface QuickChip {
+  readonly kind: 'minimum' | 'amount' | 'rest';
+  readonly value: number;
+}
 
 /**
- * Contribution field of a collective goal (US-9481, Taiga #9568). In free mode it clamps what
- * the student types to `min(remaining allowance, missing)` (D6) and checks the first-contribution
- * minimum (D14); in fixed mode it shows the quota, or what is missing (D8). It never sends
- * anything: it only asks to contribute, and the page opens the mandatory confirmation (D7).
+ * Contribution panel of a collective goal (US-9481, Taiga #9568). In free mode it has a stepper
+ * and quick amounts, clamps what the student types to `min(remaining allowance, missing)` (D6) and
+ * checks the first-contribution minimum (D14); in fixed mode it shows the quota, or what is missing
+ * (D8). Both modes preview where the goal and the balance would stand. It never sends anything: it
+ * only asks to contribute, and the page opens the mandatory confirmation (D7).
  */
 @Component({
   selector: 'app-goal-contribution-form',
@@ -45,45 +57,106 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
         }}
       </p>
     } @else {
-      <form
-        class="contribution"
-        [class.with-field]="goal().contributionMode === 'FREE'"
-        novalidate
-        (submit)="onSubmit($event)"
-      >
+      <form class="contribution" novalidate (submit)="onSubmit($event)">
         @if (goal().contributionMode === 'FREE') {
-          <generic-input
-            class="amount"
-            type="number"
-            inputmode="numeric"
-            [label]="'marketplace.goals.student.contribute.amountLabel' | t"
-            [required]="true"
-            [min]="1"
-            [max]="cap()"
-            [step]="1"
-            [value]="raw()"
-            [hint]="hint()"
-            [error]="errorText()"
-            [disabled]="busy()"
-            (valueChange)="onTyped($event)"
-          />
+          <span id="goal-how-much" class="how-much">
+            {{ 'marketplace.goals.student.contribute.howMuch' | t }}
+          </span>
+          <div class="stepper" role="group" aria-labelledby="goal-how-much">
+            <generic-button
+              variant="secondary"
+              iconOnly
+              [ariaLabel]="'marketplace.goals.student.contribute.decrease' | t"
+              [disabled]="busy() || !canDecrease()"
+              (click)="adjust(-1)"
+            >
+              <generic-icon name="minus" [size]="16" />
+            </generic-button>
+            <generic-input
+              class="amount tpi-num"
+              type="number"
+              inputmode="numeric"
+              align="center"
+              [unit]="'marketplace.goals.student.contribute.unit' | t"
+              [label]="'marketplace.goals.student.contribute.amountLabel' | t"
+              [labelHidden]="true"
+              [required]="true"
+              [min]="1"
+              [max]="cap()"
+              [step]="1"
+              [value]="raw()"
+              [hint]="hint()"
+              [error]="errorText()"
+              [disabled]="busy()"
+              (valueChange)="onTyped($event)"
+            />
+            <generic-button
+              variant="secondary"
+              iconOnly
+              [ariaLabel]="'marketplace.goals.student.contribute.increase' | t"
+              [disabled]="busy() || !canIncrease()"
+              (click)="adjust(1)"
+            >
+              <generic-icon name="plus" [size]="16" />
+            </generic-button>
+          </div>
+
+          <div
+            class="quick"
+            role="group"
+            [attr.aria-label]="'marketplace.goals.student.contribute.quickLabel' | t"
+          >
+            @for (chip of quickAmounts(); track chip.kind + chip.value) {
+              <generic-button
+                size="sm"
+                [variant]="amount() === chip.value ? 'primary' : 'ghost'"
+                [disabled]="busy()"
+                (click)="pick(chip.value)"
+              >
+                {{
+                  chip.kind === 'amount'
+                    ? coins(chip.value)
+                    : ('marketplace.goals.student.contribute.' + chip.kind
+                      | t: { n: coins(chip.value) })
+                }}
+              </generic-button>
+            }
+          </div>
         } @else if (fixed(); as quota) {
           <p class="fixed-amount">
-            <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-            {{
-              (quota.isRemainder
-                ? 'marketplace.goals.student.contribute.fixedRemainder'
-                : 'marketplace.goals.student.contribute.fixed'
-              ) | t: { amount: coins(quota.amount) }
-            }}
+            <span>
+              {{
+                (quota.isRemainder
+                  ? 'marketplace.goals.student.contribute.fixedRemainderLabel'
+                  : 'marketplace.goals.student.contribute.fixedLabel'
+                ) | t
+              }}
+            </span>
+            <strong class="tpi-num">
+              <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+              {{ coins(quota.amount) }}
+            </strong>
           </p>
         }
-        <div class="submit">
-          <generic-button type="submit" variant="primary" [disabled]="busy()">
-            <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-            {{ submitLabel() }}
-          </generic-button>
-        </div>
+
+        @if (previewText(); as preview) {
+          <p class="preview" role="status">
+            <generic-icon name="trending-up" [size]="14" aria-hidden="true" />
+            {{ preview }}
+          </p>
+        }
+
+        <generic-button type="submit" variant="primary" size="lg" block [disabled]="busy()">
+          {{ submitLabel() }}
+        </generic-button>
+        <p class="note">
+          {{
+            (goal().onFailure === 'FORFEIT'
+              ? 'marketplace.goals.student.contribute.forfeitNote'
+              : 'marketplace.goals.student.contribute.refundNote'
+            ) | t
+          }}
+        </p>
       </form>
     }
   `,
@@ -104,10 +177,10 @@ export class GoalContributionFormComponent {
 
   private readonly amountInput = viewChild(GenericInput);
 
-  /** Text of the free-mode field; it starts empty for every goal. */
+  /** Text of the free-mode field; it starts at a usual amount for every goal. */
   readonly raw = linkedSignal<number, string>({
     source: () => this.goal().goalId,
-    computation: () => '',
+    computation: () => this.defaultAmount(),
   });
   /** The amount the last value was lowered to, to tell the student why it changed. */
   private readonly clampedTo = linkedSignal<string, number | null>({
@@ -122,6 +195,14 @@ export class GoalContributionFormComponent {
   });
 
   readonly cap = computed(() => contributionCap(this.goal(), this.available()));
+  /** The least a free-mode amount can be: the first-contribution minimum, otherwise one coin. */
+  readonly minimum = computed(() =>
+    minimumApplies(this.goal()) ? (this.goal().minContribution ?? 1) : 1,
+  );
+  /** Coins the goal still lacks. */
+  private readonly missing = computed(() =>
+    Math.max(0, this.goal().targetAmount - this.goal().confirmedAmount),
+  );
   /** The quota is never cut down to the balance: a balance that falls short blocks instead. */
   readonly fixed = computed(() => fixedContribution(this.goal()));
   /** The balance for the blocking message, in whole coins. */
@@ -161,6 +242,53 @@ export class GoalContributionFormComponent {
     return formatCoinAmount(this.i18n, amount);
   }
 
+  /** The amount a goal starts at: 100 coins, or the minimum, or the most that can be put in. */
+  private defaultAmount(): string {
+    const goal = untracked(() => this.goal());
+    if (goal.contributionMode !== 'FREE') return '';
+    const cap = contributionCap(
+      goal,
+      untracked(() => this.available()),
+    );
+    const minimum = minimumApplies(goal) ? (goal.minContribution ?? 1) : 1;
+    return cap > 0 ? String(Math.min(cap, Math.max(minimum, 100))) : '';
+  }
+
+  /** Quick amounts the student can still pick, as the prototype offers them. */
+  readonly quickAmounts = computed((): QuickChip[] => {
+    const minimum = this.minimum();
+    const cap = this.cap();
+    const missing = this.missing();
+    const chips: QuickChip[] = cap >= minimum ? [{ kind: 'minimum', value: minimum }] : [];
+    for (const value of QUICK_AMOUNTS) {
+      if (value > minimum && value < missing && value <= cap) chips.push({ kind: 'amount', value });
+    }
+    if (missing > minimum && missing <= cap) chips.push({ kind: 'rest', value: missing });
+    return chips;
+  });
+
+  readonly canDecrease = computed(() => (this.amount() ?? this.minimum()) > this.minimum());
+  readonly canIncrease = computed(() => (this.amount() ?? 0) < this.cap());
+
+  /** Where the goal and the balance would stand after contributing the amount of the panel. */
+  readonly previewText = computed(() => {
+    this.i18n.lang();
+    const amount = this.error() ? null : this.amount();
+    const goal = this.goal();
+    if (amount === null || goal.targetAmount <= 0) return '';
+    const percent = Math.min(
+      100,
+      Math.floor(((goal.confirmedAmount + amount) * 100) / goal.targetAmount),
+    );
+    const available = this.available();
+    return available == null
+      ? this.i18n.t(`${CONTRIBUTE}.previewGoal`, { percent })
+      : this.i18n.t(`${CONTRIBUTE}.preview`, {
+          percent,
+          left: this.coins(Math.max(0, Math.floor(available) - amount)),
+        });
+  });
+
   readonly hint = computed(() => {
     this.i18n.lang();
     const clamped = this.clampedTo();
@@ -184,14 +312,42 @@ export class GoalContributionFormComponent {
       : this.i18n.t(`${CONTRIBUTE}.submit`);
   });
 
+  /** Moves the amount a step up or down, between the minimum and what can be put in. */
+  adjust(direction: 1 | -1): void {
+    const next = Math.min(
+      this.cap(),
+      Math.max(this.minimum(), (this.amount() ?? this.minimum()) + direction * STEP),
+    );
+    this.pick(next);
+  }
+
+  /** Puts a quick amount in the field. */
+  pick(value: number): void {
+    const text = String(value);
+    this.writeAmount(text);
+    this.clampedTo.set(null);
+  }
+
+  /** Keeps the visible kit field in sync when the amount is clamped during its input event. */
+  private writeAmount(value: string): void {
+    this.raw.set(value);
+    const amountInput = this.amountInput();
+    if (!amountInput) return;
+    amountInput.value.set(value);
+    const nativeInput = this.document.getElementById(
+      amountInput.inputId,
+    ) as HTMLInputElement | null;
+    if (nativeInput) nativeInput.value = value;
+  }
+
   /** Clamps what the student typed and writes the clamped value back into the field. */
   onTyped(value: string): void {
     const result = clampContribution(value, this.goal(), this.available());
     if (result.clamped && result.amount !== null) {
       const text = String(result.amount);
-      this.raw.set(text);
-      // The field keeps its own value: rewrite it so the student sees the real amount.
-      this.amountInput()?.value.set(text);
+      // The field keeps its own value while its input event is in flight: rewrite it so the
+      // student sees the real amount.
+      this.writeAmount(text);
       this.clampedTo.set(result.amount);
       return;
     }
@@ -219,8 +375,8 @@ export class GoalContributionFormComponent {
 
   /** Clears the draft after a contribution status that is not an error. */
   clearAmount(): void {
-    this.raw.set('');
-    this.amountInput()?.value.set('');
+    const text = this.defaultAmount();
+    this.writeAmount(text);
     this.submitted.set(false);
     this.clampedTo.set(null);
   }

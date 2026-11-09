@@ -1,9 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
@@ -28,6 +32,11 @@ import {
   RISK_VIEW_KEY,
 } from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
+import type { IngestionSourceOverview } from '../06-ingestion-monitor/data-access/ingestion-monitor.model';
+import {
+  overview as ingestionOverview,
+  sourceOverview,
+} from '../06-ingestion-monitor/testing/ingestion-monitor.testing';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 
 @Component({ selector: 'app-manager-home', template: 'Resumen de gestor' })
@@ -42,8 +51,16 @@ const NOT_FOUND = Symbol('not found');
 /** Marks an endpoint that answers 403, as the panel of a course the caller may not read. */
 const FORBIDDEN = Symbol('forbidden');
 
+<<<<<<< HEAD
 const ALERTS = '/backoffice/reports/alerts';
 const FRESHNESS = '/backoffice/reports/health/freshness';
+=======
+const ALERTS = '/backoffice/reports/alerts/paged';
+/** The open alerts come in pages of 100; a response is keyed by its page, never by the shared prefix. */
+const ALERTS_PAGE = (page: number): string => `${ALERTS}?status=ACTIVE&page=${page}&size=100`;
+/** The overview reads the sources from the ingestion overview the data monitor opens on. */
+const FRESHNESS = '/backoffice/reports/ingestion/overview';
+>>>>>>> origin/develop
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
 const COURSE_CATALOG = '/course/course-cohorts/me?page=0&size=100';
@@ -96,16 +113,22 @@ const alert = (id: string, courseId: string, minutesAgo = 60): unknown => ({
   details: null,
 });
 
-const source = (name: string, stale: boolean, minutes: number): unknown => ({
-  sourceTeam: name,
-  lastEventAt: null,
-  eventsProcessed: 10,
-  duplicatesDiscarded: 0,
-  deadLettered: 0,
-  stale,
-  minutesSinceLastEvent: minutes,
-  thresholdMinutes: 30,
+/** One page of open alerts as the paged route answers it; `total` can exceed what came in it. */
+const alertPage = (items: unknown[], total = items.length): unknown => ({
+  content: items,
+  page: 0,
+  size: 100,
+  totalElements: total,
 });
+
+/** A source of the ingestion overview: working, or disconnected when `flagged`. */
+const source = (name: string, flagged: boolean, minutes: number): IngestionSourceOverview =>
+  sourceOverview({
+    sourceTeam: name,
+    status: flagged ? 'DISCONNECTED' : 'ACTIVE',
+    eventsProcessed: 10,
+    lastEventAt: new Date(Date.now() - minutes * 60_000).toISOString(),
+  });
 
 const kpi = (courseId: string | null, pct: number | null, insufficient = false): unknown => ({
   courseId,
@@ -165,8 +188,12 @@ type Responses = Record<string, unknown>;
 const HEALTHY: Responses = {
   // First: its url also contains the one of the satisfaction list.
   [OVERVIEW]: overview(),
-  [ALERTS]: [alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)],
-  [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
+  [ALERTS_PAGE(0)]: alertPage([
+    alert('a1', 'C-1', 120),
+    alert('a2', 'C-1', 10),
+    alert('a3', 'C-2', 5),
+  ]),
+  [FRESHNESS]: ingestionOverview([source('T02', false, 5), source('T03', true, 47)]),
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
   [COURSE_CATALOG]: courseCatalog([
     { id: 'C-1', name: 'Programación IV' },
@@ -195,6 +222,7 @@ describe('AdminDashboardHomeComponent', () => {
   function create(
     allowed: readonly Capability[] | 'all',
     dashboardOverrides: Partial<AdminDashboardsService> = {},
+    initialQueryParams: Record<string, string> = {},
   ): void {
     TestBed.resetTestingModule();
     granted = signal(allowed);
@@ -202,6 +230,14 @@ describe('AdminDashboardHomeComponent', () => {
       imports: [AdminDashboardHomeComponent],
       providers: [
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: convertToParamMap(initialQueryParams),
+            },
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -345,7 +381,7 @@ describe('AdminDashboardHomeComponent', () => {
     it('keeps offering every course with data to a platform session, and only the catalog to an organization', async () => {
       const legacy: Responses = {
         ...HEALTHY,
-        [ALERTS]: [alert('legacy-alert', 'LEGACY-1')],
+        [ALERTS_PAGE(0)]: alertPage([alert('legacy-alert', 'LEGACY-1')]),
         [PLATFORM]: [kpi(null, 90), kpi('LEGACY-1', 50)],
         [panelOf('LEGACY-1')]: panel('LEGACY-1', 1, 1, 1),
       };
@@ -696,17 +732,183 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: [alert('a1', 'C-1'), alert('a2', 'ALL')],
+        [ALERTS_PAGE(0)]: alertPage([alert('a1', 'C-1'), alert('a2', 'ALL')]),
       });
 
       expect(courseOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+    });
+
+    /** `count` open alerts of C-1 named `<prefix>0`, `<prefix>1`, ... all triggered `minutesAgo` ago. */
+    const openAlerts = (count: number, prefix: string, minutesAgo = 60): unknown[] =>
+      Array.from({ length: count }, (_, index) => alert(`${prefix}${index}`, 'C-1', minutesAgo));
+
+    /** 230 open alerts in three pages: the oldest one is on the last page. */
+    const THREE_PAGES: Responses = {
+      ...HEALTHY,
+      [ALERTS_PAGE(0)]: alertPage(openAlerts(100, 'new', 10), 230),
+      [ALERTS_PAGE(1)]: alertPage(openAlerts(100, 'mid', 500), 230),
+      [ALERTS_PAGE(2)]: alertPage(
+        [...openAlerts(29, 'old', 3000), alert('oldest', 'C-1', 9000)],
+        230,
+      ),
+    };
+
+    const alertReads = (): string[] => requested.filter(url => url.includes('/reports/alerts'));
+
+    it('asks once for the open alerts, in one page of the paged route, when they fit in it', async () => {
+      create('all');
+      await settle();
+
+      const reads = alertReads();
+      expect(reads.length).toBe(1);
+      expect(reads[0].endsWith(ALERTS_PAGE(0))).toBe(true);
+    });
+
+    it('reads every page of the open alerts, so the oldest ones reach the attention queue', async () => {
+      create('all');
+      await settle(THREE_PAGES);
+
+      const status = TestBed.inject(BackofficeStatusService);
+      expect(status.alerts().length).toBe(230);
+      expect(status.alerts().some(item => item.id === 'oldest')).toBe(true);
+      expect(status.activeAlertCount()).toBe(230);
+      expect(status.activeAlertOverflow()).toBe(0);
+      // Three pages and no more: the third one is the last that the total asks for.
+      expect(
+        alertReads()
+          .map(url => url.slice(url.indexOf('page=')))
+          .sort(),
+      ).toEqual(['page=0&size=100', 'page=1&size=100', 'page=2&size=100']);
+      expect(fixture.componentInstance.attention().items[0].id).toBe('alert-oldest');
+    });
+
+    it('does not repeat an alert the backend returned on two pages', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS_PAGE(0)]: alertPage([alert('a1', 'C-1'), alert('a2', 'C-1')], 101),
+        [ALERTS_PAGE(1)]: alertPage([alert('a2', 'C-1')], 101),
+      });
+
+      expect(TestBed.inject(BackofficeStatusService).alerts().length).toBe(2);
+    });
+
+    it('keeps the last complete list when a later page fails to reload', async () => {
+      create('all');
+      await settle(THREE_PAGES);
+      const status = TestBed.inject(BackofficeStatusService);
+
+      status.reload();
+      await settle({ ...THREE_PAGES, [ALERTS_PAGE(2)]: FAIL });
+
+      // The list is not cut to the pages that did arrive, and the screen says it is stale.
+      expect(status.alerts().length).toBe(230);
+      expect(status.activeAlertCount()).toBe(230);
+      expect(status.refreshFailed()).toBe(true);
+    });
+
+    describe('when the list moves between two reads', () => {
+      /**
+       * 201 open alerts, then 202 after a new one appears: it takes the first place, so every
+       * page hands one alert to the next (`a99` goes to page 1, `b99` to page 2). Reading page 0 of
+       * the new round with pages 1 and 2 of the old one would lose `a99`.
+       */
+      const BEFORE = {
+        page0: openAlerts(100, 'a'),
+        page1: openAlerts(100, 'b'),
+        page2: [alert('c0', 'C-1')],
+      };
+      const AFTER = {
+        page0: [alert('n', 'C-1'), ...openAlerts(99, 'a')],
+        page1: [alert('a99', 'C-1'), ...openAlerts(99, 'b')],
+        page2: [alert('b99', 'C-1'), alert('c0', 'C-1')],
+      };
+      const FIRST_ROUND: Responses = {
+        ...HEALTHY,
+        [ALERTS_PAGE(0)]: alertPage(BEFORE.page0, 201),
+        [ALERTS_PAGE(1)]: alertPage(BEFORE.page1, 201),
+        [ALERTS_PAGE(2)]: alertPage(BEFORE.page2, 201),
+      };
+      const flushPage = (request: TestRequest, items: unknown[], total: number): void =>
+        request.flush(alertPage(items, total) as object);
+      const idsOf = (alerts: readonly unknown[]): string[] =>
+        alerts.map(item => (item as { id: string }).id).sort();
+
+      /** The three pages of the new round, still open; any other request gets its empty answer. */
+      async function startNewRound(status: BackofficeStatusService): Promise<TestRequest[]> {
+        status.reload();
+        await tick();
+        const pages: TestRequest[] = [];
+        for (const request of http.match(() => true)) {
+          const url = request.request.urlWithParams;
+          const page = [0, 1, 2].find(index => url.endsWith(ALERTS_PAGE(index)));
+          if (page === undefined) request.flush([]);
+          else pages[page] = request;
+        }
+        return pages;
+      }
+
+      it('keeps the whole last list until every page of the new read has arrived', async () => {
+        create('all');
+        await settle(FIRST_ROUND);
+        const status = TestBed.inject(BackofficeStatusService);
+        const before = idsOf([...BEFORE.page0, ...BEFORE.page1, ...BEFORE.page2]);
+        expect(idsOf(status.alerts())).toEqual(before);
+
+        const pages = await startNewRound(status);
+        flushPage(pages[0], AFTER.page0, 202);
+        await tick();
+
+        // Only page 0 is new: showing it with the old pages 1 and 2 would drop `a99`.
+        expect(idsOf(status.alerts())).toEqual(before);
+        expect(status.activeAlertCount()).toBe(201);
+
+        flushPage(pages[1], AFTER.page1, 202);
+        flushPage(pages[2], AFTER.page2, 202);
+        await tick();
+
+        expect(idsOf(status.alerts())).toEqual(
+          idsOf([...AFTER.page0, ...AFTER.page1, ...AFTER.page2]),
+        );
+        expect(status.activeAlertCount()).toBe(202);
+      });
+
+      it('keeps the last whole list, not a mix, when a page of the new read fails', async () => {
+        create('all');
+        await settle(FIRST_ROUND);
+        const status = TestBed.inject(BackofficeStatusService);
+        const before = idsOf([...BEFORE.page0, ...BEFORE.page1, ...BEFORE.page2]);
+
+        const pages = await startNewRound(status);
+        flushPage(pages[0], AFTER.page0, 202);
+        await tick();
+        pages[2].flush('boom', { status: 500, statusText: 'Server Error' });
+        flushPage(pages[1], AFTER.page1, 202);
+        await tick();
+
+        expect(idsOf(status.alerts())).toEqual(before);
+        expect(status.activeAlertCount()).toBe(201);
+        expect(status.refreshFailed()).toBe(true);
+      });
+    });
+
+    it('stops at ten pages and counts what it could not read as left out of the queue', async () => {
+      create('all');
+      // The pages after the first one answer empty here: only the total and the page count matter.
+      await settle({ ...HEALTHY, [ALERTS_PAGE(0)]: alertPage(openAlerts(100, 'new', 10), 1500) });
+
+      const status = TestBed.inject(BackofficeStatusService);
+      expect(alertReads().length).toBe(10);
+      expect(status.activeAlertCount()).toBe(1500);
+      expect(status.activeAlertOverflow()).toBe(1400);
+      expect(fixture.componentInstance.attention().hidden).toBeGreaterThanOrEqual(1400);
     });
 
     it('uses an organization catalog course when alert and KPI data contains a legacy id', async () => {
       create(['editGlobalConfig']);
       await settle({
         ...HEALTHY,
-        [ALERTS]: [alert('legacy-alert', 'TUP-BO-FIX-2026')],
+        [ALERTS_PAGE(0)]: alertPage([alert('legacy-alert', 'TUP-BO-FIX-2026')]),
         [PLATFORM]: [kpi(null, 90), kpi('TUP-BO-FIX-2026', 50)],
       });
 
@@ -778,20 +980,53 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle();
 
-      // 3 open alerts + the students at risk + 1 stale source
+      // 3 open alerts + the students at risk + 1 disconnected source
       expect(text()).toContain('5 cosas necesitan tu atención');
       const rows = Array.from(host().querySelectorAll('app-attention-queue .row'));
       expect(rows.length).toBe(5);
       expect(rows[0].textContent).toContain('Tasa de reprobación fuera del umbral');
-      expect(rows[rows.length - 1].textContent).toContain('Desafíos no envía eventos');
+      expect(rows[rows.length - 1].textContent).toContain('Desafíos está sin conexión');
+      expect(
+        rows[rows.length - 1].querySelector<HTMLAnchorElement>('a.action')?.getAttribute('href'),
+      ).toBe('/admin/ingestion?source=T03');
+    });
+
+    it('does not flag a source the data monitor shows without events or turned off', async () => {
+      create('all');
+      await settle({
+        ...HEALTHY,
+        [ALERTS_PAGE(0)]: alertPage([]),
+        [FRESHNESS]: ingestionOverview([
+          source('T02', false, 5),
+          sourceOverview({ sourceTeam: 'T05', status: 'IDLE', lastEventAt: null }),
+          sourceOverview({ sourceTeam: 'T07', status: 'DISABLED', enabled: false }),
+        ]),
+        [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
+      });
+
+      expect(text()).toContain('Todo en orden');
+      expect(host().querySelector('app-attention-queue .row')).toBeNull();
+      const status = TestBed.inject(BackofficeStatusService);
+      expect(status.sourcesNeedingAttention()).toBe(0);
+      // The turned-off source is not one of the sources the reading counts.
+      expect(statTexts()[3]).toContain('de 2 fuentes');
+      expect(statTexts()[3]).toContain('Ninguna necesita atención');
+    });
+
+    it('reads the same overview as the data monitor: the whole history', async () => {
+      create('all');
+      await settle();
+
+      expect(requested.some(url => url.includes(`${FRESHNESS}?all=true`))).toBe(true);
+      expect(requested.some(url => url.includes('/reports/health/freshness'))).toBe(false);
     });
 
     it('says everything is fine when nothing needs attention', async () => {
       create('all');
       await settle({
         ...HEALTHY,
-        [ALERTS]: [],
-        [FRESHNESS]: [source('T02', false, 5)],
+        [ALERTS_PAGE(0)]: alertPage([]),
+        [FRESHNESS]: ingestionOverview([source('T02', false, 5)]),
         [PLATFORM]: [kpi(null, 90)],
         [OVERVIEW]: overview('AVAILABLE', [0, 2, 10]),
       });
@@ -1177,13 +1412,17 @@ describe('AdminDashboardHomeComponent', () => {
       expect(rows).toEqual(['Redes70%', 'Programación IV90%']);
     });
 
-    it('shows a stale source with the word that says so', async () => {
+    it('shows each source with the state the data monitor gives it, what needs attention first', async () => {
       create('all');
       await settle();
 
       const rows = Array.from(host().querySelectorAll('.fresh-row'));
-      expect(rows.map(row => row.querySelector('.late') !== null)).toEqual([false, true]);
-      expect(rows[1].textContent).toContain('Atrasada');
+      expect(rows.map(row => row.querySelector('.source')?.textContent?.trim())).toEqual([
+        'Desafíos',
+        'Cursos',
+      ]);
+      expect(rows[0].querySelector('generic-status-label')?.textContent).toContain('Sin conexión');
+      expect(rows[1].querySelector('generic-status-label')?.textContent).toContain('Funcionando');
     });
 
     it('shows a loading state in each block until its data arrives', () => {
@@ -1215,7 +1454,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('fails the queue when the alerts cannot be read, rather than saying all is fine', async () => {
       create('all');
-      await settle({ ...HEALTHY, [ALERTS]: FAIL });
+      await settle({ ...HEALTHY, [ALERTS_PAGE(0)]: FAIL });
 
       const queue = host().querySelector('#attention-title')?.closest('section');
       expect(queue?.textContent).toContain('No se pudieron cargar estos datos.');
@@ -1235,7 +1474,7 @@ describe('AdminDashboardHomeComponent', () => {
 
     it('retries only alerts from the attention queue', async () => {
       create('all');
-      await settle({ ...HEALTHY, [ALERTS]: FAIL });
+      await settle({ ...HEALTHY, [ALERTS_PAGE(0)]: FAIL });
 
       host()
         .querySelector<HTMLElement>('#attention-title')
@@ -1352,7 +1591,11 @@ describe('AdminDashboardHomeComponent', () => {
       /** An organization with one course and nothing else: no students, teacher, alerts nor surveys. */
       const EMPTY_COURSE: Responses = {
         ...HEALTHY,
+<<<<<<< HEAD
         [ALERTS]: [],
+=======
+        [ALERTS_PAGE(0)]: alertPage([]),
+>>>>>>> origin/develop
         [PLATFORM]: [],
         [COURSE_CATALOG]: courseCatalog([{ id: 'C-EMPTY', name: 'Curso vacío' }]),
         [panelOf('C-EMPTY')]: NOT_FOUND,
@@ -1781,10 +2024,13 @@ describe('AdminDashboardHomeComponent', () => {
   });
 
   describe('for a GESTOR', () => {
+    const WHITELIST_PENDING = '/users/whitelist/requests/paged?status=PENDING&page=0&size=1';
+
     it('mounts the gestor home without loading ADMIN-only metrics', () => {
       create(['manageUsers', 'manageWhitelist']);
       expect(host().querySelector('app-manager-home')).not.toBeNull();
       expect(host().querySelector('a.stat')).toBeNull();
+      http.expectOne(request => request.urlWithParams.includes(WHITELIST_PENDING));
       http.expectNone(() => true);
     });
 
@@ -1792,6 +2038,15 @@ describe('AdminDashboardHomeComponent', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
         create(['manageUsers', 'manageWhitelist']);
+        http
+          .expectOne(request => request.urlWithParams.includes(WHITELIST_PENDING))
+          .flush({
+            content: [],
+            page: 0,
+            size: 1,
+            totalElements: 0,
+            totalPages: 0,
+          });
 
         vi.advanceTimersByTime(HOME_REFRESH_MS * 2);
         fixture.detectChanges();
@@ -1887,7 +2142,7 @@ describe('AdminDashboardHomeComponent', () => {
         expect(host().querySelector('a.stat')).toBeNull();
         expect(status.activeAlerts.status()).toBe('idle');
         expect(status.activeAlertCount()).toBe(0);
-        expect(status.staleSourceCount()).toBe(0);
+        expect(status.sourcesNeedingAttention()).toBe(0);
         expect(fixture.componentInstance.highRiskStudents()).toBeNull();
         expect(fixture.componentInstance.studentsInCourse()).toBe(0);
         expect(fixture.componentInstance.recentChanges()).toEqual([]);
@@ -1953,6 +2208,218 @@ describe('AdminDashboardHomeComponent', () => {
       // THEN: it asked again, and the changes of the first organization are not left on screen
       expect(requested.some(url => url.includes(AUDIT))).toBe(true);
       expect(fixture.componentInstance.recentChanges()).toEqual([]);
+    });
+  });
+  describe('course picker synchronization and dashboard navigation', () => {
+    it('propagates courseId when a specific course is selected and omits it for all courses in dashboardCourseQueryParams and dashboardAllQueryParams', async () => {
+      create('all');
+      await settle();
+
+      // Platform mode (All courses)
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({ tab: 'courses' });
+      expect(fixture.componentInstance.dashboardAllQueryParams()).toBeUndefined();
+
+      const viewAllLink = host().querySelector<HTMLAnchorElement>(
+        '.dashboard-shortcuts .panel-head a',
+      );
+      expect(viewAllLink?.getAttribute('href')).toBe('/admin/dashboards');
+
+      const courseShortcut = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(courseShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=courses');
+
+      // Specific course selected
+      fixture.componentInstance.selectCourse('C-1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+        courseId: 'C-1',
+      });
+      expect(fixture.componentInstance.dashboardAllQueryParams()).toEqual({
+        courseId: 'C-1',
+      });
+
+      expect(viewAllLink?.getAttribute('href')).toBe('/admin/dashboards?courseId=C-1');
+      expect(courseShortcut?.getAttribute('href')).toBe(
+        '/admin/dashboards?tab=courses&courseId=C-1',
+      );
+
+      // Other tabs preserve their queryParams
+      const userShortcut = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      const accountingShortcut =
+        host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[2];
+      expect(userShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
+      expect(accountingShortcut?.getAttribute('href')).toBe('/admin/dashboards?tab=accounting');
+    });
+
+    it('consumes overviewResource in platform mode and does not request panelResource', async () => {
+      create('all');
+      await settle();
+
+      expect(fixture.componentInstance.canReadPlatformOverview()).toBe(true);
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(requested.some(url => url.includes('/reports/courses/'))).toBe(false);
+    });
+
+    it('consumes panelResource with specific course and does not request overviewResource', async () => {
+      create('all', {}, { courseId: 'C-1' });
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+
+      expect(requested.some(url => url.includes(panelOf('C-1')))).toBe(true);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+    });
+
+    it('handles reactive transitions across Course A -> Course B -> All courses while discarding stale data immediately', async () => {
+      create('all', {}, { courseId: 'C-1' });
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.highRiskStudents()).toBe(6);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+        courseId: 'C-1',
+      });
+
+      // Transition to Course B
+      requested = [];
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
+      expect(fixture.componentInstance.highRiskStudents()).toBe(1);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({
+        tab: 'courses',
+        courseId: 'C-2',
+      });
+      expect(requested.some(url => url.includes(panelOf('C-2')))).toBe(true);
+      expect(requested.some(url => url.includes(panelOf('C-1')))).toBe(false);
+
+      // Transition to All courses
+      requested = [];
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.highRiskStudents()).toBe(4);
+      expect(fixture.componentInstance.dashboardCourseQueryParams()).toEqual({ tab: 'courses' });
+      expect(fixture.componentInstance.dashboardAllQueryParams()).toBeUndefined();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+    });
+
+    it('scopes dashboard previews to the selected course and reverts to platform metrics on all courses', async () => {
+      const getCourseMetricsSpy = vi
+        .fn()
+        .mockImplementation((from?: string, to?: string, courseId?: string) =>
+          of({
+            totalCourses: courseId ? 1 : 3,
+            ...COURSE_CONTRACT_FIELDS,
+            activeCourses: 1,
+            plannedCourses: 0,
+            finishedCourses: 0,
+            statusDistribution: [{ label: 'ACTIVE', value: 1 }],
+          }),
+        );
+      const getUserMetricsSpy = vi
+        .fn()
+        .mockImplementation((from?: string, to?: string, courseId?: string) =>
+          of({
+            totalUsers: courseId ? 5 : 17,
+            ...USER_CONTRACT_FIELDS,
+            activeUsers: courseId ? 5 : 16,
+            roleDistribution: [{ label: 'STUDENT', value: courseId ? 5 : 17 }],
+            statusDistribution: [{ label: 'ACTIVE', value: courseId ? 5 : 16 }],
+          }),
+        );
+
+      create('all', {
+        getCourseMetrics: getCourseMetricsSpy,
+        getUserMetrics: getUserMetricsSpy,
+      });
+      await settle();
+
+      // Initial mode: All courses (null) -> calls with undefined
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+
+      // Select course C-1 -> calls with 'C-1'
+      fixture.componentInstance.selectCourse('C-1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-1');
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-1');
+
+      // Select course C-2 -> calls with 'C-2'
+      fixture.componentInstance.selectCourse('C-2');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-2');
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-2');
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, 'C-2');
+
+      // Switch back to All courses ('') -> calls with undefined
+      fixture.componentInstance.selectCourse('');
+      fixture.detectChanges();
+      await settle();
+
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(getCourseMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+      expect(getUserMetricsSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
+    });
+
+    it('performs silent fallback to default view when initial URL courseId is invalid', async () => {
+      create('all', {}, { courseId: 'INVALID-COHORT-ID' });
+      await settle();
+
+      // Silent fallback to platform overview for global admin
+      expect(fixture.componentInstance.selectedCourse()).toBeNull();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+
+      // No panel request was made for the invalid course
+      http.expectNone(request => request.url.includes('INVALID-COHORT-ID'));
+      expect(host().querySelector('.generic-callout[tone="danger"]')).toBeNull();
+    });
+
+    it('preserves multi-organization scope path on dashboard links for organization admins', async () => {
+      const url = vi.spyOn(Router.prototype, 'url', 'get').mockReturnValue('/o/tup/admin');
+      try {
+        create(['editGlobalConfig']);
+        await settle();
+
+        const viewAllLink = host().querySelector<HTMLAnchorElement>(
+          '.dashboard-shortcuts .panel-head a',
+        );
+        expect(viewAllLink?.getAttribute('href')).toBe('/o/tup/admin/dashboards?courseId=C-1');
+
+        const shortcuts = Array.from(
+          host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut'),
+        );
+        expect(shortcuts.map(link => link.getAttribute('href'))).toEqual([
+          '/o/tup/admin/dashboards?tab=users',
+          '/o/tup/admin/dashboards?tab=courses&courseId=C-1',
+          '/o/tup/admin/dashboards?tab=accounting',
+        ]);
+      } finally {
+        url.mockRestore();
+      }
     });
   });
 });

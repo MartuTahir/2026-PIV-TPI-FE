@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { Observable } from 'rxjs';
 
@@ -48,6 +48,7 @@ import { chestCountText } from '../../data-access/chest-count.text';
 import { ChestCommand, chestCommandFailure } from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { createMarketCelebration } from '../../data-access/market-celebration';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
@@ -60,6 +61,7 @@ import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-
 const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
+
 /** tpi-market answers a longer term with 400 VALIDATION_TOO_LONG (`ChestLimits.MAX_SEARCH_LENGTH`). */
 const SEARCH_MAX_LENGTH = 100;
 /** The empty state quotes at most this much of the term, so a long one does not take over the card. */
@@ -104,7 +106,9 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestsManagePageComponent {
+  readonly celebration = createMarketCelebration<number>();
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly chestService = inject(ChestManageService);
   private readonly contextService = inject(CourseMarketContextService);
   private readonly permissions = inject(PermissionsService);
@@ -223,7 +227,7 @@ export class ChestsManagePageComponent {
     })),
   );
 
-  protected readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'publish'));
+  readonly createLink = computed(() => this.link(this.courseId(), 'chests', 'new'));
 
   protected readonly countLabel = computed(() => chestCountText(this.totalElements(), this.i18n));
 
@@ -262,6 +266,11 @@ export class ChestsManagePageComponent {
       const lastPage = Math.max(0, response.page.totalPages - 1);
       if (untracked(() => this.page()) > lastPage) this.page.set(lastPage);
     });
+  }
+
+  protected openChest(id: number, edit = false): void {
+    const segments = edit ? [id, 'edit'] : [id];
+    void this.router.navigate(this.link(this.courseId(), 'chests', ...segments));
   }
 
   protected onViewModeChange(mode: ViewMode): void {
@@ -396,6 +405,7 @@ export class ChestsManagePageComponent {
     this.focusStableTarget();
     this.request(command, chest.chestId).subscribe({
       next: () => {
+        if (command === 'publish' || command === 'reactivate') this.celebration.play(chest.chestId);
         this.inFlight.set(null);
         this.opener = null;
         this.toast.success(

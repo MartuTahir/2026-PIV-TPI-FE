@@ -26,10 +26,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe, type I18nParams } from '../../i18n';
+import { TokenStoreService } from '../../services/token-store.service';
 import { HELP_MASCOT_SOURCE, HelpMascot, HelpTopic } from './help-hint.models';
 import { HelpMascotStage } from './mascot/help-mascot-stage.service';
 import { petSpec } from './mascot/help-mascot.catalog';
 import type { StageArea } from './mascot/help-mascot.renderer';
+import { StaffHintComponent } from './staff-hint.component';
 
 /** Width in px of the free column beside the pop where the mascot stands. */
 const MASCOT_COLUMN = 112;
@@ -53,12 +55,31 @@ const POP_WIDTH = 288;
  *
  * When an authenticated student has an equipped pet in the 20-pet catalog (`HELP_MASCOT_SOURCE`),
  * the 3D mascot flies in from the info button to stand beside the popover and reacts to each step.
+ *
+ * The step-by-step help with the mascot is for the student. Whoever has a staff role (professor,
+ * manager or admin) gets `StaffHintComponent` instead: all the steps joined in one text, in a quiet
+ * tooltip. The screens do not choose: they all write `<app-help-hint>` and this decides by role.
  */
 @Component({
   selector: 'app-help-hint',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
+  imports: [
+    GenericButton,
+    GenericIcon,
+    GenericPopover,
+    GenericStatusIcon,
+    GenericTitle,
+    StaffHintComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The pop is opened by a click or a key press, and a mouse over, a touch or the focus always come
+  // first: that is when the position of the button is read.
+  host: {
+    '(pointerenter)': 'refreshAlignment()',
+    '(pointerdown)': 'refreshAlignment()',
+    '(focusin)': 'refreshAlignment()',
+  },
   templateUrl: './help-hint.component.html',
   styleUrl: './help-hint.component.css',
 })
@@ -72,6 +93,19 @@ export class HelpHintComponent {
   private readonly mascotSource = inject(HELP_MASCOT_SOURCE);
   private readonly stage = inject(HelpMascotStage);
   private readonly appearance = inject(AppearanceService);
+  private readonly tokenStore = inject(TokenStoreService);
+
+  /**
+   * True for anyone with a staff role. It matches the role the shell picks (`primaryRole`: ADMIN,
+   * GESTOR, PROFESSOR, then STUDENT): a session with any role besides STUDENT is staff. A student,
+   * or a page with no session (e.g. the 2FA step), keeps the full help.
+   */
+  protected readonly staff = computed(() => {
+    // A screen's spec may replace the session with a stub that has no roles: that reads as a student.
+    const roles: readonly string[] | undefined =
+      typeof this.tokenStore?.roles === 'function' ? this.tokenStore.roles() : undefined;
+    return Array.isArray(roles) && roles.some(role => role !== 'STUDENT');
+  });
 
   /** What to explain, as translation keys. Leave it unset to pass `title` and `steps` instead. */
   readonly topic = input<HelpTopic | null>(null);
@@ -85,8 +119,8 @@ export class HelpHintComponent {
   /** Already translated steps, used when there is no `topic`. */
   readonly steps = input<readonly string[]>([]);
 
-  /** Size of the "i" in px; 16 by default. Its touch target stays at least 24 x 24 px. */
-  readonly iconSize = input(16);
+  /** Size of the "i" in px; 12 by default. Its touch target stays at least 24 x 24 px. */
+  readonly iconSize = input(12);
 
   /** Accessible name of the button; by default "Ayuda: <title>". */
   readonly buttonLabel = input('');
@@ -96,6 +130,21 @@ export class HelpHintComponent {
    * that places the button at the right edge can ask for `left`.
    */
   readonly placement = input<PopoverPlacement>('right');
+
+  /** Alignment along the side: 'auto' (default) picks 'end' when in the bottom half of the viewport so side placement fits without falling back to top. */
+  readonly alignment = input<'start' | 'center' | 'end' | 'auto'>('auto');
+
+  /**
+   * Where the button sits when the person is about to open the help: 'end' in the lower part of the
+   * window, 'start' in the upper part. It is measured at that moment (see `refreshAlignment`)
+   * because the position of a button is not a signal: it changes with the scroll and the layout.
+   */
+  private readonly autoAlignment = signal<'start' | 'end'>('start');
+
+  protected readonly effectiveAlignment = computed<'start' | 'center' | 'end'>(() => {
+    const align = this.alignment();
+    return align === 'auto' ? this.autoAlignment() : align;
+  });
 
   protected readonly open = signal(false);
   /** Current step. It goes back to the first one when the topic changes. */
@@ -146,6 +195,19 @@ export class HelpHintComponent {
   protected readonly triggerText = computed(() => {
     this.i18n.lang();
     return this.buttonLabel() || this.i18n.t('core.helpHint.trigger', { topic: this.titleText() });
+  });
+  /**
+   * What staff reads in the tooltip: the short text of the topic (`staffKey`) when it has one, or
+   * else every step joined in one text, in order.
+   */
+  protected readonly staffText = computed(() => {
+    this.i18n.lang();
+    const key = this.topic()?.staffKey;
+    if (key) return this.i18n.t(key, this.params());
+    return this.stepTexts()
+      .map(text => text.trim())
+      .filter(text => text.length > 0)
+      .join(' ');
   });
   protected readonly total = computed(() => this.stepTexts().length);
   protected readonly stepText = computed(() => this.stepTexts()[this.index()]);
@@ -248,6 +310,15 @@ export class HelpHintComponent {
     });
 
     inject(DestroyRef).onDestroy(() => this.takeMascotDown());
+  }
+
+  /** Reads where the button is now and keeps the side the pop should grow towards. */
+  protected refreshAlignment(): void {
+    if (this.alignment() !== 'auto') return;
+    const button = this.buttonRect();
+    const view = this.document.defaultView;
+    if (!button || !view) return;
+    this.autoAlignment.set(button.top > view.innerHeight * 0.55 ? 'end' : 'start');
   }
 
   /** Forward; on the last step it closes (the Enter key; the right arrow is disabled there). */

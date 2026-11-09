@@ -17,7 +17,7 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericEmptyState,
-  GenericSpinner,
+  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 import { RegionalFormatService } from '../../../../../core/format';
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
@@ -124,7 +124,7 @@ const isQuiet = (view: QuestionView): boolean =>
     GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
-    GenericSpinner,
+    GenericPageLoading,
     IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
@@ -180,14 +180,18 @@ const isQuiet = (view: QuestionView): boolean =>
         }
       </div>
       <div class="detail-page" [attr.aria-busy]="detail.isLoading()">
-        @if (detail.isLoading() && !detail.value()) {
-          <generic-spinner [label]="'integrity.loading' | t" />
-        } @else if (detail.error()) {
+        <generic-page-loading
+          [title]="'integrity.loading' | t"
+          [level]="2"
+          [loading]="detail.isLoading() && !detail.value()"
+        />
+        <!-- A retry keeps the old error until it settles: it waits under the page loading. -->
+        @if (detail.error() && !detail.isLoading()) {
           <generic-empty-state
             [title]="'integrity.errorTitle' | t"
             [description]="'integrity.detailErrorDescription' | t"
           >
-            <generic-button variant="ghost" (click)="detail.reload()">
+            <generic-button action variant="ghost" size="sm" (click)="detail.reload()">
               {{ 'integrity.retry' | t }}
             </generic-button>
           </generic-empty-state>

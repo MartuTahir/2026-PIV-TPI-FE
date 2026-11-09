@@ -94,6 +94,15 @@ generic-tabs {
   overflow-wrap: anywhere;
 }
 
+<<<<<<< HEAD
+=======
+/* The "and N more" row ends the list as plain text: no marker, quieter than the issues. */
+.issue-more {
+  list-style: none;
+  color: var(--tpi-text-secondary);
+}
+
+>>>>>>> origin/develop
 .ai-steps {
   margin: 0;
   padding-inline-start: var(--space-4);

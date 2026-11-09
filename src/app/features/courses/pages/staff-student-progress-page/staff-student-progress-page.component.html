@@ -7,6 +7,17 @@
         [description]="'dashboard.studentProgress.staff.notInCourse.body' | t"
       />
     } @else {
+      @if (participant.error()) {
+        <generic-callout
+          tone="danger"
+          [title]="'dashboard.studentProgress.staff.rosterError.title' | t"
+        >
+          <p>{{ 'dashboard.studentProgress.staff.rosterError.body' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="participant.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
       @if (groups().length > 1) {
         @if (needsGroup()) {
           <generic-callout tone="info" [title]="'dashboard.studentProgress.staff.group.title' | t">

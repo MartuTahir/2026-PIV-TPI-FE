@@ -3,6 +3,7 @@ import {
   AccountingItem,
   CourseAccounting,
   CourseRef,
+  goesIntoExams,
   ITEM_SCOPE_SECTIONS,
   ItemScope,
 } from '../accounting.models';
@@ -22,14 +23,11 @@ const KNOWN_SCOPES: ReadonlySet<string> = new Set(
 );
 
 /**
- * Scope of an item: a null one means any challenge, as Accounting reads it.
- * @returns the scope, or `null` for a value outside the closed set
+ * Scope of an item; Accounting always sends one of the closed set.
+ * @returns the scope, or `null` for a missing value or one outside the closed set
  */
 function scopeOf(raw: string | null | undefined): ItemScope | null {
-  if (raw === null || raw === undefined) {
-    return 'ALL';
-  }
-  return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : null;
+  return raw && KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : null;
 }
 
 /** Rows Accounting stores, a closed set. */
@@ -50,9 +48,11 @@ function rowOf(raw: string | null | undefined): BackendEquipmentRow | null {
  * @returns each unexpected scope once, in the order they appear
  */
 export function unknownScopes(items: readonly BackendEquipSummaryItem[]): string[] {
+  // A missing scope breaks the contract too, so it is reported (as `null`) like any other.
   const unknown = items
     .map((item): string | null | undefined => item.applicableChallengeScope)
-    .filter((raw): raw is string => typeof raw === 'string' && scopeOf(raw) === null);
+    .filter(raw => scopeOf(raw) === null)
+    .map(raw => String(raw ?? null));
   return [...new Set(unknown)];
 }
 
@@ -71,11 +71,13 @@ type OwnedInstance = BackendEquipSummaryItem &
  * Units count as the same item when they come from the same catalog item and have the
  * same charges left: two shields with 2 and 1 uses left are shown apart. Two units the professor
  * drew differently in Mercado (another shape or colour, tpi-accounting#390) are shown apart too;
- * a unit without a chosen icon keeps the key it had before, so nothing keyed by it changes.
+ * a unit without a chosen icon keeps the key it had before, so nothing keyed by it changes. A unit
+ * kept out of exams is never grouped with one that goes into them (tpi-accounting#470).
  */
 function groupKey(instance: BackendEquipSummaryItem): string {
   const catalog = instance.catalogItemId ?? `${instance.itemType}:${instance.itemName}`;
-  const key = `${catalog}:${instance.remainingUses ?? ''}`;
+  const base = `${catalog}:${instance.remainingUses ?? ''}`;
+  const key = goesIntoExams(instance) ? base : `${base}:no-exams`;
   const { iconShape, iconVariant } = instance;
   return iconShape == null && iconVariant == null
     ? key
@@ -118,6 +120,7 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
       scope,
+      ...(!goesIntoExams(instance) ? { usableInExams: false } : {}),
       quantity: 1,
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),

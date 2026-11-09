@@ -21,12 +21,16 @@ const view = (): RefactoringEvidenceView =>
         styleScore: 60,
         cyclomaticComplexity: 12,
         maxNestingDepth: 4,
+        complexityIssueCount: 2,
+        styleIssueCount: 1,
       },
       submitted: {
         complexityScore: 50,
         styleScore: 58,
         cyclomaticComplexity: 9,
         maxNestingDepth: 3,
+        complexityIssueCount: 1,
+        styleIssueCount: 2,
       },
       delta: { complexityImprovementPct: 25, styleRegressionPct: 3.33 },
       thresholds: { minComplexityImprovementPct: 10, maxStyleRegressionPct: 5 },
@@ -72,6 +76,8 @@ describe('RefactoringEvidenceComponent', () => {
     expect(root.textContent).toContain('8 de 8');
     expect(root.textContent).toContain('Cumple la política');
     expect(root.textContent).toContain('Complejidad (0-100)');
+    expect(root.textContent).toContain('Hallazgos de complejidad');
+    expect(root.textContent).toContain('Hallazgos de estilo');
     expect(root.textContent).toContain('50');
     expect(root.textContent).toContain('25,00 %');
     expect(root.textContent).toContain('10 %');
@@ -126,6 +132,23 @@ describe('RefactoringEvidenceComponent', () => {
     expect(elementOf(fixture).textContent).toContain(
       'No hay métricas de mantenibilidad disponibles para esta corrección.',
     );
+  });
+
+  it('keeps an unavailable issue count unavailable instead of turning it into zero', () => {
+    const unavailable = refactoringEvidenceView({
+      behavior: { preserved: true, testsPassed: 1, testsTotal: 1 },
+      maintainability: {
+        baseline: { complexityScore: 40, complexityIssueCount: null },
+        submitted: { complexityScore: 50, complexityIssueCount: null },
+        delta: {},
+        thresholds: {},
+        improved: true,
+      },
+    })!;
+    render({ evidence: unavailable });
+
+    expect(elementOf(fixture).textContent).toContain('Hallazgos de complejidad');
+    expect(elementOf(fixture).textContent).toContain('—');
   });
 
   it('shows a loading skeleton while the correction is read', () => {

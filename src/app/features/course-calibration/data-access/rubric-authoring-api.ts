@@ -142,6 +142,7 @@ export class RubricAuthoringService {
   }
 
   private casesPath(courseId: string, rubricVersionId: string, rest: string): string {
+<<<<<<< HEAD
     return `${coursePath(courseId)}/rubric-packs/${encodeURIComponent(rubricVersionId)}/golden-set-authoring/${rest}`;
   }
 
@@ -208,6 +209,81 @@ export class RubricAuthoringService {
   }
 
   /**
+=======
+    const version = encodeURIComponent(rubricVersionId);
+    // The admin's institutional template has the same routes under /admin/rubric-templates.
+    return courseId === PLATFORM_SCOPE
+      ? `/llm/admin/rubric-templates/${version}/golden-set-authoring/${rest}`
+      : `${coursePath(courseId)}/rubric-packs/${version}/golden-set-authoring/${rest}`;
+  }
+
+  /**
+   * New test cases with AI for a published rubric (or, for `PLATFORM_SCOPE`, an institutional
+   * template): the prompt already loaded with the rubric.
+   */
+  previewCasesPrompt(
+    courseId: string,
+    rubricVersionId: string,
+    caseCount: number,
+  ): Observable<RubricPromptPreview> {
+    return this.http.post<RubricPromptPreview>(
+      this.casesPath(courseId, rubricVersionId, 'prompt-previews'),
+      { case_count: caseCount },
+      QUIET_WIRE,
+    );
+  }
+
+  casesExternalTemplate(
+    courseId: string,
+    rubricVersionId: string,
+    userPrompt: string,
+    caseCount: number,
+  ): Observable<GoldenCasesExternalTemplate> {
+    return this.http.post<GoldenCasesExternalTemplate>(
+      this.casesPath(courseId, rubricVersionId, 'external-templates'),
+      { user_prompt: userPrompt, case_count: caseCount },
+      QUIET_WIRE,
+    );
+  }
+
+  validateCasesExternal(
+    courseId: string,
+    rubricVersionId: string,
+    pastedText: string,
+  ): Observable<GoldenCasesExternalValidation> {
+    return this.http.post<GoldenCasesExternalValidation>(
+      this.casesPath(courseId, rubricVersionId, 'external-validations'),
+      { pasted_text: pastedText },
+      QUIET_WIRE,
+    );
+  }
+
+  requestCasesProposal(
+    courseId: string,
+    rubricVersionId: string,
+    input: GoldenCasesProposalInput,
+    idempotencyKey: string,
+  ): Observable<RubricAssistJob<GoldenCasesBundle>> {
+    return this.http.post<RubricAssistJob<GoldenCasesBundle>>(
+      this.casesPath(courseId, rubricVersionId, 'proposals'),
+      input,
+      idempotent(idempotencyKey, QUIET_WIRE),
+    );
+  }
+
+  casesProposal(
+    courseId: string,
+    rubricVersionId: string,
+    id: string,
+  ): Observable<RubricAssistJob<GoldenCasesBundle>> {
+    return this.http.get<RubricAssistJob<GoldenCasesBundle>>(
+      this.casesPath(courseId, rubricVersionId, `proposals/${encodeURIComponent(id)}`),
+      QUIET_WIRE,
+    );
+  }
+
+  /**
+>>>>>>> origin/develop
    * New test cases for a published rubric (by hand or with AI): they are published prepared for it
    * and its calibration starts (`POST rubric-packs/{versionId}/golden-set-confirmations`).
    */

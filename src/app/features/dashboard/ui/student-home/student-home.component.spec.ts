@@ -1,3 +1,8 @@
+<<<<<<< HEAD
+=======
+import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
+import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
+>>>>>>> origin/develop
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -10,6 +15,11 @@ import { AppearanceService } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+<<<<<<< HEAD
+=======
+import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
+import type { MascotKind } from '../../../../core/mascot/mascot.models';
+>>>>>>> origin/develop
 import { MyAttempt, MyAttemptsQuery } from '../../../challenges/data-access/my-attempts.models';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
@@ -70,6 +80,10 @@ describe('StudentHomeComponent', () => {
   let open: MyAttempt[];
   let stats: Map<string, StudentCourseStats>;
   let saved: Map<string, string>;
+<<<<<<< HEAD
+=======
+  const appMascot = signal<MascotKind>('ROBOT');
+>>>>>>> origin/develop
 
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -79,7 +93,28 @@ describe('StudentHomeComponent', () => {
     TestBed.configureTestingModule({
       imports: [StudentHomeComponent],
       providers: [
+<<<<<<< HEAD
         provideRouter([]),
+=======
+        {
+          provide: AttemptLifeOutcomeService,
+          useValue: {
+            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
+              of({
+                kind: 'confirmed',
+                attemptId,
+                status: 'CONFIRMED_NO_LOSS',
+                outcome: 'no-loss',
+                lifeDelta: 0,
+                reason: null,
+                resultRevision: 1,
+                confirmedAt: null,
+              }),
+          },
+        },
+        provideRouter([]),
+        { provide: MascotVisibilityService, useValue: { appMascot } },
+>>>>>>> origin/develop
         provideSpanishI18n(),
         { provide: AppearanceService, useValue: { appearance: signal('arcade') } },
         {
@@ -150,6 +185,10 @@ describe('StudentHomeComponent', () => {
     open = [];
     stats = new Map();
     saved = new Map();
+<<<<<<< HEAD
+=======
+    appMascot.set('ROBOT');
+>>>>>>> origin/develop
   });
 
   it('welcomes a student without courses and hides the blocks without data', () => {
@@ -159,6 +198,38 @@ describe('StudentHomeComponent', () => {
     expect(text()).not.toContain('Tu progreso');
   });
 
+<<<<<<< HEAD
+=======
+  it('keeps the robot beside the speech bubble when the organization has one', () => {
+    render([cohort('cohort-1', 'Base de Datos')]);
+
+    const hero = (fixture.nativeElement as HTMLElement).querySelector('.hero');
+    expect(hero?.querySelector('app-platform-mascot.robot')).not.toBeNull();
+    expect(hero?.classList).not.toContain('no-mascot');
+  });
+
+  it('gives the whole row to the speech bubble when the organization has no mascot', () => {
+    appMascot.set('NONE');
+    render([cohort('cohort-1', 'Base de Datos')]);
+
+    const hero = (fixture.nativeElement as HTMLElement).querySelector('.hero');
+    expect(hero?.querySelector('app-platform-mascot')).toBeNull();
+    expect(hero?.classList).toContain('no-mascot');
+    expect(hero?.querySelector('.bubble')).not.toBeNull();
+    expect(text()).toContain('¡Ya estás en Base de Datos!');
+  });
+
+  it('does the same for the first-course welcome, the other layout of the row', () => {
+    appMascot.set('NONE');
+    render([]);
+
+    const hero = (fixture.nativeElement as HTMLElement).querySelector('.hero');
+    expect(hero?.classList).toContain('first');
+    expect(hero?.classList).toContain('no-mascot');
+    expect(text()).toContain('¡Bienvenido, Ada!');
+  });
+
+>>>>>>> origin/develop
   it('points a student with a course and no attempts to the first challenge', () => {
     render([cohort('cohort-1', 'Base de Datos')]);
 

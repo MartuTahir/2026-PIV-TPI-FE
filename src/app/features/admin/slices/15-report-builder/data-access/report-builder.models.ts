@@ -51,6 +51,7 @@ export const METRIC_SOURCE_NAMES: Readonly<Partial<Record<string, string>>> = TE
 
 /** Reason of a metric its source never supplies, when the generic one would say too little. */
 export const NOT_PROVIDED_REASONS: Readonly<Partial<Record<ReportMetric, string>>> = {
+  // i18n-exempt: Spanish fallback; the dictionaries hold the translation
   AI_TUTOR_USAGE: 'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
 };
 
@@ -91,6 +92,7 @@ export interface TemplateSaveRequest {
 }
 
 /** Shown when the user tries to save a template without a name. */
+// i18n-exempt: Spanish fallback; the dictionaries hold the translation
 export const TEMPLATE_NAME_REQUIRED_MESSAGE = 'Poné un nombre para la plantilla.';
 
 /**

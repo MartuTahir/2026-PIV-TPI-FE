@@ -1,7 +1,9 @@
-import { ItemIconVariant } from '@2026-p4-fe/ui';
-
 import { I18nPort } from '../../../core/i18n';
 import { chestIconOf } from './chest-icon';
+<<<<<<< HEAD
+=======
+import type { ItemIconColor } from './item-icon';
+>>>>>>> origin/develop
 import { ChestEditorAction } from './chest-manage-display';
 import {
   ChestLimitPeriod,
@@ -80,7 +82,11 @@ export interface ChestEditorFormValue {
   readonly limitMax: string;
   readonly limitPeriod: ChestLimitPeriod;
   readonly iconShape: number;
+<<<<<<< HEAD
   readonly iconVariant: ItemIconVariant;
+=======
+  readonly iconVariant: ItemIconColor;
+>>>>>>> origin/develop
   readonly rarityWeights: ChestEditorRarityWeights;
   readonly prizes: readonly ChestEditorPrize[];
 }

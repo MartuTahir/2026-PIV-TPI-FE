@@ -41,6 +41,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -86,9 +87,10 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { foldText } from '../../../../core/utils/fold-text';
 
-/** Rows per catalog page; the side panel height is sized for it. */
-const CATALOG_PAGE_SIZE = 5;
+/** Rows per catalog page by presentation: the platform standard is 10 in list, 12 in cards. */
+const CATALOG_PAGE_SIZES: Record<ViewMode, number> = { list: 10, cards: 12 };
 /** Largest page supported by the challenge service, used to search all loaded titles. */
 const CATALOG_SEARCH_SIZE = 100;
 
@@ -154,12 +156,8 @@ export class ChallengeListPageComponent {
   private readonly permissionsService = inject(PermissionsService);
   private readonly authoringParameters = inject(AuthoringParametersService);
 
-  /** The base XP could not be loaded, which leaves its field blocked. */
-  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
-
-  protected retryXpParameters(): void {
-    this.authoringParameters.reload();
-  }
+  /** Success is announced here; the callouts above the catalog are for persistent errors. */
+  private readonly toast = inject(ToastService);
   private readonly poolCounts = inject(ChallengePoolCountService);
   /** Pool rows per challenge across the teacher's cohorts, for the variant badge of the catalog. */
   readonly variantCounts = this.poolCounts.variantCounts;
@@ -191,9 +189,12 @@ export class ChallengeListPageComponent {
       this.permissionsService.can('listOwnCohorts'),
   );
 
+  /** Cards or list presentation of the same challenges; switching keeps the visible rows in place. */
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(CATALOG_VIEW_KEY, 'list'));
+
   readonly activeFilters = signal<ChallengeFilters>({
     ...DEFAULT_CHALLENGE_FILTERS,
-    size: CATALOG_PAGE_SIZE,
+    size: CATALOG_PAGE_SIZES[this.viewMode()],
   });
   readonly material = signal('ALL');
   /** Title query applied locally after typing pauses. */
@@ -205,8 +206,6 @@ export class ChallengeListPageComponent {
   });
   readonly filtersOpen = signal(false);
   readonly filtersPanelId = 'challenge-catalog-filters';
-  /** Cards or list presentation of the same challenges; switching keeps filters and page. */
-  readonly viewMode = signal<ViewMode>(readPersistedViewMode(CATALOG_VIEW_KEY, 'list'));
   /** Id of the details region disclosed by the row triggers (`aria-controls` target). */
   readonly panelId = CATALOG_PANEL_ID;
 
@@ -576,10 +575,16 @@ export class ChallengeListPageComponent {
     }));
   }
 
-  /** Switching the layout keeps the filters, the page and the loaded data. */
+  /** Switching the layout keeps the filters and the first visible row: the page size changes. */
   setViewMode(mode: ViewMode): void {
+    const previous = this.viewMode();
     this.viewMode.set(mode);
     persistViewMode(CATALOG_VIEW_KEY, mode);
+    if (mode === previous) return;
+    const size = CATALOG_PAGE_SIZES[mode];
+    const current = this.activeFilters();
+    if (current.size === size) return;
+    this.updateFilters({ size, page: Math.floor((current.page * current.size) / size) });
   }
 
   /** Every criterion resetFilters clears, so the reset button count matches what it undoes. */
@@ -597,7 +602,10 @@ export class ChallengeListPageComponent {
 
   resetFilters(): void {
     this.clearSelection();
-    this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: CATALOG_PAGE_SIZE });
+    this.activeFilters.set({
+      ...DEFAULT_CHALLENGE_FILTERS,
+      size: CATALOG_PAGE_SIZES[this.viewMode()],
+    });
     this.material.set('ALL');
   }
 
@@ -804,12 +812,14 @@ export class ChallengeListPageComponent {
   openQuestionsEditor(challenge: Challenge): void {
     void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
       // The list is filtered by the course the quiz is written for; without it the composer
-      // would decide by the global role alone.
+      // would decide by the global role alone. The composer names the challenge with the title
+      // the professor already wrote.
       queryParams: {
         edit: 1,
         returnUrl: '/courses',
         courseCohortId: this.queryParams().get('cohortId'),
       },
+      state: { challenge },
     });
   }
 
@@ -881,15 +891,14 @@ export class ChallengeListPageComponent {
                 }
               : page,
           );
-          this.publishFeedback.set({
-            tone: 'success',
-            message: this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
-          });
+          // Success travels as a toast; the callout above the catalog is for persistent errors.
+          this.toast.success(
+            this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
+          );
           this.publishingChallengeId.set(null);
           if (selectionLeavesResults) {
             // The published draft leaves the DRAFT tab and unmounts its panel:
-            // clear the dangling selection and move focus to the list top,
-            // while the success callout announces the outcome.
+            // clear the dangling selection and move focus to the list top.
             this.selectedChallengeId.set(null);
             this.historyTargetId.set(null);
             this.focusCatalogTop();
@@ -904,10 +913,6 @@ export class ChallengeListPageComponent {
           this.publishingChallengeId.set(null);
         },
       });
-  }
-
-  openDetail(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id, 'view'], { state: { challenge } });
   }
 
   openContent(challenge: Challenge): void {
@@ -952,9 +957,9 @@ export class ChallengeListPageComponent {
     if (this.itemsResource.error()) return [];
     const response = this.itemsResource.value() ?? this.snapshot();
     const challenges = response?.content ?? [];
-    const search = normalizeChallengeTitle(this.appliedSearch());
+    const search = foldText(this.appliedSearch());
     return search
-      ? challenges.filter(challenge => normalizeChallengeTitle(challenge.title).includes(search))
+      ? challenges.filter(challenge => foldText(challenge.title).includes(search))
       : challenges;
   });
 
@@ -1062,7 +1067,8 @@ export class ChallengeListPageComponent {
       .pipe(finalize(() => this.sharingBusyId.set(null)))
       .subscribe({
         next: () => {
-          this.sharingFeedback.set({ tone: 'success', key: successKey, title: item.title });
+          // Success travels as a toast; the callout above the catalog is for persistent errors.
+          this.toast.success(this.i18n.t(successKey, { title: item.title }));
           this.itemsResource.reload();
         },
         error: (failure: unknown) =>
@@ -1087,10 +1093,8 @@ export class ChallengeListPageComponent {
   onChallengeDeleted(): void {
     const archived = this.selectedDeleteChallenge();
     if (archived) {
-      this.archiveFeedback.set({
-        tone: 'success',
-        message: this.i18n.t('challengeForm.delete.success', { title: archived.title }),
-      });
+      // Success travels as a toast; the callout above the catalog is for persistent errors.
+      this.toast.success(this.i18n.t('challengeForm.delete.success', { title: archived.title }));
     }
     this.archivingChallengeId.set(null);
     if (this.selectedChallenge()?.id === archived?.id) {
@@ -1121,14 +1125,6 @@ export interface SharingFeedback {
   tone: 'success' | 'danger';
   key: string;
   title: string;
-}
-
-/** Normalizes title text so searches ignore letter case and accents. */
-function normalizeChallengeTitle(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
 }
 
 /** A 409 names why the engine refused the publication; an unknown cause keeps the general text. */

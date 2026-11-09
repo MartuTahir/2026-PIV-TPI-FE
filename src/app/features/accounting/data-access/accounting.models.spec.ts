@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { ITEM_SCOPE_SECTIONS, sectionOfScope } from './accounting.models';
+import { goesIntoExams, ITEM_SCOPE_SECTIONS, sectionOfScope } from './accounting.models';
 import type { ItemScope } from './accounting.models';
 
 describe('ITEM_SCOPE_SECTIONS', () => {
   const sections = [...ITEM_SCOPE_SECTIONS];
 
-  it('has one section for each of the four scopes Accounting stores', () => {
-    const scopes: ItemScope[] = ['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'];
+  it('has one section for each of the three scopes Accounting stores', () => {
+    const scopes: ItemScope[] = ['ALL', 'PRACTICAL_ONLY', 'THEORETICAL_ONLY'];
 
     expect(sections.map(section => section.scope).sort()).toEqual([...scopes].sort());
     expect(scopes.map(scope => sectionOfScope(scope).scope)).toEqual(scopes);
@@ -26,10 +26,25 @@ describe('ITEM_SCOPE_SECTIONS', () => {
     expect(sectionOfScope('PRACTICAL_ONLY').tone).toBe('secondary');
   });
 
+<<<<<<< HEAD
   it('gives every category a distinct tone + appearance; exercises-only keeps the general gold', () => {
     const looks = sections.map(section => `${section.tone}/${section.appearance}`);
 
     expect(new Set(looks).size).toBe(looks.length);
     expect(sectionOfScope('NO_EXAMS').tone).toBe(sectionOfScope('ALL').tone);
+=======
+  it('gives every category a distinct tone + appearance', () => {
+    const looks = sections.map(section => `${section.tone}/${section.appearance}`);
+
+    expect(new Set(looks).size).toBe(looks.length);
+  });
+});
+
+describe('goesIntoExams', () => {
+  it('defaults a missing usableInExams value to true', () => {
+    expect(goesIntoExams({})).toBe(true);
+    expect(goesIntoExams({ usableInExams: true })).toBe(true);
+    expect(goesIntoExams({ usableInExams: false })).toBe(false);
+>>>>>>> origin/develop
   });
 });

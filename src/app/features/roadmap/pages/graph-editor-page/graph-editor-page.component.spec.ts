@@ -795,6 +795,7 @@ describe('graph connection requests', () => {
 describe('GraphEditorPageComponent roadmap context', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+<<<<<<< HEAD
   it('asks about dependent nodes before saving an unavailable node and resumes only on confirm', () => {
     const { page, view, editActivity } = mount({});
     const store = TestBed.inject(RoadmapStore);
@@ -839,6 +840,50 @@ describe('GraphEditorPageComponent roadmap context', () => {
 
     expect(page.pendingTurnOff()).toBeNull();
     expect(editActivity).toHaveBeenCalledOnce();
+=======
+  it('opens the node edit page with roadmap context and return URL', () => {
+    const { page } = mount({});
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const node = page.nodes().find(item => item.id === 'A')!;
+    page.nodeAction({ id: 'A', action: 'edit' });
+    const [commands, options] = navigate.mock.calls[0];
+    expect(commands).toContain('A');
+    expect(commands.at(-1)).toBe('edit');
+    expect(options?.queryParams?.['nodeUnitId']).toBe(node.unitId);
+    expect(options?.queryParams?.['returnUrl']).toBe(router.url);
+  });
+
+  it('opens change on the challenge step, and edits a reading as content', () => {
+    const { page } = mount({});
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.nodeAction({ id: 'A', action: 'change' });
+    let [commands, options] = navigate.mock.calls[0];
+    expect(commands.slice(-3)).toEqual(['challenge', 'A', 'edit']);
+    expect(options?.queryParams?.['stepStart']).toBe('challenge');
+    expect(options?.queryParams?.['returnUrl']).toBe(router.url);
+    navigate.mockClear();
+    page.nodeAction({ id: 'D', action: 'edit' });
+    [commands, options] = navigate.mock.calls[0];
+    expect(commands.slice(-3)).toEqual(['content', 'D', 'edit']);
+    expect(options?.queryParams?.['nodeUnitId']).toBe('u1');
+  });
+
+  it('sends creation and prerequisite context to the challenge page', () => {
+    const { page } = mount({});
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    page.openCreation({ sectionId: 'u2', prerequisiteId: 'A', prerequisiteKind: 'node' });
+    page.onCreateChosen({ kind: 'practical-challenge', sectionId: 'u2' });
+    const [commands, options] = navigate.mock.calls[0];
+    expect(commands.slice(-2)).toEqual(['challenge', 'new']);
+    expect(options?.queryParams?.['nodeUnitId']).toBe('u2');
+    expect(options?.queryParams?.['prerequisiteId']).toBe('A');
+    expect(options?.queryParams?.['prerequisiteKind']).toBe('node');
+    expect(options?.queryParams?.['type']).toBe('PRACTICAL');
+    expect(options?.queryParams?.['returnUrl']).toBe(router.url);
+>>>>>>> origin/develop
   });
 
   it('offers node rule editing in the menu and navigates with a node owner', () => {
@@ -961,7 +1006,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
     page.onCreateChosen({ kind: 'section', sectionId: '' });
     view.detectChanges();
     expect(
-      (view.nativeElement as HTMLElement).querySelector('app-node-creation-wizard'),
+      (view.nativeElement as HTMLElement).querySelector('app-section-create-form'),
     ).toBeTruthy();
     const section = { name: 'New section', xpThreshold: 0 };
     page.saveCreatedSection({ section, position: '__end', ruleIds: [], ruleMode: 'AND' });

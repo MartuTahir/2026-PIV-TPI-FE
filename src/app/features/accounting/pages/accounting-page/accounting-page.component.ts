@@ -18,16 +18,17 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
-  GenericCoinDelta,
   GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
+  GenericNavTabLink,
+  GenericNavTabs,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
@@ -38,8 +39,11 @@ import {
   hasChallengeMovements,
   isMovementResourceFilter,
   itemsToWalletMovements,
+  joinWalletTransactions,
   mergeMovements,
+  movementParts,
   isMovementScope,
+  orderOrigins,
   periodMonths,
   periodStart,
   scopeMovements,
@@ -69,18 +73,21 @@ import { CourseAccountingService } from '../../data-access/course-accounting.ser
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { courseSwitcherNames } from './course-switcher-names';
-import { toItemLedgerEntries } from '../../data-access/item-ledger';
+import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
-import { MovementItemService, toMovementItem } from '../../data-access/movement-item';
+import {
+  MovementItemService,
+  orderReadFailed,
+  toMovementItem,
+} from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
-import {
-  EconomyNavComponent,
-  economyPath,
-} from '../../../../core/layout/economy-nav/economy-nav.component';
+import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
+import { StudentWalletHeroComponent } from '../../ui/student-wallet-hero/student-wallet-hero.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
+import { ResourceAmountComponent } from '../../ui/resource-amount/resource-amount.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { RegionalFormatService, todayDateValue } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
@@ -166,7 +173,6 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     RouterLink,
     GenericButton,
     GenericButtonStyle,
-    GenericCoinDelta,
     GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
@@ -174,12 +180,14 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
     GenericPageLoading,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericSkeleton,
-    GenericSubtitle,
     GenericTitle,
     EconomyInventoryComponent,
-    EconomyNavComponent,
     EconomyStatsComponent,
+    StudentWalletHeroComponent,
+    ResourceAmountComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
   ],
@@ -212,6 +220,28 @@ export class AccountingPageComponent {
     return id ? `/courses/${encodeURIComponent(id)}/inventory` : null;
   });
   protected readonly movementsPath = computed(() => economyPath(this.base(), 'movements'));
+
+  /**
+   * The two sections the links next to the title lead to (the full list belongs to the wallet).
+   * In the global hub the course travels in `?course=`, so the student keeps looking at the same
+   * one; inside a course it is already in the path.
+   */
+  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
+    const course = this.selected()?.courseId;
+    const queryParams = course && !this.base() ? { course } : undefined;
+    return (['wallet', 'inventory'] as const).map(section => {
+      const link = economyPath(this.base(), section);
+      return {
+        id: section,
+        label: this.label(
+          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
+        ),
+        href: link,
+        link,
+        queryParams,
+      };
+    });
+  });
   protected readonly walletPath = computed(() => economyPath(this.base(), 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
@@ -229,6 +259,8 @@ export class AccountingPageComponent {
   );
   protected readonly isInventory = computed(() => this.view() === 'inventory');
   protected readonly isMovements = computed(() => this.view() === 'movements');
+  /** Section the switch marks: the full list of movements counts as the wallet. */
+  protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
 
   /** Movements the full list shows (`?scope=auctions` for the auctions only). */
   protected readonly scope = toSignal(
@@ -525,8 +557,34 @@ export class AccountingPageComponent {
     if (courseId && this.isInventory()) return { courseId, size: MOVEMENTS_PAGE_SIZE };
     return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
   });
+  /**
+   * The own chest orders of the course, from Mercado: Accounting pays a chest as a purchase, so
+   * only Mercado tells them apart. Without it the chests read as purchases.
+   */
+  private readonly chestOrdersResource = this.movementItems.chestOrdersResource(() =>
+    this.hasDirectPurchases() ? this.activeCourseId() : undefined,
+  );
+
+  /** Only a direct purchase can be a chest: without one, Mercado is not asked. */
+  private readonly hasDirectPurchases = computed(
+    () =>
+      (valueOr(this.coinsResource, undefined)?.content ?? []).some(
+        entry => entry.movementType === 'DIRECT_PURCHASE_DEBIT',
+      ) ||
+      (valueOr(this.itemMovements, undefined)?.content ?? []).some(
+        entry => entry.movementType === 'ACQUIRED',
+      ),
+  );
+  private readonly chestOrders = computed(
+    (): ReadonlySet<string> => valueOr(this.chestOrdersResource, undefined) ?? new Set(),
+  );
+
+  /** Each item names where it came from: a purchase, an auction, a goal or a chest. */
   protected readonly itemLedger = computed(() =>
-    toItemLedgerEntries(valueOr(this.itemMovements, undefined)?.content ?? []),
+    withItemOrigins(
+      toItemLedgerEntries(valueOr(this.itemMovements, undefined)?.content ?? []),
+      orderOrigins(valueOr(this.coinsResource, undefined)?.content ?? [], this.chestOrders()),
+    ),
   );
 
   /**
@@ -597,15 +655,28 @@ export class AccountingPageComponent {
       this.xpMovements(),
     ),
   );
-  /** Movements of the full list: every one with the items, or only the auctions won. */
+  /**
+   * Movements of the full list: every one with the items, or only the auctions won. One row per
+   * transaction: a purchase is the coins it cost and the item or life it gave, together.
+   */
   protected readonly listedMovements = computed(() =>
-    mergeMovements(
-      scopeMovements(this.movements(), this.scope()),
-      itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+    joinWalletTransactions(
+      mergeMovements(
+        scopeMovements(this.movements(), this.scope()),
+        itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+      ),
+      (key, params) => this.label(key, params),
+      this.chestOrders(),
     ),
   );
-  /** Latest movements of the wallet, newest first. */
-  protected readonly recentMovements = computed(() => this.movements().slice(0, RECENT_COUNT));
+  /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
+  protected readonly recentMovements = computed(() =>
+    joinWalletTransactions(
+      this.movements(),
+      (key, params) => this.label(key, params),
+      this.chestOrders(),
+    ).slice(0, RECENT_COUNT),
+  );
   /** Latest auctions won, newest first. */
   protected readonly recentAuctions = computed(() =>
     scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
@@ -657,16 +728,22 @@ export class AccountingPageComponent {
   }
   /** Movement whose detail is open in the full list. */
   private readonly openMovement = signal<WalletMovement | null>(null);
-  /** Mercado order of the open purchase, read when it opens. */
-  private readonly openOrder = this.movementItems.orderResource(
-    () => this.openMovement()?.orderId ?? undefined,
-  );
+  /**
+   * Mercado order of the open purchase, read when it opens. Not when the row already carries the
+   * item it bought: the item ledger said it, and Mercado would only repeat it.
+   */
+  private readonly openOrder = this.movementItems.orderResource(() => {
+    const movement = this.openMovement();
+    return movement?.legs?.some(leg => leg.item) ? undefined : (movement?.orderId ?? undefined);
+  });
   /** Item the open purchase bought; null while it loads, or when Mercado does not find it. */
   protected readonly openItem = computed(() => {
     const order = this.openOrder.hasValue() ? this.openOrder.value() : undefined;
     return order ? toMovementItem(order) : null;
   });
   protected readonly openItemLoading = computed(() => this.openOrder.isLoading());
+  /** The order of the open purchase could not be read, so its detail says it. */
+  protected readonly openItemFailed = computed(() => orderReadFailed(this.openOrder.error()));
 
   protected onMovementOpened(movement: WalletMovement | null): void {
     this.openMovement.set(movement);
@@ -688,9 +765,19 @@ export class AccountingPageComponent {
     };
   }
 
+  /** Query params of the movements of coins, opened from the card of the balance. */
+  protected coinsMovementsParams(): Record<string, string> {
+    return { ...this.movementsParams('all'), resource: 'coins' };
+  }
+
   /** Second line of a movement of the wallet: when it happened (the title already names its kind). */
   protected movementMeta(movement: WalletMovement): string {
     return this.format.dateTime(movement.occurredAt);
+  }
+
+  /** What a row moved, one entry per resource: the XP, coins and life of a challenge. */
+  protected parts(movement: WalletMovement): readonly WalletMovement[] {
+    return movementParts(movement);
   }
 
   /** Unit written after the amount of a movement, in singular or plural. */
@@ -757,6 +844,8 @@ export class AccountingPageComponent {
             this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
           this.accounting.applyEquipped(result.items);
+          // A rejected unit means this screen was behind: a challenge may have spent it.
+          if (result.rejected.length > 0) this.accounting.reloadItems();
         },
         error: (error: unknown) => {
           this.savingEquipment.set(false);

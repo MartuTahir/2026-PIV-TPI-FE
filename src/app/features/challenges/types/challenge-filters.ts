@@ -20,5 +20,5 @@ export const DEFAULT_CHALLENGE_FILTERS: ChallengeFilters = {
   status: 'ALL',
   mandatoryOnly: false,
   page: 0,
-  size: 5,
+  size: 10,
 };

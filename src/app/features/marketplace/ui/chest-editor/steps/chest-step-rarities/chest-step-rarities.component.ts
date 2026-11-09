@@ -15,20 +15,35 @@ import type { CdkDragDrop } from '@angular/cdk/drag-drop';
 
 import {
   GenericButton,
+<<<<<<< HEAD
+=======
+  GenericButtonStyle,
+>>>>>>> origin/develop
   GenericCallout,
   GenericIcon,
   GenericInput,
   GenericItemIcon,
+<<<<<<< HEAD
+=======
+  GenericTooltip,
+>>>>>>> origin/develop
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
+<<<<<<< HEAD
+=======
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+>>>>>>> origin/develop
 import {
   ChestEditorFormValue,
   hasCustomChestRarities,
   moveChestEditorPrize,
   resetAllChestPrizeRarities,
+<<<<<<< HEAD
   resetChestPrizeRarity,
+=======
+>>>>>>> origin/develop
   resetChestRarityWeights,
   validateChestRaritiesStep,
 } from '../../../../data-access/chest-editor-form';
@@ -43,11 +58,24 @@ import {
   ChestRarityWeights,
   formatProbability,
 } from '../../../../data-access/chest.models';
+<<<<<<< HEAD
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { chestRarityLabelKey, chestRarityToken } from '../../../chest-rarity';
 
 /** From this many prizes a column shows each one in a single compact line. */
 export const CHEST_RARITY_DENSE_AT = 4;
+=======
+import {
+  DIGIT_CHAR,
+  MARKET_FIELD_LENGTH,
+  MAX_CHEST_RARITY_WEIGHT,
+} from '../../../../data-access/market-input-limits';
+import { chestRarityLabelKey, chestRarityToken } from '../../../chest-rarity';
+import { ItemArtComponent } from '../../../item-art/item-art.component';
+import { CHEST_EDITOR_HELP_TOPICS } from '../../chest-editor-help';
+
+let nextKeysHintId = 0;
+>>>>>>> origin/develop
 
 /** Id of the drop list of a rarity, so the four columns connect with each other. */
 function dropListId(rarity: ChestRarity): string {
@@ -71,11 +99,22 @@ function dropListId(rarity: ChestRarity): string {
     CdkDropList,
     CodeFieldDirective,
     GenericButton,
+<<<<<<< HEAD
+=======
+    GenericButtonStyle,
+>>>>>>> origin/develop
     GenericCallout,
     GenericIcon,
     GenericInput,
     GenericItemIcon,
+<<<<<<< HEAD
     TPipe,
+=======
+    GenericTooltip,
+    HelpHintComponent,
+    TPipe,
+    ItemArtComponent,
+>>>>>>> origin/develop
   ],
   templateUrl: './chest-step-rarities.component.html',
   styleUrl: './chest-step-rarities.component.css',
@@ -88,7 +127,13 @@ export class ChestStepRaritiesComponent {
 
   protected readonly digitChar = DIGIT_CHAR;
   protected readonly weightLength = MARKET_FIELD_LENGTH.chestWeight;
+<<<<<<< HEAD
   protected readonly denseAt = CHEST_RARITY_DENSE_AT;
+=======
+  protected readonly help = CHEST_EDITOR_HELP_TOPICS;
+  /** The line that tells a keyboard how to move a prize, read with each prize. */
+  protected readonly keysHintId = `chest-rarity-keys-${nextKeysHintId++}`;
+>>>>>>> origin/develop
   protected readonly dropListIds = CHEST_RARITY_ORDER.map(dropListId);
   protected readonly dropListId = dropListId;
   protected readonly rarityToken = chestRarityToken;
@@ -140,6 +185,7 @@ export class ChestStepRaritiesComponent {
 
   protected readonly canResuggest = computed(() => hasCustomChestRarities(this.form()));
 
+<<<<<<< HEAD
   /**
    * Width of each column on a wide screen: an empty rarity gives room to the ones with prizes, and
    * a long list takes more, so the prize names still fit (mockup "Armar cofre").
@@ -155,6 +201,8 @@ export class ChestStepRaritiesComponent {
       .join(' '),
   );
 
+=======
+>>>>>>> origin/develop
   protected weightError(column: ChestRarityColumn): string {
     const shown = this.touched() || this.blurredWeights().has(column.weightKey);
     return shown && !this.isFrozen() ? (this.errors().weights?.[column.weightKey] ?? '') : '';
@@ -177,6 +225,7 @@ export class ChestStepRaritiesComponent {
     return this.i18n.t(chestRarityLabelKey(rarity));
   }
 
+<<<<<<< HEAD
   /** "Peso 60 · 54,05 % del sorteo", or why the rarity takes no part in the draw. */
   protected columnShare(column: ChestRarityColumn): string {
     if (column.rows.length === 0) {
@@ -190,6 +239,18 @@ export class ChestStepRaritiesComponent {
       : this.i18n.t('marketplace.chests.editor.rarities.share', {
           share: formatProbability(column.shareHundredths / 100, this.i18n.locale()),
         });
+=======
+  /**
+   * Share of the draw of the rarity, only the number. A rarity with no prizes or with weight 0 takes
+   * no part in the draw and shows "0 %"; while a weight is not valid there is no draw, and "—".
+   */
+  protected columnShare(column: ChestRarityColumn): string {
+    const locale = this.i18n.locale();
+    if (column.rows.length === 0 || column.cannotBeDrawn) return formatProbability(0, locale);
+    return column.shareHundredths == null
+      ? '—'
+      : formatProbability(column.shareHundredths / 100, locale);
+>>>>>>> origin/develop
   }
 
   protected countText(column: ChestRarityColumn): string {
@@ -204,6 +265,7 @@ export class ChestStepRaritiesComponent {
     return row.probability == null ? '—' : formatProbability(row.probability, this.i18n.locale());
   }
 
+<<<<<<< HEAD
   /** "Sugerida", or "Elegida · sugerida: Rara" for a prize the professor moved. */
   protected originText(row: ChestRarityPrizeRow): string {
     const { prize } = row;
@@ -215,6 +277,8 @@ export class ChestStepRaritiesComponent {
       : this.i18n.t('marketplace.chests.editor.rarities.pickedNoSuggestion');
   }
 
+=======
+>>>>>>> origin/develop
   /** The rarity one step down (-1) or up (+1), or `null` at the end. */
   protected neighbour(rarity: ChestRarity, step: -1 | 1): ChestRarity | null {
     return CHEST_RARITY_ORDER[CHEST_RARITY_ORDER.indexOf(rarity) + step] ?? null;
@@ -230,6 +294,7 @@ export class ChestStepRaritiesComponent {
     );
   }
 
+<<<<<<< HEAD
   protected resetLabel(row: ChestRarityPrizeRow): string {
     return this.i18n.t('marketplace.chests.editor.rarities.resetPrize', {
       name: row.item.name,
@@ -240,16 +305,57 @@ export class ChestStepRaritiesComponent {
   /**
    * Moves the prize one rarity down or up with its arrow button. The keyboard stays on the same
    * button of the moved prize, or on its other arrow when it reached the end.
+=======
+  /**
+   * Keys on a prize (#14228): ← and → move it to the rarity beside at once, and the focus stays on
+   * it; ↑ and ↓ go to the prize above or below in the same column and stop at its ends.
+   */
+  protected prizeKeydown(event: KeyboardEvent, row: ChestRarityPrizeRow): void {
+    if (this.isFrozen() || event.target !== event.currentTarget) return;
+    const prize = event.currentTarget as HTMLElement;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      const sibling =
+        event.key === 'ArrowUp' ? prize.previousElementSibling : prize.nextElementSibling;
+      if (sibling instanceof HTMLElement && sibling.matches('.prize')) sibling.focus();
+      return;
+    }
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    this.step(row, step);
+  }
+
+  /** ↑ and ↓ on a weight add or take 1, within 0 and the largest weight; an empty field counts as 0. */
+  protected weightKeydown(column: ChestRarityColumn, event: KeyboardEvent): void {
+    const step = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0;
+    if (!step || this.isFrozen()) return;
+    event.preventDefault();
+    const raw = this.form().rarityWeights[column.weightKey].trim();
+    const current = /^\d+$/.test(raw) ? Number(raw) : 0;
+    const next = Math.min(MAX_CHEST_RARITY_WEIGHT, Math.max(0, current + step));
+    if (String(next) !== raw) this.weightChanged(column, String(next));
+  }
+
+  /**
+   * Moves the prize one rarity down or up with its arrow button. The keyboard goes to the moved
+   * prize, not to its arrow, so its new probability shows (the arrows cover it while focused).
+>>>>>>> origin/develop
    */
   protected step(row: ChestRarityPrizeRow, step: -1 | 1): void {
     const target = this.neighbour(row.prize.rarity, step);
     if (!target) return;
+<<<<<<< HEAD
     this.move(row, target, `[data-prize="${row.prize.id}"] [data-move="${step}"]`);
+=======
+    this.move(row, target);
+>>>>>>> origin/develop
   }
 
   /** Drops a dragged prize in another column. */
   protected dropped(event: CdkDragDrop<ChestRarity, ChestRarity, ChestRarityPrizeRow>): void {
     if (event.container === event.previousContainer) return;
+<<<<<<< HEAD
     this.move(event.item.data, event.container.data, `[data-prize="${event.item.data.prize.id}"]`);
   }
 
@@ -258,6 +364,9 @@ export class ChestStepRaritiesComponent {
     this.formChange.emit({ prizes: resetChestPrizeRarity(this.form(), row.prize.id).prizes });
     this.lastAction.set({ movedPrizeId: row.prize.id });
     this.focusAfterRender(...this.prizeFocus(row.prize.id));
+=======
+    this.move(event.item.data, event.container.data);
+>>>>>>> origin/develop
   }
 
   protected resetAll(): void {
@@ -275,12 +384,17 @@ export class ChestStepRaritiesComponent {
     this.lastAction.set({ text: this.i18n.t('marketplace.chests.editor.rarities.weightsReset') });
   }
 
+<<<<<<< HEAD
   private move(row: ChestRarityPrizeRow, rarity: ChestRarity, focus: string): void {
+=======
+  private move(row: ChestRarityPrizeRow, rarity: ChestRarity): void {
+>>>>>>> origin/develop
     if (this.isFrozen() || row.prize.rarity === rarity) return;
     this.formChange.emit({
       prizes: moveChestEditorPrize(this.form(), row.prize.id, rarity).prizes,
     });
     this.lastAction.set({ movedPrizeId: row.prize.id });
+<<<<<<< HEAD
     this.focusAfterRender(focus, ...this.prizeFocus(row.prize.id));
   }
 
@@ -288,6 +402,9 @@ export class ChestStepRaritiesComponent {
   private prizeFocus(prizeId: number): string[] {
     const card = `[data-prize="${prizeId}"]`;
     return [`${card} [data-move="-1"]`, `${card} [data-move="1"]`, card];
+=======
+    this.focusAfterRender(`[data-prize="${row.prize.id}"]`);
+>>>>>>> origin/develop
   }
 
   /** Focuses the first of `selectors` that is there and enabled, after the next render. */

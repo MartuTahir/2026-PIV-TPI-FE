@@ -118,6 +118,7 @@ interface RankingDataState {
 
 /** STUDENT view (RF-RNK-03): strict anonymity except the own row. */
 export interface StudentRankingView extends RankingDataState {
+  visibility?: 'COMPACT' | 'FULL';
   role: 'STUDENT';
   /** Own row with full identity; null if the student is not in the cohort. */
   me: RankingRow | null;

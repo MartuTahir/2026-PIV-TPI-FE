@@ -1,0 +1,272 @@
+<section class="help-center">
+  @if (article(); as guide) {
+    <a
+      genericButton
+      variant="link"
+      [routerLink]="[]"
+      [queryParams]="{ article: null }"
+      queryParamsHandling="merge"
+    >
+      <generic-icon name="arrow-left" [size]="18" />
+      {{ 'helpCenter.back' | t }}
+    </a>
+    <article class="guide">
+      <header class="intro">
+        <p class="section-label">{{ 'helpCenter.categories.' + guide.category + '.title' | t }}</p>
+        <h1 #heading tabindex="-1">{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</h1>
+        <p class="lead">
+          <strong>
+            {{ (guide.screen ? 'helpCenter.screen.purpose' : 'helpCenter.goal') | t }}
+          </strong>
+          {{ 'helpCenter.guides.' + guide.id + '.goal' | t }}
+        </p>
+        @if (guide.screen; as screen) {
+          <div class="screen-location">
+            <p>
+              <strong>{{ 'helpCenter.screen.location' | t }}</strong>
+              {{ 'helpCenter.guides.' + guide.id + '.location' | t }}
+            </p>
+            <a genericButton variant="secondary" size="sm" [routerLink]="screenPath(screen.route)">
+              {{
+                'helpCenter.screen.open'
+                  | t: { screen: ('helpCenter.guides.' + guide.id + '.title' | t) }
+              }}
+              <generic-icon name="chevron" [size]="18" />
+            </a>
+          </div>
+        }
+      </header>
+      @if (guide.screen) {
+        <section class="screen-areas" aria-labelledby="screen-areas-title">
+          <h2 id="screen-areas-title">{{ 'helpCenter.screen.areas' | t }}</h2>
+          <generic-data-list [items]="screenAreas()" [columns]="2" />
+        </section>
+        <section class="screen-actions" aria-labelledby="screen-actions-title">
+          <h2 id="screen-actions-title">{{ 'helpCenter.screen.actions' | t }}</h2>
+          <ng-container [ngTemplateOutlet]="stepList" />
+        </section>
+      } @else {
+        <ng-container [ngTemplateOutlet]="stepList" />
+      }
+      <ng-template #stepList>
+        <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
+        <ol class="steps">
+          @for (step of stepsOf(guide); track step) {
+            <li>
+              <span class="step-number" aria-hidden="true">{{ step + 1 }}</span>
+              <div class="step-content">
+                <!-- A screen guide nests its steps under "what you can do", one heading level lower. -->
+                @if (guide.screen) {
+                  <h3>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h3>
+                } @else {
+                  <h2>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.title' | t }}</h2>
+                }
+                <p>{{ 'helpCenter.guides.' + guide.id + '.steps.' + step + '.body' | t }}</p>
+                @if (guide.id === 'create-challenge' && step === 2) {
+                  <generic-data-list [items]="commonRules()" [columns]="2" dense />
+                }
+                @if (guide.id === 'create-challenge' && step === 3) {
+                  <generic-segmented
+                    [label]="'helpCenter.guides.create-challenge.typeSelector.label' | t"
+                    [options]="challengeTypeOptions()"
+                    [(value)]="challengeType"
+                  />
+                  @if (challengeType() === 'theoretical') {
+                    <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
+                    <ol class="guide-substeps type-steps">
+                      @for (substep of challengeSubsteps.theoretical; track substep) {
+                        <li class="guide-substep">
+                          <div class="substep-content">
+                            <h3>
+                              {{
+                                'helpCenter.guides.create-challenge.theoretical.steps.' +
+                                  substep +
+                                  '.title' | t
+                              }}
+                            </h3>
+                            <p>
+                              {{
+                                'helpCenter.guides.create-challenge.theoretical.steps.' +
+                                  substep +
+                                  '.body' | t
+                              }}
+                            </p>
+                            @if (substep === 1) {
+                              <ul class="challenge-options">
+                                @for (option of challengeOptionIds.theoretical; track option) {
+                                  <li>
+                                    <strong>
+                                      {{
+                                        'helpCenter.guides.create-challenge.theoretical.options.' +
+                                          option +
+                                          '.label' | t
+                                      }}:
+                                    </strong>
+                                    {{
+                                      'helpCenter.guides.create-challenge.theoretical.options.' +
+                                        option +
+                                        '.description' | t
+                                    }}
+                                  </li>
+                                }
+                              </ul>
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  } @else {
+                    <!-- ui-review: instructional steps are read together, not an interactive wizard. -->
+                    <ol class="guide-substeps type-steps">
+                      @for (substep of challengeSubsteps.practical; track substep) {
+                        <li class="guide-substep">
+                          <div class="substep-content">
+                            <h3>
+                              {{
+                                'helpCenter.guides.create-challenge.practical.steps.' +
+                                  substep +
+                                  '.title' | t
+                              }}
+                            </h3>
+                            <p>
+                              {{
+                                'helpCenter.guides.create-challenge.practical.steps.' +
+                                  substep +
+                                  '.body' | t
+                              }}
+                            </p>
+                            @if (substep === 1) {
+                              <ul class="challenge-options">
+                                @for (option of challengeOptionIds.practical; track option) {
+                                  <li>
+                                    <strong>
+                                      {{
+                                        'helpCenter.guides.create-challenge.practical.options.' +
+                                          option +
+                                          '.label' | t
+                                      }}:
+                                    </strong>
+                                    {{
+                                      'helpCenter.guides.create-challenge.practical.options.' +
+                                        option +
+                                        '.description' | t
+                                    }}
+                                  </li>
+                                }
+                              </ul>
+                            }
+                          </div>
+                        </li>
+                      }
+                    </ol>
+                  }
+                  <app-help-preview [kind]="guide.preview" />
+                }
+              </div>
+            </li>
+          }
+        </ol>
+      </ng-template>
+      <generic-callout tone="info" [title]="'helpCenter.tip' | t">
+        {{ 'helpCenter.guides.' + guide.id + '.tip' | t }}
+      </generic-callout>
+    </article>
+  } @else if (articleId()) {
+    <h1 #heading tabindex="-1">{{ 'helpCenter.title' | t }}</h1>
+    <generic-empty-state
+      [title]="'helpCenter.unavailableTitle' | t"
+      [description]="'helpCenter.unavailableBody' | t"
+    >
+      <a
+        action
+        genericButton
+        variant="primary"
+        [routerLink]="[]"
+        [queryParams]="{ article: null }"
+        queryParamsHandling="merge"
+      >
+        {{ 'helpCenter.back' | t }}
+      </a>
+    </generic-empty-state>
+  } @else {
+    <header class="intro">
+      <p class="section-label">{{ 'helpCenter.title' | t }}</p>
+      <h1 #heading tabindex="-1">{{ 'helpCenter.question' | t }}</h1>
+      <p class="lead">{{ 'helpCenter.subtitle' | t }}</p>
+    </header>
+    @if (guides().length) {
+      <p class="muted">{{ 'helpCenter.personalized' | t }}</p>
+      <!-- One bar above the list, as the UI standard asks: search, then the filter, then the count. -->
+      <app-list-filter-bar
+        [label]="'helpCenter.filters.label' | t"
+        [activeCount]="activeFilterCount()"
+        [total]="results().length"
+        (cleared)="clearFilters()"
+      >
+        <generic-search-field
+          search
+          [label]="'helpCenter.searchLabel' | t"
+          [placeholder]="'helpCenter.searchPlaceholder' | t"
+          [clearLabel]="'helpCenter.clearSearch' | t"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+        />
+        <generic-filter
+          class="categories"
+          filters
+          showLabel
+          [label]="'helpCenter.filters.button' | t"
+          [groups]="filterGroups()"
+          [value]="filters()"
+          [clearLabel]="'common.filters.clearSelection' | t"
+          (valueChange)="filters.set($event)"
+        />
+      </app-list-filter-bar>
+      <section class="results" aria-labelledby="help-tasks">
+        <h2 id="help-tasks">
+          {{ (isFiltering() ? 'helpCenter.results' : 'helpCenter.tasks') | t }}
+        </h2>
+        @if (resultGroups().length) {
+          <!-- Each group of tasks goes under the title of its category, in the order of the catalog. -->
+          @for (group of resultGroups(); track group.category) {
+            <section class="task-group" [attr.aria-labelledby]="'help-group-' + group.category">
+              <h3 [id]="'help-group-' + group.category">
+                {{ 'helpCenter.categories.' + group.category + '.title' | t }}
+              </h3>
+              <ul class="tasks">
+                @for (guide of group.guides; track guide.id) {
+                  <li>
+                    <a
+                      genericButton
+                      variant="ghost"
+                      [routerLink]="[]"
+                      [queryParams]="{ article: guide.id }"
+                      queryParamsHandling="merge"
+                    >
+                      <span>{{ 'helpCenter.guides.' + guide.id + '.title' | t }}</span>
+                      <generic-icon name="chevron" [size]="20" />
+                    </a>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        } @else {
+          <generic-empty-state
+            [title]="'helpCenter.noResultsTitle' | t"
+            [description]="'helpCenter.noResultsBody' | t"
+          >
+            <generic-button action variant="secondary" (click)="clearFilters()">
+              {{ 'helpCenter.clearFilters' | t }}
+            </generic-button>
+          </generic-empty-state>
+        }
+      </section>
+    } @else {
+      <generic-empty-state
+        [title]="'helpCenter.noGuidesTitle' | t"
+        [description]="'helpCenter.noGuidesBody' | t"
+      />
+    }
+  }
+</section>

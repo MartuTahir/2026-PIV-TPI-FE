@@ -126,7 +126,7 @@ describe('ResolutionSpaceComponent', () => {
     fixture.detectChanges();
 
     const deliverButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      '.resolution-space__actions generic-button:last-child button',
+      '.resolution-space-actions generic-button:last-child button',
     )!;
 
     expect(deliverButton.disabled).toBe(true);
@@ -159,14 +159,14 @@ describe('ResolutionSpaceComponent', () => {
     const actionButtons = (): HTMLElement[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll(
-          '.resolution-space__actions generic-button',
+          '.resolution-space-actions generic-button',
         ),
       );
 
     const nativeButtons = (): HTMLButtonElement[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll(
-          '.resolution-space__actions generic-button button',
+          '.resolution-space-actions generic-button button',
         ),
       );
 
@@ -208,7 +208,7 @@ describe('ResolutionSpaceComponent', () => {
     const actionButtons = (): HTMLElement[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll(
-          '.resolution-space__actions generic-button',
+          '.resolution-space-actions generic-button',
         ),
       );
 

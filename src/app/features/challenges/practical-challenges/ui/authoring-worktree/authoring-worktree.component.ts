@@ -49,80 +49,7 @@ export interface AuthoringWorktreeStatus {
       />
     </div>
   `,
-  styles: [
-    `
-      :host,
-      [role='tree'] {
-        display: block;
-        height: 100%;
-        min-height: 0;
-      }
-      :host ::ng-deep .monaco-tree {
-        background: var(--tpi-surface);
-        color: var(--tpi-text);
-        overflow: auto;
-      }
-      :host ::ng-deep monaco-tree-icons,
-      :host ::ng-deep monaco-tree-context-menu {
-        display: none;
-      }
-      :host ::ng-deep .monaco-tree-row:focus-visible {
-        outline: 2px solid var(--tpi-warning);
-        outline-offset: -2px;
-      }
-      :host ::ng-deep .worktree-path-segment {
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        cursor: pointer;
-      }
-      :host ::ng-deep .worktree-path-segment:hover,
-      :host ::ng-deep .worktree-path-segment[aria-current='true'] {
-        color: var(--tpi-warning);
-        text-decoration: underline;
-        text-underline-offset: 0.2em;
-      }
-      :host ::ng-deep .worktree-path-segment:focus-visible {
-        outline: 2px solid var(--tpi-warning);
-        outline-offset: 2px;
-      }
-      :host ::ng-deep .worktree-path-separator {
-        padding-inline: 0.15em;
-        color: var(--tpi-text-secondary);
-      }
-      :host ::ng-deep .worktree-file--new .monaco-tree-name,
-      :host ::ng-deep .worktree-file--new .worktree-path-segment {
-        color: var(--tpi-success);
-      }
-      :host ::ng-deep .worktree-file--modified .monaco-tree-name,
-      :host ::ng-deep .worktree-file--modified .worktree-path-segment {
-        color: var(--tpi-warning);
-      }
-      :host ::ng-deep .worktree-file--deleted .monaco-tree-name,
-      :host ::ng-deep .worktree-file--deleted .worktree-path-segment {
-        color: var(--tpi-danger);
-        text-decoration: line-through;
-      }
-      :host ::ng-deep .worktree-status {
-        flex: none;
-        margin-inline-start: var(--space-1);
-        padding-inline: var(--space-1);
-        border: 1px solid currentcolor;
-        border-radius: var(--radius-pill);
-        color: var(--tpi-text-secondary);
-        font-size: var(--fs-micro);
-        line-height: 1.5;
-        white-space: nowrap;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        :host ::ng-deep .monaco-tree-arrow {
-          transition: none;
-        }
-      }
-    `,
-  ],
+  styleUrls: ['./authoring-worktree.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuthoringWorktreeComponent {
@@ -258,9 +185,9 @@ export class AuthoringWorktreeComponent {
       const arrow = row.querySelector('.monaco-tree-arrow');
       if (arrow) row.setAttribute('aria-expanded', String(arrow.classList.contains('open')));
       row.querySelector('img')?.setAttribute('alt', '');
-      row.classList.toggle('worktree-file--new', status?.kind === 'new');
-      row.classList.toggle('worktree-file--modified', status?.kind === 'modified');
-      row.classList.toggle('worktree-file--deleted', status?.kind === 'deleted');
+      row.classList.toggle('worktree-file-new', status?.kind === 'new');
+      row.classList.toggle('worktree-file-modified', status?.kind === 'modified');
+      row.classList.toggle('worktree-file-deleted', status?.kind === 'deleted');
       this.decoratePathSegments(row, path, selectedPath);
       this.decorateStatus(row, path, status, selectable, included);
       this.decorateHiddenTests(row, hiddenTests);

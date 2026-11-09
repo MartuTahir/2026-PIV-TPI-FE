@@ -24,6 +24,10 @@ import {
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../core/http';
 import { ApiError } from '../../../core/models/problem-details.model';
+<<<<<<< HEAD
+=======
+import { PublicationFreezeRejectedError } from './publication-freeze-rejected.error';
+>>>>>>> origin/develop
 import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
 import { inlineErrors } from './challenge-error-message';
 import {
@@ -455,11 +459,19 @@ export class ChallengesService {
             ? timer(FREEZE_PENDING_DELAY_MS)
             : throwError(() => error),
       }),
+<<<<<<< HEAD
       catchError((error: unknown) =>
         FREEZE_NOT_APPLICABLE_CODES.has(problemCodeOf(error))
           ? of(undefined)
           : throwError(() => error),
       ),
+=======
+      catchError((error: unknown) => {
+        if (FREEZE_NOT_APPLICABLE_CODES.has(problemCodeOf(error))) return of(undefined);
+        const rejection = PublicationFreezeRejectedError.from(error);
+        return throwError(() => rejection ?? error);
+      }),
+>>>>>>> origin/develop
     );
   }
 

@@ -41,9 +41,11 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { MASCOT_OPTIONS, MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { DEFAULT_FAVICON_SVG } from '../../../../../../core/services/favicon.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { environment } from '../../../../../../../environments/environment';
+import { MascotSettingsFieldsComponent } from '../../../../../organization/ui/mascot-settings-fields/mascot-settings-fields.component';
 
 import { OrganizationGitField } from '../../data-access/organization-git-integration.service';
 import {
@@ -93,6 +95,8 @@ export interface SettingsPreview {
   institutionalDomain: string | null;
   /** Whether students must link a repository provider; null while it is not loaded. */
   gitLinkRequired: boolean | null;
+  /** Mascot and where it shows; null while it is not loaded. */
+  mascot: MascotSettings | null;
   /** Maximum of trusted devices per user (0 = off); null while it is not loaded or invalid. */
   trustedDevices: number | null;
 }
@@ -111,6 +115,15 @@ export type GitLinkField =
       updatedByName: string | null;
       error: string | null;
     };
+
+/**
+ * The mascot of the organization. It lives in users-service, not in the system settings, so it
+ * loads and fails on its own; `error` is the translation key of the last failed save.
+ */
+export type MascotField =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | { status: 'ready'; value: MascotSettings; error: string | null };
 
 /**
  * The maximum of trusted devices (PAR-27). It lives in the parameters registry, not in the system
@@ -153,6 +166,7 @@ export interface ReportLimitChange {
     GenericSwitch,
     GenericTitle,
     HelpHintComponent,
+    MascotSettingsFieldsComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -168,6 +182,9 @@ export class SystemSettingsFormComponent {
     read: ElementRef,
   });
   private readonly gitLinkError = viewChild<string, ElementRef<HTMLElement>>('gitLinkError', {
+    read: ElementRef,
+  });
+  private readonly mascotError = viewChild<string, ElementRef<HTMLElement>>('mascotError', {
     read: ElementRef,
   });
 
@@ -205,6 +222,9 @@ export class SystemSettingsFormComponent {
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
   /** The Users switch is a platform policy: the page only offers it with its capability. */
   readonly showGitLink = input(false);
+  readonly mascot = input<MascotField>({ status: 'loading' });
+  /** The mascot is an organization policy: the page only offers it with its capability. */
+  readonly showMascot = input(false);
   readonly showTrustedDevices = input(false);
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
@@ -358,6 +378,8 @@ export class SystemSettingsFormComponent {
   readonly fieldChange = output<SettingFieldChange>();
   readonly gitLinkChange = output<boolean>();
   readonly gitLinkRetry = output<void>();
+  readonly mascotChange = output<MascotSettings>();
+  readonly mascotRetry = output<void>();
   readonly trustedDevicesChange = output<string>();
   /** The field lost focus: the page starts showing its problem from then on. */
   readonly trustedDevicesBlur = output<void>();
@@ -409,6 +431,13 @@ export class SystemSettingsFormComponent {
     const field = this.gitLink();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
   });
+<<<<<<< HEAD
+=======
+  protected readonly mascotOpen = this.openOnProblem(false, () => {
+    const field = this.mascot();
+    return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
+  });
+>>>>>>> origin/develop
   protected readonly trustedDevicesOpen = this.openOnProblem(false, () => {
     const field = this.trustedDevices();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
@@ -462,6 +491,10 @@ export class SystemSettingsFormComponent {
                 : 'admin.settings.preview.gitLinkOptional',
             ),
       ]),
+<<<<<<< HEAD
+=======
+      mascot: describe('mascot', this.mascotSummary(preview.mascot)),
+>>>>>>> origin/develop
       trustedDevices: describe('trustedDevices', [
         trustedDevices === null
           ? null
@@ -476,6 +509,22 @@ export class SystemSettingsFormComponent {
       ]),
     };
   });
+
+  /** What the closed mascot group says: the mascot and where it shows. */
+  private mascotSummary(mascot: MascotSettings | null): string[] {
+    if (mascot === null) return [];
+    if (mascot.mascot === 'NONE') return [this.i18n.t('mascot.settings.summary.off')];
+    const option = MASCOT_OPTIONS.find(item => item.kind === mascot.mascot);
+    const places = [
+      mascot.onSignIn ? this.i18n.t('mascot.settings.summary.onSignIn') : null,
+      mascot.forStudents ? this.i18n.t('mascot.settings.summary.forStudents') : null,
+      mascot.forStaff ? this.i18n.t('mascot.settings.summary.forStaff') : null,
+    ].filter(place => place !== null);
+    return [
+      option ? this.i18n.t(option.labelKey) : mascot.mascot,
+      places.length > 0 ? places.join(', ') : this.i18n.t('mascot.settings.summary.noPlaces'),
+    ];
+  }
 
   /** Open state that the admin toggles and that turns open whenever `problem` starts. */
   private openOnProblem(initial: boolean, problem: () => boolean): WritableSignal<boolean> {
@@ -644,7 +693,8 @@ export class SystemSettingsFormComponent {
         (
           invalid ??
           this.limitsError()?.nativeElement ??
-          this.gitLinkError()?.nativeElement
+          this.gitLinkError()?.nativeElement ??
+          this.mascotError()?.nativeElement
         )?.focus();
       },
       { injector: this.injector },

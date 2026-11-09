@@ -350,6 +350,19 @@ function nodeGateReason(
 }
 
 /**
+ * The first gate that keeps the student from entering a node right now, or null when it can be
+ * entered. Unlike {@link blockReasonOf} it does not invent a prerequisite reason, so a completed
+ * node that only fails the lives rule is reported as `no_lives` / `lives_available`.
+ */
+export function entryBlockReasonOf(
+  roadmap: Roadmap,
+  activity: Activity,
+  progress: Progress,
+): NodeBlockReason | null {
+  return nodeGateReason(roadmap, activity, progress, completedNodeIds(progress));
+}
+
+/**
  * Why a locked node cannot be entered, for the in-memory adapter (HU-14). A locked node that none
  * of the gates explains (the seed locks later units by order) falls back to a pending prerequisite.
  */

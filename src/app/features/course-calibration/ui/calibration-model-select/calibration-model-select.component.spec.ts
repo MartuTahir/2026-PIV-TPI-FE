@@ -1,0 +1,76 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CalibrationModelSelectComponent } from './calibration-model-select.component';
+
+const OPTIONS = [
+  { id: 'd1', label: 'anthropic · claude-a' },
+  { id: 'd2', label: 'openai · gpt-b' },
+];
+
+describe('CalibrationModelSelectComponent', () => {
+  let fixture: ComponentFixture<CalibrationModelSelectComponent>;
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const set = (inputs: Record<string, unknown>): void => {
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [CalibrationModelSelectComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(CalibrationModelSelectComponent);
+  });
+
+  it('offers "provider · model" on the chosen value and says which one is used by default', () => {
+    set({ options: OPTIONS, value: 'd1', defaultId: 'd1' });
+    const select = host().querySelector('select')!;
+    expect(host().textContent).toContain('Modelo para la calibración');
+    expect([...select.options].map(option => option.textContent?.trim())).toEqual(
+      expect.arrayContaining(['anthropic · claude-a', 'openai · gpt-b']),
+    );
+    expect(select.value).toBe('d1');
+    expect(host().textContent).toContain('Si no lo cambiás, se usa anthropic · claude-a.');
+  });
+
+  it('asks to choose when there is no default model', () => {
+    set({ options: OPTIONS, value: '', defaultId: '' });
+    expect(host().textContent).toContain('Elegí con qué modelo se hace la calibración.');
+  });
+
+  it('emits the model the teacher picks', () => {
+    const changes = vi.fn();
+    set({ options: OPTIONS, value: 'd1', defaultId: 'd1' });
+    fixture.componentInstance.valueChange.subscribe(changes);
+    const select = host().querySelector('select')!;
+    select.value = 'd2';
+    select.dispatchEvent(new Event('change'));
+    expect(changes).toHaveBeenCalledWith('d2');
+  });
+
+  it('warns when there is no model to use and offers no select', () => {
+    set({ options: [] });
+    expect(host().querySelector('select')).toBeNull();
+    expect(host().textContent).toContain('No hay un modelo para calibrar');
+  });
+
+  it('says it is looking while the models load', () => {
+    set({ options: [], loading: true });
+    expect(host().querySelector('[role="status"]')?.textContent).toContain('Buscando los modelos');
+    expect(host().textContent).not.toContain('No hay un modelo para calibrar');
+  });
+
+  it('says the read failed and retries on demand', () => {
+    const retry = vi.fn();
+    set({ options: [], error: true });
+    fixture.componentInstance.retry.subscribe(retry);
+    expect(host().textContent).toContain('No se pudieron leer los modelos disponibles.');
+    host().querySelector('button')!.click();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+});

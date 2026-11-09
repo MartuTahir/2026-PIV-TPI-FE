@@ -15,12 +15,20 @@ import {
   throwError,
 } from 'rxjs';
 
-import { HttpGenericService, SafeResource, errorStatus, safeResource } from '../../../core/http';
+import {
+  HttpGenericService,
+  MAX_DIRECTORY_PAGE_SIZE,
+  SafeResource,
+  errorStatus,
+  fetchAllPages,
+  safeResource,
+} from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
+  CourseBasePageResponse,
   CourseBaseResponse,
   CreateCourseBaseRequest,
   InstitutionResponse,
@@ -97,6 +105,16 @@ function quietOptions(quiet: boolean | undefined): { context?: HttpContext } {
  * placeholder endpoint and add real typed models once the actual API
  * contract for this feature is defined.
  */
+interface ProfessorDirectoryRow {
+  id: string;
+  firstNames?: string;
+  lastNames?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+  accountStatus?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class CoursesService {
   private readonly httpService = inject(HttpGenericService);
@@ -113,14 +131,39 @@ export class CoursesService {
     });
   }
 
-  /** Retrieves the list of active Course Bases for a given institution. */
+  /**
+   * Retrieves the list of active Course Bases for a given institution.
+   * Traverses all available pages concurrently (up to a safety cap of 50 pages / 5,000 course bases).
+   */
   getCourseBasesByInstitution(
     institutionId: string,
     options: { quiet?: boolean } = {},
   ): Observable<CourseBaseResponse[]> {
-    return this.httpService.get<CourseBaseResponse[]>(
-      `/course/course-base/institution/${institutionId}`,
-      options.quiet ? inlineErrorOptions() : undefined,
+    const pageSizeAll = 100;
+    const maxPages = 50;
+    const fetchPage = (page: number): Observable<CourseBasePageResponse> =>
+      this.httpService.get<CourseBasePageResponse>(
+        `/course/course-base/institution/${encodeURIComponent(institutionId)}`,
+        {
+          params: { page, size: pageSizeAll },
+          ...(options.quiet ? inlineErrorOptions() : {}),
+        },
+      );
+
+    return fetchPage(0).pipe(
+      switchMap((first: CourseBasePageResponse): Observable<CourseBaseResponse[]> => {
+        const total = first.totalPages ?? first.total_pages ?? 1;
+        if (total <= 1) {
+          return of(first.content ?? []);
+        }
+        const pagesToFetch = Math.min(total, maxPages);
+        const rest = Array.from({ length: pagesToFetch - 1 }, (_, index) => fetchPage(index + 1));
+        return forkJoin(rest).pipe(
+          map((others: CourseBasePageResponse[]): CourseBaseResponse[] =>
+            [first, ...others].flatMap(p => p.content ?? []),
+          ),
+        );
+      }),
     );
   }
 
@@ -280,35 +323,32 @@ export class CoursesService {
   getProfessors(
     options: { quiet?: boolean } = {},
   ): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return this.httpService
-      .get<
-        {
-          id: string;
-          firstNames?: string;
-          lastNames?: string;
-          name?: string;
-          email?: string;
-          role?: string;
-          accountStatus?: string;
-        }[]
-      >('/users', options.quiet !== false ? inlineErrorOptions() : undefined)
-      .pipe(
-        map(users =>
-          users
-            .filter(u => u.accountStatus !== 'DEACTIVATED')
-            .map(u => {
-              const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
-              const displayName =
-                u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
-              return {
-                id: u.id,
-                name: displayName,
-                email: u.email,
-                role: u.role,
-              };
-            }),
-        ),
-      );
+    // The directory answers `{ items, totalPages }` (max 100 per page): the modal slices and
+    // searches the list in memory, so every page is read.
+    const context = options.quiet !== false ? inlineErrorOptions() : undefined;
+    return fetchAllPages<ProfessorDirectoryRow>(page =>
+      this.httpService.get<{ items: ProfessorDirectoryRow[]; totalPages: number }>('/users', {
+        ...context,
+        params: { page, size: MAX_DIRECTORY_PAGE_SIZE },
+      }),
+    ).pipe(
+      map(users =>
+        users
+          // users-service already lists ACTIVE accounts only; kept as a guard.
+          .filter(u => u.accountStatus !== 'DEACTIVATED')
+          .map(u => {
+            const fullName = `${u.firstNames ?? ''} ${u.lastNames ?? ''}`.trim();
+            const displayName =
+              u.name ?? (fullName.length > 0 ? fullName : undefined) ?? u.email ?? 'Profesor';
+            return {
+              id: u.id,
+              name: displayName,
+              email: u.email,
+              role: u.role,
+            };
+          }),
+      ),
+    );
   }
 
   /**

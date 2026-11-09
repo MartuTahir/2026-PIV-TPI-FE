@@ -1,8 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
+<<<<<<< HEAD
 import { GenericItemIcon, type ItemIconVariant, type ItemKind } from '@2026-p4-fe/ui';
 
 import { Icon3dComponent } from '../../../roadmap/ui/icon-3d/icon-3d.component';
+=======
+import type { ItemKind } from '@2026-p4-fe/ui';
+
+import { Icon3dComponent } from '../../../roadmap/ui/icon-3d/icon-3d.component';
+import type { ItemIconColor } from '../../data-access/item-icon';
+import { ItemArtComponent } from '../item-art/item-art.component';
+>>>>>>> origin/develop
 import { itemSpriteModel } from './item-sprite-voxels';
 
 /**
@@ -20,7 +28,11 @@ export const MARKET_ART_3D = true;
  */
 @Component({
   selector: 'app-item-icon-3d',
+<<<<<<< HEAD
   imports: [GenericItemIcon, Icon3dComponent],
+=======
+  imports: [ItemArtComponent, Icon3dComponent],
+>>>>>>> origin/develop
   template: `
     @if (model(); as model) {
       <app-icon-3d
@@ -28,10 +40,18 @@ export const MARKET_ART_3D = true;
         [size]="size()"
         [animated]="animated()"
         [upright]="true"
+<<<<<<< HEAD
         sparks="cube"
       />
     } @else {
       <generic-item-icon [kind]="kind()" [tier]="tier()" [variant]="variant()" [size]="size()" />
+=======
+        [loop]="true"
+        sparks="cube"
+      />
+    } @else {
+      <app-item-art [kind]="kind()" [tier]="tier()" [color]="variant()" [size]="size()" />
+>>>>>>> origin/develop
     }
   `,
   styleUrl: './item-icon-3d.component.css',
@@ -43,8 +63,13 @@ export class ItemIcon3dComponent {
   readonly kind = input.required<ItemKind>();
   /** Strength tier, clamped to the kind's range. */
   readonly tier = input(1);
+<<<<<<< HEAD
   /** Colour the professor chose; `default` keeps the kit's own. */
   readonly variant = input<ItemIconVariant>('default');
+=======
+  /** Colour the professor chose: a kit palette or a free tint; `default` keeps the kit's own. */
+  readonly variant = input<ItemIconColor>('default');
+>>>>>>> origin/develop
   /** Rendered width and height in pixels. */
   readonly size = input(44);
   /** Turns on the arcade stage; still (face on) when off or under reduced motion. */

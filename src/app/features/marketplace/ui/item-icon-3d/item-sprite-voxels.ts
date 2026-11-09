@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+<<<<<<< HEAD
 import {
   ITEM_SPRITES,
   applyItemVariant,
@@ -9,13 +10,23 @@ import {
 } from '@2026-p4-fe/ui';
 
 import type { IconModel } from '../../../roadmap/ui/icon-3d/icon-3d.component';
+=======
+import type { ItemKind } from '@2026-p4-fe/ui';
+
+import type { IconModel } from '../../../roadmap/ui/icon-3d/icon-3d.component';
+import type { ItemIconColor } from '../../data-access/item-icon';
+import { SPRITE_GRID, itemSpriteMarkup, parsePixelRuns } from './item-sprite';
+>>>>>>> origin/develop
 
 // The kit's pixel-art items given volume: every pixel of the sprite becomes a small cube of the
 // same colour, a few pixels deep, so the icon the professor picked turns on the arcade stage of
 // the roadmap and still is, from the front, the very sprite the rest of the platform draws.
 
+<<<<<<< HEAD
 /** The sprites are drawn on a 20 by 20 grid (`viewBox="0 0 20 20"`). */
 const GRID = 20;
+=======
+>>>>>>> origin/develop
 /** Thickness of the voxel slab, in pixels: enough to read as a solid when seen edge on. */
 const DEPTH = 3;
 /**
@@ -24,6 +35,7 @@ const DEPTH = 3;
  * leans them.
  */
 const SPRITE_CAMERA = { position: new THREE.Vector3(0, 0.45, 2.6), fov: 24 } as const;
+<<<<<<< HEAD
 /** Shapes the tiered kinds grow through, as the kit draws them. */
 const MAX_TIER: Readonly<Partial<Record<ItemKind, number>>> = {
   shield: 4,
@@ -78,6 +90,8 @@ export function parsePixelRuns(markup: string): PixelRun[] {
   return runs;
 }
 
+=======
+>>>>>>> origin/develop
 /**
  * Builds the voxel slab of a sprite, face-first along +z, one unit wide: one mesh per colour,
  * its runs merged, so an icon costs a handful of draw calls however many pixels it has.
@@ -113,7 +127,11 @@ export function buildSpriteVoxels(markup: string): THREE.Group {
     });
     group.add(new THREE.Mesh(merged, material));
   }
+<<<<<<< HEAD
   group.scale.setScalar(1 / GRID);
+=======
+  group.scale.setScalar(1 / SPRITE_GRID);
+>>>>>>> origin/develop
   return group;
 }
 
@@ -123,12 +141,21 @@ export function buildSpriteVoxels(markup: string): THREE.Group {
 export function itemSpriteModel(
   kind: ItemKind,
   tier: number,
+<<<<<<< HEAD
   variant: ItemIconVariant,
 ): IconModel | undefined {
   const markup = itemSpriteMarkup(kind, tier, variant);
   if (!markup) return undefined;
   return {
     key: `sprite_${kind}_${tier}_${variant}`,
+=======
+  color: ItemIconColor,
+): IconModel | undefined {
+  const markup = itemSpriteMarkup(kind, tier, color);
+  if (!markup) return undefined;
+  return {
+    key: `sprite_${kind}_${tier}_${color}`,
+>>>>>>> origin/develop
     build: () => buildSpriteVoxels(markup),
     faceCamera: true,
     camera: SPRITE_CAMERA,

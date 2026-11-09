@@ -24,6 +24,7 @@ import {
 import { StudentRowView, livesSourceNoteKey } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n';
+import { PhotoLoadState } from '../../../../../../core/utils/photo-load-state';
 import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.component';
 import { NOTICE_REASON_MAX_LENGTH } from '../manual-notice-drawer/manual-notice-drawer.component';
 
@@ -109,7 +110,17 @@ export class TeacherPanelStudentDetailComponent {
   /** i18n key of the note that says the hearts follow a maximum that is not the course's own. */
   readonly livesSourceNote = computed(() => livesSourceNoteKey(this.row()?.livesSource));
 
+  /** Probes the photo of the student on screen: the avatar draws it once it is known to load. */
+  private readonly photos = new PhotoLoadState();
+
+  /** The photo of the student once it loads, or nothing (the initials) while it loads or if it fails. */
+  readonly avatarSrc = computed(() => this.photos.srcFor(this.row()?.avatarUrl));
+
   constructor() {
+    effect(() => {
+      this.photos.preload(this.row()?.avatarUrl);
+    });
+
     effect(() => {
       if (this.noticeSent() > 0) {
         this.noticeReason.set('');

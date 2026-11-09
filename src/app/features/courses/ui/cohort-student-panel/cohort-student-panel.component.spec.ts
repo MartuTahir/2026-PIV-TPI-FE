@@ -10,8 +10,9 @@ import {
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PracticalEnvironmentService } from '../../../challenges/practical-challenges/data-access/practical-environment.service';
+import { AgentChatBubbleService } from '../course-agent-chat/agent-chat-bubble.service';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
-import { CohortStudentPanelComponent } from './cohort-student-panel.component';
+import { AGENT_HIGHLIGHT_MS, CohortStudentPanelComponent } from './cohort-student-panel.component';
 
 describe('CohortStudentPanelComponent', () => {
   let fixture: ComponentFixture<CohortStudentPanelComponent>;
@@ -105,6 +106,18 @@ describe('CohortStudentPanelComponent', () => {
     expect(coins()).toBe('1,250');
   });
 
+  it('keeps a held life on its own line, without moving the other stats', () => {
+    fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+    fixture.detectChanges();
+
+    const lives = host().querySelector('.hud-item');
+    const hearts = lives?.querySelector('.hud-hearts');
+
+    expect(lives?.querySelector('.hud-reserved')?.textContent).toContain('1');
+    // Its own row: the panel top-aligns the items, so the stats beside it do not move.
+    expect(hearts?.querySelector('.hud-reserved')).toBeNull();
+  });
+
   it('keeps the links while the course economy has not answered yet', () => {
     expect(host().querySelector('generic-progress')).toBeNull();
     expect(links().length).toBe(2);
@@ -128,6 +141,110 @@ describe('CohortStudentPanelComponent', () => {
     expect(host().textContent).toContain('1/3');
   });
 
+  describe('the hidden agent bubble', () => {
+    const slot = (): HTMLElement => host().querySelector<HTMLElement>('.hud-agent-slot')!;
+    const withAgent = (): void => {
+      TestBed.inject(AgentChatBubbleService).available.set(true);
+      fixture.detectChanges();
+    };
+
+    it('offers no way back in a course without an agent, even with the bubble hidden', () => {
+      TestBed.inject(AgentChatBubbleService).hide();
+      fixture.detectChanges();
+
+      expect(host().querySelector('.hud-agent-slot')).toBeNull();
+    });
+
+    const showAgentButton = (): HTMLButtonElement =>
+      slot().querySelector<HTMLButtonElement>('button')!;
+
+    afterEach(() => {
+      sessionStorage.clear();
+      vi.useRealTimers();
+    });
+
+    it('reserves the place of the button while the bubble is shown, so nothing shifts later', () => {
+      withAgent();
+      expect(slot().classList).toContain('is-reserved');
+      expect(slot().inert).toBe(true);
+    });
+
+    it('hands the stylesheet the duration of the flash, so the two never drift', () => {
+      withAgent();
+
+      expect(slot().style.getPropertyValue('--agent-highlight-ms')).toBe(`${AGENT_HIGHLIGHT_MS}ms`);
+    });
+
+    it('marks the button for a moment when the bubble gets stored, not when the page opens hidden', () => {
+      vi.useFakeTimers();
+      withAgent();
+      expect(slot().classList).not.toContain('is-highlighted');
+
+      TestBed.inject(AgentChatBubbleService).hide();
+      fixture.detectChanges();
+      expect(slot().classList).toContain('is-highlighted');
+
+      vi.advanceTimersByTime(AGENT_HIGHLIGHT_MS);
+      fixture.detectChanges();
+      expect(slot().classList).not.toContain('is-highlighted');
+    });
+
+    it('takes the focus when the bubble is hidden from inside the chat', async () => {
+      withAgent();
+      const bubble = TestBed.inject(AgentChatBubbleService);
+      bubble.hide();
+      bubble.requestRestoreFocus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(showAgentButton());
+    });
+
+    it('does not take the focus for a request made before this panel existed', async () => {
+      TestBed.inject(AgentChatBubbleService).requestRestoreFocus();
+      fixture.destroy();
+      fixture = TestBed.createComponent(CohortStudentPanelComponent);
+      fixture.componentRef.setInput('courseId', 'cohort-1');
+      withAgent();
+      await fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(showAgentButton());
+    });
+
+    it('asks for the focus on the bubble when the button is used by keyboard, not by pointer', () => {
+      withAgent();
+      const bubble = TestBed.inject(AgentChatBubbleService);
+      bubble.hide();
+      fixture.detectChanges();
+
+      showAgentButton().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      expect(bubble.launcherFocus()).toBe(0);
+
+      bubble.hide();
+      fixture.detectChanges();
+      showAgentButton().click();
+      expect(bubble.launcherFocus()).toBe(1);
+    });
+
+    it('shows the button once the student hid the bubble, and brings it back', () => {
+      withAgent();
+      const bubble = TestBed.inject(AgentChatBubbleService);
+      bubble.hide();
+      fixture.detectChanges();
+
+      expect(slot().classList).not.toContain('is-reserved');
+      expect(slot().inert).toBe(false);
+      expect(showAgentButton().getAttribute('aria-label')).toBe('Agente');
+      expect(showAgentButton().classList).toContain('tpi-btn-secondary');
+
+      showAgentButton().click();
+      fixture.detectChanges();
+
+      expect(bubble.hidden()).toBe(false);
+      expect(slot().classList).toContain('is-reserved');
+    });
+  });
+
   it('offers the IDE download only when the course works with GitHub', () => {
     expect(host().querySelector('app-practical-environment-button')).toBeNull();
 
@@ -139,6 +256,8 @@ describe('CohortStudentPanelComponent', () => {
     );
     expect(button?.textContent?.trim()).toBe('IDE');
     expect(button?.classList).toContain('tpi-btn-secondary');
+    // In the HUD it keeps its own look, apart from "Mochila" and "Mis insignias".
+    expect(host().querySelector('app-practical-environment-button')?.classList).toContain('in-hud');
   });
 
   it('opens the practical environment with the pinned pull command', () => {

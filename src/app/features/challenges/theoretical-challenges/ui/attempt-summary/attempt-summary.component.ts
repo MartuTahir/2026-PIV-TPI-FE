@@ -119,10 +119,18 @@ import { ResultSummaryComponent } from '../../../practical-review/ui/result-summ
             ) {
               <app-result-summary
                 [barOnly]="true"
+<<<<<<< HEAD
+=======
+                [criteriaInteractive]="true"
+>>>>>>> origin/develop
                 [experience]="current.xp ?? null"
                 [experienceBreakdown]="current.experienceBreakdown"
                 [textAnimationActive]="animationActive()"
                 [textAnimationKey]="'theoretical-result'"
+<<<<<<< HEAD
+=======
+                (reviewRequested)="viewAnswers.emit()"
+>>>>>>> origin/develop
               />
             }
           }

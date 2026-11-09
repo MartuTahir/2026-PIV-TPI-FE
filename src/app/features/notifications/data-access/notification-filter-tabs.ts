@@ -1,11 +1,17 @@
 /**
+<<<<<<< HEAD
  * The seven groups a notice belongs to, in the order they are shown. A notice takes its short
  * name, colour and mute switch from its group.
+=======
+ * The groups a notice belongs to, in the order they are shown. A notice takes its short name,
+ * colour and mute switch from its group.
+>>>>>>> origin/develop
  */
 const NOTIFICATION_GROUPS = [
   { id: 'GRADES', codes: ['GRADES', 'COURSES'] },
   { id: 'CHALLENGES', codes: ['CHALLENGES'] },
   { id: 'ALERTS', codes: ['ALERTS'] },
+  { id: 'BIENESTAR', codes: ['BIENESTAR', 'WELLBEING'] },
   { id: 'CHAT', codes: ['CHAT'] },
   { id: 'MARKET', codes: ['MARKET'] },
   { id: 'COMMUNITY', codes: ['COMMUNITY'] },
@@ -23,7 +29,11 @@ type NotificationFilterTab = Extract<
 >;
 
 /**
+<<<<<<< HEAD
  * The six tabs of the bell and the history, in the order they are shown. The message requests and
+=======
+ * The tabs of the bell and the history, in the order they are shown. The message requests and
+>>>>>>> origin/develop
  * group invitations left in the bell are only listed without a filter.
  */
 export const NOTIFICATION_FILTER_TABS: readonly NotificationFilterTab[] =
@@ -66,6 +76,7 @@ const TAB_ACCENT: Readonly<Record<NotificationGroupId, string>> = {
   GRADES: 'var(--tpi-primary)',
   CHALLENGES: 'var(--accent-secondary)',
   ALERTS: 'var(--tpi-danger)',
+  BIENESTAR: 'var(--tpi-success)',
   CHAT: 'var(--tpi-success)',
   MARKET: 'var(--tpi-warning)',
   COMMUNITY: 'var(--tpi-text)',

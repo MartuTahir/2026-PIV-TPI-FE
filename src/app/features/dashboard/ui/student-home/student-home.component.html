@@ -4,9 +4,21 @@
     <generic-skeleton variant="card" />
   </div>
 } @else {
+<<<<<<< HEAD
   <section class="hero" [class.first]="state() === 'noCourses' || state() === 'firstCourse'">
     <!-- Decorative: the speech bubble carries the message. -->
     <app-mascot inline class="robot" [mood]="mood()" />
+=======
+  <section
+    class="hero"
+    [class.first]="state() === 'noCourses' || state() === 'firstCourse'"
+    [class.no-mascot]="mascotKind() === 'NONE'"
+  >
+    @if (mascotKind() !== 'NONE') {
+      <!-- Decorative: the speech bubble carries the message. -->
+      <app-platform-mascot inline class="robot" [kind]="mascotKind()" [mood]="mood()" />
+    }
+>>>>>>> origin/develop
 
     <div class="bubble">
       @if (tutorialStep(); as step) {

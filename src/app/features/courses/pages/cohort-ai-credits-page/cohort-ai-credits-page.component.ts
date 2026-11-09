@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   signal,
@@ -26,6 +27,7 @@ import {
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
   CourseCreditQuery,
   ProfessorCreditSummary,
@@ -47,9 +49,10 @@ import {
   courseCreditStudentAlert,
   createCourseCreditContext,
   loadAllCourseCreditStudents,
-  refreshCourseCreditsAutomatically,
   sameCreditQuery,
+  COURSE_CREDITS_POLL_MS,
 } from '../../data-access/course-ai-credit-context';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -123,6 +126,9 @@ export class CohortAiCreditsPageComponent {
    */
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly logger = inject(LoggerService);
+  private destroyed = false;
+  private readonly destroyRef = inject(DestroyRef);
   private readonly requestedStudent = signal(
     this.route.snapshot?.queryParamMap?.get('student') ?? null,
   );
@@ -339,6 +345,7 @@ export class CohortAiCreditsPageComponent {
     return ['students', studentId];
   }
   constructor() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     maintainCourseCreditPage(
       this.search,
       this.page,
@@ -359,7 +366,10 @@ export class CohortAiCreditsPageComponent {
         }
       }
     });
-    refreshCourseCreditsAutomatically(() => this.refreshSummary());
+    pollEvery(() => this.refreshSummary(), {
+      intervalMs: COURSE_CREDITS_POLL_MS,
+      isBusy: () => this.summary.isLoading(),
+    });
     // Angular 22 idles an undefined request without aborting its previous load.
     effect(() => {
       if (!this.context.query()) {
@@ -375,15 +385,30 @@ export class CohortAiCreditsPageComponent {
       const administration = this.administration();
       if (!requested || !administration?.editable()) return;
       untracked(() => {
-        administration.choose(requested);
         this.requestedStudent.set(null);
-        // Used once: a reload of the page does not choose the student again.
-        void this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: { student: null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        });
+        // Used once: a reload of the page does not choose the student again. The student is chosen
+        // after that navigation, which moves the focus to the page content, so the amount keeps it.
+        void this.router
+          .navigate([], {
+            relativeTo: this.route,
+            queryParams: { student: null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          })
+          .catch((error: unknown) => {
+            this.logger.error('Could not clear the student parameter from the URL', error);
+            return null;
+          })
+          .then(cleared => {
+            if (cleared === false) this.logger.warn('The student parameter stays in the URL');
+            if (this.destroyed) return;
+            // The administration may have been recreated while navigating: use the live one.
+            const live = this.administration();
+            if (live?.editable()) live.choose(requested);
+            // Not editable right now: ask again so the effect chooses the student once it is.
+            else this.requestedStudent.set(requested);
+          })
+          .catch((error: unknown) => this.logger.error('Could not choose the student', error));
       });
     });
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());

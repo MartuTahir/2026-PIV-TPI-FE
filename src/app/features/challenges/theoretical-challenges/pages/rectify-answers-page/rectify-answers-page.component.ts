@@ -35,6 +35,7 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
+  GenericSkeleton,
   GenericSpinner,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
@@ -91,6 +92,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
+    GenericSkeleton,
     GenericSpinner,
     GenericTextarea,
     OverlayFocusDirective,

@@ -116,6 +116,7 @@ interface ItemRow {
       </section>
     }
   `,
+<<<<<<< HEAD
   styles: [
     `
       :host {
@@ -161,6 +162,9 @@ interface ItemRow {
       }
     `,
   ],
+=======
+  styleUrls: ['./inline-result.component.css'],
+>>>>>>> origin/develop
 })
 export class InlineResultComponent {
   /** The graded result of the attempt. */

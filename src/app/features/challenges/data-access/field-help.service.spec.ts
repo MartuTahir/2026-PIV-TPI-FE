@@ -24,8 +24,6 @@ const ADVANCED_FIELDS: HelpField[] = [
   'scoreRounding',
   'countedAttempt',
   'retryPenaltyPercent',
-  'coins',
-  'xp',
   'qualityVariationEnabled',
   'aiAdjustmentEnabled',
   'itemsAllowed',
@@ -41,7 +39,6 @@ const REWRITTEN_FIELDS: HelpField[] = [
   'onTimeLimit',
   'gradingMode',
   'scoreRounding',
-  'coins',
   'itemsAllowed',
 ];
 
@@ -104,9 +101,7 @@ describe('FieldHelpService', () => {
   it('keeps the three-part outline only for the options that still use it', () => {
     const { help } = setup(null);
 
-    const outlined = ADVANCED_FIELDS.filter(
-      field => field !== 'xp' && !REWRITTEN_FIELDS.includes(field),
-    );
+    const outlined = ADVANCED_FIELDS.filter(field => !REWRITTEN_FIELDS.includes(field));
 
     expect(outlined.filter(field => !help.text(field).includes('Qué hace:'))).toEqual([]);
     expect(outlined.filter(field => !help.text(field).includes('Cuándo:'))).toEqual([]);
@@ -130,10 +125,7 @@ describe('FieldHelpService', () => {
 
     expect(
       ADVANCED_FIELDS.filter(
-        field =>
-          field !== 'xp' &&
-          !REWRITTEN_FIELDS.includes(field) &&
-          !help.text(field).includes('Cuándo:'),
+        field => !REWRITTEN_FIELDS.includes(field) && !help.text(field).includes('Cuándo:'),
       ),
     ).toEqual([]);
   });
@@ -185,15 +177,6 @@ describe('FieldHelpService', () => {
     );
   });
 
-  it('explains experience in points, in two steps, without the multiplier wording', () => {
-    const { help } = setup();
-
-    expect(help.steps('xp')).toEqual([
-      'Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.',
-      'Si lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.',
-    ]);
-  });
-
   it('adds the PAR-04, PAR-05 and PAR-02 figures to the options they govern', () => {
     const { help } = setup();
 
@@ -205,7 +188,7 @@ describe('FieldHelpService', () => {
   it('leaves out the Backoffice line for options that have no Backoffice figure', () => {
     const { help } = setup();
 
-    const fields = ['coins', 'cooldownMinutes', 'latePolicy', 'resultsVisibility'] as const;
+    const fields = ['cooldownMinutes', 'latePolicy', 'resultsVisibility'] as const;
 
     expect(fields.filter(field => help.text(field).includes('Hoy en Backoffice'))).toEqual([]);
   });

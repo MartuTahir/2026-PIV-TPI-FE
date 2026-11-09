@@ -265,6 +265,32 @@ describe('NotificationsPageComponent', () => {
     });
   });
 
+  it('offers to clear the filters from the empty state they cause, and clears them', () => {
+    http.items = [];
+    create({ q: 'parcial' });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('Ninguna notificación coincide');
+    const clear = Array.from(empty?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Limpiar filtros'),
+    );
+    expect(clear).toBeDefined();
+
+    clear?.click();
+
+    const [, extras] = router.navigate.mock.calls.at(-1) as [unknown[], Record<string, unknown>];
+    expect(extras['queryParams']).toEqual({
+      categories: null,
+      unread: null,
+      from: null,
+      to: null,
+      q: null,
+      page: null,
+    });
+  });
+
   it('keeps its own filters apart from the bell', () => {
     create({ unread: '1' });
 

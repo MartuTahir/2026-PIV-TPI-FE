@@ -590,7 +590,7 @@ describe('SectionResourcesContainerComponent', () => {
       expect(chip?.getAttribute('aria-label')).toContain('Completado');
     });
 
-    it('shows a completed challenge as text, and its repeat action goes through the introduction', () => {
+    it('shows a completed challenge as text, without offering to repeat it', () => {
       prepareNode(true);
       const host = fixture.nativeElement as HTMLElement;
       const attempts = TestBed.inject(ChallengeAttemptService);
@@ -608,11 +608,11 @@ describe('SectionResourcesContainerComponent', () => {
       });
       expect(attempts.open).not.toHaveBeenCalled();
 
-      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
-        .find(button => button.textContent?.includes('Repetir'))
-        ?.click();
-      expect(navigate).toHaveBeenCalledWith(
+      // A passed normal challenge cannot be played again: no repeat action reaches the intro.
+      expect(host.textContent).not.toContain('Repetir');
+      expect(navigate).not.toHaveBeenCalledWith(
         ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
+<<<<<<< HEAD
         {
           queryParams: {
             nodeId: passedNode.id,
@@ -626,8 +626,23 @@ describe('SectionResourcesContainerComponent', () => {
             nodeDifficulty: null,
           },
         },
+=======
+        expect.anything(),
       );
-      expect(attempts.open).not.toHaveBeenCalled();
+    });
+
+    it('sends the item effects the node allows to the introduction', () => {
+      prepareNode(false, { allowedItemEffects: ['ABSORB_FAILURE'] });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.node-title-link button')
+        ?.click();
+
+      expect(navigate.mock.calls[0][1]?.queryParams).toEqual(
+        expect.objectContaining({ itemEffects: 'ABSORB_FAILURE' }),
+>>>>>>> origin/develop
+      );
     });
 
     it('sends the item effects the node allows to the introduction', () => {
@@ -653,6 +668,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       titleButton?.click();
 
+<<<<<<< HEAD
       expect(navigate).toHaveBeenCalledWith(
         ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
         {
@@ -669,6 +685,30 @@ describe('SectionResourcesContainerComponent', () => {
           },
         },
       );
+=======
+      const [commands, extras] = navigate.mock.calls[0];
+      const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
+      expect(commands).toEqual([
+        '/courses',
+        'cohort-1',
+        'challenges',
+        passedNode.challengeId,
+        'intro',
+      ]);
+      expect(query).toMatchObject({
+        nodeId: passedNode.id,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: null,
+        nodeAllowedRetries: null,
+        nodeTimeLimitMinutes: null,
+        nodeUsesAi: null,
+        nodeAiRoles: null,
+        nodeDifficulty: null,
+      });
+      // The list names itself as the origin, so the introduction and the attempt return to it.
+      expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
+>>>>>>> origin/develop
       expect(attempts.open).not.toHaveBeenCalled();
     });
 
@@ -687,6 +727,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       fixture.componentInstance.openChallenge(node);
 
+<<<<<<< HEAD
       expect(navigate).toHaveBeenCalledWith(
         ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
         {
@@ -704,6 +745,30 @@ describe('SectionResourcesContainerComponent', () => {
           },
         },
       );
+=======
+      const [commands, extras] = navigate.mock.calls[0];
+      const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
+      expect(commands).toEqual([
+        '/courses',
+        'cohort-1',
+        'challenges',
+        passedNode.challengeId,
+        'intro',
+      ]);
+      expect(query).toMatchObject({
+        nodeId: node.id,
+        nodeType: node.type,
+        sectionId: 'unit-1',
+        livesPolicy: null,
+        nodeAllowedRetries: 0,
+        nodeTimeLimitMinutes: 20,
+        itemEffects: '',
+        nodeUsesAi: false,
+        nodeAiRoles: 'TUTOR',
+        nodeDifficulty: 'easy',
+      });
+      expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
+>>>>>>> origin/develop
     });
   });
 
@@ -739,12 +804,37 @@ describe('SectionResourcesContainerComponent', () => {
       );
     });
 
+    it('does not badge a recovery node as approved: its challenge rotates', () => {
+      const node = challenge({ type: 'theoretical-challenge', livesPolicy: 'RECOVERY' });
+
+      expect(fixture.componentInstance.challengeBadge(node)).toBeNull();
+    });
+
     it('does not mark a challenge that spends lives or one that needs none', () => {
       for (const livesPolicy of ['STANDARD', 'LLM'] as const) {
         const details = fixture.componentInstance.challengeDetails(challenge({ livesPolicy }));
 
         expect(details).not.toContain('Recuperación de vida');
       }
+    });
+
+    it('writes the window of the unit with the same notice as the node lists', () => {
+      const store = TestBed.inject(RoadmapStore);
+      const node = challenge({});
+      const closesIn10Hours = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
+      const unit: Section = {
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [node],
+        availableUntil: closesIn10Hours,
+      };
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue(unit);
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.challengeDetails(node)).toContain('Últimas horas');
     });
 
     it('leaves out the difficulty and the XP of the challenge', () => {
@@ -945,6 +1035,18 @@ describe('SectionResourcesContainerComponent', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it('opens the cohort roadmap for the pages embedding this container', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const ensureOpen = vi.spyOn(store, 'ensureOpen');
+
+    const local = TestBed.createComponent(SectionResourcesContainerComponent);
+    local.componentRef.setInput('courseCohortId', 'cohort-2');
+    local.componentRef.setInput('courseSectionId', 'section-2');
+    local.detectChanges();
+
+    expect(ensureOpen).toHaveBeenCalledWith('cohort-2');
+  });
+
   describe('HTML pages of the section', () => {
     const PAGE = {
       ...FILE_CONTENT,
@@ -1089,6 +1191,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       fixture.componentInstance.openChallenge(bossNode);
 
+<<<<<<< HEAD
       expect(navigate).toHaveBeenCalledWith(
         ['/courses', 'cohort-1', 'challenges', 'challenge-boss', 'intro'],
         {
@@ -1105,6 +1208,23 @@ describe('SectionResourcesContainerComponent', () => {
           },
         },
       );
+=======
+      const [commands, extras] = navigate.mock.calls[0];
+      const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
+      expect(commands).toEqual(['/courses', 'cohort-1', 'challenges', 'challenge-boss', 'intro']);
+      expect(query).toMatchObject({
+        nodeId: 'node-boss',
+        nodeType: 'boss',
+        sectionId: 'unit-1',
+        livesPolicy: null,
+        nodeAllowedRetries: null,
+        nodeTimeLimitMinutes: null,
+        nodeUsesAi: null,
+        nodeAiRoles: null,
+        nodeDifficulty: null,
+      });
+      expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
+>>>>>>> origin/develop
       // The introduction reads the modality the student is allowed to see: no staff read here.
       expect(read).not.toHaveBeenCalled();
       expect(attempts.open).not.toHaveBeenCalled();
@@ -1259,6 +1379,7 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
   it('sends a node without a pending attempt to its introduction, not to the Motor', () => {
     buttons()[0].click();
 
+<<<<<<< HEAD
     expect(navigate).toHaveBeenCalledWith(
       ['/courses', 'cohort-1', 'challenges', 'challenge-a', 'intro'],
       {
@@ -1275,11 +1396,28 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
         },
       },
     );
+=======
+    const [commands, extras] = navigate.mock.calls[0];
+    const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
+    expect(commands).toEqual(['/courses', 'cohort-1', 'challenges', 'challenge-a', 'intro']);
+    expect(query).toMatchObject({
+      nodeId: 'a',
+      nodeType: 'practical-challenge',
+      sectionId: 'unit-1',
+      livesPolicy: null,
+      nodeAllowedRetries: null,
+      nodeTimeLimitMinutes: null,
+      nodeUsesAi: null,
+      nodeAiRoles: null,
+      nodeDifficulty: null,
+    });
+    expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
+>>>>>>> origin/develop
     http.expectNone(req => req.url.endsWith('/eligibility'));
     http.expectNone(intentos);
   });
 
-  it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
+  it('re-enters the pending attempt of the same node and keeps the others disabled', async () => {
     expect(buttons()).toHaveLength(2);
     // The introduction started the attempt of node a, as its Start button does.
     TestBed.inject(ChallengeAttemptService).open({
@@ -1290,9 +1428,14 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       sectionId: 'unit-1',
       livesPolicy: undefined,
     });
+    // The gate read next to the items, before the question, lets the student in.
+    http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     // The student confirms the entry question the introduction asked.
     TestBed.inject(ChallengeAttemptService).confirmEntry();
+    await Promise.resolve();
     expect(navigate).toHaveBeenCalledTimes(1);
+    // The preparing screen is reached once that navigation settles, before the student can leave.
+    await new Promise<void>(resolve => setTimeout(resolve));
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);
 
@@ -1310,7 +1453,10 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
 
     // reattach() ran: back to the preparing screen, with no second Motor POST or gate request.
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/launch', 'challenge-a']);
+    expect(navigate.mock.calls[0][0]).toEqual(['/challenges/practical/attempts', 'pending']);
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual(
+      expect.objectContaining({ desafioId: 'challenge-a' }),
+    );
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
   });
@@ -1326,7 +1472,13 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     });
     fixture.detectChanges();
 
+<<<<<<< HEAD
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
+=======
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se habilita cuando te quedes sin vidas',
+    );
+>>>>>>> origin/develop
   });
 });
 

@@ -2,7 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+<<<<<<< HEAD
 import { ActivatedRoute, provideRouter } from '@angular/router';
+=======
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+>>>>>>> origin/develop
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -169,6 +173,21 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(myKeys.reload).toHaveBeenCalledTimes(1);
   });
 
+<<<<<<< HEAD
+=======
+  it('opens the Modelos LLM section when the removal of a key in use asks for it', () => {
+    render('PROFESSOR', 'providers');
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const panel = fixture.debugElement.query(By.directive(LlmProvidersPanelComponent));
+
+    (panel.componentInstance as LlmProvidersPanelComponent).goToModels.emit();
+
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c1', 'ai-consumption', 'models']);
+  });
+
+>>>>>>> origin/develop
   it('a teacher without keys (404) gets no spending and no error', () => {
     const host = render('PROFESSOR', 'providers');
     cohort.set({ id: 'c1' });

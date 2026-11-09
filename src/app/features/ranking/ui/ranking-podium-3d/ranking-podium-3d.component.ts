@@ -249,6 +249,10 @@ export class RankingPodium3dComponent {
       this.scene?.dispose();
       this.scene = null;
     });
+<<<<<<< HEAD
+=======
+    this.onScoreVisibility();
+>>>>>>> origin/develop
     document.addEventListener('visibilitychange', this.onScoreVisibility);
   }
 
@@ -295,6 +299,10 @@ export class RankingPodium3dComponent {
 
   private async enableMusic(): Promise<void> {
     const enabled = await this.score.enable();
+<<<<<<< HEAD
+=======
+    if (enabled === undefined) return;
+>>>>>>> origin/develop
     if (this.destroyed || !this.presentation()) {
       this.score.stop();
       return;

@@ -130,7 +130,7 @@
       <div role="status" aria-live="polite">
         @switch (state()) {
           @case ('loading') {
-            <generic-spinner [label]="'evidencePanel.charts.loading' | t" />
+            <generic-spinner size="sm" [label]="'evidencePanel.charts.loading' | t" />
           }
           @case ('denied') {
             <generic-callout tone="danger" [title]="'evidencePanel.charts.denied' | t">

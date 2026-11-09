@@ -59,7 +59,7 @@ describe('IntegrityContactFormComponent (HU117)', () => {
 
     expect(host.querySelector('textarea')).toBeNull();
     const opener = button(host, 'Contactar al alumno')!;
-    expect(opener.closest('generic-button')!.getAttribute('aria-expanded')).toBe('false');
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
 
     opener.click();
     fixture.detectChanges();
@@ -114,8 +114,9 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('textarea')!.disabled).toBe(true);
-    expect(sendButton(host).disabled).toBe(true);
-    expect(sendButton(host).closest('generic-button')!.getAttribute('aria-busy')).toBe('true');
+    // The busy button says so in its label, with no spinner or aria-busy on it.
+    expect(button(host, 'Enviar mensaje')).toBeUndefined();
+    expect(button(host, 'Enviando…')!.disabled).toBe(true);
   });
 
   it('says the notification left when the last result says notified', () => {

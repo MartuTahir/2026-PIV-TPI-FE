@@ -4,6 +4,7 @@ import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_SERVICE_UNAVAILABLE_RETRY } from '../../../core/interceptors/auth.interceptor';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { CohortMembership } from './cohort-membership.model';
 
@@ -52,7 +53,7 @@ export class CohortMembershipService {
 
     const request$ = this.httpService
       .get<CohortMembership>(`/course/course-cohorts/${cohortId}/membership`, {
-        context: skipErrorToast(),
+        context: skipErrorToast().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
       })
       .pipe(
         tap(membership => this.logger.debug('Resolved cohort membership', membership)),

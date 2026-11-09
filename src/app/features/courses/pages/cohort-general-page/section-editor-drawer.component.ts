@@ -16,11 +16,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { Observable, concatMap, finalize, map, of } from 'rxjs';
+import { Observable, concatMap, finalize, from, last, map, of } from 'rxjs';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericDisclosure,
   GenericDrawer,
   GenericInput,
@@ -33,7 +34,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { courseErrorMessage } from '../../data-access/http-error.utils';
-import { SectionResponse } from '../../data-access/section.models';
+import { SectionPresentationSettings, SectionResponse } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -52,7 +53,6 @@ import {
   type RuleGroup,
   type RuleNode,
   type Section,
-  withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { Biome } from '../../../roadmap/data-access/roadmap/biomes';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -67,19 +67,22 @@ import {
   removeDraftLeaf,
   requirementLeaf,
   requirementSummary,
+  invalidMinXpGroupIds,
+  setDraftMinXp,
   setDraftOp,
   type RequirementDraft,
   type RequirementGroupDraft,
   type RequirementRef,
 } from '../../../roadmap/domain/requirement-picker';
-import { isRuleGroup, needsRuleTree } from '../../../roadmap/domain/rule-tree';
+import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../../roadmap/domain/rule-tree';
 import {
   optionIdsOf,
   type PrerequisiteOption,
   type PrerequisiteOptions,
   type PrerequisiteSection,
 } from '../../../roadmap/domain/prerequisite-options';
-import { unitRuleCandidates } from '../../../roadmap/domain/unlock-rules';
+import { prerequisitePolicy } from '../../../roadmap/domain/prerequisite-policy';
+import { roadmapErrorMessage } from '../../../roadmap/data-access/roadmap/roadmap-error-message';
 import { PrerequisitePickerComponent } from '../../../roadmap/ui/prerequisite-picker/prerequisite-picker.component';
 import {
   RequirementsRulePanelComponent,
@@ -102,6 +105,7 @@ type SectionTab = 'identity' | 'rules';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
@@ -127,6 +131,9 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly section = input.required<SectionResponse>();
+  /** Every subsection inside the section, at any depth, as the page listed them. */
+  readonly subsections = input<readonly SectionResponse[]>([]);
+  readonly roadmapGroupIds = input<readonly string[]>([]);
   readonly closed = output<void>();
   readonly saved = output<void>();
 
@@ -158,10 +165,12 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');
+  readonly inheriting = signal(false);
+  readonly inheritFeedback = signal<{ text: string; error: boolean } | null>(null);
 
   /** Roadmap unit of the Courses section, absent until the section is synced. */
   readonly unit = computed<Section | undefined>(() =>
-    this.store.unitOfCourseSection(this.section().title),
+    this.store.unitOfCourseSection(this.section().title, this.section().id),
   );
 
   readonly biome = linkedSignal<Biome>(() => this.unit()?.biome ?? 'Forest');
@@ -183,7 +192,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   // --- Visibility (group / date) -------------------------------------------------------------
 
-  readonly selectedGroupId = signal('');
+  readonly selectedGroupIds = signal<readonly string[]>([]);
   readonly visibleFrom = signal('');
   readonly visibleUntil = signal('');
   private readonly otherConditions = signal<RestrictionCondition[]>([]);
@@ -199,36 +208,42 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly ruleMarked = signal<readonly string[]>([]);
   private readonly ruleDraft = signal<RequirementDraft | null>(null);
   private readonly ruleDirty = signal(false);
+  /** The last save failed on the rules step, so its error is a Roadmap one. */
+  private ruleSaveFailed = false;
 
   readonly ruleOptions = computed<PrerequisiteOptions>(() => {
     const unit = this.unit();
     if (!unit) return { sections: [], elements: [] };
-    const candidates = unitRuleCandidates(this.store.sections(), unit.id);
-    // If the unit is the first one there is nothing before it; still let the teacher pick
-    // another unit and let the backend reject a rule that would close a cycle.
-    const offered = candidates.length
-      ? candidates
-      : this.store
-          .sections()
-          .filter(section => section.id !== unit.id)
-          .map(section => ({
-            id: section.id,
-            name: section.name,
-            blocked: false,
-            misplaced: false,
-          }));
-    const all = withSubsections(this.store.sections());
-    const byId = new Map(all.map(section => [section.id, section]));
+    const policy = prerequisitePolicy(this.store.sections(), this.store.connections());
+    // Saved leaves, read from the unit and not from the draft: the draft depends on these options.
+    const saved = new Set(unit.rule ? ruleLeaves(unit.rule) : (unit.prerequisiteSectionIds ?? []));
+    const verdictFor = (kind: 'section' | 'node', id: string) =>
+      policy({ kind: 'section', id: unit.id }, { kind, id });
+    const reasonFor = (kind: 'section' | 'node', id: string): string => {
+      const verdict = verdictFor(kind, id);
+      const reason = verdict.reasons[0];
+      if (!reason) return '';
+      if (reason === 'containment')
+        return this.i18n.t(
+          kind === 'node'
+            ? 'sectionDrawer.rules.blocked.nodeContainment'
+            : 'sectionDrawer.rules.blocked.sectionContainment',
+        );
+      if (reason === 'self') return this.i18n.t('sectionDrawer.rules.blocked.self');
+      if (reason === 'cycle') return this.i18n.t('sectionDrawer.rules.blocked.cycle');
+      return this.i18n.t('sectionDrawer.rules.blocked.other', {
+        reason: this.i18n.t(`prerequisitePolicy.reason.${reason}`),
+      });
+    };
     const elements: PrerequisiteOption[] = [];
-    const blocked = new Map(offered.map(candidate => [candidate.id, candidate.blocked]));
-
-    const build = (section: Section, path: string, isTopLevel: boolean): PrerequisiteSection => {
+    const build = (section: Section, path: string): PrerequisiteSection => {
       const element: PrerequisiteOption = {
         id: section.id,
         kind: 'section',
         name: section.name,
         path,
-        blocked: isTopLevel ? (blocked.get(section.id) ?? false) : false,
+        blocked: !verdictFor('section', section.id).allowed && !saved.has(section.id),
+        reason: reasonFor('section', section.id),
       };
       elements.push(element);
       const nodes: PrerequisiteOption[] = section.activities
@@ -240,19 +255,17 @@ export class SectionEditorDrawerComponent implements OnInit {
           kind: 'node',
           name: activity.name,
           path: '',
-          blocked: false,
+          blocked: !verdictFor('node', activity.id).allowed && !saved.has(activity.id),
+          reason: reasonFor('node', activity.id),
         }));
       elements.push(...nodes);
       const childSections = [...(section.subsections ?? [])]
         .sort((a, b) => a.order - b.order)
-        .map(child => build(child, section.name, false));
+        .map(child => build(child, section.name));
       return { element, nodes, sections: childSections };
     };
 
-    const tree = offered.flatMap(candidate => {
-      const section = byId.get(candidate.id);
-      return section ? [build(section, '', true)] : [];
-    });
+    const tree = this.store.sections().map(section => build(section, ''));
     return { sections: tree, elements };
   });
 
@@ -276,6 +289,10 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly currentRuleDraft = computed(() => this.ruleDraft() ?? this.savedRuleDraft());
 
   readonly ruleLeafIds = computed(() => draftLeafIds(this.currentRuleDraft()));
+  readonly ruleMinXpText = computed(() => this.currentRuleDraft().minXpText);
+  readonly invalidRuleMinXp = computed(
+    () => invalidMinXpGroupIds(this.currentRuleDraft()).length > 0,
+  );
   readonly ruleMode = computed(() => this.currentRuleDraft().op);
   readonly ruleRows = computed<RequirementsRuleOperand[]>(() => {
     this.i18n.lang();
@@ -283,7 +300,10 @@ export class SectionEditorDrawerComponent implements OnInit {
       this.currentRuleDraft(),
       id => this.ruleNames().get(id) ?? id,
       n => this.i18n.t('requirementsPicker.groupLabel', { n }),
-      () => 'unit',
+      id =>
+        this.ruleOptions().elements.find(element => element.id === id)?.kind === 'node'
+          ? 'node'
+          : 'unit',
     );
   });
   readonly ruleSummary = computed(() => {
@@ -313,14 +333,18 @@ export class SectionEditorDrawerComponent implements OnInit {
         next: configuration => {
           this.restrictionsLoaded = true;
           const conditions = configuration.conditions ?? [];
-          const group = conditions.find(condition => condition.type === 'GROUP');
           const date = conditions.find(condition => condition.type === 'DATE');
+          // Every persisted group is kept here, even one outside the roadmap (not shown as a
+          // checkbox), so saving never drops it, whenever the roadmap groups arrive.
+          const groupIds = conditions.flatMap(condition =>
+            condition.type === 'GROUP' && condition.cohortGroupId ? [condition.cohortGroupId] : [],
+          );
           this.otherConditions.set(
-            conditions.filter(condition => condition !== group && condition !== date),
+            conditions.filter(condition => condition !== date && condition.type !== 'GROUP'),
           );
           this.operator.set(configuration.operator);
           this.onUnmet.set(configuration.onUnmet);
-          this.selectedGroupId.set(group?.cohortGroupId ?? '');
+          this.selectedGroupIds.set([...new Set(groupIds)]);
           this.visibleFrom.set(this.toLocalValue(date?.from));
           this.visibleUntil.set(this.toLocalValue(date?.until));
         },
@@ -328,8 +352,14 @@ export class SectionEditorDrawerComponent implements OnInit {
       });
   }
 
-  setSelectedGroupId(value: string): void {
-    this.selectedGroupId.set(value);
+  setSelectedGroup(groupId: string, checked: boolean): void {
+    this.selectedGroupIds.update(selected =>
+      checked
+        ? selected.includes(groupId)
+          ? selected
+          : [...selected, groupId]
+        : selected.filter(id => id !== groupId),
+    );
     this.visibilityDirty.set(true);
     this.visibilityError.set('');
   }
@@ -448,6 +478,11 @@ export class SectionEditorDrawerComponent implements OnInit {
     this.ruleMarked.set(this.ruleMarked().filter(id => rows.has(id)));
   }
 
+  setRuleMinXp(text: string): void {
+    if (this.ruleDraft() === null) this.ruleDraft.set(this.savedRuleDraft());
+    this.writeRuleDraft(setDraftMinXp(this.currentRuleDraft(), 0, text));
+  }
+
   private markedRuleRefs(): RequirementRef[] {
     const draft = this.currentRuleDraft();
     const marked = this.ruleMarked();
@@ -491,20 +526,57 @@ export class SectionEditorDrawerComponent implements OnInit {
     return this.ruleRows().length >= 2 ? this.ruleMode() : 'AND';
   }
 
-  readonly groupSelectOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    // `value()` throws while the resource is in error.
+  readonly roadmapGroups = computed<CohortGroup[]>(() => {
     const resource = this.groupResource();
     const groups = resource?.hasValue() ? (resource.value() ?? []) : [];
-    return [
-      { value: '', label: this.i18n.t('sectionDrawer.visibility.anyGroup') },
-      ...groups.map(group => ({ value: group.id, label: group.name })),
-    ];
+    const groupIds = new Set(this.roadmapGroupIds());
+    return groups.filter(group => groupIds.has(group.id));
   });
+
+  // --- Presentation of the subsections ------------------------------------------------------
+
+  /**
+   * Copies the presentation the form holds to every subsection, one after another, each with the
+   * revision the page listed. Only the presentation is patched; the rest of each subsection stays.
+   */
+  inheritPresentation(presentation: SectionPresentationSettings): void {
+    const targets = this.subsections();
+    if (!targets.length || this.inheriting()) return;
+    this.inheriting.set(true);
+    this.inheritFeedback.set(null);
+    from(targets)
+      .pipe(
+        concatMap(target =>
+          this.sections.patchSectionSettings(target.id, target.settings.revision, { presentation }),
+        ),
+        last(),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.inheriting.set(false);
+          // Even a partial copy changed some subsections: the page reads them again.
+          this.sections.invalidateListingCache();
+          this.saved.emit();
+        }),
+      )
+      .subscribe({
+        next: () =>
+          this.inheritFeedback.set({
+            text: this.i18n.t('courses.sectionEditor.inheritPresentationDone'),
+            error: false,
+          }),
+        error: (error: unknown) =>
+          this.inheritFeedback.set({ text: this.errorText(error), error: true }),
+      });
+  }
 
   // --- Save ----------------------------------------------------------------------------------
 
   save(): void {
+    const draft = this.currentRuleDraft();
+    if (this.unit() && invalidMinXpGroupIds(draft).length > 0) {
+      this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      return;
+    }
     const value = this.settingsEditor()?.collect();
     if (!value) return;
     if (
@@ -521,6 +593,7 @@ export class SectionEditorDrawerComponent implements OnInit {
     }
     this.saving.set(true);
     this.saveError.set('');
+    this.ruleSaveFailed = false;
     const current = this.section();
     const coreChanged =
       value.title !== current.title ||
@@ -564,7 +637,15 @@ export class SectionEditorDrawerComponent implements OnInit {
           // A step after the settings may have bumped the revision: re-read it so a retry does
           // not hit a false conflict.
           this.settingsResource.reload();
+<<<<<<< HEAD
           this.saveError.set(this.errorText(error));
+=======
+          this.saveError.set(
+            this.ruleSaveFailed
+              ? roadmapErrorMessage(error, this.i18n.t('roadmapStore.unitRulesFailed'), this.i18n)
+              : this.errorText(error),
+          );
+>>>>>>> origin/develop
         },
       });
   }
@@ -601,7 +682,11 @@ export class SectionEditorDrawerComponent implements OnInit {
           subscriber.next();
           subscriber.complete();
         },
-        error => subscriber.error(error),
+        error => {
+          this.ruleSaveFailed = true;
+          subscriber.error(error);
+        },
+        { inlineError: true },
       );
     });
   }
@@ -609,10 +694,17 @@ export class SectionEditorDrawerComponent implements OnInit {
   private saveVisibility(): Observable<void> {
     if (!this.restrictionsLoaded || !this.visibilityDirty()) return of(void 0);
     const conditions = [...this.otherConditions()];
-    const group = this.selectedGroupId();
+    const selected = this.selectedGroupIds();
+    const roadmapGroupIds = this.roadmapGroupIds();
+    // GROUP conditions are OR-ed, so keeping only outside groups would hide the section from
+    // the whole roadmap. "None checked" means every roadmap group, so they are listed too.
+    const groups =
+      selected.length > 0 && !selected.some(id => roadmapGroupIds.includes(id))
+        ? [...selected, ...roadmapGroupIds]
+        : selected;
     const from = this.visibleFrom();
     const until = this.visibleUntil();
-    if (group) conditions.push({ type: 'GROUP', cohortGroupId: group });
+    for (const cohortGroupId of groups) conditions.push({ type: 'GROUP', cohortGroupId });
     if (from || until) {
       conditions.push({
         type: 'DATE',

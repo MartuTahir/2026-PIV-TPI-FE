@@ -235,6 +235,24 @@ describe('DashboardAccessibleChartComponent', () => {
     });
   });
 
+  describe('value axis', () => {
+    const kitChart = (): GenericChart =>
+      fixture.debugElement.query(By.directive(GenericChart)).componentInstance as GenericChart;
+
+    it('keeps the kit default, so charts that do not ask for the axis do not change', () => {
+      render();
+
+      expect(kitChart().valueAxis()).toBe(false);
+    });
+
+    it('passes valueAxis to the kit chart, also when it is a line', () => {
+      render({ chartType: 'line', valueAxis: true });
+
+      expect(kitChart().type()).toBe('line');
+      expect(kitChart().valueAxis()).toBe(true);
+    });
+  });
+
   describe('accessible table view', () => {
     it('switches to the table with the real toggle button and back to the chart', () => {
       // GIVEN a rendered component in chart view

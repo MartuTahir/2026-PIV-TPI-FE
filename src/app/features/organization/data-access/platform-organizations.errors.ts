@@ -38,7 +38,7 @@ export type PlatformOrganizationField =
   | 'primaryColor';
 
 export type PlatformOrganizationFieldErrorCode =
-  'required' | 'invalidFormat' | 'tooShort' | 'tooLong' | 'invalid';
+  'required' | 'invalidFormat' | 'tooShort' | 'tooLong' | 'taken' | 'invalid';
 
 export interface PlatformOrganizationFieldError {
   readonly field: PlatformOrganizationField;
@@ -60,6 +60,8 @@ const CODE_ALIASES: Record<string, PlatformOrganizationFieldErrorCode> = {
   VALIDATION_INVALID_FORMAT: 'invalidFormat',
   VALIDATION_TOO_SHORT: 'tooShort',
   VALIDATION_TOO_LONG: 'tooLong',
+  USERS_ORGANIZATION_NAME_TAKEN: 'taken',
+  USERS_ORGANIZATION_SLUG_TAKEN: 'taken',
 };
 
 /**

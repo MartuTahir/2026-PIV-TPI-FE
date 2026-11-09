@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
@@ -63,6 +70,8 @@ import {
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { CohortStreakSettingsPanelComponent } from './cohort-streak-settings-panel.component';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,
@@ -152,6 +161,7 @@ function deleteCohortErrorKey(status: number): string {
   imports: [
     CohortArchiveCardComponent,
     CohortGitIntegrationComponent,
+    CohortStreakSettingsPanelComponent,
     CourseCohortFormModalComponent,
     RouterLink,
     CohortSettingsFormComponent,
@@ -233,18 +243,23 @@ function deleteCohortErrorKey(status: number): string {
           [courseBasesUnavailable]="!!subjectsResource.error()"
           [courseBasesLoading]="subjectsResource.isLoading()"
           (subjectsRetry)="subjectsResource.reload()"
-          [readOnly]="readOnlyReason() !== ''"
+          [readOnly]="readOnly()"
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
           [gitConnected]="gitConnected()"
+          [showStreaks]="canConfigureStreaks()"
           [saveError]="saveError()"
           [saveSuccess]="saveSuccess()"
           (saved)="save($event)"
         >
+          @if (canConfigureStreaks()) {
+            <app-cohort-streak-settings-panel settingsStreaks />
+          }
+
           <app-cohort-git-integration
             settingsIntegrations
             [cohortId]="current.id"
-            [readOnly]="readOnlyReason() !== ''"
+            [readOnly]="readOnly()"
             [unsavedChanges]="hasUnsavedChanges()"
             [result]="gitLinkResult()"
             [linking]="gitLinking()"
@@ -446,6 +461,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly externalGroups = inject(ExternalGroupsService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly streakPanel = viewChild(CohortStreakSettingsPanelComponent);
+
+  /** The streaks are cohort configuration: who may configure the cohort sees their section. */
+  readonly canConfigureStreaks = computed(() => this.permissions.can('configureCohortParameters'));
 
   readonly cohort = this.facade.cohort;
   /** External groups of the cohort, read to summarize the integrations while closed. */
@@ -623,9 +643,12 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   /** Why the form cannot be edited, or an empty string when it can. */
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();
-    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.canWrite());
+    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.hasWriteRole());
     return key ? this.i18n.t(key) : '';
   });
+
+  /** Whether the form is locked, also while the cohort reloads (which shows no reason). */
+  readonly readOnly = computed(() => !this.facade.canWrite());
 
   readonly isLeaveConfirmationOpen = signal(false);
   /** URL the router was heading to when the leave confirmation opened. */
@@ -634,8 +657,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private leaveAllowed = false;
 
   /** Whether a navigation away would lose edits: only an editable form can hold them. */
+  /** The settings form or the streaks panel, which saves on its own, holds unsaved changes. */
   private readonly losesChangesOnLeave = computed(
-    () => this.hasUnsavedChanges() && this.readOnlyReason() === '',
+    () =>
+      (this.hasUnsavedChanges() && this.readOnlyReason() === '') ||
+      (this.streakPanel()?.dirty() ?? false),
   );
 
   constructor() {
@@ -1074,7 +1100,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   save(changes: UpdateCohortConfigurationRequest): void {
     const cohortId = this.cohort()?.id;
-    if (!cohortId || this.readOnlyReason()) return;
+    if (!cohortId || this.readOnly()) return;
 
     this.isSaving.set(true);
     this.saveSuccess.set(false);

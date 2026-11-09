@@ -1,4 +1,4 @@
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, from, map, mergeMap, of, switchMap, toArray } from 'rxjs';
 
 /**
  * Most pages a single read asks for. With the largest page size the backends accept (100) it
@@ -16,6 +16,7 @@ export interface PagedContent {
  * Reads page 0, which tells how many pages exist, and then every other page up to `maxPages`.
  * The remaining pages are requested in parallel: once the first answer gives the total they do
  * not depend on each other, so waiting for one before asking the next would only be slower.
+ * `concurrency` caps how many are in flight at once, for a read of many pages; unset, all go.
  *
  * Emits ONE page shaped like the first one, with the content of all pages in order and the
  * totals untouched. A consumer comparing `totalElements` with `content.length` therefore sees
@@ -39,22 +40,27 @@ export function readAllPages<P extends PagedContent>(
   pagesOf: (first: P) => number | undefined,
   merge: (first: P, content: P['content']) => P,
   maxPages: number = MAX_PAGES_PER_READ,
+  concurrency: number = Number.POSITIVE_INFINITY,
 ): Observable<P> {
   return fetchPage(0).pipe(
     switchMap(first => {
       const pages = Math.min(pagesOf(first) ?? 1, maxPages);
       if (pages <= 1) return of(first);
-      const rest = Array.from({ length: pages - 1 }, (_, index) => fetchPage(index + 1));
-      return forkJoin(rest).pipe(
-        map(others =>
-          merge(
+      const rest = Array.from({ length: pages - 1 }, (_, index) => index + 1);
+      return from(rest).pipe(
+        mergeMap(index => fetchPage(index).pipe(map(page => ({ index, page }))), concurrency),
+        toArray(),
+        map(answers => {
+          // They answer in any order: the rows keep the order of the pages.
+          const others = answers.sort((a, b) => a.index - b.index).map(({ page }) => page);
+          return merge(
             first,
             withoutRepeats(
               [first, ...others].flatMap(page => page.content),
               keyOf,
             ),
-          ),
-        ),
+          );
+        }),
       );
     }),
   );

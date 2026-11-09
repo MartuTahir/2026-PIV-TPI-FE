@@ -1,0 +1,505 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { I18nPort } from '../../../../core/i18n';
+import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
+import {
+  AuctionBidResponse,
+  AuctionOwnBidResponse,
+  AuctionRanking,
+  StudentAuctionDetail,
+  StudentAuctionItem,
+} from '../../data-access/course-auctions-student.models';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { AuctionBidPanelComponent } from '../../ui/auction-bid-panel/auction-bid-panel.component';
+import { AuctionRankingComponent } from '../../ui/auction-ranking/auction-ranking.component';
+import { AuctionDetailStudentPageComponent } from './auction-detail-student-page.component';
+
+const HOUR = 3_600_000;
+
+function ownBid(overrides: Partial<AuctionOwnBidResponse> = {}): AuctionOwnBidResponse {
+  return {
+    bidId: 1,
+    auctionId: 'auc-1',
+    amount: 45,
+    status: 'ACTIVE',
+    createdAt: '2026-10-24T12:00:00Z',
+    ...overrides,
+  };
+}
+
+describe('AuctionDetailStudentPageComponent', () => {
+  let fixture: ComponentFixture<AuctionDetailStudentPageComponent>;
+
+  const auctions: StudentAuctionItem[] = [
+    {
+      id: 'auc-1',
+      status: 'OPEN',
+      mode: 'VISIBLE',
+      startsAt: new Date(Date.now() - HOUR).toISOString(),
+      endsAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+      bestBid: 50,
+      inFinalPhase: false,
+      baseAmount: 10,
+      minIncrement: 5,
+      lot: { templateId: 'shield-epic', itemType: 'SHIELD', name: 'Escudo Dorado' },
+    },
+    {
+      id: 'auc-2',
+      status: 'OPEN',
+      mode: 'BLIND',
+      startsAt: new Date(Date.now() - HOUR).toISOString(),
+      endsAt: new Date(Date.now() + 48 * HOUR).toISOString(),
+      bestBid: null,
+      inFinalPhase: null,
+      baseAmount: 20,
+      minIncrement: null,
+      lot: { templateId: 'boost-xp', itemType: 'BOOST_XP', name: 'Potenciador XP' },
+    },
+  ];
+
+  // Throws on value() while in error, like the real httpResource.
+  const auctionResource = fakeHttpResource<StudentAuctionDetail | undefined>(auctions[0]);
+  const rankingResource = fakeHttpResource<AuctionRanking | undefined>(undefined);
+
+  const mockAuctionService = {
+    detail: (): typeof auctionResource => auctionResource,
+    ranking: (): typeof rankingResource => rankingResource,
+    getOwnBid: (): Observable<AuctionOwnBidResponse | null> => of(ownBid()),
+    placeBid: (): Observable<Pick<AuctionBidResponse, 'attemptId' | 'status'>> =>
+      of({ attemptId: 10, status: 'PENDING' as const }),
+    withdrawBid: (): Observable<{ bidId: number; status: 'WITHDRAWN' }> =>
+      of({ bidId: 1, status: 'WITHDRAWN' as const }),
+  };
+
+  const mockContext = {
+    courseName: (): ReturnType<typeof signal<string>> => signal('Programación IV'),
+    canSeeOwnInventory: signal(true),
+  };
+
+  let wallet: { available: number; reserved: number } | undefined;
+  const mockHeaderData = {
+    accountErrorOf: (): boolean => false,
+    accountOf: (): undefined => undefined,
+    accountLoadingOf: (): boolean => false,
+    refreshOpenAccount: vi.fn(),
+    openAccount: (): void => {
+      /* noop */
+    },
+    walletOf: (): { available: number; reserved: number } | undefined => wallet,
+    reloadAccount: vi.fn(),
+    courses: signal([]),
+    assigned: { isLoading: signal(false) },
+  };
+
+  const mockToast = {
+    show: vi.fn((): string => 'id-0'),
+    success: vi.fn((): string => 'id-1'),
+    info: vi.fn((): string => 'id-2'),
+    error: vi.fn((): string => 'id-3'),
+  };
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const panel = (): AuctionBidPanelComponent =>
+    fixture.debugElement.query(By.directive(AuctionBidPanelComponent))
+      .componentInstance as AuctionBidPanelComponent;
+  const open = async (auctionId: string): Promise<void> => {
+    auctionResource.value.set(auctions.find(auction => auction.id === auctionId));
+    fixture = TestBed.createComponent(AuctionDetailStudentPageComponent);
+    fixture.componentRef.setInput('courseId', 'course-prog4');
+    fixture.componentRef.setInput('auctionId', auctionId);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    mockToast.success.mockClear();
+    mockToast.info.mockClear();
+    mockToast.error.mockClear();
+    mockHeaderData.reloadAccount.mockClear();
+    auctionResource.reload.mockClear();
+    rankingResource.reload.mockClear();
+    wallet = { available: 200, reserved: 45 };
+    auctionResource.value.set(auctions[0]);
+    auctionResource.isLoading.set(false);
+    auctionResource.error.set(undefined);
+    rankingResource.value.set(undefined);
+    rankingResource.error.set(undefined);
+    vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(ownBid()));
+    vi.spyOn(mockAuctionService, 'placeBid').mockReturnValue(
+      of({ attemptId: 10, status: 'PENDING' as const }),
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [AuctionDetailStudentPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: I18nPort, useValue: new FakeI18nPort() },
+        { provide: CourseAuctionsStudentService, useValue: mockAuctionService },
+        { provide: CourseMarketContextService, useValue: mockContext },
+        { provide: MarketHeaderDataService, useValue: mockHeaderData },
+        { provide: ToastService, useValue: mockToast },
+      ],
+    }).compileComponents();
+  });
+
+  it('links back to the auctions of the course', async () => {
+    await open('auc-1');
+    const back = host().querySelector<HTMLAnchorElement>('a.back');
+    expect(back?.getAttribute('href')).toBe('/courses/course-prog4/market/auctions');
+    expect(back?.textContent).toContain('marketplace.studentAuctions.detail.back');
+  });
+
+  it('shows the rules, the clock, the ranking and the bid panel of the auction in the URL', async () => {
+    await open('auc-1');
+
+    expect(host().querySelector('h2')?.textContent).toContain('Escudo Dorado');
+    expect(host().querySelector('.info-card app-auction-rules')).toBeTruthy();
+    expect(host().querySelector('.clock-card app-countdown')).toBeTruthy();
+    expect(host().querySelector('.clock-card .span')?.textContent).toContain(
+      'marketplace.studentAuctions.detail.opensCloses',
+    );
+    expect(host().querySelector('.ranking-card app-auction-ranking')).toBeTruthy();
+    expect(panel().auction().id).toBe('auc-1');
+    expect(panel().myBid()).toBe(45);
+    expect(panel().balance()).toBe(200);
+  });
+
+  it('keeps the balance unknown, not 0, while the wallet loads', async () => {
+    wallet = undefined;
+    await open('auc-1');
+    expect(panel().balance()).toBeNull();
+  });
+
+  it('says so when the auction does not exist for the student', async () => {
+    auctionResource.error.set(new HttpErrorResponse({ status: 404 }));
+    await open('gone');
+
+    expect(host().querySelector('generic-empty-state')).toBeTruthy();
+    expect(host().querySelector('app-auction-bid-panel')).toBeNull();
+  });
+
+  it('shows the error state, with a retry, when the auction fails to load', async () => {
+    auctionResource.error.set(new HttpErrorResponse({ status: 500 }));
+    await open('auc-1');
+
+    expect(host().querySelector('app-error-state')).toBeTruthy();
+    expect(host().querySelector('.detail-page > generic-empty-state')).toBeNull();
+  });
+
+  describe('a closed auction', () => {
+    const closed = (): void => {
+      auctionResource.value.set({
+        ...auctions[0],
+        status: 'CLOSED',
+        endsAt: new Date(Date.now() - HOUR).toISOString(),
+      });
+    };
+    const openClosed = async (): Promise<void> => {
+      await open('auc-1');
+      closed();
+      fixture.detectChanges();
+    };
+
+    it('is shown, with its clock stopped and no bid form', async () => {
+      await openClosed();
+
+      expect(host().querySelector('generic-empty-state')).toBeNull();
+      expect(host().querySelector('.clock-card')?.textContent).toContain(
+        'marketplace.studentAuctions.ended',
+      );
+      expect(host().querySelector('app-auction-bid-panel')?.textContent).toContain(
+        'marketplace.studentAuctions.bidPanel.closedNotice',
+      );
+    });
+
+    it('tells the winner they won', async () => {
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        of(ownBid({ amount: 80, status: 'WINNING' })),
+      );
+      await openClosed();
+
+      expect(host().querySelector('.detail-page > generic-callout')?.textContent).toContain(
+        'marketplace.studentAuctions.detail.result.WINNING',
+      );
+    });
+
+    it('tells the one who did not win that their coins were released', async () => {
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        of(ownBid({ amount: 80, status: 'RELEASED' })),
+      );
+      await openClosed();
+
+      expect(host().querySelector('.detail-page > generic-callout')?.textContent).toContain(
+        'marketplace.studentAuctions.detail.result.RELEASED',
+      );
+    });
+
+    it('tells nothing of a result while the auction is open', async () => {
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        of(ownBid({ amount: 80, status: 'WINNING' })),
+      );
+      await open('auc-1');
+
+      expect(host().querySelector('.detail-page > generic-callout')).toBeNull();
+    });
+  });
+
+  describe('the ranking of bids', () => {
+    const ranking: AuctionRanking = {
+      mode: 'VISIBLE',
+      totalBidders: 2,
+      myPosition: 2,
+      myAmount: 45,
+      myPlacedAt: '2026-10-24T12:00:00',
+      missingToLead: 6,
+      entries: [
+        {
+          position: 1,
+          displayName: 'Valentina C.',
+          amount: 50,
+          placedAt: '2026-10-24T12:10:00',
+          isMe: false,
+        },
+        {
+          position: 2,
+          displayName: 'Ana P.',
+          amount: 45,
+          placedAt: '2026-10-24T12:00:00',
+          isMe: true,
+        },
+      ],
+    };
+    const card = (): AuctionRankingComponent =>
+      fixture.debugElement.query(By.directive(AuctionRankingComponent))
+        .componentInstance as AuctionRankingComponent;
+
+    it('hands the ranking of the server to the ranking card', async () => {
+      rankingResource.value.set(ranking);
+      await open('auc-1');
+
+      expect(card().ranking()).toEqual(ranking);
+      expect(host().querySelectorAll('.ranking-card ol li').length).toBe(2);
+    });
+
+    it('falls back to the own bid, with no message, when the ranking cannot be read', async () => {
+      rankingResource.error.set(new HttpErrorResponse({ status: 404 }));
+      await open('auc-1');
+
+      expect(card().ranking()).toBeUndefined();
+      expect(host().querySelector('.ranking-card .is-me')).toBeTruthy();
+      expect(host().querySelector('app-error-state')).toBeNull();
+      expect(mockToast.error).not.toHaveBeenCalled();
+    });
+  });
+
+  it('keeps a blind auction bid behind its acknowledgement and sends it with the existing call', async () => {
+    vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(null));
+    const placeBid = vi
+      .spyOn(mockAuctionService, 'placeBid')
+      .mockReturnValue(of({ attemptId: 11, status: 'REJECTED' as const }));
+    await open('auc-2');
+
+    const submit = host().querySelector<HTMLButtonElement>(
+      'app-auction-bid-panel button[genericButton][block]:not([destructive])',
+    );
+    expect(submit?.disabled).toBe(true);
+
+    fixture.debugElement
+      .query(By.css('generic-checkbox'))
+      .triggerEventHandler('checkedChange', true);
+    fixture.detectChanges();
+    expect(submit?.disabled).toBe(false);
+    submit?.click();
+
+    expect(placeBid).toHaveBeenCalledTimes(1);
+    expect(placeBid).toHaveBeenCalledWith(
+      'course-prog4',
+      'auc-2',
+      expect.objectContaining({ amount: 20, idempotencyKey: expect.any(String) as string }),
+    );
+  });
+
+  it('shows the own bid in the ranking of a blind auction, or that there is none', async () => {
+    vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(null));
+    await open('auc-2');
+    expect(host().querySelector('.ranking-card')?.textContent).toContain(
+      'marketplace.studentAuctions.ranking.noBid',
+    );
+
+    vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(ownBid({ auctionId: 'auc-2' })));
+    await open('auc-2');
+    expect(host().querySelector('.ranking-card .is-me')).toBeTruthy();
+    expect(host().querySelector('.ranking-card')?.textContent).not.toContain(
+      'marketplace.studentAuctions.ranking.noBid',
+    );
+  });
+
+  it('does not count a withdrawn bid as the student taking part', async () => {
+    vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(ownBid({ status: 'WITHDRAWN' })));
+    await open('auc-1');
+    expect(panel().myBid()).toBeUndefined();
+  });
+
+  it('reloads account and auctions when the first response has status REJECTED', async () => {
+    vi.spyOn(mockAuctionService, 'placeBid').mockReturnValueOnce(
+      of({ attemptId: 10, status: 'REJECTED' as const }),
+    );
+    await open('auc-1');
+
+    fixture.debugElement
+      .query(By.directive(AuctionBidPanelComponent))
+      .triggerEventHandler('bid', 55);
+
+    expect(mockToast.error).toHaveBeenCalledWith(
+      'marketplace.studentAuctions.bidErrorTitle',
+      'marketplace.studentAuctions.bidErrorDetail',
+    );
+    expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+    expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+    expect(rankingResource.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('confirms an immediately confirmed bid and reads the own bid again', async () => {
+    vi.spyOn(mockAuctionService, 'placeBid').mockReturnValueOnce(
+      of({ attemptId: 10, status: 'CONFIRMED' as const }),
+    );
+    await open('auc-1');
+    const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid');
+    getOwnBid.mockClear();
+
+    fixture.debugElement
+      .query(By.directive(AuctionBidPanelComponent))
+      .triggerEventHandler('bid', 55);
+
+    expect(mockToast.success).toHaveBeenCalledWith(
+      'marketplace.studentAuctions.bidSuccessTitle',
+      'marketplace.studentAuctions.bidSuccessDetail',
+    );
+    expect(getOwnBid).toHaveBeenCalledTimes(1);
+    expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('withdraws the bid with the existing call and forgets it', async () => {
+    const withdraw = vi.spyOn(mockAuctionService, 'withdrawBid');
+    await open('auc-1');
+
+    fixture.debugElement
+      .query(By.directive(AuctionBidPanelComponent))
+      .triggerEventHandler('withdraw', undefined);
+    fixture.detectChanges();
+
+    expect(withdraw).toHaveBeenCalledWith('course-prog4', 'auc-1');
+    expect(panel().myBid()).toBeUndefined();
+    expect(mockToast.success).toHaveBeenCalledWith(
+      'marketplace.studentAuctions.withdrawSuccessTitle',
+      'marketplace.studentAuctions.withdrawSuccessDetail',
+    );
+  });
+
+  describe('a bid that stays pending', () => {
+    const pending = (amount = 50): AuctionOwnBidResponse =>
+      ownBid({ amount, status: 'HOLD_REQUESTED' });
+
+    it('follows it until Accounting confirms the hold', async () => {
+      await open('auc-1');
+      vi.useFakeTimers();
+      try {
+        let calls = 0;
+        const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid').mockImplementation(() => {
+          calls++;
+          return of(calls < 6 ? pending() : ownBid({ amount: 50, status: 'ACTIVE' }));
+        });
+        getOwnBid.mockClear();
+        calls = 0;
+
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('bid', 50);
+        expect(mockToast.info).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.bidPendingTitle',
+          'marketplace.studentAuctions.bidPendingDetail',
+        );
+        expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
+
+        // Polls at 800, 1800, 2800, 4800 and 6800 ms stay pending; the sixth, at 9800 ms, confirms.
+        vi.advanceTimersByTime(6800);
+        expect(calls).toBe(5);
+        expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(3000);
+        expect(calls).toBe(6);
+        expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+        expect(auctionResource.reload).toHaveBeenCalledTimes(1);
+        expect(rankingResource.reload).toHaveBeenCalledTimes(1);
+        expect(mockToast.success).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.bidSuccessTitle',
+          'marketplace.studentAuctions.bidSuccessDetail',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('gives up after the polling window (~30 s)', async () => {
+      await open('auc-1');
+      vi.useFakeTimers();
+      try {
+        const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(pending()));
+        getOwnBid.mockClear();
+
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('bid', 50);
+        vi.advanceTimersByTime(30_000);
+
+        expect(mockToast.info).toHaveBeenCalledWith(
+          'marketplace.studentAuctions.bidPendingHoldTitle',
+          'marketplace.studentAuctions.bidPendingHoldDetail',
+        );
+        expect(mockHeaderData.reloadAccount).toHaveBeenCalledTimes(1);
+        const callsAfterWindow = getOwnBid.mock.calls.length;
+        expect(callsAfterWindow).toBe(10); // initial 800 ms + 9 retries
+
+        vi.advanceTimersByTime(30_000);
+        expect(getOwnBid.mock.calls.length).toBe(callsAfterWindow);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops following it when the page is destroyed', async () => {
+      await open('auc-1');
+      vi.useFakeTimers();
+      try {
+        const getOwnBid = vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(of(pending()));
+        getOwnBid.mockClear();
+
+        fixture.debugElement
+          .query(By.directive(AuctionBidPanelComponent))
+          .triggerEventHandler('bid', 50);
+        vi.advanceTimersByTime(800);
+        expect(getOwnBid).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(400);
+        fixture.destroy();
+        vi.advanceTimersByTime(30_000);
+
+        expect(getOwnBid).toHaveBeenCalledTimes(1);
+        expect(mockHeaderData.reloadAccount).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+});
