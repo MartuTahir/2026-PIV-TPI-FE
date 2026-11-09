@@ -64,7 +64,7 @@ describe('WalletInventoryPanelComponent', () => {
       b.textContent?.trim(),
     );
 
-    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Solo ejercicios']);
+    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Todos los desafíos']);
     // Angular Avanzado: 3 equipped units fill 3 of the 9 slots.
     expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(3);
     expect(host.querySelectorAll('.compartment .tpi-slot:not(.tpi-filled)').length).toBe(6);
@@ -97,6 +97,32 @@ describe('WalletInventoryPanelComponent', () => {
       filled.every(slot => ['general', 'practice', 'theory'].includes(slot.dataset['glow'] ?? '')),
     ).toBe(true);
     expect(free.some(slot => slot.classList.contains('glow'))).toBe(false);
+  });
+
+  it('keeps the slot of a unit in use in a challenge', () => {
+    showCourse({
+      ...first,
+      equippedItems: [],
+      reservedItems: [
+        {
+          id: 'shields',
+          name: 'Escudo',
+          art: { kind: 'shield', tier: 1 },
+          scope: 'PRACTICAL_ONLY',
+          quantity: 1,
+          instanceIds: ['in-use'],
+          instanceRows: { 'in-use': 'PRACTICAL' },
+        },
+      ],
+    });
+
+    const slot = host.querySelector<HTMLElement>('.compartment .tpi-slot.tpi-filled');
+    expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(1);
+    // Marked as in use, and counted with what is drawn.
+    expect(slot?.classList).toContain('in-use');
+    expect(slot?.querySelector('.in-use-mark')?.textContent?.trim()).toBe('En uso');
+    expect(slot?.getAttribute('aria-label')).toBe('Escudo · en uso en un desafío');
+    expect(host.querySelector('.subhead .muted')?.textContent?.trim()).toBe('1 ítems');
   });
 
   it('marks no unit as a spare, even with two of the same effect', () => {

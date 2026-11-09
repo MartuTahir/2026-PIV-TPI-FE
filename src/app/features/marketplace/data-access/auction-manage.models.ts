@@ -42,6 +42,7 @@ export interface AuctionLotConfiguration {
   readonly multiplier?: number | null;
   readonly attempts?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;
+  readonly usableInExams?: boolean | null;
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
@@ -122,6 +123,7 @@ export interface AuctionBidHistoryPage {
 export interface AuctionShieldConfiguration {
   readonly charges?: number;
   readonly applicableChallenges?: ApplicableChallenges;
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostTtlConfiguration`. */

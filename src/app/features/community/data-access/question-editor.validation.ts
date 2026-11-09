@@ -46,7 +46,6 @@ export function validateQuestion(draft: QuestionDraft): QuestionErrors {
   )
     errors.contentMarkdown = 'body';
   if (
-    draft.tags.length < 1 ||
     draft.tags.length > 5 ||
     draft.tags.some(tag => {
       const normalized = normalizeQuestionTag(tag);

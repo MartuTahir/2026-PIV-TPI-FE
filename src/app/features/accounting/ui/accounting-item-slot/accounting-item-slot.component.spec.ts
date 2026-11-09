@@ -35,6 +35,26 @@ describe('AccountingItemSlotComponent', () => {
     });
 
     expect(host.querySelector('generic-item-tile generic-item-icon')).not.toBeNull();
+    expect(tile()?.getAttribute('aria-label')).toBe(
+      'Escudo · También sirve en exámenes, 1 unidades',
+    );
+  });
+
+  it('marks with an E the icon of an item that also goes into exams, and not the others', () => {
+    const shield: AccountingItem = {
+      id: 'i1',
+      scope: 'ALL',
+      name: 'Escudo',
+      art: { kind: 'shield', tier: 1 },
+      quantity: 1,
+    };
+    show(shield);
+
+    expect(host.querySelector('.exam-mark')?.textContent?.trim()).toBe('E');
+
+    show({ ...shield, usableInExams: false });
+
+    expect(host.querySelector('.exam-mark')).toBeNull();
     expect(tile()?.getAttribute('aria-label')).toBe('Escudo, 1 unidades');
   });
 
@@ -70,8 +90,19 @@ describe('AccountingItemSlotComponent', () => {
       maxCharges: 2,
     });
 
-    expect(tile()?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos, 1 unidades');
+    expect(tile()?.getAttribute('aria-label')).toBe(
+      'Escudo · También sirve en exámenes · 1/2 usos disponibles, 1 unidades',
+    );
     expect(host.textContent).not.toContain('1/2');
+  });
+
+  it('adds to its name that the item is in use in a challenge', () => {
+    fixture.componentRef.setInput('inUse', true);
+    show({ id: 'i3', scope: 'ALL', name: 'Escudo', art: { kind: 'shield', tier: 1 }, quantity: 1 });
+
+    expect(tile()?.getAttribute('aria-label')).toBe(
+      'Escudo · También sirve en exámenes · en uso en un desafío, 1 unidades',
+    );
   });
 
   describe('with the mouse', () => {

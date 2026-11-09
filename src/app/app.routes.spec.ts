@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { routes } from './app.routes';
 import { provideSpanishI18n } from './core/i18n/i18n-testing';
@@ -48,7 +48,17 @@ async function navigateAs(
     ],
   });
   const router = TestBed.inject(Router);
-  await router.navigateByUrl(url);
+  const http = TestBed.inject(HttpTestingController);
+  let settled = false;
+  const navigation = router.navigateByUrl(url).finally(() => (settled = true));
+  // A student's course shortcuts ask for their active courses: this student has none.
+  while (!settled) {
+    http
+      .match(req => req.url.includes('/course/course-cohorts/me'))
+      .forEach(req => req.flush({ content: [] }));
+    await new Promise(resolve => setTimeout(resolve));
+  }
+  await navigation;
   return router.url;
 }
 

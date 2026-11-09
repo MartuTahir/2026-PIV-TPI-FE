@@ -81,6 +81,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
 import type { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
@@ -2025,13 +2026,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.restoreDraft(draft);
     const challenge = this.progress().challenge;
     if (challenge) {
-      const saved = this.takeSavedHandBack(challenge.id);
+      const handBackSaved = this.takeSavedHandBack(challenge.id);
+      // The editor also leaves a tab marker: a browser back or a reload has no history state.
+      const saved = handBackSaved || isPracticalContentSaved(challenge.id);
       if (saved) {
         // Kept in the draft: a reload of «Contenido» must not lose that the editor saved it.
         this.progress.update(progress => ({ ...progress, contentSaved: true }));
         this.writeDraft();
       }
-      this.finishOnReturn.set(saved);
+      this.finishOnReturn.set(handBackSaved);
     }
     this.checkPracticalGeneration();
   }
@@ -2106,11 +2109,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
       return;
     }
+    const resumeUrl = this.markCurrentEntryForResume();
     const context: ChallengeAuthoringContext = {
       origin: 'course',
       courseCohortId: this.cohortId(),
       ...(this.sectionId() ? { sectionId: this.sectionId() } : {}),
-      returnUrl: this.resumeUrl(),
+      returnUrl: resumeUrl,
       returnTo: 'content',
       nodeUnitId: this.unit()?.id,
       ...this.usesAiToSend(),
@@ -2139,6 +2143,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const tree = this.router.parseUrl(this.router.url);
     tree.queryParams = { ...tree.queryParams, resume: RESUME_CONTENT };
     return this.router.serializeUrl(tree);
+  }
+
+  /**
+   * Leaves this page's current history entry asking it to reopen «Contenido», so the browser back
+   * from the editor lands on the draft and its saved-content marker instead of the URL that opened
+   * the editor.
+   * @returns the URL the editor also uses as its return destination
+   */
+  private markCurrentEntryForResume(): string {
+    const resumeUrl = this.resumeUrl();
+    this.location.replaceState(resumeUrl, '', this.location.getState());
+    return resumeUrl;
   }
 
   /** Session key of this page's draft: one per course and unit. */

@@ -58,7 +58,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     },
     {
       id: 2,
@@ -992,6 +997,7 @@ describe('GoalFormComponent', () => {
           charges: 3,
           applicableChallenges: 'THEORETICAL_ONLY',
           consumptionRule: 'CONSUME_ON_PASS_ONLY',
+          usableInExams: false,
         },
       },
       contributionMode: 'FREE',
@@ -1034,6 +1040,7 @@ describe('GoalFormComponent', () => {
       expect(reward.configuration['charges']).toBe(4);
       expect(reward.configuration['applicableChallenges']).toBe('THEORETICAL_ONLY');
       expect(reward.configuration['consumptionRule']).toBe('CONSUME_ON_PASS_ONLY');
+      expect(reward.configuration['usableInExams']).toBe(false);
     });
   });
 
@@ -1160,7 +1167,12 @@ describe('GoalFormComponent', () => {
       unitsSold: 0,
       icon: { shape: 1, variant: 'default' },
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
       ...extra,
     });
 

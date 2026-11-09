@@ -496,7 +496,12 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 8,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     it('is clean when created and dirty once a field changes', () => {
@@ -536,12 +541,43 @@ describe('OfferFormComponent', () => {
       component.itemType.set('SHIELD');
       component.charges.set('2');
       component.applicableChallenges.set('ALL');
+      component.usableInExams.set(false);
 
       expect(component.buildConfiguration()).toEqual({
         itemType: 'SHIELD',
         charges: 2,
         applicableChallenges: 'ALL',
+        usableInExams: false,
       });
+    });
+
+    it('loads and shows the exam setting of an existing shield offer', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', {
+        id: 7,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        coinPrice: 350,
+        unitsSold: 0,
+        icon: { shape: 1, variant: 'default' },
+        active: true,
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: false,
+        },
+      } satisfies CourseCatalogManageOffer);
+      fixture.detectChanges();
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      expect(component.usableInExams()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('dl.summary')?.textContent,
+      ).toContain('No se permite en exámenes');
     });
 
     it('builds a PER_EXAM boost configuration using the real consumptionRule, never FIRST_ATTEMPT', () => {
@@ -688,7 +724,12 @@ describe('OfferFormComponent', () => {
       // tpi-market keeps the stored flag on after the deadline.
       active: true,
       publicationExpiresAt: '2020-01-01T00:00:00',
-      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 1,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     function editExpired(offer: CourseCatalogManageOffer = expiredOffer): void {
@@ -751,7 +792,12 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 6,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     it('rejects a totalStock below the units already sold', () => {
@@ -1138,7 +1184,12 @@ describe('OfferFormComponent', () => {
           totalStock: 10,
           active: true,
           publicationDurationMinutes: 0,
-          configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
+          configuration: {
+            itemType: 'SHIELD',
+            charges: 2,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: true,
+          },
           iconShape: 1,
           iconVariant: 'default',
         },
@@ -1292,7 +1343,12 @@ describe('OfferFormComponent', () => {
         icon: { shape: 1, variant: 'default' },
         availableStock: 8,
         active: true,
-        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 2,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
       };
 
       beforeEach(() => {
@@ -1437,7 +1493,12 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 598,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     function seedCreate(): void {
@@ -1772,7 +1833,12 @@ describe('OfferFormComponent', () => {
       icon: { shape: 1, variant: 'default' },
       availableStock: 10,
       active: true,
-      configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      configuration: {
+        itemType: 'SHIELD',
+        charges: 2,
+        applicableChallenges: 'ALL',
+        usableInExams: true,
+      },
     };
 
     function seedCreate(name: string): void {

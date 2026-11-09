@@ -85,7 +85,7 @@ describe('InventoryDockComponent', () => {
   });
 
   describe('team groups', () => {
-    /** One picked item of each scope: general, theoretical, no-exams and practical. */
+    /** One picked item of each stack: two general ones, a theoretical one and a practical one. */
     const chosen = stacks.map(stack => ({ stack, count: 1 }));
 
     function groupsOf(fixture: ComponentFixture<InventoryDockComponent>): string[] {
@@ -96,12 +96,7 @@ describe('InventoryDockComponent', () => {
 
     it('tells apart what is for practical and for theoretical challenges', () => {
       const fixture = render({ chosen, total: 4 });
-      expect(groupsOf(fixture)).toEqual([
-        'Todos los desafíos',
-        'Prácticos',
-        'Teóricos',
-        'Solo ejercicios',
-      ]);
+      expect(groupsOf(fixture)).toEqual(['Todos los desafíos', 'Prácticos', 'Teóricos']);
     });
 
     it('puts every item under its own kind and counts the units of each', () => {

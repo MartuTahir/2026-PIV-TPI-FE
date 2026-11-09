@@ -435,6 +435,15 @@
   min-height: 0;
 }
 
+/* Holds the place of Monaco while the repository is not ready. */
+.editor-wait {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
 .diff-review {
   display: flex;
   flex: 1;

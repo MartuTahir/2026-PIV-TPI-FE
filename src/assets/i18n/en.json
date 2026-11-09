@@ -1,4 +1,26 @@
 {
+  "mascot": {
+    "settings": {
+      "title": "Mascot",
+      "kind": "Mascot",
+      "none": "No mascot",
+      "places": "Where it is shown",
+      "onSignIn": "Sign-in and registration",
+      "forStudents": "Students",
+      "forStaff": "Other roles",
+      "hint": "The mascot accompanies the people of your organization. Choose which one and where it appears: on sign-in and registration, for students, or for the other roles (professors and administrators).",
+      "summary": {
+        "off": "No mascot",
+        "noPlaces": "nowhere",
+        "onSignIn": "sign-in",
+        "forStudents": "students",
+        "forStaff": "other roles"
+      }
+    },
+    "kinds": {
+      "robot": "Robot"
+    }
+  },
   "roadmap": {
     "help": {
       "nodeName": {
@@ -517,6 +539,7 @@
       "COURSE_IMPORT_STEP_RECORD_FAILED": "The progress of a step could not be recorded. Retry to continue from there.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "This step was already sent with different data. Check the element in the course before retrying.",
       "COURSE_IMPORT_STEP_FAILED": "The step could not be completed. Check the document data and try again.",
+      "COURSE_IMPORT_STEP_FORBIDDEN": "You do not have permission to create this element or your session expired. Sign in again and retry.",
       "COURSE_IMPORT_PRACTICAL_INVALID": "The practical challenge is not valid for that combination of language, frontend or stack. Check those fields in the JSON.",
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
@@ -537,7 +560,10 @@
       "COURSE_IMPORT_SUBJECT_CREATE_FORBIDDEN": "You do not have permission to create subjects. Choose an existing one in the subject selector.",
       "COURSE_IMPORT_GITHUB_RATE_LIMITED": "GitHub limited the requests for a moment. Wait {{ retryAfterSeconds }} seconds and try again.",
       "UNAUTHENTICATED": "Your session is invalid or has expired. Sign in again to continue.",
-      "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment."
+      "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment.",
+      "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
+      "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -606,6 +632,7 @@
       "attempt-ownership-forbidden": "That attempt does not belong to you.",
       "attempts-exhausted": "You have no attempts left for this challenge.",
       "attempt-cooldown-active": "You cannot open another attempt yet. Wait a few minutes.",
+      "accounting-reservation-rejected": "We could not reserve what this attempt needs. Check your lives and items and try again.",
       "attempt-type-not-allowed": "This challenge does not allow that type of attempt.",
       "active-attempt-exists": "You already have an attempt pending correction for this challenge.",
       "service-unavailable": "The service is not available right now. Try again in a few minutes.",
@@ -1517,6 +1544,7 @@
         "passedOver": "You scored more than {{ value }} points and met every condition.",
         "failed": "You did not pass the challenge.",
         "failedUnder": "Your result did not reach {{ value }} points.",
+        "failedAtThreshold": "Your result reached {{ value }} points, but passing requires exceeding them.",
         "failedMinimum": "Your result is over {{ value }} points, but {{ names }} stayed below its minimum.",
         "failedMinimumOnly": "{{ names }} stayed below its minimum.",
         "pending": "The correction has not finished yet."
@@ -6484,8 +6512,7 @@
       "applicability": {
         "ALL": "Works in every challenge",
         "THEORETICAL_ONLY": "Works only in theoretical quizzes",
-        "PRACTICAL_ONLY": "Works only in practical programming exercises",
-        "NO_EXAMS": "Works in theoretical and practical exercises, but not in exams"
+        "PRACTICAL_ONLY": "Works only in practical programming exercises"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Used up on every attempt, whether you pass or not",
@@ -6499,6 +6526,8 @@
       "protectionOne": "{{ n }} protection",
       "protectionMany": "{{ n }} protections",
       "whereItWorks": "Where it works",
+      "examEligibility": "Exam eligibility",
+      "usableInExams": { "yes": "Also allowed in exams", "no": "Not allowed in exams" },
       "effect": "Effect",
       "targetXp": "the XP",
       "targetCoins": "the coins",
@@ -6591,8 +6620,7 @@
       "applicable": {
         "ALL": "All challenges",
         "THEORETICAL_ONLY": "Theoretical only",
-        "PRACTICAL_ONLY": "Practical only",
-        "NO_EXAMS": "No exams"
+        "PRACTICAL_ONLY": "Practical only"
       },
       "boostMode": {
         "TTL": "By time (duration)",
@@ -6656,6 +6684,8 @@
       "lockedBody": "The mechanics were set when publishing and cannot be changed, to keep purchases consistent.",
       "chargesTerm": "Failures it absorbs",
       "whereTerm": "Where it applies",
+      "usableInExamsTerm": "Can it be used in exams?",
+      "usableInExamsHint": "When enabled, this item can also be used in graded challenges.",
       "xpMultiplierTerm": "XP multiplier",
       "coinsMultiplierTerm": "Coin multiplier",
       "modeTerm": "Mode and duration",
@@ -8144,8 +8174,7 @@
           "applies": {
             "ALL": "All challenges",
             "THEORETICAL_ONLY": "Theory only",
-            "PRACTICAL_ONLY": "Practice only",
-            "NO_EXAMS": "No exams"
+            "PRACTICAL_ONLY": "Practice only"
           },
           "unnamed": "Unnamed lot"
         },
@@ -11206,7 +11235,10 @@
         "emptyTitle": "No alerts recorded",
         "emptyDescription": "No threshold breaches were detected in the monitored indicators.",
         "searchLabel": "Search alerts",
-        "indicatorFilter": { "label": "Indicator", "all": "All indicators" },
+        "indicatorFilter": {
+          "label": "Indicator",
+          "all": "All indicators"
+        },
         "searchPlaceholder": "Indicator, course or detail…",
         "status": {
           "label": "Status",
@@ -14539,6 +14571,7 @@
           "hide": "Hide",
           "required": "Fill in this field.",
           "httpsOnly": "It must be an HTTPS URL.",
+          "secretTooLong": "The key accepts up to {{ max }} characters.",
           "testOk": "Connection OK · {{ ms }} ms",
           "vaultNoteTitle": "The key is stored in the vault",
           "vaultNoteBody": "The database only keeps the reference and the mask. If the provider rejects it, nothing is stored.",
@@ -15174,7 +15207,7 @@
         "noStudentsBody": "There are no students with recorded activity in this course yet.",
         "orderNote": "Sorted by urgency: highest risk first and, within each level, whoever has been inactive the longest.",
         "searchLabel": "Search student",
-        "searchPlaceholder": "First or last name",
+        "searchPlaceholder": "First name, last name, email or legajo",
         "filterRisk": "Risk",
         "filterTrend": "Trend",
         "searchTooShort": "Type at least 2 letters to search.",
@@ -15262,11 +15295,13 @@
         "reports": "Report period",
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
+        "mascot": "Mascot",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
           "gitLink": "Define whether linking a repository provider is required during onboarding.",
           "trustedDevices": "Define how many trusted devices each user can have; 0 turns it off.",
+          "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
           "reports": "Set the range of days shown by default in reports."
@@ -15386,6 +15421,7 @@
         "trustedDevices": "Trusted devices",
         "trustedDevicesValue": "Up to {{ count }} per user",
         "trustedDevicesOff": "Turned off",
+        "mascot": "Mascot",
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
@@ -15513,6 +15549,10 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      },
+      "mascot": {
+        "loadError": "This option could not be loaded.",
+        "saveError": "It could not be saved. Try again."
       },
       "globalGit": {
         "title": "Connect GitHub",
@@ -16682,20 +16722,27 @@
     },
     "scopes": {
       "ALL": {
-        "label": "All challenges",
-        "description": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them."
+        "label": "All challenges"
       },
       "PRACTICAL_ONLY": {
-        "label": "Practical",
-        "description": "Practical challenges, even in exams."
+        "label": "Practical"
       },
       "THEORETICAL_ONLY": {
-        "label": "Theoretical",
-        "description": "Theoretical challenges, even in exams."
+        "label": "Theoretical"
+      }
+    },
+    "rows": {
+      "PRACTICAL": {
+        "label": "Practical",
+        "hint": "Items for practical challenges."
       },
-      "NO_EXAMS": {
-        "label": "Exercises only",
-        "description": "Practical and theoretical exercises, but NOT in exams."
+      "THEORETICAL": {
+        "label": "Theoretical",
+        "hint": "Items for theoretical challenges."
+      },
+      "ALL_CHALLENGES": {
+        "label": "All challenges",
+        "hint": "Items for practical and theoretical challenges."
       }
     },
     "itemStatus": {
@@ -16724,19 +16771,21 @@
       "levelMax": "Level {{ level }} · top level"
     },
     "inventory": {
-      "uses": "{{ left }} of {{ max }} uses",
+      "uses": "{{ left }} of {{ max }} uses left",
       "backpackOf": "{{ course }} backpack",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",
       "noAvailable": "You have no available items in this course.",
       "emptySlot": "No items equipped in {{ scope }}",
+      "inUseBadge": "In use",
+      "inUseNotice": "This item is in use in a challenge: it goes back to its row when it ends.",
+      "overflow": "You have more equipped items than fit: remove some.",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
       "scopeHints": {
-        "ALL": "They work in practical or theoretical challenges, even in exams: they are used in the row where you equip them.",
-        "PRACTICAL_ONLY": "Even in exams.",
-        "THEORETICAL_ONLY": "Even in exams.",
-        "NO_EXAMS": "Practical and theoretical, but NOT in exams."
+        "ALL": "They work in both practical and theoretical challenges.",
+        "PRACTICAL_ONLY": "Practical challenges.",
+        "THEORETICAL_ONLY": "Theoretical challenges."
       },
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
@@ -16753,7 +16802,8 @@
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
         "ACCOUNTING_ITEM_PURCHASE_NOT_CONFIRMED": "Some items cannot be equipped yet because their purchase is not confirmed.",
-        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row."
+        "ACCOUNTING_ITEM_ROW_NOT_ALLOWED": "Some items were not equipped because that row does not take them. Try another row.",
+        "ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW": "That row already has an item with that effect. Use another row."
       },
       "filters": {
         "title": "Available items",
@@ -16792,11 +16842,19 @@
       "chosenSlot": "Chosen {{ scope }} slot",
       "targetHint": "{{ scope }} slot chosen: double-click an item to equip it there. Tap it again to release it.",
       "doesNotFitTarget": "{{ item }} does not fit the {{ scope }} row you chose.",
-      "equippedTitle": "Equipped items"
+      "equippedTitle": "Equipped items",
+      "exams": {
+        "badge": "Exams",
+        "usable": "The E means it also works in exams.",
+        "notUsable": "Not used in exams: in an exam it stays in the backpack."
+      }
     },
     "slot": {
+      "examMark": "E",
+      "usableInExams": "Also works in exams",
       "units": "units",
-      "uses": "{{ charges }} uses"
+      "inUse": "in use in a challenge",
+      "uses": "{{ charges }} uses left"
     },
     "backpack": {
       "label": "Course backpack"
@@ -16833,7 +16891,9 @@
         "itemLoading": "Loading the item bought",
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
-        "usesLeft": "Uses left"
+        "usesLeft": "Uses left",
+        "note": "Reason",
+        "balance": "Total balance"
       },
       "resource": "Resource",
       "resources": {
@@ -16860,7 +16920,20 @@
         "future": "The \"to\" date cannot be after today."
       },
       "inPeriod": "In this period:",
-      "coinsUnit": "coins",
+      "directionLabel": "Operation type",
+      "direction": {
+        "all": "All",
+        "credit": "Credits",
+        "debit": "Uses"
+      },
+      "stats": {
+        "credited": "Credited",
+        "spent": "Spent",
+        "reserved": "Reserved",
+        "periodHint": "in the selected period",
+        "nowHint": "today"
+      },
+      "balanceAfter": "Total balance {{ balance }}",
       "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",
@@ -16909,7 +16982,9 @@
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
-          "CHEST_REWARD_CREDIT": "Chest reward"
+          "CHEST_REWARD_CREDIT": "Chest reward",
+          "MANUAL_GRANT_CREDIT": "Manual credit",
+          "MANUAL_GRANT_DEBIT": "Manual debit"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
@@ -16975,7 +17050,7 @@
       "itemUse": {
         "title": "Which items does a challenge use?",
         "step1": "Only equipped items go into your challenges. Equipping or removing is free while they are not in use.",
-        "step2": "The row where you equip an item decides which challenges use it: a general one in Practical only goes into practical challenges.",
+        "step2": "The row decides which challenges use the item: Practical, Theoretical or both in All challenges. Only items with an E go into an exam.",
         "step3": "One item of each effect is used, starting with the one you have had the longest, up to the maximum the professor sets for the challenge."
       }
     },
@@ -17029,7 +17104,8 @@
         "goal": "Group goal",
         "lives": "Lives",
         "items": "Items",
-        "reversal": "Reversals"
+        "reversal": "Reversals",
+        "manual": "Manual adjustments"
       },
       "rosterFailed": "We could not load the roster: student names and the search are not available.",
       "searchCut": "More than 100 students match: narrow the search to see them all.",
@@ -17078,7 +17154,8 @@
         "reversal": "Reversal",
         "life": "Life",
         "item": "Item",
-        "coins": "Coins"
+        "coins": "Coins",
+        "manual": "Manual adjustment"
       },
       "itemTitle": {
         "ACQUIRED": "{{ item }} received",
@@ -17104,7 +17181,8 @@
         },
         "balanceAfter": "Balance after",
         "livesAfter": "Lives after",
-        "active": "In effect"
+        "active": "In effect",
+        "madeBy": "Made by"
       },
       "linked": {
         "reversed": "This movement was reversed.",
@@ -17189,6 +17267,105 @@
           "amount": "Coins amount",
           "balance": "Coins balance"
         }
+      }
+    },
+    "coinAdjustment": {
+      "open": "Credit adjustment",
+      "title": "Credit adjustment",
+      "subtitle": "Credit or debit coins by hand to students of the course",
+      "tabs": {
+        "credit": "Credit",
+        "debit": "Debit"
+      },
+      "students": {
+        "legend": "Students",
+        "search": "Search by name or student number",
+        "selectAll": "Select all",
+        "visibleCount": "{{ selected }}/{{ total }}",
+        "number": "Student number {{ number }}",
+        "loading": "Loading the students of the course…",
+        "loadFailed": "We could not load the students of the course.",
+        "empty": "The course has no students yet.",
+        "noMatch": "No student matches the search.",
+        "required": "Check the chosen students: they must be students of the course.",
+        "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
+        "selectedNotAllowed": "Picking several students is not enabled: pick only one.",
+        "tooMany": "You can pick up to {{ max }} students per movement."
+      },
+      "reason": {
+        "label": "Reason",
+        "placeholder": "Select a reason",
+        "empty": "There are no reasons available for this operation.",
+        "conceptInvalid": "That reason is no longer available for this operation: pick another one.",
+        "description": "Description",
+        "descriptionHint": "The student sees it in their history: do not include personal data.",
+        "descriptionRequired": "Write a description of up to 100 characters."
+      },
+      "amount": {
+        "label": "Amount per student",
+        "hint": "Maximum per student: {{ max }}. Up to 2 decimals, with a comma or a point.",
+        "errors": {
+          "required": "Write the amount.",
+          "format": "Write numbers only, with a comma or a point for decimals.",
+          "decimals": "Use up to 2 decimals.",
+          "positive": "The amount must be more than 0.",
+          "tooLarge": "The amount cannot exceed {{ max }} per student.",
+          "server": "Check the amount: more than 0, up to 2 decimals and within the maximum."
+        }
+      },
+      "missing": {
+        "concept": "Pick a reason to continue.",
+        "description": "Write the description of the reason to continue.",
+        "amount": "Write a valid amount to continue.",
+        "students": "Pick at least one student to continue."
+      },
+      "summary": {
+        "selected": "{{ count }} students selected",
+        "total": "Total {{ total }}"
+      },
+      "submit": {
+        "credit": "Credit",
+        "debit": "Debit",
+        "busy": "Sending…"
+      },
+      "confirm": {
+        "title": {
+          "credit": "Credit the coins?",
+          "debit": "Debit the coins?"
+        },
+        "message": {
+          "credit": "You are about to credit {{ amount }} coins to {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here.",
+          "debit": "You are about to debit {{ amount }} coins from {{ count }} students (total {{ total }}). Reason: \"{{ reason }}\". This cannot be undone from here."
+        },
+        "back": "Go back"
+      },
+      "success": {
+        "credit": "{{ amount }} coins were credited to {{ count }} students.",
+        "debit": "{{ amount }} coins were debited from {{ count }} students."
+      },
+      "skipped": {
+        "title": "{{ count }} students did not get the movement",
+        "reason": {
+          "ACCOUNT_INACTIVE": "No longer active in the course",
+          "ACCOUNT_NOT_FOUND": "Has no account in this course",
+          "INSUFFICIENT_AVAILABLE_BALANCE": "Does not have enough available coins",
+          "unknown": "It could not be applied"
+        }
+      },
+      "errors": {
+        "validation": "Check the highlighted data and try again.",
+        "archived": "The course is archived: coins cannot be moved.",
+        "noEligible": "None of the chosen students can get this movement.",
+        "amountLimit": "The amount exceeds the maximum allowed per student.",
+        "overflow": "The amount is too large: the balance of some student would exceed the maximum. Nothing was applied; fix the amount.",
+        "debitDisabled": "Debiting coins is not enabled.",
+        "targetNotAllowed": "That way of picking students is not enabled.",
+        "tooManyStudents": "You picked more students than allowed.",
+        "idConflict": "The data changed since the confirmation. Check it and confirm again.",
+        "forbidden": "You are not allowed to move coins in this course.",
+        "session": "Your session expired. Sign in again and retry.",
+        "disabled": "Adjusting coins by hand is not enabled in this course yet.",
+        "retry": "We could not complete the operation. Try again."
       }
     }
   },
@@ -18478,6 +18655,8 @@
       "inventoryTitle": "Open your backpack with items purchased in this course",
       "myBadges": "My badges",
       "myBadgesTooltip": "View the badges you unlocked in this course",
+      "showAgent": "Agent",
+      "showAgentTooltip": "Show the course agent bubble again",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
@@ -22578,9 +22757,38 @@
       "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
       "caption": "Submissions by challenge",
       "search": "Search challenge",
+      "clearSearch": "Clear search",
       "noMatch": "No challenge matches the search",
       "actions": "Actions",
       "tracking": "View tracking",
+      "queue": {
+        "show": "View pending corrections ({{ count }})",
+        "showAll": "View all challenges",
+        "caption": "Attempts pending correction",
+        "search": "Search student or challenge",
+        "empty": "No attempts are pending correction",
+        "correct": "Correct",
+        "noun": "attempts",
+        "range": "Showing {{ from }}–{{ to }} of {{ total }} attempts",
+        "partial": "The attempts of some challenges could not be read: the list may be incomplete.",
+        "error": {
+          "title": "The pending corrections could not be loaded",
+          "description": "Try again in a few moments."
+        },
+        "columns": {
+          "student": "Student",
+          "challenge": "Challenge",
+          "type": "Type",
+          "delivered": "Delivered"
+        },
+        "nav": "Pending corrections",
+        "position": "Pending {{ number }} of {{ total }}",
+        "corrected": "Corrected · {{ count }} left to correct",
+        "none": "No pending corrections left",
+        "previous": "Previous pending attempt",
+        "next": "Next pending attempt",
+        "leave": "Leave the pending list"
+      },
       "columns": {
         "challenge": "Challenge",
         "type": "Type",
@@ -24443,6 +24651,7 @@
     "towerPassed": "Tower passed ✅",
     "recoverLife": "Recover a life",
     "recoveryAvailability": "It becomes available when you run out of lives. Pass it to recover one.",
+    "livesLoading": "Loading your lives…",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
     "nextAttemptRisksLife": "Your next attempt risks a life",
@@ -24585,15 +24794,15 @@
   "studentNodeStatus": {
     "viewed": "Viewed",
     "redo": "Redo",
-    "redoWithGradeAndRetries": "Redo · {{ score }}/100 · {{ count }} attempts that do not consume lives",
-    "redoWithGradeAndOneRetry": "Redo · {{ score }}/100 · 1 attempt that does not consume a life",
-    "redoWithGrade": "Redo · {{ score }}/100",
+    "redoWithGradeAndRetries": "Redo · {{ score }}/{{ max }} · {{ count }} attempts that do not consume lives",
+    "redoWithGradeAndOneRetry": "Redo · {{ score }}/{{ max }} · 1 attempt that does not consume a life",
+    "redoWithGrade": "Redo · {{ score }}/{{ max }}",
     "redoWithRetries": "Redo · {{ count }} attempts that do not consume lives",
     "redoWithOneRetry": "Redo · 1 attempt that does not consume a life",
     "redoRiskLife": "Redo · next attempt risks a life",
-    "redoRiskLifeWithGrade": "Redo · {{ score }}/100 · next attempt risks a life",
+    "redoRiskLifeWithGrade": "Redo · {{ score }}/{{ max }} · next attempt risks a life",
     "passed": "Passed",
-    "passedWithGrade": "Passed · {{ score }}/100",
+    "passedWithGrade": "Passed · {{ score }}/{{ max }}",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
     "read": "Read"
@@ -24674,6 +24883,7 @@
     "missingXp": "You need {{ xp }} more XP.",
     "goTo": "Go to {{ name }}",
     "goToInUnit": "Go to {{ name }} ({{ unit }})",
+    "recoveryWaiting": "Only without lives",
     "availability": {
       "availableFrom": "Available from {{ dateTime }}.",
       "availableUntil": "Available until {{ dateTime }}.",
@@ -26510,6 +26720,7 @@
       "validation": "We could not prepare the attempt with these values. Return to the course node and open it from there.",
       "missing": "This challenge is no longer available. Return to the course and refresh the roadmap.",
       "exhausted": "You have no attempts left for this challenge.",
+      "insufficientLives": "This attempt stakes a life and you have none free. You can try again once you have a free life.",
       "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
@@ -27363,6 +27574,9 @@
     "answerShort": "Your answer",
     "answerOpen": "Write your answer",
     "answerNumeric": "Your numeric answer",
+    "numberInvalid": "Type a number only, for example 12.5. Until then the question stays unanswered.",
+    "orderPending": "This order does not count as an answer yet. Move an element or confirm it.",
+    "confirmOrder": "Confirm this order",
     "choose": "Choose",
     "number": "Number",
     "choosePair": "Choose the match",
@@ -28471,7 +28685,7 @@
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
-    "creatingBody": "You can already edit the template. We keep your changes in this browser and you will be able to save them to the repository as soon as it is ready.",
+    "creatingBody": "The code editor opens as soon as it is ready. Any changes you already made are kept in this browser and you will be able to save them to the repository.",
     "ready": "The repository is ready. You can save now.",
     "failedTitle": "We could not create the repository",
     "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
@@ -28929,6 +29143,11 @@
     "loadingTitle": "Loading challenge…",
     "untitledChallenge": "Untitled challenge",
     "tabFocusHint": "Tab moves the focus · Ctrl+M to indent again",
+    "editorWait": {
+      "loadingTitle": "Loading repository",
+      "loadingBody": "The editor opens once the challenge repository is ready. Meanwhile you can review the rest of the page.",
+      "unavailable": "The editor opens once the repository is available. Check the notice above to retry."
+    },
     "statementPreviewTab": "Preview",
     "statementPreviewEmpty": "Write the statement in Content to see the preview.",
     "saveConflict": "The template changed in the repository since you opened it. We merged your changes with the current version: review them and save again.",
@@ -30747,6 +30966,7 @@
       "locked": "There are already student submissions: the target cannot change.",
       "lockedLabel": "Target locked",
       "errorTitle": "The target could not be assigned",
+      "loading": "Loading execution targets...",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
     },
@@ -31053,8 +31273,10 @@
         "usage": "Daily usage",
         "open": "Ask the agent",
         "close": "Close the agent chat",
+        "legend": "Uses the course material",
+        "hideAria": "Hide the agent bubble",
         "title": "Agent",
-        "placeholder": "Your question",
+        "placeholder": "Write a message",
         "send": "Send",
         "thinking": "Thinking…",
         "retry": "Retry",
@@ -32278,7 +32500,7 @@
       "challengeSelectPlaceholder": "Choose the corresponding challenge",
       "tagsLabel": "Tags",
       "tagsPlaceholder": "java, spring, algorithms",
-      "tagsHint": "Between 1 and 5, separated by commas.",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
       "submitQuestion": "Publish question",
       "submitResolution": "Publish resolution",
       "retryAttachments": "Retry attachments",
@@ -32310,8 +32532,8 @@
       "titleHint": "Between 10 and 255 characters. Describe what you need to solve.",
       "bodyLabel": "Question (required)",
       "bodyHint": "Use Markdown to explain the problem, what you tried and the expected result. Up to 30,000 characters.",
-      "tagsLabel": "Tags (required)",
-      "tagsHint": "Between 1 and 5, separated by commas.",
+      "tagsLabel": "Tags (optional)",
+      "tagsHint": "Optional. Up to 5, separated by commas.",
       "selectedTags": "Question tags",
       "write": "Write",
       "preview": "Preview",
@@ -32337,7 +32559,7 @@
         "summary": "Review the marked fields before publishing.",
         "title": "Enter a title between 10 and 255 characters, without null characters.",
         "body": "Enter a question up to 30,000 characters, without null characters.",
-        "tags": "Enter between 1 and 5 tags. Each must contain between 1 and 50 valid characters.",
+        "tags": "You can enter up to 5 tags. Each must contain between 1 and 50 valid characters.",
         "serverField": "The server did not accept this field. Review it and publish again."
       },
       "errors": {
@@ -35657,7 +35879,14 @@
       "title": "Unit rules",
       "intro": "Choose which units must be completed before entering this one.",
       "noUnit": "This section is not synced with the map yet. Sync it to edit its rules.",
-      "empty": "There are no other units to choose from yet."
+      "empty": "There are no other units to choose from yet.",
+      "blocked": {
+        "nodeContainment": "You cannot choose a node from this same section.",
+        "sectionContainment": "Cannot choose: it contains this section or is inside it.",
+        "self": "This is the same section.",
+        "cycle": "Cannot choose: it already depends on this section and would close a cycle.",
+        "other": "Cannot choose: {{reason}}"
+      }
     }
   },
   "challengePreview": {

@@ -37,6 +37,8 @@ export interface InventoryItemView {
   readonly itemEffect: string;
   /** Which challenges the item applies to. */
   readonly applicableChallengeScope: string;
+  /** Whether the item also goes into exams (`usable_in_exams`), when this endpoint sends it. */
+  readonly usableInExams?: boolean;
   readonly status: InventoryStatus;
   readonly maxCharges: number;
   readonly remainingUses: number;
