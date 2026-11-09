@@ -31,6 +31,8 @@ const METRIC_LABEL_KEYS: Readonly<Record<RefactoringMetricKey, string>> = {
   styleScore: `${KEY}.metrics.styleScore`,
   cyclomaticComplexity: `${KEY}.metrics.cyclomaticComplexity`,
   maxNestingDepth: `${KEY}.metrics.maxNestingDepth`,
+  complexityIssueCount: `${KEY}.metrics.complexityIssueCount`,
+  styleIssueCount: `${KEY}.metrics.styleIssueCount`,
 };
 
 /**

@@ -36,6 +36,7 @@ import {
   findAvailableClassesWithFreeMethods,
   nameFromClass,
 } from '../../data-access/cards/class-distribution';
+import { countCardErrors } from '../../data-access/cards/card-validation';
 import { filterCards } from '../../data-access/cards/filter-cards';
 import {
   TestCard,
@@ -44,6 +45,10 @@ import {
   TestCardVisibility,
 } from '../../data-access/cards/test-card.model';
 import { ImportRow } from '../../data-access/import/parse-import';
+import {
+  SelectorKind,
+  selectorKindForLanguage,
+} from '../../data-access/test-tree/class-methods-validation';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { computeTotals, MAX_TESTS } from '../../data-access/totals/grading-totals';
@@ -130,8 +135,43 @@ export class TestCardsSectionComponent {
 
   /** Working copy of the template files; its private tests provide the classes and methods. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
+  /** Language of the challenge, which decides how a card names its class and methods. */
+  readonly language = input<{
+    readonly javaTestSelectors: boolean;
+    readonly gradingProfile: string | null;
+  } | null>(null);
+
+  /**
+   * Dialect of a card that selects outside a composition: the rule of the challenge language.
+   * A card that selects inside a component uses the dialect of that component's own test file.
+   */
+  readonly selectorKind = computed<SelectorKind>(() => {
+    const language = this.language();
+    return language === null ? 'java' : selectorKindForLanguage(language);
+  });
 
   readonly treeClasses = computed(() => testTreeFromFiles(this.testFiles()));
+
+  /** Dialect of each component test class, by class selector. */
+  private readonly selectorKindByClass = computed<ReadonlyMap<string, SelectorKind>>(() => {
+    const kinds = new Map<string, SelectorKind>();
+    for (const testClass of this.treeClasses()) {
+      if (testClass.selectorKind !== undefined) {
+        kinds.set(testClass.name, testClass.selectorKind);
+      }
+    }
+    return kinds;
+  });
+
+  /**
+   * Dialect the card validates with: the one of the component its class belongs to, so a mixed
+   * composition never parses a Vitest title as a Java name (nor the other way round).
+   * @param card card of the list
+   * @returns its selector dialect
+   */
+  selectorKindFor(card: TestCard): SelectorKind {
+    return this.selectorKindByClass().get(card.className) ?? this.selectorKind();
+  }
 
   readonly treeStatus = computed<TestTreeStatus>(() =>
     this.treeClasses().length > 0 ? 'tree' : 'manual',
@@ -215,6 +255,12 @@ export class TestCardsSectionComponent {
   /** How many tests the Sandbox flagged with at least one error. */
   readonly errorCardCount = computed(() => this.cardServerErrors().size);
 
+  /** How many tests fail the local validation of the form. */
+  readonly localErrorCount = computed(
+    () =>
+      Object.values(this.store.cardErrors()).filter(errors => countCardErrors(errors) > 0).length,
+  );
+
   /** Errors the Sandbox counted but did not send (it sends at most 50). */
   readonly hiddenErrorCount = computed(() =>
     Math.max(0, this.store.validation().errorCount - this.serverErrors().length),
@@ -263,12 +309,21 @@ export class TestCardsSectionComponent {
     return this.i18n.t(`autoGrading.listTools.nouns.${name}`);
   }
 
-  /** What the profile calls a test class and what it holds: classes and methods, or files and tests. */
-  private readonly isTree = computed(() => this.treeStatus() === 'tree');
-  readonly classNoun = computed(() => this.noun(this.isTree() ? 'classOne' : 'fileOne'));
-  readonly classNounPlural = computed(() => this.noun(this.isTree() ? 'classMany' : 'fileMany'));
-  readonly methodNoun = computed(() => this.noun(this.isTree() ? 'methodOne' : 'testOne'));
-  readonly methodNounPlural = computed(() => this.noun(this.isTree() ? 'methodMany' : 'testMany'));
+  /**
+   * What the profile calls a test class and what it holds: classes and methods for a tree of Java
+   * style selectors, files and tests otherwise. Vitest selects files and tests even with a tree.
+   */
+  private readonly namesClasses = computed(
+    () => this.treeStatus() === 'tree' && this.selectorKind() === 'java',
+  );
+  readonly classNoun = computed(() => this.noun(this.namesClasses() ? 'classOne' : 'fileOne'));
+  readonly classNounPlural = computed(() =>
+    this.noun(this.namesClasses() ? 'classMany' : 'fileMany'),
+  );
+  readonly methodNoun = computed(() => this.noun(this.namesClasses() ? 'methodOne' : 'testOne'));
+  readonly methodNounPlural = computed(() =>
+    this.noun(this.namesClasses() ? 'methodMany' : 'testMany'),
+  );
 
   /** Name of the class selector of a test, as the cards say it ("Clase de test"). */
   readonly classLabel = computed(() => {

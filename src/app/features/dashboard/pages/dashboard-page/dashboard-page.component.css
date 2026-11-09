@@ -10,8 +10,9 @@
   min-height: calc(100dvh - 8rem);
 }
 
-/* The professor home is a work list: it starts at the top instead of floating in the middle. */
-.home:has(app-professor-home) {
+/* The professor and student homes start at the top instead of floating in the middle. */
+.home:has(app-professor-home),
+.home:has(app-student-home) {
   align-content: start;
 }
 

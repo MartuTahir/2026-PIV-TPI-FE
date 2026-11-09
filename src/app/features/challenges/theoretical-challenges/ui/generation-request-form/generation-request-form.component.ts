@@ -20,7 +20,10 @@ import { CountFieldComponent } from '../count-field/count-field.component';
 import { GenerationMaterialPickerComponent } from '../generation-material-picker/generation-material-picker.component';
 import { GeneratorSectionComponent } from '../generator-section/generator-section.component';
 import { QuestionTypeCountsComponent } from '../question-type-counts/question-type-counts.component';
-import { TypeDifficultyCustomComponent } from '../type-difficulty-custom/type-difficulty-custom.component';
+import {
+  TypeCustomization,
+  TypeDifficultyCustomComponent,
+} from '../type-difficulty-custom/type-difficulty-custom.component';
 
 import { chosenMaterial } from '../../data-access/generation-material.rules';
 import {
@@ -41,7 +44,6 @@ import {
   MAX_DOCUMENTS,
   MAX_QUESTIONS,
   MIN_QUESTIONS,
-  TypeDifficultyPlan,
   difficultyTotalsOf,
   totalQuestionsOf,
 } from '../../data-access/question-generator.rules';
@@ -87,6 +89,7 @@ const FIELD_GROUPS: readonly {
       <app-type-difficulty-custom
         [type]="type"
         [count]="countOf(type)"
+        [room]="maxQuestions - (total() - countOf(type))"
         [plan]="value().typePlans[type]"
         (applied)="applyPlan(type, $event)"
         (cancelled)="closeCustom(type)"
@@ -369,8 +372,13 @@ export class GenerationRequestFormComponent {
     this.focusAfterRender('app-type-difficulty-custom button');
   }
 
-  protected applyPlan(type: GeneratedQuestionType, plan: TypeDifficultyPlan): void {
-    this.patch({ typePlans: { ...this.value().typePlans, [type]: plan } });
+  /** The split sets the questions of the type too: asking for more or fewer there changes the request. */
+  protected applyPlan(type: GeneratedQuestionType, { count, plan }: TypeCustomization): void {
+    const current = this.value();
+    this.patch({
+      typeCount: { ...current.typeCount, [TYPE_PERCENT_FIELD[type]]: count },
+      typePlans: { ...current.typePlans, [type]: plan },
+    });
     this.closeCustom(type);
   }
 

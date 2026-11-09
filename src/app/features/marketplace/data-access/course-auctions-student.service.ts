@@ -6,11 +6,14 @@ import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { httpStatusOf } from '../../../core/models/problem-details.model';
+import { isStudentExcludedError } from './market-api-error';
 import {
   AuctionBidRequest,
   AuctionBidResponse,
   AuctionBidWithdrawalResponse,
   AuctionOwnBidResponse,
+  AuctionRanking,
+  StudentAuctionDetail,
   StudentAuctionItem,
 } from './course-auctions-student.models';
 
@@ -36,6 +39,39 @@ export class CourseAuctionsStudentService {
     return this.http.resource<StudentAuctionItem[]>(() => {
       const id = courseId();
       return id ? { url: API.marketAuctions(id), context: quiet() } : undefined;
+    });
+  }
+
+  /**
+   * Reactive query for one auction of the course, open or closed, with its best bid and phase.
+   */
+  detail(
+    courseId: () => string | undefined,
+    auctionId: () => string | undefined,
+  ): HttpResourceRef<StudentAuctionDetail | undefined> {
+    return this.http.resource<StudentAuctionDetail>(() => {
+      const id = courseId();
+      const auction = auctionId();
+      return id && auction
+        ? { url: API.marketAuctionDetail(id, auction), context: quiet() }
+        : undefined;
+    });
+  }
+
+  /**
+   * Reactive query for the bid ranking of one auction. The screen has its own-bid view to fall back
+   * on, so a failed read (the route missing, a server error) is never told to the student.
+   */
+  ranking(
+    courseId: () => string | undefined,
+    auctionId: () => string | undefined,
+  ): HttpResourceRef<AuctionRanking | undefined> {
+    return this.http.resource<AuctionRanking>(() => {
+      const id = courseId();
+      const auction = auctionId();
+      return id && auction
+        ? { url: API.marketAuctionRanking(id, auction), context: quiet() }
+        : undefined;
     });
   }
 
@@ -69,7 +105,7 @@ export class CourseAuctionsStudentService {
     const requests = auctionIds.map(id =>
       this.getOwnBid(courseId, id).pipe(
         map(bid => ({ id, bid, error: false })),
-        catchError(() => of({ id, bid: null, error: true })),
+        catchError((err: unknown) => of({ id, bid: null, error: !isStudentExcludedError(err) })),
       ),
     );
     return forkJoin(requests).pipe(

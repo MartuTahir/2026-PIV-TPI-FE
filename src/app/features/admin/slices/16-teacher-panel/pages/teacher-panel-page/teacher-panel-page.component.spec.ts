@@ -542,16 +542,16 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().textContent).toContain('Panel cargado. Mostrando 3 de 3 alumnos.');
   });
 
-  it('should list the students most urgent first with their name, not their id, and no email for a PROFESSOR', async () => {
+  it('should list the students most urgent first with their name, not their id, and their account data for a PROFESSOR', async () => {
     openCourse();
 
     await answer(panel());
 
     expect(listedNames()).toEqual(['Rojo, Rosa', 'Amarillo, Yago', 'Verde, Gabriela']);
     const text = element().textContent ?? '';
-    // A PROFESSOR gets neither the email nor the file id, so those columns are not even there.
-    expect(text).not.toContain('red-0001@alumnos.frc.utn.edu.ar');
-    expect(text).not.toContain('L-red-0001');
+    // The course gives a PROFESSOR the account of its students: the email and the legajo show.
+    expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
+    expect(text).toContain('L-red-0001');
     expect(text).toContain('Riesgo alto');
     expect(text).not.toContain('Más de 10 días sin actividad');
   });
@@ -1359,41 +1359,33 @@ describe('TeacherPanelPageComponent', () => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
     }
 
-    it('should leave out the email and legajo columns for a PROFESSOR, who gets neither', async () => {
-      // GIVEN / WHEN: users-service keeps both from a PROFESSOR
+    it('should show a PROFESSOR the legajo and the email columns of the course students', async () => {
+      // GIVEN / WHEN: the cohort endpoint gives a PROFESSOR the account of the students of the course
       openCourse();
       await answer(fourStudents(), fourAccounts);
 
-      // THEN: no column of dashes, from the first render
+      // THEN: the columns follow the data the screen reads, not the role; from the first render
       expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
+        'legajo',
         'student',
+        'email',
         'challenges',
         'status',
         'gamification',
       ]);
-      expect(element().querySelector('generic-table thead')?.textContent).not.toContain('Email');
+      expect(element().querySelector('generic-table thead')?.textContent).toContain('Email');
     });
 
-    it('should drop the sort by email when the email column goes away', async () => {
-      // GIVEN: an ADMIN sorted by the email
-      asAdmin();
+    it('should keep the sort by email on a course panel, where a PROFESSOR reads the email too', async () => {
+      // GIVEN: a PROFESSOR sorted by the email of the students of the course
       openCourse();
       await answer(fourStudents(), fourAccounts);
       clickHeader('Email');
       await settle(fourAccounts);
+
+      // THEN: the email column stays and the sort is kept
+      expect(fixture.componentInstance.columns().some(column => column.key === 'email')).toBe(true);
       expect(sortState()).toBe('Email:ascending');
-      expect(orderNote()).toBeNull();
-
-      // WHEN: the account stops being an ADMIN, so the column is no longer offered
-      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
-      fixture.detectChanges();
-      await settle(fourAccounts);
-
-      // THEN: the page no longer believes in that sort
-      expect(fixture.componentInstance.columns().some(column => column.key === 'email')).toBe(
-        false,
-      );
-      expect(fixture.componentInstance.sortedByHeader()).toBe(false);
     });
 
     it('should list "Last names, First names" and put the email in its own column after it', async () => {
@@ -3133,7 +3125,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(element().querySelector('generic-input.search label')?.textContent?.trim()).toBe(
         'Buscar alumno',
       );
-      expect(searchField().placeholder).toBe('Nombre o apellido');
+      expect(searchField().placeholder).toBe('Nombre, apellido, correo o legajo');
       expect(searchField().getAttribute('autocomplete')).toBe('off');
       expect(searchNote()).toBe('');
     });
@@ -4464,7 +4456,9 @@ describe('TeacherPanelPageComponent', () => {
       const page = fixture.componentInstance;
       expect(page.isPlatform()).toBe(true);
       http.expectNone(request => request.url.includes('/teacher') && request.url !== PLATFORM_URL);
-      expect(element().querySelector('.course-heading')?.textContent).toContain(
+      // The heading says what the picker offers, «Todos los cursos», never «Toda la plataforma».
+      expect(element().querySelector('.course-heading')?.textContent).toContain('Todos los cursos');
+      expect(element().querySelector('.course-heading')?.textContent).not.toContain(
         'Toda la plataforma',
       );
       expect(element().textContent).not.toContain('Elegí un curso');

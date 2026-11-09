@@ -112,7 +112,7 @@ export interface AuditQuery {
   offset: number;
   /** Rows per page; {@link AUDIT_PAGE_SIZE} when missing. */
   pageSize?: number;
-  /** Order asked to the backend (`entity_key,asc`); newest first when missing. */
+  /** Order asked to the backend (`entity_name,asc`); newest first when missing. */
   sort?: string;
 }
 
@@ -120,6 +120,7 @@ export interface AuditQuery {
 export const AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {
   occurredAt: 'occurred_at',
   resourceKey: 'entity_key',
+  resource: 'entity_name',
 };
 
 /**

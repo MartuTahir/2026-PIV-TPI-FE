@@ -52,12 +52,17 @@ import {
 import { I18nPort } from '../i18n';
 import { LoggerService } from '../logger/logger.service';
 import { ApiError } from '../models/problem-details.model';
+import { organizationLoginTree } from '../organization/organization-route.util';
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
-import { isPlatformNamespace } from './auth-navigation.util';
+import {
+  isPlatformNamespace,
+  sessionNamespaceFromLocation,
+  type SessionNamespace,
+} from './auth-navigation.util';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 
@@ -294,10 +299,32 @@ export class AuthService {
         error: (error: unknown) => {
           const status = httpStatusOf(error);
           this.logger.warn('Scheduled session refresh failed', { status });
-          this.warnUser(status === 401 ? 'auth.session.expired' : 'auth.session.renewFailed');
+          if (status === 401) {
+            this.endRejectedSession();
+            return;
+          }
+          this.warnUser('auth.session.renewFailed');
         },
       });
     }, fireInMilliseconds);
+  }
+
+  /**
+   * The server rejected the refresh token (expired, rotated or replaced): the session is gone, so
+   * the person goes to the login of the organization they were in, with the page they were on as
+   * `returnUrl` and the expiry banner, instead of staying on screens whose calls all fail.
+   */
+  private endRejectedSession(): void {
+    const router = this.router;
+    const slug =
+      this.organizationSlugFromPath() ??
+      this.tokenStore.organizationSlug() ??
+      this.tokenStore.rememberedOrganizationSlug();
+    const url = this.currentUrl();
+    this.clearLocalSession();
+    if (!router || url.split(/[?#]/, 1)[0]?.split('/').includes('login')) return;
+    const tree = organizationLoginTree(router, url, slug, 'session-expired');
+    void router.navigateByUrl(tree);
   }
 
   /**
@@ -337,18 +364,21 @@ export class AuthService {
   }
 
   /**
-   * App boot: restores the session unless the server already answered "no session" for this
-   * browser, which would only produce two 401s (`/me`, refresh) in every cold load. A browser with
-   * no recorded answer (first visit, or a session that predates the hint) asks once and records the
-   * result. Flows that receive cookies the server just set (magic links, invitations) call
-   * restoreSession() directly instead. Any future flow that returns to the app by redirect with
-   * freshly set cookies (redirect SSO, a magic link landing on a page that does not call
+   * App boot: restores the session unless the server already answered "no session" for the
+   * namespace this URL belongs to, which would only produce two 401s (`/me`, refresh) in every
+   * cold load. The namespace comes from the real browser URL: the router has not resolved its own
+   * `url` yet. A browser with no recorded answer for that namespace (first visit, a session that
+   * predates the hint, or a hint written before the namespaces were separated) asks once and
+   * records the result. Flows that receive cookies the server just set (magic links, invitations)
+   * call restoreSession() directly instead. Any future flow that returns to the app by redirect
+   * with freshly set cookies (redirect SSO, a magic link landing on a page that does not call
    * restoreSession()) must do the same, or mark the session established, before the next boot.
    */
   restoreSessionOnBoot(): Observable<void> {
-    return this.tokenStore.sessionHint() === 'signed-out'
+    const namespace = sessionNamespaceFromLocation();
+    return this.tokenStore.sessionHint(namespace) === 'signed-out'
       ? of(undefined)
-      : this.restoreSession({ reportLoss: true });
+      : this.restoreSession({ reportLoss: true, namespace });
   }
 
   /**
@@ -356,14 +386,18 @@ export class AuthService {
    * server counts as "no session": a network error or 5xx leaves the hint alone, so the next load
    * tries again once the backend is back.
    */
-  restoreSession(options: { reportLoss?: boolean } = {}): Observable<void> {
+  restoreSession(
+    options: { reportLoss?: boolean; namespace?: SessionNamespace } = {},
+  ): Observable<void> {
     const context = new HttpContext()
       .set(SILENT_AUTH_CHECK, true)
       .set(SKIP_ERROR_TOAST, true)
       .set(BOOT_SESSION_CHECK, true);
     // Only a person who had a session earns an explanation; a first visit is not an expiry. Only the
     // app boot reports it: other callers (invitations) handle their own failure.
-    const hadSession = this.tokenStore.sessionHint() === 'signed-in';
+    const hadSession =
+      this.tokenStore.sessionHint(options.namespace ?? sessionNamespaceFromLocation()) ===
+      'signed-in';
     // A suspended account is not a gate to wait on: its session ends and the login explains why.
     // `GET /me` skips the account gate, so it can still answer during the gateway's session cache.
     const endSuspendedSession = (): Observable<void> => {
@@ -506,15 +540,15 @@ export class AuthService {
     return undefined;
   }
 
-  private organizationSlugFromPath(): string | null {
+  private currentUrl(): string {
     const routerUrl = this.router?.url ?? '';
-    const url =
-      routerUrl && routerUrl !== '/'
-        ? routerUrl
-        : typeof location === 'undefined'
-          ? ''
-          : `${location.pathname}${location.search}${location.hash}`;
-    return organizationSlugFromUrl(url);
+    if (routerUrl && routerUrl !== '/') return routerUrl;
+    if (typeof location === 'undefined') return routerUrl || '/';
+    return `${location.pathname}${location.search}${location.hash}`;
+  }
+
+  private organizationSlugFromPath(): string | null {
+    return organizationSlugFromUrl(this.currentUrl());
   }
 
   private refreshBody(): { organizationSlug?: string } {

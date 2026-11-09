@@ -4,15 +4,20 @@
       <generic-title [level]="1">{{ 'admin.backoffice.ingestion.pageTitle' | t }}</generic-title>
       <app-help-hint [topic]="help.dataMonitor" />
     </div>
+    <generic-subtitle>
+      {{ 'admin.backoffice.ingestion.pageDescription' | t }}
+    </generic-subtitle>
   </header>
 
   <div class="page-controls">
-    <generic-segmented
-      [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
-      [options]="periodOptions()"
-      [value]="selectedPeriod()"
-      (valueChange)="setPeriod($event)"
-    />
+    <div class="period-controls">
+      <generic-segmented
+        [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
+        [options]="periodOptions()"
+        [value]="selectedPeriod()"
+        (valueChange)="setPeriod($event)"
+      />
+    </div>
     <!-- The page refreshes on its own: only the time of the data on screen is shown. -->
     @if (updatedAt()) {
       <span class="updated-at">

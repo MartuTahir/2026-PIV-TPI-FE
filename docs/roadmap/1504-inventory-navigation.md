@@ -1,5 +1,7 @@
 # Inventario del alumno: decisiones de Roadmap (#1504)
 
+> **Histórico.** La pantalla independiente del inventario de Roadmap, su HUD, su dock, su tablero, `LivesComponent` y el `InventoryDataPort` se borraron (#2097, #1993): el inventario del alumno vive en la mochila de Economía (`/accounting/inventory`) y `/roadmap/student/inventory` solo redirige ahí. Este documento queda como registro de las decisiones.
+
 ## Entrada y regreso
 
 La entrada desde los mundos del curso fue implementada por la PR #1543.

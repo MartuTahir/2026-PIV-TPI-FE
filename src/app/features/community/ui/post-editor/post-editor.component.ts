@@ -21,19 +21,17 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
+  GenericMarkdownEditor,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericTabItem,
-  GenericTabs,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { appendAgentMention } from '../../../../shared/agent/agent.models';
 import {
   AttachmentUploadItem,
   CreatePostRequest,
@@ -55,8 +53,6 @@ import {
   parseQuestionTags,
   validateQuestion,
 } from '../../data-access/question-editor.validation';
-import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
-import { MarkdownToolbarComponent } from '../markdown-toolbar/markdown-toolbar.component';
 import { CommunityTagInputComponent } from '../community-tag-input/community-tag-input.component';
 import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
 import { tagTone } from '../community-post-card/community-post-card.component';
@@ -92,11 +88,9 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericSpinner,
     GenericInput,
     GenericTextarea,
-    GenericTabs,
+    GenericMarkdownEditor,
     GenericCallout,
     GenericButtonStyle,
-    CommunityMarkdownComponent,
-    MarkdownToolbarComponent,
     CommunityTagInputComponent,
     PostAttachmentUploadComponent,
     TPipe,
@@ -116,7 +110,7 @@ export class PostEditorComponent {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly titleInput = viewChild<GenericInput>('titleInput');
-  private readonly bodyInput = viewChild(GenericTextarea);
+  private readonly bodyEditor = viewChild(GenericMarkdownEditor);
   private readonly tagsField = viewChild<CommunityTagInputComponent>('tagsField');
 
   readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummaryRef');
@@ -126,9 +120,6 @@ export class PostEditorComponent {
 
   /** Off when the host already shows the heading, as the feed drawer does. */
   readonly showHeader = input(true);
-
-  /** Whether the course @agente can be mentioned: off when the teacher turned it off. */
-  readonly agentAvailable = input(true);
 
   /** Preferred forum preselected on entry, if any. */
   readonly selectedForumId = input<string>('');
@@ -197,7 +188,6 @@ export class PostEditorComponent {
   readonly forumId = signal<string>('');
   readonly title = signal<string>('');
   readonly content = signal<string>('');
-  readonly activeTab = signal<string>('write');
   readonly tags = signal<string[]>([]);
   readonly tagsInput = signal<string>('');
 
@@ -234,17 +224,6 @@ export class PostEditorComponent {
 
   readonly hasChallengeOptions = computed(() => this.challengeOptions().length > 0);
 
-  readonly editorTabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'write', label: this.i18n.t('community.postEditor.tabWrite') },
-      { id: 'preview', label: this.i18n.t('community.postEditor.tabPreview') },
-    ];
-  });
-
-  /** Id of the body textarea, which the formatting toolbar edits. */
-  readonly bodyTextareaId = computed(() => this.bodyInput()?.textareaId ?? '');
-
   /** Editing an existing post: forum, type and challenge are fixed and nothing is attached. */
   readonly isEditMode = computed(() => this.post() !== null);
 
@@ -257,12 +236,6 @@ export class PostEditorComponent {
   readonly isBodyDisabled = computed(() => this.isFormDisabled() || this.bodyLocked());
 
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
-
-  /** Adds "@agente" to the post, so the course agent answers it with the course material. */
-  insertAgentMention(): void {
-    if (this.isFormDisabled()) return;
-    this.edit('contentMarkdown', appendAgentMention(this.content()));
-  }
 
   readonly parsedTags = computed<string[]>(() => {
     const list = this.tags();
@@ -426,32 +399,21 @@ export class PostEditorComponent {
     if (!this.isFormDisabled()) this.challengeId.set(value);
   }
 
-  /** Return to the write tab before focusing a body error hidden by preview. */
+  /** Focuses the first field with an error, or the summary when no field has one. */
   focusErrors(): void {
     afterNextRender(
       () => {
-        const focus = (): void => {
-          const id = this.fieldError('title')
-            ? this.titleInput()?.inputId
-            : this.fieldError('contentMarkdown')
-              ? this.bodyInput()?.textareaId
-              : this.fieldError('tags')
-                ? this.tagsField()?.inputId
-                : undefined;
-          if (id) this.document.getElementById(id)?.focus();
-          else this.errorSummary()?.nativeElement.focus();
-        };
-        if (
-          !this.fieldError('title') &&
-          this.fieldError('contentMarkdown') &&
-          this.activeTab() !== 'write'
-        ) {
-          this.activeTab.set('write');
-          afterNextRender(focus, { injector: this.injector });
-        } else focus();
+        if (this.fieldError('title')) this.focusById(this.titleInput()?.inputId);
+        else if (this.fieldError('contentMarkdown')) this.bodyEditor()?.focus();
+        else if (this.fieldError('tags')) this.focusById(this.tagsField()?.inputId);
+        else this.errorSummary()?.nativeElement.focus();
       },
       { injector: this.injector },
     );
+  }
+
+  private focusById(id: string | undefined): void {
+    if (id) this.document.getElementById(id)?.focus();
   }
 
   constructor() {

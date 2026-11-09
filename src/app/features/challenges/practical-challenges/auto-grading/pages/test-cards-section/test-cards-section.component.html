@@ -23,6 +23,7 @@
       [serverErrors]="totalsServerErrors()"
       [overlapCount]="overlapCount()"
       [errorCardCount]="errorCardCount()"
+      [localErrorCount]="localErrorCount()"
       (split)="onSplit($event)"
     >
       <div actions class="test-cards-section-add">
@@ -157,6 +158,7 @@
             [canDuplicate]="store.canAddCard()"
             [treeStatus]="treeStatus()"
             [classes]="treeClasses()"
+            [selectorKind]="selectorKindFor(card)"
             [serverErrors]="cardServerErrors().get(card.uid) ?? []"
             [allTouched]="store.allTouched()"
             [usedMethodsByOther]="usedMethodsByOther().get(card.uid) ?? noUsedMethods"

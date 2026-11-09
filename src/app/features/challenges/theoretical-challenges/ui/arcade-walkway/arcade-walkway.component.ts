@@ -537,7 +537,11 @@ export class ArcadeWalkwayComponent {
   /** How each question is answered by walking, or null for the ones answered in the dialog. */
   readonly stations = computed(() => {
     const words = this.booleanWords();
-    return this.questions().map(question => stationOf(question, words));
+    return this.questions().map(question =>
+      this.autopilot() && question.type === 'CLOZE'
+        ? { mechanic: 'CLOZE' as const, spots: [] }
+        : stationOf(question, words),
+    );
   });
 
   protected hasScenicCheckpoint(): boolean {
@@ -552,6 +556,10 @@ export class ArcadeWalkwayComponent {
       'SNOW',
       'LAVA',
     ].includes(this.art().key);
+  }
+
+  protected isClozeCheckpoint(index: number): boolean {
+    return this.autopilot() && this.questions()[index]?.type === 'CLOZE';
   }
 
   /** A scenic question with no door or ordering altar needs its own visible checkpoint. */
@@ -845,6 +853,12 @@ export class ArcadeWalkwayComponent {
   /** Whether the door is asking to confirm the submission. */
   readonly confirmingExit = signal(false);
 
+  /**
+   * The autopilot stopped at the door after "Seguir jugando" with no question left to go back to
+   * (one question, or the rest fixed in `FORWARD_ONLY`): E, Enter or Space ask again.
+   */
+  readonly waitingAtDoor = signal(false);
+
   /** The camera position during the tour back, in px; null when there is no tour. */
   readonly tourX = signal<number | null>(null);
 
@@ -998,7 +1012,10 @@ export class ArcadeWalkwayComponent {
           }
         }
       }
-      if (this.hasScenicCheckpoint() && this.needsDesertCheckpoint(index)) {
+      if (
+        (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
+        this.needsDesertCheckpoint(index)
+      ) {
         const last = spots.length - 1;
         const extraSpace = this.art().key === 'ZOMBIE' ? ZOMBIE_CHECKPOINT_SPACING : 1;
         offsets.push(
@@ -1497,6 +1514,9 @@ export class ArcadeWalkwayComponent {
    */
   readonly promptLabel = computed(() => {
     this.i18n.lang();
+    if (this.autopilot() && this.waitingAtDoor() && !this.submitted() && !this.disabled()) {
+      return this.i18n.t('arcadeWalkway.prompt.submit');
+    }
     if (this.autopilot() || this.submitted()) {
       return null;
     }
@@ -1808,7 +1828,7 @@ export class ArcadeWalkwayComponent {
       spot.kind === 'door' ? [`${index}:${k}`] : [],
     );
     if (
-      this.hasScenicCheckpoint() &&
+      (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
       (this.hasIndependentCheckpoint() ||
         !(this.stations()[index]?.spots ?? []).some(spot => spot.kind === 'door'))
     ) {
@@ -1846,11 +1866,18 @@ export class ArcadeWalkwayComponent {
     if (!this.hasIndependentCheckpoint()) this.spillGold(index);
   }
 
-  protected desertCheckpointAnswered(index: number): boolean {
+  private hasCheckpointAnswer(index: number): boolean {
+    const question = this.questions()[index];
+    if (!this.isClozeCheckpoint(index)) return this.isAnswered(question.itemVersionId);
+    const response = this.answers()[question.itemVersionId];
+    const blanks = responseField(question.payload, 'blanks');
     return (
-      this.isAnswered(this.questions()[index].itemVersionId) &&
-      !this.unopenedChests().has(`${index}:checkpoint`)
+      Array.isArray(blanks) && blanks.some((_, gap) => clozeBlankResponse(response, gap) != null)
     );
+  }
+
+  protected desertCheckpointAnswered(index: number): boolean {
+    return this.hasCheckpointAnswer(index) && !this.unopenedChests().has(`${index}:checkpoint`);
   }
 
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
@@ -1982,7 +2009,8 @@ export class ArcadeWalkwayComponent {
    * @returns its sprite and portrait
    */
   character(index: number): SceneCharacter {
-    const characters = this.art().characters;
+    const { characters, finalCharacter } = this.art();
+    if (finalCharacter && index === this.questions().length - 1) return finalCharacter;
     return characters[index % characters.length];
   }
 
@@ -1996,7 +2024,7 @@ export class ArcadeWalkwayComponent {
     return {
       'background-image': `url(${sheet.image})`,
       '--frames': String(sheet.frames),
-      '--duration': `${sheet.frames * frameSeconds}s`,
+      '--duration': `${sheet.frames * (sheet.frameSeconds ?? frameSeconds)}s`,
     };
   }
 
@@ -2042,9 +2070,13 @@ export class ArcadeWalkwayComponent {
     }
     const index = this.questions().findIndex(question => question.itemVersionId === itemVersionId);
     const station = this.stations()[index];
-    return station?.mechanic === 'CLOZE'
-      ? clozeComplete(response, blankCountOf(station.spots))
-      : true;
+    if (station?.mechanic !== 'CLOZE') return true;
+    const blanks = responseField(this.questions()[index].payload, 'blanks');
+    const count =
+      this.isClozeCheckpoint(index) && Array.isArray(blanks)
+        ? blanks.length
+        : blankCountOf(station.spots);
+    return count > 0 && clozeComplete(response, count);
   }
 
   /**
@@ -2149,7 +2181,11 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (this.autopilot()) {
-      // The player walks by itself: the arrows and E do nothing, only Escape in a dialog does.
+      // The player walks by itself: the arrows do nothing. Waiting at the door, E asks again.
+      if (TALK_KEYS.has(event.key) && this.waitingAtDoor() && !this.disabled()) {
+        event.preventDefault();
+        this.askToExit();
+      }
       return;
     }
     if (event.key === 'Escape' && this.signIndex() !== null) {
@@ -2732,6 +2768,7 @@ export class ArcadeWalkwayComponent {
 
   /** The door asks whether to submit; the player stops. */
   askToExit(): void {
+    this.waitingAtDoor.set(false);
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
@@ -2935,6 +2972,9 @@ export class ArcadeWalkwayComponent {
       );
       if (unanswered !== -1) {
         this.goToQuestion(unanswered);
+      } else {
+        // Nothing to go back to: the player waits at the door, and the student can ask again.
+        this.waitingAtDoor.set(true);
       }
     }
   }
@@ -3915,7 +3955,8 @@ export class ArcadeWalkwayComponent {
       delivered.push(at(k));
     });
     const checkpoint =
-      this.hasScenicCheckpoint() && this.isAnswered(this.questions()[index].itemVersionId)
+      (this.hasScenicCheckpoint() || this.isClozeCheckpoint(index)) &&
+      this.hasCheckpointAnswer(index)
         ? this.needsDesertCheckpoint(index)
           ? [this.desertCheckpointX(index)]
           : spots.some(spot => spot.kind === 'altar')

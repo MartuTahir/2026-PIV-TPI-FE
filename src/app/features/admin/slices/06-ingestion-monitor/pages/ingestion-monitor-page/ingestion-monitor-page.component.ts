@@ -22,6 +22,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -98,6 +99,7 @@ function periodOf(param: string): IngestionPeriodKey {
     GenericNavTabs,
     GenericSegmented,
     GenericSkeleton,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     IngestionFailuresPanelComponent,
@@ -113,7 +115,7 @@ function periodOf(param: string): IngestionPeriodKey {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IngestionMonitorPageComponent {
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
   private readonly document = inject(DOCUMENT);
@@ -141,26 +143,40 @@ export class IngestionMonitorPageComponent {
   readonly selectedPeriod = linkedSignal<IngestionPeriodKey>(() => periodOf(this.period()));
   /** Instant the period ends at; each refresh moves it to now. */
   private readonly now = signal(Date.now());
-  /** End of the period (exclusive), to the second, as the backend reads it. */
-  readonly to = computed(() => new Date(Math.floor(this.now() / 1000) * 1000).toISOString());
-  /** Start of the period, to the second; the whole history has a fixed start the requests replace. */
-  readonly from = computed(() => {
+
+  /** End of the preset period (exclusive), to the second, as the backend reads it. */
+  private readonly presetTo = computed(() =>
+    new Date(Math.floor(this.now() / 1000) * 1000).toISOString(),
+  );
+  /** Start of the preset period, to the second; the whole history has a fixed start the requests replace. */
+  private readonly presetFrom = computed(() => {
     const length = INGESTION_PERIODS[this.selectedPeriod()];
     return length === null
       ? ALL_HISTORY_FROM
-      : new Date(Date.parse(this.to()) - length).toISOString();
+      : new Date(Date.parse(this.presetTo()) - length).toISOString();
   });
+
+  /** End of the active period (exclusive). */
+  readonly to = this.presetTo;
+  /** Start of the active period (inclusive). */
+  readonly from = this.presetFrom;
 
   /** Source the lists are filtered by: the URL's at first, then the one the admin picks. */
   readonly sourceTeam = linkedSignal(() => this.source() || this.team());
 
   readonly overviewResource = this.service.overviewResource(() => this.from());
 
+  private readonly overviewQueryKey = computed(() =>
+    JSON.stringify({
+      period: this.selectedPeriod(),
+    }),
+  );
+
   // Resource.value() throws while the resource is in error, and a failed reload is routine with
   // the polling: read it only through hasValue(). A reload of the same period, even a failed one,
   // keeps the last data; another period never shows the figures of the previous one.
   private readonly lastOverview = pageOfQuery<IngestionOverview>(
-    () => this.selectedPeriod(),
+    () => this.overviewQueryKey(),
     () => (this.overviewResource.hasValue() ? this.overviewResource.value() : undefined),
   );
 

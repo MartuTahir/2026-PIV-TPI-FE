@@ -38,6 +38,7 @@ describe('CourseHtmlPageService', () => {
   let upload: () => Observable<void>;
   let remove: () => Observable<void>;
   let linkTo: (contentId: string) => Observable<LinkedNode[]>;
+  let findNodes: () => Observable<LinkedNode[]>;
   const links: { nodes: string[]; contentId: string }[] = [];
   const NODES: LinkedNode[] = [
     { nodeId: 'n1', name: 'Lectura 1' },
@@ -53,12 +54,13 @@ describe('CourseHtmlPageService', () => {
     remove = () => of(undefined);
     links.length = 0;
     linkTo = () => of(NODES);
+    findNodes = () => of(NODES);
     TestBed.configureTestingModule({
       providers: [
         {
           provide: ContentRelinkService,
           useValue: {
-            nodesLinking: () => of(NODES),
+            nodesLinking: () => findNodes(),
             link: (nodes: LinkedNode[], contentId: string) => {
               links.push({ nodes: nodes.map(node => node.nodeId), contentId });
               return linkTo(contentId);
@@ -216,6 +218,18 @@ describe('CourseHtmlPageService', () => {
     remove = () => throwError(() => new Error('busy'));
     const result = await firstValueFrom(service.replace('c1', 's1', 'old', 'x', '<p>v2</p>'));
     expect(result.previousRemoved).toBe(false);
+  });
+
+  it('does not publish or leave duplicate content when discovering linked nodes fails', async () => {
+    findNodes = () => throwError(() => new Error('discovery failed'));
+
+    await expect(
+      firstValueFrom(service.replace('c1', 's1', 'old', 'x', '<p>v2</p>')),
+    ).rejects.toThrow('discovery failed');
+
+    expect(created).toHaveLength(0);
+    expect(uploaded).toHaveLength(0);
+    expect(deleted).toHaveLength(0);
   });
 
   it('gives back the saved code without the wrapper the platform adds', async () => {

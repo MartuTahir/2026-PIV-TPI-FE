@@ -20,6 +20,7 @@ import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
+import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { BadgeAwardCelebrationHostComponent } from '../../../features/roadmap/ui/badge-award-celebration-host/badge-award-celebration-host.component';
 import { TPipe } from '../../i18n';
@@ -41,21 +42,22 @@ import {
   primaryRole,
 } from '../navigation/navigation';
 import { ShellCrumbsComponent } from '../shell-crumbs/shell-crumbs.component';
+import { SidebarStateService } from '../sidebar/sidebar-state.service';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
 /**
- * Shell for every authenticated route: top bar with notifications and the account menu, the
- * breadcrumb line under it and the active feature underneath. Sessions with more destinations
- * than the home and their courses (the Backoffice, the platform) keep the full-height icon rail
- * on the left. On small screens the rail becomes a bottom tab bar.
+ * Shell for every authenticated route: the sidebar on the left with the destinations of the role
+ * (collapsible to an icon rail), the top bar with notifications and the account menu, the
+ * breadcrumb line under it and the active feature underneath. On small screens the sidebar
+ * becomes a bottom tab bar.
  */
 @Component({
   selector: 'app-main-layout',
   host: {
     '[style.--shell-side-panel-width]': "panelWidthPercent() + 'vw'",
     '[style.--shell-header-height.px]': 'headerHeight()',
-    '[style.--shell-rail-width]': "showRail() ? null : '0px'",
+    '[class.sidebar-collapsed]': 'sidebarState.collapsed()',
   },
   standalone: true,
   imports: [
@@ -79,14 +81,14 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       class="shell"
       [class.market-fixed-viewport]="marketFixedViewport() && !courseMarketRoute()"
     >
-      @if (showRail()) {
-        <app-sidebar
-          [navigation]="navigation()"
-          [brandName]="brandName()"
-          [brandLogoUrl]="brandLogoUrl()"
-          [routePrefix]="organizationRoutePrefix()"
-        />
-      }
+      <app-sidebar
+        [navigation]="navigation()"
+        [brandName]="brandName()"
+        [brandLogoUrl]="brandLogoUrl()"
+        [routePrefix]="organizationRoutePrefix()"
+        [courseId]="currentCourseId()"
+        (signOut)="signOut()"
+      />
       <div class="shell-col">
         <div class="shell-header" #header>
           <app-topbar
@@ -96,7 +98,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
             [brandLogoUrl]="brandLogoUrl()"
             [routePrefix]="organizationRoutePrefix()"
             [isPlatform]="isPlatform()"
-            [showBrand]="!showRail()"
             [destinations]="destinations()"
             [termsPending]="termsPending()"
             (signOut)="signOut()"
@@ -157,12 +158,17 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     `
       :host {
         --shell-header-height: 3.5rem;
-        --shell-rail-width: 64px;
+        /* Width the sidebar takes beside the content; pages that center on the viewport read it. */
+        --shell-rail-width: 232px;
         /* Gap between the top-level blocks of a page (the Ranking margins); pages inherit it. */
         --page-gap: 1.25rem;
         display: block;
         min-height: 100vh;
         background-color: var(--bg-app);
+      }
+
+      :host(.sidebar-collapsed) {
+        --shell-rail-width: 64px;
       }
 
       .shell {
@@ -334,7 +340,8 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
           display: block;
         }
 
-        :host {
+        :host,
+        :host(.sidebar-collapsed) {
           --shell-rail-width: 0px;
         }
 
@@ -369,7 +376,9 @@ export class MainLayoutComponent {
   private readonly termsSync = inject(TermsNoticeSyncService);
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly notifications = inject(NotificationsService);
+  private readonly cohortContext = inject(CohortContextFacade);
   private readonly router = inject(Router);
+  protected readonly sidebarState = inject(SidebarStateService);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   protected readonly panelWidthPercent = signal(36);
@@ -381,6 +390,15 @@ export class MainLayoutComponent {
     /^\/courses\/[^/]+\/market(?:\/|$)/.test(stripOrganizationRoutePrefix(this.currentUrl())),
   );
   protected readonly isPlatform = computed(() => this.tokenStore.organizationId() === null);
+  /**
+   * The course on screen: the segment after `/courses/` once the course layout confirmed it loaded
+   * that cohort (`/courses/surveys` and the menu shortcuts never match). The sidebar then links its
+   * sections straight to this course instead of going through the last-course shortcut.
+   */
+  protected readonly currentCourseId = computed(() => {
+    const id = /^\/courses\/([^/?#]+)/.exec(stripOrganizationRoutePrefix(this.currentUrl()))?.[1];
+    return id && this.cohortContext.cohort()?.id === id ? id : null;
+  });
   protected readonly organizationRoutePrefix = computed(() =>
     organizationPathPrefix(this.currentUrl()),
   );
@@ -446,12 +464,6 @@ export class MainLayoutComponent {
     }
     const role = primaryRole(this.tokenStore.roles());
     return navigationForRole(role, capability => this.permissions.can(capability));
-  });
-
-  /** Only the home and the courses: the top bar, the breadcrumb and the course tabs cover them. */
-  protected readonly showRail = computed(() => {
-    const { primary, secondary } = this.navigation();
-    return this.isPlatform() || primary.length > 2 || secondary.length > 0;
   });
 
   protected readonly destinations = computed(() => {

@@ -45,11 +45,28 @@ export interface FeedbackItem {
 
 /**
  * Outcome of one test suite of the run. `approved` is absent when the suite only shows its score,
- * and `earned`/`max` when the run reported no amounts.
+ * and `earned`/`max` when the run reported no amounts. `componentId` names the component the suite
+ * belongs to; absent on runs graded before a challenge had several components.
  */
 export interface SuiteOutcome {
   id: string;
   approved?: boolean | null;
+  earned?: number | string | null;
+  max?: number | string | null;
+  componentId?: string | null;
+}
+
+/**
+ * Outcome of one component of a multi-component run. `compilationStatus` is `OK`, `FAILED` or
+ * `NO_HIDDEN_TESTS`, and absent when the component never got to compile (a timeout, or no memory).
+ * `status` is the engine state of the component; both stay plain strings so a new value never
+ * breaks the screen.
+ */
+export interface ComponentOutcome {
+  componentId: string;
+  status?: string | null;
+  compilationStatus?: string | null;
+  compilationReason?: string | null;
   earned?: number | string | null;
   max?: number | string | null;
 }
@@ -65,6 +82,8 @@ export interface DimensionEvidence {
   avgRamKb?: number | string | null;
   timedOutCount?: number | null;
   suites?: SuiteOutcome[] | null;
+  /** Components of the challenge, with their own status and points; absent on single-component runs. */
+  components?: ComponentOutcome[] | null;
 }
 
 export interface DimensionResult {
@@ -89,6 +108,8 @@ export interface RefactoringMetricsSnapshot {
   styleScore?: number | string | null;
   cyclomaticComplexity?: number | string | null;
   maxNestingDepth?: number | string | null;
+  complexityIssueCount?: number | string | null;
+  styleIssueCount?: number | string | null;
 }
 
 /** Behavior gate of a refactoring correction: every hidden regression test must pass. */
@@ -326,6 +347,30 @@ export interface MotorAttemptResult {
   reservedItems?: readonly MotorReservedItem[] | null;
   /** Item instances the closed attempt consumed; empty while open, absent on older backends. */
   consumedItemIds?: readonly string[] | null;
+  /**
+   * Newest Accounting liquidation confirmation (Motor #491): present after LIQUIDATION_APPLIED, even
+   * when no coins or lives moved; null otherwise. Absent on Motor versions that do not send it.
+   */
+  accountingSettlement?: MotorLiquidationConfirmation | null;
+  /**
+   * Newest Accounting liquidation rejection (Motor #491); null when there is none and while the
+   * result is hidden from the student. Absent on Motor versions that do not send it.
+   */
+  accountingRejection?: MotorLiquidationRejection | null;
+}
+
+/** Newest Accounting liquidation confirmation Motor keeps for an attempt (Motor #491). */
+export interface MotorLiquidationConfirmation {
+  /** When Motor received the confirmation. */
+  receivedAt: string;
+}
+
+/** Newest Accounting liquidation rejection Motor keeps for an attempt (Motor #491). */
+export interface MotorLiquidationRejection {
+  /** Accounting business reason for the rejection. */
+  reason: string;
+  /** When Motor received the rejection. */
+  receivedAt: string;
 }
 
 /** One item Accounting reserved for an attempt (Motor `ReservedItemResponse`). */
@@ -489,6 +534,8 @@ export interface NodeCountedAttempt {
   state: string;
   countedAttemptId?: string | null;
   countedScore?: number | string | null;
+  /** Top of the scale the counted score is on (`max_score`); 100 when absent. */
+  maxScore?: number | null;
   verdict?: string | null;
   /** `BEST`, `LAST` or `FIRST_PASSED`. */
   countedAttemptRule?: string | null;

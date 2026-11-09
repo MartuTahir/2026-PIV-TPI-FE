@@ -6,14 +6,40 @@
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-2);
   margin-block: var(--space-4);
 }
 
 generic-search-field {
-  flex: 1 1 16rem;
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.refresh-attempts {
+  --text-primary: var(--text-muted);
+}
+
+/* The funnel and its "clear filters" button travel together when the toolbar wraps. */
+.filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.filter-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--control-height, 2.375rem);
+  width: var(--control-height, 2.375rem);
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
 }
 
 .pagination {
@@ -33,11 +59,23 @@ generic-search-field {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-6);
-  margin: var(--space-4) 0 0;
+  margin: 0;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-md);
   background: var(--tpi-surface);
+}
+
+.filters-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.filters-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .course-summary .fact {
@@ -61,6 +99,13 @@ generic-search-field {
   font-size: var(--fs-ui);
   font-weight: 700;
   color: var(--tpi-text);
+}
+
+.final {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tpi-primary);
 }
 
 .final.passed {
@@ -93,4 +138,23 @@ generic-search-field {
 .drawer-counter {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.reward {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tpi-primary);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

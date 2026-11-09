@@ -47,6 +47,8 @@ export class FakeTechnologySelectionStore {
   private readonly catalog = inject(LanguageCatalogService);
 
   readonly options = this.catalog.options;
+  /** What the chosen modality offers: the fake offers every entry, like a store with no modality chosen. */
+  readonly offeredOptions = computed<readonly TechnologyOption[]>(() => this.options());
   readonly selection = signal<readonly string[]>(['java']);
   readonly result = signal<SelectionResolution | undefined>(resolvedSelection(['java']));
   readonly state = signal<SelectionState>('answered');
@@ -54,6 +56,7 @@ export class FakeTechnologySelectionStore {
   readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
   readonly dropped = signal<readonly string[]>([]);
   readonly h2RemovedWithJava = signal(false);
+  readonly typeMoved = signal<{ readonly from: string; readonly to: string } | null>(null);
   readonly droppedNames = computed(() =>
     this.dropped()
       .map(id => this.options().find(option => option.id === id)?.name ?? id)
@@ -68,6 +71,8 @@ export class FakeTechnologySelectionStore {
   /** The halves the pick already fills; a spec drives it to check the control is drawn disabled. */
   readonly functionBlocks = signal<readonly ExecutionFunction[]>([]);
   readonly stackOptions = signal<readonly WebStackOption[]>([]);
+  /** The stacks a screen draws: the fake offers every stack it was given. */
+  readonly offeredStacks = computed<readonly WebStackOption[]>(() => this.stackOptions());
   readonly chosenStackId = signal<string | null>(null);
   readonly stackBlocks = signal<Readonly<Record<string, StackBlockCode | null>>>({});
   readonly technologyBlocks = signal<Readonly<Record<string, TechnologyBlockCode | null>>>({});

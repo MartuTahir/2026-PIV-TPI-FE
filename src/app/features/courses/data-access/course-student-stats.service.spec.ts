@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -24,6 +24,8 @@ describe('CourseStudentStatsService', () => {
     ],
   });
 
+  const balancesFailed = signal(false);
+
   const currentUserSignal = signal<{ id: string; role: string }>({
     id: 'u1',
     role: 'STUDENT',
@@ -34,6 +36,7 @@ describe('CourseStudentStatsService', () => {
   };
 
   beforeEach(() => {
+    balancesFailed.set(false);
     roadmapProgressMock.getCourseXp.mockReturnValue(
       of({
         totalXp: 151,
@@ -52,7 +55,16 @@ describe('CourseStudentStatsService', () => {
         },
         {
           provide: AccountingService,
-          useValue: { userAccounting: { value: userAccountingSignal } },
+          useValue: {
+            userAccounting: {
+              hasValue: (): boolean => !balancesFailed(),
+              // Like a resource in error, `value()` throws when the balances failed.
+              value: (): ReturnType<typeof userAccountingSignal> => {
+                if (balancesFailed()) throw new Error('balances failed');
+                return userAccountingSignal();
+              },
+            },
+          },
         },
         {
           provide: CourseRoadmapProgressService,
@@ -69,5 +81,31 @@ describe('CourseStudentStatsService', () => {
     expect(stats).toBeDefined();
     expect(stats?.coins).toBe(100);
     expect(stats?.lives).toBe(5);
+  });
+
+  it('has no stats, and does not throw, while the balances are in error', () => {
+    balancesFailed.set(true);
+
+    expect(service.statsByCourse().size).toBe(0);
+  });
+
+  it('shows the stats once the balances are read after an error', () => {
+    balancesFailed.set(true);
+    expect(service.statsByCourse().size).toBe(0);
+
+    balancesFailed.set(false);
+
+    expect(service.statsByCourse().get('cohort-1')?.coins).toBe(100);
+  });
+
+  it('keeps the balances, with no xp, when the xp read ends without an answer', async () => {
+    roadmapProgressMock.getCourseXp.mockReturnValue(EMPTY);
+
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    const stats = service.statsByCourse().get('cohort-1');
+    expect(stats?.coins).toBe(100);
+    expect(stats?.xp).toBeNull();
   });
 });

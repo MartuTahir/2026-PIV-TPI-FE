@@ -13,6 +13,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CatalogManageService } from '../../../marketplace/data-access/catalog-manage.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { ContentNodeCreatePageComponent } from './content-node-create-page.component';
 
 const COHORT_ID = 'cohort-1';
@@ -27,6 +28,7 @@ describe('ContentNodeCreatePageComponent', () => {
   const deleteContent = vi.fn();
   const ensureOpen = vi.fn();
   const syncSections = vi.fn();
+  const saveNodeEdit = vi.fn();
 
   const store = {
     roadmapStatus: signal('ready'),
@@ -35,8 +37,8 @@ describe('ContentNodeCreatePageComponent', () => {
     syncSections,
     connections: signal([]),
     courseCohortId: signal(COHORT_ID),
-    sectionById: (id: string): { id: string; name: string } | undefined =>
-      id === UNIT_ID ? { id, name: 'Unidad 1' } : undefined,
+    sectionById: (id: string): { id: string; name: string; activities: never[] } | undefined =>
+      id === UNIT_ID ? { id, name: 'Unidad 1', activities: [] } : undefined,
     materialChoicesOf: (): { status: string; materials: never[] } => ({
       status: 'unmatched',
       materials: [],
@@ -45,11 +47,15 @@ describe('ContentNodeCreatePageComponent', () => {
     ensureOpen,
     addActivityAfterPrevious,
     addActivityAt,
+    saveNodeEdit,
+    requirersOf: () => [],
+    failureMessage: (_error: unknown, fallback: string): string => fallback,
   };
 
   beforeEach(async () => {
     addActivityAfterPrevious.mockReset();
     addActivityAt.mockReset();
+    saveNodeEdit.mockReset();
     ensureOpen.mockReset();
     syncSections.mockReset();
     store.sections.set([]);
@@ -88,6 +94,91 @@ describe('ContentNodeCreatePageComponent', () => {
     fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
     fixture.componentRef.setInput('returnUrl', RETURN_URL);
     fixture.detectChanges();
+  });
+
+  it('loads an existing node, opens the editor in edit mode and returns with its selection', () => {
+    const node = {
+      id: 'node-1',
+      name: 'Contenido',
+      type: 'theory',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node], subsections: [] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.node()).toEqual(node);
+    const editor = (fixture.nativeElement as HTMLElement).querySelector<
+      HTMLElement & { isNew: boolean }
+    >('app-entity-editor-dialog')!;
+    expect(editor.isNew).toBe(false);
+    saveNodeEdit.mockImplementation(
+      (_unit: unknown, _current: unknown, _dto: unknown, _changes: unknown, onOk: () => void) =>
+        onOk(),
+    );
+    fixture.componentInstance.onSave({ title: 'Actualizado', description: '', nodeType: 'theory' });
+    expect(saveNodeEdit).toHaveBeenCalledWith(
+      UNIT_ID,
+      node,
+      expect.objectContaining({ name: 'Actualizado' }),
+      expect.anything(),
+      expect.any(Function),
+      expect.any(Function),
+      { inlineError: true },
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(expect.stringContaining('select=node-1'));
+  });
+
+  it('keeps the edited reading open and reports a save failure', () => {
+    const node = {
+      id: 'node-1',
+      name: 'Contenido',
+      type: 'theory',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node], subsections: [] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    saveNodeEdit.mockImplementation(
+      (
+        _unit: unknown,
+        _node: unknown,
+        _dto: unknown,
+        _changes: unknown,
+        _ok: unknown,
+        fail: (error: unknown) => void,
+      ) => fail(new Error('rejected')),
+    );
+    fixture.componentInstance.onSave({ title: 'Actualizado', description: '', nodeType: 'theory' });
+    expect(fixture.componentInstance.saveError()).not.toBe('');
+    expect(fixture.componentInstance.saving()).toBe(false);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('resumes the saved resource draft once when returning to its unit', () => {
+    const drafts = TestBed.inject(NodeDraftStorage);
+    drafts.save({
+      unitId: UNIT_ID,
+      courseSectionId: 'sec-1',
+      intent: 'resource',
+      knownIds: [],
+      savedAt: Date.now(),
+      form: {
+        title: 'Borrador',
+        description: 'Texto',
+        url: '',
+        isMandatory: true,
+        heading: 'Content',
+        nodeType: 'theory',
+      },
+    });
+    fixture.componentRef.setInput('resumeNodeDraft', '1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draft()?.form.title).toBe('Borrador');
+    expect(drafts.peek(UNIT_ID)).toBeNull();
   });
 
   it('opens the course roadmap and reads the files of the unit on its own store', () => {

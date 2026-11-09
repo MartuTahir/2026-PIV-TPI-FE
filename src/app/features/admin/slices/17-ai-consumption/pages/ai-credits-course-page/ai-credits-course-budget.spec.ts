@@ -19,7 +19,10 @@ import {
   poolFixture,
 } from '../../testing/course-budget.fixture';
 import summary from '../../testing/credits/course-summary.json';
-import { AiCreditsCoursePageComponent } from './ai-credits-course-page.component';
+import {
+  ADMIN_CREDITS_POLL_MS,
+  AiCreditsCoursePageComponent,
+} from './ai-credits-course-page.component';
 
 const BASE = `/api/llm/courses/${COURSE}/ai-budget`;
 const PUT = `/api/llm/admin/courses/${COURSE}/ai-budget`;
@@ -139,6 +142,49 @@ describe('ADMIN course budget workflow', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-admin-credit-token-usage'),
     ).toBeNull();
     expect(text()).not.toContain('admin.aiConsumption.credits.period.title');
+  });
+
+  it('reads the pool and the accounts again on its own, but never the budget while it is edited', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await setup();
+      // Nothing to press: a top-up a teacher makes shows up on the next poll.
+      vi.advanceTimersByTime(ADMIN_CREDITS_POLL_MS);
+      step();
+      reads('10.0000', 1);
+      http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
+      await settle();
+      expect(page().budgetDistributable()).toBe('600.000');
+      // While the admin edits the budget, only the accounts are read again.
+      await open();
+      vi.advanceTimersByTime(ADMIN_CREDITS_POLL_MS);
+      step();
+      http.expectNone(BASE);
+      http.expectNone(`${BASE}/credits`);
+      http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
+      await settle();
+      expect(page().budgetEditorOpen()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tells the version of the total and when it was set, only once the service sends the date', async () => {
+    await setup();
+    expect(text()).not.toContain('admin.aiConsumption.credits.budget.revision');
+    page().reloadBudget();
+    step();
+    http.expectOne(BASE).flush({
+      ...budgetFixture(COURSE, '10.0000', 3),
+      updated_by: '99999999-9999-4999-8999-999999999999',
+      updated_at: '2026-11-07T12:00:00Z',
+    });
+    http.expectOne(`${BASE}/credits`).flush(poolFixture(COURSE, 3));
+    await settle();
+    expect(page().budgetRevision()).toBe('admin.aiConsumption.credits.budget.revision');
+    expect(text()).toContain('admin.aiConsumption.credits.budget.revision');
+    // The author is an id: it stays out until it can be named.
+    expect(text()).not.toContain('99999999-9999');
   });
 
   it('prioritizes the course, metrics and action before the collapsed detail and policy', async () => {

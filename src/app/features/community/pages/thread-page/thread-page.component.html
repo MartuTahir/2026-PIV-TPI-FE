@@ -8,8 +8,6 @@
   [backQueryParams]="back().query"
 >
   <div class="thread-page-container">
-    <!-- One live region for the agent, always mounted so every change is announced. -->
-    <p class="visually-hidden" role="status">{{ agentAnnouncement() }}</p>
     @if (isLoading()) {
       <div class="thread-skeleton-container" aria-busy="true">
         <generic-skeleton width="60%" height="32px" />
@@ -310,28 +308,7 @@
       </article>
 
       @for (note of postAgentNotes(); track note.id) {
-        <app-agent-note
-          class="thread-agent-note"
-          [note]="note"
-          [timedOut]="agentTimedOut()"
-          (retry)="keepWaitingForAgent()"
-        />
-      }
-
-      @if (agentNoteMissing()) {
-        <generic-callout class="thread-agent-note" tone="warning" density="compact" [live]="false">
-          {{ 'community.agentNote.timeout.message' | t }}
-          <button
-            action
-            genericButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            (click)="keepWaitingForAgent()"
-          >
-            {{ 'community.agentNote.timeout.keepWaiting' | t }}
-          </button>
-        </generic-callout>
+        <app-agent-note class="thread-agent-note" [note]="note" />
       }
 
       @if (p.status === 'LOCKED') {
@@ -376,12 +353,27 @@
           </div>
 
           <div class="answer-form">
-            <generic-textarea
+            <!-- Same WYSIWYG editor as questions (#2294); the answer is still sent as Markdown. -->
+            <generic-markdown-editor
+              variant="wysiwyg"
               [label]="'community.thread.yourAnswerTitle' | t"
               [placeholder]="'community.thread.answerPlaceholder' | t"
               [value]="answerText()"
               [disabled]="isSubmitting()"
               (valueChange)="answerText.set($event)"
+              [toolbarLabel]="'community.richEditor.toolbar.label' | t"
+              [boldLabel]="'community.richEditor.toolbar.bold' | t"
+              [italicLabel]="'community.richEditor.toolbar.italic' | t"
+              [codeLabel]="'community.richEditor.toolbar.code' | t"
+              [linkLabel]="'community.richEditor.toolbar.link' | t"
+              [bulletListLabel]="'community.richEditor.toolbar.list' | t"
+              [headingLabel]="'community.richEditor.toolbar.heading' | t"
+              [quoteLabel]="'community.richEditor.toolbar.quote' | t"
+              [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
+              [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
+              [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
+              [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
+              [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
             />
 
             <app-post-attachment-upload
@@ -398,23 +390,7 @@
               <p class="error-msg" role="alert">{{ answerError() | t }}</p>
             }
 
-            @if (canMentionAgent()) {
-              <p class="agent-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
-            }
-
             <div class="form-actions">
-              @if (canMentionAgent()) {
-                <button
-                  genericButton
-                  variant="ghost"
-                  size="md"
-                  type="button"
-                  [disabled]="isSubmitting()"
-                  (click)="insertAgentMention()"
-                >
-                  <span>{{ 'community.agentNote.mention' | t }}</span>
-                </button>
-              }
               <button
                 genericButton
                 variant="primary"
@@ -561,8 +537,9 @@
                             </generic-callout>
                           }
 
-                          <generic-textarea
-                            [id]="'edit-answer-content-input-' + answer.id"
+                          <generic-markdown-editor
+                            #answerEditEditor
+                            variant="wysiwyg"
                             [label]="'community.thread.edit.contentLabel' | t"
                             [required]="true"
                             [showCount]="true"
@@ -575,6 +552,22 @@
                                 : ''
                             "
                             (valueChange)="editAnswerContent.set($event)"
+                            [toolbarLabel]="'community.richEditor.toolbar.label' | t"
+                            [boldLabel]="'community.richEditor.toolbar.bold' | t"
+                            [italicLabel]="'community.richEditor.toolbar.italic' | t"
+                            [codeLabel]="'community.richEditor.toolbar.code' | t"
+                            [linkLabel]="'community.richEditor.toolbar.link' | t"
+                            [bulletListLabel]="'community.richEditor.toolbar.list' | t"
+                            [headingLabel]="'community.richEditor.toolbar.heading' | t"
+                            [quoteLabel]="'community.richEditor.toolbar.quote' | t"
+                            [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
+                            [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
+                            [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
+                            [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
+                            [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
+                            [countLabel]="'community.richEditor.counter.count' | t"
+                            [limitLabel]="'community.richEditor.counter.limit' | t"
+                            [nearLimitLabel]="'community.richEditor.counter.nearLimit' | t"
                           />
 
                           @if (isAnswerReasonRequired()) {
@@ -650,9 +643,7 @@
                         <app-agent-note
                           class="answer-agent-note"
                           [note]="note"
-                          [timedOut]="agentTimedOut()"
                           [topHeadingLevel]="3"
-                          (retry)="keepWaitingForAgent()"
                         />
                       }
                     </div>

@@ -84,6 +84,29 @@ describe('bug-fixing save validation', () => {
   );
 
   it.each([
+    ['PRACTICAL_GRADING_SUITE_SPANS_COMPONENTS', 'suiteSpansComponents'],
+    ['PRACTICAL_GRADING_SUITE_WITHOUT_COMPONENT', 'suiteWithoutComponent'],
+    ['PRACTICAL_GRADING_SUITE_IN_SUPPORT_COMPONENT', 'suiteInSupportComponent'],
+    ['PRACTICAL_GRADING_SUITE_MAP_UNWRITABLE', 'suiteMapUnwritable'],
+  ])(
+    'explains the grading suite refusal %s without repeating the backend detail',
+    (code, expected) => {
+      const failure = new WriteHttpError(422, 'Suite backend text with folders', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: 'Suite backend text with folders',
+        retryAfter: undefined,
+      });
+      const key = bugFixSaveRequestProblem(failure);
+      expect(key).toBe(`practicalAuthoringV2.bugFixBaseline.saveGate.${expected}`);
+      for (const dictionary of [es, en, pt]) {
+        expect(translationOf(dictionary, key!)).not.toContain('backend text');
+      }
+    },
+  );
+
+  it.each([
     [0, 'connection'],
     [401, 'sessionExpired'],
     [403, 'forbidden'],
@@ -362,6 +385,70 @@ describe('bugFixPreviewProblem', () => {
   });
 });
 
+describe('bugFixPreviewProblem for a TypeScript draft', () => {
+  const ts = (
+    path: string,
+    content = 'export const a = 1;',
+  ): { path: string; content: string } => ({
+    path,
+    content,
+  });
+  const COMPLETE = [
+    ts('src/index.ts'),
+    ts('visible/index.test.ts'),
+    ts('tests/hidden/index.test.ts'),
+    ts('tests/grading.yml', 'profile: node22-vitest'),
+  ];
+  const KEY = 'practicalAuthoringV2.bugFixBaseline.previewLimits';
+
+  it('accepts the layout of the TypeScript template', () => {
+    expect(bugFixPreviewProblem(COMPLETE, 'TYPESCRIPT')).toBeNull();
+    expect(bugFixPreviewProblem(COMPLETE, 'typescript')).toBeNull();
+  });
+
+  it('is not satisfied by the Java rules, and Java is not satisfied by these', () => {
+    expect(bugFixPreviewProblem(COMPLETE)).toBe(`${KEY}.java`);
+    expect(bugFixPreviewProblem(COMPLETE, 'JAVA')).toBe(`${KEY}.java`);
+  });
+
+  it('asks for a TypeScript source, not counting tests, declarations or the wrapper', () => {
+    expect(
+      bugFixPreviewProblem(
+        [
+          ts('visible/index.test.ts'),
+          ts('src/index.spec.ts'),
+          ts('src/types.d.ts'),
+          ts('tests/reference/index.ts'),
+          ...COMPLETE.slice(2),
+        ],
+        'TYPESCRIPT',
+      ),
+    ).toBe(`${KEY}.typescript`);
+  });
+
+  it('asks for a private test under tests/hidden and a non-blank grading file', () => {
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[1], COMPLETE[3]], 'TYPESCRIPT')).toBe(
+      `${KEY}.privateTestsTypescript`,
+    );
+    expect(
+      bugFixPreviewProblem(
+        [COMPLETE[0], ts('tests/other/index.test.ts'), COMPLETE[3]],
+        'TYPESCRIPT',
+      ),
+    ).toBe(`${KEY}.privateTestsTypescript`);
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2]], 'TYPESCRIPT')).toBe(`${KEY}.grading`);
+  });
+
+  it('reads backslash separators like the backend', () => {
+    expect(
+      bugFixPreviewProblem(
+        [ts('src\\index.ts'), ts('tests\\hidden\\index.test.ts'), COMPLETE[3]],
+        'TYPESCRIPT',
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('bugFixSnapshotKey', () => {
   const a = { path: 'src/A.java', content: 'class A {}' };
   const b = { path: 'tests/grading.yml', content: 'version: 1' };
@@ -509,5 +596,56 @@ describe('bugFixPreviewRequestProblem', () => {
       retryAfter: undefined,
     });
     expect(bugFixPreviewRequestProblem(failure)).toBe(`practicalAuthoringV2.bugFixBaseline.${key}`);
+  });
+});
+
+describe('a web stack that could not be run (no error code, backend-owned reason text)', () => {
+  const STACKS_UNRESOLVED =
+    'The challenge declares a web stack; its original code cannot be run without its stacks.';
+
+  it('tells a failed baseline with the generic translated detail and never the raw reason', () => {
+    const result = bugFixBaselineNotice(run('FAILED', { reason: STACKS_UNRESOLVED }), false);
+
+    expect(result).toMatchObject({
+      kind: 'error',
+      detailKey: 'practicalAuthoringV2.bugFixBaseline.body.FAILED',
+    });
+    expect(JSON.stringify(result)).not.toContain('web stack');
+    expectTranslation(result?.detailKey ?? '');
+  });
+
+  it('tells a failed preview the same way, whatever the stack text says', () => {
+    const failed = {
+      previewId: 'preview-1',
+      status: 'FAILED',
+      reason: STACKS_UNRESOLVED,
+      errorCode: null,
+      passingTests: [],
+      failingTests: [],
+    } as unknown as BugFixPreview;
+
+    const result = bugFixPreviewNotice(failed);
+
+    expect(result?.kind).toBe('error');
+    expect(JSON.stringify(result)).not.toContain('web stack');
+    expectTranslation(result?.detailKey ?? '');
+    expectTranslation(result?.titleKey ?? '');
+  });
+
+  it('keeps the failure of a web challenge distinct from a compilation failure', () => {
+    const web = bugFixBaselineNotice(run('FAILED', { reason: STACKS_UNRESOLVED }), false);
+    const compile = bugFixBaselineNotice(
+      run('FAILED', { errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED' }),
+      false,
+    );
+
+    expect(web?.detailKey).not.toBe(compile?.detailKey);
+  });
+
+  it('tells the same run only once: the key repeats for the same run and outcome', () => {
+    const first = bugFixBaselineNotice(run('FAILED', { reason: STACKS_UNRESOLVED }), false);
+    const second = bugFixBaselineNotice(run('FAILED', { reason: 'another text' }), false);
+
+    expect(second?.key).toBe(first?.key);
   });
 });

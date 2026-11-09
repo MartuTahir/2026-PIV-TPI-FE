@@ -49,7 +49,7 @@
 
 /*
  * Stage above the modal box: `.tpi-modal-body`, `.detail`, and `.rig` stay `position: static`,
- * so `.panel` (`[role="dialog"]`, `position: relative`) is the containing block of `app-mascot`.
+ * so `.panel` (`[role="dialog"]`, `position: relative`) is the containing block of `app-platform-mascot`.
  * That places the mascot peeking over the top edge of the dialog panel, outside `.tpi-modal-body`'s
  * scroll clipping and clear of the dialog header title.
  */
@@ -57,7 +57,7 @@
   display: block;
 }
 
-app-mascot {
+app-platform-mascot {
   position: absolute;
   bottom: calc(100% - var(--space-3));
   left: 50%;
@@ -70,7 +70,7 @@ app-mascot {
 }
 
 @media (width <= 480px) {
-  app-mascot {
+  app-platform-mascot {
     bottom: calc(100% - var(--space-2));
     width: 7rem;
     clip-path: inset(

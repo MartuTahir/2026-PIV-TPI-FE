@@ -292,6 +292,23 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       expect(walkway.openIndex()).toBe(1);
     });
 
+    it('waits at the door, not stuck, when nothing is left to go back to: E asks again', () => {
+      render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
+      reachTheDoor();
+
+      walkway.cancelExit();
+
+      expect(walkway.confirmingExit()).toBe(false);
+      expect(walkway.openIndex()).toBeNull();
+      expect(walkway.waitingAtDoor()).toBe(true);
+      expect(walkway.promptLabel()).not.toBeNull();
+
+      walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+
+      expect(walkway.confirmingExit()).toBe(true);
+      expect(walkway.waitingAtDoor()).toBe(false);
+    });
+
     it('goes through the door, then the result may show once the scene is closed', () => {
       render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
       const submitted = vi.fn();
@@ -489,24 +506,13 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       payload: {},
     };
 
-    it('walks to the machine of each blank that took an answer, and not to the other', () => {
+    it('keeps a partially answered CLOZE open without replaying individual machines', () => {
       render('FREE', { 7: { blanks: [{ index: 1, response: { value: 4 } }] } }, [cloze]);
-      const spots = walkway.stations()[0]?.spots ?? [];
-      const calculatorX = walkway.spotX(
-        0,
-        spots.findIndex(spot => spot.kind === 'calculator'),
-      );
-      const typewriterX = walkway.spotX(
-        0,
-        spots.findIndex(spot => spot.kind === 'typewriter'),
-      );
+      expect(walkway.stations()[0]?.spots).toEqual([]);
+      expect(walkway.isAnswered(7)).toBe(false);
       runUntil(() => walkway.openIndex() === 0);
-
       walkway.closeDialog();
-      runUntil(() => walkway.playerX() === calculatorX);
-
-      expect(walkway.playerX()).toBe(calculatorX);
-      expect(walkway.playerX()).not.toBe(typewriterX);
+      expect(walkway.isAnswered(7)).toBe(false);
     });
 
     it('goes straight on from a question that is answered by a machine of its own', () => {

@@ -104,6 +104,11 @@ export class ChallengeRulesCardComponent {
   readonly aiSwitches = input(false);
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
+  /** Limits editing to selected rule groups; null preserves the card's usual behavior. */
+  readonly editableFields = input<ReadonlySet<'retries' | 'timeLimit' | 'ai'> | null>(null);
+  readonly fieldDisabled = (field: 'retries' | 'timeLimit' | 'ai') =>
+    this.disabled() || (this.editableFields() !== null && !this.editableFields()!.has(field));
+  readonly generalFieldDisabled = () => this.disabled() || this.editableFields() !== null;
 
   constructor() {
     let wasSingle: boolean | null = null;
@@ -131,10 +136,19 @@ export class ChallengeRulesCardComponent {
     return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  /** How the threshold approves, worded like the grades breakdown (sheet row71). */
+  /**
+   * How the threshold approves, worded like the grades breakdown (sheet row71). Empty while the
+   * typed value is not a whole number inside the score scale: the field error says what is wrong
+   * and the hint must not echo a value that would be refused ("Aprueba con más de -5").
+   */
   readonly thresholdHint = computed(() => {
     this.i18n.lang();
     const value = this.approvalThreshold();
+    const raw = value.trim();
+    const number = Number(raw);
+    if (raw === '' || !Number.isInteger(number) || number < 0 || number > this.approvalMax()) {
+      return '';
+    }
     return this.settings().thresholdInclusive
       ? this.i18n.t('challengeCreate.rules.thresholdAtLeast', { value })
       : this.i18n.t('challengeCreate.rules.thresholdOver', { value });

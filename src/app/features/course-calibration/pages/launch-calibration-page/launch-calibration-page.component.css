@@ -43,9 +43,26 @@ h3 {
 
 .pick {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
   gap: 0.75rem;
   align-items: end;
+}
+
+/* Its own column, so it keeps its width when the retire button is not offered. */
+.cases {
+  grid-column: 3;
+}
+
+.model {
+  margin-top: 0.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
 }
 
 .hint {
@@ -61,5 +78,13 @@ h3 {
   .pick {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
+  }
+
+  .cases {
+    grid-column: auto;
+  }
+
+  .retire {
+    justify-self: start;
   }
 }

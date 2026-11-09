@@ -26,6 +26,7 @@ import {
   GenericLevelBadge,
   GenericProgress,
   GenericSkeleton,
+  GenericSubtitle,
   GenericTable,
   GenericTableAction,
   GenericTableCell,
@@ -141,6 +142,7 @@ const PLATFORM_SCOPE = '*platform*';
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericSubtitle,
     GenericTitle,
     HelpHintComponent,
     ManualNoticeDrawerComponent,
@@ -167,6 +169,18 @@ export class TeacherPanelPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly format = inject(RegionalFormatService);
   private readonly document = inject(DOCUMENT);
+
+  /**
+   * On a professor's tab of a course (`courses/:cohortId/teacher-panel`) the course is the cohort:
+   * the names are read through the cohort endpoint. Elsewhere the general profile lookup stays.
+   */
+  private readonly scopeLookupToCohort = effect(() => {
+    const cohortId = this.inCourse() ? this.courseId()?.trim() : undefined;
+    // Nullish, not logical or: an empty id would survive as '' instead of null. The lookup
+    // reads the cohort by truthiness, so both reach the general profile either way, and the
+    // linter asks for the safer operator.
+    this.userLookup.scopeToCohort(cohortId ?? null);
+  });
   private readonly permissions = inject(PermissionsService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -589,13 +603,19 @@ export class TeacherPanelPageComponent {
   }
 
   /**
-   * Users-service gives the legajo and the email only to an ADMIN, the role that may read the panel of
-   * the whole platform, so those two columns follow that permission (known from the start, so they
-   * do not flicker while the accounts load) and a PROFESSOR gets no column of dashes.
+   * The legajo and the email come from users-service for the students of the course the caller
+   * teaches (cohort endpoint, tpi-users#274), and for every student on the platform panel. So the
+   * two columns follow what the screen reads, not the role: a PROFESSOR in the course sees them too.
+   * Known from the start, so they do not flicker while the accounts load.
    */
   readonly columns = computed(() => {
     this.i18n.lang();
-    return buildStudentTableColumns(this.i18n, this.isPlatform(), this.canSeePlatform());
+    const onOneCourse = this.inCourse() || this.course() !== undefined;
+    return buildStudentTableColumns(
+      this.i18n,
+      this.isPlatform(),
+      this.canSeePlatform() || onOneCourse,
+    );
   });
 
   /** A sort on a column that is no longer offered (e.g. the email after losing the role) is dropped. */

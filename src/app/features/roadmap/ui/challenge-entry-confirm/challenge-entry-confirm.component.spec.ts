@@ -133,13 +133,13 @@ describe('ChallengeEntryConfirmComponent', () => {
   it('warns that the challenge may still take fewer items than listed', () => {
     render([shield]);
 
-    expect(text()).toContain('El desafío puede aceptar menos ítems');
+    expect(text()).toContain('el desafío puede aceptar menos ítems');
   });
 
   it('drops the note that the challenge may take fewer items when the list is exact', () => {
     render([shield], [], true, true);
 
-    expect(text()).not.toContain('El desafío puede aceptar menos ítems');
+    expect(text()).not.toContain('el desafío puede aceptar menos ítems');
     expect(text()).toContain('Escudo');
   });
 
@@ -153,7 +153,7 @@ describe('ChallengeEntryConfirmComponent', () => {
     render([shield], [booster], true, true);
 
     expect(text()).toContain('El desafío no permite estos ítems');
-    expect(text()).not.toContain('El desafío puede aceptar menos ítems');
+    expect(text()).not.toContain('el desafío puede aceptar menos ítems');
   });
 
   it('shows the note by default, when nobody says the list is exact', () => {
@@ -162,7 +162,7 @@ describe('ChallengeEntryConfirmComponent', () => {
     fixture.componentRef.setInput('items', [shield]);
     fixture.detectChanges();
 
-    expect(text()).toContain('El desafío puede aceptar menos ítems');
+    expect(text()).toContain('el desafío puede aceptar menos ítems');
   });
 
   it('marks a blocked item as idle, not as a failure', () => {

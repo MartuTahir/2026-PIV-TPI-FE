@@ -103,7 +103,7 @@ describe('QuickSearchComponent', () => {
 
     expect(entries().slice(0, 2)).toEqual(['/o/tup/courses/b', '/o/tup/courses/b/dashboard']);
 
-    type('mercado');
+    type('tienda');
 
     expect(entries()).toEqual(['/o/tup/courses/b/market', '/o/tup/courses/a/market']);
   });
@@ -113,12 +113,31 @@ describe('QuickSearchComponent', () => {
     openWithShortcut();
     await flush(http, [cohort('a', 'Programación', 'PROFESSOR_READ_ONLY')]);
 
-    for (const tab of ['resumen', 'integridad', 'mercado']) {
+    for (const tab of ['resumen', 'integridad', 'tienda']) {
       type(tab);
       expect(entries()).toEqual([]);
     }
     type('asistencias');
     expect(entries()).toEqual(['/o/tup/courses/a/attendance']);
+  });
+
+  it('offers the teacher panel tab only with the capability of the course staff', async () => {
+    let http = await render();
+    granted = ['viewTeacherPanel'];
+    openWithShortcut();
+    await flush(http, [cohort('a', 'Programación', 'PROFESSOR')]);
+
+    type('panel docente');
+    expect(entries()).toEqual([]);
+
+    TestBed.resetTestingModule();
+    http = await render();
+    granted = ['viewCourseTeacherPanel'];
+    openWithShortcut();
+    await flush(http, [cohort('a', 'Programación', 'GESTOR')]);
+
+    type('panel docente');
+    expect(entries()).toEqual(['/o/tup/courses/a/teacher-panel']);
   });
 
   it('keeps the sections of the session when the courses fail to load', async () => {

@@ -33,6 +33,7 @@ import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { generateIdempotencyKey } from '../../../02-parameter-mutation/data-access/idempotency-key';
 import {
   Alert,
+  AlertPage,
   AlertPageQuery,
   AlertNotificationRequest,
   AlertStatus,
@@ -88,6 +89,7 @@ export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 export class AlertsPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly alertsList = viewChild(ActiveAlertsListComponent);
+  private readonly manualList = viewChild(ManualAlertsListComponent);
   readonly alertToDelete = signal<Alert | null>(null);
   readonly isDeleteAlertOpen = signal(false);
   readonly isDeletingAlert = signal(false);
@@ -177,6 +179,8 @@ export class AlertsPageComponent {
         a.page === b.page &&
         a.size === b.size &&
         a.status === b.status &&
+        a.indicator === b.indicator &&
+        a.sort === b.sort &&
         a.courseId === b.courseId &&
         Boolean(a.platform) === Boolean(b.platform) &&
         (a.q ?? '') === (b.q ?? '') &&
@@ -186,11 +190,24 @@ export class AlertsPageComponent {
     },
   );
   readonly manualPage = signal(0);
+  /**
+   * Backend order of the manual history picked with a column arrow; none is newest first. It
+   * starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot draw
+   * an arrow it was not given.
+   */
+  readonly manualSort = linkedSignal<string, string | undefined>({
+    source: this.activeTab,
+    computation: () => undefined,
+  });
   readonly alertsResource = this.alertsService.alertsPage(
     this.alertQuery,
     computed(() => this.activeTab() === 'alerts'),
   );
-  readonly manualQuery = computed(() => ({ page: this.manualPage(), size: 10 }));
+  readonly manualQuery = computed<AlertPageQuery>(() => ({
+    page: this.manualPage(),
+    size: 10,
+    sort: this.manualSort(),
+  }));
   readonly manualAlertsResource = this.alertsService.manualAlertsPage(
     this.manualQuery,
     computed(() => this.activeTab() === 'manual'),
@@ -199,12 +216,49 @@ export class AlertsPageComponent {
   readonly summary = computed(() =>
     this.summaryResource.hasValue() ? this.summaryResource.value() : undefined,
   );
-  readonly alertsTotal = computed(() =>
-    this.alertsResource.hasValue() ? this.alertsResource.value().totalElements : 0,
-  );
-  readonly manualTotal = computed(() =>
-    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().totalElements : 0,
-  );
+
+  /**
+   * What the alerts on screen belong to: the tab, the page size and the filters, never the order
+   * or the window. A string, so a header sort or a page leaves it equal and only a filter changes it.
+   */
+  private readonly alertsScope = computed<string | undefined>(() => {
+    if (this.activeTab() !== 'alerts') return undefined;
+    const { size, status, courseId, platform, q, indicator } = this.alertQuery();
+    return JSON.stringify([size, status, courseId, Boolean(platform), q ?? '', indicator]);
+  });
+
+  /**
+   * The last page read of each history, kept for the tab on screen. A new query (a header sort, a
+   * page) resets the resource's value while it loads; showing nothing then would rebuild the
+   * table, and with it the sorted header and the focus. The tab leaving drops it, and so does a
+   * filter (or the page size): the rows of another filter, with their notify and delete actions,
+   * never sit under the new one.
+   */
+  private readonly lastAlertsRead = signal<
+    { readonly scope: string; readonly page: AlertPage<Alert> } | undefined
+  >(undefined);
+  private readonly lastManualPage = linkedSignal<boolean, AlertPage<ManualAlert> | undefined>({
+    source: () => this.activeTab() === 'manual',
+    computation: () => undefined,
+  });
+
+  /**
+   * The page to show: the one just read, or the last one while the next is on its way. After a
+   * failure nothing is held, so the old rows never pass for the current ones.
+   */
+  private readonly alertsPage = computed<AlertPage<Alert> | undefined>(() => {
+    if (this.alertsResource.hasValue()) return this.alertsResource.value();
+    if (!this.alertsResource.isLoading()) return undefined;
+    const last = this.lastAlertsRead();
+    return last?.scope === this.alertsScope() ? last?.page : undefined;
+  });
+  private readonly manualPageRead = computed<AlertPage<ManualAlert> | undefined>(() => {
+    if (this.manualAlertsResource.hasValue()) return this.manualAlertsResource.value();
+    return this.manualAlertsResource.isLoading() ? this.lastManualPage() : undefined;
+  });
+
+  readonly alertsTotal = computed(() => this.alertsPage()?.totalElements ?? 0);
+  readonly manualTotal = computed(() => this.manualPageRead()?.totalElements ?? 0);
 
   /** Thresholds list */
   // value() throws while a resource is in error (Angular 22): read it only when there is one.
@@ -213,14 +267,10 @@ export class AlertsPageComponent {
   );
 
   /** Alerts list */
-  readonly alerts = computed<Alert[]>(() =>
-    this.alertsResource.hasValue() ? this.alertsResource.value().content : [],
-  );
+  readonly alerts = computed<Alert[]>(() => this.alertsPage()?.content ?? []);
 
   /** Manual alerts already sent (#11865), newest first. */
-  readonly manualAlerts = computed<ManualAlert[]>(() =>
-    this.manualAlertsResource.hasValue() ? this.manualAlertsResource.value().content : [],
-  );
+  readonly manualAlerts = computed<ManualAlert[]>(() => this.manualPageRead()?.content ?? []);
 
   /** Who wrote each manual alert, by user id: the list never shows the id. */
   readonly manualAlertAuthors = computed<ReadonlyMap<string, string>>(() => {
@@ -269,6 +319,11 @@ export class AlertsPageComponent {
 
   /** Success feedback */
   readonly feedbackSuccess = signal<string | null>(null);
+
+  /** Manual alert deletion: the confirmation and the request in flight. */
+  readonly manualAlertToDelete = signal<ManualAlert | null>(null);
+  readonly isDeleteManualAlertOpen = signal(false);
+  readonly isDeletingManualAlert = signal(false);
 
   /** Manual alert drawer (#11865). */
   readonly isManualAlertOpen = signal(false);
@@ -322,6 +377,28 @@ export class AlertsPageComponent {
     });
     // The manual alerts list names their authors.
     effect(() => this.userLookup.request(this.manualAlerts().map(alert => alert.createdBy)));
+    // Remember the page of every successful read, for the loads that follow.
+    effect(() => {
+      const scope = this.alertsScope();
+      if (scope === undefined) {
+        this.lastAlertsRead.set(undefined);
+      } else if (this.alertsResource.hasValue()) {
+        this.lastAlertsRead.set({ scope, page: this.alertsResource.value() });
+      }
+    });
+    effect(() => {
+      if (this.manualAlertsResource.hasValue()) {
+        this.lastManualPage.set(this.manualAlertsResource.value());
+      }
+    });
+    // A failed read holds nothing: the next load (a retry, the poll, a sort reset) must not bring
+    // back the page read before the failure as if it were the current one.
+    effect(() => {
+      if (this.alertsResource.error()) this.lastAlertsRead.set(undefined);
+    });
+    effect(() => {
+      if (this.manualAlertsResource.error()) this.lastManualPage.set(undefined);
+    });
     effect(() => {
       if (this.manualAlertsResource.hasValue()) {
         const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);
@@ -334,6 +411,7 @@ export class AlertsPageComponent {
       intervalMs: ALERTS_POLL_INTERVAL_MS,
       isBusy: () =>
         this.isDeletingAlert() ||
+        this.isDeletingManualAlert() ||
         this.summaryResource.isLoading() ||
         this.alertsResource.isLoading() ||
         this.manualAlertsResource.isLoading(),
@@ -463,6 +541,79 @@ export class AlertsPageComponent {
       this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.alertDeleted'));
     }
     this.alertsResource.reload();
+    this.summaryResource.reload();
+  }
+
+  /**
+   * A column arrow of the manual alerts: the backend sorts the whole history by it, so the list
+   * starts again on its first page.
+   */
+  setManualSort(sort: string): void {
+    this.manualSort.set(sort);
+    this.manualPage.set(0);
+  }
+
+  /**
+   * "Reintentar" of the manual alerts. The failed read replaced the table with a callout, so the
+   * table comes back without its sorted header: the order starts over with the new read.
+   */
+  retryManualAlerts(): void {
+    if (this.manualSort() !== undefined) {
+      // The query changes, so the resource reads again by itself.
+      this.manualSort.set(undefined);
+      return;
+    }
+    this.manualAlertsResource.reload();
+  }
+
+  requestDeleteManualAlert(alert: ManualAlert): void {
+    if (this.isDeletingManualAlert()) return;
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.manualAlertToDelete.set(alert);
+    this.isDeleteManualAlertOpen.set(true);
+  }
+
+  cancelDeleteManualAlert(): void {
+    this.isDeleteManualAlertOpen.set(false);
+    this.manualAlertToDelete.set(null);
+  }
+
+  confirmDeleteManualAlert(): void {
+    const alert = this.manualAlertToDelete();
+    if (!alert || this.isDeletingManualAlert()) return;
+    this.cancelDeleteManualAlert();
+    this.isDeletingManualAlert.set(true);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.alertsService
+      .deleteManualAlert(alert.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.finishManualAlertDeletion(),
+        error: (error: unknown) => {
+          // Another administrator may have already removed the same alert.
+          if (backofficeErrorStatus(error) === 404) {
+            this.finishManualAlertDeletion();
+            return;
+          }
+          this.isDeletingManualAlert.set(false);
+          this.manualList()?.focusResults();
+          if (this.activeTab() === 'manual') {
+            this.feedbackError.set(this.i18n.t('admin.alerts.manual.feedback.deleteFailed'));
+          }
+        },
+      });
+  }
+
+  private finishManualAlertDeletion(): void {
+    this.isDeletingManualAlert.set(false);
+    this.manualList()?.focusResults();
+    if (this.activeTab() === 'manual') {
+      this.feedbackSuccess.set(this.i18n.t('admin.alerts.manual.feedback.deleted'));
+    }
+    // The page clamps itself when the removed alert was the only one of the last page.
+    this.manualAlertsResource.reload();
     this.summaryResource.reload();
   }
 

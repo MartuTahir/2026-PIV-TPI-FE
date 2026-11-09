@@ -13,7 +13,12 @@ function offer(overrides: Partial<CourseCatalogManageOffer> = {}): CourseCatalog
     unitsSold: 0,
     icon: { shape: 1, variant: 'default' },
     active: true,
-    configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+    configuration: {
+      itemType: 'SHIELD',
+      charges: 2,
+      applicableChallenges: 'ALL',
+      usableInExams: true,
+    },
     effectSummary: 'Absorbe un fallo.',
     ...overrides,
   };
@@ -67,7 +72,12 @@ describe('toCatalogOfferView', () => {
     const view = toCatalogOfferView(
       i18n,
       offer({
-        configuration: { itemType: 'SHIELD', charges: 9, applicableChallenges: 'ALL' },
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 9,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
         icon: { shape: 2, variant: 'amber' },
       }),
       'ACTIVE',
@@ -112,15 +122,27 @@ describe('toCatalogOfferView', () => {
     ).toBe('7 de 10 disponibles');
   });
 
-  it('lists stock and sold units without an item expiry fact', () => {
+  it('exposes stock and sold units without an item expiry', () => {
     const view = toCatalogOfferView(
       i18n,
       offer({ totalStock: 5, availableStock: 5, unitsSold: 0 }),
       'ACTIVE',
     );
     expect(view.sold).toBe('0 vendidas');
-    expect(view.facts).toEqual([{ text: '5 de 5 disponibles', urgent: false }, '0 vendidas']);
+    expect(view.stock).toEqual({ text: '5 de 5 disponibles', urgent: false });
     expect(view.publicationExpiry).toBeNull();
+  });
+
+  it('writes the sold units in singular for one and plural otherwise', () => {
+    const soldOf = (unitsSold: number): string =>
+      toCatalogOfferView(
+        i18n,
+        offer({ totalStock: 10, availableStock: 10 - unitsSold, unitsSold }),
+        'ACTIVE',
+      ).sold;
+    expect(soldOf(0)).toBe('0 vendidas');
+    expect(soldOf(1)).toBe('1 vendida');
+    expect(soldOf(2)).toBe('2 vendidas');
   });
 
   it('falls back to an empty effect when the backend sent no summary', () => {

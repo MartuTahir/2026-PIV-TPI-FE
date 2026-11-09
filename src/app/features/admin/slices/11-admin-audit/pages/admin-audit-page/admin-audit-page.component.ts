@@ -9,6 +9,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Observable, filter, last, map, of, switchMap, take, throwError, timeout } from 'rxjs';
@@ -58,7 +59,6 @@ import {
   MISSING_VALUE,
   personIdsOf,
   personLabel,
-  resourceKeyOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
@@ -66,14 +66,27 @@ import { auditActorLabelKey, eventLabelKey } from '../../data-access/audit-event
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
-import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
 import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
+import { CoinGrantsAuditPanelComponent } from '../coin-grants-audit-panel/coin-grants-audit-panel.component';
 import { UsersAuditPanelComponent } from '../users-audit-panel/users-audit-panel.component';
 
 /** The audit sources the screen shows, one tab each. */
-export type AuditTab = 'parameters' | 'users';
+export type AuditTab = 'parameters' | 'users' | 'coinGrants';
+
+const AUDIT_TABS: readonly AuditTab[] = ['parameters', 'users', 'coinGrants'];
+
+function isAuditTab(id: string): id is AuditTab {
+  return (AUDIT_TABS as readonly string[]).includes(id);
+}
+
+/** What the records on screen belong to: another one of these drops them, a sort or window does not. */
+interface AuditDataScope {
+  readonly scope: number;
+  readonly filters: AuditFilters;
+  readonly pageSize: number | undefined;
+}
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 
@@ -109,7 +122,6 @@ export class AuditPdfJobError extends Error {
   standalone: true,
   imports: [
     GenericSubtitle,
-    AnnouncePaginationDirective,
     GenericSkeleton,
     GenericButton,
     GenericCallout,
@@ -123,6 +135,7 @@ export class AuditPdfJobError extends Error {
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
+    CoinGrantsAuditPanelComponent,
     UsersAuditPanelComponent,
     TPipe,
     HelpHintComponent,
@@ -170,12 +183,26 @@ export class AdminAuditPageComponent {
   readonly canReadUsersAudit = computed(() => this.permissions.can('readUsersAudit'));
 
   /**
-   * The tab on screen: the Backoffice parameters, or users and access (users-service). It starts
-   * over on the parameters whenever the users code is lost or granted, so a session that loses
-   * `users.audit.read` with the users tab open is never left on a tab it cannot read.
+   * Whether the manual coin adjustments are offered: the economy of the organization
+   * (`accounting.economy.read`), apart from the Backoffice code the route asks.
    */
-  readonly activeTab = linkedSignal<boolean, AuditTab>({
-    source: this.canReadUsersAudit,
+  readonly canReadCoinGrants = computed(() => this.permissions.can('viewOrganizationEconomy'));
+
+  /** More than one source to show: then the screen has tabs. */
+  readonly hasTabs = computed(() => this.canReadUsersAudit() || this.canReadCoinGrants());
+
+  /** What the session may read, so losing or getting a code starts the tabs over. */
+  private readonly readableTabs = computed(
+    () => `${this.canReadUsersAudit()}|${this.canReadCoinGrants()}`,
+  );
+
+  /**
+   * The tab on screen: the Backoffice parameters, users and access (users-service) or the manual
+   * coin adjustments (Accounting). It starts over on the parameters whenever a code is lost or
+   * granted, so a session is never left on a tab it cannot read.
+   */
+  readonly activeTab = linkedSignal<string, AuditTab>({
+    source: this.readableTabs,
     computation: () => 'parameters',
   });
   /**
@@ -186,27 +213,43 @@ export class AdminAuditPageComponent {
     source: this.canReadUsersAudit,
     computation: () => false,
   });
+  /** The same for the coin adjustments: Accounting is asked only once the tab is wanted. */
+  readonly coinGrantsTabOpened = linkedSignal<boolean, boolean>({
+    source: this.canReadCoinGrants,
+    computation: () => false,
+  });
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
     this.i18n.lang();
     return [
       { id: 'parameters', label: this.i18n.t('admin.backoffice.audit.tabs.parameters') },
-      { id: 'users', label: this.i18n.t('admin.backoffice.audit.tabs.users') },
+      ...(this.canReadUsersAudit()
+        ? [{ id: 'users', label: this.i18n.t('admin.backoffice.audit.tabs.users') }]
+        : []),
+      ...(this.canReadCoinGrants()
+        ? [{ id: 'coinGrants', label: this.i18n.t('admin.backoffice.audit.tabs.coinGrants') }]
+        : []),
     ];
   });
 
   selectTab(id: string): void {
-    if ((id !== 'parameters' && id !== 'users') || this.platformScope()) {
+    if (!isAuditTab(id) || this.platformScope()) {
       return;
     }
     if (id === 'users' && !this.canReadUsersAudit()) {
+      return;
+    }
+    if (id === 'coinGrants' && !this.canReadCoinGrants()) {
       return;
     }
     this.closeChange();
     this.activeTab.set(id);
     if (id === 'users') {
       this.usersTabOpened.set(true);
+    }
+    if (id === 'coinGrants') {
+      this.coinGrantsTabOpened.set(true);
     }
   }
 
@@ -225,7 +268,11 @@ export class AdminAuditPageComponent {
    * carries the period it shows: the page asks nothing before, so it never queries twice on start.
    */
   readonly appliedFilters = signal<AuditFilters | null>(null);
-  readonly offset = linkedSignal({ source: this.scope, computation: () => 0 });
+  /** Starts over with the session, the view: the window of the other view means nothing. */
+  readonly offset = linkedSignal({
+    source: () => ({ scope: this.scope(), view: this.view() }),
+    computation: () => 0,
+  });
   /** Whether the page shows as a table or as cards. */
   readonly view = signal<ViewMode>('list');
   /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
@@ -243,28 +290,63 @@ export class AdminAuditPageComponent {
   });
 
   /**
-   * Order the ADMIN picked on a header, as the backend names it (`entity_key,asc`); `undefined`
-   * is the newest first the backend answers by itself. It starts over with the session.
+   * Order the ADMIN picked on a header, as the backend names it (`entity_name,asc`); `undefined`
+   * is the newest first the backend answers by itself. It starts over whenever the table comes
+   * back without its sorted header (the kit cannot draw a sort it was not given): another session,
+   * other filters, another page size or the other view. Its source reads those directly, not the
+   * query, which already holds the sort.
    */
-  readonly sort = linkedSignal<number, string | undefined>({
-    source: this.scope,
+  readonly sort = linkedSignal<unknown, string | undefined>({
+    source: () => ({
+      scope: this.scope(),
+      filters: this.appliedFilters(),
+      pageSize: this.pageSize(),
+      view: this.view(),
+    }),
     computation: () => undefined,
   });
 
-  /** The PDF is a Backoffice report that does not take the free text, so it is offered without it. */
+  /**
+   * The PDF is a Backoffice report that takes neither the free text nor an order (it always lists
+   * the newest first), so it is offered only without them: CSV and JSON follow the order on screen.
+   */
   readonly exportFormats = computed<AuditExportFormat[]>(() =>
-    (this.appliedFilters()?.q ?? '') === '' ? ['json', 'csv', 'pdf'] : ['json', 'csv'],
+    (this.appliedFilters()?.q ?? '') === '' && this.sort() === undefined
+      ? ['json', 'csv', 'pdf']
+      : ['json', 'csv'],
   );
 
   readonly auditResource = this.service.auditResource(() => this.query());
 
+  /** What the records on screen belong to: the filters and the page size, not the order or window. */
+  private readonly dataScope = computed<AuditDataScope | undefined>(
+    () => {
+      const query = this.query();
+      return query
+        ? { scope: this.scope(), filters: query.filters, pageSize: query.pageSize }
+        : undefined;
+    },
+    {
+      equal: (a, b) =>
+        a?.scope === b?.scope && a?.filters === b?.filters && a?.pageSize === b?.pageSize,
+    },
+  );
+
   /**
    * The last page read for the query on screen. A failed refresh leaves the resource in error,
    * where it holds no value; this keeps the records already read so the failure can show inline
-   * above them. A new query drops it: the records of another filter never sit under this one.
+   * above them (UI-072: keep loaded records visible during a partial refresh failure). Other
+   * filters (or another page size or session) drop it: the records of another filter never sit
+   * under this one. A header sort or a page does not: the resource loses its value while the new
+   * window loads, and showing nothing would rebuild the table and its sorted header. Consequence,
+   * on purpose: when a sort or a page fails, the rows are the last ones read, under the failure
+   * notice, while the header shows the order asked for.
    */
-  private readonly lastPage = linkedSignal<AuditQuery | undefined, AuditPage | undefined>({
-    source: () => this.query(),
+  private readonly lastRead = linkedSignal<
+    AuditDataScope | undefined,
+    { readonly page: AuditPage; readonly offset: number } | undefined
+  >({
+    source: this.dataScope,
     computation: () => undefined,
   });
 
@@ -273,7 +355,27 @@ export class AdminAuditPageComponent {
    * `hasValue()` says so; after a failure the page of the last successful read stays.
    */
   private readonly loadedPage = computed<AuditPage | undefined>(() =>
-    this.auditResource.hasValue() ? this.auditResource.value() : this.lastPage(),
+    this.auditResource.hasValue() ? this.auditResource.value() : this.lastRead()?.page,
+  );
+
+  /** Whether the rows on screen are the held ones, not the page the resource holds now. */
+  private readonly rowsAreHeld = computed(
+    () => !this.auditResource.hasValue() && this.lastRead() !== undefined,
+  );
+
+  /**
+   * The next page is being read while the last one stays on screen. A silent refresh keeps the
+   * resource's value, so it is not this. Nor is a read that runs again after a failure: the error
+   * stays until the read answers, and the background refresh would otherwise announce "Loading"
+   * every few seconds while the person reads the error.
+   */
+  readonly showingHeldPage = computed(
+    () => this.rowsAreHeld() && this.auditResource.isLoading() && !this.auditResource.error(),
+  );
+
+  /** Offset of the rows on screen: the held page was read at its own offset, not the asked one. */
+  private readonly shownOffset = computed(() =>
+    this.rowsAreHeld() ? (this.lastRead()?.offset ?? this.offset()) : this.offset(),
   );
 
   /** Loading: the filters are not known yet, or the first page is on its way. */
@@ -309,8 +411,15 @@ export class AdminAuditPageComponent {
     effect(() => this.userLookup.request(personIdsOf(this.entries())));
     // Remembers the page of every successful read, for the case where the next refresh fails.
     effect(() => {
+      // Read the scope too: a scope change resets what is held, so what the resource holds for the
+      // new scope is recorded again.
+      this.dataScope();
       if (this.auditResource.hasValue()) {
-        this.lastPage.set(this.auditResource.value());
+        // The value belongs to the query it answered, so its offset is the one asked now.
+        this.lastRead.set({
+          page: this.auditResource.value(),
+          offset: untracked(() => this.offset()),
+        });
       }
     });
   }
@@ -350,19 +459,20 @@ export class AdminAuditPageComponent {
   });
 
   /**
-   * Drawer subtitle: the key of what changed when the title is its name (`PAR-13`), the event by
-   * its name and the moment, in the SYS-03 format.
+   * The drawer subtitle names its area; event, key and time have labelled context rows.
    */
   readonly openChangeSubtitle = computed(() => {
     this.i18n.lang();
+    return this.i18n.t('admin.backoffice.audit.tabs.parameters');
+  });
+
+  /** Event time, following the same regional settings as the rest of the detail. */
+  readonly openChangeMoment = computed(() => {
     const entry = this.openChange();
     if (!entry) {
       return '';
     }
-    const labelKey = eventLabelKey(entry.eventType);
-    const event = labelKey ? this.i18n.t(labelKey) : entry.eventType || MISSING_VALUE;
-    const moment = this.format.dateTime(entry.occurredAt) || MISSING_VALUE;
-    return [resourceKeyOf(entry), event, moment].filter(part => part !== '').join(' · ');
+    return this.format.dateTime(entry.occurredAt) || MISSING_VALUE;
   });
 
   /**
@@ -395,7 +505,15 @@ export class AdminAuditPageComponent {
   }
 
   /** Zero-based page of the library paginator, derived from the offset on screen. */
-  readonly pageIndex = computed(() => Math.floor(this.offset() / this.pageSize()));
+  readonly pageIndex = computed(() => Math.floor(this.shownOffset() / this.pageSize()));
+
+  /**
+   * Page the paginator marks. While a page is on its way it marks the one asked for; once the read
+   * fails, the rows on screen are the held ones, so it marks those again.
+   */
+  readonly paginatorPage = computed(() =>
+    this.failure() === null ? Math.floor(this.offset() / this.pageSize()) : this.pageIndex(),
+  );
 
   /**
    * Records the paginator counts. Without a backend total it knows only what was read so far,
@@ -406,7 +524,7 @@ export class AdminAuditPageComponent {
     if (total !== null) {
       return total;
     }
-    const seen = this.offset() + this.entries().length;
+    const seen = this.shownOffset() + this.entries().length;
     return this.nextOffset() === null ? seen : seen + this.pageSize();
   });
 
@@ -415,8 +533,8 @@ export class AdminAuditPageComponent {
     if (count === 0) {
       return '';
     }
-    const first = this.offset() + 1;
-    const last = this.offset() + count;
+    const first = this.shownOffset() + 1;
+    const last = this.shownOffset() + count;
     const total = this.total();
     this.i18n.lang();
     if (total === 1) {
@@ -478,9 +596,8 @@ export class AdminAuditPageComponent {
 
   /** Orders the whole history on the server by a column and goes back to the first page. */
   setSort(sort: string): void {
-    if (sort === this.sort()) {
-      return;
-    }
+    // No early return for the same value: a header rebuilt without its arrow emits its first click
+    // as ascending, which may be the order already held, and it must still start from page one.
     this.closeChange();
     this.sort.set(sort);
     this.offset.set(0);
@@ -503,7 +620,15 @@ export class AdminAuditPageComponent {
     }
   }
 
+  /**
+   * "Reintentar" of the error state. With no records the table was replaced, so it comes back
+   * without its sorted header: the order starts over and the new query is the retry.
+   */
   retry(): void {
+    if (this.entries().length === 0 && this.sort() !== undefined) {
+      this.sort.set(undefined);
+      return;
+    }
     this.auditResource.reload();
   }
 

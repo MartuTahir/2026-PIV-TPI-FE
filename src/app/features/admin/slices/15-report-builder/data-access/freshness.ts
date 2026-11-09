@@ -66,6 +66,7 @@ export interface FreshnessNotice {
 export const STALE_TITLE = 'Datos posiblemente desactualizados';
 
 /** Title of the callout when only some metrics cannot be computed yet. */
+// i18n-exempt: Spanish fallback; the dictionaries hold the translation
 export const METRICS_PENDING_TITLE = 'Métricas sin datos todavía';
 
 /**
@@ -121,6 +122,7 @@ export function humanDuration(minutes: number | null, i18n?: I18nPort): string {
   return translatedOr(
     i18n,
     `admin.reportBuilder.freshness.${parts.value === 1 ? 'oneDayAgo' : 'daysAgo'}`,
+    // i18n-exempt: Spanish fallback; the dictionaries hold the translation
     parts.value === 1 ? 'hace 1 día' : `hace ${parts.value} días`,
     { count: parts.value },
   );
@@ -215,6 +217,7 @@ export function buildFreshnessNotice(
         ? translatedOr(
             i18n,
             'admin.reportBuilder.freshness.noEvents',
+            // i18n-exempt: Spanish fallback; the dictionaries hold the translation
             'Ninguna de las fuentes publicó eventos todavía.',
           )
         : translatedOr(
@@ -228,6 +231,7 @@ export function buildFreshnessNotice(
       translatedOr(
         i18n,
         'admin.reportBuilder.freshness.threshold',
+        // i18n-exempt: Spanish fallback; the dictionaries hold the translation
         `Alguna fuente superó los ${freshness.thresholdMinutes} minutos sin novedades.`,
         { minutes: freshness.thresholdMinutes },
       ),
@@ -243,6 +247,7 @@ export function buildFreshnessNotice(
       translatedOr(
         i18n,
         'admin.reportBuilder.freshness.unavailable',
+        // i18n-exempt: Spanish fallback; the dictionaries hold the translation
         `Las siguientes métricas aún no se encuentran disponibles para este período o integración: ${unavailableLabels.join(', ')}.`,
         { metrics: unavailableLabels.join(', ') },
       ),

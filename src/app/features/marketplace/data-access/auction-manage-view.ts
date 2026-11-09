@@ -5,6 +5,7 @@ import { I18nParams, I18nPort } from '../../../core/i18n';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
 import { ItemType } from './catalog-manage.models';
 import {
+  AuctionDetail,
   AuctionListItem,
   AuctionLot,
   AuctionResponse,
@@ -119,14 +120,6 @@ export function partsFromMinutes(minutes: number): { days: number; hours: number
   return { days: Math.floor(minutes / 1440), hours: Math.floor((minutes % 1440) / 60) };
 }
 
-/** Joins typed days and hours into minutes; `null` when both are empty or either is not a whole number. */
-export function minutesFromParts(days: string, hours: string): number | null {
-  const parts = [days.trim(), hours.trim()];
-  if (parts.every(part => part === '')) return null;
-  if (parts.some(part => part !== '' && !/^\d+$/.test(part))) return null;
-  return Number(parts[0] || 0) * 1440 + Number(parts[1] || 0) * 60;
-}
-
 /**
  * One line with the mechanics of a lot, e.g. "Cargas: 2 · Solo teóricos" or
  * "x1,5 · Por tiempo: 120 min". Empty when the lot carries no configuration.
@@ -147,6 +140,10 @@ export function auctionLotSummary(
       parts.push(
         i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`),
       );
+    }
+    // A missing flag is never shown as "allowed": tpi-market treats it as not usable.
+    if (config.usableInExams != null) {
+      parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
     }
     return parts.join(' · ');
   }
@@ -238,6 +235,7 @@ export interface AuctionCardView {
   readonly incrementText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
+  readonly durationMinutes?: number | null;
   /** Opening, closing or cancellation line for the auctions that are not running. */
   readonly timeText: string;
   readonly canOpenNow: boolean;
@@ -263,7 +261,7 @@ export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): str
 export function toAuctionCardView(
   i18n: I18nPort,
   format: Pick<RegionalFormatService, 'dateTime'>,
-  auction: AuctionListItem,
+  auction: AuctionListItem | AuctionDetail,
 ): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
     i18n.t(`marketplace.professor.auctions.${key}`, params);
@@ -275,7 +273,11 @@ export function toAuctionCardView(
   const blind = auction.mode === 'BLIND';
   // Staff always receive the best bid; a blind one is only kept back while it can still run.
   const bidHidden = blind && group !== 'ENDED' && group !== 'CANCELLED';
-  const bidShown = !bidHidden && auction.bestBid != null;
+  const closed = auction.status === 'CLOSED';
+  // The list does not carry the best bid of a closed auction; the detail carries its result.
+  const result = 'result' in auction ? auction.result : null;
+  const bidValue = auction.bestBid ?? (closed ? (result?.finalAmount ?? null) : null);
+  const bidShown = !bidHidden && bidValue != null;
   const bidLabel =
     auction.status === 'CLOSED'
       ? t('bid.winning')
@@ -286,7 +288,9 @@ export function toAuctionCardView(
     ? t('bid.hidden')
     : auction.status === 'MARKED_DESERTED'
       ? t('bid.deserted')
-      : t('bid.none');
+      : closed
+        ? t('bid.closedNoAmount')
+        : t('bid.none');
   const timeText =
     group === 'SCHEDULED'
       ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt, format) })
@@ -312,7 +316,7 @@ export function toAuctionCardView(
     blind,
     inFinalPhase: open && auction.inFinalPhase === true,
     bidLabel,
-    bidAmount: bidShown ? (auction.bestBid ?? null) : null,
+    bidAmount: bidShown ? bidValue : null,
     bidHidden,
     bidText,
     baseAmount: auction.baseAmount ?? null,
@@ -326,6 +330,7 @@ export function toAuctionCardView(
         ? t('increment', { amount: number.format(auction.minIncrement) })
         : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
+    durationMinutes: auction.durationMinutes,
     timeText,
     canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',

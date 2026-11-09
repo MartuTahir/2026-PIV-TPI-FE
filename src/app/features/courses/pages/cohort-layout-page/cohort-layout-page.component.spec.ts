@@ -1,15 +1,20 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, vi } from 'vitest';
+import { beforeEach, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { AgentChat } from '../../data-access/agent-chat.models';
+import { AgentChatService } from '../../data-access/agent-chat.service';
+import { COURSE_LAST_ACCESS_KEY, lastAccessedCourseId } from '../../data-access/course-access.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -20,6 +25,10 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
 class CoursesServiceStub {
+  readonly getMyActiveCohortsResource = (): {
+    value: () => undefined;
+    isLoading: () => boolean;
+  } => ({ value: () => undefined, isLoading: () => false });
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
   readonly rosterLoading = signal(false);
   readonly rosterError = signal<unknown>(undefined);
@@ -93,15 +102,32 @@ describe('CohortLayoutPageComponent', () => {
     }),
   };
 
+  let balancesFailed = false;
+  const balances = { userId: 'prof-1', courses: [] };
   const accountingStub = {
     userAccounting: {
-      value: signal({ userId: 'prof-1', courses: [] }),
+      hasValue: (): boolean => !balancesFailed,
+      // Like a resource in error, `value()` throws when the balances failed.
+      value: (): typeof balances => {
+        if (balancesFailed) throw new Error('balances failed');
+        return balances;
+      },
     },
   };
 
   const can = vi.fn((_capability: string): boolean => true);
 
+  const agentChatStub = {
+    chat: (): HttpResourceRef<AgentChat | undefined> =>
+      ({
+        value: signal<AgentChat>({ available: true, remainingQuestions: 3, messages: [] }),
+        reload: vi.fn<() => void>(),
+      }) as unknown as HttpResourceRef<AgentChat | undefined>,
+    ask: vi.fn(),
+  };
+
   beforeEach(async () => {
+    balancesFailed = false;
     can.mockReset();
     can.mockReturnValue(true);
     await TestBed.configureTestingModule({
@@ -113,8 +139,10 @@ describe('CohortLayoutPageComponent', () => {
         { provide: AuthService, useValue: authStub },
         { provide: AccountingService, useValue: accountingStub },
         { provide: PermissionsService, useValue: { can } },
+        { provide: TokenStoreService, useValue: { roles: signal<Role[]>(['PROFESSOR']) } },
         { provide: CoursesService, useClass: CoursesServiceStub },
         { provide: CohortParticipantsService, useClass: CohortParticipantsServiceStub },
+        { provide: AgentChatService, useValue: agentChatStub },
       ],
     }).compileComponents();
 
@@ -124,12 +152,45 @@ describe('CohortLayoutPageComponent', () => {
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
   });
 
-  it('hides from the nav the tabs whose permission the pack lacks', () => {
+  it('has no student stats, and does not throw, while the balances are in error', () => {
+    balancesFailed = true;
+    Object.defineProperty(facade, 'isStudent', { value: signal(true) });
+    facade.cohort.set(mockCohort);
+
+    const page = TestBed.createComponent(CohortLayoutPageComponent);
+
+    expect(page.componentInstance.studentStats()).toBeNull();
+  });
+
+  it('hides from the nav the tabs whose permission the pack lacks and the ones the sidebar has', () => {
     can.mockImplementation(capability => capability === 'readCourseAttendance');
 
-    expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
+    expect(fixture.componentInstance.hiddenTabs()).toEqual([
+      'general',
+      'parameters',
+      'market',
+      'ranking',
+      'grades',
+      'ai-consumption',
+      'community',
+    ]);
     expect(can).toHaveBeenCalledWith('readCourseContent');
     expect(can).toHaveBeenCalledWith('configureCohortParameters');
+  });
+
+  it('offers the teacher panel tab on the course capability, never on the Backoffice one', () => {
+    // GIVEN only the Backoffice panel is allowed, as for an ADMIN visiting the course
+    can.mockImplementation(capability => capability === 'viewTeacherPanel');
+
+    // WHEN / THEN the tab stays hidden
+    expect(fixture.componentInstance.canViewTeacherPanel()).toBe(false);
+
+    // AND with the course capability, as for the staff of the course, it is offered
+    can.mockImplementation(capability => capability === 'viewCourseTeacherPanel');
+    const staff = TestBed.createComponent(CohortLayoutPageComponent);
+    expect(staff.componentInstance.canViewTeacherPanel()).toBe(true);
+    expect(can).toHaveBeenCalledWith('viewCourseTeacherPanel');
+    expect(can).not.toHaveBeenCalledWith('viewTeacherPanel');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -291,7 +352,24 @@ describe('CohortLayoutPageComponent', () => {
     expect(lastNavigated).toEqual(['/courses']);
   });
 
-  it('opens the question bank of the course from the "Administrar curso" menu of the header', () => {
+  it.each([true, false])('passes the bank capability to the header: %s', allowed => {
+    can.mockImplementation(capability => capability === 'readTheoreticalBank' && allowed);
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const header = fixture.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+      .componentInstance as CohortProfessorHeaderComponent;
+
+    expect(header.canOpenQuestionBank()).toBe(allowed);
+    expect(
+      Boolean((fixture.nativeElement as HTMLElement).querySelector('.question-bank-button')),
+    ).toBe(allowed);
+    expect(can).toHaveBeenCalledWith('readTheoreticalBank');
+  });
+
+  it('opens the question bank of the course from the header', () => {
     let lastNavigated: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
       lastNavigated = [...commands];
@@ -610,6 +688,126 @@ describe('CohortLayoutPageComponent', () => {
       await fixture.whenStable();
 
       expect(coursesService.getProfessors).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('question bank button', () => {
+    @Component({ template: '' })
+    class BlankBankPageComponent {}
+
+    async function bankOpenAt(url: string): Promise<boolean> {
+      router.resetConfig([{ path: '**', component: BlankBankPageComponent }]);
+      await router.navigateByUrl(url);
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      const header = layout.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+        .componentInstance as CohortProfessorHeaderComponent;
+      return header.questionBankOpen();
+    }
+
+    it('tells the header the bank is on screen, filters included', async () => {
+      expect(await bankOpenAt('/courses/cohort-300/question-bank')).toBe(true);
+      expect(await bankOpenAt('/courses/cohort-300/question-bank?type=TRUE_FALSE')).toBe(true);
+      // Behind the organization prefix, as the app routes it.
+      expect(await bankOpenAt('/o/tup/courses/cohort-300/question-bank')).toBe(true);
+    });
+
+    it('keeps the button anywhere else, the editor of a bank question included', async () => {
+      expect(await bankOpenAt('/courses/cohort-300/general')).toBe(false);
+      expect(await bankOpenAt('/courses/cohort-300/question-bank/items/new')).toBe(false);
+    });
+  });
+
+  describe('student agent chat', () => {
+    @Component({ template: '' })
+    class BlankPageComponent {}
+
+    async function renderAt(url: string, student: boolean): Promise<HTMLElement> {
+      Object.defineProperty(facade, 'isStudent', { value: signal(student) });
+      router.resetConfig([{ path: '**', component: BlankPageComponent }]);
+      await router.navigateByUrl(url);
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      return layout.nativeElement as HTMLElement;
+    }
+
+    it('mounts for a student on the course material', async () => {
+      const page = await renderAt('/courses/cohort-300/general', true);
+
+      expect(page.querySelector('app-course-agent-chat')).not.toBeNull();
+      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(true);
+    });
+
+    it('is not mounted on a challenge intro', async () => {
+      const page = await renderAt('/courses/cohort-300/challenges/ch-1/intro', true);
+
+      expect(page.querySelector('app-course-agent-chat')).toBeNull();
+      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(false);
+    });
+
+    it('is never mounted for a teacher', async () => {
+      const page = await renderAt('/courses/cohort-300/general', false);
+
+      expect(page.querySelector('app-course-agent-chat')).toBeNull();
+    });
+  });
+
+  describe('a course section shown outside the course', () => {
+    @Component({ template: '' })
+    class BlankSectionComponent {}
+
+    async function renderSection(student: boolean): Promise<HTMLElement> {
+      // The role of the session, not the membership, which may still be loading.
+      (TestBed.inject(TokenStoreService).roles as unknown as WritableSignal<Role[]>).set([
+        student ? 'STUDENT' : 'PROFESSOR',
+      ]);
+      router.resetConfig([
+        {
+          path: 'courses/:cohortId/community',
+          data: { outsideCourse: true, courseSwitcherSection: 'community' },
+          children: [{ path: '**', component: BlankSectionComponent }],
+        },
+      ]);
+      await router.navigateByUrl('/courses/cohort-300/community/thread/t-1');
+      const layout = TestBed.createComponent(CohortLayoutPageComponent);
+      facade.isLoading.set(false);
+      facade.cohort.set(mockCohort);
+      layout.detectChanges();
+      await layout.whenStable();
+      return layout.nativeElement as HTMLElement;
+    }
+
+    it('drops the course header and tabs for a student, with the switcher instead', async () => {
+      const page = await renderSection(true);
+
+      expect(page.querySelector('app-cohort-professor-header')).toBeNull();
+      expect(page.querySelector('app-cohort-professor-nav')).toBeNull();
+      expect(page.querySelector('app-course-switcher')).not.toBeNull();
+    });
+
+    it('records the course on screen as the one opened last', async () => {
+      localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
+      try {
+        await renderSection(true);
+
+        expect(lastAccessedCourseId()).toBe(mockCohort.id);
+      } finally {
+        localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
+      }
+    });
+
+    it('keeps the course header and tabs for a professor, who has the section as a tab', async () => {
+      const page = await renderSection(false);
+
+      expect(page.querySelector('app-cohort-professor-header')).not.toBeNull();
+      expect(page.querySelector('app-cohort-professor-nav')).not.toBeNull();
+      expect(page.querySelector('app-course-switcher')).toBeNull();
     });
   });
 });

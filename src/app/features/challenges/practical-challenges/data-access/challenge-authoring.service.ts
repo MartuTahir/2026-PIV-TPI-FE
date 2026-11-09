@@ -675,13 +675,12 @@ export class ChallengeAuthoringService {
     ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
+        const validationEndpoint =
+          this.challenge.value()?.type === ChallengeType.Refactoring
+            ? refactoringPreviewEndpoint(id, result.validationId)
+            : bugFixPreviewEndpoint(id, result.validationId);
         return timer(0, 4000).pipe(
-          exhaustMap(() =>
-            this.httpService.get<BugFixPreview>(
-              bugFixPreviewEndpoint(id, result.validationId),
-              quiet(),
-            ),
-          ),
+          exhaustMap(() => this.httpService.get<BugFixPreview>(validationEndpoint, quiet())),
           filter(validation => validation.status !== 'PENDING'),
           take(1),
           timeout({ first: 330_000 }),

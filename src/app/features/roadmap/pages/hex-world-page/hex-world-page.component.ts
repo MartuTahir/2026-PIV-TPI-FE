@@ -133,6 +133,7 @@ import {
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
+import { RegionalFormatService } from '../../../../core/format';
 import {
   AttemptLifeOutcomeService,
   LIST_LIFE_OUTCOME_OPTIONS,
@@ -154,6 +155,7 @@ import { MarketAccessComponent } from '../../ui/market-access/market-access.comp
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
 import type { StudentChestStatus } from '../../domain/chest-game';
+import { RewardChestStatus } from '../../data-access/chest-game/reward-chest-status';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -163,6 +165,10 @@ import {
   ProfessorCharacterService,
   type ProfessorCharacter,
 } from '../../data-access/professor-character/professor-character.service';
+import {
+  customProfessorLines,
+  defaultProfessorGreeting,
+} from '../../domain/npc/professor-greeting';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
@@ -198,6 +204,10 @@ import {
   type OutOfLivesNotice,
 } from '../../data-access/lives/lives-notice.service';
 import {
+  availabilityNoticeOf,
+  availabilityWindowStateOf,
+  effectiveAvailabilityWindowOf,
+  type AvailabilityNotice,
   isUnitLocked,
   loadUnitContent,
   unitNodeEntriesOf,
@@ -312,6 +322,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     recoveryNodeOf(this.store.sections(), this.activeUnitId()),
   );
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
   protected readonly progressFailed = this.store.progressFailed;
@@ -339,8 +350,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly cancelFeedbackRead = new Subject<void>();
   private feedbackGeneration = 0;
   private readonly accounting = inject(AccountingApiService);
-  /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
-  readonly opening = this.challengeAttempts.opening;
+  /**
+   * Shown from the click on: while the gate and the items are read, before any question, and
+   * while the attempt is created, so the student is not left without an answer for seconds.
+   */
+  readonly opening = computed(
+    () => this.challengeAttempts.opening() || this.challengeAttempts.checkingEntry(),
+  );
   /** The challenge being opened would reserve equipped items: the student is asked first. */
   readonly entryConfirmation = this.challengeAttempts.entryConfirmation;
   readonly entryItems = this.challengeAttempts.entryConfirmationItems;
@@ -564,8 +580,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.i18n.lang();
       const { npc, step } = talk;
       if (npc.role === 'professor') {
-        const text = npc.currentLine ?? this.i18n.t('courses.harbor.hud.defaultGreeting');
         const profName = npc.professor?.professorName ?? npc.character.displayName;
+        const text = npc.currentLine ?? defaultProfessorGreeting(this.i18n, profName);
         const displayName = profName
           ? this.i18n.t('courses.harbor.hud.professorPrefix', { name: profName })
           : this.i18n.t(npc.character.name);
@@ -605,19 +621,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private chestOpener: HTMLElement | null = null;
 
   private readonly chestGame = inject(CHEST_GAME);
-  protected readonly chestStatus = signal<StudentChestStatus | null>(null);
+  private readonly chestStatusState = new RewardChestStatus();
+  protected readonly chestStatus = this.chestStatusState.status;
+
+  private syncRewardChestAvailability(): void {
+    this.world3d.setRewardChestAvailable(
+      this.isStudentSession() &&
+        this.chestStatusState.availableAt(this.chestNow()) &&
+        !this.chestCourseId() &&
+        !this.inShop(),
+    );
+  }
 
   private async refreshChestStatus(courseId: string): Promise<void> {
-    try {
-      const status = await this.chestGame.getStatus(courseId);
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(status);
-        this.scheduleChestRefresh(courseId, status);
-      }
-    } catch {
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(null);
-      }
+    if (this.worldPageDestroyed || this.aid() !== courseId) return;
+    this.chestNow.set(Date.now());
+    const status = await this.chestStatusState.refresh(courseId, () =>
+      this.chestGame.getStatus(courseId),
+    );
+    if (status && !this.worldPageDestroyed && this.aid() === courseId) {
+      this.scheduleChestRefresh(courseId, status);
     }
   }
 
@@ -707,6 +730,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const opener = this.chestOpener;
     this.chestOpener = null;
     if (opener?.isConnected) opener.focus();
+  }
+
+  protected markChestStarted(): void {
+    this.chestStatusState.invalidate();
   }
 
   protected celebrateChest(): void {
@@ -992,11 +1019,50 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         type: activity.type,
         status: 'enabled' as const,
         isMandatory: activity.isMandatory,
+        livesPolicy: activity.livesPolicy,
         title: activity.name,
+        ...effectiveAvailabilityWindowOf(section, activity),
       }));
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /** Availability notice shown on the 3D content card and its detail eye. */
+  protected readonly contentAvailabilityNotice = computed((): AvailabilityNotice | undefined => {
+    const nodeId = this.detailNodeId();
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    if (!entry) return undefined;
+    this.i18n.lang();
+    return availabilityNoticeOf(entry, {
+      translate: (key, params) => this.i18n.t(key, params),
+      dateTime: value => this.regional.dateTime(value),
+      date: value => this.regional.date(value),
+    });
+  });
+  /** Exact reason and instant for a date-locked content node; other locks keep the generic copy. */
+  protected readonly contentAvailabilityCopy = computed(
+    (): { title: string; body: string } | undefined => {
+      const nodeId = this.detailNodeId();
+      const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+      if (!entry) return undefined;
+      this.i18n.lang();
+      const state = availabilityWindowStateOf(entry);
+      if (state === 'scheduled' && entry.availableFrom) {
+        const dateTime = this.regional.dateTime(entry.availableFrom);
+        return {
+          title: this.i18n.t('unitNodeList.availability.scheduledTitle'),
+          body: this.i18n.t('unitNodeList.availability.scheduledBody', { dateTime }),
+        };
+      }
+      if (state === 'expired' && entry.availableUntil) {
+        const dateTime = this.regional.dateTime(entry.availableUntil);
+        return {
+          title: this.i18n.t('unitNodeList.availability.expiredTitle'),
+          body: this.i18n.t('unitNodeList.availability.expiredBody', { dateTime }),
+        };
+      }
+      return undefined;
+    },
+  );
   /** Node prerequisites supplied to the list for older Gate responses without a `missing` tree. */
   protected readonly prerequisiteIdsByNode = computed(() => {
     const connections = this.worldConnections();
@@ -1395,14 +1461,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    effect(() => this.syncRewardChestAvailability());
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
     });
     effect(() => {
       const courseId = this.isStudentSession() ? this.aid() : '';
+      untracked(() => this.chestStatusState.select(courseId || null));
       if (!courseId) {
-        untracked(() => this.chestStatus.set(null));
         return;
       }
       void this.refreshChestStatus(courseId);
@@ -1679,6 +1746,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ),
       () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.syncRewardChestAvailability();
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
         if (savedPos) {
@@ -2531,10 +2599,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected livesRefusalOf(moduleId: string): string {
     const activity = this.activityOf(moduleId);
     const free = this.freeLives();
-    if (!activity || free === null) return '';
+    if (!activity) return '';
     if (activity.type !== 'practical-challenge' && activity.type !== 'theoretical-challenge')
       return '';
     if (activity.livesPolicy === 'LLM') return '';
+    // The free lives arrive with the progress: a recovery node is neither offered nor refused
+    // before they are known. A common node keeps starting; the gate makes the final call.
+    if (free === null) {
+      return activity.livesPolicy === 'RECOVERY' ? this.i18n.t('hexWorld.livesLoading') : '';
+    }
     if (activity.livesPolicy === 'RECOVERY') {
       return free > 0 ? this.i18n.t('roadmapLabels.blockReason.lives_available') : '';
     }
@@ -2871,14 +2944,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const npc = this.world3d.startDialogue();
     if (!npc) return;
     if (npc.role === 'professor') {
-      const prof = npc.professor;
-      const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
-      const defaultDialogue = prof?.professorName
-        ? this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: prof.professorName })
-        : this.i18n.t('courses.harbor.hud.defaultGreeting');
-      const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
-      const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
-      npc.currentLine = currentLine;
+      // Only the lines the professor wrote are kept as text: the default greeting (also when it
+      // was stored translated by an older version) is left undefined so `dialogue()` translates it
+      // into the active language, and follows a language change while the box is open.
+      const custom = customProfessorLines(npc.professor?.dialogues, npc.professor?.professorName);
+      npc.currentLine =
+        custom.length > 0 ? custom[Math.floor(Math.random() * custom.length)] : undefined;
     }
     this.audio.playClick();
     this.handedAnnex.set(null);
@@ -3018,11 +3089,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.shopOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.inShop.set(true);
+    void this.world3d.setInStore(true);
   }
 
   /** T-40.7: closes the 3D shop interior and hands control back to the world. */
   closeShop(): void {
     this.inShop.set(false);
+    void this.world3d.setInStore(false);
     const opener = this.shopOpener;
     this.shopOpener = null;
     if (opener && document.body.contains(opener)) opener.focus();
@@ -3165,6 +3238,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.chestStatusState.select(null);
     this.closeFeedback();
     this.cancelFeedbackRead.complete();
     this.stageMusic.stop();

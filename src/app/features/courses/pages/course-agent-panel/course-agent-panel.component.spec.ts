@@ -58,6 +58,8 @@ describe('CourseAgentPanelComponent', () => {
 
     expect(host.textContent).toContain('Agente del curso');
     expect(host.querySelector('generic-switch')).not.toBeNull();
+    expect(host.textContent).toContain('chat privado');
+    expect(host.textContent).not.toContain('@agente');
     const [courseId] = models.courseAgentResource.mock.calls.at(-1)!;
     expect(courseId()).toBe('c1');
   });

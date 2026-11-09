@@ -84,6 +84,22 @@
                   <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
                 } @else if (!canStart()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
+                  <a
+                    genericButton
+                    variant="secondary"
+                    class="map-link"
+                    data-intro-map
+                    [block]="true"
+                    [routerLink]="backLink()"
+                  >
+                    {{ 'courses.challengeIntro.goToMap' | t }}
+                  </a>
+                } @else if (correctionBlocksStart()) {
+                  <p class="notice" role="status">
+                    {{ 'courses.challengeIntro.awaitingCorrection' | t }}
+                  </p>
+                } @else if (risksLife()) {
+                  <p class="notice" role="status">{{ 'courses.challengeIntro.risksLife' | t }}</p>
                 }
                 <button
                   type="button"
@@ -91,7 +107,12 @@
                   variant="primary"
                   class="start"
                   [disabled]="
-                    !!gateRefusal() || exhausted() || !canStart() || opening() || entryLocked()
+                    !!gateRefusal() ||
+                    exhausted() ||
+                    correctionBlocksStart() ||
+                    !canStart() ||
+                    opening() ||
+                    entryLocked()
                   "
                   [attr.aria-busy]="opening() || checkingEntry() || null"
                   (click)="start()"
@@ -101,9 +122,14 @@
                     [size]="16"
                     label=""
                   />
+                  <!-- Up to 3 s reading the gate and the items: the label says it is opening. -->
                   {{
-                    (running() ? 'courses.challengeIntro.resume' : 'courses.challengeIntro.start')
-                      | t
+                    (opening() || checkingEntry()
+                      ? 'attemptPreparing.opening'
+                      : running()
+                        ? 'courses.challengeIntro.resume'
+                        : 'courses.challengeIntro.start'
+                    ) | t
                   }}
                 </button>
               </div>

@@ -7,7 +7,10 @@ function course(id: string, overrides: Partial<StudentCourse> = {}): StudentCour
   return {
     id,
     name: id,
+    subject: id,
     period: '',
+    startDate: '',
+    endDate: '',
     active: true,
     status: 'ACTIVE',
     ...overrides,

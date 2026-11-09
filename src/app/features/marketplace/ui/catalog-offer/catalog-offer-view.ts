@@ -1,7 +1,8 @@
-import { GenericOfferFact, ItemIconVariant, ItemKind, Tone } from '@2026-p4-fe/ui';
+import { ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
+import type { ItemIconColor } from '../../data-access/item-icon';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 
@@ -31,7 +32,7 @@ export interface CatalogOfferView<Price extends number | null = number> {
   /** Icon shape the professor picked, as the kit's `tier`. */
   readonly tier: number;
   /** Icon colour the professor picked. */
-  readonly variant: ItemIconVariant;
+  readonly variant: ItemIconColor;
   readonly state: OfferPublicationState;
   readonly statusLabel: string;
   /** Greys the art out: anything that is not on sale. */
@@ -40,8 +41,6 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly sold: string;
   /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
   readonly publicationExpiry: string | null;
-  /** Stock, sold and publication expiry as the kit's offer card takes them. */
-  readonly facts: GenericOfferFact[];
 }
 
 /**
@@ -87,7 +86,9 @@ export function toCatalogOfferView<Price extends number | null>(
   state: OfferPublicationState,
 ): CatalogOfferView<Price> {
   const stock = stockOf(i18n, offer);
-  const sold = i18n.t('marketplace.shop.sold', { n: offer.unitsSold });
+  const sold = i18n.t(`marketplace.shop.${offer.unitsSold === 1 ? 'soldOne' : 'soldMany'}`, {
+    n: offer.unitsSold,
+  });
   return {
     id: offer.id,
     name: offer.customName,
@@ -104,6 +105,5 @@ export function toCatalogOfferView<Price extends number | null>(
     stock,
     sold,
     publicationExpiry: null,
-    facts: [stock, sold],
   };
 }

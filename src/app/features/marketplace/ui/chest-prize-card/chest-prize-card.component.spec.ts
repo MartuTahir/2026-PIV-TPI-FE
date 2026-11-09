@@ -40,6 +40,22 @@ describe('ChestPrizeCardComponent', () => {
     fixture.detectChanges();
   });
 
+  it('draws the stored free tint instead of dropping it to the kit default', () => {
+    fixture.componentRef.setInput('prize', { ...mockPrize, iconVariant: '#e03131' });
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('rect[fill="#e03131"]'),
+    ).not.toBeNull();
+  });
+
+  it('falls back safely when the backend sends an unsupported colour', () => {
+    fixture.componentRef.setInput('prize', { ...mockPrize, iconVariant: 'unknown' });
+    expect(() => fixture.detectChanges()).not.toThrow();
+    const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
+      .componentInstance as GenericItemIcon;
+    expect(icon.variant()).toBe('default');
+  });
+
   it('renders prize details and formatted probability', () => {
     const root = fixture.nativeElement as HTMLElement;
     const text = root.textContent ?? '';

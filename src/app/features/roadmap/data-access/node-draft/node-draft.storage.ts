@@ -41,9 +41,11 @@ export interface NodeDraftForm {
   readonly aiRoles?: AiRole[] | null;
   readonly availableFrom?: string;
   readonly availableUntil?: string;
+  /** «Siempre disponible» was on; absent is a draft saved before the switch existed. */
+  readonly alwaysAvailable?: boolean;
   readonly allowedRetries?: number | null;
   readonly timeLimitMinutes?: number | null;
-  readonly allowedItemEffects?: ItemEffect[];
+  readonly allowedItemEffects?: ItemEffect[] | null;
   readonly ruleIds?: string[];
   readonly ruleMode?: 'AND' | 'OR';
 }
@@ -72,12 +74,14 @@ export interface NodeWizardDraft {
   readonly available: boolean;
   readonly availableFromField: string;
   readonly availableUntilField: string;
+  /** «Siempre disponible» was on in the editor; absent is a draft saved before the switch. */
+  readonly alwaysAvailable?: boolean;
   readonly allowedRetriesField: string;
   readonly timeLimitField: string;
   readonly prerequisiteId?: string;
   readonly prerequisiteKind?: 'node' | 'section';
   readonly iconKey?: IconKey;
-  readonly allowedItemEffects?: ItemEffect[];
+  readonly allowedItemEffects?: ItemEffect[] | null;
   readonly rule?: RuleGroup;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
@@ -223,6 +227,7 @@ function isNodeDraft(value: unknown): value is NodeDraft {
         form['aiRoles'].every(role => typeof role === 'string'))) &&
     optionalString(form['availableFrom']) &&
     optionalString(form['availableUntil']) &&
+    (form['alwaysAvailable'] === undefined || typeof form['alwaysAvailable'] === 'boolean') &&
     (form['ruleIds'] === undefined ||
       (Array.isArray(form['ruleIds']) && form['ruleIds'].every(id => typeof id === 'string'))) &&
     (form['ruleMode'] === undefined || form['ruleMode'] === 'AND' || form['ruleMode'] === 'OR') &&
@@ -290,6 +295,7 @@ function isWizardDraft(value: unknown): value is NodeWizardDraft {
     isDifficulty(draft['difficulty']) &&
     (draft['livesPolicy'] === 'STANDARD' || draft['livesPolicy'] === 'RECOVERY') &&
     ['isMandatory', 'available'].every(key => typeof draft[key] === 'boolean') &&
+    (draft['alwaysAvailable'] === undefined || typeof draft['alwaysAvailable'] === 'boolean') &&
     // `null` is a real value here: the node inherits the challenge's AI setting.
     (draft['usesAi'] === null || typeof draft['usesAi'] === 'boolean') &&
     Array.isArray(draft['ruleIds']) &&

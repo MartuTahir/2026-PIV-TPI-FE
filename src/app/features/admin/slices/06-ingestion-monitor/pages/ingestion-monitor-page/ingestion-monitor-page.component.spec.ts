@@ -361,4 +361,50 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(fakes.overview.reloadCalls).toBe(1);
   });
+
+  it('presetPeriod_updatesOverviewWindow', async () => {
+    // GIVEN
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-10-28T12:00:00Z'));
+    await createFixture({ period: '24h' });
+
+    // WHEN selecting 7d preset
+    (fixture.componentInstance as unknown as { setPeriod: (val: string) => void }).setPeriod('7d');
+    fixture.detectChanges();
+
+    // THEN preset and overview query window are updated
+    expect(fixture.componentInstance.selectedPeriod()).toBe('7d');
+    expect(fixture.componentInstance.from()).toBe('2026-10-21T12:00:00.000Z');
+    expect(fixture.componentInstance.to()).toBe('2026-10-28T12:00:00.000Z');
+    expect(fakes.overviewFrom[0]()).toBe('2026-10-21T12:00:00.000Z');
+  });
+
+  it('summaryCards_renderSemanticTonesWithoutHintDescriptions', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fakes.overview.set({
+      value: overview([
+        sourceOverview({
+          sourceTeam: 'T03',
+          status: 'FAILING',
+          eventsProcessed: 120,
+          failures: 4,
+          openFailures: 2,
+          recoveredFailures: 2,
+        }),
+      ]),
+    });
+    fixture.detectChanges();
+
+    // THEN
+    const statHints = (fixture.nativeElement as HTMLElement).querySelectorAll('.tpi-sub');
+    expect(statHints.length).toBe(0);
+    const statValues = (fixture.nativeElement as HTMLElement).querySelectorAll('.tpi-v');
+    expect(statValues.length).toBe(5);
+    expect(statValues[0].classList.contains('tone-danger')).toBe(true);
+    expect(statValues[1].classList.contains('tone-primary')).toBe(true);
+    expect(statValues[2].classList.contains('tone-danger')).toBe(true);
+  });
 });
