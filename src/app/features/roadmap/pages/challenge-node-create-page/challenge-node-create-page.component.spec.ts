@@ -34,6 +34,7 @@ import type {
 import {
   type FakeTechnologySelectionStore,
   provideFakeTechnologySelection,
+  resolvedSelection,
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
@@ -2550,15 +2551,50 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     return fixture.nativeElement as HTMLElement;
   }
 
+  /** TypeScript as the catalog publishes it: either function, like JavaScript. */
+  const TYPESCRIPT: TechnologyOption = {
+    id: 'typescript',
+    name: 'TypeScript',
+    language: 'TYPESCRIPT',
+    framework: null,
+    kind: 'dual',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+
   it('draws the function control only on the standalone language that is picked', () => {
     publishCatalog([JAVA, JAVASCRIPT]);
     selection().selection.set(['javascript']);
+    // The backend asks a lone JavaScript pick which function it runs as.
+    selection().result.set(
+      resolvedSelection(['javascript'], {
+        status: 'NEEDS_CLARIFICATION',
+        language: null,
+        questions: [
+          {
+            id: 'execution_function',
+            technologies: ['javascript'],
+            options: ['BACKEND', 'FRONTEND'],
+            reason: '',
+          },
+        ],
+      }),
+    );
 
     const picked = draw().querySelectorAll('.cn-tech-row.is-picked generic-segmented');
     const others = draw().querySelectorAll('.cn-tech-row:not(.is-picked) generic-segmented');
 
     expect(picked.length).toBe(1);
     expect(others.length).toBe(0);
+  });
+
+  it('keeps the badge on a lone TypeScript pick, which the backend never asks a function of', () => {
+    publishCatalog([JAVA, TYPESCRIPT]);
+    selection().selection.set(['typescript']);
+
+    expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
+    expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
   });
 
   it('leaves the control out when the pick already fills both halves', () => {
