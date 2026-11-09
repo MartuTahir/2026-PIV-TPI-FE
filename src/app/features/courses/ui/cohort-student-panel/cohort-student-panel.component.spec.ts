@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
@@ -10,6 +9,7 @@ import {
   provideSystemSettingsTesting,
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 import { PracticalEnvironmentService } from '../../../challenges/practical-challenges/data-access/practical-environment.service';
 import { AgentChatBubbleService } from '../course-agent-chat/agent-chat-bubble.service';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
@@ -124,9 +124,15 @@ describe('CohortStudentPanelComponent', () => {
       return host().querySelector('.hud-reserved')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
     }
 
+    /** Opens the tooltip of the lives as a pointer does and reads its bubble. */
     function livesTooltip(): string {
-      const tooltip = fixture.debugElement.query(By.css('generic-tooltip.hud-item'));
-      return (tooltip.componentInstance as { text: () => string }).text();
+      const item = host().querySelector('generic-tooltip.hud-item');
+      item?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+      fixture.detectChanges();
+      const text = tooltipOf(item)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      item?.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+      fixture.detectChanges();
+      return text;
     }
 
     it('says there are no free lives when every life is held, not only «3/3»', () => {
@@ -160,6 +166,17 @@ describe('CohortStudentPanelComponent', () => {
       fixture.detectChanges();
       expect(livesTooltip()).toBe('Vidas disponibles para intentar desafíos del curso');
       expect(host().querySelector('.hud-reserved')).toBeNull();
+    });
+
+    it('says why with a help button that keyboard and touch reach, not only the tooltip', () => {
+      fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+      fixture.detectChanges();
+
+      const help = host().querySelector<HTMLButtonElement>(
+        '.hud-reserved app-help-hint button[aria-haspopup]',
+      );
+      expect(help?.getAttribute('aria-label')).toBe('Ayuda: Vidas');
+      expect(help?.tabIndex).toBe(0);
     });
   });
 

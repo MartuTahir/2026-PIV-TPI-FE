@@ -17131,7 +17131,7 @@
       "lives": {
         "title": "Vidas",
         "step1": "As vidas são as oportunidades que restam para você jogar desafios neste curso. O máximo depende da configuração da plataforma.",
-        "step2": "Ao iniciar um desafio com uma vida em jogo, essa vida fica reservada até o fim.",
+        "step2": "Ao iniciar um desafio com uma vida em jogo, essa vida fica reservada até a tentativa ser resolvida, também enquanto aguarda a correção de um professor.",
         "step3": "Se você for aprovado, a vida volta. Se for reprovado, você a perde, a menos que um escudo a proteja."
       },
       "movements": {
@@ -18461,7 +18461,7 @@
       "chatAria": "Chat do curso: {{ name }}",
       "chat": "Bate-papo",
       "xp": "XP",
-      "reservedLives": "Livres: {{ free }} · Reservadas: {{ count }}"
+      "freeAndReservedLives": "Livres: {{ free }} · Reservadas: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",

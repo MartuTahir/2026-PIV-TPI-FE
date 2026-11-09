@@ -30,7 +30,14 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.header.wallet.tooltip, marketplace.professor.auctions.form.reservedBody)',
     'defined by Melina Abril (Inventario screen), 2026-10-27',
   ],
-  lives: [`${MODEL} (L61, L193, L1080-1090)`, OWNER],
+  lives: [
+    `${MODEL} (L61, L193, L1080-1090)`,
+    OWNER,
+    // Step 2, reserved while a professor grades: the hold stays PENDING until CHALLENGE_COMPLETED,
+    // which Motor publishes once the attempt is graded (PENDING_MANUAL until then).
+    'tpi-accounting@5ce74ece:CLAUDE.md (holds de vidas: no vencen por tiempo, solo un evento de Motor)',
+    'tpi-engine-challenge@657de1c:src/main/java/ar/edu/utn/frc/tup/p4/attempts/service/AttemptLifeOutcomeQuery.java (PENDING_MANUAL)',
+  ],
   movements: [
     `${MODEL} (L400-406, L566-570)`,
     'tpi-accounting@a95634c9:CLAUDE.md (reglas del dinero)',

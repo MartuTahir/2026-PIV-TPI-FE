@@ -1,6 +1,11 @@
 import { formatIsoDay } from '../../../core/format';
 
-import { StudentCourse, filterStudentCourses, toStudentCourse } from './student-courses.models';
+import {
+  StudentCourse,
+  filterStudentCourses,
+  freeLivesOf,
+  toStudentCourse,
+} from './student-courses.models';
 
 const dateFormatter = (
   locale = 'es-AR',
@@ -20,6 +25,21 @@ function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse
     ...partial,
   };
 }
+
+describe('freeLivesOf (#2434)', () => {
+  it('takes the held lives out of the current ones', () => {
+    expect(freeLivesOf({ lives: 3, reservedLives: 1 })).toBe(2);
+    expect(freeLivesOf({ lives: 3, reservedLives: 3 })).toBe(0);
+  });
+
+  it('counts every life as free when none is held', () => {
+    expect(freeLivesOf({ lives: 2 })).toBe(2);
+  });
+
+  it('never goes below zero when the holds outnumber the current lives', () => {
+    expect(freeLivesOf({ lives: 1, reservedLives: 2 })).toBe(0);
+  });
+});
 
 describe('toStudentCourse', () => {
   it('writes the period with the formatter it is given', () => {

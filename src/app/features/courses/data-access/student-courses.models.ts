@@ -24,6 +24,17 @@ export interface StudentCourseStats extends CourseStats {
   readonly levelXp?: number;
 }
 
+/**
+ * Lives the student can still put in play: the current ones minus those held by attempts that are
+ * not resolved yet, never below zero. It is Accounting's own rule (a challenge reservation needs
+ * `currentLives - reservedLives` free), and Accounting sends both numbers but not the result.
+ * @param stats the lives of the course
+ * @returns the free lives
+ */
+export function freeLivesOf(stats: Pick<CourseStats, 'lives' | 'reservedLives'>): number {
+  return Math.max(0, stats.lives - (stats.reservedLives ?? 0));
+}
+
 /** Whether the course reports a level and the XP of it, so the level bar can be drawn. */
 export function hasXpMetrics(stats: StudentCourseStats): boolean {
   return stats.level !== undefined && stats.currentXp !== undefined && stats.levelXp !== undefined;

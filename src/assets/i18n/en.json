@@ -17134,7 +17134,7 @@
       "lives": {
         "title": "Lives",
         "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
-        "step2": "When you start a challenge with a life at stake, that life is reserved until it ends.",
+        "step2": "When you start a challenge with a life at stake, that life is reserved until the attempt is resolved, also while it waits for a professor's correction.",
         "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
       },
       "movements": {
@@ -18464,7 +18464,7 @@
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "Free: {{ free }} · Reserved: {{ count }}"
+      "freeAndReservedLives": "Free: {{ free }} · Reserved: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",

@@ -31,13 +31,15 @@
         <!-- A life held by an unresolved attempt cannot be played: said with text and a lock,
              never only by colour. It sits on its own line; the panel top-aligns its items, so a
              reservation does not move the others. It names the free lives too (#2434): «3/3»
-             alone reads as full lives while the student cannot start any challenge. -->
+             alone reads as full lives while the student cannot start any challenge. The help
+             button says why with keyboard and touch too, where the tooltip does not reach. -->
         <span class="hud-reserved">
           <generic-icon name="lock" [size]="12" />
           {{
-            'courses.studentCard.reservedLives'
+            'courses.studentCard.freeAndReservedLives'
               | t: { free: freeLives(), count: current.reservedLives }
           }}
+          <app-help-hint [topic]="livesHelp" />
         </span>
       }
     </generic-tooltip>
