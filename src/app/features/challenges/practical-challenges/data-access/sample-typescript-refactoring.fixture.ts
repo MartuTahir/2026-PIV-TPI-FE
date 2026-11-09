@@ -1,5 +1,6 @@
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { sampleLines } from './sample-java-scaffold';
+import { SAMPLE_TYPESCRIPT_PACKAGE_LOCK } from './sample-typescript-package-lock';
 import {
   SAMPLE_TYPESCRIPT_GITIGNORE,
   SAMPLE_TYPESCRIPT_PACKAGE_JSON,
@@ -30,6 +31,7 @@ export function buildTypeScriptRefactoringSample(readme: string): readonly Works
   return [
     { path: 'README.md', content: readme },
     { path: 'package.json', content: SAMPLE_TYPESCRIPT_PACKAGE_JSON },
+    { path: 'package-lock.json', content: SAMPLE_TYPESCRIPT_PACKAGE_LOCK },
     { path: 'tsconfig.json', content: SAMPLE_TYPESCRIPT_TSCONFIG },
     { path: '.gitignore', content: SAMPLE_TYPESCRIPT_GITIGNORE },
     {

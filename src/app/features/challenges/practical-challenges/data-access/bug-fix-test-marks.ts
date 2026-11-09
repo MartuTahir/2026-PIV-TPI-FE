@@ -66,65 +66,59 @@ export function bugFixTestMarks(
 /** Source files of TypeScript, whose tests are read as Vitest cases. */
 const TYPESCRIPT_PATH = /\.(?:ts|mts|cts)$/i;
 
-/** A Vitest case of the run, as `suite#describe > it#index`: the suite is the path of the test file. */
-interface VitestCase {
-  readonly suite: string;
-  readonly title: string;
-}
-
 /**
- * Reads `hidden/boundary.test.ts#describe > it#3`: the suite, and the title of the `it` that closes the name.
+ * Reads `hidden/boundary.test.ts#describe > it#3`: the suite, and the full name of the case without its index.
  * @param id case id of the run
- * @returns the suite and the title, or null when the id names no case
+ * @returns the suite and the name, or null when the id names no case
  */
-function parseVitestCase(id: string): VitestCase | null {
+function parseVitestCase(id: string): { suite: string; name: string } | null {
   const separator = id.indexOf('#');
   if (separator <= 0) return null;
-  const name = id.slice(separator + 1).replace(/#\d+$/, '');
-  const title = name.split(' > ').pop()?.trim() ?? '';
-  return title ? { suite: id.slice(0, separator).replaceAll('\\', '/'), title } : null;
+  const name = id
+    .slice(separator + 1)
+    .replace(/#\d+$/, '')
+    .trim();
+  return name ? { suite: id.slice(0, separator).replaceAll('\\', '/'), name } : null;
 }
+
+/** A `describe`, `it` or `test` call of a Vitest file with a literal title, and the lines it spans. */
+interface VitestCall {
+  readonly kind: 'describe' | 'case';
+  readonly title: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+const VITEST_CALL = /\b(describe|it|test)(?:\.\w+)*\(/;
+const VITEST_TITLE = /^\s*(['"`])((?:\\.|(?!\1).)*)\1/;
 
 /**
- * The Vitest version of {@link bugFixTestMarks}: a case belongs to the file when its suite ends the file path, and
- * the mark spans its `it('title', ...)` call up to the brace that closes it.
+ * Finds the calls of a Vitest file that have a literal title. A call is only read on a line whose code (literals
+ * and comments blanked) really holds it, so a title quoted in a string or a comment is not a test.
+ * @param lines the lines of the file
+ * @param code the same lines with literals and comments blanked
+ * @returns the calls, in source order
  */
-function vitestTestMarks(
-  path: string,
-  content: string,
-  baseline: BugFixBaseline,
-  labels: BugFixTestMarkLabels,
-): BugFixTestMark[] {
-  const normalized = `/${path.replaceAll('\\', '/')}`;
-  const lines = content.split(/\r?\n/);
-  const code = withoutLiterals(lines);
-  const outcomes = [
-    ...baseline.failingTests.map(id => ({ id, tone: 'danger' as const, label: labels.failing })),
-    ...baseline.passingTests.map(id => ({ id, tone: 'success' as const, label: labels.passing })),
-  ];
-  const marks = new Map<string, BugFixTestMark>();
-  for (const outcome of outcomes) {
-    const test = parseVitestCase(outcome.id);
-    if (!test || !normalized.endsWith(`/${test.suite}`)) continue;
-    const span = vitestCaseSpan(lines, code, test.title);
-    if (!span) continue;
-    const key = `${span.from}:${span.to}`;
-    if (!marks.has(key) || outcome.tone === 'danger') {
-      marks.set(key, { ...span, label: outcome.label, tone: outcome.tone });
-    }
-  }
-  return [...marks.values()].sort((first, second) => first.from - second.from);
+function vitestCalls(lines: readonly string[], code: readonly string[]): VitestCall[] {
+  const calls: VitestCall[] = [];
+  code.forEach((line, index) => {
+    const call = VITEST_CALL.exec(line);
+    if (!call) return;
+    const raw = lines[index].slice(lines[index].indexOf(call[0]) + call[0].length);
+    const title = VITEST_TITLE.exec(raw)?.[2]?.replace(/\\(.)/g, '$1');
+    if (title === undefined) return;
+    calls.push({
+      kind: call[1] === 'describe' ? 'describe' : 'case',
+      title,
+      from: index + 1,
+      to: callEnd(code, index) + 1,
+    });
+  });
+  return calls;
 }
 
-/** Lines of the `it` or `test` call with a title, up to the brace that closes its body. */
-function vitestCaseSpan(
-  lines: readonly string[],
-  code: readonly string[],
-  title: string,
-): { from: number; to: number } | null {
-  const call = new RegExp(`\\b(?:it|test)\\(\\s*(['"\`])${escapeRegExp(title)}\\1`);
-  const start = lines.findIndex(line => call.test(line));
-  if (start < 0) return null;
+/** Index of the line where the call that starts at `start` closes: its body brace, or the end of a one-line call. */
+function callEnd(code: readonly string[], start: number): number {
   let depth = 0;
   let opened = false;
   for (let index = start; index < code.length; index += 1) {
@@ -136,10 +130,53 @@ function vitestCaseSpan(
         depth -= 1;
       }
     }
-    if (opened && depth <= 0) return { from: start + 1, to: index + 1 };
-    if (!opened && /\)\s*;?\s*$/.test(code[index])) return { from: start + 1, to: index + 1 };
+    if (opened && depth <= 0) return index;
+    if (!opened && /\)\s*;?\s*$/.test(code[index])) return index;
   }
-  return { from: start + 1, to: start + 1 };
+  return start;
+}
+
+/**
+ * The Vitest version of {@link bugFixTestMarks}. A case belongs to the file when its suite ends the file path, and it
+ * is found by its full name, `describe > ... > it`, which is how Vitest reports it: two cases with the same title in
+ * different `describe` blocks are told apart. A name that more than one call can have is ambiguous, and it is not
+ * marked rather than attaching a result to a guess.
+ */
+function vitestTestMarks(
+  path: string,
+  content: string,
+  baseline: BugFixBaseline,
+  labels: BugFixTestMarkLabels,
+): BugFixTestMark[] {
+  const normalized = `/${path.replaceAll('\\', '/')}`;
+  const lines = content.split(/\r?\n/);
+  const calls = vitestCalls(lines, withoutLiterals(lines));
+  const describes = calls.filter(call => call.kind === 'describe');
+  const byName = new Map<string, VitestCall[]>();
+  for (const call of calls.filter(entry => entry.kind === 'case')) {
+    const chain = describes
+      .filter(block => block.from < call.from && call.from <= block.to)
+      .map(block => block.title);
+    const name = [...chain, call.title].join(' > ');
+    byName.set(name, [...(byName.get(name) ?? []), call]);
+  }
+  const outcomes = [
+    ...baseline.failingTests.map(id => ({ id, tone: 'danger' as const, label: labels.failing })),
+    ...baseline.passingTests.map(id => ({ id, tone: 'success' as const, label: labels.passing })),
+  ];
+  const marks = new Map<string, BugFixTestMark>();
+  for (const outcome of outcomes) {
+    const test = parseVitestCase(outcome.id);
+    if (!test || !normalized.endsWith(`/${test.suite}`)) continue;
+    const found = byName.get(test.name);
+    if (found?.length !== 1) continue;
+    const span = { from: found[0].from, to: found[0].to };
+    const key = `${span.from}:${span.to}`;
+    if (!marks.has(key) || outcome.tone === 'danger') {
+      marks.set(key, { ...span, label: outcome.label, tone: outcome.tone });
+    }
+  }
+  return [...marks.values()].sort((first, second) => first.from - second.from);
 }
 
 /**

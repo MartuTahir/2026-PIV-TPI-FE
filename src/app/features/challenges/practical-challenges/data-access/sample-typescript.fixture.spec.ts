@@ -65,6 +65,27 @@ for (const sample of SAMPLES) {
       expect(content('README.md')).toBe(readme);
     });
 
+    // The README asks for `npm ci`, which refuses to run without a lockfile that agrees with package.json.
+    it('ships a lockfile that agrees with its package.json, so npm ci works on a fresh checkout', () => {
+      const descriptor = JSON.parse(content('package.json')) as {
+        name: string;
+        devDependencies: Record<string, string>;
+      };
+      const lock = JSON.parse(content('package-lock.json')) as {
+        name: string;
+        lockfileVersion: number;
+        packages: Record<string, { devDependencies?: Record<string, string> }>;
+      };
+
+      expect(files.some(file => file.path === 'package-lock.json')).toBe(true);
+      expect(lock.lockfileVersion).toBeGreaterThanOrEqual(1);
+      expect(lock.name).toBe(descriptor.name);
+      expect(lock.packages[''].devDependencies).toEqual(descriptor.devDependencies);
+      for (const [name, version] of Object.entries(descriptor.devDependencies)) {
+        expect(lock.packages[`node_modules/${name}`]).toMatchObject({ version });
+      }
+    });
+
     it('keeps private tests only under tests/hidden and visible tests only under visible', () => {
       expect(hiddenTests.length).toBeGreaterThanOrEqual(2);
       expect(visibleTests.length).toBeGreaterThanOrEqual(1);
@@ -108,9 +129,13 @@ for (const sample of SAMPLES) {
     });
 
     it('carries no credential, local path or generated build output', () => {
-      expect(files.some(file => /password|secret|token|C:\\|\/Users\//i.test(file.content))).toBe(
-        false,
-      );
+      // The lockfile lists public packages by name (`js-tokens` contains "token"), so it is judged apart.
+      expect(
+        files
+          .filter(file => file.path !== 'package-lock.json')
+          .some(file => /password|secret|token|C:\\|\/Users\//i.test(file.content)),
+      ).toBe(false);
+      expect(content('package-lock.json')).not.toMatch(/C:\\|\/Users\//);
       expect(files.some(file => file.path.startsWith('node_modules/'))).toBe(false);
     });
 
