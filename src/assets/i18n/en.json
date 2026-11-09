@@ -6594,7 +6594,8 @@
       "discountPercent": "{{ percent }}% OFF",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
-      "sold": "{{ n }} sold",
+      "soldOne": "{{ n }} sold",
+      "soldMany": "{{ n }} sold",
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
