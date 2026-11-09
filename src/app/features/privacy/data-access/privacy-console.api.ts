@@ -19,12 +19,18 @@ import type {
   DataRequest,
   DecisionBody,
   Elevation,
-  ExecutionStatus,
+  Execution,
+  ExpectedService,
+  Inventory,
+  Justification,
+  Preview,
+  RestoreRun,
+  TemplateDiff,
+  TemplateVersion,
   Floor,
   HoldRequest,
   InboxQuery,
   InboxSummary,
-  InventoryItem,
   Page,
   PrivacyProfile,
   PrivacyScope,
@@ -35,7 +41,6 @@ import type {
   RetentionTemplate,
   SealedIdentityReveal,
   StrongConfirmation,
-  AppliedTerm,
   Term,
   TasksResponse,
 } from './privacy.models';
@@ -148,39 +153,39 @@ export class PrivacyConsoleApi {
     );
   }
 
-  // ---- TODO(PR 3): inventory, preview and execution ------------------------------------------
+  // ---- inventory, preview and executions (PR 3 contract) -----------------------------------
 
+  /** The inventory by service with the held data and the proposed decision (a sensitive read). */
   inventoryResource(
     scope: () => PrivacyScope,
     id: () => string | null,
-  ): HttpResourceRef<readonly InventoryItem[] | undefined> {
-    return this.read<readonly InventoryItem[]>(scope, () => {
+  ): HttpResourceRef<Inventory | undefined> {
+    return this.read<Inventory>(scope, () => {
       const value = id();
       return value ? `data-requests/${encodeURIComponent(value)}/inventory` : null;
     });
   }
 
-  previewResource(
+  /** A dry run: it counts what the execution would touch and changes nothing. */
+  preview(scope: PrivacyScope, id: string): Observable<Preview> {
+    return this.http.post<Preview, Record<string, never>>(
+      this.url(scope, `data-requests/${encodeURIComponent(id)}/preview`),
+      {},
+      { context: skipErrorToast() },
+    );
+  }
+
+  executionsResource(
     scope: () => PrivacyScope,
     id: () => string | null,
-  ): HttpResourceRef<readonly AppliedTerm[] | undefined> {
-    return this.read<readonly AppliedTerm[]>(scope, () => {
+  ): HttpResourceRef<readonly Execution[] | undefined> {
+    return this.read<readonly Execution[]>(scope, () => {
       const value = id();
-      return value ? `data-requests/${encodeURIComponent(value)}/preview` : null;
+      return value ? `data-requests/${encodeURIComponent(value)}/executions` : null;
     });
   }
 
-  executionResource(
-    scope: () => PrivacyScope,
-    id: () => string | null,
-  ): HttpResourceRef<ExecutionStatus | undefined> {
-    return this.read<ExecutionStatus>(scope, () => {
-      const value = id();
-      return value ? `data-requests/${encodeURIComponent(value)}/execution` : null;
-    });
-  }
-
-  /** Irreversible: `typed_scope` of the confirmation is the request number (PR 3 contract). */
+  /** Irreversible: `typed_scope` of the confirmation is the request number (none for ACCESS). */
   execute(
     scope: PrivacyScope,
     id: string,
@@ -193,21 +198,69 @@ export class PrivacyConsoleApi {
     );
   }
 
-  executionAction(
+  /** Sends the same execution again to the services that have not answered. */
+  resend(
     scope: PrivacyScope,
-    id: string,
-    action: 'resend' | 'justify' | 'notify-external' | 'register-delivery' | 'mark-informed',
+    requestId: string,
+    executionId: string,
     confirmation: StrongConfirmation,
-    body: { service?: string; recipient?: string; justification?: string } = {},
-  ): Observable<unknown> {
-    return this.http.post<unknown, Confirmed & typeof body>(
-      this.url(scope, `data-requests/${encodeURIComponent(id)}/execution/${action}`),
-      { ...body, confirmation },
+  ): Observable<readonly Execution[]> {
+    return this.http.post<readonly Execution[], Confirmed>(
+      this.url(
+        scope,
+        `data-requests/${encodeURIComponent(requestId)}/executions/${encodeURIComponent(executionId)}/resend`,
+      ),
+      { confirmation },
       { context: skipErrorToast() },
     );
   }
 
-  /** `userId` of the sealed person; `typed_scope` of the confirmation is that id (PR 3 contract). */
+  /** `responseId` is `<executionId>:<service>:<phase>`. */
+  justify(
+    scope: PrivacyScope,
+    requestId: string,
+    responseId: string,
+    justification: Justification,
+    confirmation: StrongConfirmation,
+  ): Observable<readonly Execution[]> {
+    return this.http.post<readonly Execution[], Confirmed & Justification>(
+      this.url(
+        scope,
+        `data-requests/${encodeURIComponent(requestId)}/responses/${encodeURIComponent(responseId)}/justification`,
+      ),
+      { ...justification, confirmation },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** The two steps an admin does by hand and records with a note: tell the recipients, deliver. */
+  recordStep(
+    scope: PrivacyScope,
+    id: string,
+    step: 'external-recipients-notified' | 'delivery',
+    note: string,
+    confirmation: StrongConfirmation,
+  ): Observable<void> {
+    return this.http.post<void, Confirmed & { note: string }>(
+      this.url(scope, `data-requests/${encodeURIComponent(id)}/${step}`),
+      { note, confirmation },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /** Closes the request as answered; with an official channel it needs the delivery first. */
+  markInformed(
+    scope: PrivacyScope,
+    id: string,
+    confirmation: StrongConfirmation,
+  ): Observable<{ status: string }> {
+    return this.http.post<{ status: string }, Confirmed>(
+      this.url(scope, `data-requests/${encodeURIComponent(id)}/informed`),
+      { confirmation },
+      { context: skipErrorToast() },
+    );
+  }
+
   reveal(
     scope: PrivacyScope,
     userId: string,
@@ -222,6 +275,23 @@ export class PrivacyConsoleApi {
   }
 
   // ---- templates, floors, calendar, profile ------------------------------------------------
+
+  templateVersionsResource(
+    scope: () => PrivacyScope,
+  ): HttpResourceRef<readonly TemplateVersion[] | undefined> {
+    return this.read<readonly TemplateVersion[]>(scope, () => 'retention/template/versions');
+  }
+
+  /** What changed between two versions of the template. */
+  templateDiffResource(
+    scope: () => PrivacyScope,
+    versions: () => { from: number; to: number } | null,
+  ): HttpResourceRef<TemplateDiff | undefined> {
+    return this.read<TemplateDiff>(scope, () => {
+      const pair = versions();
+      return pair ? `retention/template/versions/${pair.from}/diff/${pair.to}` : null;
+    });
+  }
 
   templateResource(scope: () => PrivacyScope): HttpResourceRef<RetentionTemplate | undefined> {
     return this.read<RetentionTemplate>(scope, () => 'retention/template');
@@ -318,13 +388,14 @@ export class PrivacyConsoleApi {
   }
 
   /** TODO(PR 3): exporting the audit is an irreversible-class action (typed scope). */
-  exportAudit(scope: PrivacyScope, confirmation: StrongConfirmation): Observable<Blob> {
+  /** CSV of one chain. It needs an active privacy elevation: without it the answer is a 403. */
+  exportAudit(scope: PrivacyScope, table: 'AUDIT' | 'ACCESS'): Observable<Blob> {
     return mapBlobProblem(
-      this.client.post(
-        this.url(scope, 'audit/export'),
-        { confirmation },
-        { responseType: 'blob', context: skipErrorToast() },
-      ),
+      this.client.get(this.url(scope, 'audit/export'), {
+        params: { table },
+        responseType: 'blob',
+        context: skipErrorToast(),
+      }),
       this.i18n,
     );
   }
@@ -443,6 +514,33 @@ export class PrivacyConsoleApi {
   }
 
   // ---- platform maintenance (PR 3 contract) --------------------------------------------------
+
+  servicesResource(): HttpResourceRef<readonly ExpectedService[] | undefined> {
+    return this.read<readonly ExpectedService[]>(
+      () => 'platform',
+      () => 'services',
+    );
+  }
+
+  /** `users` itself cannot be disabled; the timeout is 1 to 720 hours. */
+  setService(
+    service: string,
+    body: { status: string; flows?: readonly string[]; responseTimeoutHours?: number },
+    confirmation: StrongConfirmation,
+  ): Observable<ExpectedService> {
+    return this.http.put<ExpectedService, Confirmed & typeof body>(
+      this.url('platform', `services/${encodeURIComponent(service)}`),
+      { ...body, confirmation },
+      { context: skipErrorToast() },
+    );
+  }
+
+  restoresResource(): HttpResourceRef<readonly RestoreRun[] | undefined> {
+    return this.read<readonly RestoreRun[]>(
+      () => 'platform',
+      () => 'restores',
+    );
+  }
 
   /** `dry_run` is the default; a real run asks to type `SWEEP`. */
   sweep(dryRun: boolean, confirmation: StrongConfirmation): Observable<SweepResult> {

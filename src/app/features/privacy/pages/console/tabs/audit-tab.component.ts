@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import {
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericIcon,
   GenericPagination,
   GenericSelect,
@@ -17,6 +18,10 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ExportService } from '../../../../../core/services/export.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { tap } from 'rxjs';
+
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import { elevationMinutesLeft } from '../../../data-access/deadline';
+import { PrivacyElevationService } from '../../../data-access/privacy-elevation.service';
 import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { PrivacyScope } from '../../../data-access/privacy.models';
@@ -38,6 +43,7 @@ const PAGE_SIZE = 8;
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
+    GenericCallout,
     GenericIcon,
     GenericPagination,
     GenericSelect,
@@ -70,6 +76,12 @@ const PAGE_SIZE = 8;
         </generic-button>
       }
     </div>
+
+    @if (exportFailed()) {
+      <generic-callout tone="danger" [live]="true">
+        {{ 'privacy.audit.exportFailed' | t }}
+      </generic-callout>
+    }
 
     @if (audit.error()) {
       <app-error-state
@@ -111,6 +123,8 @@ export class AuditTabComponent {
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
   private readonly exporter = inject(ExportService);
+  private readonly elevation = inject(PrivacyElevationService);
+  protected readonly exportFailed = signal(false);
   protected readonly flow = createConfirmFlow();
   protected readonly PAGE_SIZE = PAGE_SIZE;
 
@@ -170,17 +184,42 @@ export class AuditTabComponent {
     this.page.set(0);
   }
 
+  /** The CSV of the chain on screen. Without an active elevation the elevation is asked first. */
   protected exportAudit(): void {
     const scope = this.scope();
+    const left = elevationMinutesLeft(this.elevation.expiresAt(scope));
+    if (left > 0) this.download();
+    else this.askElevation();
+  }
+
+  private download(): void {
+    const table = this.kind() === 'access-log' ? 'ACCESS' : 'AUDIT';
+    this.exportFailed.set(false);
+    this.api.exportAudit(this.scope(), table).subscribe({
+      next: blob => this.exporter.saveBlob(blob, `privacy-audit-${table.toLowerCase()}.csv`),
+      error: (error: unknown) => {
+        // The back end says the elevation ended: ask for it again and retry once.
+        if (error instanceof ApiError && error.code === 'USERS_PRIVACY_ELEVATION_REQUIRED') {
+          this.elevation.clear(this.scope());
+          this.askElevation();
+        } else {
+          this.exportFailed.set(true);
+        }
+      },
+    });
+  }
+
+  private askElevation(): void {
+    const scope = this.scope();
     this.flow.ask({
-      title: this.i18n.t('privacy.audit.exportTitle'),
+      title: this.i18n.t('privacy.drawer.elevation.title'),
       message: this.i18n.t('privacy.audit.exportMessage'),
-      scopeToType: this.i18n.t('privacy.audit.exportScope'),
-      confirmLabelKey: 'privacy.audit.export',
+      confirmLabelKey: 'privacy.drawer.elevation.button',
       run: confirmation =>
         this.api
-          .exportAudit(scope, confirmation)
-          .pipe(tap(blob => this.exporter.saveBlob(blob, 'privacy-audit.csv'))),
+          .elevate(scope, confirmation)
+          .pipe(tap(granted => this.elevation.set(scope, granted.expiresAt))),
+      done: () => this.download(),
     });
   }
 }

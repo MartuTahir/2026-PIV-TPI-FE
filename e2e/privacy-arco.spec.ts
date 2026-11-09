@@ -116,10 +116,8 @@ test('an admin decides, executes and follows an erasure to the audit trail', asy
   await expect(table).toContainText('Parcial');
   await expect(table).toContainText('Frenado por una retención');
 
-  await table
-    .getByRole('row', { name: /Comunidad/ })
-    .getByRole('button', { name: 'Reenviar' })
-    .click();
+  // The execution is sent again as a whole, not row by row.
+  await drawer.getByRole('button', { name: 'Reenviar' }).click();
   await confirmDialog(page, 'admin123');
   await expect(table.getByRole('row', { name: /Comunidad/ })).toContainText('Hecho');
   await drawer.getByRole('button', { name: 'Cerrar' }).first().click();

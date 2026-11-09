@@ -7,6 +7,9 @@ import {
   GenericDataList,
   GenericInput,
   GenericSelect,
+  GenericTable,
+  type GenericTableColumn,
+  type GenericTableRow,
   type GenericDataItem,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -40,6 +43,7 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
     GenericDataList,
     GenericInput,
     GenericSelect,
+    GenericTable,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,6 +86,14 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
               {{ 'privacy.maintenance.restore.start' | t }}
             </generic-button>
           </div>
+          <generic-table
+            [columns]="restoreColumns()"
+            [rows]="restoreRows()"
+            [compact]="true"
+            [pageSize]="8"
+            [caption]="'privacy.maintenance.restore.listTitle' | t"
+            [emptyMessage]="'privacy.maintenance.restore.empty' | t"
+          />
           @if (reapplied() !== null) {
             <generic-callout tone="success" [live]="true">
               {{ 'privacy.maintenance.restore.result' | t: { count: reapplied() ?? 0 } }}
@@ -165,6 +177,7 @@ export class MaintenanceTabComponent {
     this.permissions.can('executePlatformPrivacyRestores'),
   );
 
+  protected readonly restores = this.api.restoresResource();
   protected readonly sweepResult = signal<SweepResult | null>(null);
   protected readonly reapplied = signal<number | null>(null);
   protected readonly removed = signal<number | null>(null);
@@ -179,6 +192,31 @@ export class MaintenanceTabComponent {
       value,
       label: this.i18n.t(`privacy.maintenance.truncate.tables.${value}`),
     }));
+  });
+  protected readonly restoreColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['status', 'startedAt', 'finishedAt', 'reapplied'].map(key => ({
+      key,
+      header: this.i18n.t(`privacy.maintenance.restore.columns.${key}`),
+      priority:
+        key === 'status' || key === 'reapplied' ? ('primary' as const) : ('secondary' as const),
+    }));
+  });
+  protected readonly restoreRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    const when = (value?: string | null): string =>
+      value ? new Date(value).toLocaleString(this.i18n.locale()) : '';
+    return (this.restores.value() ?? []).map(run => {
+      const key = `privacy.maintenance.restore.states.${run.status}`;
+      const text = this.i18n.t(key);
+      return {
+        id: run.id,
+        status: text === key ? run.status : text,
+        startedAt: when(run.startedAt),
+        finishedAt: when(run.finishedAt),
+        reapplied: run.reapplied ?? 0,
+      };
+    });
   });
   protected readonly sweepItems = computed<GenericDataItem[]>(() =>
     Object.entries(this.sweepResult()?.counts ?? {}).map(([key, value]) => ({
@@ -214,7 +252,12 @@ export class MaintenanceTabComponent {
       scopeToType: 'RESTORE',
       destructive: true,
       run: confirmation =>
-        this.api.restore(confirmation).pipe(tap(result => this.reapplied.set(result.reapplied))),
+        this.api.restore(confirmation).pipe(
+          tap(result => {
+            this.reapplied.set(result.reapplied);
+            this.restores.reload();
+          }),
+        ),
     });
   }
 

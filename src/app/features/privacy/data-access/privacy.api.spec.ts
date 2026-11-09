@@ -247,6 +247,98 @@ describe('privacy console API', () => {
     truncate.flush({ removed: 2 });
   });
 
+  it('reads the executions and acts on one of them with the contract bodies', () => {
+    TestBed.runInInjectionContext(() =>
+      api.executionsResource(
+        () => 'admin',
+        () => 'r1',
+      ),
+    );
+    TestBed.tick();
+    http.expectOne('/api/users/admin/privacy/data-requests/r1/executions').flush([]);
+
+    api.resend('admin', 'r1', 'e1', confirmation).subscribe();
+    http.expectOne('/api/users/admin/privacy/data-requests/r1/executions/e1/resend').flush([]);
+
+    api
+      .justify(
+        'admin',
+        'r1',
+        'e1:llm:EXECUTION',
+        { code: 'UNCLASSIFIED_DATA', note: 'ok' },
+        confirmation,
+      )
+      .subscribe();
+    const justification = http.expectOne(
+      '/api/users/admin/privacy/data-requests/r1/responses/e1%3Allm%3AEXECUTION/justification',
+    );
+    expect(justification.request.body).toMatchObject({ code: 'UNCLASSIFIED_DATA', note: 'ok' });
+    justification.flush([]);
+
+    api.recordStep('admin', 'r1', 'delivery', 'Entregado en mano', confirmation).subscribe();
+    const delivery = http.expectOne('/api/users/admin/privacy/data-requests/r1/delivery');
+    expect(delivery.request.body).toMatchObject({ note: 'Entregado en mano' });
+    delivery.flush(null, { status: 204, statusText: 'No Content' });
+
+    api.markInformed('admin', 'r1', confirmation).subscribe();
+    http
+      .expectOne('/api/users/admin/privacy/data-requests/r1/informed')
+      .flush({ status: 'INFORMED' });
+  });
+
+  it('asks the inventory only for a request and the preview with a POST that changes nothing', () => {
+    TestBed.runInInjectionContext(() =>
+      api.inventoryResource(
+        () => 'admin',
+        () => null,
+      ),
+    );
+    TestBed.tick();
+    http.expectNone(r => r.url.includes('inventory'));
+
+    api.preview('platform', 'r1').subscribe();
+    const preview = http.expectOne('/api/users/platform/privacy/data-requests/r1/preview');
+    expect(preview.request.method).toBe('POST');
+    preview.flush({ request_id: 'r1', lines: [] });
+  });
+
+  it('exports one chain as CSV with a GET and the table as a parameter', () => {
+    api.exportAudit('admin', 'ACCESS').subscribe();
+    const req = http.expectOne(r => r.url === '/api/users/admin/privacy/audit/export');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('table')).toBe('ACCESS');
+    req.flush(new Blob(['seq,action']));
+  });
+
+  it('reads the versions of the template and the diff between two of them', () => {
+    TestBed.runInInjectionContext(() => {
+      api.templateVersionsResource(() => 'admin');
+      api.templateDiffResource(
+        () => 'admin',
+        () => ({ from: 2, to: 3 }),
+      );
+    });
+    TestBed.tick();
+    http.expectOne('/api/users/admin/privacy/retention/template/versions').flush([]);
+    http
+      .expectOne('/api/users/admin/privacy/retention/template/versions/2/diff/3')
+      .flush({ from: 2, to: 3, changes: {} });
+  });
+
+  it('edits an expected service of the platform and lists the restores', () => {
+    api
+      .setService('course', { status: 'ENABLED', responseTimeoutHours: 48 }, confirmation)
+      .subscribe();
+    const put = http.expectOne('/api/users/platform/privacy/services/course');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toMatchObject({ status: 'ENABLED', response_timeout_hours: 48 });
+    put.flush({ service: 'course', status: 'ENABLED', flows: [] });
+
+    TestBed.runInInjectionContext(() => api.restoresResource());
+    TestBed.tick();
+    http.expectOne('/api/users/platform/privacy/restores').flush([]);
+  });
+
   it('never sends an organization header from the platform console', () => {
     api.elevate('platform', confirmation).subscribe();
     const req = http.expectOne('/api/users/platform/privacy/elevation');

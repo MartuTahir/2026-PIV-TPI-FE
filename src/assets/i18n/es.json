@@ -39845,7 +39845,8 @@
         "batches": "Lotes",
         "inactivity": "Inactividad",
         "audit": "Auditoría",
-        "maintenance": "Mantenimiento"
+        "maintenance": "Mantenimiento",
+        "services": "Servicios esperados"
       }
     },
     "inbox": {
@@ -39925,11 +39926,16 @@
         "category": "Categoría",
         "proposed": "Decisión propuesta",
         "flags": "Atención",
-        "unclassified": "Sin clasificar",
         "hold": "Retención activa",
         "caption": "Datos por servicio",
         "empty": "No hay datos para esta persona.",
-        "locked": "El inventario muestra datos de la persona. Desbloquealo primero."
+        "locked": "El inventario muestra datos de la persona. Desbloquealo primero.",
+        "term": "Plazo",
+        "recipients": "Se comparte con",
+        "notIntegrated": "Servicio sin integrar",
+        "proposal": "Decisión propuesta: {{ decision }}",
+        "useProposal": "Usar la propuesta",
+        "holdNotice": "Hay una retención activa ({{ reason }}): frena lo que alcance a esta persona."
       },
       "steps": {
         "verify-identity": {
@@ -39980,38 +39986,74 @@
       },
       "execution": {
         "notYet": "Todavía no hay nada para ejecutar.",
-        "external": "Terceros a los que avisar",
-        "externalLead": "Si compartimos tus datos con otros, hay que avisarles dentro del plazo.",
-        "notified": "Avisado",
-        "actions": {
-          "resend": {
-            "title": "Reenviar a un servicio",
-            "message": "Se vuelve a pedir la tarea al servicio.",
-            "button": "Reenviar"
+        "justification": {
+          "title": "Justificar una respuesta",
+          "message": "Explicás por qué se puede cerrar igual. Queda cifrado y auditado.",
+          "button": "Justificar",
+          "code": "Motivo",
+          "note": "Explicación",
+          "noteHint": "Al menos unas palabras.",
+          "codes": {
+            "UNCLASSIFIED_DATA": "Dato sin clasificar",
+            "SERVICE_ERROR": "Error del servicio",
+            "LEGAL_BASIS": "Base legal para conservarlo",
+            "OTHER": "Otro motivo"
+          }
+        },
+        "justificationHint": "Explicá por qué el dato sin clasificar no impide cerrar el pedido. Se guarda cifrada y queda auditada.",
+        "status": {
+          "OPEN": "Abierta",
+          "ATTENTION": "Necesita atención",
+          "BLOCKED_BY_HOLD": "Frenada por una retención",
+          "COMPLETED": "Completa",
+          "SUPERSEDED": "Reemplazada por otra"
+        },
+        "sent": "Enviada {{ count }} veces",
+        "pendingIntegration": "Hay servicios que todavía no están integrados: se le informan a la persona como “pendientes”.",
+        "resend": {
+          "title": "Reenviar la ejecución",
+          "message": "Se vuelve a pedir la tarea a los servicios que no respondieron.",
+          "button": "Reenviar"
+        },
+        "steps": {
+          "title": "Pasos que se hacen a mano",
+          "lead": "Avisar a quienes recibieron los datos y, si la persona eligió el canal oficial, entregar la respuesta. Cada paso lleva una nota.",
+          "note": "Nota del paso",
+          "noteHint": "Por ejemplo, a quién se avisó o cómo se entregó. Queda auditada.",
+          "external-recipients-notified": {
+            "title": "Avisar a los cesionarios",
+            "message": "Confirmás que avisaste a los terceros que recibieron los datos.",
+            "button": "Cesionarios avisados"
           },
-          "justify": {
-            "title": "Justificar un dato sin clasificar",
-            "message": "Explicás por qué se puede cerrar igual. Queda auditado.",
-            "button": "Justificar"
-          },
-          "notify-external": {
-            "title": "Avisar al tercero",
-            "message": "Confirmás que avisaste al tercero.",
-            "button": "Marcar como avisado"
-          },
-          "register-delivery": {
+          "delivery": {
             "title": "Registrar la entrega",
             "message": "Confirmás que entregaste la respuesta por el canal oficial.",
             "button": "Registrar entrega"
-          },
-          "mark-informed": {
-            "title": "Dar por respondida",
-            "message": "La persona recibe la respuesta final y se cierra el pedido.",
-            "button": "Marcar respondida"
           }
         },
-        "justification": "Justificación",
-        "justificationHint": "Explicá por qué el dato sin clasificar no impide cerrar el pedido. Se guarda cifrada y queda auditada."
+        "informed": {
+          "title": "Dar por respondida",
+          "message": "La persona recibe la respuesta final y se cierra el pedido.",
+          "button": "Marcar respondida"
+        },
+        "deliveryFirst": "La persona eligió el canal oficial: primero registrá la entrega y después marcá el pedido como respondido."
+      },
+      "preview": {
+        "title": "Vista previa de la ejecución",
+        "lead": "Cuenta cuántos datos tocaría cada servicio. No cambia nada, pero la lectura queda registrada.",
+        "button": "Ver vista previa",
+        "failed": "No pudimos calcular la vista previa. Probá de nuevo.",
+        "empty": "No hay nada para contar.",
+        "service": "Servicio",
+        "category": "Categoría",
+        "target": "Dato",
+        "rows": "Filas",
+        "status": "Estado",
+        "states": {
+          "COUNTED": "Contado",
+          "NO_PREVIEW": "Sin vista previa",
+          "PENDING_INTEGRATION": "Pendiente de integración"
+        }
       }
     },
     "norms": {
@@ -40037,8 +40079,10 @@
         "BLOCKED_BY_HOLD": "Frenado por una retención",
         "NOT_APPLICABLE": "No corresponde",
         "ERROR": "Con error",
-        "TIMED_OUT": "No respondió"
-      }
+        "TIMED_OUT": "No respondió",
+        "ACKNOWLEDGED": "Recibido"
+      },
+      "justified": "Justificada"
     },
     "services": {
       "users": "Usuarios",
@@ -40086,6 +40130,14 @@
         "save": "Guardar pisos",
         "message": "Los pisos nuevos rigen para todas las instituciones.",
         "saved": "Guardamos los pisos."
+      },
+      "versions": {
+        "title": "Versiones",
+        "single": "Todavía hay una sola versión.",
+        "from": "Desde la versión",
+        "to": "Hasta la versión",
+        "diffFailed": "No pudimos comparar las versiones.",
+        "diffCaption": "Qué cambió entre las dos versiones"
       }
     },
     "calendar": {
@@ -40254,7 +40306,8 @@
         "DATA_RIGHTS_REQUEST_REJECTED": "Pedido rechazado",
         "USER_ERASURE_REQUESTED": "Borrado ejecutado",
         "SEALED_IDENTITY_REVEALED": "Identidad revelada"
-      }
+      },
+      "exportFailed": "No pudimos exportar la auditoría. Probá de nuevo."
     },
     "masked": {
       "empty": "No hay personas para mostrar."
@@ -40283,7 +40336,21 @@
         "lead": "Después de restaurar una copia hay que volver a aplicar los borrados ya hechos, para que nadie vuelva desde una copia vieja.",
         "start": "Reaplicar los borrados",
         "message": "Se reaplican todos los borrados registrados sobre la base restaurada.",
-        "result": "Se reaplicaron {{ count }} borrados."
+        "result": "Se reaplicaron {{ count }} borrados.",
+        "listTitle": "Restauraciones hechas",
+        "empty": "Todavía no hubo restauraciones.",
+        "columns": {
+          "status": "Estado",
+          "startedAt": "Inicio",
+          "finishedAt": "Fin",
+          "reapplied": "Borrados reaplicados"
+        },
+        "states": {
+          "STARTED": "Iniciada",
+          "RUNNING": "En curso",
+          "COMPLETED": "Completa",
+          "FAILED": "Falló"
+        }
       },
       "truncate": {
         "title": "Truncar una cadena de auditoría",
@@ -40302,6 +40369,31 @@
         "run": "Truncar la cadena",
         "message": "Se quitan para siempre las entradas vencidas de esta cadena.",
         "result": "Se quitaron {{ count }} entradas."
+      }
+    },
+    "servicesTab": {
+      "lead": "Un pedido se cierra cuando responden todos los servicios esperados. Los que todavía no están integrados se informan a la persona como “pendientes”.",
+      "loadError": "No pudimos cargar los servicios.",
+      "title": "Servicios esperados",
+      "empty": "No hay servicios cargados.",
+      "status": "Estado",
+      "flows": "Flujos",
+      "timeout": "Tiempo de respuesta",
+      "hoursValue": "{{ hours }} horas",
+      "enable": "Esperar su respuesta",
+      "disable": "Dejar de esperarlo",
+      "toggleMessage": "Cambia qué servicios hay que esperar para cerrar los pedidos.",
+      "saved": "Guardamos el cambio.",
+      "timeoutTitle": "Tiempo máximo de respuesta",
+      "hours": "Horas",
+      "hoursHint": "Entre {{ min }} y {{ max }} horas.",
+      "hoursInvalid": "Poné un número entero entre {{ min }} y {{ max }}.",
+      "saveTimeout": "Guardar el tiempo",
+      "timeoutMessage": "Pasado ese tiempo sin respuesta, el servicio se marca como que no respondió.",
+      "states": {
+        "ENABLED": "Se espera su respuesta",
+        "PENDING_INTEGRATION": "Pendiente de integración",
+        "DISABLED": "No se espera"
       }
     }
   }

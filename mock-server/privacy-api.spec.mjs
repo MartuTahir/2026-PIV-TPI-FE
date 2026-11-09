@@ -96,8 +96,8 @@ describe('Privacy mock API', () => {
       200,
     );
 
-    const execution = (await call('GET', `${base2}/execution`)).json;
-    const states = Object.fromEntries(execution.responses.map(r => [r.service, r.state]));
+    const [execution] = (await call('GET', `${base2}/executions`)).json;
+    const states = Object.fromEntries(execution.responses.map(r => [r.service, r.status]));
     assert.deepEqual(states, {
       users: 'EXECUTED',
       course: 'EXECUTED',
@@ -105,17 +105,24 @@ describe('Privacy mock API', () => {
       llm: 'PARTIAL',
       accounting: 'BLOCKED_BY_HOLD',
     });
+    assert.deepEqual(execution.pending_integration, ['market']);
 
-    // Error is resent, the unclassified datum is justified, the hold keeps the execution open.
-    await call('POST', `${base2}/execution/resend`, {
-      service: 'community',
+    // The execution is resent, the unclassified datum is justified, the hold keeps it open.
+    await call('POST', `${base2}/executions/${execution.id}/resend`, {
       confirmation: confirmation(),
     });
-    await call('POST', `${base2}/execution/justify`, {
-      service: 'llm',
-      justification: 'ok',
-      confirmation: confirmation(),
-    });
+    const justified = await call(
+      'POST',
+      `${base2}/responses/${execution.id}:llm:EXECUTION/justification`,
+      {
+        code: 'UNCLASSIFIED_DATA',
+        note: 'ok',
+        confirmation: confirmation(),
+      },
+    );
+    const [after] = justified.json;
+    assert.equal(after.resend_count, 1);
+    assert.equal(after.status, 'BLOCKED_BY_HOLD');
     assert.equal((await call('GET', `${base2}`)).json.request.status, 'IN_EXECUTION');
 
     const audit = (await call('GET', '/admin/privacy/audit/paged?size=50')).json;
@@ -316,5 +323,52 @@ describe('Privacy mock API', () => {
     });
     assert.equal(on.json.active, true);
     assert.equal((await call('GET', '/me/privacy/objections/NO_SUCH_FUNCTION')).status, 404);
+  });
+
+  it('serves the inventory only with the elevation, with the proposal and the held data', async () => {
+    // A resolver that has not unlocked anything yet.
+    current = { id: 'admin-4' };
+    const locked = await call('GET', '/admin/privacy/data-requests/req-5/inventory');
+    assert.equal(locked.json.code, 'USERS_PRIVACY_ELEVATION_REQUIRED');
+    await call('POST', '/admin/privacy/elevation', { confirmation: confirmation() });
+    const inventory = (await call('GET', '/admin/privacy/data-requests/req-5/inventory')).json;
+    assert.equal(inventory.proposal.decision, 'APPROVE_PARTIAL');
+    assert.ok(inventory.entries.some(e => e.blocked_by_hold));
+    assert.ok(inventory.entries.some(e => !e.integrated));
+    const preview = (await call('POST', '/admin/privacy/data-requests/req-5/preview')).json;
+    assert.ok(preview.lines.some(l => l.status === 'PENDING_INTEGRATION'));
+  });
+
+  it('exports the audit as CSV only with the elevation', async () => {
+    current = { id: 'admin-3' };
+    const locked = await call('GET', '/admin/privacy/audit/export?table=AUDIT');
+    assert.equal(locked.json.code, 'USERS_PRIVACY_ELEVATION_REQUIRED');
+    await call('POST', '/admin/privacy/elevation', { confirmation: confirmation() });
+    const csv = await call('GET', '/admin/privacy/audit/export?table=ACCESS');
+    assert.equal(csv.status, 200);
+    assert.match(csv.json, /seq,action/);
+  });
+
+  it('lists the template versions with their diff, the services and the restores', async () => {
+    current = resolver;
+    const versions = (await call('GET', '/admin/privacy/retention/template/versions')).json;
+    assert.equal(versions[0].version, 3);
+    const diff = (await call('GET', '/admin/privacy/retention/template/versions/2/diff/3')).json;
+    assert.deepEqual(diff.changes['community.posts'], { from: 90, to: 180 });
+    const services = (await call('GET', '/platform/privacy/services')).json;
+    assert.ok(services.some(x => x.status === 'PENDING_INTEGRATION'));
+    const users = await call('PUT', '/platform/privacy/services/users', {
+      status: 'DISABLED',
+      confirmation: confirmation(),
+    });
+    assert.equal(users.status, 409);
+    const slow = await call('PUT', '/platform/privacy/services/course', {
+      status: 'ENABLED',
+      response_timeout_hours: 9999,
+      confirmation: confirmation(),
+    });
+    assert.equal(slow.status, 400);
+    await call('POST', '/platform/privacy/restores', { confirmation: confirmation('RESTORE') });
+    assert.equal((await call('GET', '/platform/privacy/restores')).json[0].status, 'COMPLETED');
   });
 });

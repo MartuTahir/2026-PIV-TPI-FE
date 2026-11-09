@@ -39845,7 +39845,8 @@
         "batches": "Batches",
         "inactivity": "Inactivity",
         "audit": "Audit",
-        "maintenance": "Maintenance"
+        "maintenance": "Maintenance",
+        "services": "Expected services"
       }
     },
     "inbox": {
@@ -39925,11 +39926,16 @@
         "category": "Category",
         "proposed": "Proposed decision",
         "flags": "Attention",
-        "unclassified": "Unclassified",
         "hold": "Active hold",
         "caption": "Data by service",
         "empty": "There is no data for this person.",
-        "locked": "The inventory shows the person data. Unlock it first."
+        "locked": "The inventory shows the person data. Unlock it first.",
+        "term": "Term",
+        "recipients": "Shared with",
+        "notIntegrated": "Service not integrated",
+        "proposal": "Proposed decision: {{ decision }}",
+        "useProposal": "Use the proposal",
+        "holdNotice": "There is an active hold ({{ reason }}): it stops whatever reaches this person."
       },
       "steps": {
         "verify-identity": {
@@ -39980,38 +39986,74 @@
       },
       "execution": {
         "notYet": "There is nothing to carry out yet.",
-        "external": "Third parties to notify",
-        "externalLead": "If we shared the data with others, they must be told within the deadline.",
-        "notified": "Notified",
-        "actions": {
-          "resend": {
-            "title": "Resend to a service",
-            "message": "The task is asked again to the service.",
-            "button": "Resend"
+        "justification": {
+          "title": "Justify an answer",
+          "message": "You explain why it can close anyway. It is stored encrypted and audited.",
+          "button": "Justify",
+          "code": "Reason",
+          "note": "Explanation",
+          "noteHint": "A few words at least.",
+          "codes": {
+            "UNCLASSIFIED_DATA": "Unclassified datum",
+            "SERVICE_ERROR": "Service error",
+            "LEGAL_BASIS": "Legal basis to keep it",
+            "OTHER": "Other reason"
+          }
+        },
+        "justificationHint": "Explain why the unclassified datum does not stop the request from closing. It is stored encrypted and audited.",
+        "status": {
+          "OPEN": "Open",
+          "ATTENTION": "Needs attention",
+          "BLOCKED_BY_HOLD": "Stopped by a hold",
+          "COMPLETED": "Complete",
+          "SUPERSEDED": "Replaced by another"
+        },
+        "sent": "Sent {{ count }} times",
+        "pendingIntegration": "Some services are not integrated yet: they are told to the person as “pending”.",
+        "resend": {
+          "title": "Send the execution again",
+          "message": "The task is asked again to the services that did not answer.",
+          "button": "Resend"
+        },
+        "steps": {
+          "title": "Steps done by hand",
+          "lead": "Tell those who received the data and, if the person chose the official channel, deliver the answer. Each step carries a note.",
+          "note": "Note of the step",
+          "noteHint": "For example, who was told or how it was delivered. It is audited.",
+          "external-recipients-notified": {
+            "title": "Tell the recipients",
+            "message": "You confirm you told the third parties who received the data.",
+            "button": "Recipients told"
           },
-          "justify": {
-            "title": "Justify an unclassified datum",
-            "message": "You explain why it can close anyway. It is audited.",
-            "button": "Justify"
-          },
-          "notify-external": {
-            "title": "Notify the third party",
-            "message": "You confirm you told the third party.",
-            "button": "Mark as notified"
-          },
-          "register-delivery": {
+          "delivery": {
             "title": "Record the delivery",
             "message": "You confirm you delivered the answer through the official channel.",
             "button": "Record delivery"
-          },
-          "mark-informed": {
-            "title": "Mark as answered",
-            "message": "The person gets the final answer and the request closes.",
-            "button": "Mark answered"
           }
         },
-        "justification": "Justification",
-        "justificationHint": "Explain why the unclassified datum does not stop the request from closing. It is stored encrypted and audited."
+        "informed": {
+          "title": "Mark as answered",
+          "message": "The person gets the final answer and the request closes.",
+          "button": "Mark answered"
+        },
+        "deliveryFirst": "The person chose the official channel: record the delivery first, then mark the request as answered."
+      },
+      "preview": {
+        "title": "Preview of the execution",
+        "lead": "It counts how much data each service would touch. It changes nothing, but the read is recorded.",
+        "button": "See preview",
+        "failed": "We could not compute the preview. Try again.",
+        "empty": "There is nothing to count.",
+        "service": "Service",
+        "category": "Category",
+        "target": "Data",
+        "rows": "Rows",
+        "status": "Status",
+        "states": {
+          "COUNTED": "Counted",
+          "NO_PREVIEW": "No preview",
+          "PENDING_INTEGRATION": "Pending integration"
+        }
       }
     },
     "norms": {
@@ -40037,8 +40079,10 @@
         "BLOCKED_BY_HOLD": "Stopped by a hold",
         "NOT_APPLICABLE": "Not applicable",
         "ERROR": "Failed",
-        "TIMED_OUT": "No answer"
-      }
+        "TIMED_OUT": "No answer",
+        "ACKNOWLEDGED": "Acknowledged"
+      },
+      "justified": "Justified"
     },
     "services": {
       "users": "Users",
@@ -40086,6 +40130,14 @@
         "save": "Save floors",
         "message": "The new floors apply to every institution.",
         "saved": "We saved the floors."
+      },
+      "versions": {
+        "title": "Versions",
+        "single": "There is only one version so far.",
+        "from": "From version",
+        "to": "To version",
+        "diffFailed": "We could not compare the versions.",
+        "diffCaption": "What changed between the two versions"
       }
     },
     "calendar": {
@@ -40254,7 +40306,8 @@
         "DATA_RIGHTS_REQUEST_REJECTED": "Request rejected",
         "USER_ERASURE_REQUESTED": "Erasure carried out",
         "SEALED_IDENTITY_REVEALED": "Identity revealed"
-      }
+      },
+      "exportFailed": "We could not export the audit. Try again."
     },
     "masked": {
       "empty": "There are no people to show."
@@ -40283,7 +40336,21 @@
         "lead": "After restoring a backup, deletions already done must be applied again so nobody comes back from an old copy.",
         "start": "Re-apply the deletions",
         "message": "Every recorded deletion is applied again on the restored database.",
-        "result": "{{ count }} deletions were applied again."
+        "result": "{{ count }} deletions were applied again.",
+        "listTitle": "Restores made",
+        "empty": "There have been no restores yet.",
+        "columns": {
+          "status": "Status",
+          "startedAt": "Started",
+          "finishedAt": "Finished",
+          "reapplied": "Deletions re-applied"
+        },
+        "states": {
+          "STARTED": "Started",
+          "RUNNING": "Running",
+          "COMPLETED": "Complete",
+          "FAILED": "Failed"
+        }
       },
       "truncate": {
         "title": "Truncate an audit chain",
@@ -40302,6 +40369,31 @@
         "run": "Truncate the chain",
         "message": "The expired entries of this chain are removed for good.",
         "result": "{{ count }} entries were removed."
+      }
+    },
+    "servicesTab": {
+      "lead": "A request closes when every expected service answers. Those not integrated yet are told to the person as “pending”.",
+      "loadError": "We could not load the services.",
+      "title": "Expected services",
+      "empty": "No services loaded.",
+      "status": "Status",
+      "flows": "Flows",
+      "timeout": "Response time",
+      "hoursValue": "{{ hours }} hours",
+      "enable": "Wait for its answer",
+      "disable": "Stop waiting for it",
+      "toggleMessage": "Changes which services must answer before requests close.",
+      "saved": "We saved the change.",
+      "timeoutTitle": "Maximum response time",
+      "hours": "Hours",
+      "hoursHint": "Between {{ min }} and {{ max }} hours.",
+      "hoursInvalid": "Enter a whole number between {{ min }} and {{ max }}.",
+      "saveTimeout": "Save the time",
+      "timeoutMessage": "After that time without an answer, the service is marked as not answering.",
+      "states": {
+        "ENABLED": "Its answer is expected",
+        "PENDING_INTEGRATION": "Pending integration",
+        "DISABLED": "Not expected"
       }
     }
   }

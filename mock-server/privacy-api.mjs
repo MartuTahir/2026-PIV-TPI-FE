@@ -3,7 +3,7 @@
  *
  * Mirrors the contract of `docs/privacy/openapi-privacy.json` (tpi-users, `feature/privacy-requests`)
  * and, for what PR 3 adds (execution, export, objections, AI consent, holds, batches, inactivity,
- * restores, sealed identity), a provisional shape: see the TODO(PR 3) notes in the front models.
+ * restores, sealed identity), the shape of `feature/privacy-erasure`.
  *
  * Strong confirmation: any password the account accepts plus the fixed code `000000`. The state is in
  * memory and resets on restart. Simulated micros: course and users execute; community answers ERROR,
@@ -211,6 +211,51 @@ function seed() {
         executed_at: null,
       },
     ],
+    services: [
+      {
+        service: 'users',
+        status: 'ENABLED',
+        flows: ['ERASURE', 'ACCESS'],
+        response_timeout_hours: 24,
+        updated_at: iso(now - 9 * DAY),
+      },
+      {
+        service: 'course',
+        status: 'ENABLED',
+        flows: ['ERASURE', 'ACCESS'],
+        response_timeout_hours: 48,
+        updated_at: iso(now - 9 * DAY),
+      },
+      {
+        service: 'community',
+        status: 'ENABLED',
+        flows: ['ERASURE'],
+        response_timeout_hours: 48,
+        updated_at: iso(now - 9 * DAY),
+      },
+      {
+        service: 'llm',
+        status: 'ENABLED',
+        flows: ['ERASURE'],
+        response_timeout_hours: 72,
+        updated_at: iso(now - 9 * DAY),
+      },
+      {
+        service: 'accounting',
+        status: 'ENABLED',
+        flows: ['ERASURE'],
+        response_timeout_hours: 48,
+        updated_at: iso(now - 9 * DAY),
+      },
+      {
+        service: 'market',
+        status: 'PENDING_INTEGRATION',
+        flows: [],
+        response_timeout_hours: 48,
+        updated_at: iso(now - 9 * DAY),
+      },
+    ],
+    restores: [],
     inactive: [1, 2, 3, 4].map(n => ({
       user_id: `33333333-3333-4333-8333-33333333333${n}`,
       last_login: iso(now - (200 + n) * DAY),
@@ -283,7 +328,7 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     const { owner_id, execution, reason, ...rest } = r;
     return {
       ...rest,
-      is_own: platform ? owner_id === user.id || owner_id === 'self-super' : false,
+      is_own: owner_id === user.id || owner_id === 'self-super',
     };
   };
 
@@ -619,87 +664,104 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
       }),
     );
 
-    // TODO(PR 3): inventory, preview, execution.
+    // inventory, preview and executions (PR 3 contract)
     app.get(
       `${base}/data-requests/:id/inventory`,
       withSession((_req, res, user) => {
         if ((elevations.get(user.id) ?? 0) <= Date.now())
           return problem(res, 403, 'USERS_PRIVACY_ELEVATION_REQUIRED', 'Elevation required.');
-        res.json([
-          {
-            service: 'users',
-            data_key: 'users.profile',
-            category: 'A',
-            proposed_action: 'ERASE',
-            term_days: 0,
+        const entry = (service, data_key, category, action, term_days, extra = {}) => ({
+          data_key,
+          service,
+          section: data_key.split('.')[0],
+          category,
+          action,
+          term_days,
+          recipients: null,
+          integrated: true,
+          blocked_by_hold: false,
+          ...extra,
+        });
+        res.json({
+          request_id: _req.params.id,
+          entries: [
+            entry('users', 'users.profile', 'A', 'ERASE', 0),
+            entry('users', 'users.identity', 'C', 'BLOCK', 1825),
+            entry('course', 'course.final_status', 'C', 'BLOCK', 1825),
+            entry('community', 'community.posts', 'B', 'DISSOCIATE', 180),
+            entry('llm', 'llm.prompts', 'D', 'ANONYMIZE', null, { recipients: 'Proveedor de IA' }),
+            entry('accounting', 'accounting.ledger', 'C', 'BLOCK', 1825, { blocked_by_hold: true }),
+            entry('market', 'market.orders', 'B', 'DISSOCIATE', 180, { integrated: false }),
+          ],
+          holds: [{ id: 'hold-1', status: 'ACTIVE', reason_code: 'GRADE_REVIEW' }],
+          proposal: {
+            decision: 'APPROVE_PARTIAL',
+            norm: 'LEY_25326_ART_16_5',
+            reasons: [
+              'Hay datos que se conservan por obligación legal.',
+              'Hay una retención activa sobre una parte.',
+            ],
           },
-          {
-            service: 'users',
-            data_key: 'users.identity',
-            category: 'C',
-            proposed_action: 'BLOCK',
-            term_days: 1825,
-          },
-          {
-            service: 'course',
-            data_key: 'course.final_status',
-            category: 'C',
-            proposed_action: 'BLOCK',
-            term_days: 1825,
-          },
-          {
-            service: 'community',
-            data_key: 'community.posts',
-            category: 'B',
-            proposed_action: 'DISSOCIATE',
-            term_days: 180,
-          },
-          {
-            service: 'llm',
-            data_key: 'llm.prompts',
-            category: 'D',
-            proposed_action: 'ANONYMIZE',
-            term_days: null,
-            unclassified: true,
-          },
-          {
-            service: 'accounting',
-            data_key: 'accounting.ledger',
-            category: 'C',
-            proposed_action: 'BLOCK',
-            term_days: 1825,
-            blocked_by_hold: true,
-          },
-        ]);
+        });
       }),
     );
-    app.get(
+    app.post(
       `${base}/data-requests/:id/preview`,
-      withSession((_req, res) =>
-        res.json(
-          TERMS.map(t => ({
-            data_key: t.data_key,
-            category: t.category,
-            action: t.action,
-            term_days: t.term_days,
-          })),
-        ),
+      withSession((req, res) =>
+        res.json({
+          request_id: req.params.id,
+          lines: [
+            {
+              service: 'users',
+              category: 'A',
+              target: 'users.profile',
+              rows: 1,
+              status: 'COUNTED',
+            },
+            {
+              service: 'community',
+              category: 'B',
+              target: 'community.posts',
+              rows: 14,
+              status: 'COUNTED',
+            },
+            { service: 'llm', category: 'D', target: 'llm.prompts', rows: 0, status: 'NO_PREVIEW' },
+            {
+              service: 'market',
+              category: 'B',
+              target: 'market.orders',
+              rows: 0,
+              status: 'PENDING_INTEGRATION',
+            },
+          ],
+        }),
       ),
     );
+
+    /** The status of an execution from its answers: attention, held, or complete. */
+    const recompute = ex => {
+      const answers = ex.responses;
+      const unsettled = answers.filter(
+        r => ['PARTIAL', 'ERROR', 'TIMED_OUT'].includes(r.status) && !r.justified,
+      );
+      if (answers.some(r => r.status === 'BLOCKED_BY_HOLD')) ex.status = 'BLOCKED_BY_HOLD';
+      else if (unsettled.length > 0) ex.status = 'ATTENTION';
+      else ex.status = 'COMPLETED';
+    };
+    const executionView = ex => ({ ...ex, responses: ex.responses.map(r => ({ ...r })) });
+    const settle = (request, user) => {
+      const ex = request.execution;
+      if (!ex || request.status !== 'IN_EXECUTION') return;
+      recompute(ex);
+      if (ex.status === 'COMPLETED')
+        step(request, user, 'USER_ERASURE_COMPLETED', 'CONFIRMED_BY_ALL');
+    };
     app.get(
-      `${base}/data-requests/:id/execution`,
+      `${base}/data-requests/:id/executions`,
       withSession((req, res) => {
         const request = find(req, res);
         if (!request) return;
-        res.json(
-          request.execution ?? {
-            execution_id: '',
-            closing: false,
-            responses: [],
-            external_recipients: [],
-            delivery_registered: false,
-          },
-        );
+        res.json(request.execution ? [executionView(request.execution)] : []);
       }),
     );
     app.post(
@@ -721,55 +783,92 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
           llm: 'PARTIAL',
           accounting: 'BLOCKED_BY_HOLD',
         };
+        const id = randomUUID();
         request.execution = {
-          execution_id: randomUUID(),
-          closing: false,
+          id,
+          type: request.type,
+          status: 'ATTENTION',
+          supersedes_id: null,
+          expected_services: MICROS,
+          pending_integration: ['market'],
+          resend_count: 0,
+          last_sent_at: iso(Date.now()),
+          opened_at: iso(Date.now()),
           responses: MICROS.map(service => ({
+            id: `${id}:${service}:EXECUTION`,
             service,
             phase: 'EXECUTION',
-            state: outcome[service],
-            counts: { rows: 3 },
+            status: outcome[service],
+            results: '3 filas',
+            received_at: iso(Date.now()),
             justified: false,
           })),
-          external_recipients: [
-            { name: 'Proveedor de IA', notified: false },
-            { name: 'GitHub', notified: false },
-          ],
-          delivery_registered: false,
+          delivered: false,
         };
-        res.json({ execution_id: request.execution.execution_id });
+        recompute(request.execution);
+        res.json(publicRequest(request, user, platform));
       }),
     );
-    const settle = (request, user) => {
-      const ex = request.execution;
-      if (!ex || request.status !== 'IN_EXECUTION') return;
-      const done = ex.responses.every(
-        r =>
-          ['EXECUTED', 'NOT_APPLICABLE'].includes(r.state) ||
-          (r.justified && r.state !== 'BLOCKED_BY_HOLD'),
-      );
-      if (done) step(request, user, 'USER_ERASURE_COMPLETED', 'CONFIRMED_BY_ALL');
-    };
     app.post(
-      `${base}/data-requests/:id/execution/:action`,
+      `${base}/data-requests/:id/executions/:executionId/resend`,
       withSession((req, res, user) => {
         const request = find(req, res);
-        if (!request?.execution || !confirmed(req, res, user)) return;
+        if (!request?.execution || request.execution.id !== req.params.executionId)
+          return problem(res, 404, 'USERS_DATA_REQUEST_NOT_FOUND', 'Not found.');
+        if (!confirmed(req, res, user)) return;
         const ex = request.execution;
-        const { action } = req.params;
-        const target = ex.responses.find(r => r.service === req.body.service);
-        if (action === 'resend' && target) target.state = 'EXECUTED';
-        if (action === 'justify' && target) target.justified = true;
-        if (action === 'notify-external')
-          ex.external_recipients.forEach(r => {
-            if (r.name === req.body.recipient) r.notified = true;
-          });
-        if (action === 'register-delivery') ex.delivery_registered = true;
-        if (action === 'mark-informed' && request.status === 'CONFIRMED_BY_ALL')
-          step(request, user, 'DATA_RIGHTS_REQUEST_COMPLETED', 'INFORMED');
-        log(`EXECUTION_${action.toUpperCase().replaceAll('-', '_')}`, user, request);
+        ex.resend_count += 1;
+        ex.last_sent_at = iso(Date.now());
+        // The services that failed or never answered answer this time.
+        for (const r of ex.responses)
+          if (['ERROR', 'TIMED_OUT'].includes(r.status)) r.status = 'EXECUTED';
+        log('EXECUTION_RESENT', user, request);
         settle(request, user);
-        res.json(ex);
+        res.json([executionView(ex)]);
+      }),
+    );
+    app.post(
+      `${base}/data-requests/:id/responses/:responseId/justification`,
+      withSession((req, res, user) => {
+        const request = find(req, res);
+        if (!request?.execution)
+          return problem(res, 404, 'USERS_DATA_REQUEST_NOT_FOUND', 'Not found.');
+        if (!confirmed(req, res, user)) return;
+        const answer = request.execution.responses.find(r => r.id === req.params.responseId);
+        if (!answer) return problem(res, 404, 'USERS_DATA_REQUEST_NOT_FOUND', 'Not found.');
+        answer.justified = true;
+        log('EXECUTION_JUSTIFIED', user, request);
+        settle(request, user);
+        res.json([executionView(request.execution)]);
+      }),
+    );
+    for (const stepName of ['external-recipients-notified', 'delivery']) {
+      app.post(
+        `${base}/data-requests/:id/${stepName}`,
+        withSession((req, res, user) => {
+          const request = find(req, res);
+          if (!request || !confirmed(req, res, user)) return;
+          if (stepName === 'delivery' && request.execution) request.execution.delivered = true;
+          log(
+            stepName === 'delivery' ? 'DELIVERY_RECORDED' : 'EXTERNAL_RECIPIENTS_NOTIFIED',
+            user,
+            request,
+          );
+          res.status(204).end();
+        }),
+      );
+    }
+    app.post(
+      `${base}/data-requests/:id/informed`,
+      withSession((req, res, user) => {
+        const request = find(req, res);
+        if (!request || !confirmed(req, res, user)) return;
+        const needsDelivery =
+          request.response_channel === 'OFFICIAL_CHANNEL' && !request.execution?.delivered;
+        if (request.status !== 'CONFIRMED_BY_ALL' || needsDelivery)
+          return problem(res, 409, 'USERS_DATA_REQUEST_INVALID_STATE', 'Invalid state.');
+        step(request, user, 'DATA_RIGHTS_REQUEST_COMPLETED', 'INFORMED');
+        res.json({ status: 'INFORMED' });
       }),
     );
     app.post(
@@ -791,6 +890,43 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
           retain_until: iso(Date.now() + 5 * 365 * DAY),
         });
       }),
+    );
+
+    // versions of the template and what changed between two of them
+    app.get(
+      `${base}/retention/template/versions`,
+      withSession((_req, res) =>
+        res.json([
+          {
+            version: 3,
+            status: 'PUBLISHED',
+            created_by: 'admin-1',
+            published_at: iso(Date.now() - 3 * DAY),
+          },
+          {
+            version: 2,
+            status: 'SUPERSEDED',
+            created_by: 'admin-1',
+            published_at: iso(Date.now() - 30 * DAY),
+          },
+          {
+            version: 1,
+            status: 'SUPERSEDED',
+            created_by: 'admin-1',
+            published_at: iso(Date.now() - 90 * DAY),
+          },
+        ]),
+      ),
+    );
+    app.get(
+      `${base}/retention/template/versions/:a/diff/:b`,
+      withSession((req, res) =>
+        res.json({
+          from: Number(req.params.a),
+          to: Number(req.params.b),
+          changes: { 'community.posts': { from: 90, to: 180 } },
+        }),
+      ),
     );
 
     // templates, calendar, profile
@@ -924,11 +1060,14 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
         }),
       ),
     );
-    app.post(
+    app.get(
       `${base}/audit/export`,
       withSession((req, res, user) => {
-        if (!confirmed(req, res, user)) return;
-        res.type('text/csv').send('seq,action\n');
+        if ((elevations.get(user.id) ?? 0) <= Date.now())
+          return problem(res, 403, 'USERS_PRIVACY_ELEVATION_REQUIRED', 'Elevation required.');
+        const table = req.query.table === 'ACCESS' ? 'ACCESS' : 'AUDIT';
+        const rows = state.audit.map(e => [e.seq, e.action, e.actor_id, e.created_at].join(','));
+        res.type('text/csv').send(`seq,action,actor,at\n${rows.join('\n')}\n# ${table}\n`);
       }),
     );
 
@@ -1115,6 +1254,42 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     );
   }
 
+  // platform: expected services and restores (PR 3 contract)
+  app.get(
+    '/api/users/platform/privacy/services',
+    withSession((_req, res) => res.json(state.services)),
+  );
+  app.put(
+    '/api/users/platform/privacy/services/:service',
+    withSession((req, res, user) => {
+      if (!confirmed(req, res, user)) return;
+      const service = state.services.find(item => item.service === req.params.service);
+      if (!service) return problem(res, 404, 'ROUTE_NOT_FOUND', 'Not found.');
+      if (service.service === 'users' && req.body.status === 'DISABLED')
+        return problem(res, 409, 'USERS_DATA_REQUEST_INVALID_STATE', 'users cannot be disabled.');
+      const hours = req.body.response_timeout_hours;
+      if (hours !== undefined && !(Number.isInteger(hours) && hours >= 1 && hours <= 720))
+        return problem(res, 400, 'VALIDATION_ERROR', 'Timeout out of range.');
+      service.status = req.body.status ?? service.status;
+      if (req.body.flows) service.flows = req.body.flows;
+      if (hours !== undefined) service.response_timeout_hours = hours;
+      service.updated_at = iso(Date.now());
+      res.json(service);
+    }),
+  );
+  app.get(
+    '/api/users/platform/privacy/restores',
+    withSession((_req, res) => res.json(state.restores)),
+  );
+  app.get(
+    '/api/users/platform/privacy/restores/:id',
+    withSession((req, res) => {
+      const run = state.restores.find(item => item.id === req.params.id);
+      if (!run) return problem(res, 404, 'ROUTE_NOT_FOUND', 'Not found.');
+      res.json(run);
+    }),
+  );
+
   // platform maintenance (PR 3 contract)
   app.post(
     '/api/users/platform/privacy/retention-sweeps',
@@ -1128,7 +1303,16 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
     '/api/users/platform/privacy/restores',
     withSession((req, res, user) => {
       if (!confirmed(req, res, user, { scope: 'RESTORE' })) return;
-      res.json({ reapplied: state.requests.filter(r => r.status === 'CONFIRMED_BY_ALL').length });
+      const reapplied = state.requests.filter(r => r.status === 'CONFIRMED_BY_ALL').length;
+      state.restores.unshift({
+        id: randomUUID(),
+        status: 'COMPLETED',
+        started_by: user.id,
+        started_at: iso(Date.now()),
+        finished_at: iso(Date.now()),
+        reapplied,
+      });
+      res.json({ reapplied });
     }),
   );
   app.post(

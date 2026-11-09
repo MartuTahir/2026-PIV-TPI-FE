@@ -40,6 +40,7 @@ import { elevationMinutesLeft } from '../../data-access/deadline';
 import { PrivacyConsoleApi } from '../../data-access/privacy-console.api';
 import { PrivacyElevationService } from '../../data-access/privacy-elevation.service';
 import type {
+  Preview,
   PrivacyDecision,
   PrivacyScope,
   SealedIdentityReveal,
@@ -60,6 +61,9 @@ export const DECISION_NORMS = [
 ] as const;
 
 const TAB_IDS = ['identity', 'terms', 'inventory', 'decision', 'execution'] as const;
+
+/** Why an answer that is not a clean success may close anyway. */
+const JUSTIFICATION_CODES = ['UNCLASSIFIED_DATA', 'SERVICE_ERROR', 'LEGAL_BASIS', 'OTHER'] as const;
 
 /**
  * Detail of a request for a resolver, in tabs: identity (needs the 10-minute privacy elevation),
@@ -113,15 +117,18 @@ export class RequestDrawerComponent {
   private readonly inventoryId = computed(() =>
     this.tab() === 'inventory' && this.elevated() ? this.requestId() : null,
   );
-  private readonly previewId = computed(() => (this.tab() === 'terms' ? this.requestId() : null));
-  private readonly executionId = computed(() =>
+  private readonly executionsId = computed(() =>
     this.tab() === 'execution' ? this.requestId() : null,
   );
 
   protected readonly detail = this.api.detailResource(this.scope, this.requestId);
   protected readonly inventory = this.api.inventoryResource(this.scope, this.inventoryId);
-  protected readonly preview = this.api.previewResource(this.scope, this.previewId);
-  protected readonly execution = this.api.executionResource(this.scope, this.executionId);
+  protected readonly executions = this.api.executionsResource(this.scope, this.executionsId);
+  private readonly templateResource = this.api.templateResource(this.scope);
+  /** The dry run the resolver asked for; it is never kept when the request changes. */
+  protected readonly preview = signal<Preview | null>(null);
+  protected readonly previewFailed = signal(false);
+  protected readonly previewing = signal(false);
   private readonly elevation = inject(PrivacyElevationService);
   protected readonly elevationExpiresAt = computed(() => this.elevation.expiresAt(this.scope()));
   private readonly now = signal(new Date());
@@ -130,8 +137,12 @@ export class RequestDrawerComponent {
   protected readonly justification = signal('');
   /** Why the identity is unsealed: only the reveal sends it. */
   protected readonly cause = signal('');
-  /** Why an unclassified datum may close anyway: only the justification of the execution sends it. */
-  protected readonly executionJustification = signal('');
+  /** The response being justified (`<executionId>:<service>:<phase>`), with its code and note. */
+  protected readonly justifying = signal<string | null>(null);
+  protected readonly justifyCode = signal('');
+  protected readonly justifyNote = signal('');
+  /** The note of the two steps done by hand: telling the recipients and delivering. */
+  protected readonly stepNote = signal('');
   protected readonly reveal = signal<SealedIdentityReveal | null>(null);
 
   constructor() {
@@ -144,7 +155,12 @@ export class RequestDrawerComponent {
       untracked(() => {
         this.reveal.set(null);
         this.cause.set('');
-        this.executionJustification.set('');
+        this.justifying.set(null);
+        this.justifyCode.set('');
+        this.justifyNote.set('');
+        this.stepNote.set('');
+        this.preview.set(null);
+        this.previewFailed.set(false);
         this.decision.set('');
         this.norm.set('');
         this.justification.set('');
@@ -165,7 +181,11 @@ export class RequestDrawerComponent {
 
   protected readonly open = computed(() => this.requestId() !== null);
   protected readonly request = computed(() => this.detail.value()?.request);
-  protected readonly canAct = computed(() => this.detail.value()?.canAct === true);
+  /** Nobody resolves their own request: the back end says it and each row carries `is_own`. */
+  protected readonly canAct = computed(
+    () => this.detail.value()?.canAct === true && this.request()?.isOwn !== true,
+  );
+  protected readonly templateTerms = computed(() => this.templateResource.value()?.terms);
   protected readonly elevated = computed(
     () => (this.detail.value()?.elevated ?? false) && this.minutesLeft() > 0,
   );
@@ -237,7 +257,7 @@ export class RequestDrawerComponent {
 
   protected readonly inventoryColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    return ['service', 'data', 'category', 'proposed', 'flags'].map(key => ({
+    return ['service', 'data', 'category', 'proposed', 'term', 'recipients', 'flags'].map(key => ({
       key,
       header: this.i18n.t(`privacy.drawer.inventory.${key}`),
       priority: key === 'service' || key === 'data' ? ('primary' as const) : ('secondary' as const),
@@ -246,20 +266,57 @@ export class RequestDrawerComponent {
 
   protected readonly inventoryRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    return (this.inventory.value() ?? []).map(item => ({
-      id: `${item.service}-${item.dataKey}`,
-      service: this.i18n.t(`privacy.services.${item.service}`),
-      data: this.i18n.t(`privacy.dataKeys.${item.dataKey}`),
-      category: this.i18n.t(`privacy.categories.${item.category}.name`),
-      proposed: this.i18n.t(`privacy.actions.${item.proposedAction}`),
+    return (this.inventory.value()?.entries ?? []).map(entry => ({
+      id: `${entry.service}-${entry.dataKey}`,
+      service: this.label('privacy.services', entry.service),
+      data: this.label('privacy.dataKeys', entry.dataKey),
+      category: this.label('privacy.categories', `${entry.category}.name`, String(entry.category)),
+      proposed: this.label('privacy.actions', entry.action),
+      term:
+        entry.termDays === null
+          ? this.i18n.t('privacy.terms.noLimit')
+          : entry.termDays === 0
+            ? this.i18n.t('privacy.terms.immediate')
+            : this.i18n.t('privacy.terms.days', { days: entry.termDays }),
+      recipients: entry.recipients ?? '',
       flags: [
-        item.unclassified ? this.i18n.t('privacy.drawer.inventory.unclassified') : '',
-        item.blockedByHold ? this.i18n.t('privacy.drawer.inventory.hold') : '',
+        entry.integrated ? '' : this.i18n.t('privacy.drawer.inventory.notIntegrated'),
+        entry.blockedByHold ? this.i18n.t('privacy.drawer.inventory.hold') : '',
       ]
         .filter(Boolean)
         .join(' · '),
     }));
   });
+
+  protected readonly proposal = computed(() => this.inventory.value()?.proposal ?? null);
+
+  protected readonly previewColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['service', 'category', 'target', 'rows', 'status'].map(key => ({
+      key,
+      header: this.i18n.t(`privacy.drawer.preview.${key}`),
+      priority: key === 'service' || key === 'rows' ? ('primary' as const) : ('secondary' as const),
+    }));
+  });
+
+  protected readonly previewRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return (this.preview()?.lines ?? []).map((line, index) => ({
+      id: `${index}-${line.service}-${line.target}`,
+      service: this.label('privacy.services', line.service),
+      category: this.label('privacy.categories', `${line.category}.name`, String(line.category)),
+      target: line.target,
+      rows: line.rows,
+      status: this.label('privacy.drawer.preview.states', line.status),
+    }));
+  });
+
+  /** A text of the dictionary, or the raw code when this version does not know it. */
+  private label(prefix: string, key: string, fallback = key): string {
+    const full = `${prefix}.${key}`;
+    const text = this.i18n.t(full);
+    return text === full ? fallback : text;
+  }
 
   protected readonly decisionReady = computed(() => {
     const decision = this.decision();
@@ -267,19 +324,36 @@ export class RequestDrawerComponent {
     return decision === 'APPROVE' || this.norm() !== '';
   });
 
-  protected readonly externalRecipients = computed(
-    () => this.execution.value()?.externalRecipients ?? [],
+  /** The execution being followed: the latest one that was not superseded by a newer one. */
+  protected readonly execution = computed(() => {
+    const list = this.executions.value() ?? [];
+    return [...list].reverse().find(item => item.status !== 'SUPERSEDED') ?? list.at(-1) ?? null;
+  });
+  protected readonly responses = computed(() => this.execution()?.responses ?? []);
+  protected readonly pendingIntegration = computed(
+    () => this.execution()?.pendingIntegration ?? [],
   );
-  protected readonly responses = computed(() => this.execution.value()?.responses ?? []);
-  protected readonly needsJustification = computed(() =>
-    this.responses().some(response => response.state === 'PARTIAL' && !response.justified),
+  protected readonly canResend = computed(() =>
+    ['OPEN', 'ATTENTION'].includes(this.execution()?.status ?? ''),
+  );
+  protected readonly justificationCodes = JUSTIFICATION_CODES;
+  protected readonly justificationOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return JUSTIFICATION_CODES.map(value => ({
+      value,
+      label: this.i18n.t(`privacy.drawer.execution.justification.codes.${value}`),
+    }));
+  });
+  /** With an official channel, the delivery is recorded before the request is marked informed. */
+  protected readonly needsDelivery = computed(
+    () => this.request()?.responseChannel === 'OFFICIAL_CHANNEL',
   );
 
   // ---- actions ---------------------------------------------------------------------------
 
   private after(): void {
     this.detail.reload();
-    this.execution.reload();
+    this.executions.reload();
     this.changed.emit();
   }
 
@@ -360,25 +434,103 @@ export class RequestDrawerComponent {
     });
   }
 
-  protected executionAction(
-    action: 'resend' | 'justify' | 'notify-external' | 'register-delivery' | 'mark-informed',
-    extra: { service?: string; recipient?: string } = {},
-  ): void {
+  /** Sends the same execution again to the services that have not answered. */
+  protected resend(): void {
+    const id = this.requestId();
+    const execution = this.execution();
+    if (!id || !execution) return;
+    this.flow.ask({
+      title: this.i18n.t('privacy.drawer.execution.resend.title'),
+      message: this.i18n.t('privacy.drawer.execution.resend.message'),
+      confirmLabelKey: 'privacy.drawer.execution.resend.button',
+      successKey: 'privacy.drawer.saved',
+      run: confirmation => this.api.resend(this.scope(), id, execution.id, confirmation),
+      done: () => this.after(),
+    });
+  }
+
+  protected startJustify(responseId: string): void {
+    this.justifying.set(responseId);
+    this.justifyCode.set('');
+    this.justifyNote.set('');
+  }
+
+  protected justify(): void {
+    const id = this.requestId();
+    const responseId = this.justifying();
+    if (!id || !responseId || !this.justifyCode() || this.justifyNote().trim().length < 5) return;
+    const justification = { code: this.justifyCode(), note: this.justifyNote().trim() };
+    this.flow.ask({
+      title: this.i18n.t('privacy.drawer.execution.justification.title'),
+      message: this.i18n.t('privacy.drawer.execution.justification.message'),
+      confirmLabelKey: 'privacy.drawer.execution.justification.button',
+      successKey: 'privacy.drawer.saved',
+      run: confirmation =>
+        this.api.justify(this.scope(), id, responseId, justification, confirmation),
+      done: () => {
+        this.justifying.set(null);
+        this.after();
+      },
+    });
+  }
+
+  /** Telling the external recipients and delivering are done by hand and recorded with a note. */
+  protected recordStep(step: 'external-recipients-notified' | 'delivery'): void {
+    const id = this.requestId();
+    const note = this.stepNote().trim();
+    if (!id || note.length < 5) return;
+    this.flow.ask({
+      title: this.i18n.t(`privacy.drawer.execution.steps.${step}.title`),
+      message: this.i18n.t(`privacy.drawer.execution.steps.${step}.message`),
+      confirmLabelKey: `privacy.drawer.execution.steps.${step}.button`,
+      successKey: 'privacy.drawer.saved',
+      run: confirmation => this.api.recordStep(this.scope(), id, step, note, confirmation),
+      done: () => {
+        this.stepNote.set('');
+        this.after();
+      },
+    });
+  }
+
+  protected markInformed(): void {
     const id = this.requestId();
     if (!id) return;
     this.flow.ask({
-      title: this.i18n.t(`privacy.drawer.execution.actions.${action}.title`),
-      message: this.i18n.t(`privacy.drawer.execution.actions.${action}.message`),
-      confirmLabelKey: `privacy.drawer.execution.actions.${action}.button`,
+      title: this.i18n.t('privacy.drawer.execution.informed.title'),
+      message: this.i18n.t('privacy.drawer.execution.informed.message'),
+      confirmLabelKey: 'privacy.drawer.execution.informed.button',
       successKey: 'privacy.drawer.saved',
-      run: confirmation =>
-        this.api.executionAction(this.scope(), id, action, confirmation, {
-          ...extra,
-          justification:
-            action === 'justify' ? this.executionJustification().trim() || undefined : undefined,
-        }),
+      run: confirmation => this.api.markInformed(this.scope(), id, confirmation),
       done: () => this.after(),
     });
+  }
+
+  /** A dry run: it changes nothing, and asks no confirmation, but the read is audited. */
+  protected runPreview(): void {
+    const id = this.requestId();
+    if (!id || this.previewing()) return;
+    this.previewing.set(true);
+    this.previewFailed.set(false);
+    this.api.preview(this.scope(), id).subscribe({
+      next: result => {
+        this.previewing.set(false);
+        this.preview.set(result);
+      },
+      error: () => {
+        this.previewing.set(false);
+        this.previewFailed.set(true);
+      },
+    });
+  }
+
+  /** Fills the decision with what the advisor proposes; the resolver still confirms it. */
+  protected useProposal(): void {
+    const proposal = this.proposal();
+    if (!proposal) return;
+    const decision = proposal.decision as PrivacyDecision;
+    if (!['APPROVE', 'APPROVE_PARTIAL', 'REJECT'].includes(decision)) return;
+    this.decision.set(decision);
+    this.tab.set('decision');
   }
 
   protected revealIdentity(): void {

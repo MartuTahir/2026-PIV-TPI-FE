@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericTable, type GenericTableColumn, type GenericTableRow } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
-import type { AppliedTerm, Term } from '../../data-access/privacy.models';
+import type { Term } from '../../data-access/privacy.models';
 
 /**
  * What happens to each data category with the terms of the institution: the table the person
@@ -28,7 +28,7 @@ import type { AppliedTerm, Term } from '../../data-access/privacy.models';
 export class AppliedTermsTableComponent {
   protected readonly i18n = inject(I18nPort);
 
-  readonly terms = input<readonly (Term | AppliedTerm)[] | undefined>();
+  readonly terms = input<readonly Term[] | undefined>();
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();

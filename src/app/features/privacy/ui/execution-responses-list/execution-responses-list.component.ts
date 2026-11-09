@@ -12,31 +12,36 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { ExecutionResponse, MicroState } from '../../data-access/privacy.models';
+import type { ExecutionResponse } from '../../data-access/privacy.models';
 
-const TONES: Record<MicroState, 'success' | 'danger' | 'gold' | 'neutral' | 'primary'> = {
+type Tone = 'success' | 'danger' | 'gold' | 'neutral' | 'primary';
+
+const TONES: Readonly<Record<string, Tone>> = {
   EXECUTED: 'success',
+  ACKNOWLEDGED: 'primary',
   NOT_APPLICABLE: 'neutral',
-  PENDING: 'primary',
   PARTIAL: 'gold',
   BLOCKED_BY_HOLD: 'gold',
   ERROR: 'danger',
   TIMED_OUT: 'danger',
 };
-const ICONS: Record<MicroState, GenericIconName> = {
+const ICONS: Readonly<Record<string, GenericIconName>> = {
   EXECUTED: 'check',
+  ACKNOWLEDGED: 'clock',
   NOT_APPLICABLE: 'minus',
-  PENDING: 'clock',
   PARTIAL: 'alert',
   BLOCKED_BY_HOLD: 'lock',
   ERROR: 'alert',
   TIMED_OUT: 'clock',
 };
+/** The answers that need the resolver before the execution can close. */
+const NEEDS_JUSTIFICATION = ['PARTIAL', 'ERROR', 'TIMED_OUT'];
 
 /**
- * Status of an execution, one row per service. Each state has an icon and a text besides its tone.
- * A service in error or timed out can be resent; one with an unclassified datum asks a justification;
- * a hold keeps the execution open until it is released, so it offers neither.
+ * The answers of the services of an execution. Each state has an icon and a text besides its tone.
+ * An answer that is partial (an unclassified datum), failed or never came can be justified; a hold
+ * keeps the execution open until it is released, so it offers nothing. Sending the execution again
+ * is an action of the whole execution, not of one row.
  */
 @Component({
   selector: 'app-execution-responses-list',
@@ -51,20 +56,20 @@ const ICONS: Record<MicroState, GenericIconName> = {
       [caption]="i18n.t('privacy.execution.caption')"
       [emptyMessage]="i18n.t('privacy.execution.empty')"
     >
-      <ng-template genericTableCell="state" let-row>
-        <generic-badge [tone]="tone(row['stateCode'])">
-          <generic-icon [name]="icon(row['stateCode'])" [size]="14" />
-          {{ 'privacy.execution.states.' + row['stateCode'] | t }}
+      <ng-template genericTableCell="stateName" let-row>
+        <generic-badge [tone]="tone(row['status'])">
+          <generic-icon [name]="icon(row['status'])" [size]="14" />
+          {{ row['statusText'] }}
         </generic-badge>
+        @if (row['justified']) {
+          <generic-badge tone="neutral" size="sm">
+            {{ 'privacy.execution.justified' | t }}
+          </generic-badge>
+        }
       </ng-template>
       <ng-template genericTableCell="actions" let-row>
-        @if (row['canResend']) {
-          <generic-button size="sm" variant="secondary" (click)="resend.emit(row['service'])">
-            {{ 'privacy.execution.resend' | t }}
-          </generic-button>
-        }
         @if (row['canJustify']) {
-          <generic-button size="sm" variant="secondary" (click)="justify.emit(row['service'])">
+          <generic-button size="sm" variant="secondary" (click)="justify.emit(row['id'])">
             {{ 'privacy.execution.justify' | t }}
           </generic-button>
         }
@@ -78,15 +83,15 @@ export class ExecutionResponsesListComponent {
   readonly responses = input<readonly ExecutionResponse[] | undefined>();
   /** The resolver can act; false for the requester or a read-only view. */
   readonly canAct = input(false);
-  readonly resend = output<string>();
+  /** The id of the answer to justify (`<executionId>:<service>:<phase>`). */
   readonly justify = output<string>();
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
       { key: 'serviceName', header: this.i18n.t('privacy.execution.service'), priority: 'primary' },
-      { key: 'state', header: this.i18n.t('privacy.execution.state'), priority: 'primary' },
-      { key: 'counts', header: this.i18n.t('privacy.execution.counts') },
+      { key: 'stateName', header: this.i18n.t('privacy.execution.state'), priority: 'primary' },
+      { key: 'results', header: this.i18n.t('privacy.execution.counts') },
       { key: 'actions', header: this.i18n.t('privacy.execution.actions') },
     ];
   });
@@ -94,26 +99,29 @@ export class ExecutionResponsesListComponent {
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const canAct = this.canAct();
-    return (this.responses() ?? []).map(response => ({
-      id: `${response.service}-${response.phase}`,
-      service: response.service,
-      serviceName: this.i18n.t(`privacy.services.${response.service}`),
-      stateCode: response.state,
-      state: response.state,
-      counts: Object.entries(response.counts ?? {})
-        .map(([key, value]) => `${key}: ${value}`)
-        .join(', '),
-      actions: '',
-      canResend: canAct && (response.state === 'ERROR' || response.state === 'TIMED_OUT'),
-      canJustify: canAct && response.state === 'PARTIAL' && !response.justified,
-    }));
+    return (this.responses() ?? []).map(response => {
+      const key = `privacy.execution.states.${response.status}`;
+      const text = this.i18n.t(key);
+      return {
+        id: response.id,
+        serviceName: this.i18n.t(`privacy.services.${response.service}`),
+        status: response.status,
+        // A state this version does not know is shown as it is, never as a missing key.
+        statusText: text === key ? response.status : text,
+        stateName: '',
+        justified: response.justified,
+        results: response.results ?? '',
+        actions: '',
+        canJustify: canAct && !response.justified && NEEDS_JUSTIFICATION.includes(response.status),
+      };
+    });
   });
 
-  protected tone(state: string): (typeof TONES)[MicroState] {
-    return TONES[state as MicroState] ?? 'neutral';
+  protected tone(status: unknown): Tone {
+    return TONES[String(status)] ?? 'neutral';
   }
 
-  protected icon(state: string): GenericIconName {
-    return ICONS[state as MicroState] ?? 'minus';
+  protected icon(status: unknown): GenericIconName {
+    return ICONS[String(status)] ?? 'minus';
   }
 }

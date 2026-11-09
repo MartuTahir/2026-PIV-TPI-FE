@@ -24,6 +24,7 @@ import { InboxTabComponent } from './tabs/inbox-tab.component';
 import { PendingTabComponent } from './tabs/pending-tab.component';
 import { ProfileTabComponent } from './tabs/profile-tab.component';
 import { RetentionTabComponent } from './tabs/retention-tab.component';
+import { ServicesTabComponent } from './tabs/services-tab.component';
 import { TemplatesTabComponent } from './tabs/templates-tab.component';
 
 interface ConsoleTab {
@@ -52,6 +53,7 @@ const TABS: readonly ConsoleTab[] = [
   { id: 'retention', capability: 'readPlatformRetention', scopes: ['platform'] },
   { id: 'batches', capability: 'executeDataBatches', scopes: ['admin'] },
   { id: 'inactivity', capability: 'readRetention', scopes: ['admin'] },
+  { id: 'services', capability: 'managePlatformPrivacyServices', scopes: ['platform'] },
   { id: 'maintenance', capability: 'executePlatformPrivacyRestores', scopes: ['platform'] },
   { id: 'audit', capability: 'readPrivacyAudit', scopes: ['admin'] },
   { id: 'audit', capability: 'readPlatformPrivacyAudit', scopes: ['platform'] },
@@ -77,6 +79,7 @@ const TABS: readonly ConsoleTab[] = [
     ProfileTabComponent,
     RetentionTabComponent,
     MaintenanceTabComponent,
+    ServicesTabComponent,
     TPipe,
     TemplatesTabComponent,
   ],

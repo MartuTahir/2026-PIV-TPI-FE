@@ -83,7 +83,7 @@ export interface DataRequest {
   readonly scopeDataKeys?: string | null;
   readonly createdAt: string;
   readonly timeline?: readonly TimelineEntry[];
-  /** TODO(PR 3): true when the console user is the requester; the row action is disabled. */
+  /** True when the console user is the requester: they never resolve their own request. */
   readonly isOwn?: boolean;
 }
 
@@ -239,45 +239,118 @@ export interface InboxQuery {
   readonly size: number;
 }
 
-// ---- TODO(PR 3): provisional types, mocked until the PR 3 OpenAPI is stable ----------------
+// ---- inventory, preview and executions (PR 3 contract) -----------------------------------
 
-export type MicroState =
-  'PENDING' | 'EXECUTED' | 'PARTIAL' | 'BLOCKED_BY_HOLD' | 'NOT_APPLICABLE' | 'ERROR' | 'TIMED_OUT';
-
-/** TODO(PR 3): response of one expected service for an execution. */
-export interface ExecutionResponse {
-  readonly service: string;
-  readonly phase: 'EXECUTION' | 'EXPIRY';
-  readonly state: MicroState;
-  readonly counts?: Readonly<Record<string, number>>;
-  readonly justified?: boolean;
-}
-
-/** TODO(PR 3): execution of an approved request. */
-export interface ExecutionStatus {
-  readonly executionId: string;
-  readonly closing: boolean;
-  readonly responses: readonly ExecutionResponse[];
-  readonly externalRecipients: readonly { readonly name: string; readonly notified: boolean }[];
-  readonly deliveryRegistered: boolean;
-}
-
-/** TODO(PR 3): inventory row of a micro with the advisor's proposed decision. */
-export interface InventoryItem {
-  readonly service: string;
+export interface InventoryEntry {
   readonly dataKey: string;
-  readonly category: DataCategory;
-  readonly proposedAction: string;
-  readonly termDays: number | null;
-  readonly unclassified?: boolean;
-  readonly blockedByHold?: boolean;
-}
-
-export interface AppliedTerm {
-  readonly dataKey: string;
-  readonly category: DataCategory;
+  readonly service: string;
+  readonly section?: string;
+  readonly category: string;
   readonly action: string;
   readonly termDays: number | null;
+  readonly recipients?: string | null;
+  readonly integrated: boolean;
+  readonly blockedByHold: boolean;
+}
+
+export interface InventoryHold {
+  readonly id: string;
+  readonly status: string;
+  readonly reasonCode: string;
+}
+
+/** What the advisor proposes to decide, with the reasons, from the inventory and the holds. */
+export interface Proposal {
+  readonly decision: string;
+  readonly norm?: string | null;
+  readonly reasons: readonly string[];
+}
+
+export interface Inventory {
+  readonly requestId: string;
+  readonly entries: readonly InventoryEntry[];
+  readonly holds: readonly InventoryHold[];
+  readonly proposal?: Proposal | null;
+}
+
+export type PreviewLineStatus = 'COUNTED' | 'NO_PREVIEW' | 'PENDING_INTEGRATION';
+
+/** A dry run: how many rows each service would touch. It changes nothing. */
+export interface PreviewLine {
+  readonly service: string;
+  readonly category: string;
+  readonly target: string;
+  readonly rows: number;
+  readonly status: string;
+}
+
+export interface Preview {
+  readonly requestId: string;
+  readonly lines: readonly PreviewLine[];
+}
+
+export type ExecutionStatusCode =
+  'OPEN' | 'ATTENTION' | 'BLOCKED_BY_HOLD' | 'COMPLETED' | 'SUPERSEDED';
+
+/** The answer of one expected service; `id` is `<executionId>:<service>:<phase>`. */
+export interface ExecutionResponse {
+  readonly id: string;
+  readonly service: string;
+  readonly phase: string;
+  readonly status: string;
+  readonly results?: string | null;
+  readonly receivedAt?: string | null;
+  readonly justified: boolean;
+}
+
+export interface Execution {
+  readonly id: string;
+  readonly type: string;
+  readonly status: string;
+  readonly supersedesId?: string | null;
+  readonly expectedServices: readonly string[];
+  readonly pendingIntegration: readonly string[];
+  readonly resendCount: number;
+  readonly lastSentAt?: string | null;
+  readonly openedAt?: string | null;
+  readonly responses: readonly ExecutionResponse[];
+}
+
+export interface Justification {
+  readonly code: string;
+  readonly note: string;
+}
+
+export interface TemplateVersion {
+  readonly version: number;
+  readonly status: string;
+  readonly createdBy?: string | null;
+  readonly publishedAt?: string | null;
+}
+
+export interface TemplateDiff {
+  readonly from: number;
+  readonly to: number;
+  readonly changes: Readonly<Record<string, { readonly from: unknown; readonly to: unknown }>>;
+}
+
+export type ServiceStatus = 'ENABLED' | 'PENDING_INTEGRATION' | 'DISABLED';
+
+export interface ExpectedService {
+  readonly service: string;
+  readonly status: string;
+  readonly flows: readonly string[];
+  readonly responseTimeoutHours?: number | null;
+  readonly updatedAt?: string | null;
+}
+
+export interface RestoreRun {
+  readonly id: string;
+  readonly status: string;
+  readonly startedBy?: string | null;
+  readonly startedAt: string;
+  readonly finishedAt?: string | null;
+  readonly reapplied?: number | null;
 }
 
 /** The functions a person may object to at once; any other objection goes through a request. */
