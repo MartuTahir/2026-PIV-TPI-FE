@@ -111,6 +111,9 @@
       @if (rubricId() && cases().length) {
         <p class="hint">{{ 'calibrationFlow.launch.casesHint' | t }}</p>
       }
+      @if (profileChange()) {
+        <p class="hint">{{ 'calibrationFlow.launch.profileChange' | t }}</p>
+      }
       @if (canLaunch() && !modelReady() && models.options().length) {
         <p class="hint">{{ 'calibrationFlow.model.needChoice' | t }}</p>
       }

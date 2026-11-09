@@ -37465,7 +37465,8 @@
       "publishing": "Publicando…",
       "published": "Se publicó la versión {{ version }} del set de casos. Ya podés calibrar con ella.",
       "relaunched": "Se publicó la versión {{ version }} del set de casos y empezó la calibración nueva.",
-      "relaunchFailed": "Se publicó la versión {{ version }} del set de casos, pero no se pudo iniciar la calibración. Lanzala desde acá."
+      "relaunchFailed": "Se publicó la versión {{ version }} del set de casos, pero no se pudo iniciar la calibración. Lanzala desde acá.",
+      "waitingModels": "Esperando la lista de modelos para poder publicar."
     },
     "external": {
       "title": "Usá una IA externa",
@@ -37635,6 +37636,7 @@
       "noCases": "Sin casos de prueba",
       "noCasesError": "Esta rúbrica todavía no tiene casos de prueba. Creale casos nuevos para poder calibrarla.",
       "profileSaved": "El perfil institucional ya quedó con esta rúbrica y estos casos, pero la calibración no arrancó.",
+      "profileChange": "Lanzar con esta rúbrica y estos casos cambia el perfil institucional de la plataforma.",
       "casesHint": "Solo aparecen los casos de prueba preparados para la rúbrica elegida.",
       "newCases": "Casos de prueba nuevos",
       "launch": "Lanzar",

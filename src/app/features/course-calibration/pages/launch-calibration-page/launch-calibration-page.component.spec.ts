@@ -681,6 +681,18 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(calls).toEqual(['start']);
   });
 
+  it('starts on the cases of the saved profile, not on a newer set, and does not rewrite it', () => {
+    render();
+
+    expect(page.rubricId()).toBe('t1');
+    expect(page.casesId()).toBe('g1');
+
+    page.launch();
+
+    expect(profileApi.configure).not.toHaveBeenCalled();
+    expect(calls).toEqual(['start']);
+  });
+
   it('saves the profile first when the admin changed it', () => {
     render();
     page.rubricId.set('t3');

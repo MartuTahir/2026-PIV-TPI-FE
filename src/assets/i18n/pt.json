@@ -37462,7 +37462,8 @@
       "publishing": "Publicando…",
       "published": "A versão {{ version }} do conjunto de casos foi publicada. Você já pode calibrar com ela.",
       "relaunched": "A versão {{ version }} do conjunto de casos foi publicada e a nova calibração começou.",
-      "relaunchFailed": "A versão {{ version }} do conjunto de casos foi publicada, mas não foi possível iniciar a calibração. Inicie-a daqui."
+      "relaunchFailed": "A versão {{ version }} do conjunto de casos foi publicada, mas não foi possível iniciar a calibração. Inicie-a daqui.",
+      "waitingModels": "Aguardando a lista de modelos para publicar."
     },
     "external": {
       "title": "Use uma IA externa",
@@ -37632,6 +37633,7 @@
       "noCases": "Sem casos de teste",
       "noCasesError": "Esta rubrica ainda não tem casos de teste. Crie casos novos para poder calibrá-la.",
       "profileSaved": "O perfil institucional já ficou com esta rubrica e estes casos, mas a calibração não começou.",
+      "profileChange": "Lançar com esta rubrica e estes casos altera o perfil institucional da plataforma.",
       "casesHint": "Só aparecem os casos de teste preparados para a rubrica escolhida.",
       "newCases": "Casos de teste novos",
       "launch": "Lançar",

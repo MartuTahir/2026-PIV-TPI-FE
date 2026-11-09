@@ -37462,7 +37462,8 @@
       "publishing": "Publishing…",
       "published": "Version {{ version }} of the test-case set was published. You can calibrate with it now.",
       "relaunched": "Version {{ version }} of the test-case set was published and the new calibration started.",
-      "relaunchFailed": "Version {{ version }} of the test-case set was published, but the calibration could not start. Launch it from here."
+      "relaunchFailed": "Version {{ version }} of the test-case set was published, but the calibration could not start. Launch it from here.",
+      "waitingModels": "Waiting for the list of models before publishing."
     },
     "external": {
       "title": "Use an external AI",
@@ -37632,6 +37633,7 @@
       "noCases": "No test cases",
       "noCasesError": "This rubric has no test cases yet. Create new cases for it to calibrate it.",
       "profileSaved": "The institutional profile now has this rubric and these cases, but the calibration did not start.",
+      "profileChange": "Launching with this rubric and these cases changes the platform's institutional profile.",
       "casesHint": "Only the test cases prepared for the chosen rubric are listed.",
       "newCases": "New test cases",
       "launch": "Launch",

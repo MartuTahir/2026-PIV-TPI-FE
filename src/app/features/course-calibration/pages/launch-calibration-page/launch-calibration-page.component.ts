@@ -43,11 +43,16 @@ import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-sup
 import {
   differenceByCriterion,
   RUN_STATUS_TONE,
+  startingCasesId,
   RunStatus,
   runStatus,
   StatusTone,
 } from '../../data-access/calibration-history-view';
-import { modelFailureKey } from '../../data-access/calibration-models';
+import {
+  modelFailureKey,
+  relaunchModelOf,
+  RelaunchRefusal,
+} from '../../data-access/calibration-models';
 import {
   ActivationPreview,
   CalibrationErrorCode,
@@ -190,7 +195,24 @@ export class LaunchCalibrationPageComponent {
   readonly cases = computed(() => this.scope.casesFor(this.rubricId()));
   /** The test cases are read: until then "no cases" would be a wrong thing to say. */
   readonly casesRead = computed(() => !!this.scope.cases.value());
-  readonly casesId = linkedSignal(() => this.cases()[0]?.id ?? '');
+  /** The cases of the calibration in use for its rubric, else the best ones of the rubric. */
+  readonly casesId = linkedSignal(() =>
+    // The saved cases belong to the saved rubric: another rubric starts on its own best cases.
+    startingCasesId(
+      this.cases(),
+      this.rubricId() === this.scope.activeRubricId() ? this.scope.currentCasesId() : null,
+    ),
+  );
+  /** The platform only: launching with this pair replaces the global institutional profile. */
+  readonly profileChange = computed(() => {
+    const savedCases = this.scope.currentCasesId();
+    return (
+      this.canLaunch() &&
+      !!savedCases &&
+      !!this.casesId() &&
+      (savedCases !== this.casesId() || this.scope.activeRubricId() !== this.rubricId())
+    );
+  });
 
   readonly rubricOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -689,16 +711,16 @@ export class LaunchCalibrationPageComponent {
    *   another one in its place: when it cannot be known or is gone, it says why and returns null.
    */
   private relaunchModel(run: HistoryRun): string | null {
-    const model = run.model_deployment_id;
-    const options = this.models.options();
-    if (this.models.failed() || options.length === 0) return this.refuseRelaunch('ModelsPending');
-    if (!model) return this.refuseRelaunch('ModelUnknown');
-    if (!options.some(item => item.id === model)) return this.refuseRelaunch('ModelGone');
-    return model;
+    const answer = relaunchModelOf(
+      run.model_deployment_id,
+      this.models.options(),
+      this.models.failed(),
+    );
+    return 'id' in answer ? answer.id : this.refuseRelaunch(answer.refusal);
   }
 
   /** Tells why it was not relaunched; the person launches it from the form with the model chosen. */
-  private refuseRelaunch(reason: 'ModelsPending' | 'ModelUnknown' | 'ModelGone'): null {
+  private refuseRelaunch(reason: RelaunchRefusal): null {
     const message = this.i18n.t(`calibrationFlow.history.relaunch${reason}`);
     this.launchError.set(message);
     this.toast.warning(message);
