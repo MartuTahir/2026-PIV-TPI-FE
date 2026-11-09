@@ -59,7 +59,7 @@ describe('CasesEditorComponent', () => {
     expect(cells[2].getAttribute('data-zone')).toBe('high');
   });
 
-  it('lets the teacher choose the level of the case, and clear it', () => {
+  it('lets the teacher choose the level of the case, and never leave it empty', () => {
     const select = fixture.debugElement.query(By.directive(GenericSelect))
       .componentInstance as GenericSelect;
     expect(select.value()).toBe('LOW');
@@ -70,8 +70,9 @@ describe('CasesEditorComponent', () => {
     ]);
     select.value.set('HIGH');
     expect(changes).toHaveBeenCalledWith({ index: 0, value: { ...cases[0], hint: 'HIGH' } });
+    // There is no empty option to go back to: a case keeps a level once it has one.
     select.value.set('');
-    expect(changes).toHaveBeenLastCalledWith({ index: 0, value: { ...cases[0], hint: null } });
+    expect(changes).toHaveBeenCalledTimes(1);
   });
 
   it('shows a case without level as such, asks to choose it and counts it as missing', () => {
@@ -81,7 +82,7 @@ describe('CasesEditorComponent', () => {
     expect(rows[0]).toContain('Sin nivel');
     expect(rows[0]).toContain('Faltan 2');
     expect(host().textContent).toContain('Elegí qué nivel es este caso');
-    expect(host().querySelector('generic-select')?.textContent).toContain('Elegí el nivel');
+    expect(host().querySelector('generic-select')?.textContent).not.toContain('Elegí el nivel');
   });
 
   it('opens a case from the grid and from the list', () => {
