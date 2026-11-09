@@ -32835,74 +32835,85 @@
       "flaggedCount": "{{ count }} en alerta"
     },
     "student": {
-      "hero": {
-        "levelUpTitle": "¡Subiste al nivel {{ level }} en {{ course }}!",
-        "levelUpBody": "Seguí así: cada desafío te acerca al próximo nivel.",
-        "welcomeTitle": "¡Bienvenido, {{ name }}! Te estaba esperando",
-        "welcomeIntro": "Acá vas a recorrer tus cursos, superar desafíos y juntar monedas e insignias.",
-        "welcomeBody": "Todavía no tenés cursos: pedile a tu profesor el enlace de invitación y arrancamos juntos.",
-        "firstTitle": "¡Ya estás en {{ course }}!",
-        "firstBody": "Tu primer desafío te espera. Completalo y ganás tus primeros XP y monedas.",
-        "firstAction": "Empezar",
-        "attemptTitle": "¡Hola, {{ name }}! Te quedó {{ title }} a medias",
-        "attemptBody": "Terminalo y seguís sumando XP en {{ course }}.",
-        "attemptAction": "Continuar",
-        "clearTitle": "¡Vas al día, {{ name }}! Estás a {{ xp }} XP del próximo nivel",
-        "clearBody": "No tenés nada pendiente. Seguí avanzando en {{ course }}.",
-        "clearAction": "Ir al curso"
+      "coursesTitle": "Mis cursos",
+      "summaryTitle": "Mi resumen",
+      "view": {
+        "group": "Vista de los cursos",
+        "cards": "Tarjeta",
+        "threeD": "3D"
       },
-      "tutorial": {
-        "open": "Ver cómo funciona",
-        "step": "Paso {{ step }} de {{ total }}",
-        "skip": "Saltar",
-        "next": "Siguiente",
-        "done": "Listo",
-        "title1": "Cada curso se recorre por secciones",
-        "body1": "Entrás desde Mis cursos y avanzás a tu ritmo. Yo te voy marcando qué sigue.",
-        "title2": "Los desafíos te dan XP",
-        "body2": "Cuando los superás, sumás XP y subís de nivel en ese curso.",
-        "title3": "Monedas e insignias",
-        "body3": "Con las monedas comprás en el Mercado. Las insignias quedan como tus logros.",
-        "title4": "Volvé seguido",
-        "body4": "Si tenés actividad seguida sumás racha. Acá te voy a contar siempre qué sigue."
+      "courses": {
+        "region": "Mis cursos",
+        "previous": "Ver cursos anteriores",
+        "next": "Ver cursos siguientes",
+        "level": "Nivel",
+        "lives": "Vidas",
+        "progress": "{{ percent }}% · Faltan {{ xp }} XP",
+        "progressAria": "Progreso de nivel en {{ course }}",
+        "emptyTitle": "Todavía no tenés cursos",
+        "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },
-      "remindersTitle": "Para no perderte",
-      "badgesTitle": "Tus últimas insignias",
-      "level": "Nivel {{ level }}",
-      "xpLeft": "Faltan {{ xp }} XP",
-      "reminders": {
-        "survey": "Tenés una encuesta pendiente",
-        "surveyHint": "{{ course }} · Necesaria para seguir avanzando",
-        "auction": "La subasta de {{ name }} termina en {{ hours }} h",
-        "auctionHint": "{{ course }}",
-        "goal": "La meta {{ name }} cierra en {{ hours }} h",
-        "goalHint": "{{ course }}",
-        "attendance": "Tu asistencia está en riesgo",
-        "attendanceHint": "{{ course }} · Revisá tus faltas",
-        "ranking": "Estás {{ position }}.º en el ranking",
-        "rankingHint": "{{ course }}"
-      },
-      "streak": "Racha de {{ days }} días",
-      "streakHint": "Entrá hoy para no perderla",
-      "passed": "Aprobado",
-      "failed": "Desaprobado",
-      "nearLevel": "¡A punto de subir!",
-      "subtitle": "Tus cursos, asistencias y resultados recientes en un solo lugar.",
-      "activeCourses": "Cursos activos",
-      "results": "Resultados recientes",
-      "resultsHint": "Entre los últimos intentos",
-      "inProgress": "Intentos iniciados",
-      "attendanceTitle": "Asistencia por curso",
-      "resultsTitle": "Últimos resultados",
-      "progressTitle": "Tu progreso",
-      "progressPending": "Todavía no hay datos de progreso para este curso.",
-      "progressMeta": "Nivel {{ level }} · {{ xp }} XP",
-      "noCourses": "Todavía no tenés cursos activos.",
-      "noAttempts": "Todavía no tenés intentos para mostrar.",
-      "untitled": "Desafío sin título",
-      "completed": "Intento corregido",
-      "continue": "Continuar intento",
-      "scoreNote": "Estas son notas de intentos; no representan la calificación final del curso."
+      "widgets": {
+        "grid": "Widgets de mi resumen",
+        "empty": "Hacé clic acá para agregar widgets",
+        "add": "Agregar widgets",
+        "menu": "Opciones de {{ title }}",
+        "resize": "Cambiar tamaño",
+        "remove": "Quitar widget",
+        "loading": "Cargando {{ title }}",
+        "sizeGroup": "Tamaño de {{ title }}",
+        "sizes": {
+          "mini": "Chico",
+          "medium": "Mediano",
+          "large": "Grande"
+        },
+        "addOne": "Agregar",
+        "addFor": "Agregar {{ title }} en tamaño {{ size }}",
+        "allAdded": "Ya agregaste todos los widgets.",
+        "move": "Mover {{ title }}, posición {{ position }} de {{ total }}. Arrastralo o usá las flechas.",
+        "moved": "{{ title }} quedó en la posición {{ position }} de {{ total }}.",
+        "removed": "Quitaste {{ title }}.",
+        "preview": {
+          "course": "Programación IV",
+          "grade1": "Parcial de normalización",
+          "grade2": "Trabajo práctico 2",
+          "survey": "Encuesta de cursada",
+          "item1": "Poción de vida",
+          "item2": "Pergamino de pista"
+        },
+        "grades": {
+          "title": "Calificaciones",
+          "description": "Las notas de tus últimos desafíos",
+          "action": "Ver intentos",
+          "delivered": "Entregado",
+          "empty": "Todavía no tenés desafíos calificados.",
+          "untitled": "Desafío sin título"
+        },
+        "attendance": {
+          "title": "Asistencia",
+          "description": "Tu asistencia en cada curso",
+          "detail": "{{ absences }} faltas de {{ classes }} clases",
+          "barFor": "Asistencia en {{ course }}",
+          "empty": "Todavía no se tomó asistencia en tus cursos."
+        },
+        "surveys": {
+          "title": "Encuestas pendientes",
+          "description": "Las encuestas que te faltan responder",
+          "action": "Ver encuestas",
+          "pending": "Pendiente",
+          "subtitle": "Encuestas por responder",
+          "empty": "No tenés encuestas por responder."
+        },
+        "backpack": {
+          "title": "Mochila",
+          "description": "Los ítems que tenés en cada curso",
+          "action": "Ver inventario",
+          "total": "{{ count }} ítems",
+          "more": "+ {{ count }} cursos más",
+          "itemsOf": "Ítems de {{ course }}",
+          "empty": "Tu mochila está vacía."
+        }
+      }
     },
     "professor": {
       "retry": "Reintentar",
