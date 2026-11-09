@@ -10642,6 +10642,7 @@
     "role": {
       "BACKEND": "Runs as backend",
       "FRONTEND": "Runs as frontend",
+      "PERSISTENCE": "Stores the data in an in-memory database",
       "INLINE": "Solved in the browser"
     },
     "function": {
@@ -38367,7 +38368,7 @@
           "csharp": ".NET server language; it can carry a frontend when the platform publishes one.",
           "angular": "Web interface in TypeScript; it needs a backend to serve it.",
           "h2": "In-memory database for a Java application.",
-          "sql-query": "A query challenge: it is the technology of the «SQL query» modality and is picked alone."
+          "sql-query": "A query challenge: it is the technology of the «SQL query» modality and is picked without other technologies."
         },
         "inlineTechnologies": {
           "default": "Language of the file the student reads; it is not run.",

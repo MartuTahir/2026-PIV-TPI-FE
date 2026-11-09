@@ -10642,6 +10642,7 @@
     "role": {
       "BACKEND": "Se ejecuta como backend",
       "FRONTEND": "Se ejecuta como frontend",
+      "PERSISTENCE": "Guarda los datos en una base en memoria",
       "INLINE": "Se resuelve en el navegador"
     },
     "function": {
@@ -38367,7 +38368,7 @@
           "csharp": "Lenguaje del servidor de .NET; puede llevar un frontend cuando la plataforma lo publica.",
           "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
           "h2": "Base de datos en memoria para una aplicación Java.",
-          "sql-query": "Desafío de consulta: es la tecnología de la modalidad «Consulta SQL» y se elige sola."
+          "sql-query": "Desafío de consulta: es la tecnología de la modalidad «Consulta SQL» y se elige sin otras tecnologías."
         },
         "inlineTechnologies": {
           "default": "Lenguaje del archivo que el alumno lee; no se ejecuta.",
