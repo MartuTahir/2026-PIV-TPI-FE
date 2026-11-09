@@ -50,6 +50,7 @@ import {
   GenericWidgetSize,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
@@ -117,6 +118,7 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
     GenericTitle,
     GenericWidgetGrid,
     GenericWidgetPicker,
+    OverlayFocusDirective,
     TPipe,
     VisionColorPipe,
   ],
