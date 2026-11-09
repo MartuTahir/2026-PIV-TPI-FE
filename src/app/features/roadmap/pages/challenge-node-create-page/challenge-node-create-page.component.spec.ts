@@ -2059,6 +2059,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('holds the navigation while a save is running so the publish is not cancelled', async () => {
+    expect(page.canLeave('/elsewhere')).toBe(true);
+
+    page.saving.set(true);
+
+    const held = page.canLeave('/elsewhere') as Promise<boolean>;
+    expect(held).toBeInstanceOf(Promise);
+    expect(page.pendingNavigation()).toBeNull();
+
+    page.saving.set(false);
+    fixture.detectChanges();
+
+    await expect(held).resolves.toBe(false);
+    expect(page.canLeave('/elsewhere')).toBe(true);
+  });
+
+  it('warns on browser unload while a save is running', () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    page.onBeforeUnload(event);
+    expect(event.defaultPrevented).toBe(false);
+
+    page.saving.set(true);
+    page.onBeforeUnload(event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('asks before leaving once something was typed', () => {
     expect(page.canLeave('/elsewhere')).toBe(true);
 

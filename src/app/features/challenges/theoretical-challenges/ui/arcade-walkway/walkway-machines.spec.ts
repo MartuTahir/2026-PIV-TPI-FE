@@ -197,7 +197,7 @@ describe('walkway machines (typewriter and calculator)', () => {
       expect(walkway.busy()).toBe(false);
     });
 
-    it('replaces "Seguir caminando" with "Entregar", which sends the pad and closes it (4.6)', () => {
+    it('replaces "Seguir caminando" with "Responder", which sends the pad and closes it (4.6)', () => {
       vi.useFakeTimers();
       const host = render();
       const answered = vi.fn();
@@ -215,7 +215,7 @@ describe('walkway machines (typewriter and calculator)', () => {
       }
 
       const deliver = Array.from(tools.querySelectorAll('button')).find(button =>
-        button.textContent?.includes('Entregar'),
+        button.textContent?.includes('Responder'),
       );
       deliver!.click();
       fixture.detectChanges();

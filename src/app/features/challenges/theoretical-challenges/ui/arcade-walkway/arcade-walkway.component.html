@@ -188,7 +188,8 @@
         [class.locked]="isLocked(i)"
         [class.cheer]="outcomeOf(i) === 'correct'"
         [class.shake]="outcomeOf(i) === 'incorrect' || outcomeOf(i) === 'penalized'"
-        [class.flip]="art().charactersFaceRight"
+        [class.flip]="character(i).facesRight ?? art().charactersFaceRight"
+        [style.--npc-scale]="character(i).scale ?? 1"
         [style.left.px]="screenLeft(npcX(i), levelOf(npcX(i)))"
         [style.bottom]="screenLift(npcX(i), levelOf(npcX(i)))"
         [mode]="'npc'"
@@ -236,10 +237,12 @@
           [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
           aria-hidden="true"
         ></div>
-      } @else if (hasScenicCheckpoint() && needsDesertCheckpoint(i)) {
+      } @else if ((hasScenicCheckpoint() || isClozeCheckpoint(i)) && needsDesertCheckpoint(i)) {
         <div
           arcadeChoiceDoor
           class="door choice-door skinned"
+          [class.meadow-checkpoint]="art().key === 'MEADOW'"
+          [meadow]="art().key === 'MEADOW'"
           [class.desert-checkpoint]="art().key === 'DESERT'"
           [class.cemetery-checkpoint]="art().key === 'CEMETERY'"
           [class.zombie-checkpoint]="art().key === 'ZOMBIE'"
@@ -255,8 +258,13 @@
           [class.chosen]="desertCheckpointAnswered(i)"
           [style.left.px]="screenLeft(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
           [style.bottom]="screenLift(desertCheckpointX(i), levelOf(desertCheckpointX(i)))"
+          [style.--checkpoint-art]="
+            art().key === 'MEADOW'
+              ? prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
+              : null
+          "
           [style.background-image]="
-            art().key === 'SPACE'
+            art().key === 'SPACE' || art().key === 'MEADOW'
               ? null
               : prop(desertCheckpointAnswered(i) ? 'chestOpen' : 'chestClosed')
           "
@@ -419,6 +427,7 @@
             [occupant]="itemCode(i, occupant(i, spot.right))"
             [image]="prop('box')"
             [style.background-image]="prop('barrel')"
+            [style.--matching-base-height]="art().matchingBaseHeight ?? 30"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
