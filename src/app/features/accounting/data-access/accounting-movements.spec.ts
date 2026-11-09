@@ -132,7 +132,7 @@ describe('accounting movements', () => {
       translateEs,
     );
 
-    expect(purchase.title).toBe('Compra en Mercado');
+    expect(purchase.title).toBe('Compra en la tienda');
     expect(movements[0].title).toBe('Desafío resuelto');
     expect(movements[1].title).toBe('Vida perdida en un desafío');
   });
@@ -322,7 +322,7 @@ describe('challenge title of a movement', () => {
       titles,
     );
 
-    expect(purchase.title).toBe('Compra en Mercado');
+    expect(purchase.title).toBe('Compra en la tienda');
   });
 
   it('finds the movement by the challenge title', () => {
@@ -811,7 +811,7 @@ describe('one row per transaction', () => {
       id: 'coins-c1',
       resource: 'coins',
       amount: -50,
-      title: 'Compra en Mercado - Escudo',
+      title: 'Compra en la tienda - Escudo',
     });
     expect(rows[0].legs?.map(leg => [leg.resource, leg.amount])).toEqual([['items', 1]]);
   });
@@ -825,7 +825,7 @@ describe('one row per transaction', () => {
       ],
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].title).toBe('Compra en Mercado - Escudo ×2');
+    expect(rows[0].title).toBe('Compra en la tienda - Escudo ×2');
     expect(rows[0].legs?.map(leg => leg.amount)).toEqual([2]);
   });
 
@@ -844,7 +844,7 @@ describe('one row per transaction', () => {
       translateEs,
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].title).toBe('Vida comprada en Mercado');
+    expect(rows[0].title).toBe('Vida comprada en la tienda');
     expect(rows[0].legs?.map(leg => [leg.resource, leg.amount])).toEqual([['lives', 1]]);
   });
 
@@ -945,8 +945,8 @@ describe('one row per transaction', () => {
       translateEs,
       new Set(['o-1']),
     );
-    expect(rows[0].title).toBe('Compra en Mercado - Escudo');
-    expect(chest[0].title).toBe('Cofre de Mercado - Escudo');
+    expect(rows[0].title).toBe('Compra en la tienda - Escudo');
+    expect(chest[0].title).toBe('Cofre de la tienda - Escudo');
   });
 
   it('leaves the prize of the map chest on its own: it is no Mercado order', () => {
@@ -982,7 +982,7 @@ describe('one row per transaction', () => {
       translateEs,
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, title: 'Cofre de Mercado' });
+    expect(rows[0]).toMatchObject({ id: 'coins-c1', amount: -50, title: 'Cofre de la tienda' });
     expect(rows[0].legs?.map(leg => leg.amount)).toEqual([30]);
   });
 

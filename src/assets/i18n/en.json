@@ -1564,7 +1564,7 @@
       },
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
-      "xpBoostMarketLink": "Get more in the marketplace"
+      "xpBoostMarketLink": "Get more in the shop"
     },
     "inline": {
       "title": "Student answer",
@@ -4366,7 +4366,7 @@
       "courses": "My courses",
       "challenges": "Challenges",
       "accounting": "Inventory",
-      "marketplace": "Marketplace",
+      "marketplace": "Shop",
       "roadmap": "Roadmap",
       "ranking": "Ranking",
       "chat": "Chat",
@@ -4376,7 +4376,7 @@
       "profile": "Profile",
       "economy": "Economy",
       "wallet": "Inventory",
-      "resources": "Resources",
+      "resources": "Wallet",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -4431,7 +4431,7 @@
       "theme": "Theme",
       "dark": "Dark",
       "light": "Light",
-      "equipment": "Equipment",
+      "equipment": "Backpack",
       "gitCredentials": "My Git credentials"
     },
     "roles": {
@@ -6813,7 +6813,7 @@
         "label": "Icon",
         "changeAria": "Change icon (current: shape {{ shape }}, {{ color }})",
         "panelTitle": "Choose the icon",
-        "panelNote": "It is saved with the offer and looks the same across the Market.",
+        "panelNote": "It is saved with the offer and looks the same across the shop.",
         "shapeTitle": "Shape",
         "colorTitle": "Colour",
         "shapeOption": "Shape {{ n }}",
@@ -6853,7 +6853,7 @@
         "GENERIC": "Could not cancel the purchase. Please try again."
       },
       "purchase": {
-        "CONNECTION": "We could not reach the market. Try again in a few seconds.",
+        "CONNECTION": "We could not reach the shop. Try again in a few seconds.",
         "GENERIC": "We could not process the purchase.",
         "ROLE_NOT_ALLOWED": "Your role cannot buy in the student storefront.",
         "OFFER_GONE": "This offer is no longer available.",
@@ -6868,14 +6868,14 @@
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
-        "NOT_ENROLLED_DESCRIPTION": "The market is reserved exclusively for students enrolled in this course. You cannot buy or browse offers without taking the subject.",
-        "NOT_ENROLLED_COURSE": "You are not taking the subject \"{{ course }}\". The market of this course is reserved only for its enrolled students.",
+        "NOT_ENROLLED_DESCRIPTION": "The shop is reserved exclusively for students enrolled in this course. You cannot buy or browse offers without taking the subject.",
+        "NOT_ENROLLED_COURSE": "You are not taking the subject \"{{ course }}\". The shop of this course is reserved only for its enrolled students.",
         "UNAVAILABLE_TITLE": "Your enrollment could not be verified",
         "UNAVAILABLE_DESCRIPTION": "The Courses service did not respond in time. No charge or reservation was made. Please try again in a few moments.",
         "RETRY": "Retry verification"
       },
       "market": {
-        "connect": "We could not reach the Market. Try again in a few moments.",
+        "connect": "We could not reach the shop. Try again in a few moments.",
         "status": "The request failed (status {{ status }})."
       },
       "closedNotice": {
@@ -6886,8 +6886,8 @@
       "forbidden": {
         "title": "You do not have permission to manage this storefront",
         "description": "Only course teachers, managers and administrators can manage its catalog.",
-        "back": "Back to the Market",
-        "heading": "Market management"
+        "back": "Back to the shop",
+        "heading": "Shop management"
       }
     },
     "catalog": {
@@ -6900,12 +6900,12 @@
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
-        "serviceUnavailable": "The Market is not available right now. Try again later.",
+        "serviceUnavailable": "The shop is not available right now. Try again later.",
         "generic": "We could not open the storefront. Please try again."
       },
       "thisCourse": "this course",
       "chooseCourseTitle": "Choose a course to open its storefront",
-      "chooseCourseBody": "Each course has its own market. Choose one to see its storefront.",
+      "chooseCourseBody": "Each course has its own shop. Choose one to see its storefront.",
       "chooseCourse": "Choose course",
       "heroTitle": "Gear up for your next mission",
       "heroBody": "Explore the rewards, compare their effects and choose how to power up your journey.",
@@ -6930,7 +6930,7 @@
         "typeLabel": "Type",
         "priceLabel": "Price",
         "affordable": "I can afford it",
-        "searchLabel": "Search the store",
+        "searchLabel": "Search the catalog",
         "clearSearch": "Clear search",
         "results": "{{ n }} items",
         "viewCards": "Cards",
@@ -7034,7 +7034,7 @@
         "defaultSubtitle": "What each cohort can buy with its coins. Choose one to publish or edit offers.",
         "studentHeading": "Economy",
         "studentSubtitle": "Each course has its own storefront and its own coins. Choose where you want to spend.",
-        "market": "Market",
+        "market": "Shop",
         "scopeActive": "Active",
         "scopeAll": "All",
         "scopeLabel": "Which cohorts to show",
@@ -7047,7 +7047,7 @@
         "loadFailedDescription": "Check your connection and try again.",
         "retry": "Retry",
         "noCoursesTitle": "You have no active courses",
-        "noCoursesDescription": "When you are enrolled in a course, you will be able to enter its market from here.",
+        "noCoursesDescription": "When you are enrolled in a course, you will be able to enter its shop from here.",
         "toMyClasses": "Go to my classes",
         "noActiveTitle": "You have no active cohorts",
         "noActiveDescription": "Draft or archived cohorts are still available in the full list.",
@@ -7055,7 +7055,7 @@
         "noCohortsTitle": "You have no associated cohorts",
         "noCohortsDescription": "You do not have any cohort to manage yet.",
         "toMyCourses": "Go to my courses",
-        "regionEnter": "Courses to enter the market",
+        "regionEnter": "Courses to enter the shop",
         "regionManage": "Cohorts available to manage",
         "paginationNav": "Pagination of",
         "pageLabel": "Page",
@@ -7119,8 +7119,8 @@
           "empty": "No rewards published",
           "unavailable": "Rewards not available",
           "balanceUnavailable": "Balance not available",
-          "enter": "Enter the market",
-          "see": "See the market",
+          "enter": "Enter the shop",
+          "see": "See the shop",
           "ofCourse": "of {{ name }}",
           "reserved": "reserved",
           "coinOne": "coin",
@@ -7128,11 +7128,11 @@
         }
       },
       "header": {
-        "market": "Market",
+        "market": "Shop",
         "subtitle": "What you buy here is only used in this course.",
         "walletTitle": "See movements in the Bank",
         "zonesAria": "Unit zones",
-        "sectionsAria": "Sections of the course market",
+        "sectionsAria": "Sections of the course shop",
         "backToWorld": "Back to the unit",
         "course": "Course",
         "coinOne": "coin",
@@ -7150,7 +7150,7 @@
         "goalsTitle": "There are no collaborative goals yet.",
         "goalsDescription": "They are goals the whole cohort completes as a team, pooling coins together.",
         "defaultTitle": "Coming soon to this course",
-        "defaultDescription": "This section of the market is not available yet."
+        "defaultDescription": "This section of the shop is not available yet."
       },
       "inventory": {
         "unavailableTitle": "Inventory not available",
@@ -7208,14 +7208,14 @@
       }
     },
     "resources": {
-      "summary": "Resource summary",
+      "summary": "Wallet summary",
       "lives": "Lives",
       "shields": "Shields",
       "items": "Items"
     },
     "header": {
       "tabs": {
-        "store": "Store",
+        "store": "Catalog",
         "chests": "Chests"
       },
       "wallet": {
@@ -7227,7 +7227,7 @@
       "coins": "{{ n }} coins"
     },
     "dashboard": {
-      "featured": "Market highlights",
+      "featured": "Shop highlights",
       "carouselRole": "carousel",
       "pageTitle": "Your effort opens new possibilities.",
       "pageSubtitle": "Trade your coins, join a goal, or find your next reward.",
@@ -7244,7 +7244,7 @@
       "next": "Next highlight",
       "noFeaturedTitle": "No highlights yet",
       "noFeaturedDescription": "Feature a shop item to show it here.",
-      "viewStore": "View the full shop",
+      "viewStore": "View the full catalog",
       "goalMiniEyebrow": "Together we get there",
       "chestMiniEyebrow": "A little surprise",
       "chestMiniTitle": "What’s in your next chest?",
@@ -8054,9 +8054,9 @@
     },
     "professor": {
       "nav": {
-        "eyebrow": "Course market",
-        "aria": "Course market sections",
-        "store": "Store",
+        "eyebrow": "Course shop",
+        "aria": "Course shop sections",
+        "store": "Catalog",
         "goals": "Collective goals",
         "auctions": "Auctions",
         "movements": "Movements",
@@ -8072,7 +8072,7 @@
         "sortLabel": "Sort offers",
         "publish": "Publish item",
         "noMatchHint": "Try another type or status, or clear the filters.",
-        "backToSection": "Back to Store",
+        "backToSection": "Back to catalog",
         "type": {
           "all": "All",
           "SHIELD": "Shields",
@@ -8451,7 +8451,7 @@
       }
     },
     "chests": {
-      "iconNote": "It is saved with the chest and is what students see in the Market.",
+      "iconNote": "It is saved with the chest and is what students see in the shop.",
       "iconChangeAria": "Change icon (current: {{ shape }}, {{ color }})",
       "iconShapes": {
         "classic": "Classic Chest",
@@ -8527,7 +8527,7 @@
           "discardingAction": "Discarding…",
           "editAction": "Edit chest",
           "publishConfirmTitle": "Publish chest?",
-          "publishConfirmMessage": "The chest will be available for students to purchase in the market.",
+          "publishConfirmMessage": "The chest will be available for students to purchase in the shop.",
           "deactivateConfirmTitle": "Deactivate chest?",
           "deactivateConfirmMessage": "Students will no longer be able to purchase this chest. You can reactivate it later.",
           "deleteConfirmTitle": "Discard the draft?",
@@ -8629,7 +8629,7 @@
           },
           "modals": {
             "publishTitle": "Publish the chest?",
-            "publishBody": "“{{ name }}” will be on sale in the course market. After that, its prizes and weights are fixed.",
+            "publishBody": "“{{ name }}” will be on sale in the course shop. After that, its prizes and weights are fixed.",
             "publishConfirm": "Publish",
             "publishKeep": "Not yet",
             "discardTitle": "Discard the draft?",
@@ -8907,8 +8907,8 @@
           "versionConflict": "Someone saved changes to this chest while you were editing it. Reload it to see the current version: what you changed here was not saved.",
           "stateConflict": "Someone published, deactivated or reactivated the chest while you had it open. Reload it to see how it is now: if you had changed something here, it was not saved.",
           "savedNote": "The changes were saved, though.",
-          "fieldsRejected": "The Market did not accept some of the data. We marked it on its step: fix it and try again.",
-          "fieldRejected": "The Market did not accept this value. Check it and try again.",
+          "fieldsRejected": "The shop did not accept some of the data. We marked it on its step: fix it and try again.",
+          "fieldRejected": "The shop did not accept this value. Check it and try again.",
           "refusedPrizes": "Prizes that cannot be given: {{ names }}.",
           "reloadedTitle": "We loaded the saved version of the chest",
           "reloadedMessage": "What you had changed was not saved. Check the chest and save it again.",
@@ -13633,7 +13633,7 @@
             "t05": "Practicals",
             "t07": "AI Evaluation and Feedback",
             "t08": "Bank and Lives",
-            "t09": "Marketplace and Store",
+            "t09": "Shop",
             "t10": "Roadmap and Modules",
             "t12": "Backoffice and Governance"
           },
@@ -15734,7 +15734,7 @@
         "courses": "Courses",
         "users": "Users",
         "accounting": "Economy",
-        "market": "Market"
+        "market": "Shop"
       },
       "courses": {
         "title": "Course Metrics",
@@ -15860,19 +15860,19 @@
           "step3": "Integrates transactions from the general ledger and administrative wallets."
         },
         "marketOverview": {
-          "title": "Market metrics",
+          "title": "Shop metrics",
           "step1": "Shows the coins spent on confirmed purchases, how many orders were confirmed or failed and how many courses sold something in the period.",
           "step2": "Tracks success rates between confirmed and failed orders to detect operational anomalies.",
-          "step3": "Data is retrieved from the centralized market service and filtered by the selected date range."
+          "step3": "Data is retrieved from the centralized shop service and filtered by the selected date range."
         }
       },
       "market": {
-        "title": "Market Metrics",
-        "caption": "Summary of sales and orders in institutional market",
+        "title": "Shop Metrics",
+        "caption": "Summary of sales and orders in institutional shop",
         "coursesWithSales": "Courses with sales",
         "coinsSpent": "Coins spent",
         "orderStatusChart": "Order distribution by status",
-        "error": "Failed to load market metrics.",
+        "error": "Failed to load shop metrics.",
         "confirmedOrders": "Confirmed orders",
         "failedOrders": "Failed orders",
         "orderSuccessRate": "Order success rate",
@@ -16014,7 +16014,7 @@
         "highlights": {
           "challenges": "Solve challenges to put what you learn into practice.",
           "roadmap": "Follow your path and progress on the roadmap.",
-          "explore": "Check the ranking, marketplace, and your notifications."
+          "explore": "Check the ranking, shop, and your notifications."
         },
         "staffHighlights": {
           "professor": {
@@ -16098,10 +16098,10 @@
   },
   "market": {
     "pressAction": "Press",
-    "enterShop": "or tap to enter the Market",
-    "openMarket": "or tap to open the Market",
+    "enterShop": "or tap to enter the shop",
+    "openMarket": "or tap to open the shop",
     "enterCta": "Enter the shop",
-    "openCta": "Go to the Market"
+    "openCta": "Go to the shop"
   },
   "ranking": {
     "settings": {
@@ -16761,13 +16761,13 @@
       "label": "Economy sections",
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
-      "wallet": "Resources",
-      "inventory": "Equipment"
+      "wallet": "Wallet",
+      "inventory": "Backpack"
     },
     "page": {
       "title": "Economy",
-      "wallet": "Resources",
-      "inventory": "Equipment",
+      "wallet": "Wallet",
+      "inventory": "Backpack",
       "loadingCourses": "Loading your courses...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
       "loadingEconomy": "Loading your economy...",
@@ -16775,7 +16775,7 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "backToWallet": "Back to resources",
+      "backToWallet": "Back to wallet",
       "backToChallenge": "Back to the challenge"
     },
     "recent": {
@@ -16907,11 +16907,11 @@
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
-      "saving": "Saving your equipment...",
-      "saveFailed": "We could not save your equipment. We reloaded the one you have.",
+      "saving": "Saving your backpack...",
+      "saveFailed": "We could not save your backpack. We reloaded the one you have.",
       "saveRejected": "Some items could not be equipped.",
       "saveBusy": "Your account is busy with another operation. Try saving again in a few seconds.",
-      "saveInactive": "Your account in this course is closed: you cannot change your equipment.",
+      "saveInactive": "Your account in this course is closed: you cannot change your backpack.",
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
@@ -16974,7 +16974,7 @@
       "label": "Course backpack"
     },
     "panel": {
-      "title": "Equipment",
+      "title": "Backpack",
       "items": "{{ count }} items",
       "equipped": "Equipped",
       "nothingEquipped": "You have not equipped any item yet.",
@@ -16985,8 +16985,8 @@
       "legend": "Legend",
       "detailHint": "Tap an item to see what it does and which challenges it applies to.",
       "owned": "You own {{ count }}",
-      "market": "Market",
-      "viewInventory": "View equipment"
+      "market": "Shop",
+      "viewInventory": "View backpack"
     },
     "movements": {
       "title": "Movements",
@@ -17001,7 +17001,7 @@
         "status": "Status",
         "reversed": "Reverted",
         "item": "Item bought",
-        "itemFallback": "Mercado item",
+        "itemFallback": "Shop item",
         "itemLoading": "Loading the item bought",
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
@@ -17085,14 +17085,14 @@
         }
       },
       "kinds": {
-        "chest": "Mercado chest",
+        "chest": "Shop chest",
         "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
         "coins": {
           "CHALLENGE_CREDIT": "Challenge completed",
-          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
-          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in the shop",
+          "AUCTION_WIN_DEBIT": "Auction won in the shop",
           "AUCTION_LOSING_BID_DEBIT": "Losing bid charged in an auction",
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
@@ -17106,7 +17106,7 @@
           "INITIAL_CREDIT": "Starting lives",
           "CHALLENGE_DEDUCT": "Life lost in a challenge",
           "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
-          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_PURCHASE_CREDIT": "Life bought in the shop",
           "LIFE_REVERSAL": "Reversal of a movement"
         },
         "xp": {
@@ -17125,7 +17125,7 @@
       "coins": {
         "title": "Coins",
         "step1": "Coins are what you earn on the platform and use to buy. The number you see is what you can spend right now.",
-        "step2": "You earn coins by passing challenges and spend them on Market purchases.",
+        "step2": "You earn coins by passing challenges and spend them on Shop purchases.",
         "step3": "If you have a purchase in progress, those coins are reserved: you cannot spend them and they are not counted in the number you see."
       },
       "auctionCoins": {
@@ -17142,7 +17142,7 @@
       "movements": {
         "title": "Movements",
         "step1": "Movements are the history of your coins, lives, XP and items. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
-        "step2": "“Challenge” is what a challenge moved: the coins and the XP you earned by passing, or the life you lost. When a teacher corrects a grade, the XP difference shows up as a correction and it can subtract. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
+        "step2": "“Challenge” is what a challenge moved: the coins and the XP you earned by passing, or the life you lost. When a teacher corrects a grade, the XP difference shows up as a correction and it can subtract. “Shop” is what a purchase moved: the coins you spent or the lives you bought.",
         "step3": "If a movement has an error, it is fixed with a reversal. Only an administrator can request it."
       },
       "items": {
@@ -17238,7 +17238,7 @@
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },
-      "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
+      "salesFailed": "We could not read the shop sales: some chests may show up as purchases.",
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
@@ -17327,7 +17327,7 @@
         "seeCoins": "See coin movements",
         "seeLives": "See life movements",
         "seeItems": "See item movements",
-        "seeMarket": "See market purchases"
+        "seeMarket": "See shop purchases"
       },
       "help": {
         "spent": {
@@ -18434,6 +18434,11 @@
         "all": "Every subject registered in your plan."
       },
       "tabsAria": "Filter by course cycle",
+      "card": {
+        "level": "Level",
+        "progress": "{{ percent }}% · {{ xp }} XP to go",
+        "progressAria": "Level progress in {{ course }}"
+      },
       "tabs": {
         "active": "In progress",
         "history": "History / Previous",
@@ -18830,7 +18835,7 @@
       "groups": "Groups",
       "settings": "Settings",
       "aiConsumption": "AI",
-      "market": "Market",
+      "market": "Shop",
       "inventory": "Inventory",
       "parameters": "Parameters",
       "community": "Community"
@@ -25509,7 +25514,7 @@
     "difficulty": "Difficulty",
     "difficultyXp": "Awards {{ xp }} base XP; the total may vary with performance.",
     "allowedItems": "Items allowed in the challenge",
-    "allowedItemsHint": "Pick the market items the student may use in this challenge.",
+    "allowedItemsHint": "Pick the shop items the student may use in this challenge.",
     "allowedItemsSelectAll": "Select all",
     "itemList": {
       "search": "Search by name",
@@ -25745,7 +25750,7 @@
       "difficulty": "Difficulty of the challenge and the XP it grants.",
       "lives": "Consumes a life per attempt, or recovers them.",
       "ai": "Whether the node uses the course AI, and which assistants it may ask for.",
-      "items": "Market items the student may use in this challenge.",
+      "items": "Shop items the student may use in this challenge.",
       "window": "The window when the node is open. Outside it the student sees the node but cannot open it."
     },
     "editResourceAria": "Edit {{ name }}",
@@ -26703,89 +26708,6 @@
       }
     }
   },
-  "inventoryRm": {
-    "effect": {
-      "ABSORB_FAILURE": "Shield: absorbs one failure",
-      "XP_MULTIPLIER": "XP multiplier",
-      "COIN_MULTIPLIER": "Coin multiplier"
-    },
-    "itemType": {
-      "SHIELD": "Shield",
-      "BOOST_XP": "XP booster",
-      "BOOST_COINS": "Coin booster",
-      "LIFE": "Extra life",
-      "LOOT_CHEST": "Chest"
-    },
-    "scope": {
-      "ALL": "All challenges",
-      "THEORETICAL_ONLY": "Theoretical only",
-      "PRACTICAL_ONLY": "Practical only",
-      "NO_EXAMS": "No exams"
-    },
-    "error": {
-      "notEnrolledTitle": "You are not enrolled in this course",
-      "notEnrolledBody": "That is why there is no inventory to show. If you think this is a mistake, tell the course teacher.",
-      "unavailableTitle": "Inventory not available",
-      "unavailableBody": "The inventory service is not answering right now. Try again in a few minutes.",
-      "unknownTitle": "The inventory could not be loaded",
-      "unknownBody": "Try again. If the problem continues, reload the page."
-    },
-    "title": "MY INVENTORY",
-    "lives": "{{ current }} of {{ max }} lives",
-    "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
-    "staleTitle": "Outdated data",
-    "staleDefault": "Accounting did not answer; the last known information is shown.",
-    "lastRead": "Last read: {{ at }}",
-    "retry": "try again",
-    "emptyTitle": "You have no items yet",
-    "emptyBody": "Items are earned by completing challenges.",
-    "page": "INVENTORY",
-    "back": "◀ Back",
-    "loading": "Loading inventory...",
-    "pageRetry": "Retry",
-    "blocked": {
-      "noCourseTitle": "Choose a course to see your inventory",
-      "noCourseBody": "Open the inventory from one of your courses: each course has its own.",
-      "chooseCourse": "Go to my courses",
-      "notStudentTitle": "The inventory is for students",
-      "notStudentBody": "Sign in with a student account to see your inventory."
-    },
-    "livesCurrent": "{{ current }} lives",
-    "livesOver": "{{ current }} lives (the course maximum is now {{ max }})",
-    "board": {
-      "title": "My backpack",
-      "hint": "Tap an item to add it to your team. Hover it or focus it to see what it does.",
-      "appliesTo": "Works in: {{ scope }}",
-      "owned": "You have {{ count }}",
-      "inTeam": "In your team: {{ count }}",
-      "total": "{{ items }} different items · {{ units }} units",
-      "tipPress": "Tap to add it to your team or take it out.",
-      "tipMore": "Tap to add another unit.",
-      "tipFull": "Your team is full. Take an item out to add this one.",
-      "tipRemove": "Tap to take it out of your team.",
-      "tipLocked": "Your data is out of date. Use “try again” above to refresh it.",
-      "type": "Challenge type",
-      "typeAny": "All"
-    },
-    "dock": {
-      "lives": "Lives",
-      "team": "Your team · {{ count }}",
-      "teamHint": "Tap an item of the team to take a unit out.",
-      "teamEmpty": "You have not picked any items yet.",
-      "full": "Your team is full. Take an item out to add another.",
-      "stale": "Your data is out of date. Use “try again” to refresh it before equipping.",
-      "equip": "Equip ({{ count }})",
-      "saveTeam": "Save team",
-      "saving": "Saving..."
-    },
-    "equipErrorTitle": "Could not equip",
-    "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
-    "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
-    "noneToEquipTitle": "You have no items to equip right now",
-    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
-    "reservedIn": "Held by: {{ titles }}",
-    "reservedUnknown": "Held by open attempts"
-  },
   "desktopGate": {
     "title": "This section requires a computer",
     "note": "It is not available on phones, tablets or small screens.",
@@ -26794,9 +26716,7 @@
   "roadmapShell": {
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
-    "streakLost": "No streak yet",
-    "lives": "{{ filled }} of {{ max }} lives",
-    "livesReserved": "reserved: {{ reserved }}"
+    "streakLost": "No streak yet"
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
@@ -30270,7 +30190,7 @@
       "CHALLENGES": "Challenges",
       "COURSES": "Courses",
       "CHAT": "Messages",
-      "MARKET": "Market",
+      "MARKET": "Shop",
       "COMMUNITY": "Community",
       "ACCOUNT": "Account",
       "SYSTEM": "System",
@@ -30288,7 +30208,7 @@
         "ALERTS": "Alerts",
         "BIENESTAR": "Wellbeing",
         "CHAT": "Messages",
-        "MARKET": "Market",
+        "MARKET": "Shop",
         "COMMUNITY": "Community",
         "SYSTEM": "System"
       },
@@ -30511,7 +30431,7 @@
           "ALERTS": "Alerts",
           "BIENESTAR": "Wellbeing",
           "CHAT": "Messages",
-          "MARKET": "Market",
+          "MARKET": "Shop",
           "COMMUNITY": "Community",
           "SYSTEM": "System"
         },
@@ -30691,7 +30611,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
         "step3Title": "3. Choose what you want to receive",
-        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Shop, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",
@@ -31774,7 +31694,7 @@
       "answers": {
         "title": "Community answers",
         "step1": "All answers are listed here sorted by score and relevance.",
-        "step2": "The question author or a teacher can mark the answer that solves the issue."
+        "step2": "Only the question author can mark the answer that solves the issue; teachers endorse answers through teacher validation."
       },
       "yourAnswer": {
         "title": "How to answer",
@@ -31796,6 +31716,17 @@
         "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
         "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
         "step3": "Teachers, managers and administrators see it; student moderators do not."
+      },
+      "forums": {
+        "title": "Forums management",
+        "step1": "Forums organize course posts into thematic spaces.",
+        "step2": "Use «+ New forum» to create a space and «Reorder forums» to organize the list.",
+        "step3": "An archived forum becomes read-only; only forums without posts can be deleted."
+      },
+      "validation": {
+        "title": "Teacher validation",
+        "step1": "«Validate» certifies with staff endorsement that an answer or resolution is technically correct.",
+        "step2": "The answer receives the «Validated by teacher» badge and is highlighted in the course feed."
       }
     },
     "moderation": {
@@ -34017,7 +33948,7 @@
       },
       "globalEconomy": {
         "title": "Global Economic Balance",
-        "caption": "Marketplace transaction volume and circulating coin supply",
+        "caption": "Shop transaction volume and circulating coin supply",
         "indicatorCol": "Economic Indicator",
         "totalCol": "Platform Total"
       }
@@ -35459,7 +35390,7 @@
         "course": "Courses",
         "organization": "Organization",
         "platform": "Platform",
-        "market": "Market",
+        "market": "Shop",
         "backoffice": "Backoffice"
       },
       "effect": {
@@ -36877,7 +36808,7 @@
     "ranking": "Ranking",
     "profile": "Profile",
     "inventory": "Inventory",
-    "equipment": "Equipment",
+    "equipment": "Backpack",
     "loading": "Loading…",
     "noCourse": "No course selected.",
     "notEnrolled": "You are not enrolled in this course.",
@@ -38438,7 +38369,7 @@
     "expirationHours": "Availability window (hours)",
     "expirationHoursHint": "Hours the chest remains available to be opened before expiring.",
     "infoCalloutTitle": "Spawn and automatic desynchronization",
-    "infoCalloutBody": "The chest will be available in the market of all course islands. Opening it on any island consumes the student's attempt. To prevent students from sharing the same unlock schedule, the system applies a continuous deterministic jitter (±25%) per student.",
+    "infoCalloutBody": "The chest will be available in the shop of all course islands. Opening it on any island consumes the student's attempt. To prevent students from sharing the same unlock schedule, the system applies a continuous deterministic jitter (±25%) per student.",
     "savedToast": "Chest configuration saved successfully.",
     "saveError": "Could not save chest configuration. Check your connection and try again.",
     "loadErrorTitle": "Error loading configuration",
@@ -38516,6 +38447,9 @@
       },
       "ai-usage": {
         "title": "AI usage"
+      },
+      "community": {
+        "title": "Community"
       }
     },
     "guides": {
@@ -39094,9 +39028,9 @@
       },
       "dashboards": {
         "title": "Dashboards",
-        "goal": "see the general indicators of the platform about users, courses, economy and market.",
+        "goal": "see the general indicators of the platform about users, courses, economy and shop.",
         "location": "Backoffice › Reports and audit › Dashboards",
-        "tip": "The period cannot include future dates. The data comes from the Users, Courses, Accounting and Market services.",
+        "tip": "The period cannot include future dates. The data comes from the Users, Courses, Accounting and Shop services.",
         "areas": {
           "0": {
             "title": "Users",
@@ -39111,7 +39045,7 @@
             "body": "The coins in circulation, issued and spent, and the lives of the students, compared by course."
           },
           "3": {
-            "title": "Market",
+            "title": "Shop",
             "body": "The coins spent on purchases, the confirmed and failed orders, and the courses with sales."
           }
         },
@@ -39539,6 +39473,106 @@
           "2": {
             "title": "Check the latency",
             "body": "A high p95 means that some calls take a long time. Domains without calls do not appear."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "How to search and browse posts",
+        "goal": "find questions from your cohort and locate those that already have answers.",
+        "tip": "«Resolved» means the author accepted an answer. The «Validated by teacher» badge indicates the course staff endorsed it.",
+        "steps": {
+          "0": {
+            "title": "Go to your course community",
+            "body": "Open your course and go to the «Community» section."
+          },
+          "1": {
+            "title": "Search questions",
+            "body": "Type in «Search questions». It searches for complete words in titles and content."
+          },
+          "2": {
+            "title": "Filter",
+            "body": "Under «Filters» choose «Forum», «Tag», and «Status» (All, Featured, Answered, Unanswered, Resolutions). Applied filters appear as chips; «Clear filters» removes them all."
+          },
+          "3": {
+            "title": "Change view",
+            "body": "Under «Explore» choose, for example, Popular, Recent, or Unanswered."
+          },
+          "4": {
+            "title": "Open a post",
+            "body": "Click its title to view the full thread."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "How to ask a question and attach files",
+        "goal": "share a question with your cohort, with supporting code or screenshots.",
+        "tip": "Before asking, search to see if someone already asked the same question. If a question duplicates another, moderation can mark it as duplicate.",
+        "steps": {
+          "0": {
+            "title": "Start your question",
+            "body": "Click «Ask»."
+          },
+          "1": {
+            "title": "Choose the forum",
+            "body": "Select the «Destination forum»."
+          },
+          "2": {
+            "title": "Write title and content",
+            "body": "The title must be between 10 and 255 characters. The content supports Markdown and has a «Preview» tab."
+          },
+          "3": {
+            "title": "Add tags and attachments",
+            "body": "Up to 5 optional tags, separated by commas or Enter. You can attach up to 10 files of up to 5 MB each (.java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg)."
+          },
+          "4": {
+            "title": "Publish your question",
+            "body": "Click «Publish question». You can also choose «Challenge resolution» if you want to share a solution to a completed challenge."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "How to reply, comment, vote, and accept an answer",
+        "goal": "help your peers and highlight useful answers.",
+        "tip": "You cannot vote on your own content. In a closed post, new answers are not accepted, and in a locked post, votes are not accepted either.",
+        "steps": {
+          "0": {
+            "title": "Reply",
+            "body": "Under «Join the conversation», write your answer and click «Publish answer»."
+          },
+          "1": {
+            "title": "Comment",
+            "body": "Use «Comment» to ask for a brief clarification about the question or an answer."
+          },
+          "2": {
+            "title": "Vote",
+            "body": "Use «Upvote» or «Downvote». Clicking again removes your vote."
+          },
+          "3": {
+            "title": "Accept solution",
+            "body": "If the question is yours, click «Accept answer» on the one that resolved your query."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "How to report inappropriate content",
+        "goal": "notify moderation when content violates community guidelines.",
+        "tip": "The author and the rest of the cohort do not see who reported, but moderation does. You cannot report the same content twice.",
+        "steps": {
+          "0": {
+            "title": "Click «Report»",
+            "body": "Click «Report» on the question, answer, or comment."
+          },
+          "1": {
+            "title": "Choose the reason",
+            "body": "Choose between Spam, Offensive, Duplicate, Inappropriate, or Other."
+          },
+          "2": {
+            "title": "Describe what happened",
+            "body": "The description is required if you select «Other»."
+          },
+          "3": {
+            "title": "Send report",
+            "body": "Click «Send». You will see the message «Thank you, we will review it»."
           }
         }
       }

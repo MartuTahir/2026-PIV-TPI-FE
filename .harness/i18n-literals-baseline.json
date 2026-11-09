@@ -34,7 +34,6 @@
   "src/app/features/roadmap/data-access/badges/badge-text.ts": 3,
   "src/app/features/roadmap/data-access/badges/badges.models.ts": 5,
   "src/app/features/roadmap/data-access/bank/in-memory-bank.adapter.ts": 2,
-  "src/app/features/roadmap/data-access/mocks/inventory.seed.ts": 3,
   "src/app/features/roadmap/data-access/mocks/seed.ts": 20,
   "src/app/features/roadmap/data-access/roadmap/in-memory-roadmap.adapter.ts": 20,
   "src/app/features/roadmap/data-access/roadmap/roadmap.models.ts": 4

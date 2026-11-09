@@ -6,7 +6,7 @@ import { ItemViewer3dComponent } from './item-viewer-3d.component';
 @Component({
   imports: [ItemViewer3dComponent],
   template: `
-    <app-item-viewer-3d label="Maleta de Angular" [modelUrl]="modelUrl">
+    <app-item-viewer-3d label="Mochila de Angular" [modelUrl]="modelUrl">
       <span class="art">mochila</span>
     </app-item-viewer-3d>
   `,
@@ -31,7 +31,7 @@ describe('ItemViewer3dComponent', () => {
     const viewer = host.querySelector('figure.viewer');
 
     expect(viewer?.getAttribute('role')).toBe('img');
-    expect(viewer?.getAttribute('aria-label')).toBe('Maleta de Angular');
+    expect(viewer?.getAttribute('aria-label')).toBe('Mochila de Angular');
     expect(host.querySelector('canvas')?.getAttribute('aria-hidden')).toBe('true');
   });
 

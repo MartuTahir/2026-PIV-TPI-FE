@@ -38,7 +38,7 @@ export interface WalletMovement {
   /** Signed change: positive credits, negative debits; 0 for an item movement of unknown type. */
   amount: number;
   /**
-   * What the movement was, from its kind: "Compra en Mercado", "Desafío resuelto". It already says
+   * What the movement was, from its kind: "Compra en la tienda", "Desafío resuelto". It already says
    * where the movement comes from, so the detail does not repeat it.
    */
   title: string;
@@ -644,8 +644,8 @@ function joinLegs(legs: readonly WalletMovement[]): WalletMovement[] {
 }
 
 /**
- * Title of a joined transaction: the kind of the debit and what it bought, "Compra en Mercado -
- * Escudo ×2". A life purchase already says it in its own title, "Vida comprada en Mercado".
+ * Title of a joined transaction: the kind of the debit and what it bought, "Compra en la tienda -
+ * Escudo ×2". A life purchase already says it in its own title, "Vida comprada en la tienda".
  */
 function transactionTitle(
   head: WalletMovement,
