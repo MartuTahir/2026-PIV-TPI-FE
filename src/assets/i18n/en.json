@@ -3808,7 +3808,7 @@
     "modality": "How it is solved and graded.",
     "language": "Challenge engine catalog.",
     "frontend": "Frontend framework or technology used with the selected language.",
-    "description": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
+    "description": "Written in Markdown (**bold**, *italic*, lists with -, links). The preview shows how it will look in Challenges.",
     "challengeCard": "What it is and when it is due",
     "rulesCard": "How grading works and what students earn",
     "ariaLabel": "Help about: {{ field }}",
@@ -22753,6 +22753,7 @@
       "risksLife": "Your next attempt risks a life.",
       "awaitingCorrection": "Your submission is pending correction. You will be able to try again once the correction finishes.",
       "openFromMap": "Open the challenge from the course map to start it.",
+      "goToMap": "Go to the course map",
       "errorTitle": "We could not load the challenge",
       "errorDescription": "Try again in a few seconds.",
       "retry": "Retry",
@@ -29229,10 +29230,10 @@
     "closeFile": "Close {{ path }}",
     "filePath": "File path",
     "folderPath": "Folder path",
-    "pathHint": "E.g.: Helper.java. Created in the indicated directory.",
+    "pathHint": "E.g.: Helper.java or tests/refactoring.yml. Created in the indicated directory.",
     "templateLabel": "Template",
     "folders": "Folders",
-    "invalidPath": "Enter a valid name without slashes or paths.",
+    "invalidPath": "Enter a valid relative path: no leading slash, no .. segments and no empty segments.",
     "invalidFolderPath": "Enter a valid folder path.",
     "pathExists": "This path already exists or conflicts with a file.",
     "invalidTemplatePath": "Use a valid Java class name and the .java extension.",
@@ -34883,7 +34884,7 @@
       "preview": "Preview",
       "showPreview": "Show preview",
       "hidePreview": "Hide preview",
-      "sourcePlaceholder": "Description (optional). Write or paste HTML: <p>, <ul>, <strong>, inline styles…"
+      "sourcePlaceholder": "Description (optional). You can use Markdown: **bold**, *italic*, lists with -, [links](https://…)"
     },
     "title": "Import or export"
   },

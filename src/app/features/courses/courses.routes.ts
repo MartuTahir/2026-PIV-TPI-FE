@@ -803,10 +803,10 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
-        // HU111: the professor's question bank of this course, with its editor, inside the course shell.
+        // #204: the course bank has its own permission; practical authoring does not open it.
         path: 'question-bank',
         title: () => inject(I18nPort).t('theoryBankUi.title'),
-        canMatch: [permissionGuard('authorChallenges')],
+        canMatch: [permissionGuard('readTheoreticalBank')],
         canActivate: [cohortProfessorGuard],
         children: [
           {
