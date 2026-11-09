@@ -746,18 +746,52 @@ export function registerLlmKeysMock(app, { requireSession }) {
       .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
       .slice(0, 3);
   app.locals.evaluatorCandidateIds = () => candidateDeployments().map(d => d.id);
-  // What a course can calibrate with: the candidates, and the default (the course's evaluator
-  // when it has one, else the platform's calibration target, else the evaluator in use).
+  // What a course can calibrate with (llm-service B1): the model assigned to the course first, then
+  // the one in use on the platform, then the candidates, each with its `source`; and the default
+  // (the course's evaluator when it has one, else the platform's calibration target, else the
+  // evaluator in use). `MOCK_LEGACY_CALIBRATION_MODELS=1` answers like the older back, which lists
+  // only the candidates (the course's model then travels as the default only).
+  const legacyModels = () => process.env.MOCK_LEGACY_CALIBRATION_MODELS === '1';
+  const calibrationModelItems = courseId => {
+    const candidates = candidateDeployments();
+    const view = (d, source, index) => ({
+      id: d.id,
+      provider_key: d.credential.provider_key,
+      credential_name: d.credential.display_name,
+      model_id: d.model_id,
+      candidate_slot: index >= 0 ? index + 1 : null,
+      ...(legacyModels() ? {} : { source }),
+    });
+    if (legacyModels()) return candidates.map((d, index) => view(d, 'CANDIDATE', index));
+    const own = deployment(courseState(courseId).EVALUATOR?.principal);
+    const active = deployment(state.evaluator.active);
+    const listed = [];
+    for (const [d, source] of [
+      [own, 'COURSE_ASSIGNED'],
+      [active, 'PLATFORM_ACTIVE'],
+    ]) {
+      if (d && !listed.some(item => item.id === d.id)) {
+        listed.push(
+          view(
+            d,
+            source,
+            candidates.findIndex(c => c.id === d.id),
+          ),
+        );
+      }
+    }
+    for (const d of candidates) {
+      if (!listed.some(item => item.id === d.id)) {
+        listed.push(view(d, 'CANDIDATE', candidates.indexOf(d)));
+      }
+    }
+    return listed;
+  };
+  app.locals.calibrationModelIds = courseId => calibrationModelItems(courseId).map(d => d.id);
   app.get(
     '/api/llm/courses/:courseId/calibration-models',
     route((req, res) => {
-      const items = candidateDeployments().map((d, index) => ({
-        id: d.id,
-        provider_key: d.credential.provider_key,
-        credential_name: d.credential.display_name,
-        model_id: d.model_id,
-        candidate_slot: index + 1,
-      }));
+      const items = calibrationModelItems(req.params.courseId);
       const own = courseState(req.params.courseId).EVALUATOR?.principal;
       const wanted = own ?? state.evaluator.candidate ?? state.evaluator.active ?? null;
       return send(res, 200, { default_deployment_id: wanted, items });

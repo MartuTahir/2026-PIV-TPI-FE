@@ -37692,7 +37692,9 @@
         "CALIBRATION_CHALLENGE_LOCKED": "Não foi possível lançar a calibração. Recarregue a página.",
         "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "Não foi possível lançar a calibração. Recarregue a página.",
         "CALIBRATION_GOLDEN_SET_INCOMPLETE": "Os casos de teste não têm pontuação para todos os critérios da rubrica."
-      }
+      },
+      "rubricsError": "Não foi possível ler as rubricas. Os casos, o modelo e o histórico continuam carregando; \"Lançar\" fica desabilitado.",
+      "casesError": "Não foi possível ler os casos de teste. As rubricas, o modelo e o histórico continuam carregando; \"Lançar\" fica desabilitado."
     },
     "model": {
       "label": "Modelo para a calibração",
@@ -37701,11 +37703,20 @@
       "loading": "Buscando os modelos disponíveis…",
       "loadFailed": "Não foi possível ler os modelos disponíveis.",
       "noneTitle": "Não há um modelo para calibrar",
-      "none": "Ainda não há nenhum modelo disponível. O administrador da plataforma precisa deixar um pronto.",
+      "none": "Atribua um modelo avaliador em Modelos LLM do curso.",
       "needChoice": "Escolha um modelo para poder iniciar a calibração.",
       "errors": {
         "unavailable": "Não há um modelo pronto para calibrar, ou o escolhido não está disponível. Escolha outro ou avise o administrador.",
         "invalid": "O modelo escolhido não serve para calibrar. Escolha outro da lista."
+      },
+      "nonePlatform": "Ainda não há nenhum modelo disponível. Cadastre e habilite um em Modelos LLM.",
+      "goToModels": "Ir para Modelos LLM",
+      "defaultMissingTitle": "O modelo do curso ainda não está disponível para calibrar.",
+      "defaultMissing": "Não escolhemos outro por você: escolha um da lista.",
+      "source": {
+        "courseAssigned": "atribuído ao curso",
+        "platformActive": "em uso na plataforma",
+        "candidate": "candidato"
       }
     },
     "retire": {
@@ -37786,8 +37797,6 @@
       "gap": "Diferença",
       "legendTitle": "O que significa cada estado?",
       "openRun": "Ver a execução completa",
-      "change": "Alterar esta rubrica",
-      "changeNotYet": "Alterar esta rubrica ainda não está disponível: o servidor ainda não salva a versão seguinte.",
       "relaunch": "Lançar de novo",
       "relaunchModelGone": "O modelo usado nessa calibração já não é oferecido, então ela não é lançada de novo com outro sem que você o escolha. Escolha um modelo e lance de novo daqui.",
       "relaunchModelsPending": "Os modelos disponíveis ainda não foram lidos. Tente de novo em instantes.",
@@ -37831,8 +37840,7 @@
       "attemptDetail": "Ver rubrica: sua nota, a da IA e a diferença",
       "metricsError": "Não conseguimos carregar as notas caso a caso desta calibração.",
       "criterion": "Critério",
-      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério.",
-      "adjustScores": "Ajustar pontuações e recalibrar"
+      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério."
     },
     "help": {
       "calibration": {
@@ -37934,6 +37942,48 @@
         "forbidden": "Você não tem permissão para mudar o modelo avaliador deste curso.",
         "failed": "Não conseguimos salvar sua resposta. Tente de novo em alguns segundos."
       }
+    },
+    "scoreEditor": {
+      "title": "Modificar pontuação",
+      "subtitle": "Pontuações da última execução ({{ n }} de {{ total }}). Escala de {{ min }} a {{ max }}.",
+      "caption": "Pontuações por caso e critério",
+      "ai": "IA",
+      "mine": "Sua pontuação",
+      "actions": "Ação",
+      "inputLabel": "Sua pontuação, {{ case }}, {{ criterion }}",
+      "useAi": "Usar IA",
+      "useAiLabel": "Usar a pontuação da IA ({{ value }}) em {{ case }}, {{ criterion }}",
+      "useAllAi": "Usar todas as da IA",
+      "was": "Antes: {{ value }}",
+      "noChanges": "Sem mudanças em relação às suas pontuações.",
+      "changed": {
+        "one": "{{ count }} pontuação alterada",
+        "many": "{{ count }} pontuações alteradas"
+      },
+      "accept": "Aceitar",
+      "fixErrors": "Corrija as pontuações marcadas para poder aceitar.",
+      "changeOne": "Altere pelo menos uma pontuação para poder aceitar.",
+      "negative": "Não pode ser negativa.",
+      "invalid": "Digite um número inteiro de 0 a 100.",
+      "discardTitle": "Descartar as mudanças?",
+      "discardBody": "O que você modificou nas pontuações será apagado. O que você já aceitou é mantido.",
+      "leaveBody": "Você modificou pontuações e ainda não lançou a calibração. Se continuar, elas se perdem.",
+      "keepEditing": "Continuar editando",
+      "discard": "Descartar",
+      "modify": "Modificar pontuação",
+      "review": "Revisar mudanças",
+      "launch": "Lançar calibração",
+      "launching": "Lançando…",
+      "launched": "As pontuações foram salvas e a calibração foi lançada.",
+      "publishFailed": "Não foi possível salvar as pontuações: nada foi lançado e suas mudanças continuam aqui.",
+      "launchFailedAfterPublish": "As pontuações foram salvas (casos v{{ version }}), mas não foi possível lançar a calibração.",
+      "retryLaunch": "Tentar lançar de novo",
+      "newerCases": "Há casos mais novos; lance de cima com essa versão.",
+      "needsCaseMetrics": "O servidor ainda não entrega as notas caso a caso desta calibração, então as pontuações não podem ser modificadas daqui.",
+      "reason": "Ajustado após a calibração de {{ date }}: de {{ from }} para {{ to }}",
+      "draftLeft": "Ficou um rascunho de casos sem publicar. Remova-o da lista de casos de teste antes de tentar de novo.",
+      "unconfirmed": "Não foi possível confirmar se os casos foram publicados. Veja a lista de casos de teste antes de tentar de novo.",
+      "publishGeneric": "Tente de novo em instantes."
     }
   },
   "contentNodeCreate": {
