@@ -65,6 +65,8 @@ import {
   MAX_ITEM_ATTEMPTS,
   MAX_ITEM_CHARGES,
   MAX_ITEM_LIVES,
+  AI_CREDITS_STEP,
+  MAX_AI_CREDITS_PACKAGE,
 } from '../../data-access/market-input-limits';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import {
@@ -168,6 +170,7 @@ const STEP_FIELDS: Record<StepId, readonly string[]> = {
     'attempts',
     'consumptionRule',
     'livesGranted',
+    'creditsQuantity',
   ],
 };
 
@@ -530,6 +533,12 @@ let nextLegendGroup = 0;
                         <dd>{{ livesGranted() }}</dd>
                       </div>
                     }
+                    @case ('AI_CREDITS') {
+                      <div>
+                        <dt>{{ 'marketplace.offerForm.aiCreditsTerm' | t }}</dt>
+                        <dd>{{ creditsQuantity() }}</dd>
+                      </div>
+                    }
                   }
                 </dl>
               } @else {
@@ -591,6 +600,27 @@ let nextLegendGroup = 0;
                         (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
                         [error]="visibleError('livesGranted', livesGrantedRawError())"
                       />
+                    }
+                    @case ('AI_CREDITS') {
+                      <generic-input
+                        [label]="'marketplace.offerForm.aiCreditsTerm' | t"
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.aiCredits"
+                        [hint]="'marketplace.offerForm.aiCreditsHint' | t"
+                        [required]="true"
+                        [value]="creditsQuantity()"
+                        (valueChange)="onIntFieldChange('creditsQuantity', creditsQuantity, $event)"
+                        [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
+                      />
+                      <generic-callout
+                        tone="info"
+                        [title]="'marketplace.offerForm.aiCreditsPoolTitle' | t"
+                      >
+                        {{ 'marketplace.offerForm.aiCreditsPool' | t }}
+                      </generic-callout>
                     }
                     @default {
                       <generic-input
@@ -1119,6 +1149,7 @@ export class OfferFormComponent {
   readonly attempts = signal('');
   readonly consumptionRule = signal('');
   readonly livesGranted = signal('');
+  readonly creditsQuantity = signal('');
 
   readonly touchedFields = signal<ReadonlySet<string>>(new Set());
   readonly submitAttempted = signal(false);
@@ -1180,6 +1211,10 @@ export class OfferFormComponent {
       case 'LIFE': {
         const l = this.livesGranted().trim();
         return l ? this.i18n.t('marketplace.offerForm.summaryLife', { n: l }) : '';
+      }
+      case 'AI_CREDITS': {
+        const c = this.creditsQuantity().trim();
+        return c ? this.i18n.t('marketplace.offerForm.summaryAiCredits', { n: c }) : '';
       }
       default:
         return '';
@@ -1490,6 +1525,24 @@ export class OfferFormComponent {
       : this.i18n.t('marketplace.offerForm.error.livesInvalid', { max: MAX_ITEM_LIVES });
   });
 
+  /** A whole positive multiple of 10 up to the front-end ceiling, as tpi-market accepts it. */
+  readonly creditsQuantityRawError = computed(() => {
+    this.i18n.lang();
+    if (this.isEdit() || this.itemType() !== 'AI_CREDITS') return '';
+    const raw = this.creditsQuantity().trim();
+    if (!raw) return this.i18n.t('marketplace.offerForm.error.aiCreditsRequired');
+    const value = Number(raw);
+    return Number.isInteger(value) &&
+      value > 0 &&
+      value % AI_CREDITS_STEP === 0 &&
+      value <= MAX_AI_CREDITS_PACKAGE
+      ? ''
+      : this.i18n.t('marketplace.offerForm.error.aiCreditsInvalid', {
+          step: AI_CREDITS_STEP,
+          max: MAX_AI_CREDITS_PACKAGE,
+        });
+  });
+
   readonly isValid = computed(
     () =>
       !this.templateIdError() &&
@@ -1505,7 +1558,8 @@ export class OfferFormComponent {
       !this.durationMinutesRawError() &&
       !this.attemptsRawError() &&
       !this.consumptionRuleRawError() &&
-      !this.livesGrantedRawError(),
+      !this.livesGrantedRawError() &&
+      !this.creditsQuantityRawError(),
   );
 
   private readonly rawErrors = computed<Record<string, string>>(() => ({
@@ -1523,6 +1577,7 @@ export class OfferFormComponent {
     attempts: this.attemptsRawError(),
     consumptionRule: this.consumptionRuleRawError(),
     livesGranted: this.livesGrantedRawError(),
+    creditsQuantity: this.creditsQuantityRawError(),
   }));
 
   /** Every editable field, to tell whether the form differs from how it started. */
@@ -1548,6 +1603,7 @@ export class OfferFormComponent {
       this.attempts(),
       this.consumptionRule(),
       this.livesGranted(),
+      this.creditsQuantity(),
       this.restartChoice(),
     ]),
   );
@@ -1921,6 +1977,9 @@ export class OfferFormComponent {
       case 'LIFE':
         this.livesGranted.set(toFieldValue(config.livesGranted));
         break;
+      case 'AI_CREDITS':
+        this.creditsQuantity.set(toFieldValue(config.creditsQuantity));
+        break;
       case 'BOOST_XP':
       case 'BOOST_COINS':
         this.multiplier.set(withOneDecimal(toFieldValue(config.multiplier)));
@@ -2070,6 +2129,8 @@ export class OfferFormComponent {
       this.usableInExams.set(config.usableInExams ?? true);
     } else if (config.itemType === 'LIFE') {
       this.livesGranted.set(String(config.livesGranted));
+    } else if (config.itemType === 'AI_CREDITS') {
+      this.creditsQuantity.set(String(config.creditsQuantity));
     } else {
       this.multiplier.set(withOneDecimal(String(config.multiplier)));
       this.boostMode.set(config.boostMode);
@@ -2094,6 +2155,8 @@ export class OfferFormComponent {
         };
       case 'LIFE':
         return { itemType, livesGranted: Number(this.livesGranted()) };
+      case 'AI_CREDITS':
+        return { itemType, creditsQuantity: Number(this.creditsQuantity()) };
       case 'BOOST_XP':
       case 'BOOST_COINS': {
         const mode = this.boostMode() as BoostConfiguration['boostMode'];

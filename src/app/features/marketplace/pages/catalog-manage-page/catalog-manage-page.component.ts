@@ -76,7 +76,7 @@ const VIEW_KEY = 'tpi.view.marketplace.store';
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
-const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
+const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
 
 /** Status filter values: `ALL` or a publication state. */
 const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
@@ -103,7 +103,8 @@ function itemTypeOf(category: string): ItemType | undefined {
   return category === 'SHIELD' ||
     category === 'BOOST_XP' ||
     category === 'BOOST_COINS' ||
-    category === 'LIFE'
+    category === 'LIFE' ||
+    category === 'AI_CREDITS'
     ? category
     : undefined;
 }
@@ -459,16 +460,17 @@ export class CatalogManagePageComponent {
   /** Kept while the counts of another type load, so the options do not flash to zero. */
   private readonly statusCounts = this.statusTotals.map(total => lastLoaded(total, this.courseId));
 
-  /** Type filter, each option with how many offers of that type the catalog holds. */
+  /**
+   * Type filter, each option with how many offers of that type the catalog holds. AI credits only
+   * show once the course has one (or the filter is on): Mercado sells them behind a flag.
+   */
   readonly typeOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
-    return CATEGORY_IDS.map((value, index) => {
+    return CATEGORY_IDS.flatMap((value, index) => {
       const total = this.typeTotals[index];
-      return {
-        value,
-        label: this.i18n.t(`marketplace.professor.store.type.${value}`),
-        count: total.hasValue() ? total.value().page.totalElements : 0,
-      };
+      const count = total.hasValue() ? total.value().page.totalElements : 0;
+      if (value === 'AI_CREDITS' && count === 0 && this.selectedCategory() !== value) return [];
+      return [{ value, label: this.i18n.t(`marketplace.professor.store.type.${value}`), count }];
     });
   });
 

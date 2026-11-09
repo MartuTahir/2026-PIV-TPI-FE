@@ -6509,14 +6509,25 @@
       "uncreditedLabel": "Cobrado sem item",
       "uncreditedTitle": "Não foi possível entregar o item para você",
       "uncreditedDetail": "As moedas foram descontadas mas o item não pôde ser creditado. Fale com um docente. Não compre o mesmo item de novo.",
-      "insufficient": "Você não tem moedas suficientes. Nada foi cobrado de você."
+      "insufficient": "Você não tem moedas suficientes. Nada foi cobrado de você.",
+      "aiCredits": {
+        "deliveringLabel": "Creditando",
+        "deliveringTitle": "Estamos somando seus créditos de IA",
+        "deliveringDetail": "Você já pagou a compra. Os créditos aparecem em Meus créditos de IA em instantes.",
+        "failedLabel": "Créditos pendentes",
+        "failedTitle": "Não conseguimos somar seus créditos de IA",
+        "failedDetail": "As moedas foram descontadas, mas os créditos não chegaram. A compra ficou em revisão: avise um professor e não a faça de novo.",
+        "unavailableDetail": "Não restam créditos de IA disponíveis no curso. Nada foi cobrado.",
+        "confirmedDetail": "Os créditos já estão em Meus créditos de IA."
+      }
     },
     "effect": {
       "itemType": {
         "SHIELD": "Escudo",
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de moedas",
-        "LIFE": "Vida extra"
+        "LIFE": "Vida extra",
+        "AI_CREDITS": "Créditos de IA"
       },
       "priceOne": "{{ amount }} moeda",
       "priceMany": "{{ amount }} moedas",
@@ -6554,7 +6565,11 @@
       "consumptionLabel": "Consumo",
       "lives": "Vidas",
       "livesOne": "Dá {{ n }} vida extra",
-      "livesMany": "Dá {{ n }} vidas extras"
+      "livesMany": "Dá {{ n }} vidas extras",
+      "aiCredits": "Créditos de IA",
+      "aiCreditsPackage": "Um pacote de {{ n }} créditos",
+      "aiCreditsUseLabel": "Para que servem",
+      "aiCreditsUse": "Você os usa no tutor de IA do curso. Eles são somados aos seus créditos de IA instantes depois de a compra ser confirmada."
     },
     "shop": {
       "priceTerm": "Preço",
@@ -6565,6 +6580,8 @@
       "buy": "Comprar",
       "courseClosed": "Curso fechado",
       "soldOut": "Esgotado",
+      "aiCreditsSoldOut": "Sem créditos disponíveis",
+      "aiCreditsPackagesLeft": "Restam {{ n }} pacotes na cota de IA",
       "notAvailable": "Não disponível",
       "maxLivesBlocked": "Máximo de vidas",
       "maxLivesReached": "Você já tem o máximo de vidas deste curso",
@@ -6622,6 +6639,7 @@
       "processing": "Processando a compra, aguarde um momento.",
       "purchaseSuccessTitle": "Compra bem sucedida!",
       "purchaseSuccessDetail": "{{ name }} já está em seu inventário.",
+      "purchaseSuccessAiCredits": "Você pagou {{ name }}. Seus créditos de IA são somados em instantes.",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "Esta recompensa não tem descrição adicional.",
@@ -6649,13 +6667,15 @@
         "SHIELD": "Absorve falhas em desafios",
         "BOOST_XP": "Multiplica o XP por um tempo",
         "BOOST_COINS": "Multiplique as moedas ganhas",
-        "LIFE": "Devolve vidas perdidas"
+        "LIFE": "Devolve vidas perdidas",
+        "AI_CREDITS": "Soma créditos para usar o tutor de IA"
       },
       "mechanicsTitle": {
         "SHIELD": "Mecânica do escudo",
         "BOOST_XP": "Mecânica do potenciador",
         "BOOST_COINS": "Mecânica do potenciador",
-        "LIFE": "Mecânica da vida extra"
+        "LIFE": "Mecânica da vida extra",
+        "AI_CREDITS": "Pacote de créditos de IA"
       },
       "step": {
         "template": "Tipo",
@@ -6708,6 +6728,10 @@
       "chargesHint": "Cada falha coberta não desconta vida. Até 99.",
       "wherePlaceholder": "Escolha onde se aplica",
       "livesHint": "Nunca ultrapassa o máximo de vidas do curso. Até 10.",
+      "aiCreditsTerm": "Créditos por pacote",
+      "aiCreditsHint": "Múltiplo de 10. Cada compra entrega um pacote.",
+      "aiCreditsPoolTitle": "Cota de créditos do curso",
+      "aiCreditsPool": "Os créditos saem da cota que a equipe de IA liberou para este curso. Se ainda não houver cota, a oferta é salva pausada e você pode ativá-la quando estiver pronta.",
       "multiplierHint": "Por exemplo, 1.5 dá 50% mais de XP. Até x10.",
       "boostModeLabel": "Modo do potenciador",
       "boostModePlaceholder": "Escolha o modo",
@@ -6735,6 +6759,7 @@
       "summaryMinutes": "({{ n }} min)",
       "summaryAttempts": "({{ n }} tentativas)",
       "summaryLife": "Restaura +{{ n }} vida(s) do curso",
+      "summaryAiCredits": "Entrega {{ n }} créditos de IA",
       "error": {
         "template": "Escolha um template base para continuar.",
         "nameRequired": "O nome é obrigatório.",
@@ -6767,6 +6792,8 @@
         "ruleRequired": "Escolha a regra de consumo.",
         "livesRequired": "As vidas são obrigatórias.",
         "livesInvalid": "As vidas devem ser um número inteiro de 1 a {{ max }}.",
+        "aiCreditsRequired": "Informe quantos créditos o pacote tem.",
+        "aiCreditsInvalid": "Os créditos precisam ser um múltiplo de {{ step }}, até {{ max }}.",
         "multiplierMax": "O multiplicador pode ser até x{{ max }}, com até 2 casas decimais."
       },
       "perExamAttemptsOne": "Por exame ({{ n }} tentativa)",
@@ -6898,7 +6925,8 @@
         "SHIELD": "Escudos",
         "BOOST_XP": "XP",
         "BOOST_COINS": "Moedas",
-        "LIFE": "Vidas"
+        "LIFE": "Vidas",
+        "AI_CREDITS": "Créditos de IA"
       },
       "error": {
         "accessDenied": "Seu papel não tem acesso à vitrine dos alunos. Se você é docente, gerencie o catálogo a partir do curso.",
@@ -6956,7 +6984,8 @@
         "SHIELD": "Escudos",
         "BOOST_XP": "Potenciadores de XP",
         "BOOST_COINS": "Potenciadores de moedas",
-        "LIFE": "Vidas extras"
+        "LIFE": "Vidas extras",
+        "AI_CREDITS": "Créditos de IA"
       },
       "status": {
         "ALL": "Todos",
@@ -7011,6 +7040,8 @@
       "savedUnpublished": "\"{{ name }}\" foi salva na vitrine{{ cohort }}, sem publicar.",
       "pauseFailed": "Publicamos «{{ name }}», mas não conseguimos pausá-la. Pause-a no catálogo.",
       "published": "\"{{ name }}\" já está na vitrine{{ cohort }}.",
+      "aiCreditsPausedTitle": "\"{{ name }}\" foi salva, mas pausada",
+      "aiCreditsPausedDetail": "A equipe de IA ainda não liberou a cota de créditos deste curso. Ative a oferta pela loja quando estiver pronta.",
       "editTitle": "Editar oferta",
       "editSubtitle": "As alterações aparecem na loja de {{ name }} assim que você salva.",
       "editFailedTitle": "Não foi possível salvar as alterações",
@@ -7171,6 +7202,7 @@
           "BOOST_XP": "Potenciador de XP",
           "BOOST_COINS": "Potenciador de moedas",
           "LIFE": "Vida extra",
+          "AI_CREDITS": "Créditos de IA",
           "LOOT_CHEST": "Baú"
         },
         "status": {
@@ -8087,7 +8119,8 @@
           "SHIELD": "Escudos",
           "BOOST_XP": "XP",
           "BOOST_COINS": "Moedas",
-          "LIFE": "Vidas"
+          "LIFE": "Vidas",
+          "AI_CREDITS": "Créditos de IA"
         },
         "sort": {
           "recent": "Recente",
@@ -8126,7 +8159,8 @@
         "SHIELD": "Escudo",
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de moedas",
-        "LIFE": "Vida extra"
+        "LIFE": "Vida extra",
+        "AI_CREDITS": "Créditos de IA"
       },
       "auctions": {
         "title": "Leilões",
@@ -8787,7 +8821,8 @@
             "LIFE": "Vidas",
             "SHIELD": "Escudos",
             "BOOST_XP": "Boost de XP",
-            "BOOST_COINS": "Boost de moedas"
+            "BOOST_COINS": "Boost de moedas",
+            "AI_CREDITS": "Créditos de IA"
           },
           "gridLabel": "Ofertas do curso",
           "keysHint": "Use as setas para ir de uma oferta a outra, e Enter para adicioná-la ao baú ou retirá-la.",

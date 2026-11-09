@@ -83,6 +83,8 @@ export function auctionItemKind(type: ItemType | undefined): ItemKind {
       return 'coins-boost';
     case 'LIFE':
       return 'heart';
+    case 'AI_CREDITS':
+      return 'ai-token';
     default:
       return 'chest';
   }

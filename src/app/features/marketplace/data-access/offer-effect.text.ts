@@ -57,6 +57,8 @@ export function describeOfferEffect(
       return describeBoost(i18n, config, 'targetCoins');
     case 'LIFE':
       return describeLife(i18n, config);
+    case 'AI_CREDITS':
+      return describeAiCredits(i18n, config);
   }
 }
 
@@ -145,6 +147,28 @@ function describeBoost(
     });
   }
   return lines;
+}
+
+/**
+ * The package an AI credits offer delivers. Credits are a budget for the AI tutor, not coins, and
+ * LLM (not Mercado) adds them to the student's AI credits once the purchase is charged.
+ */
+function describeAiCredits(
+  i18n: I18nPort,
+  config: StorefrontOfferConfiguration,
+): OfferEffectLine[] {
+  if (config.creditsQuantity == null) {
+    return [];
+  }
+  return [
+    {
+      label: i18n.t(`${KEY}.aiCredits`),
+      value: i18n.t(`${KEY}.aiCreditsPackage`, {
+        n: numberFormat(i18n).format(config.creditsQuantity),
+      }),
+    },
+    { label: i18n.t(`${KEY}.aiCreditsUseLabel`), value: i18n.t(`${KEY}.aiCreditsUse`) },
+  ];
 }
 
 function describeLife(i18n: I18nPort, config: StorefrontOfferConfiguration): OfferEffectLine[] {
