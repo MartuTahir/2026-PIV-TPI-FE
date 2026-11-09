@@ -272,4 +272,26 @@ export const API = {
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Privacy (ARCO) of tpi-users. `scope` picks the organization (`admin`) or platform console.
+  privacyOverview: `${API_BASE}/api/users/me/privacy/overview`,
+  privacyRetentionTerms: `${API_BASE}/api/users/me/privacy/retention-terms`,
+  privacyPublicTerms: (slug: string) =>
+    `${API_BASE}/api/users/public/organizations/${encodeURIComponent(slug)}/retention-terms`,
+  privacyMyRequests: `${API_BASE}/api/users/me/data-requests`,
+  privacyMyRequestsPaged: `${API_BASE}/api/users/me/data-requests/paged`,
+  privacyMyRequest: (id: string) =>
+    `${API_BASE}/api/users/me/data-requests/${encodeURIComponent(id)}`,
+  privacyMyRequestCancel: (id: string) =>
+    `${API_BASE}/api/users/me/data-requests/${encodeURIComponent(id)}/cancel`,
+  // TODO(PR 3): evidence upload, export, objections and AI consent are not in the contract yet.
+  privacyMyRequestExport: (id: string) =>
+    `${API_BASE}/api/users/me/data-requests/${encodeURIComponent(id)}/export`,
+  privacyMyEvidence: `${API_BASE}/api/users/me/data-requests/evidence`,
+  privacyMyObjections: `${API_BASE}/api/users/me/privacy/objections`,
+  privacyMyObjection: (fn: string) =>
+    `${API_BASE}/api/users/me/privacy/objections/${encodeURIComponent(fn)}`,
+  privacyMyAiConsent: `${API_BASE}/api/users/me/privacy/ai-consent`,
+  privacyStaffIntake: `${API_BASE}/api/users/staff/privacy/data-requests`,
+  privacyConsole: (scope: 'admin' | 'platform', path: string) =>
+    `${API_BASE}/api/users/${scope}/privacy/${path}`,
 } as const;

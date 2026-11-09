@@ -1,0 +1,63 @@
+import { computed, inject } from '@angular/core';
+
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withMethods,
+  withProps,
+  withState,
+} from '@ngrx/signals';
+
+import { PrivacyApi } from './privacy.api';
+
+interface MyPrivacyState {
+  readonly page: number;
+  readonly size: number;
+  readonly selectedId: string | null;
+}
+
+/** The list of own requests shows about eight rows per page. */
+export const MY_REQUESTS_PAGE_SIZE = 8;
+
+/**
+ * State of "My data and privacy": overview of the institution, own requests, instant objections and
+ * the AI consent. Provide it in the panel. Resources are quiet; the panel tells their failures.
+ */
+export const MyPrivacyStore = signalStore(
+  withState<MyPrivacyState>({ page: 0, size: MY_REQUESTS_PAGE_SIZE, selectedId: null }),
+  withProps((store, api = inject(PrivacyApi)) => ({
+    overview: api.overviewResource(),
+    requests: api.myRequestsResource(() => ({ page: store.page(), size: store.size() })),
+    objections: api.objectionsResource(),
+    aiConsent: api.aiConsentResource(),
+  })),
+  withComputed(store => ({
+    rows: computed(() => store.requests.value()?.content ?? []),
+    total: computed(() => store.requests.value()?.totalElements ?? 0),
+    selected: computed(() =>
+      store.requests.value()?.content.find(r => r.id === store.selectedId()),
+    ),
+    /** An open request of a type blocks a new one of the same type (one open per type). */
+    openTypes: computed(
+      () =>
+        new Set(
+          (store.requests.value()?.content ?? [])
+            .filter(r => !['INFORMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(r.status))
+            .map(r => r.type),
+        ),
+    ),
+  })),
+  withMethods(store => ({
+    setPage(page: number): void {
+      patchState(store, { page });
+    },
+    select(id: string | null): void {
+      patchState(store, { selectedId: id });
+    },
+    refreshRequests(): void {
+      store.requests.reload();
+      store.overview.reload();
+    },
+  })),
+);

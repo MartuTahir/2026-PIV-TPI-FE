@@ -444,6 +444,33 @@ const RULES = {
   /** Editing the platform-wide base packs (`platform.base-packs.write`). */
   manageBasePacks: ['ADMIN'],
   managePlatformOrganizationDomains: ['ADMIN'],
+  /**
+   * Privacy (ARCO) back office of the organization. The admin pack holds every code; the role
+   * is only the fallback while the capability snapshot loads.
+   */
+  readDataRequests: ['ADMIN'],
+  resolveDataRequests: ['ADMIN'],
+  executeDataRequests: ['ADMIN'],
+  /** Loading a request on behalf of someone else (`users.data-requests.create`). */
+  createDataRequestsForOthers: ['ADMIN'],
+  /** Registering a request received in writing; teaching staff may only register, never resolve. */
+  intakeDataRequests: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  readRetention: ['ADMIN'],
+  writeRetention: ['ADMIN'],
+  manageRetentionHolds: ['ADMIN'],
+  readPrivacyAudit: ['ADMIN'],
+  revealSealedIdentity: ['ADMIN'],
+  writePrivacyProfile: ['ADMIN'],
+  executeDataBatches: ['ADMIN'],
+  /** Privacy console of the platform; platform accounts carry no usable role. */
+  readPlatformDataRequests: [],
+  resolvePlatformDataRequests: [],
+  executePlatformDataRequests: [],
+  readPlatformRetention: [],
+  writePlatformRetention: [],
+  managePlatformPrivacyServices: [],
+  executePlatformPrivacyRestores: [],
+  readPlatformPrivacyAudit: [],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
@@ -462,6 +489,14 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
   'manageTerms',
+  'readPlatformDataRequests',
+  'resolvePlatformDataRequests',
+  'executePlatformDataRequests',
+  'readPlatformRetention',
+  'writePlatformRetention',
+  'managePlatformPrivacyServices',
+  'executePlatformPrivacyRestores',
+  'readPlatformPrivacyAudit',
 ];
 
 /**
@@ -659,6 +694,26 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewCohortEconomy: ['accounting.cohort-economy.read'],
   viewCourseStats: ['course.stats.read'],
   settleAuctions: ['market.auction-settlement.write'],
+  readDataRequests: ['users.data-requests.read'],
+  resolveDataRequests: ['users.data-requests.resolve'],
+  executeDataRequests: ['users.data-requests.execute'],
+  createDataRequestsForOthers: ['users.data-requests.create'],
+  intakeDataRequests: ['users.data-requests.intake'],
+  readRetention: ['users.retention.read', 'users.retention.write'],
+  writeRetention: ['users.retention.write'],
+  manageRetentionHolds: ['users.retention-holds.write'],
+  readPrivacyAudit: ['users.privacy-audit.read'],
+  revealSealedIdentity: ['users.sealed-identity.reveal'],
+  writePrivacyProfile: ['users.privacy-profile.write'],
+  executeDataBatches: ['users.data-batch.execute'],
+  readPlatformDataRequests: ['platform.data-requests.read'],
+  resolvePlatformDataRequests: ['platform.data-requests.resolve'],
+  executePlatformDataRequests: ['platform.data-requests.execute'],
+  readPlatformRetention: ['platform.retention.read', 'platform.retention.write'],
+  writePlatformRetention: ['platform.retention.write'],
+  managePlatformPrivacyServices: ['platform.privacy-services.write'],
+  executePlatformPrivacyRestores: ['platform.privacy-restores.execute'],
+  readPlatformPrivacyAudit: ['platform.privacy-audit.read'],
 };
 
 /** Derived, never hand-written: a new rule is covered by the specs for free. */

@@ -56,6 +56,7 @@ import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 import { registerProfessorDemoMock } from './professor-demo-api.mjs';
+import { registerPrivacyMock } from './privacy-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -224,6 +225,9 @@ app.use((req, res, next) => {
 
 // Trusted devices (US 9766): hooks used by the login and the code check below.
 const trustedDevices = registerTrustedDevicesMock(app, { requireSession, sendProblem });
+
+// Privacy (ARCO) requests, consoles and the person's own rights; in-memory state machine.
+registerPrivacyMock(app, { requireSession, getDb: () => db });
 
 // --- Auth: login -> 2FA -> session -------------------------------------
 
@@ -480,6 +484,24 @@ const PROFESSOR_PERMISSIONS = [
   'course.cohort.configure',
   'course.cohort.read',
   'accounting.cohort-economy.read',
+  // Teaching staff register ARCO requests received in writing; they never resolve them.
+  'users.data-requests.intake',
+];
+
+/** Privacy (ARCO) codes of the organization admin pack, for the back office of the privacy mock. */
+const ADMIN_PRIVACY_PERMISSIONS = [
+  'users.data-requests.read',
+  'users.data-requests.resolve',
+  'users.data-requests.execute',
+  'users.data-requests.create',
+  'users.data-requests.intake',
+  'users.retention.read',
+  'users.retention.write',
+  'users.retention-holds.write',
+  'users.data-batch.execute',
+  'users.privacy-audit.read',
+  'users.sealed-identity.reveal',
+  'users.privacy-profile.write',
 ];
 
 /** What the course calibration asks of a professor (`--calibration` profile only). */
@@ -528,8 +550,13 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
       permissions:
         user.role === 'PROFESSOR'
           ? [...PROFESSOR_PERMISSIONS, ...(CALIBRATION_MOCK ? CALIBRATION_PERMISSIONS : [])]
-          : user.role === 'ADMIN' && CALIBRATION_MOCK
-            ? CALIBRATION_PERMISSIONS.filter(code => code.endsWith('.read'))
+          : user.role === 'ADMIN'
+            ? [
+                ...ADMIN_PRIVACY_PERMISSIONS,
+                ...(CALIBRATION_MOCK
+                  ? CALIBRATION_PERMISSIONS.filter(code => code.endsWith('.read'))
+                  : []),
+              ]
             : user.role === 'STUDENT'
               ? STUDENT_PERMISSIONS
               : [],

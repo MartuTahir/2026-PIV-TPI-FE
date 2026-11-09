@@ -60,6 +60,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortById',
   ],
   PROFESSOR: [
+    'intakeDataRequests',
     'editRoadmap',
     'sendStudentNotices',
     'readCourseContent',
@@ -117,6 +118,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'startCourseCalibration',
   ],
   GESTOR: [
+    'intakeDataRequests',
     'editRoadmap',
     'readCourseContent',
     'readCourseAttendance',
@@ -152,6 +154,18 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortPracticalSummary',
   ],
   ADMIN: [
+    'readDataRequests',
+    'resolveDataRequests',
+    'executeDataRequests',
+    'createDataRequestsForOthers',
+    'intakeDataRequests',
+    'readRetention',
+    'writeRetention',
+    'manageRetentionHolds',
+    'readPrivacyAudit',
+    'revealSealedIdentity',
+    'writePrivacyProfile',
+    'executeDataBatches',
     'editRoadmap',
     'sendStudentNotices',
     'readUsers',
@@ -1516,5 +1530,60 @@ describe('PermissionsService · cohort summary blocks', () => {
       expect(permissionsFor('STUDENT', 'error').can(capability)).toBe(false);
       TestBed.resetTestingModule();
     }
+  });
+});
+
+describe('PermissionsService · privacy (ARCO)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  /** A new session in a clean module: one spec may need several. */
+  const session = (...args: Parameters<typeof permissionsFor>): PermissionsService => {
+    TestBed.resetTestingModule();
+    return permissionsFor(...args);
+  };
+
+  it('opens the organization consoles only with the code of the section', () => {
+    const resolver = session('ADMIN', 'ready', ['users.data-requests.read']);
+    expect(resolver.can('readDataRequests')).toBe(true);
+    expect(resolver.can('resolveDataRequests')).toBe(false);
+    expect(resolver.can('executeDataRequests')).toBe(false);
+    expect(resolver.can('readPrivacyAudit')).toBe(false);
+  });
+
+  it('lets teaching staff register a request but never resolve it', () => {
+    const professor = session('PROFESSOR', 'ready', ['users.data-requests.intake']);
+    expect(professor.can('intakeDataRequests')).toBe(true);
+    expect(professor.can('readDataRequests')).toBe(false);
+    expect(professor.can('resolveDataRequests')).toBe(false);
+    // Without the snapshot the role table still offers the intake to the staff, never the console.
+    expect(session('PROFESSOR').can('intakeDataRequests')).toBe(true);
+    expect(session('PROFESSOR').can('readDataRequests')).toBe(false);
+  });
+
+  it('keeps the platform console for platform accounts holding its code', () => {
+    const platform = session('STUDENT', 'ready', ['platform.data-requests.read'], null);
+    expect(platform.can('readPlatformDataRequests')).toBe(true);
+    expect(platform.can('resolvePlatformDataRequests')).toBe(false);
+    // An organization session never gets a platform capability, even with the code.
+    const organization = session('ADMIN', 'ready', ['platform.data-requests.read']);
+    expect(organization.can('readPlatformDataRequests')).toBe(false);
+  });
+
+  it('fails closed for platform privacy while the snapshot is not loaded', () => {
+    expect(session('STUDENT', 'loading', [], null).can('readPlatformDataRequests')).toBe(false);
+    expect(session('STUDENT', 'error', [], null).can('managePlatformPrivacyServices')).toBe(false);
+  });
+
+  it('does not give the organization admin the platform floors, services or restores', () => {
+    const admin = session('ADMIN', 'ready', [
+      'users.retention.write',
+      'platform.retention.write',
+      'platform.privacy-services.write',
+      'platform.privacy-restores.execute',
+    ]);
+    expect(admin.can('writeRetention')).toBe(true);
+    expect(admin.can('writePlatformRetention')).toBe(false);
+    expect(admin.can('managePlatformPrivacyServices')).toBe(false);
+    expect(admin.can('executePlatformPrivacyRestores')).toBe(false);
   });
 });
