@@ -26698,89 +26698,6 @@
       }
     }
   },
-  "inventoryRm": {
-    "error": {
-      "notEnrolledTitle": "Você não está matriculado neste curso",
-      "notEnrolledBody": "Por isso não há inventário para mostrar. Se você acha que é um erro, avise o professor do curso.",
-      "unavailableTitle": "Inventário não disponível",
-      "unavailableBody": "O serviço de inventário não está respondendo no momento. Tente novamente em alguns minutos.",
-      "unknownTitle": "Não foi possível carregar o inventário",
-      "unknownBody": "Tente de novo. Se o problema continuar, recarregue a página."
-    },
-    "title": "MEU INVENTÁRIO",
-    "lives": "{{ current }} de {{ max }} vidas",
-    "livesCurrent": "{{ current }} vidas",
-    "livesOver": "{{ current }} vidas (o máximo do curso agora é {{ max }})",
-    "tally": "{{ free }} disponíveis · {{ reserved }} reservadas · {{ coins }} moedas",
-    "board": {
-      "title": "Minha mochila",
-      "hint": "Toque em um item para adicioná-lo à sua equipe. Passe o mouse ou foque nele para ver o que faz.",
-      "appliesTo": "Serve em: {{ scope }}",
-      "owned": "Você tem {{ count }}",
-      "inTeam": "Na sua equipe: {{ count }}",
-      "total": "{{ items }} itens distintos · {{ units }} unidades",
-      "tipPress": "Toque para adicioná-lo à sua equipe ou retirá-lo.",
-      "tipMore": "Toque para somar outra unidade.",
-      "tipFull": "Sua equipe está cheia. Retire um item para adicionar este.",
-      "tipRemove": "Toque para retirá-lo da sua equipe.",
-      "tipLocked": "Seus dados estão desatualizados. Toque em «tentar novamente» acima para atualizá-los.",
-      "type": "Tipo de desafio",
-      "typeAny": "Todos"
-    },
-    "dock": {
-      "lives": "Vidas",
-      "team": "Sua equipe · {{ count }}",
-      "teamHint": "Toque em um item da equipe para retirar uma unidade.",
-      "teamEmpty": "Você ainda não escolheu itens.",
-      "full": "Sua equipe está cheia. Retire um item para adicionar outro.",
-      "stale": "Seus dados estão desatualizados. Toque em «tentar novamente» para atualizá-los e poder equipar.",
-      "equip": "Equipar ({{ count }})",
-      "saveTeam": "Salvar equipe",
-      "saving": "Salvando..."
-    },
-    "equipErrorTitle": "Não foi possível equipar",
-    "equipSomeGone": "Alguma unidade não estava mais disponível (por exemplo, está em uso em um desafio) e não foi equipada. O restante foi salvo.",
-    "equipTooMany": "Enquanto isso, algo foi equipado de outro lugar e seu equipamento já não cabe na mochila. Nada foi alterado: tire um item e tente de novo.",
-    "noneToEquipTitle": "Você não tem itens para equipar agora",
-    "noneToEquipBody": "Os itens que estão em uso ou que já foram gastos não aparecem aqui.",
-    "staleTitle": "Dados desatualizados",
-    "staleDefault": "O Accounting não respondeu; é exibida a última informação conhecida.",
-    "lastRead": "Última leitura: {{ at }}",
-    "retry": "tente novamente",
-    "emptyTitle": "Você ainda não tem itens",
-    "emptyBody": "Os itens são obtidos completando desafios.",
-    "page": "INVENTÁRIO",
-    "back": "◀ Voltar",
-    "loading": "Carregando inventário...",
-    "pageRetry": "Tentar novamente",
-    "blocked": {
-      "noCourseTitle": "Escolha um curso para ver seu inventário",
-      "noCourseBody": "Acesse o inventário de um de seus cursos: cada curso tem o seu.",
-      "chooseCourse": "Ir para meus cursos",
-      "notStudentTitle": "O inventário é para alunos",
-      "notStudentBody": "Faça login com uma conta de estudante para visualizar seu inventário."
-    },
-    "effect": {
-      "ABSORB_FAILURE": "Escudo: absorve uma falha",
-      "XP_MULTIPLIER": "Multiplicador de XP",
-      "COIN_MULTIPLIER": "Multiplicador de moedas"
-    },
-    "itemType": {
-      "SHIELD": "Escudo",
-      "BOOST_XP": "Potencializador de XP",
-      "BOOST_COINS": "Potencializador de moedas",
-      "LIFE": "Vida extra",
-      "LOOT_CHEST": "Baú"
-    },
-    "scope": {
-      "ALL": "Todos os desafios",
-      "THEORETICAL_ONLY": "Apenas teóricos",
-      "PRACTICAL_ONLY": "Somente práticos",
-      "NO_EXAMS": "Sem exames"
-    },
-    "reservedIn": "Reservadas por: {{ titles }}",
-    "reservedUnknown": "Reservadas por tentativas abertas"
-  },
   "desktopGate": {
     "title": "Esta seção requer um computador",
     "note": "Não está disponível em celulares, tablets nem telas pequenas.",
@@ -26789,9 +26706,7 @@
   "roadmapShell": {
     "streak": "{{ n }} dias consecutivos",
     "streakBest": "Sequência máxima: {{ n }} dias",
-    "streakLost": "Sem sequência",
-    "lives": "{{ filled }} de {{ max }} vidas",
-    "livesReserved": "reservadas: {{ reserved }}"
+    "streakLost": "Sem sequência"
   },
   "teacherHome": {
     "bar": "VISÃO DO PROFESSOR",
