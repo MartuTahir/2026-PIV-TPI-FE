@@ -339,12 +339,12 @@ describe('LaunchCalibrationPageComponent', () => {
       page.adjustScoresSelected();
       expect(navigate).toHaveBeenCalledWith(
         ['/courses', 'c1', 'ai-consumption', 'calibration', 'create'],
-        { queryParams: { mode: 'scores', from: 'p1' } },
+        { queryParams: { mode: 'scores', from: 'p1', cases: 'g1' } },
       );
       page.changeSelected();
       expect(navigate).toHaveBeenLastCalledWith(
         ['/courses', 'c1', 'ai-consumption', 'calibration', 'create'],
-        { queryParams: { mode: 'ai', from: 'p1' } },
+        { queryParams: { mode: 'ai', from: 'p1', cases: undefined } },
       );
     });
 

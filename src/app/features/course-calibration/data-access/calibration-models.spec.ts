@@ -10,6 +10,7 @@ import {
   CalibrationModelsService,
   modelFailureKey,
   modelOptionLabel,
+  isModelChosen,
   modelOptionsOf,
   relaunchModelOf,
   startingModelId,
@@ -69,6 +70,17 @@ describe('calibration models', () => {
       ),
     ).toBeNull();
     expect(modelFailureKey(new Error('x'))).toBeNull();
+  });
+});
+
+describe('isModelChosen', () => {
+  const options = [{ id: 'd1' }, { id: 'd2' }];
+
+  it('is true only for a listed model, and never when the list could not be read', () => {
+    expect(isModelChosen(options, 'd2', false)).toBe(true);
+    expect(isModelChosen(options, 'd9', false)).toBe(false);
+    expect(isModelChosen(options, '', false)).toBe(false);
+    expect(isModelChosen(options, 'd2', true)).toBe(false);
   });
 });
 

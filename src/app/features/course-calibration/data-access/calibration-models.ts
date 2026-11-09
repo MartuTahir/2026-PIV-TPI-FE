@@ -150,3 +150,17 @@ export function relaunchModelOf(
   if (!options.some(item => item.id === model)) return { refusal: 'ModelGone' };
   return { id: model };
 }
+
+/**
+ * @param options the models of the picker
+ * @param modelId the model chosen
+ * @param failed the list of models could not be read
+ * @returns whether a model of the list is chosen; never when the list could not be read
+ */
+export function isModelChosen(
+  options: readonly { id: string }[],
+  modelId: string,
+  failed: boolean,
+): boolean {
+  return !failed && options.some(item => item.id === modelId);
+}

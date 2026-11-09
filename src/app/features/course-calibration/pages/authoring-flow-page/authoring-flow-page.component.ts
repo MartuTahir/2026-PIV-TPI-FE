@@ -51,7 +51,7 @@ import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
-import { modelFailureKey } from '../../data-access/calibration-models';
+import { isModelChosen, modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
@@ -249,10 +249,12 @@ export class AuthoringFlowPageComponent {
   readonly models = this.scope.models;
   readonly modelId = linkedSignal(() => this.models.defaultId());
   readonly modelReady = computed(() =>
-    this.models.options().some(item => item.id === this.modelId()),
+    isModelChosen(this.models.options(), this.modelId(), this.models.failed()),
   );
   /** There are models, but none is chosen: the reason the start is disabled. */
-  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  readonly modelPending = computed(
+    () => !this.modelReady() && !this.models.failed() && this.models.options().length > 0,
+  );
   /**
    * The model is required: without one chosen from the list nothing starts, also when the list
    * could not be read (the selector offers to read it again).
@@ -339,38 +341,34 @@ export class AuthoringFlowPageComponent {
       this.beginning = false;
       this.finishBegin(false);
     };
-    if (this.scope.platform) {
-      // error-toast-exempt: the base cases are a convenience; without them the levels are kept and the screen says the cases start blank.
-      this.api
-        .platformGoldenSets()
-        .pipe(
-          switchMap(page => {
-            const prepared = goldenSetPreparedFor(page.items ?? [], baseId);
-            return prepared
-              ? this.api
-                  .platformGoldenSet(prepared.id)
-                  .pipe(map(detail => casesFromGoldenSet(detail.cases, keys)))
-              : of(null);
-          }),
-          catchError(() => of(null)),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        .subscribe(cases => done(cases));
-      return;
-    }
-    const golden = goldenSetPreparedFor(this.goldenSets?.value()?.items ?? [], baseId);
-    if (!golden) {
-      done(null);
-      return;
-    }
+    // "Ajustar puntajes" names the cases of the run (`cases=`): those are the ones it calibrated,
+    // whatever the newest set prepared for the rubric is. Without it the newest one is used.
+    const wanted = this.query().get('cases');
+    const read = (id: string): Observable<ReturnType<typeof casesFromGoldenSet>> =>
+      (this.scope.platform
+        ? this.api.platformGoldenSet(id)
+        : this.goldenSetsApi.detail(courseId, id)
+      ).pipe(map(detail => casesFromGoldenSet(detail.cases, keys)));
+    const source: Observable<ReturnType<typeof casesFromGoldenSet> | null> = wanted
+      ? read(wanted)
+      : this.scope.platform
+        ? this.api.platformGoldenSets().pipe(
+            switchMap(page => {
+              const prepared = goldenSetPreparedFor(page.items ?? [], baseId);
+              return prepared ? read(prepared.id) : of(null);
+            }),
+          )
+        : (() => {
+            const golden = goldenSetPreparedFor(this.goldenSets?.value()?.items ?? [], baseId);
+            return golden ? read(golden.id) : of(null);
+          })();
     // error-toast-exempt: the base cases are a convenience; without them the levels are kept and the screen says the cases start blank.
-    this.goldenSetsApi
-      .detail(courseId, golden.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: detail => done(casesFromGoldenSet(detail.cases, keys)),
-        error: () => done(null),
-      });
+    source
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(cases => done(cases));
   }
 
   /**
@@ -829,6 +827,9 @@ export class AuthoringFlowPageComponent {
 
   // ---- Another AI ------------------------------------------------------------------------
 
+  /** The suggested text last copied to the other AI. */
+  private externalPrompt = '';
+
   openExternal(): void {
     this.store.step.set('request');
     // The text to copy names the weights: unlike the draft, it is made again when one changes.
@@ -851,7 +852,9 @@ export class AuthoringFlowPageComponent {
     this.pasteCheck.set(null);
     this.api.previewPrompt(courseId, dimensions, caseCount).subscribe({
       next: preview => {
-        this.store.userPrompt.set(preview.user_prompt);
+        // The text the teacher copies to the other AI; it is not the prompt of the rubric unless
+        // that AI's answer is pasted (a draft made by hand keeps no prompt it never received).
+        this.externalPrompt = preview.user_prompt;
         this.api
           .externalTemplate(courseId, { dimensions, userPrompt: preview.user_prompt, caseCount })
           .subscribe({
@@ -888,7 +891,7 @@ export class AuthoringFlowPageComponent {
         next: result => {
           if (!isCurrent()) return;
           if (result.valid && result.bundle) {
-            this.store.setDraft(result.bundle, this.store.userPrompt(), 'EXTERNAL_AI');
+            this.store.setDraft(result.bundle, this.externalPrompt, 'EXTERNAL_AI');
             this.pasteCheck.set({ valid: true });
             return;
           }

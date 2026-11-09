@@ -49,6 +49,7 @@ import {
   StatusTone,
 } from '../../data-access/calibration-history-view';
 import {
+  isModelChosen,
   modelFailureKey,
   relaunchModelOf,
   RelaunchRefusal,
@@ -247,8 +248,8 @@ export class LaunchCalibrationPageComponent {
   readonly models = this.scope.models;
   readonly modelId = linkedSignal(() => this.models.defaultId());
   /** Without a model listed and chosen nothing starts, also when the list could not be read. */
-  readonly modelReady = computed(
-    () => !this.models.failed() && this.models.options().some(item => item.id === this.modelId()),
+  readonly modelReady = computed(() =>
+    isModelChosen(this.models.options(), this.modelId(), this.models.failed()),
   );
 
   readonly launching = signal(false);
@@ -260,7 +261,7 @@ export class LaunchCalibrationPageComponent {
   });
 
   launch(rubricId = this.rubricId(), casesId = this.casesId(), modelId = this.modelId()): void {
-    const listed = !this.models.failed() && this.models.options().some(item => item.id === modelId);
+    const listed = isModelChosen(this.models.options(), modelId, this.models.failed());
     if (!this.canLaunch() || !rubricId || !casesId || !listed || this.launching()) return;
     this.launching.set(true);
     this.launchError.set('');
@@ -391,6 +392,7 @@ export class LaunchCalibrationPageComponent {
     const statuses = group.runs.map(run => runStatus(run, null));
     if (statuses.includes('serverFailed')) return 'serverFailed';
     if (statuses.length > 0 && statuses.every(status => status === 'cancelled')) return 'cancelled';
+    if (statuses.length > 0 && statuses.every(status => status === 'expired')) return 'expired';
     return 'notPassed';
   }
 
@@ -758,7 +760,12 @@ export class LaunchCalibrationPageComponent {
     const run = this.selected();
     if (!this.canChange() || !run?.rubric_version_id) return;
     void this.router.navigate(this.scope.createLink(), {
-      queryParams: { mode, from: run.rubric_version_id },
+      queryParams: {
+        mode,
+        from: run.rubric_version_id,
+        // Adjusting scores starts from the cases this run calibrated, not the newest ones.
+        cases: mode === 'scores' ? run.golden_set_version_id : undefined,
+      },
     });
   }
 

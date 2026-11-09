@@ -23,6 +23,7 @@ import { isMissingProfile } from '../../../data-access/calibration-facade';
 import { InstitutionalGoldenSetsService } from '../../12-golden-set-cases/data-access/institutional-golden-sets.service';
 import { CalibrationProfileService } from '../../12-golden-set-profile/data-access/calibration-profile.service';
 import {
+  readEvaluatorPromotion,
   toEvaluatorCandidate,
   toEvaluatorCandidates,
 } from '../../13-golden-set-runs/data-access/calibration-run.models';
@@ -176,13 +177,11 @@ function platformCalibration(): CalibrationScope {
       numbers: runId =>
         runsApi.run(runId).pipe(
           map(detail => {
-            const promotion = (detail as { evaluator_promotion?: { state?: unknown } | null })
-              ?.evaluator_promotion?.state;
             return {
               // llm-service sends only the error per dimension of an institutional run.
               metrics: [],
               byCriterion: errorsByDimension(detail),
-              promotion: typeof promotion === 'string' ? promotion : null,
+              promotion: readEvaluatorPromotion(detail)?.state ?? null,
             };
           }),
         ),

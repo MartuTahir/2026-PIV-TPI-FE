@@ -127,7 +127,12 @@ function mountFlow(
   mode: 'ai' | 'external' | 'manual' | 'scores' = 'external',
   catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
   offers: Record<'offer' | 'decide', ReturnType<typeof vi.fn>> = offersApi(),
-  base: { from: string; goldenSets: unknown[]; cases: unknown[] } | null = null,
+  base: {
+    from: string;
+    goldenSets: unknown[];
+    cases: unknown[];
+    casesParam?: string;
+  } | null = null,
   models: CourseCalibrationModels = twoModels,
   scope: AuthoringScope | null = null,
 ): ComponentFixture<AuthoringFlowPageComponent> {
@@ -143,7 +148,11 @@ function mountFlow(
         provide: ActivatedRoute,
         useValue: {
           queryParamMap: new BehaviorSubject(
-            convertToParamMap(base ? { mode, from: base.from } : { mode }),
+            convertToParamMap(
+              base
+                ? { mode, from: base.from, ...(base.casesParam ? { cases: base.casesParam } : {}) }
+                : { mode },
+            ),
           ),
         },
       },
@@ -741,6 +750,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     mode: 'manual' | 'scores' | 'ai' = 'manual',
     saved: string | null = null,
     savedSource?: Observable<string | null>,
+    casesParam?: string,
   ) => {
     const api = {
       detailedPrompt: vi.fn(() => savedSource ?? of(saved)),
@@ -764,7 +774,7 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       mode,
       { packs, templates: resource({ items: [] }) },
       undefined,
-      { from: 'p1', goldenSets, cases },
+      { from: 'p1', goldenSets, cases, casesParam },
     );
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     return { api, fixture, page: fixture.componentInstance };
@@ -903,6 +913,16 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
       page.start();
       expect(api.confirm).toHaveBeenCalledOnce();
       expect(api.confirm.mock.calls[0][1]).not.toHaveProperty('user_prompt');
+    });
+
+    it('adjusts the cases the run calibrated, not the newest set prepared for the rubric', () => {
+      const newer = { ...goldenSet, id: 'g-newer', version: 2 };
+      const { page } = mount([goldenSet, newer], baseCases, 'scores', null, undefined, 'g-run');
+      const sets = TestBed.inject(CourseGoldenSetsService) as unknown as {
+        detail: ReturnType<typeof vi.fn>;
+      };
+      expect(sets.detail).toHaveBeenCalledWith('c1', 'g-run');
+      expect(page.scoresCasesMissing()).toBe(false);
     });
 
     it('cannot start when the cases of the base could not be read', () => {

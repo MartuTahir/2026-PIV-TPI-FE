@@ -27,7 +27,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { blankDraft, CaseDraft, caseProblemCount, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
-import { modelFailureKey } from '../../data-access/calibration-models';
+import { isModelChosen, modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { isFinishedJob, pollJob } from '../../data-access/job-polling';
 import { authoringErrorCode, RubricAuthoringService } from '../../data-access/rubric-authoring-api';
@@ -135,8 +135,8 @@ export class NewCasesPageComponent {
   /** The model the calibration runs with: the scope's default until the teacher picks another. */
   readonly models = this.scope.models;
   readonly modelId = linkedSignal(() => this.models.defaultId());
-  readonly modelReady = computed(
-    () => !this.models.failed() && this.models.options().some(item => item.id === this.modelId()),
+  readonly modelReady = computed(() =>
+    isModelChosen(this.models.options(), this.modelId(), this.models.failed()),
   );
   /** There are models, but none is chosen: the reason the start is disabled. */
   readonly modelPending = computed(

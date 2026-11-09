@@ -71,12 +71,12 @@ export class CalibrationRunsService {
    * @param runId the run.
    * @returns the run flattened by `toRunDetail`.
    */
-  run(runId: string): Observable<unknown> {
+  run(runId: string): Observable<CalibrationRun> {
     return this.httpService
       .get<unknown>(`${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}`, {
         context: this.requestContext(),
       })
-      .pipe(map(toRunDetail));
+      .pipe(map(detail => toRunDetail(detail) as CalibrationRun));
   }
 
   /**
