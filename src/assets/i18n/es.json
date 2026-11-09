@@ -24182,13 +24182,6 @@
       "gradeDecimals": "Usá hasta 2 decimales."
     },
     "gradeHint": "Enter asienta la nota y pasa a la siguiente respuesta.",
-    "presets": {
-      "label": "Atajos de nota",
-      "zero": "0",
-      "half": "Mitad",
-      "max": "Máximo",
-      "set": "Poner {{ value }} de nota"
-    },
     "errors": {
       "forbidden": "No tenés permiso para corregir esta respuesta.",
       "notAvailable": "Esta respuesta no está disponible para corregir desde esta cuenta.",

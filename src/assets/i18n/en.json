@@ -24179,13 +24179,6 @@
       "gradeDecimals": "Use up to 2 decimals."
     },
     "gradeHint": "Enter settles the grade and moves to the next answer.",
-    "presets": {
-      "label": "Grade shortcuts",
-      "zero": "0",
-      "half": "Half",
-      "max": "Maximum",
-      "set": "Set the grade to {{ value }}"
-    },
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",

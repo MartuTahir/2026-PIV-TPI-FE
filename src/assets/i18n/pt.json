@@ -24179,13 +24179,6 @@
       "gradeDecimals": "Use até 2 casas decimais."
     },
     "gradeHint": "Enter registra a nota e passa para a próxima resposta.",
-    "presets": {
-      "label": "Atalhos de nota",
-      "zero": "0",
-      "half": "Metade",
-      "max": "Máximo",
-      "set": "Colocar {{ value }} de nota"
-    },
     "errors": {
       "forbidden": "Você não tem permissão para corrigir esta resposta.",
       "notAvailable": "Esta resposta não está disponível para correção nesta conta.",
