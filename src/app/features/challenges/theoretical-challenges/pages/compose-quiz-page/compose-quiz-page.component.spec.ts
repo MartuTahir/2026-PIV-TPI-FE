@@ -852,6 +852,29 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.bankChecked().size).toBe(0);
     });
 
+    it('closes the bank once a single question is added', async () => {
+      await start();
+      page.bankOpen.set(true);
+
+      page.addItem(firstQuestion);
+
+      expect(page.selected().length).toBe(1);
+      expect(page.bankOpen()).toBe(false);
+    });
+
+    it('keeps the bank open while other questions are marked, and closes it on confirming them', async () => {
+      await start();
+      page.bankOpen.set(true);
+      page.onBankCheck(secondQuestion, true);
+
+      page.addItem(firstQuestion);
+      expect(page.bankOpen()).toBe(true);
+
+      page.addChecked();
+      expect(page.selected().map(selection => selection.key)).toEqual(['bank-10', 'bank-20']);
+      expect(page.bankOpen()).toBe(false);
+    });
+
     it('loads the detail of a bank question only when its preview opens', async () => {
       await start();
       expect(getItem).not.toHaveBeenCalled();
