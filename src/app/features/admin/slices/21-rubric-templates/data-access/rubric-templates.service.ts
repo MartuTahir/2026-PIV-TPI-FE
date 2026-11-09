@@ -16,7 +16,7 @@ import {
 } from '../../../../course-calibration/data-access/course-calibration-api';
 import { institutionalDimensions } from '../../../../course-calibration/data-access/rubric-editing';
 
-/** Institutional rubric templates of llm-service (T07): ADMIN only, no DELETE. */
+/** Institutional rubric templates of llm-service (T07): ADMIN only; DELETE retires a version. */
 export const RUBRIC_TEMPLATES_ENDPOINT = '/llm/admin/rubric-templates';
 
 /** What a template draft saves: its name and the five institutional dimensions. */
@@ -122,5 +122,15 @@ export class RubricTemplatesService {
       null,
       WIRE,
     );
+  }
+
+  /**
+   * Retires a published template (logical delete, OpenAPI 4.56): it leaves every list. llm-service
+   * answers 409 `LLM_RESOURCE_IN_USE` while it is calibrating or is the institutional profile's.
+   *
+   * @param id the template version
+   */
+  retire(id: string): Observable<void> {
+    return this.http.delete<void>(`${RUBRIC_TEMPLATES_ENDPOINT}/${encodeURIComponent(id)}`, WIRE);
   }
 }

@@ -43,6 +43,13 @@ describe('CalibrationModelSelectComponent', () => {
     expect(host().textContent).toContain('Elegí con qué modelo se hace la calibración.');
   });
 
+  it('offers no empty choice: a model is required', () => {
+    set({ options: OPTIONS, value: 'd1', defaultId: 'd1' });
+    const select = host().querySelector('select')!;
+    expect([...select.options].map(option => option.value)).toEqual(['d1', 'd2']);
+    expect(host().textContent).not.toContain('Elegí un modelo');
+  });
+
   it('emits the model the teacher picks', () => {
     const changes = vi.fn();
     set({ options: OPTIONS, value: 'd1', defaultId: 'd1' });

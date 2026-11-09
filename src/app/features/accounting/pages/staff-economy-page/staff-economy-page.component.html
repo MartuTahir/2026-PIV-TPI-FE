@@ -381,27 +381,25 @@
         <app-coin-adjustment-panel
           [policy]="policy"
           [preselected]="adjustPreselected()"
-          [students]="students()"
-          [rosterLoading]="roster.isLoading()"
-          [rosterFailed]="!!roster.error()"
-          [busy]="grantBusy()"
-          [failure]="grantFailure()"
-          [skipped]="grantSkipped()"
+          [students]="adjustStudents()"
+          [rosterLoading]="adjustListLoading()"
+          [rosterFailed]="adjustListFailed()"
+          [busy]="flow.busy()"
+          [failure]="flow.failure()"
+          [skipped]="flow.skipped()"
+          [resultMode]="flow.resultMode()"
           [(mode)]="adjustMode"
           (submitted)="askConfirm($event)"
           (cancelled)="closeAdjust()"
-          (retryRoster)="roster.reload()"
+          (retryRoster)="reloadAdjustList()"
         />
       }
     </generic-drawer>
 
-    <generic-confirm-modal
-      [open]="!!pendingDraft()"
-      [title]="'accounting.coinAdjustment.confirm.title.' + confirmMode() | t"
-      [message]="confirmMessage()"
-      [confirmLabel]="'accounting.coinAdjustment.submit.' + confirmMode() | t"
-      [destructive]="confirmMode() === 'debit'"
-      [cancelLabel]="'accounting.coinAdjustment.confirm.back' | t"
+    <app-coin-grant-confirm
+      [open]="!!flow.pending()"
+      [mode]="flow.confirmMode()"
+      [message]="flow.confirmMessage()"
       (confirmed)="confirmGrant()"
       (cancelled)="cancelConfirm()"
     />

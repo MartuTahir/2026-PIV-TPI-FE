@@ -1,11 +1,20 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { By } from '@angular/platform-browser';
+import { GenericMarkdownEditor } from '@2026-p4-fe/ui';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  WYSIWYG_ENGINE_WARM_UP_TIMEOUT,
+  warmUpWysiwygEngine,
+} from '../../../../testing/wysiwyg-engine.testing';
 import { Forum, PostDetail } from '../../data-access/community.models';
 import { PostEditorComponent, SubmitPostEvent } from './post-editor.component';
 
 describe('PostEditorComponent', () => {
+  // The body is the kit WYSIWYG editor: load its engine once, outside each test's timeout.
+  beforeAll(warmUpWysiwygEngine, WYSIWYG_ENGINE_WARM_UP_TIMEOUT);
+
   let component: PostEditorComponent;
   let fixture: ComponentFixture<PostEditorComponent>;
 
@@ -33,6 +42,12 @@ describe('PostEditorComponent', () => {
       createdAt: '2026-10-19T00:00:00Z',
     },
   ];
+
+  /** The kit editor that holds the question body. */
+  const bodyEditor = (): GenericMarkdownEditor =>
+    fixture.debugElement
+      .query(By.directive(GenericMarkdownEditor))
+      .injector.get(GenericMarkdownEditor);
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -232,6 +247,30 @@ describe('PostEditorComponent', () => {
     } satisfies SubmitPostEvent);
   });
 
+  it('submits a valid QUESTION with empty tags when tags are omitted (#2290)', () => {
+    const submitSpy = vi.fn();
+    component.submitted.subscribe(submitSpy);
+
+    component.forumId.set('f-1');
+    component.title.set('¿Cómo implementar recursión en Java?');
+    component.content.set('Tengo una duda con el caso base...');
+    component.tagsInput.set('');
+    fixture.detectChanges();
+
+    expect(component.tagsError()).toBeNull();
+    expect(component.errorsList().length).toBe(0);
+
+    component.onSubmit();
+    expect(submitSpy).toHaveBeenCalledWith({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar recursión en Java?',
+      contentMarkdown: 'Tengo una duda con el caso base...',
+      tags: [],
+    } satisfies SubmitPostEvent);
+  });
+
   it('submits a valid CHALLENGE_RESOLUTION with challengeId', () => {
     let emittedEvent: SubmitPostEvent | undefined;
     component.submitted.subscribe(e => (emittedEvent = e));
@@ -256,31 +295,75 @@ describe('PostEditorComponent', () => {
     });
   });
 
-  it('switches between write and preview tabs and renders markdown through CommunityMarkdownComponent', () => {
-    component.content.set('### Encabezado en markdown');
-    fixture.detectChanges();
+  describe('body editor', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-    expect(component.activeTab()).toBe('write');
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-textarea')).toBeTruthy();
-    expect(compiled.querySelector('.markdown-preview')).toBeFalsy();
+    it('writes the body in one WYSIWYG editor, with no write and preview tabs', () => {
+      expect(bodyEditor().variant()).toBe('wysiwyg');
+      expect(host().querySelector('[role="tablist"]')).toBeNull();
+      expect(host().querySelector('app-markdown-toolbar')).toBeNull();
+      expect(host().querySelector('generic-textarea')).toBeNull();
+    });
 
-    const tabpanel = compiled.querySelector('[role="tabpanel"]');
-    expect(tabpanel).toBeTruthy();
-    expect(tabpanel?.id).toBe('post-editor-panel-write');
-    expect(tabpanel?.getAttribute('aria-labelledby')).toBe('post-editor-tab-write');
+    it('keeps the label, the character limit and the counter of the body', () => {
+      expect(bodyEditor().label()).toBe('Contenido');
+      expect(bodyEditor().maxLength()).toBe(30000);
+      expect(bodyEditor().showCount()).toBe(true);
+      expect(bodyEditor().required()).toBe(true);
+    });
 
-    component.activeTab.set('preview');
-    fixture.detectChanges();
+    it('sends the Markdown the editor emits as contentMarkdown', () => {
+      const submitted = vi.fn();
+      component.submitted.subscribe(submitted);
+      component.edit('title', 'Cómo funciona el loader de Angular');
+      component.onTagsChange(['angular']);
+      bodyEditor().value.set('Uso **signals** y `List<String>`');
+      fixture.detectChanges();
 
-    expect(compiled.querySelector('generic-textarea')).toBeFalsy();
-    const preview = compiled.querySelector('.markdown-preview');
-    expect(preview).toBeTruthy();
-    expect(compiled.querySelector('app-community-markdown')).toBeTruthy();
+      component.onSubmit();
 
-    const previewPanel = compiled.querySelector('[role="tabpanel"]');
-    expect(previewPanel?.id).toBe('post-editor-panel-preview');
-    expect(previewPanel?.getAttribute('aria-labelledby')).toBe('post-editor-tab-preview');
+      expect(component.content()).toBe('Uso **signals** y `List<String>`');
+      expect(submitted).toHaveBeenCalledWith(
+        expect.objectContaining({ contentMarkdown: 'Uso **signals** y `List<String>`' }),
+      );
+    });
+
+    it('rejects a body above the limit, which the editor cannot stop while typing', () => {
+      bodyEditor().value.set('x'.repeat(30001));
+      fixture.detectChanges();
+
+      component.onSubmit();
+      fixture.detectChanges();
+
+      expect(bodyEditor().error()).not.toBe('');
+    });
+
+    it('is disabled while the form is', () => {
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      expect(bodyEditor().disabled()).toBe(true);
+    });
+
+    it('translates the toolbar and the counter texts', () => {
+      expect(bodyEditor().toolbarLabel()).toBe('Formato del texto');
+      expect(bodyEditor().codeBlockLabel()).toBe('Bloque de código');
+      expect(bodyEditor().linkInvalidLabel()).toContain('mailto:');
+      expect(bodyEditor().countLabel()).toBe('{used} de {max} caracteres');
+    });
+
+    it('moves the focus to the body when it is the first field with an error', () => {
+      const focus = vi.spyOn(bodyEditor(), 'focus');
+      component.edit('title', 'Un título suficientemente largo');
+      component.onTagsChange(['angular']);
+      fixture.detectChanges();
+
+      component.onSubmit();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(focus).toHaveBeenCalled();
+    });
   });
 
   it('renders challenge generic-select when challenge options are provided', () => {
@@ -642,51 +725,6 @@ describe('PostEditorComponent', () => {
     expect(host.querySelector('generic-input input[placeholder*="123e4567"]')).toBeNull();
   });
 
-  describe('formatting toolbar', () => {
-    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-    const textarea = (): HTMLTextAreaElement => host().querySelector('generic-textarea textarea')!;
-
-    it('formats the selection of the body and keeps the content signal in sync', () => {
-      document.body.appendChild(host());
-      component.edit('contentMarkdown', 'say hello now');
-      fixture.detectChanges();
-      textarea().focus();
-      textarea().setSelectionRange(4, 9);
-
-      host().querySelector<HTMLButtonElement>('[role="toolbar"] button[data-cmd="bold"]')!.click();
-      fixture.detectChanges();
-
-      expect(component.content()).toBe('say **hello** now');
-      expect(document.activeElement).toBe(textarea());
-      host().remove();
-    });
-
-    it('answers Ctrl+B typed in the body', () => {
-      component.edit('contentMarkdown', 'word');
-      fixture.detectChanges();
-      textarea().setSelectionRange(0, 4);
-
-      textarea().dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true, cancelable: true }),
-      );
-
-      expect(component.content()).toBe('**word**');
-    });
-
-    it('is only offered while writing and is off while the form is disabled', () => {
-      expect(host().querySelector('[role="toolbar"]')).not.toBeNull();
-      fixture.componentRef.setInput('loading', true);
-      fixture.detectChanges();
-      for (const button of host().querySelectorAll<HTMLButtonElement>('[role="toolbar"] button'))
-        expect(button.disabled).toBe(true);
-
-      fixture.componentRef.setInput('loading', false);
-      component.activeTab.set('preview');
-      fixture.detectChanges();
-      expect(host().querySelector('[role="toolbar"]')).toBeNull();
-    });
-  });
-
   describe('edit mode', () => {
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -729,6 +767,7 @@ describe('PostEditorComponent', () => {
       expect(component.forumId()).toBe('f-2');
       expect(component.isEditMode()).toBe(true);
       expect(host().querySelector('generic-title')?.textContent).toContain('Editar publicación');
+      expect(bodyEditor().value()).toBe('Original **body**');
     });
 
     it('does not let the person change forum, type or challenge, nor attach files', () => {
@@ -782,11 +821,8 @@ describe('PostEditorComponent', () => {
       component.updated.subscribe(updated);
       edit(loadedPost({ contentMarkdown: null }), { canEditBody: false, reasonRequired: true });
 
-      expect(host().querySelector<HTMLTextAreaElement>('generic-textarea textarea')?.disabled).toBe(
-        true,
-      );
-      for (const button of host().querySelectorAll<HTMLButtonElement>('[role="toolbar"] button'))
-        expect(button.disabled).toBe(true);
+      expect(bodyEditor().disabled()).toBe(true);
+      expect(bodyEditor().hint()).not.toBe('');
 
       component.edit('title', 'A new and longer title');
       component.reason.set('Fixed the title');
@@ -844,6 +880,23 @@ describe('PostEditorComponent', () => {
         contentMarkdown: 'Brand new body',
       });
       expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('emits the PATCH payload with empty tags when clearing all tags (#2290)', () => {
+      const updated = vi.fn();
+      component.updated.subscribe(updated);
+      edit();
+
+      component.onTagsChange([]);
+      fixture.detectChanges();
+      expect(component.tagsError()).toBeNull();
+      expect(component.editDirty()).toBe(true);
+
+      submitForm();
+      expect(updated).toHaveBeenCalledWith({
+        title: 'How does the loader work?',
+        tags: [],
+      });
     });
 
     it('does not submit an invalid edit', () => {
