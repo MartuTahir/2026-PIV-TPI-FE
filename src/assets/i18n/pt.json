@@ -539,6 +539,7 @@
       "COURSE_IMPORT_STEP_RECORD_FAILED": "Não foi possível registrar o andamento de uma etapa. Tente de novo para continuar dali.",
       "COURSE_IMPORT_IDEMPOTENCY_CONFLICT": "Esta etapa já foi enviada com outros dados. Verifique o elemento no curso antes de tentar de novo.",
       "COURSE_IMPORT_STEP_FAILED": "A etapa não pôde ser concluída. Verifique os dados do documento e tente de novo.",
+      "COURSE_IMPORT_STEP_FORBIDDEN": "Você não tem permissão para criar este elemento ou sua sessão expirou. Entre de novo e tente outra vez.",
       "COURSE_IMPORT_PRACTICAL_INVALID": "O desafio prático não é válido para essa combinação de linguagem, frontend ou stack. Verifique esses campos no JSON.",
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "Não foi possível criar o repositório porque falta o material ou a seção. Crie o repositório pelo curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "O desafio não foi posicionado no roadmap. Posicione-o pelo editor do roadmap do curso.",
@@ -14119,7 +14120,8 @@
         "tabs": {
           "label": "Fontes de auditoria",
           "parameters": "Parâmetros",
-          "users": "Usuários e acessos"
+          "users": "Usuários e acessos",
+          "coinGrants": "Ajustes de moedas"
         },
         "users": {
           "filters": {
@@ -14351,6 +14353,112 @@
           "futureDate": "Você não pode escolher uma data futura.",
           "entity": "Entidade/Tema",
           "allEntities": "Todos os tópicos"
+        },
+        "coinGrants": {
+          "intro": "Créditos e débitos de moedas feitos manualmente por docentes e administradores.",
+          "filters": {
+            "label": "Filtros de ajustes de moedas",
+            "course": "Curso",
+            "allCourses": "Todos os cursos",
+            "responsible": "Responsável",
+            "student": "Aluno",
+            "period": "Período",
+            "anyone": "Qualquer um"
+          },
+          "table": {
+            "caption": "Ajustes manuais de moedas",
+            "emptyTitle": "Não há ajustes com estes filtros",
+            "emptyDescription": "Quando um docente ou um administrador creditar ou debitar moedas, vai aparecer aqui.",
+            "viewDetail": "Ver detalhe",
+            "viewDetailOf": "Ver detalhe do ajuste de {{ name }}",
+            "columns": {
+              "when": "Data e hora",
+              "responsible": "Responsável",
+              "type": "Tipo",
+              "student": "Aluno",
+              "amount": "Valor",
+              "actions": "Ações"
+            },
+            "loading": "Carregando os ajustes de moedas…",
+            "loadErrorTitle": "Não conseguimos carregar os ajustes",
+            "loadError": "Accounting não respondeu. Tente de novo em alguns minutos.",
+            "unavailable": "Os ajustes manuais de moedas estão desligados no Accounting.",
+            "forbidden": "Você não tem permissão para ver os ajustes de moedas da organização.",
+            "range": "Ajustes {{ from }}–{{ to }} de {{ total }}",
+            "noun": "ajustes",
+            "navLabel": "Páginas de ajustes de moedas"
+          },
+          "operation": {
+            "credit": "Crédito",
+            "debit": "Débito"
+          },
+          "status": {
+            "active": "Vigente",
+            "voided": "Anulado"
+          },
+          "people": {
+            "loading": "Carregando nome…",
+            "unnamed": "Sem nome"
+          },
+          "roles": {
+            "PROFESSOR": "Professor",
+            "ADMIN": "Administrador"
+          },
+          "detail": {
+            "close": "Fechar o detalhe",
+            "reason": "Motivo",
+            "noReason": "Sem motivo registrado",
+            "statusTitle": "Estado",
+            "voidHint": "Anular registra um movimento que compensa este ajuste e o marca como anulado, sem apagá-lo. Se era um crédito, o aluno precisa ter essas moedas disponíveis.",
+            "voidReason": "Motivo da anulação (opcional)",
+            "voidReasonHint": "Fica no histórico do aluno. Sem motivo, aparece \"Anulação de um ajuste manual\".",
+            "voiding": "Anulando…",
+            "void": "Anular",
+            "voidedOn": "Anulado em {{ when }} por {{ who }}. O ajuste original continua no histórico.",
+            "voidReasonTitle": "Motivo da anulação",
+            "voidReasonLoading": "Carregando o motivo da anulação…",
+            "voidReasonUnavailable": "Não conseguimos ler o motivo da anulação. Tente abrir o detalhe de novo.",
+            "voidReasonNone": "Nenhum motivo foi registrado.",
+            "fields": {
+              "when": "Data e hora",
+              "responsible": "Responsável",
+              "student": "Aluno",
+              "course": "Curso",
+              "concept": "Conceito",
+              "amount": "Valor"
+            }
+          },
+          "void": {
+            "confirm": {
+              "title": "Anular este ajuste?",
+              "message": {
+                "credit": "Serão descontadas {{ amount }} moedas de {{ student }} para compensar o crédito. O ajuste original fica no histórico, marcado como anulado.",
+                "debit": "Serão devolvidas {{ amount }} moedas a {{ student }} para compensar o desconto. O ajuste original fica no histórico, marcado como anulado."
+              },
+              "back": "Voltar"
+            },
+            "success": "Ajuste de {{ student }} anulado.",
+            "errors": {
+              "alreadyVoided": "Este ajuste já estava anulado. Atualizamos a lista.",
+              "idConflict": "Não conseguimos anular o ajuste. Tente de novo.",
+              "insufficientBalance": "O aluno já gastou ou reservou essas moedas, então o crédito não pode ser anulado.",
+              "balanceOverflow": "Devolver essas moedas deixaria o saldo do aluno acima do máximo permitido.",
+              "notAuthor": "Você só pode anular os ajustes que fez.",
+              "notFound": "Este ajuste não existe mais nesse curso. Atualizamos a lista.",
+              "archived": "O curso está arquivado: seus ajustes não podem ser anulados.",
+              "inactive": "A conta do aluno neste curso está inativa.",
+              "forbidden": "Você não tem permissão para anular ajustes de moedas.",
+              "session": "Sua sessão expirou. Entre de novo e tente outra vez.",
+              "retry": "O Accounting não respondeu. Tente de novo em alguns minutos."
+            }
+          },
+          "adjust": {
+            "subtitle": "Escolha o curso e depois os alunos",
+            "course": "Curso do ajuste",
+            "courseHint": "Só cursos ativos. Cada ajuste é de um só curso: seus alunos com a conta ativa são listados.",
+            "pickCourse": "Escolha um curso para ver seus alunos.",
+            "loading": "Carregando o que você pode ajustar neste curso…"
+          }
         }
       },
       "notifications": {
@@ -17284,7 +17392,7 @@
         "number": "Matrícula {{ number }}",
         "loading": "Carregando os alunos do curso…",
         "loadFailed": "Não conseguimos carregar os alunos do curso.",
-        "empty": "O curso ainda não tem alunos.",
+        "empty": "O curso não tem alunos com a conta ativa.",
         "noMatch": "Nenhum aluno corresponde à busca.",
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
@@ -17302,14 +17410,13 @@
       },
       "amount": {
         "label": "Valor por aluno",
-        "hint": "Máximo por aluno: {{ max }}. Até 2 casas decimais, com vírgula ou ponto.",
+        "hint": "Máximo por aluno: {{ max }}. Só números inteiros, maiores que 0.",
         "errors": {
           "required": "Escreva o valor.",
-          "format": "Escreva apenas números, com vírgula ou ponto para os decimais.",
-          "decimals": "Use até 2 casas decimais.",
+          "format": "Escreva um número inteiro, sem vírgulas nem pontos.",
           "positive": "O valor deve ser maior que 0.",
           "tooLarge": "O valor não pode passar de {{ max }} por aluno.",
-          "server": "Revise o valor: maior que 0, até 2 casas decimais e dentro do máximo."
+          "server": "Revise o valor: um número inteiro maior que 0 e dentro do máximo."
         }
       },
       "missing": {
@@ -17344,6 +17451,8 @@
       },
       "skipped": {
         "title": "{{ count }} alunos não receberam o movimento",
+        "show": "Ver quais alunos não o receberam e por quê",
+        "hide": "Ocultar o detalhe dos alunos",
         "reason": {
           "ACCOUNT_INACTIVE": "Não está mais ativo no curso",
           "ACCOUNT_NOT_FOUND": "Não tem conta neste curso",
@@ -27573,6 +27682,9 @@
     "answerShort": "Sua resposta",
     "answerOpen": "Escreva sua resposta",
     "answerNumeric": "Sua resposta numérica",
+    "numberInvalid": "Digite somente um número, por exemplo 12,5. Até lá a pergunta fica sem resposta.",
+    "orderPending": "Esta ordem ainda não conta como resposta. Mova um elemento ou confirme-a.",
+    "confirmOrder": "Confirmar esta ordem",
     "choose": "Escolha",
     "number": "Número",
     "choosePair": "Escolha o par",
