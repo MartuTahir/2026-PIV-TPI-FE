@@ -154,6 +154,7 @@ const SPIN_MS = 900;
         <div class="wz-inner">
           <nav class="wz-steps" [attr.aria-label]="'attemptLaunch.wizard.levels' | t">
             @for (level of levels; track level) {
+              <!-- ui-kit#341: wizard hex step indicator -->
               <button
                 type="button"
                 class="ws"

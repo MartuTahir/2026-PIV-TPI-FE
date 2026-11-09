@@ -74,6 +74,7 @@
           >
             @for (entry of savedItems(); track entry.unitId) {
               <generic-tooltip [text]="tip(entry.item)" position="top">
+                <!-- ui-kit#249: drag-and-drop item slot -->
                 <button
                   type="button"
                   class="slot saved-chip drag-item"
@@ -139,6 +140,7 @@
                         (cdkDropListDropped)="dropOnSlot($event)"
                       >
                         <generic-tooltip [text]="cell.tip" position="top">
+                          <!-- ui-kit#249: drag-and-drop item slot -->
                           <button
                             type="button"
                             class="slot-action glow"
