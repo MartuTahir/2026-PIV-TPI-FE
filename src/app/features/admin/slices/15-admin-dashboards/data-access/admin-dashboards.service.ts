@@ -1,7 +1,17 @@
 import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { HttpContext, HttpParams } from '@angular/common/http';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import {
+  EMPTY,
+  Observable,
+  catchError,
+  forkJoin,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
@@ -306,7 +316,11 @@ export class AdminDashboardsService {
       : this.accountingSource.getAccountingData(from, to);
 
     const request$ = source$.pipe(
-      catchError(error => this.fallbackAccountingMetrics(from, to, courseId, error)),
+      catchError(error => {
+        this.accountingCache.delete(cacheKey);
+        return this.fallbackAccountingMetrics(from, to, courseId, error);
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
     );
 
     this.accountingCache.set(cacheKey, {

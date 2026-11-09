@@ -146,10 +146,7 @@ export class ParameterCatalogPageComponent {
   /** Help beside the page heading (HC-05). */
   protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
 
-  readonly parametersResource = this.parametersService.parametersResource(() => ({
-    page: this.page(),
-    size: this.pageSize(),
-  }));
+  readonly parametersResource = this.parametersService.parametersResource();
 
   /** Whether a PDF or Excel file is on its way from the Backoffice. */
   readonly isDownloading = signal(false);

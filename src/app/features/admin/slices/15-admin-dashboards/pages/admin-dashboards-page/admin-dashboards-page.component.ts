@@ -226,17 +226,14 @@ export class AdminDashboardsPageComponent {
 
   /**
    * Evaluates queryRange and tab together so accounting metrics load lazily only when
-   * the 'accounting' tab is or has been visited, or when explicitly requested,
-   * listening also to dashboardsService.accountingRefreshSignal for instant invalidation.
+   * the active tab is 'accounting', avoiding unnecessary requests and loading indicators on other tabs.
+   * Listens also to dashboardsService.accountingRefreshSignal for instant invalidation.
    */
   private readonly accountingQueryRange = computed(() => {
     const range = this.queryRange();
-    if (!range) return null;
-    const tab = this.selectedTab();
-    const refreshKey = this.dashboardsService.accountingRefreshSignal
-      ? this.dashboardsService.accountingRefreshSignal()
-      : 0;
-    return { ...range, tab, refreshKey };
+    if (!range || this.selectedTab() !== 'accounting') return null;
+    const refreshKey = this.dashboardsService.accountingRefreshSignal();
+    return { ...range, refreshKey };
   });
 
   private readonly accountingQueryRange$ = toObservable(this.accountingQueryRange);
@@ -305,7 +302,6 @@ export class AdminDashboardsPageComponent {
           prev.from === curr.from &&
           prev.to === curr.to &&
           prev.courseId === curr.courseId &&
-          prev.tab === curr.tab &&
           prev.refreshKey === curr.refreshKey,
       ),
       tap(() => {
@@ -313,21 +309,19 @@ export class AdminDashboardsPageComponent {
         this.accountingError.set(null);
       }),
       switchMap(range =>
-        this.dashboardsService
-          .getAccountingMetrics(range.from, range.to, range.courseId, range.refreshKey > 0)
-          .pipe(
-            tap({
-              next: () => {
-                this.accountingLoading.set(false);
-                this.accountingError.set(null);
-              },
-              error: () => {
-                this.accountingLoading.set(false);
-                this.accountingError.set(this.i18n.t('admin.dashboards.accounting.error'));
-              },
-            }),
-            catchError(() => of(this.initialAccountingMetrics)),
-          ),
+        this.dashboardsService.getAccountingMetrics(range.from, range.to, range.courseId).pipe(
+          tap({
+            next: () => {
+              this.accountingLoading.set(false);
+              this.accountingError.set(null);
+            },
+            error: () => {
+              this.accountingLoading.set(false);
+              this.accountingError.set(this.i18n.t('admin.dashboards.accounting.error'));
+            },
+          }),
+          catchError(() => of(this.initialAccountingMetrics)),
+        ),
       ),
     ),
     {

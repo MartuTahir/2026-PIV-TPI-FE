@@ -26,7 +26,6 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -117,7 +116,6 @@ function periodOf(param: string): IngestionPeriodKey {
 })
 export class IngestionMonitorPageComponent {
   protected readonly i18n = inject(I18nPort);
-  private readonly systemSettings = inject(SystemSettingsService);
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
   private readonly document = inject(DOCUMENT);
@@ -159,9 +157,9 @@ export class IngestionMonitorPageComponent {
   });
 
   /** End of the active period (exclusive). */
-  readonly to = computed(() => this.presetTo());
+  readonly to = this.presetTo;
   /** Start of the active period (inclusive). */
-  readonly from = computed(() => this.presetFrom());
+  readonly from = this.presetFrom;
 
   /** Source the lists are filtered by: the URL's at first, then the one the admin picks. */
   readonly sourceTeam = linkedSignal(() => this.source() || this.team());
