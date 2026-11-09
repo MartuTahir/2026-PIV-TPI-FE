@@ -125,6 +125,7 @@ interface PageInternals {
   readonly loadFailed: () => boolean;
   readonly candidates: () => readonly RetestCandidate[];
   readonly reasonError: () => string;
+  readonly confirmResult: () => string;
   loadCandidates(): void;
   selectOutdated(): void;
   clearSelection(): void;
@@ -403,7 +404,52 @@ describe('ChallengeRetestPageComponent', () => {
       excludedAttemptIds: ['a2'],
     });
     expect(page.batch()?.confirmedAt).toBe('2026-10-30T13:00:00Z');
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('No hay notas nuevas para aplicar.');
+  });
+
+  it('never says that grades were applied when the confirmed batch changed nothing', () => {
+    create();
+    page.batch.set(
+      batch({
+        confirmedAt: '2026-10-30T13:00:00Z',
+        items: [
+          item({ status: 'UNCHANGED' }),
+          item({ attemptId: 'attempt-2', status: 'UNCHANGED' }),
+        ],
+      }),
+    );
+
+    expect(page.confirmResult()).toBe('2 intentos quedan sin cambios.');
+  });
+
+  it('counts an applied grade in the singular and says that students already see the revision', () => {
+    create();
+    page.batch.set(
+      batch({ confirmedAt: '2026-10-30T13:00:00Z', items: [item({ status: 'APPLIED' })] }),
+    );
+
+    expect(page.confirmResult()).toContain('Se aplicó 1 nota nueva.');
+    expect(page.confirmResult()).toContain('Los alumnos ya ven que sus notas fueron revisadas.');
+  });
+
+  it('uses the confirmed counters of the summary when the backend sends them', () => {
+    create();
+    page.batch.set(
+      batch({
+        confirmedAt: '2026-10-30T13:00:00Z',
+        summary: summary({
+          applied: 2,
+          unchangedConfirmed: 1,
+          excluded: 0,
+          superseded: 0,
+          conflict: 0,
+        }),
+        items: null,
+      }),
+    );
+
+    expect(page.confirmResult()).toContain('Se aplicaron 2 notas nuevas.');
+    expect(page.confirmResult()).toContain('1 intento queda sin cambios.');
   });
 
   it('shows a failed confirmation without losing the batch', () => {

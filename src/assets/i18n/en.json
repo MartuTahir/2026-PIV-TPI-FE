@@ -37200,10 +37200,22 @@
       "button": "Confirm and apply the grades",
       "title": "Confirm the batch",
       "message": "{{ ready }} new grades will be applied: {{ rising }} go up, {{ falling }} go down and {{ unchanged }} stay the same. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "result": {
+        "applied": "{{ count }} new grades were applied.",
+        "appliedOne": "1 new grade was applied.",
+        "unchanged": "{{ count }} attempts keep their grade.",
+        "unchangedOne": "1 attempt keeps its grade.",
+        "excluded": "You left out {{ count }} attempts.",
+        "excludedOne": "You left out 1 attempt.",
+        "superseded": "{{ count }} attempts changed meanwhile and were not applied.",
+        "supersededOne": "1 attempt changed meanwhile and was not applied.",
+        "conflict": "{{ count }} attempts could not be applied.",
+        "conflictOne": "1 attempt could not be applied.",
+        "revised": "Students already see that their grades were revised."
+      },
       "cancel": "Not yet",
       "submit": "Apply the grades",
       "submitting": "Applying…",
-      "done": "The grades were applied. Students already see that they were revised.",
       "failed": "We could not confirm the batch. Check its state and try again.",
       "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
       "nothing": "There are no new grades to apply."

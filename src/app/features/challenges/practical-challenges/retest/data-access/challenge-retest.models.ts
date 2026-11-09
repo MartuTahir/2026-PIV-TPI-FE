@@ -114,8 +114,10 @@ export interface RetestSummary {
   readonly aiCalls: number;
   /** Nothing is waiting or running, so the batch can be confirmed. */
   readonly finished: boolean;
-  /** Confirmed attempts whose new grade was applied, once the backend counts outcomes. */
+  /** Confirmed attempts whose grade was applied, once the backend counts outcomes. */
   readonly applied?: number;
+  /** Confirmed attempts that kept their grade, once the backend counts outcomes. */
+  readonly unchangedConfirmed?: number;
   /** Confirmed attempts left out by the professor, once the backend counts outcomes. */
   readonly excluded?: number;
   /** Confirmed attempts that changed while the batch was confirmed. */
@@ -274,13 +276,14 @@ export const outcomesOf = (batch: RetestBatch): RetestOutcomes => {
   if (
     summary != null &&
     (summary.applied !== undefined ||
+      summary.unchangedConfirmed !== undefined ||
       summary.excluded !== undefined ||
       summary.superseded !== undefined ||
       summary.conflict !== undefined)
   ) {
     return {
       applied: summary.applied ?? 0,
-      unchanged: summary.unchanged ?? 0,
+      unchanged: summary.unchangedConfirmed ?? summary.unchanged ?? 0,
       excluded: summary.excluded ?? 0,
       superseded: summary.superseded ?? 0,
       conflict: summary.conflict ?? 0,
@@ -311,7 +314,7 @@ export const outcomesOf = (batch: RetestBatch): RetestOutcomes => {
   }
   return {
     applied: summary?.applied ?? 0,
-    unchanged: summary?.unchanged ?? 0,
+    unchanged: summary?.unchangedConfirmed ?? summary?.unchanged ?? 0,
     excluded: summary?.excluded ?? 0,
     superseded: summary?.superseded ?? 0,
     conflict: summary?.conflict ?? 0,

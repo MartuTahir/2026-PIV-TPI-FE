@@ -34,6 +34,7 @@ import {
   RetestCandidate,
   isInProgress,
   isOutdated,
+  outcomesOf,
 } from '../../data-access/challenge-retest.models';
 import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 import { RetestBatchComponent } from '../../ui/retest-batch/retest-batch.component';
@@ -105,8 +106,8 @@ type FailureKey =
         <section [attr.aria-label]="'challengeRetest.batch.heading' | t">
           <h2>{{ 'challengeRetest.batch.heading' | t }}</h2>
           @if (current.confirmedAt) {
-            <generic-callout tone="success">
-              {{ 'challengeRetest.confirm.done' | t }}
+            <generic-callout [tone]="confirmResultTone()">
+              {{ confirmResult() }}
             </generic-callout>
           }
           <tpi-retest-batch
@@ -256,6 +257,47 @@ export class ChallengeRetestPageComponent {
       falling: counts?.falling ?? 0,
       unchanged: counts?.unchanged ?? 0,
     });
+  });
+
+  /**
+   * What a confirmed batch actually did, counted from its item outcomes so a batch where nothing changed does not
+   * claim that grades were applied. A backend that sends the confirmed counters in the summary is trusted instead.
+   */
+  protected readonly confirmResult = computed(() => {
+    const current = this.batch();
+    if (current?.confirmedAt == null) {
+      return '';
+    }
+    const outcomes = outcomesOf(current);
+    const parts: string[] = [];
+    if (outcomes.applied > 0) {
+      parts.push(this.counted('applied', outcomes.applied));
+    }
+    if (outcomes.unchanged > 0) {
+      parts.push(this.counted('unchanged', outcomes.unchanged));
+    }
+    if (outcomes.excluded > 0) {
+      parts.push(this.counted('excluded', outcomes.excluded));
+    }
+    if (outcomes.superseded > 0) {
+      parts.push(this.counted('superseded', outcomes.superseded));
+    }
+    if (outcomes.conflict > 0) {
+      parts.push(this.counted('conflict', outcomes.conflict));
+    }
+    if (parts.length === 0) {
+      return this.i18n.t('challengeRetest.confirm.nothing');
+    }
+    if (outcomes.applied > 0) {
+      parts.push(this.i18n.t('challengeRetest.confirm.result.revised'));
+    }
+    return parts.join(' ');
+  });
+
+  /** Tone of the confirmation result: celebrating only when a grade was actually applied. */
+  protected readonly confirmResultTone = computed<'success' | 'info'>(() => {
+    const current = this.batch();
+    return current !== null && outcomesOf(current).applied > 0 ? 'success' : 'info';
   });
 
   private polling: Subscription | undefined;
@@ -546,7 +588,7 @@ export class ChallengeRetestPageComponent {
         next: confirmed => {
           this.confirming.set(false);
           this.batch.set(confirmed);
-          this.toast.success(this.i18n.t('challengeRetest.confirm.done'));
+          this.toast.success(this.confirmResult());
         },
         error: () => {
           this.confirming.set(false);
@@ -582,6 +624,22 @@ export class ChallengeRetestPageComponent {
       this.pendingKey = { body: serialized, key: crypto.randomUUID() };
     }
     return this.pendingKey.key;
+  }
+
+  /**
+   * A confirmed outcome in words, with its singular when the count is one ("1 intento", not "1 intentos").
+   * @param key the key under `challengeRetest.confirm.result`, which has a `*One` sibling
+   * @param count the amount
+   * @returns the translated text
+   */
+  private counted(
+    key: 'applied' | 'unchanged' | 'excluded' | 'superseded' | 'conflict',
+    count: number,
+  ): string {
+    this.i18n.lang();
+    return this.i18n.t(`challengeRetest.confirm.result.${key}${count === 1 ? 'One' : ''}`, {
+      count,
+    });
   }
 }
 

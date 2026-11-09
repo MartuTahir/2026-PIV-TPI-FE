@@ -37197,10 +37197,22 @@
       "button": "Confirmar e aplicar as notas",
       "title": "Confirmar o lote",
       "message": "Serão aplicadas {{ ready }} notas novas: {{ rising }} sobem, {{ falling }} descem e {{ unchanged }} ficam iguais. Cada uma vira uma revisão nova e os alunos verão que a nota foi revisada. Não dá para desfazer em bloco.",
+      "result": {
+        "applied": "Foram aplicadas {{ count }} notas novas.",
+        "appliedOne": "Foi aplicada 1 nota nova.",
+        "unchanged": "{{ count }} tentativas mantêm a nota.",
+        "unchangedOne": "1 tentativa mantém a nota.",
+        "excluded": "Você deixou de fora {{ count }} tentativas.",
+        "excludedOne": "Você deixou de fora 1 tentativa.",
+        "superseded": "{{ count }} tentativas mudaram nesse meio tempo e não foram aplicadas.",
+        "supersededOne": "1 tentativa mudou nesse meio tempo e não foi aplicada.",
+        "conflict": "{{ count }} tentativas não puderam ser aplicadas.",
+        "conflictOne": "1 tentativa não pôde ser aplicada.",
+        "revised": "Os alunos já veem que as notas foram revisadas."
+      },
       "cancel": "Ainda não",
       "submit": "Aplicar as notas",
       "submitting": "Aplicando…",
-      "done": "As notas foram aplicadas. Os alunos já veem que foram revisadas.",
       "failed": "Não conseguimos confirmar o lote. Confira o estado e tente de novo.",
       "notReady": "Ainda não dá para confirmar: há tentativas executando ou esperando a autorização da IA.",
       "nothing": "Não há notas novas para aplicar."

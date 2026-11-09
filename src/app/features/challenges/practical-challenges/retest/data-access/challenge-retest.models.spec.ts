@@ -182,7 +182,7 @@ describe('challenge retest models', () => {
         confirmedAt: '2026-10-30T13:00:00Z',
         summary: summary({
           applied: 2,
-          unchanged: 3,
+          unchangedConfirmed: 3,
           excluded: 1,
           superseded: 0,
           conflict: 0,
