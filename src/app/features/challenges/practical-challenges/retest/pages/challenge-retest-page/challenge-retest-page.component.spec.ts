@@ -130,6 +130,7 @@ interface PageInternals {
   readonly reasonError: () => string;
   readonly confirmResult: () => string;
   readonly selectedCount: () => string;
+  readonly liveStatus: () => string;
   readonly batches: () => readonly RetestBatch[];
   loadCandidates(): void;
   selectOutdated(): void;
@@ -641,6 +642,76 @@ describe('ChallengeRetestPageComponent', () => {
       [],
       expect.objectContaining({ queryParams: { batch: 'batch-2' } }),
     );
+  });
+
+  it('announces each phase of the batch in a polite live region, not the polled counts', () => {
+    create();
+    page.batch.set(batch({ summary: summary({ running: 1, finished: false }) }));
+    fixture.detectChanges();
+    const region = (fixture.nativeElement as HTMLElement).querySelector(
+      'p.tpi-sr-only[role="status"]',
+    );
+
+    expect(region).not.toBeNull();
+    expect(region?.textContent).toContain('Corrigiendo los intentos');
+    expect(page.liveStatus()).toContain('Corrigiendo los intentos');
+
+    page.batch.set(batch({ items: [item({ aiState: 'RUNNING' })] }));
+    expect(page.liveStatus()).toContain('La IA está puntuando');
+
+    page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }));
+    expect(page.liveStatus()).toContain('La IA espera tu autorización');
+
+    page.batch.set(batch());
+    expect(page.liveStatus()).toContain('El lote terminó');
+
+    page.batch.set(
+      batch({ confirmedAt: '2026-10-30T13:00:00Z', items: [item({ status: 'UNCHANGED' })] }),
+    );
+    expect(page.liveStatus()).toBe(page.confirmResult());
+    expect(page.liveStatus()).toContain('sin cambios');
+  });
+
+  it('moves the focus to the batch heading after asking for a batch', async () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('retest-batch-heading');
+  });
+
+  it('moves the focus to the attempts heading after going back from a batch', async () => {
+    create();
+    page.batch.set(batch());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    page.backToCandidates();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('retest-candidates-heading');
+  });
+
+  it('moves the focus to the batch heading after confirming', async () => {
+    create();
+    page.batch.set(batch());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    page.confirm();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('retest-batch-heading');
   });
 
   it('keeps the batch in the URL after asking for it', () => {

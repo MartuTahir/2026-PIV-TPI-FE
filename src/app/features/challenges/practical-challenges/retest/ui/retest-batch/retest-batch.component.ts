@@ -114,7 +114,7 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
       </div>
 
       @if (needsAiAuthorization()) {
-        <generic-callout tone="warning" [title]="'challengeRetest.ai.title' | t">
+        <generic-callout tone="warning" [title]="'challengeRetest.ai.title' | t" [live]="true">
           {{ 'challengeRetest.ai.body' | t: { attempts: aiAttemptsText(), calls: aiCallsText() } }}
           <generic-button
             action
@@ -182,6 +182,7 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
             variant="ghost"
             size="sm"
             [disabled]="retryingId() === row['id']"
+            [ariaLabel]="row['retryLabel'] + ''"
             (click)="retry.emit(row['id'] + '')"
           >
             {{ 'challengeRetest.batch.retry' | t }}
@@ -192,6 +193,7 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
         @if (row['excludable']) {
           <generic-checkbox
             [label]="'challengeRetest.batch.column.exclude' | t"
+            [description]="row['excludeContext'] + ''"
             [checked]="excludedIds().has(row['id'] + '')"
             (checkedChange)="toggleExclusion(row['id'] + '', $event)"
           />
@@ -313,17 +315,27 @@ export class RetestBatchComponent {
     return (this.batch().items ?? []).map(item => {
       const student = this.students().get(item.attemptId);
       const attempt = attemptOf(directory, item);
+      const studentName = student?.name ?? this.i18n.t('challengeRetest.candidates.unknownStudent');
+      const attemptLabel = this.attemptText(attempt);
+      const excludeContext = attemptLabel ? `${studentName} · ${attemptLabel}` : studentName;
       return {
         id: item.attemptId,
-        student: student?.name ?? this.i18n.t('challengeRetest.candidates.unknownStudent'),
+        student: studentName,
         studentNumber: student?.studentNumber ?? null,
-        attempt: this.attemptText(attempt),
+        attempt: attemptLabel,
         submitted: attempt.submittedAt
           ? this.i18n.t('challengeRetest.attempt.submitted', {
               date: this.format.date(attempt.submittedAt),
             })
           : null,
         countsForGrade: attempt.countsForGrade === true,
+        excludeContext,
+        retryLabel: attemptLabel
+          ? this.i18n.t('challengeRetest.batch.retryOneAttempt', {
+              student: studentName,
+              attempt: attemptLabel,
+            })
+          : this.i18n.t('challengeRetest.batch.retryOne', { student: studentName }),
         previous: item.previousQuality == null ? '—' : item.previousQuality.toFixed(2),
         proposed:
           item.proposedQuality == null

@@ -145,6 +145,44 @@ describe('RetestBatchComponent', () => {
     expect(text).toContain('Autorizar 4 llamadas');
   });
 
+  it('names the exclude checkbox and the retry button with the student and the attempt of the row', () => {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput(
+      'batch',
+      wireOpenBatch({
+        items: [item({ status: 'FAILED', reasonCode: 'RUN_FAILED', proposedQuality: 80 })],
+      }),
+    );
+    fixture.componentRef.setInput(
+      'students',
+      new Map([['attempt-1', { name: 'Ana Pérez', studentNumber: '12345' }]]),
+    );
+    fixture.componentRef.setInput(
+      'attempts',
+      new Map([['attempt-1', { ordinal: 2, total: 2, submittedAt: null, countsForGrade: null }]]),
+    );
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const retry = Array.from(element.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Volver a correr'),
+    );
+    expect(retry?.getAttribute('aria-label')).toBe(
+      'Volver a correr el intento de Ana Pérez, Intento 2 de 2',
+    );
+    expect(element.textContent).toContain('Ana Pérez · Intento 2 de 2');
+  });
+
+  it('announces the AI authorization request in a live region', () => {
+    const text = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
+    );
+    const region = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
+
+    expect(region?.textContent).toContain('Falta tu autorización');
+    expect(text).toContain('Autorizar 1 llamada');
+  });
+
   it('shows the name, legajo and attempt of each item instead of its ids', () => {
     fixture = TestBed.createComponent(RetestBatchComponent);
     fixture.componentRef.setInput('batch', wireOpenBatch());

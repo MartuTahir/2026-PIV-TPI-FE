@@ -78,6 +78,10 @@ describe('RetestBatchesComponent', () => {
     expect(text).toContain('30/10/2026 09:00');
     expect(text).toContain('Fixed case 3');
     expect(text).toContain('Lo estás viendo');
+    const open = Array.from(element.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Abrir'),
+    );
+    expect(open?.getAttribute('aria-label')).toContain('Abrir el lote del 30/10/2026 09:00');
   });
 
   it('asks to open a batch that is not the one being seen', () => {

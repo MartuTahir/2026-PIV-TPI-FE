@@ -75,6 +75,30 @@ describe('RetestCandidatesComponent', () => {
     expect(text).not.toContain('attempt-1');
   });
 
+  it('names each row checkbox with the student and the attempt, so two attempts never share a name', () => {
+    render(
+      [candidate(), candidate({ attemptId: 'attempt-2' })],
+      new Map([
+        ['attempt-1', { name: 'Ana Pérez', studentNumber: '12345' }],
+        ['attempt-2', { name: 'Ana Pérez', studentNumber: '12345' }],
+      ]),
+      new Map([
+        ['attempt-1', { ordinal: 1, total: 2, submittedAt: null, countsForGrade: null }],
+        ['attempt-2', { ordinal: 2, total: 2, submittedAt: null, countsForGrade: null }],
+      ]),
+    );
+    const names = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'input[type="checkbox"]',
+      ),
+    ).map(input => input.getAttribute('aria-label'));
+
+    expect(names).toContain('Elegir todos los intentos visibles');
+    expect(names).toContain('Elegir el intento de Ana Pérez, Intento 1 de 2');
+    expect(names).toContain('Elegir el intento de Ana Pérez, Intento 2 de 2');
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it('degrades to a neutral student label and no attempt when the backend sends no names or ordinals', () => {
     const text = render([candidate()], new Map(), new Map());
 

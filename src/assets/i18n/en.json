@@ -37016,10 +37016,12 @@
       "empty": "This challenge has no submitted attempts yet.",
       "loadFailed": "We could not load the attempts.",
       "retry": "Retry",
+      "loading": "Loading the attempts…",
       "selectOutdated": "Select the outdated ones",
       "clearSelection": "Clear the selection",
       "selectedCount": "{{ count }} selected",
       "selectedCountOne": "1 selected",
+      "selectAll": "Select all visible attempts",
       "noneSelected": "If you select none, every outdated attempt is graded again.",
       "column": {
         "select": "Select",
@@ -37035,6 +37037,7 @@
       "eligible": "Can be graded again",
       "noGrade": "No grade",
       "selectRow": "Select the attempt of {{ student }}",
+      "selectRowAttempt": "Select the attempt of {{ student }}, {{ attempt }}",
       "unknownStudent": "Unidentified student",
       "studentNumber": "Student number {{ number }}"
     },
@@ -37072,8 +37075,11 @@
     "batch": {
       "heading": "Result of the retest",
       "running": "Grading the attempts… This screen updates by itself.",
+      "ready": "The batch finished. You can confirm the grades now.",
       "loadFailed": "We could not read the batch.",
       "retry": "Run again",
+      "retryOne": "Run the attempt of {{ student }} again",
+      "retryOneAttempt": "Run the attempt of {{ student }} again, {{ attempt }}",
       "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
       "summary": {
@@ -37136,6 +37142,7 @@
       "authorize": "Authorize {{ count }} calls",
       "authorizeOne": "Authorize 1 call",
       "authorizing": "Authorizing…",
+      "awaiting": "The AI waits for your authorization to score again.",
       "failed": "We could not authorize the spend. Try again.",
       "running": "The AI is scoring the authorized attempts. This screen updates by itself."
     },

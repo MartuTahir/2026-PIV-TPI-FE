@@ -3,12 +3,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  Signal,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -43,6 +48,8 @@ import {
   CreateRetestRequest,
   RetestBatch,
   RetestCandidate,
+  awaitsAiAuthorization,
+  canConfirm,
   isInProgress,
   isOutdated,
   outcomesOf,
@@ -117,8 +124,10 @@ type FailureKey =
         {{ 'challengeRetest.intro.body' | t }}
       </generic-callout>
 
+      <p class="tpi-sr-only" role="status" aria-live="polite">{{ liveStatus() }}</p>
+
       @if (failure(); as key) {
-        <generic-callout tone="danger">{{ key | t }}</generic-callout>
+        <generic-callout tone="danger" [live]="true">{{ key | t }}</generic-callout>
       }
 
       @if (batches().length > 0) {
@@ -133,8 +142,13 @@ type FailureKey =
       }
 
       @if (batch(); as current) {
-        <section [attr.aria-label]="'challengeRetest.batch.heading' | t">
-          <h2>{{ 'challengeRetest.batch.heading' | t }}</h2>
+        <section
+          [attr.aria-label]="'challengeRetest.batch.heading' | t"
+          [attr.aria-busy]="batchBusy()"
+        >
+          <h2 #batchHeading id="retest-batch-heading" tabindex="-1">
+            {{ 'challengeRetest.batch.heading' | t }}
+          </h2>
           @if (current.confirmedAt) {
             <generic-callout [tone]="confirmResultTone()">
               {{ confirmResult() }}
@@ -160,14 +174,16 @@ type FailureKey =
           </div>
         </section>
       } @else if (loading()) {
-        <generic-spinner size="sm" [label]="'challengeRetest.candidates.heading' | t" />
+        <generic-spinner size="sm" [label]="'challengeRetest.candidates.loading' | t" />
       } @else if (loadFailed()) {
         <generic-button variant="secondary" (click)="loadCandidates()">
           {{ 'challengeRetest.candidates.retry' | t }}
         </generic-button>
       } @else {
         <section [attr.aria-label]="'challengeRetest.candidates.heading' | t">
-          <h2>{{ 'challengeRetest.candidates.heading' | t }}</h2>
+          <h2 #candidatesHeading id="retest-candidates-heading" tabindex="-1">
+            {{ 'challengeRetest.candidates.heading' | t }}
+          </h2>
           <div class="retest-page__bar">
             <generic-button variant="secondary" (click)="selectOutdated()">
               {{ 'challengeRetest.candidates.selectOutdated' | t }}
@@ -179,7 +195,7 @@ type FailureKey =
             >
               {{ 'challengeRetest.candidates.clearSelection' | t }}
             </generic-button>
-            <span aria-live="polite">
+            <span>
               {{
                 selected().size > 0
                   ? selectedCount()
@@ -254,9 +270,16 @@ export class ChallengeRetestPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   /** The challenge, from the route. */
   readonly challengeId = input.required<string>();
+
+  /** Batch heading, focused after a batch replaces or follows an action. */
+  private readonly batchHeading = viewChild<ElementRef<HTMLElement>>('batchHeading');
+
+  /** Attempts heading, focused after coming back from a batch. */
+  private readonly candidatesHeading = viewChild<ElementRef<HTMLElement>>('candidatesHeading');
 
   protected readonly maxReasonLength = MAX_REASON_LENGTH;
 
@@ -376,6 +399,36 @@ export class ChallengeRetestPageComponent {
     return current !== null && outcomesOf(current).applied > 0 ? 'success' : 'info';
   });
 
+  /** Whether the batch section is still changing by itself, which the section tells assistive technology. */
+  protected readonly batchBusy = computed(() => {
+    const current = this.batch();
+    return current !== null && isInProgress(current);
+  });
+
+  /**
+   * What changed by itself, announced only when the phase changes: a live region tied to the polled counts would
+   * speak every three seconds.
+   */
+  protected readonly liveStatus = computed(() => {
+    const current = this.batch();
+    if (current === null) {
+      return '';
+    }
+    if (current.confirmedAt != null) {
+      return this.confirmResult();
+    }
+    if ((current.items ?? []).some(item => item.aiState === 'RUNNING')) {
+      return this.i18n.t('challengeRetest.ai.running');
+    }
+    if (awaitsAiAuthorization(current)) {
+      return this.i18n.t('challengeRetest.ai.awaiting');
+    }
+    if (isInProgress(current)) {
+      return this.i18n.t('challengeRetest.batch.running');
+    }
+    return canConfirm(current) ? this.i18n.t('challengeRetest.batch.ready') : '';
+  });
+
   private polling: Subscription | undefined;
   private pendingKey: { readonly body: string; readonly key: string } | undefined;
   /** Batch whose read is in flight, so two sources of the same id do not open it twice. */
@@ -473,7 +526,7 @@ export class ChallengeRetestPageComponent {
    */
   protected openFromList(batchId: string): void {
     if (batchId !== this.batch()?.batchId) {
-      this.openBatch(batchId);
+      this.openBatch(batchId, true);
     }
   }
 
@@ -481,14 +534,16 @@ export class ChallengeRetestPageComponent {
   protected backToCandidates(): void {
     this.clearBatch();
     this.forgetBatch();
+    this.focusAfterRender(this.candidatesHeading);
   }
 
   /**
    * Reads a batch and keeps watching it. A batch the backend no longer answers for is dropped from the URL, so
    * the professor lands on the attempts instead of a dead link.
    * @param batchId the batch to open
+   * @param focus whether the batch heading takes the focus once the batch is rendered
    */
-  private openBatch(batchId: string): void {
+  private openBatch(batchId: string, focus = false): void {
     this.openingBatchId = batchId;
     this.failure.set(null);
     this.service
@@ -501,6 +556,9 @@ export class ChallengeRetestPageComponent {
           this.batch.set(batch);
           this.rememberBatch(batch.batchId);
           this.watch(batch.batchId);
+          if (focus) {
+            this.focusAfterRender(this.batchHeading);
+          }
         },
         error: () => {
           this.openingBatchId = null;
@@ -549,6 +607,7 @@ export class ChallengeRetestPageComponent {
 
   /** Reads the attempts of the challenge. */
   protected loadCandidates(): void {
+    const recovering = this.loadFailed();
     this.loading.set(true);
     this.loadFailed.set(false);
     this.service
@@ -560,6 +619,9 @@ export class ChallengeRetestPageComponent {
           this.loading.set(false);
           if (this.failure() === 'challengeRetest.candidates.loadFailed') {
             this.failure.set(null);
+          }
+          if (recovering) {
+            this.focusAfterRender(this.candidatesHeading);
           }
         },
         error: () => {
@@ -614,6 +676,7 @@ export class ChallengeRetestPageComponent {
           this.rememberBatch(created.batchId);
           this.watch(created.batchId);
           this.loadBatches(false);
+          this.focusAfterRender(this.batchHeading);
         },
         error: (error: unknown) => {
           this.requesting.set(false);
@@ -638,6 +701,7 @@ export class ChallengeRetestPageComponent {
           this.authorizing.set(false);
           this.batch.set(updated);
           this.watch(updated.batchId);
+          this.focusAfterRender(this.batchHeading);
         },
         error: () => {
           this.authorizing.set(false);
@@ -665,6 +729,7 @@ export class ChallengeRetestPageComponent {
           this.retryingId.set(null);
           this.batch.set(updated);
           this.watch(updated.batchId);
+          this.focusAfterRender(this.batchHeading);
         },
         error: () => {
           this.retryingId.set(null);
@@ -690,6 +755,7 @@ export class ChallengeRetestPageComponent {
           this.batch.set(confirmed);
           this.toast.success(this.confirmResult());
           this.loadBatches(false);
+          this.focusAfterRender(this.batchHeading);
         },
         error: () => {
           this.confirming.set(false);
@@ -712,6 +778,15 @@ export class ChallengeRetestPageComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({ error: () => this.failure.set('challengeRetest.batch.loadFailed') });
+  }
+
+  /**
+   * Gives the focus to a heading once the view that holds it is rendered, so an action that removes its own
+   * trigger does not drop the keyboard user on the body.
+   * @param target signal of the heading to focus
+   */
+  private focusAfterRender(target: Signal<ElementRef<HTMLElement> | undefined>): void {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /**

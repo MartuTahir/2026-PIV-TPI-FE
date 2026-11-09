@@ -32,7 +32,7 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
   imports: [GenericButtonStyle, GenericCallout, RouterLink, TPipe],
   template: `
     @if (outdated() > 0) {
-      <generic-callout tone="warning" [title]="'challengeRetest.notice.title' | t">
+      <generic-callout tone="warning" [title]="'challengeRetest.notice.title' | t" [live]="true">
         {{ bodyKey() | t: { count: outdated() } }}
         <a
           action

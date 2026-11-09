@@ -37016,10 +37016,12 @@
       "empty": "Este desafio ainda não tem tentativas entregues.",
       "loadFailed": "Não conseguimos carregar as tentativas.",
       "retry": "Tentar de novo",
+      "loading": "Carregando as tentativas…",
       "selectOutdated": "Escolher as desatualizadas",
       "clearSelection": "Limpar a seleção",
       "selectedCount": "{{ count }} escolhidas",
       "selectedCountOne": "1 escolhida",
+      "selectAll": "Escolher todas as tentativas visíveis",
       "noneSelected": "Se você não escolher nenhuma, todas as desatualizadas são reavaliadas.",
       "column": {
         "select": "Escolher",
@@ -37035,6 +37037,7 @@
       "eligible": "Pode ser corrigida",
       "noGrade": "Sem nota",
       "selectRow": "Escolher a tentativa de {{ student }}",
+      "selectRowAttempt": "Escolher a tentativa de {{ student }}, {{ attempt }}",
       "unknownStudent": "Aluno não identificado",
       "studentNumber": "Matrícula {{ number }}"
     },
@@ -37072,8 +37075,11 @@
     "batch": {
       "heading": "Resultado da reavaliação",
       "running": "Corrigindo as tentativas… Esta tela se atualiza sozinha.",
+      "ready": "O lote terminou. Você já pode confirmar as notas.",
       "loadFailed": "Não conseguimos ler o lote.",
       "retry": "Tentar novamente",
+      "retryOne": "Executar de novo a tentativa de {{ student }}",
+      "retryOneAttempt": "Executar de novo a tentativa de {{ student }}, {{ attempt }}",
       "retryFailed": "Não conseguimos reenfileirar a tentativa.",
       "confirmedBy": "Confirmado em {{ date }}.",
       "summary": {
@@ -37136,6 +37142,7 @@
       "authorize": "Autorizar {{ count }} chamadas",
       "authorizeOne": "Autorizar 1 chamada",
       "authorizing": "Autorizando…",
+      "awaiting": "A IA espera sua autorização para pontuar de novo.",
       "failed": "Não conseguimos autorizar o gasto. Tente de novo.",
       "running": "A IA está pontuando as tentativas autorizadas. Esta tela se atualiza sozinha."
     },

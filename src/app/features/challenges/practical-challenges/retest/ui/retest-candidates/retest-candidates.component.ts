@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericBadge,
-  GenericCheckbox,
   GenericTable,
   GenericTableCell,
   type GenericTableColumn,
@@ -25,7 +24,8 @@ import { RetestAttempt, RetestStudent } from '../../data-access/challenge-retest
 @Component({
   selector: 'tpi-retest-candidates',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericTable, GenericTableCell, GenericCheckbox, GenericBadge, TPipe],
+  imports: [GenericTable, GenericTableCell, GenericBadge, TPipe],
+  styleUrl: './retest-candidates.component.css',
   template: `
     <generic-table
       [columns]="columns()"
@@ -34,16 +34,18 @@ import { RetestAttempt, RetestStudent } from '../../data-access/challenge-retest
       [pageSize]="10"
       [caption]="'challengeRetest.candidates.caption' | t"
       [emptyMessage]="'challengeRetest.candidates.empty' | t"
+      [selectable]="true"
+      [selectedRowKeys]="selectedKeys()"
+      [selectionDisabled]="selectionDisabled"
+      [selectAllLabel]="'challengeRetest.candidates.selectAll' | t"
+      [selectRowLabel]="rowSelectionLabel"
+      [selectionAnnouncementLabel]="selectionAnnouncement"
+      (selectionChange)="onSelectionChange($event)"
     >
       <ng-template genericTableCell="student" let-row>
-        <generic-checkbox
-          [label]="row['student'] + ''"
-          [checked]="isSelected(row['id'] + '')"
-          [disabled]="!row['eligible']"
-          (checkedChange)="toggle(row['id'] + '', $event)"
-        />
+        <span>{{ row['student'] }}</span>
         @if (row['studentNumber']) {
-          <span class="retest-candidates__meta">
+          <span class="retest-candidates-meta">
             {{ 'challengeRetest.candidates.studentNumber' | t: { number: row['studentNumber'] } }}
           </span>
         }
@@ -53,7 +55,7 @@ import { RetestAttempt, RetestStudent } from '../../data-access/challenge-retest
           <span>{{ row['attempt'] }}</span>
         }
         @if (row['submitted']) {
-          <span class="retest-candidates__meta">{{ row['submitted'] }}</span>
+          <span class="retest-candidates-meta">{{ row['submitted'] }}</span>
         }
         @if (row['countsForGrade']) {
           <generic-badge tone="primary">
@@ -89,13 +91,6 @@ import { RetestAttempt, RetestStudent } from '../../data-access/challenge-retest
         }
       </ng-template>
     </generic-table>
-  `,
-  styles: `
-    .retest-candidates__meta {
-      display: block;
-      color: var(--text-muted);
-      font-size: var(--fs-small);
-    }
   `,
 })
 export class RetestCandidatesComponent {
@@ -167,28 +162,46 @@ export class RetestCandidatesComponent {
     }),
   );
 
-  /**
-   * Tells whether an attempt is chosen.
-   * @param attemptId the attempt
-   * @returns true when the professor chose it
-   */
-  protected isSelected(attemptId: string): boolean {
-    return this.selectedIds().has(attemptId);
-  }
+  /** Keys of the chosen attempts, in the shape the table's selection model expects. */
+  protected readonly selectedKeys = computed<string[]>(() => [...this.selectedIds()]);
+
+  /** Rejects an attempt the backend cannot grade again, which has no selection checkbox available. */
+  protected readonly selectionDisabled = (row: GenericTableRow): boolean =>
+    row['eligible'] !== true;
 
   /**
-   * Adds or removes an attempt from the choice.
-   * @param attemptId the attempt
-   * @param chosen whether it is chosen now
+   * Accessible name of each row's selection checkbox: the student and, when known, the attempt, so two attempts
+   * of the same student never share a name.
+   * @param row the table row
+   * @returns the translated name of the checkbox
    */
-  protected toggle(attemptId: string, chosen: boolean): void {
-    const next = new Set(this.selectedIds());
-    if (chosen) {
-      next.add(attemptId);
-    } else {
-      next.delete(attemptId);
-    }
-    this.selectionChange.emit(next);
+  protected readonly rowSelectionLabel = (row: GenericTableRow): string => {
+    const student = row['student'] + '';
+    const attempt = row['attempt'] + '';
+    this.i18n.lang();
+    return attempt
+      ? this.i18n.t('challengeRetest.candidates.selectRowAttempt', { student, attempt })
+      : this.i18n.t('challengeRetest.candidates.selectRow', { student });
+  };
+
+  /**
+   * Polite announcement of the selection count the table renders in its own live region.
+   * @param count how many visible rows are chosen
+   * @returns the translated count
+   */
+  protected readonly selectionAnnouncement = (count: number): string => {
+    this.i18n.lang();
+    return count === 1
+      ? this.i18n.t('challengeRetest.candidates.selectedCountOne')
+      : this.i18n.t('challengeRetest.candidates.selectedCount', { count });
+  };
+
+  /**
+   * Reports the table's selection upward.
+   * @param keys the attempt identifiers that are chosen now
+   */
+  protected onSelectionChange(keys: readonly string[]): void {
+    this.selectionChange.emit(new Set(keys));
   }
 
   /**

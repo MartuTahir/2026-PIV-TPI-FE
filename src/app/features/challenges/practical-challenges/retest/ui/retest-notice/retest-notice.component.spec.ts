@@ -47,11 +47,13 @@ describe('RetestNoticeComponent', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('says one outdated attempt in the singular', () => {
+  it('says one outdated attempt in the singular and announces it politely', () => {
     const text = render();
+    const region = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
 
     expect(text).toContain('1 intento entregado');
     expect(text).not.toContain('1 intentos');
+    expect(region?.textContent).toContain('1 intento entregado');
   });
 
   it('says several outdated attempts in the plural', () => {
