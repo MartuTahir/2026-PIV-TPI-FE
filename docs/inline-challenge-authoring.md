@@ -11,13 +11,16 @@ Backend counterpart: 2026-P4-BE/tpi-practical-challenge#346.
 `creatablePracticalTypes(language)` (`practical-challenges.models.ts`) returns the types of
 `creatableTypesFor(language)` followed by the two inline ones:
 
-| Language  | Types offered, in order                                                                  |
-| --------- | ---------------------------------------------------------------------------------------- |
-| Java      | Algorithms, bug fixing, refactoring, architecture modeling, bug hunting, code completion |
-| SQL       | SQL query, bug hunting, code completion                                                  |
-| Any other | Algorithms, bug hunting, code completion                                                 |
+| Language   | Types offered, in order                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| Java       | Algorithms, bug fixing, refactoring, architecture modeling, bug hunting, code completion |
+| SQL        | SQL query, bug hunting, code completion                                                  |
+| TypeScript | Algorithms, bug fixing, refactoring, bug hunting, code completion                        |
+| Any other  | Algorithms, bug hunting, code completion                                                 |
 
-Bug fixing, refactoring and architecture modeling stay Java-only; SQL keeps the SQL query first.
+Architecture modeling stays Java-only. Bug fixing and refactoring are offered in Java and TypeScript (JavaScript
+refactoring where its analyzer is wired; JavaScript bug fixing is off by default). The backend catalog is the source of
+truth for which pairs exist, so this table follows it. SQL keeps the SQL query first.
 The same list feeds the creation page selector and the hand-off selector of the setup page. When
 the language changes and no longer offers the chosen type, the form falls back to the first type
 it offers.

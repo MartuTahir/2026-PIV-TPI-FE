@@ -1,6 +1,8 @@
 # Bug fixing and refactoring in TypeScript and JavaScript - plan
 
-Status: draft for review (2026-11-08). Nothing here is implemented. Scope: the same pull requests as the Spring Boot typed
+Status (2026-11-08): **implemented for TypeScript, JavaScript prepared and off**. Sections 1 to 6 are the original plan and describe
+the state before the work; sections 7 to 14 record what was decided and done, increment by increment. What remains is the real
+Sandbox proof. Scope: the same pull requests as the Spring Boot typed
 challenge work (FE `feature/spring-boot-typed-challenge-starter`, BE `feature/spring-boot-typed-challenge-layout`).
 
 What is read from code is marked **[code]**. What is inferred and still needs a spike is marked **[spike]**.
@@ -290,3 +292,21 @@ for Vitest ids with a captured sample.
   counted as duplicated literals, which made a correct refactoring look worse than the starter.
 - Not run: the Sandbox itself (no kafka mode locally), a real create-and-publish flow, JavaScript samples (off by design).
 - Tests: 11246 FE tests in `challenges` and the node-create page pass.
+
+## 15. What remains: the proof with a real Sandbox
+
+Everything above is verified with unit tests, the real Vitest reports and the backend analyzer. Nothing has run through the
+Sandbox. With an environment that has it (kafka mode, `node22-vitest` active, the TypeScript base template pinned):
+
+1. Create a TypeScript BUG_FIXING challenge, load the sample, save. Expect the baseline `READY` with 2 failing private cases
+   (`hidden/boundary.test.ts`) and the visible ones green.
+2. Run the draft preview with the unmodified sample: same result. Change `>` to `>=` in `src/shipping.ts`: the preview
+   reports no failing test (`INVALID`, nothing to fix).
+3. Create a TypeScript REFACTORING challenge, load the sample, save. Expect the starter run green (11 of 11) and the
+   analyzer baseline: complexity 0, style 92.
+4. As a student, solve each one and submit. A fixed bug passes; a refactoring that keeps the behavior and simplifies the code
+   meets the policy, and one that changes a price fails a regression test.
+5. Confirm the catalog hides the pairs when the TypeScript toolchain is off, and that JavaScript bug fixing is refused until
+   `app.challenge.bug-fixing.javascript.enabled=true`.
+
+If a step fails, record the exact response here before changing code.
