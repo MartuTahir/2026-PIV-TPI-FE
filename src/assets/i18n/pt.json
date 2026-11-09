@@ -32720,11 +32720,7 @@
       "titleInputPlaceholder": "Qual é a sua dúvida ou o objetivo da resolução?",
       "titleHint": "Entre 10 e 255 caracteres.",
       "contentLabel": "Conteúdo",
-      "contentPlaceholder": "Descreva o problema detalhadamente ou explique sua resolução no Markdown...",
-      "tabWrite": "Escrever",
-      "tabPreview": "Visualização",
-      "tabsAriaLabel": "Editor de conteúdo",
-      "previewEmpty": "Não há conteúdo para visualizar.",
+      "contentPlaceholder": "Descreva o problema detalhadamente ou explique sua resolução...",
       "challengeSelectLabel": "Selecionar desafio",
       "challengeSelectPlaceholder": "Escolha o desafio correspondente",
       "tagsLabel": "Etiquetas",
@@ -32755,17 +32751,7 @@
       "backToThread": "Voltar à publicação",
       "editNotAllowed": "Você não pode editar esta publicação. Ela pode estar fechada ou excluída, ou pertencer a outra pessoa.",
       "lockedHint": "O tipo e o fórum de uma publicação não podem ser alterados durante a edição.",
-      "bodyLockedHint": "Somente o autor ou a equipe docente podem alterar o texto. Você pode editar o título e as etiquetas.",
-      "toolbar": {
-        "label": "Formato do texto",
-        "bold": "Negrito (Ctrl+B)",
-        "italic": "Itálico (Ctrl+I)",
-        "code": "Código",
-        "link": "Link (Ctrl+K)",
-        "list": "Lista",
-        "heading": "Título",
-        "quote": "Citação"
-      }
+      "bodyLockedHint": "Somente o autor ou a equipe docente podem alterar o texto. Você pode editar o título e as etiquetas."
     },
     "questionEditor": {
       "heading": "Fazer uma pergunta",
@@ -32930,6 +32916,28 @@
       "empty": {
         "title": "Nenhuma tag corresponde",
         "description": "Tente outro texto."
+      }
+    },
+    "richEditor": {
+      "toolbar": {
+        "label": "Formato do texto",
+        "bold": "Negrito",
+        "italic": "Itálico",
+        "code": "Código em linha",
+        "link": "Link",
+        "list": "Lista com marcadores",
+        "heading": "Título",
+        "quote": "Citação",
+        "codeBlock": "Bloco de código",
+        "linkUrl": "Endereço do link",
+        "linkApply": "Aplicar",
+        "linkCancel": "Cancelar",
+        "linkInvalid": "Digite um endereço válido que comece com http://, https:// ou mailto:"
+      },
+      "counter": {
+        "count": "{used} de {max} caracteres",
+        "limit": "Limite de caracteres atingido",
+        "nearLimit": "Você está perto do limite de caracteres"
       }
     }
   },

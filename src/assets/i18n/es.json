@@ -32586,25 +32586,11 @@
       "titleInputPlaceholder": "¿Cuál es tu pregunta o el objetivo de la resolución?",
       "titleHint": "Entre 10 y 255 caracteres.",
       "contentLabel": "Contenido",
-      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución en Markdown...",
-      "tabWrite": "Escribir",
-      "tabPreview": "Vista previa",
-      "tabsAriaLabel": "Editor de contenido",
+      "contentPlaceholder": "Describí detalladamente el problema o explicá tu resolución...",
       "backToThread": "Volver a la publicación",
       "editNotAllowed": "No podés editar esta publicación. Puede estar cerrada o eliminada, o ser de otra persona.",
       "lockedHint": "El tipo y el foro de una publicación no se pueden cambiar al editarla.",
       "bodyLockedHint": "Solo el autor o el equipo docente pueden cambiar el texto. Podés editar el título y las etiquetas.",
-      "toolbar": {
-        "label": "Formato del texto",
-        "bold": "Negrita (Ctrl+B)",
-        "italic": "Cursiva (Ctrl+I)",
-        "code": "Código",
-        "link": "Enlace (Ctrl+K)",
-        "list": "Lista",
-        "heading": "Título",
-        "quote": "Cita"
-      },
-      "previewEmpty": "No hay contenido para previsualizar.",
       "challengeSelectLabel": "Seleccionar desafío",
       "challengeSelectPlaceholder": "Elegí el desafío correspondiente",
       "tagsLabel": "Etiquetas",
@@ -32796,6 +32782,28 @@
       "empty": {
         "title": "Ninguna etiqueta coincide",
         "description": "Probá con otro texto."
+      }
+    },
+    "richEditor": {
+      "toolbar": {
+        "label": "Formato del texto",
+        "bold": "Negrita",
+        "italic": "Cursiva",
+        "code": "Código en línea",
+        "link": "Enlace",
+        "list": "Lista con viñetas",
+        "heading": "Título",
+        "quote": "Cita",
+        "codeBlock": "Bloque de código",
+        "linkUrl": "Dirección del enlace",
+        "linkApply": "Aplicar",
+        "linkCancel": "Cancelar",
+        "linkInvalid": "Ingresá una dirección válida que empiece con http://, https:// o mailto:"
+      },
+      "counter": {
+        "count": "{used} de {max} caracteres",
+        "limit": "Límite de caracteres alcanzado",
+        "nearLimit": "Te acercás al límite de caracteres"
       }
     }
   },
