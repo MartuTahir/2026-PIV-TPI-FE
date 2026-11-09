@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   HelpManual,
@@ -39,12 +40,21 @@ import {
  * emitting the upload; while it uploads and indexes, the upload button is disabled and the
  * dialog cannot be dismissed. The chosen file can be previewed before uploading, or replaced.
  *
- * The kit modal traps the focus while open and gives it back to the button that opened it.
+ * The focus stays trapped while it is open and goes back to the button that opened it
+ * (`OverlayFocusDirective`).
  */
 @Component({
   selector: 'app-help-manual-upload-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericImportButton, GenericModal, GenericSelect, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericImportButton,
+    GenericModal,
+    GenericSelect,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   templateUrl: './help-manual-upload-modal.component.html',
   styleUrl: './help-manual-upload-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
