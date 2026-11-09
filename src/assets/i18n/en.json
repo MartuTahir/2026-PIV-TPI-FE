@@ -37027,13 +37027,17 @@
       "empty": "This challenge has no submitted attempts yet.",
       "loadFailed": "We could not load the attempts.",
       "retry": "Retry",
+      "loading": "Loading the attempts…",
       "selectOutdated": "Select the outdated ones",
       "clearSelection": "Clear the selection",
       "selectedCount": "{{ count }} selected",
+      "selectedCountOne": "1 selected",
+      "selectAll": "Select all visible attempts",
       "noneSelected": "If you select none, every outdated attempt is graded again.",
       "column": {
         "select": "Select",
         "student": "Student",
+        "attempt": "Attempt",
         "grade": "Current grade",
         "tests": "Tests",
         "rubric": "Rubric",
@@ -37044,7 +37048,9 @@
       "eligible": "Can be graded again",
       "noGrade": "No grade",
       "selectRow": "Select the attempt of {{ student }}",
-      "unknownStudent": "Unidentified student"
+      "selectRowAttempt": "Select the attempt of {{ student }}, {{ attempt }}",
+      "unknownStudent": "Unidentified student",
+      "studentNumber": "Student number {{ number }}"
     },
     "options": {
       "reasonLabel": "Reason for the retest",
@@ -37080,8 +37086,11 @@
     "batch": {
       "heading": "Result of the retest",
       "running": "Grading the attempts… This screen updates by itself.",
+      "ready": "The batch finished. You can confirm the grades now.",
       "loadFailed": "We could not read the batch.",
       "retry": "Run again",
+      "retryOne": "Run the attempt of {{ student }} again",
+      "retryOneAttempt": "Run the attempt of {{ student }} again, {{ attempt }}",
       "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
       "summary": {
@@ -37097,7 +37106,8 @@
         "awaitingAi": "Waiting for the AI"
       },
       "column": {
-        "student": "Attempt",
+        "student": "Student",
+        "attempt": "Attempt",
         "previous": "Previous grade",
         "proposed": "New grade",
         "change": "Change",
@@ -37135,20 +37145,38 @@
     },
     "ai": {
       "title": "Your authorization to use the AI is needed",
-      "body": "The test results changed, so {{ attempts }} attempts need the AI to score their criteria again. That is {{ calls }} calls in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
-      "authorize": "Authorize {{ calls }} calls",
+      "body": "The test results changed, so the AI criteria of {{ attempts }} must be scored again. It takes {{ calls }} in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
+      "attempts": "{{ count }} attempts",
+      "attemptsOne": "1 attempt",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call",
+      "authorize": "Authorize {{ count }} calls",
+      "authorizeOne": "Authorize 1 call",
       "authorizing": "Authorizing…",
+      "awaiting": "The AI waits for your authorization to score again.",
       "failed": "We could not authorize the spend. Try again.",
       "running": "The AI is scoring the authorized attempts. This screen updates by itself."
     },
     "confirm": {
       "button": "Confirm and apply the grades",
       "title": "Confirm the batch",
-      "message": "{{ ready }} new grades will be applied: {{ rising }} go up, {{ falling }} go down and {{ unchanged }} stay the same. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "message": "New grades: {{ ready }}. Going up: {{ rising }}. Going down: {{ falling }}. Staying the same: {{ unchanged }}. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "result": {
+        "applied": "{{ count }} new grades were applied.",
+        "appliedOne": "1 new grade was applied.",
+        "unchanged": "{{ count }} attempts keep their grade.",
+        "unchangedOne": "1 attempt keeps its grade.",
+        "excluded": "You left out {{ count }} attempts.",
+        "excludedOne": "You left out 1 attempt.",
+        "superseded": "{{ count }} attempts changed meanwhile and were not applied.",
+        "supersededOne": "1 attempt changed meanwhile and was not applied.",
+        "conflict": "{{ count }} attempts could not be applied.",
+        "conflictOne": "1 attempt could not be applied.",
+        "revised": "Students already see that their grades were revised."
+      },
       "cancel": "Not yet",
       "submit": "Apply the grades",
       "submitting": "Applying…",
-      "done": "The grades were applied. Students already see that they were revised.",
       "failed": "We could not confirm the batch. Check its state and try again.",
       "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
       "nothing": "There are no new grades to apply."
@@ -37160,10 +37188,34 @@
       "times": "Your grade was revised {{ count }} times. The latest one is the one that counts.",
       "keepsHistory": "Your submission did not change: it is the same one you sent. The previous grade is kept in the history."
     },
+    "attempt": {
+      "ordinal": "Attempt {{ ordinal }}",
+      "ordinalOf": "Attempt {{ ordinal }} of {{ total }}",
+      "submitted": "submitted on {{ date }}",
+      "countsForGrade": "Counts for the grade"
+    },
+    "batches": {
+      "heading": "Retest batches",
+      "caption": "Batches requested for this challenge, newest first",
+      "column": {
+        "status": "Status",
+        "requestedAt": "Requested",
+        "reason": "Reason",
+        "open": "Open"
+      },
+      "status": {
+        "open": "Open",
+        "confirmed": "Confirmed"
+      },
+      "openOne": "Open the batch of {{ date }}",
+      "current": "You are seeing it",
+      "back": "Back to the attempts"
+    },
     "back": "Back to the challenge",
     "notice": {
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
+      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can grade it again; nothing changes until you confirm.",
       "action": "Retest attempts",
       "open": "Retest attempts"
     }

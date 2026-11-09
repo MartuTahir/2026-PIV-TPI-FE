@@ -37027,13 +37027,17 @@
       "empty": "Este desafio ainda não tem tentativas entregues.",
       "loadFailed": "Não conseguimos carregar as tentativas.",
       "retry": "Tentar de novo",
+      "loading": "Carregando as tentativas…",
       "selectOutdated": "Escolher as desatualizadas",
       "clearSelection": "Limpar a seleção",
       "selectedCount": "{{ count }} escolhidas",
+      "selectedCountOne": "1 escolhida",
+      "selectAll": "Escolher todas as tentativas visíveis",
       "noneSelected": "Se você não escolher nenhuma, todas as desatualizadas são reavaliadas.",
       "column": {
         "select": "Escolher",
         "student": "Aluno",
+        "attempt": "Tentativa",
         "grade": "Nota atual",
         "tests": "Testes",
         "rubric": "Rubrica",
@@ -37044,7 +37048,9 @@
       "eligible": "Pode ser corrigida",
       "noGrade": "Sem nota",
       "selectRow": "Escolher a tentativa de {{ student }}",
-      "unknownStudent": "Aluno não identificado"
+      "selectRowAttempt": "Escolher a tentativa de {{ student }}, {{ attempt }}",
+      "unknownStudent": "Aluno não identificado",
+      "studentNumber": "Matrícula {{ number }}"
     },
     "options": {
       "reasonLabel": "Motivo da reavaliação",
@@ -37080,8 +37086,11 @@
     "batch": {
       "heading": "Resultado da reavaliação",
       "running": "Corrigindo as tentativas… Esta tela se atualiza sozinha.",
+      "ready": "O lote terminou. Você já pode confirmar as notas.",
       "loadFailed": "Não conseguimos ler o lote.",
       "retry": "Tentar novamente",
+      "retryOne": "Executar de novo a tentativa de {{ student }}",
+      "retryOneAttempt": "Executar de novo a tentativa de {{ student }}, {{ attempt }}",
       "retryFailed": "Não conseguimos reenfileirar a tentativa.",
       "confirmedBy": "Confirmado em {{ date }}.",
       "summary": {
@@ -37097,7 +37106,8 @@
         "awaitingAi": "Esperam a IA"
       },
       "column": {
-        "student": "Tentativa",
+        "student": "Aluno",
+        "attempt": "Tentativa",
         "previous": "Nota anterior",
         "proposed": "Nota nova",
         "change": "Mudança",
@@ -37135,20 +37145,38 @@
     },
     "ai": {
       "title": "Falta sua autorização para usar a IA",
-      "body": "Os resultados dos testes mudaram, então {{ attempts }} tentativas precisam que a IA pontue de novo seus critérios. São {{ calls }} chamadas no total e gastam a cota de IA do curso. Até você autorizar, nenhuma nota do lote é confirmada.",
-      "authorize": "Autorizar {{ calls }} chamadas",
+      "body": "Os resultados dos testes mudaram, então os critérios de IA de {{ attempts }} precisam ser pontuados de novo. São {{ calls }} no total e gastam a cota de IA do curso. Até você autorizar, nenhuma nota do lote é confirmada.",
+      "attempts": "{{ count }} tentativas",
+      "attemptsOne": "1 tentativa",
+      "calls": "{{ count }} chamadas",
+      "callsOne": "1 chamada",
+      "authorize": "Autorizar {{ count }} chamadas",
+      "authorizeOne": "Autorizar 1 chamada",
       "authorizing": "Autorizando…",
+      "awaiting": "A IA espera sua autorização para pontuar de novo.",
       "failed": "Não conseguimos autorizar o gasto. Tente de novo.",
       "running": "A IA está pontuando as tentativas autorizadas. Esta tela se atualiza sozinha."
     },
     "confirm": {
       "button": "Confirmar e aplicar as notas",
       "title": "Confirmar o lote",
-      "message": "Serão aplicadas {{ ready }} notas novas: {{ rising }} sobem, {{ falling }} descem e {{ unchanged }} ficam iguais. Cada uma vira uma revisão nova e os alunos verão que a nota foi revisada. Não dá para desfazer em bloco.",
+      "message": "Notas novas: {{ ready }}. Sobem: {{ rising }}. Descem: {{ falling }}. Ficam iguais: {{ unchanged }}. Cada uma vira uma revisão nova e os alunos verão que a nota foi revisada. Não dá para desfazer em bloco.",
+      "result": {
+        "applied": "Foram aplicadas {{ count }} notas novas.",
+        "appliedOne": "Foi aplicada 1 nota nova.",
+        "unchanged": "{{ count }} tentativas mantêm a nota.",
+        "unchangedOne": "1 tentativa mantém a nota.",
+        "excluded": "Você deixou de fora {{ count }} tentativas.",
+        "excludedOne": "Você deixou de fora 1 tentativa.",
+        "superseded": "{{ count }} tentativas mudaram nesse meio tempo e não foram aplicadas.",
+        "supersededOne": "1 tentativa mudou nesse meio tempo e não foi aplicada.",
+        "conflict": "{{ count }} tentativas não puderam ser aplicadas.",
+        "conflictOne": "1 tentativa não pôde ser aplicada.",
+        "revised": "Os alunos já veem que as notas foram revisadas."
+      },
       "cancel": "Ainda não",
       "submit": "Aplicar as notas",
       "submitting": "Aplicando…",
-      "done": "As notas foram aplicadas. Os alunos já veem que foram revisadas.",
       "failed": "Não conseguimos confirmar o lote. Confira o estado e tente de novo.",
       "notReady": "Ainda não dá para confirmar: há tentativas executando ou esperando a autorização da IA.",
       "nothing": "Não há notas novas para aplicar."
@@ -37160,10 +37188,34 @@
       "times": "Sua nota foi revisada {{ count }} vezes. Vale sempre a última.",
       "keepsHistory": "Sua entrega não mudou: é a mesma que você enviou. A nota anterior fica guardada no histórico."
     },
+    "attempt": {
+      "ordinal": "Tentativa {{ ordinal }}",
+      "ordinalOf": "Tentativa {{ ordinal }} de {{ total }}",
+      "submitted": "entregue em {{ date }}",
+      "countsForGrade": "Conta para a nota"
+    },
+    "batches": {
+      "heading": "Lotes de reavaliação",
+      "caption": "Lotes pedidos para este desafio, do mais novo ao mais antigo",
+      "column": {
+        "status": "Estado",
+        "requestedAt": "Pedido",
+        "reason": "Motivo",
+        "open": "Abrir"
+      },
+      "status": {
+        "open": "Aberto",
+        "confirmed": "Confirmado"
+      },
+      "openOne": "Abrir o lote de {{ date }}",
+      "current": "Você está vendo",
+      "back": "Voltar às tentativas"
+    },
     "back": "Voltar ao desafio",
     "notice": {
       "title": "Há tentativas corrigidas com versões anteriores",
       "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
+      "bodyOne": "1 tentativa entregue foi corrigida com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-la de novo; nada muda até você confirmar.",
       "action": "Reavaliar tentativas",
       "open": "Reavaliar tentativas"
     }
