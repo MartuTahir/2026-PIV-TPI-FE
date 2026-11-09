@@ -14120,7 +14120,8 @@
         "tabs": {
           "label": "Audit sources",
           "parameters": "Parameters",
-          "users": "Users and access"
+          "users": "Users and access",
+          "coinGrants": "Coin adjustments"
         },
         "users": {
           "filters": {
@@ -14352,6 +14353,112 @@
           "futureDate": "You cannot choose a future date.",
           "entity": "Entity / Topic",
           "allEntities": "All topics"
+        },
+        "coinGrants": {
+          "intro": "Coins credited or debited by hand by teachers and administrators.",
+          "filters": {
+            "label": "Coin adjustment filters",
+            "course": "Course",
+            "allCourses": "All courses",
+            "responsible": "Responsible",
+            "student": "Student",
+            "period": "Period",
+            "anyone": "Anyone"
+          },
+          "table": {
+            "caption": "Manual coin adjustments",
+            "emptyTitle": "No adjustments with these filters",
+            "emptyDescription": "When a teacher or an administrator credits or debits coins, it shows here.",
+            "viewDetail": "View detail",
+            "viewDetailOf": "View detail of the adjustment of {{ name }}",
+            "columns": {
+              "when": "Date and time",
+              "responsible": "Responsible",
+              "type": "Type",
+              "student": "Student",
+              "amount": "Amount",
+              "actions": "Actions"
+            },
+            "loading": "Loading the coin adjustments…",
+            "loadErrorTitle": "We could not load the adjustments",
+            "loadError": "Accounting did not answer. Try again in a few minutes.",
+            "unavailable": "Manual coin adjustments are turned off in Accounting.",
+            "forbidden": "You are not allowed to see the coin adjustments of the organization.",
+            "range": "Adjustments {{ from }}–{{ to }} of {{ total }}",
+            "noun": "adjustments",
+            "navLabel": "Coin adjustment pages"
+          },
+          "operation": {
+            "credit": "Credit",
+            "debit": "Debit"
+          },
+          "status": {
+            "active": "In force",
+            "voided": "Voided"
+          },
+          "people": {
+            "loading": "Loading name…",
+            "unnamed": "Unnamed"
+          },
+          "roles": {
+            "PROFESSOR": "Professor",
+            "ADMIN": "Administrator"
+          },
+          "detail": {
+            "close": "Close the detail",
+            "reason": "Reason",
+            "noReason": "No reason recorded",
+            "statusTitle": "Status",
+            "voidHint": "Voiding writes a movement that offsets this adjustment and marks it as voided, without deleting it. If it was a credit, the student must still have those coins available.",
+            "voidReason": "Reason for voiding (optional)",
+            "voidReasonHint": "It stays in the student's history. Without one, it reads \"Voided manual adjustment\".",
+            "voiding": "Voiding…",
+            "void": "Void",
+            "voidedOn": "Voided on {{ when }} by {{ who }}. The original adjustment stays in the history.",
+            "voidReasonTitle": "Reason for voiding",
+            "voidReasonLoading": "Loading the reason for voiding…",
+            "voidReasonUnavailable": "We could not read the reason for voiding. Try opening the detail again.",
+            "voidReasonNone": "No reason was recorded.",
+            "fields": {
+              "when": "Date and time",
+              "responsible": "Responsible",
+              "student": "Student",
+              "course": "Course",
+              "concept": "Concept",
+              "amount": "Amount"
+            }
+          },
+          "void": {
+            "confirm": {
+              "title": "Void this adjustment?",
+              "message": {
+                "credit": "{{ amount }} coins will be taken from {{ student }} to offset the credit. The original adjustment stays in the history, marked as voided.",
+                "debit": "{{ amount }} coins will be given back to {{ student }} to offset the debit. The original adjustment stays in the history, marked as voided."
+              },
+              "back": "Go back"
+            },
+            "success": "Adjustment of {{ student }} voided.",
+            "errors": {
+              "alreadyVoided": "This adjustment was already voided. We refreshed the list.",
+              "idConflict": "We couldn't void the adjustment. Try again.",
+              "insufficientBalance": "The student already spent or reserved those coins, so the credit can't be voided.",
+              "balanceOverflow": "Giving those coins back would push the student's balance over the allowed maximum.",
+              "notAuthor": "You can only void the adjustments you made.",
+              "notFound": "This adjustment no longer exists in that course. We refreshed the list.",
+              "archived": "The course is archived: its adjustments can't be voided.",
+              "inactive": "The student's account in this course is inactive.",
+              "forbidden": "You don't have permission to void coin adjustments.",
+              "session": "Your session expired. Sign in again and retry.",
+              "retry": "Accounting didn't respond. Try again in a few minutes."
+            }
+          },
+          "adjust": {
+            "subtitle": "Pick the course, then the students",
+            "course": "Course of the adjustment",
+            "courseHint": "Active courses only. Each adjustment belongs to one course: its students with an active account are listed.",
+            "pickCourse": "Pick a course to see its students.",
+            "loading": "Loading what you can adjust in this course…"
+          }
         }
       },
       "notifications": {
@@ -17285,7 +17392,7 @@
         "number": "Student number {{ number }}",
         "loading": "Loading the students of the course…",
         "loadFailed": "We could not load the students of the course.",
-        "empty": "The course has no students yet.",
+        "empty": "The course has no students with an active account.",
         "noMatch": "No student matches the search.",
         "required": "Check the chosen students: they must be students of the course.",
         "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
@@ -17303,14 +17410,13 @@
       },
       "amount": {
         "label": "Amount per student",
-        "hint": "Maximum per student: {{ max }}. Up to 2 decimals, with a comma or a point.",
+        "hint": "Maximum per student: {{ max }}. Whole numbers only, more than 0.",
         "errors": {
           "required": "Write the amount.",
-          "format": "Write numbers only, with a comma or a point for decimals.",
-          "decimals": "Use up to 2 decimals.",
+          "format": "Write a whole number, without commas or points.",
           "positive": "The amount must be more than 0.",
           "tooLarge": "The amount cannot exceed {{ max }} per student.",
-          "server": "Check the amount: more than 0, up to 2 decimals and within the maximum."
+          "server": "Check the amount: a whole number more than 0 and within the maximum."
         }
       },
       "missing": {
@@ -17345,6 +17451,8 @@
       },
       "skipped": {
         "title": "{{ count }} students did not get the movement",
+        "show": "See which students did not get it and why",
+        "hide": "Hide the details of the students",
         "reason": {
           "ACCOUNT_INACTIVE": "No longer active in the course",
           "ACCOUNT_NOT_FOUND": "Has no account in this course",
