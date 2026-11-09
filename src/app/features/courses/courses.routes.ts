@@ -27,7 +27,10 @@ import { provideRoadmapEditor } from '../roadmap/embeds';
 import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
-import { courseAuthoringScope } from '../course-calibration/data-access/authoring-scope';
+import {
+  courseAuthoringScope,
+  courseCalibrationScope,
+} from '../course-calibration/data-access/authoring-scope';
 import { BackofficeStatusService } from '../admin/slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
 
 /**
@@ -999,6 +1002,7 @@ export const COURSES_ROUTES: Routes = [
                 // The hub: state, the course AI choices and the four ways to calibrate.
                 path: '',
                 pathMatch: 'full',
+                providers: [courseCalibrationScope()],
                 canDeactivate: [courseAiUnsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
@@ -1030,6 +1034,7 @@ export const COURSES_ROUTES: Routes = [
               },
               {
                 path: 'launch',
+                providers: [courseCalibrationScope()],
                 title: titleOf('calibrationFlow.routes.launch'),
                 canActivate: [
                   cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),

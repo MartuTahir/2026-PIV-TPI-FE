@@ -1,5 +1,15 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { catchError, EMPTY, forkJoin, Observable, of, Subscription, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  finalize,
+  forkJoin,
+  Observable,
+  of,
+  Subscription,
+  switchMap,
+  tap,
+} from 'rxjs';
 
 import { OrganizationScopedStorageService } from '../../../core/organization/organization-scoped-storage.service';
 
@@ -13,7 +23,7 @@ import {
   readPendingJob,
   savePendingJob,
 } from './pending-job';
-import { hasOwnText, hasStaleWeights, joinPrompt, PromptParts, splitPrompt } from './prompt-parts';
+import { hasStaleWeights } from './prompt-parts';
 import { authoringErrorCode, blockedUntilOf, RubricAuthoringService } from './rubric-authoring-api';
 import {
   AssistFailureCode,
@@ -49,6 +59,12 @@ export type RequestFailure =
   | 'NOT_ENABLED'
   | 'UNKNOWN';
 
+/**
+ * The prompt names weights that are not those of the criteria: `loaded` when a saved text was
+ * opened with them, `send` when the teacher tried to send it.
+ */
+export type WeightsWarning = 'loaded' | 'send';
+
 /** What the request needs from the flow. */
 export interface RequestInput {
   courseId: string;
@@ -69,13 +85,12 @@ export class PlatformAiRequest {
   private readonly api = inject(RubricAuthoringService);
   private readonly storage = pendingJobStorage(inject(OrganizationScopedStorageService));
   private running: Subscription | null = null;
+  /** The suggestion being asked for: its answer is dropped if the dialog closes or opens again. */
+  private regeneration: Subscription | null = null;
   private input: RequestInput | null = null;
 
   readonly phase = signal<RequestPhase>('closed');
-  /** The request in three parts: what the teacher can edit around the locked criteria block. */
-  readonly parts = signal<PromptParts>({ head: '', block: '', tail: '', locked: false });
-  /** The whole request, as it is sent. */
-  readonly prompt = computed(() => joinPrompt(this.parts()));
+  readonly prompt = signal('');
   readonly attemptsUsed = signal(0);
   readonly missing = signal<{ key: string; reason: string }[]>([]);
   readonly blockedUntil = signal<number | null>(null);
@@ -83,6 +98,12 @@ export class PlatformAiRequest {
   readonly sentAt = signal<number | null>(null);
   /** The bundle the AI proposed, once `ready`. */
   readonly proposal = signal<RubricBundle | null>(null);
+  /** Why the text is under a weights warning, or null. */
+  readonly weightsWarning = signal<WeightsWarning | null>(null);
+  /** The text on display is the prompt saved for the base rubric. */
+  readonly preloaded = signal(false);
+  readonly regenerating = signal(false);
+  readonly regenerateFailed = signal(false);
 
   /**
    * The dialog can be closed except while the AI works or its proposal waits to be reviewed: that
@@ -91,23 +112,40 @@ export class PlatformAiRequest {
   readonly closable = computed(() => !['checking', 'proposing', 'ready'].includes(this.phase()));
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.running?.unsubscribe();
+      this.regeneration?.unsubscribe();
+    });
   }
 
-  /** Opens the dialog with the suggested prompt and the attempts already used. */
-  open(input: RequestInput): void {
+  /**
+   * Opens the dialog with the attempts already used and a prompt: `initial` when the flow already
+   * has one (the text written before, or the last prompt saved for the base rubric), else the one
+   * the server suggests. A text whose weights are not those of the criteria is kept, with a warning
+   * that offers to regenerate it: it is never replaced without asking.
+   *
+   * @param preloaded `initial` is the prompt saved for the base rubric, not one typed here
+   */
+  open(input: RequestInput, initial: string | null = null, preloaded = false): void {
+    this.regeneration?.unsubscribe();
     this.input = input;
     this.failure.set(null);
     this.missing.set([]);
+    this.resetWarning();
     this.phase.set('loading');
     const dimensions = toDimensionInputs(input.criteria);
+    const text = initial?.trim() ? initial : null;
     this.run(
       forkJoin({
-        preview: this.api.previewPrompt(input.courseId, dimensions, input.caseCount),
+        preview: text
+          ? of(null)
+          : this.api.previewPrompt(input.courseId, dimensions, input.caseCount),
         lock: this.api.lock(input.courseId).pipe(catchError(() => of(null))),
       }).pipe(
         tap(({ preview, lock }) => {
-          this.parts.set(splitPrompt(preview.user_prompt, input.criteria));
+          this.prompt.set(text ?? preview?.user_prompt ?? '');
+          this.preloaded.set(!!text && preloaded);
+          if (text && hasStaleWeights(text, input.criteria)) this.weightsWarning.set('loaded');
           this.attemptsUsed.set(lock?.attempts_used ?? 0);
           const until = lock?.blocked && lock.blocked_until ? Date.parse(lock.blocked_until) : null;
           this.blockedUntil.set(until);
@@ -118,14 +156,44 @@ export class PlatformAiRequest {
     );
   }
 
-  /** Edits the text before the criteria block (or all of it when there is no block). */
-  setHead(text: string): void {
-    this.parts.update(parts => ({ ...parts, head: text }));
+  setPrompt(text: string): void {
+    this.prompt.set(text);
+    // The teacher changed the text: the warning about it is checked again when it is sent.
+    if (this.weightsWarning() === 'send') this.weightsWarning.set(null);
   }
 
-  /** Edits the text after the criteria block. */
-  setTail(text: string): void {
-    this.parts.update(parts => ({ ...parts, tail: text }));
+  /** Keeps the text with its weights and hides the warning; it is checked again on send. */
+  keepText(): void {
+    this.resetWarning();
+  }
+
+  /**
+   * Replaces the text with the one the server suggests for the current criteria, because the
+   * teacher asked for it. A failure keeps the text as it was and says so.
+   */
+  regenerate(): void {
+    const input = this.input;
+    if (!input || this.regenerating() || this.phase() !== 'edit') return;
+    this.regenerating.set(true);
+    this.regenerateFailed.set(false);
+    // error-toast-exempt: the warning callout says the text could not be regenerated and stays as it was.
+    this.regeneration = this.api
+      .previewPrompt(input.courseId, toDimensionInputs(input.criteria), input.caseCount)
+      .pipe(finalize(() => this.regenerating.set(false)))
+      .subscribe({
+        next: preview => {
+          if (this.phase() !== 'edit') return;
+          this.prompt.set(preview.user_prompt);
+          this.preloaded.set(false);
+          this.resetWarning();
+        },
+        error: () => this.regenerateFailed.set(true),
+      });
+  }
+
+  private resetWarning(): void {
+    this.weightsWarning.set(null);
+    this.regenerateFailed.set(false);
   }
 
   /** Back to the editable prompt after "missing", or once the block is over. */
@@ -137,6 +205,7 @@ export class PlatformAiRequest {
   close(): void {
     if (!this.closable()) return;
     this.running?.unsubscribe();
+    this.regeneration?.unsubscribe();
     this.phase.set('closed');
   }
 
@@ -162,10 +231,19 @@ export class PlatformAiRequest {
     );
   }
 
-  /** Sends the prompt: first the check of each criterion, then, if it is enough, the proposal. */
-  send(): void {
+  /**
+   * Sends the prompt: first the check of each criterion, then, if it is enough, the proposal. A
+   * text that names other weights than the criteria is held with a warning, unless `anyway`.
+   */
+  send(anyway = false): void {
     const input = this.input;
-    if (!input || !hasOwnText(this.parts())) return;
+    if (!input || !this.prompt().trim() || this.regenerating()) return;
+    if (!anyway && hasStaleWeights(this.prompt(), input.criteria)) {
+      this.regenerateFailed.set(false);
+      this.weightsWarning.set('send');
+      return;
+    }
+    this.resetWarning();
     const body: RubricAssistInput = {
       user_prompt: this.prompt().trim(),
       dimensions: toDimensionInputs(input.criteria),
@@ -200,18 +278,16 @@ export class PlatformAiRequest {
       templateId: pending.templateId,
     };
     this.failure.set(null);
-    this.parts.set(splitPrompt(pending.userPrompt, pending.criteria));
+    this.resetWarning();
+    // The request was sent as it is: it goes on with its own text, never regenerated in silence.
+    this.prompt.set(pending.userPrompt);
+    this.preloaded.set(false);
     this.sentAt.set(pending.startedAt);
     const body: RubricAssistInput = {
       user_prompt: pending.userPrompt,
       dimensions: toDimensionInputs(pending.criteria),
       case_count: pending.caseCount,
     };
-    if (!pending.id && hasStaleWeights(pending.userPrompt, pending.criteria)) {
-      // Not sent yet and its text lost the criteria block: ask for a new one from the criteria.
-      this.open(this.input);
-      return pending;
-    }
     if (pending.kind === 'preflight') {
       this.phase.set('checking');
       this.run(
@@ -230,7 +306,11 @@ export class PlatformAiRequest {
     return pending;
   }
 
-  private submitPreflight(input: RequestInput, body: RubricAssistInput, key: string) {
+  private submitPreflight(
+    input: RequestInput,
+    body: RubricAssistInput,
+    key: string,
+  ): Observable<never> {
     return this.api.requestPreflight(input.courseId, body, key).pipe(
       tap(job => this.remember(input, 'preflight', job.id, undefined, key)),
       switchMap(job => this.followPreflight(input, body, job.id)),
@@ -238,7 +318,11 @@ export class PlatformAiRequest {
     );
   }
 
-  private followPreflight(input: RequestInput, body: RubricAssistInput, id: string) {
+  private followPreflight(
+    input: RequestInput,
+    body: RubricAssistInput,
+    id: string,
+  ): Observable<never> {
     return pollJob(() => this.api.preflight(input.courseId, id)).pipe(
       switchMap(job => {
         if (!isFinishedJob(job.status)) return EMPTY;
@@ -250,7 +334,11 @@ export class PlatformAiRequest {
     );
   }
 
-  private propose(input: RequestInput, body: RubricAssistInput, preflightId: string) {
+  private propose(
+    input: RequestInput,
+    body: RubricAssistInput,
+    preflightId: string,
+  ): Observable<never> {
     this.phase.set('proposing');
     const key = crypto.randomUUID();
     this.remember(input, 'proposal', undefined, preflightId, key);
@@ -262,7 +350,7 @@ export class PlatformAiRequest {
     body: RubricAssistInput,
     preflightId: string,
     key: string,
-  ) {
+  ): Observable<never> {
     return this.api
       .requestProposal(input.courseId, { ...body, preflight_id: preflightId }, key)
       .pipe(
@@ -272,7 +360,7 @@ export class PlatformAiRequest {
       );
   }
 
-  private followProposal(courseId: string, id: string) {
+  private followProposal(courseId: string, id: string): Observable<never> {
     return pollJob(() => this.api.proposal(courseId, id)).pipe(
       switchMap(job => {
         if (!isFinishedJob(job.status)) return EMPTY;
@@ -287,7 +375,7 @@ export class PlatformAiRequest {
     );
   }
 
-  private insufficient(courseId: string, job: RubricAssistJob<PreflightResult>) {
+  private insufficient(courseId: string, job: RubricAssistJob<PreflightResult>): Observable<never> {
     clearPendingJob(courseId, this.storage);
     this.missing.set(
       (job.result?.missing ?? []).map(item => ({ key: item.dimension_key, reason: item.reason })),
@@ -304,7 +392,7 @@ export class PlatformAiRequest {
     );
   }
 
-  private jobFailed(courseId: string, job: RubricAssistJob<unknown>) {
+  private jobFailed(courseId: string, job: RubricAssistJob<unknown>): Observable<never> {
     clearPendingJob(courseId, this.storage);
     this.failure.set(job.failure_code ?? 'UNKNOWN');
     this.phase.set('failed');
@@ -316,7 +404,7 @@ export class PlatformAiRequest {
    * lost connection or a job still active leave it there, because the record is the only way back
    * to it (the server cannot list the active request yet, pending P4).
    */
-  private failFollowing(failure: unknown) {
+  private failFollowing(failure: unknown): Observable<never> {
     const keep =
       isTransientFailure(failure) || authoringErrorCode(failure) === 'AUTHORING_JOB_ACTIVE';
     if (!keep && this.input) clearPendingJob(this.input.courseId, this.storage);
@@ -329,7 +417,7 @@ export class PlatformAiRequest {
   }
 
   /** A request that created nothing failed: any job on record is another one, and stays. */
-  private fail(failure: unknown) {
+  private fail(failure: unknown): Observable<never> {
     const code = authoringErrorCode(failure);
     if (code === 'EVALUATION_AUTHORING_BLOCKED') {
       this.blockedUntil.set(blockedUntilOf(failure, Date.now()));
