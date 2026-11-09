@@ -136,10 +136,17 @@ export class MultiSelectDropdownComponent {
     }
   }
 
+  /**
+   * Closes when the focus moves to another control. Not when it moves to a container of this
+   * one: a click on the text of an option, which takes no focus, sends it to the nearest
+   * focusable ancestor (the panel of a popover) before the click checks the box. A click outside
+   * still closes it, through `onDocumentClick`.
+   */
   @HostListener('focusout', ['$event'])
   onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget as Node | null;
-    if (next && !this.elementRef.nativeElement.contains(next)) {
+    const host = this.elementRef.nativeElement;
+    if (next && !host.contains(next) && !next.contains(host)) {
       this.isOpen.set(false);
     }
   }

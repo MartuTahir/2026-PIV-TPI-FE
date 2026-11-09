@@ -223,4 +223,44 @@ describe('MultiSelectDropdownComponent', () => {
       expect(host().querySelector('.dropdown-popover')).not.toBeNull();
     });
   });
+
+  describe('focus', () => {
+    const TYPES = [
+      { value: 'coins', label: 'Monedas' },
+      { value: 'lives', label: 'Vidas' },
+    ];
+
+    /** Moves the focus out of the trigger to `next`, as the browser reports it. */
+    function blurTo(next: Element): void {
+      host()
+        .querySelector('.dropdown-trigger')
+        ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: next }));
+      fixture.detectChanges();
+    }
+
+    it('focusOut_toAContainer_staysOpenSoAClickOnTheTextChecksTheBox', () => {
+      // A click on the text of an option sends the focus to the nearest focusable ancestor.
+      const panel = document.createElement('div');
+      panel.tabIndex = -1;
+      document.body.append(panel);
+      panel.append(host());
+      setInputs({ label: 'Tipo', options: TYPES, selected: [] });
+      open();
+
+      blurTo(panel);
+      expect(host().querySelector('.dropdown-popover')).not.toBeNull();
+      panel.remove();
+    });
+
+    it('focusOut_toAnotherControl_closesThePopover', () => {
+      const other = document.createElement('button');
+      document.body.append(other);
+      setInputs({ label: 'Tipo', options: TYPES, selected: [] });
+      open();
+
+      blurTo(other);
+      expect(host().querySelector('.dropdown-popover')).toBeNull();
+      other.remove();
+    });
+  });
 });
