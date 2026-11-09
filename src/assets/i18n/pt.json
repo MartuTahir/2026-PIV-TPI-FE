@@ -6594,7 +6594,8 @@
       "discountPercent": "{{ percent }} % DE DESCONTO",
       "dealWasTerm": "Preço anterior",
       "dealEndsIn": "Termina em {{ hours }} h",
-      "sold": "{{ n }} vendidas",
+      "soldOne": "{{ n }} vendida",
+      "soldMany": "{{ n }} vendidas",
       "status": {
         "ACTIVE": "Ativo",
         "INACTIVE": "Pausado",
@@ -8198,6 +8199,7 @@
           "hidden": "Oculta até o encerramento",
           "hiddenShort": "Oculto",
           "none": "Ainda sem ofertas",
+          "closedNoAmount": "Veja o resultado no detalhe",
           "deserted": "Ninguém deu lance"
         },
         "base": "Base: {{ amount }}",
@@ -30920,7 +30922,7 @@
         "title": "Testes",
         "step1": "Um teste agrupa os testes do desafio que são corrigidos juntos e valem uma parte dos 100 pontos.",
         "step2": "A cada entrega, o Sandbox executa os testes no código do aluno e soma a pontuação obtida em cada um.",
-        "step3": "As pontuações em todos os testes devem somar exatamente 100."
+        "step3": "Os pesos são relativos: o Sandbox os normaliza para que o total seja 100, então não precisam somar 100."
       },
       "scoring": {
         "title": "Modo de pontuação",
@@ -30992,6 +30994,7 @@
       "methodsMany": "{{ n }} métodos",
       "sandboxValidating": "Sandbox: validando…",
       "sandboxOk": "Sandbox: sem erros",
+      "sandboxLocalErrors": "Corrija os testes marcados: há pesos ou campos inválidos",
       "sandboxOne": "Sandbox: 1 teste com erros",
       "sandboxMany": "Sandbox: {{ n }} testes com erros",
       "sandboxOverlaps": "· testes repetidos entre testes: {{ n }}"
@@ -31185,7 +31188,7 @@
       },
       "emptyInitial": {
         "title": "Ainda não há testes.",
-        "subtitle": "Cada prova agrupa testes do desafio e vale uma parte dos 100 pontos.",
+        "subtitle": "Cada prova agrupa testes do desafio e vale uma parte da nota conforme o seu peso.",
         "byClass": "Criar um teste para cada {{ what }} do repo",
         "add": "Adicionar um teste",
         "import": "Importar do arquivo"
@@ -38092,6 +38095,7 @@
     },
     "actions": {
       "addToCourse": "Adicionar ao curso",
+      "nextBlocked": "Preencha os campos obrigatórios desta etapa para continuar.",
       "back": "Voltar",
       "save": "Salvar"
     },

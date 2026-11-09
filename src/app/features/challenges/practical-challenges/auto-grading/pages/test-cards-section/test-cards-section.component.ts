@@ -36,6 +36,7 @@ import {
   findAvailableClassesWithFreeMethods,
   nameFromClass,
 } from '../../data-access/cards/class-distribution';
+import { countCardErrors } from '../../data-access/cards/card-validation';
 import { filterCards } from '../../data-access/cards/filter-cards';
 import {
   TestCard,
@@ -253,6 +254,12 @@ export class TestCardsSectionComponent {
 
   /** How many tests the Sandbox flagged with at least one error. */
   readonly errorCardCount = computed(() => this.cardServerErrors().size);
+
+  /** How many tests fail the local validation of the form. */
+  readonly localErrorCount = computed(
+    () =>
+      Object.values(this.store.cardErrors()).filter(errors => countCardErrors(errors) > 0).length,
+  );
 
   /** Errors the Sandbox counted but did not send (it sends at most 50). */
   readonly hiddenErrorCount = computed(() =>

@@ -6594,7 +6594,8 @@
       "discountPercent": "{{ percent }}% OFF",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
-      "sold": "{{ n }} sold",
+      "soldOne": "{{ n }} sold",
+      "soldMany": "{{ n }} sold",
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
@@ -8198,6 +8199,7 @@
           "hidden": "Hidden until the end",
           "hiddenShort": "Hidden",
           "none": "No bids yet",
+          "closedNoAmount": "See the result in the detail",
           "deserted": "Nobody bid"
         },
         "base": "Base: {{ amount }}",
@@ -30783,7 +30785,7 @@
         "title": "Tests",
         "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
-        "step3": "The scores of all the tests must add up to exactly 100."
+        "step3": "Weights are relative: the Sandbox normalizes them so the total is 100, so they do not need to add up to 100."
       },
       "scoring": {
         "title": "Scoring mode",
@@ -30855,6 +30857,7 @@
       "methodsMany": "{{ n }} methods",
       "sandboxValidating": "Sandbox: validating…",
       "sandboxOk": "Sandbox: no errors",
+      "sandboxLocalErrors": "Fix the marked tests: some weights or fields are invalid",
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
       "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
@@ -31048,7 +31051,7 @@
       },
       "emptyInitial": {
         "title": "There are no tests yet.",
-        "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
+        "subtitle": "Each test groups suite tests and is worth a share of the grade according to its weight.",
         "byClass": "Create one test for each {{ what }} in the repo",
         "add": "Add a test",
         "import": "Import from file"
@@ -38092,6 +38095,7 @@
     },
     "actions": {
       "addToCourse": "Add to the course",
+      "nextBlocked": "Fill in the required fields of this step to continue.",
       "back": "Back",
       "save": "Save"
     },
