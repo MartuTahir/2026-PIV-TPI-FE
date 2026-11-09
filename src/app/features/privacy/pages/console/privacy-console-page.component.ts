@@ -26,6 +26,7 @@ import { ProfileTabComponent } from './tabs/profile-tab.component';
 import { RetentionTabComponent } from './tabs/retention-tab.component';
 import { ServicesTabComponent } from './tabs/services-tab.component';
 import { TemplatesTabComponent } from './tabs/templates-tab.component';
+import { PrivacyPaneHeadComponent } from '../../ui/pane-head/pane-head.component';
 
 interface ConsoleTab {
   readonly id: string;
@@ -68,6 +69,7 @@ const TABS: readonly ConsoleTab[] = [
   selector: 'app-privacy-console-page',
   standalone: true,
   imports: [
+    PrivacyPaneHeadComponent,
     AuditTabComponent,
     BatchesTabComponent,
     CalendarTabComponent,

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -48,7 +47,6 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
     GenericDataDiff,
     GenericInput,
     GenericSelect,
-    DatePipe,
     GenericTextarea,
     RetentionEntryEditorComponent,
     TPipe,
@@ -63,12 +61,11 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
       />
     } @else if (current(); as tpl) {
       <header class="head">
-        <h3>{{ 'privacy.templates.title' | t }}</h3>
+        <h3>{{ 'privacy.templates.current' | t }}</h3>
         <generic-badge [tone]="tpl.status === 'PUBLISHED' ? 'success' : 'gold'">
           {{ 'privacy.templates.status.' + tpl.status | t }} · v{{ tpl.version }}
         </generic-badge>
       </header>
-      <p class="lead">{{ 'privacy.templates.lead' | t }}</p>
 
       @if (tpl.needsSecondApproval) {
         <generic-callout tone="warning">
@@ -131,14 +128,15 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
       } @else if ((versions.value() ?? []).length < 2) {
         <p class="lead">{{ 'privacy.templates.versions.single' | t }}</p>
       } @else {
+        <p class="lead">{{ 'privacy.templates.versions.lead' | t }}</p>
         <ul class="version-list">
-          @for (version of versions.value() ?? []; track version.version) {
+          @for (version of versionRows(); track version.number) {
             <li>
-              <generic-badge [tone]="version.status === 'PUBLISHED' ? 'success' : 'neutral'">
-                v{{ version.version }} · {{ 'privacy.templates.status.' + version.status | t }}
+              <generic-badge [tone]="version.current ? 'success' : 'neutral'">
+                v{{ version.number }} · {{ 'privacy.templates.status.' + version.status | t }}
               </generic-badge>
-              @if (version.publishedAt) {
-                <span class="lead">{{ version.publishedAt | date: 'short' }}</span>
+              @if (version.when) {
+                <span class="when">{{ version.when }}</span>
               }
             </li>
           }
@@ -146,12 +144,14 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
         <div class="compare">
           <generic-select
             [label]="'privacy.templates.versions.from' | t"
+            [placeholder]="'privacy.choose' | t"
             [options]="versionOptions()"
             [value]="fromVersion()"
             (valueChange)="fromVersion.set($event)"
           />
           <generic-select
             [label]="'privacy.templates.versions.to' | t"
+            [placeholder]="'privacy.choose' | t"
             [options]="versionOptions()"
             [value]="toVersion()"
             (valueChange)="toVersion.set($event)"
@@ -229,6 +229,20 @@ export class TemplatesTabComponent {
       label: `v${version.version}`,
     })),
   );
+  protected readonly versionRows = computed(() => {
+    this.i18n.lang();
+    return (this.versions.value() ?? []).map(version => ({
+      number: version.version,
+      status: version.status,
+      current: version.status === 'PUBLISHED',
+      when: version.publishedAt
+        ? new Date(version.publishedAt).toLocaleString(this.i18n.locale(), {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          })
+        : '',
+    }));
+  });
   protected readonly diffBefore = computed(() => this.diffSide('from'));
   protected readonly diffAfter = computed(() => this.diffSide('to'));
 

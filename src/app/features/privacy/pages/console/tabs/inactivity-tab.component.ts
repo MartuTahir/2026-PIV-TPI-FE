@@ -32,7 +32,7 @@ const MIN_DAYS = 30;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <generic-callout tone="info">{{ 'privacy.inactivity.lead' | t }}</generic-callout>
+    <p class="lead">{{ 'privacy.inactivity.previewWhat' | t }}</p>
 
     <div class="bar">
       <generic-input
@@ -60,6 +60,10 @@ const MIN_DAYS = 30;
       </p>
       <p class="note">{{ 'privacy.inactivity.maskedNote' | t }}</p>
       <app-masked-person-list [ids]="ids()" [label]="'privacy.batches.person' | t" />
+      <ul class="what">
+        <li>{{ 'privacy.inactivity.warnWhat' | t }}</li>
+        <li>{{ 'privacy.inactivity.batchWhat' | t }}</li>
+      </ul>
       <div class="actions">
         <generic-button
           variant="primary"

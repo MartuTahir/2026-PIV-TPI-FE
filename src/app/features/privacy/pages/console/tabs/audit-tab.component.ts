@@ -63,8 +63,12 @@ const PAGE_SIZE = 8;
         <generic-badge [tone]="chain.intact ? 'success' : 'danger'">
           <generic-icon [name]="chain.intact ? 'check' : 'alert'" [size]="14" />
           {{
-            (chain.intact ? 'privacy.audit.intact' : 'privacy.audit.broken')
-              | t: { entries: chain.entries, seq: chain.brokenAtSeq ?? 0 }
+            (chain.intact
+              ? chain.entries === 1
+                ? 'privacy.audit.intactOne'
+                : 'privacy.audit.intact'
+              : 'privacy.audit.broken'
+            ) | t: { entries: chain.entries, seq: chain.brokenAtSeq ?? 0 }
           }}
         </generic-badge>
       } @else if (verify.error()) {
@@ -166,10 +170,17 @@ export class AuditTabComponent {
           : this.i18n.t(`privacy.audit.actions.${entry.action}`),
       // Actors are opaque ids: only the tail is shown.
       actor: entry.actorId ? `#${entry.actorId.slice(-6)}` : '',
-      scopeName: entry.scope ?? '',
-      outcomeName: entry.outcome ?? '',
+      scopeName: this.known(`privacy.types.${entry.scope}.title`, entry.scope),
+      outcomeName: this.known(`privacy.audit.outcomes.${entry.outcome}`, entry.outcome),
     }));
   });
+
+  /** A translated text, or an empty cell when the back end sent something the screen has no words for. */
+  private known(key: string, value: string | undefined): string {
+    if (!value) return '';
+    const text = this.i18n.t(key);
+    return text === key ? '' : text;
+  }
 
   protected setKind(value: string): void {
     this.kind.set(value as AuditKind);

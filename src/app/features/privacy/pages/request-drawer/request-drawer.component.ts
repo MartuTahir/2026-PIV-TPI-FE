@@ -217,6 +217,15 @@ export class RequestDrawerComponent {
     elevationMinutesLeft(this.elevationExpiresAt(), this.now()),
   );
   protected readonly status = computed(() => this.request()?.status);
+  /** The one thing to do next, in words: the drawer opens with it on every tab. */
+  protected readonly nextStep = computed(() => {
+    this.i18n.lang();
+    const status = this.request()?.status;
+    if (!status) return '';
+    const key = `privacy.drawer.next.${status}`;
+    const text = this.i18n.t(key);
+    return text === key ? '' : text;
+  });
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -243,7 +252,7 @@ export class RequestDrawerComponent {
           : null,
       },
       {
-        label: this.i18n.t('privacy.requests.channel'),
+        label: this.i18n.t('privacy.drawer.channel'),
         value: request.responseChannel
           ? this.i18n.t(`privacy.channels.${request.responseChannel}`)
           : null,

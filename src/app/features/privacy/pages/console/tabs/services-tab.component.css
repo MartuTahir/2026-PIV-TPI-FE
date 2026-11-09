@@ -1,3 +1,10 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4, 1rem);
+  min-width: 0;
+}
+
 .lead {
   margin: 0 0 var(--space-4, 1rem);
   color: var(--tpi-text-secondary);
@@ -12,4 +19,9 @@ h3 {
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: var(--space-3, 0.75rem);
   align-items: end;
+}
+
+:host h3,
+:host h4 {
+  margin: 0;
 }

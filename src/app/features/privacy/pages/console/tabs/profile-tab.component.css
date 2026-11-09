@@ -1,3 +1,10 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4, 1rem);
+  min-width: 0;
+}
+
 .form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
@@ -8,4 +15,14 @@
   display: flex;
   justify-content: flex-end;
   margin-block: var(--space-4, 1rem);
+}
+
+.lead {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+:host h3,
+:host h4 {
+  margin: 0;
 }

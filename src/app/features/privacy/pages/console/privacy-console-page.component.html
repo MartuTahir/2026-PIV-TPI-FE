@@ -26,6 +26,10 @@
     [id]="consoleTabs.panelId(activeTab())"
     [attr.aria-labelledby]="consoleTabs.tabId(activeTab())"
   >
+    <app-privacy-pane-head
+      [title]="'privacy.panes.' + activeTab() + '.title' | t"
+      [lead]="'privacy.panes.' + activeTab() + '.lead' | t"
+    />
     @switch (activeTab()) {
       @case ('inbox') {
         <app-privacy-inbox-tab />

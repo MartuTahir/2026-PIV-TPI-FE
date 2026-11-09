@@ -27,6 +27,9 @@ generic-tabs {
 }
 
 .pane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4, 1rem);
   overflow-x: auto;
   padding-block: var(--space-4, 1rem);
 }

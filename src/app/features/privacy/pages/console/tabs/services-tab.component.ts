@@ -45,7 +45,6 @@ const MAX_HOURS = 720;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="lead">{{ 'privacy.servicesTab.lead' | t }}</p>
     @if (services.error()) {
       <app-error-state
         [description]="'privacy.servicesTab.loadError' | t"
@@ -96,6 +95,7 @@ const MAX_HOURS = 720;
       <div class="timeout">
         <generic-select
           [label]="'privacy.execution.service' | t"
+          [placeholder]="'privacy.choose' | t"
           [options]="serviceOptions()"
           [value]="selected()"
           (valueChange)="selected.set($event)"

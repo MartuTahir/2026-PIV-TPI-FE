@@ -1,3 +1,10 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4, 1rem);
+  min-width: 0;
+}
+
 h3 {
   margin: var(--space-4, 1rem) 0 var(--space-2, 0.5rem);
 }
@@ -19,4 +26,18 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2, 0.5rem);
+}
+
+generic-table generic-button + generic-button {
+  margin-inline-start: var(--space-2, 0.5rem);
+}
+
+.place > generic-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+:host h3,
+:host h4 {
+  margin: 0;
 }

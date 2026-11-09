@@ -50,10 +50,10 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="title-row">
-      <h3>{{ 'privacy.retention.holds' | t }}</h3>
+      <h3>{{ 'privacy.retention.newTitle' | t }}</h3>
       <app-help-hint [topic]="help.retention" />
     </div>
-    <p class="lead">{{ 'privacy.retention.holdsLead' | t }}</p>
+    <p class="lead">{{ 'privacy.retention.newLead' | t }}</p>
 
     <div class="place">
       <generic-input
@@ -65,6 +65,7 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
       />
       <generic-select
         [label]="'privacy.retention.reason' | t"
+        [placeholder]="'privacy.choose' | t"
         [options]="reasonOptions()"
         [value]="reasonCode()"
         [error]="showErrors() && !reasonCode() ? ('privacy.retention.reasonRequired' | t) : ''"
@@ -83,6 +84,7 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
       </generic-button>
     </div>
 
+    <h3>{{ 'privacy.retention.holds' | t }}</h3>
     @if (holds.error()) {
       <app-error-state
         [description]="'privacy.retention.loadError' | t"

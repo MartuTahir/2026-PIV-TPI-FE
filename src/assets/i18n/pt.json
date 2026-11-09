@@ -39659,7 +39659,8 @@
       "term": "Prazo",
       "days": "{{ days }} dias",
       "immediate": "Imediato",
-      "noLimit": "Sem prazo"
+      "noLimit": "Sem prazo",
+      "years": "{{ years }} anos"
     },
     "dataKeys": {
       "users": {
@@ -39852,7 +39853,11 @@
       "registered": "Pedido registrado com o número {{ number }}.",
       "saved": "Registramos o pedido.",
       "evidence": "Comprovante (opcional)",
-      "evidenceHint": "Anexe o arquivo que a pessoa entregou: PDF, JPG ou PNG de até 5 MB. Digite primeiro o identificador dela."
+      "evidenceHint": "Anexe o arquivo que a pessoa entregou: PDF, JPG ou PNG de até 5 MB. Digite primeiro o identificador dela.",
+      "type": "Tipo de pedido",
+      "requester": "Quem faz?",
+      "channel": "Como é respondido?",
+      "reason": "Por que pede?"
     },
     "console": {
       "title": "Privacidade e direitos de dados",
@@ -39998,7 +40003,9 @@
         "confirm": "A decisão é comunicada à pessoa.",
         "button": "Registrar decisão",
         "done": "Decisão tomada: {{ decision }}.",
-        "notYet": "Ainda não se pode decidir: falta verificar a identidade e revisar."
+        "notYet": "Ainda não se pode decidir: falta verificar a identidade e revisar.",
+        "lead": "Escolha o que fazer com este pedido. O que você registrar fica no histórico e a pessoa é avisada.",
+        "askHint": "Falta informação? Peça à pessoa: fica registrado e o prazo continua correndo."
       },
       "execute": {
         "title": "Executar o pedido",
@@ -40010,7 +40017,7 @@
         "button": "Executar"
       },
       "execution": {
-        "notYet": "Ainda não há nada para executar.",
+        "notYet": "Ainda não há nada para executar. Primeiro o pedido precisa ser aprovado (aba Decisão); depois você verá aqui o que aconteceu em cada serviço.",
         "justification": {
           "title": "Justificar uma resposta",
           "message": "Você explica por que pode fechar assim mesmo. Fica cifrado e auditado.",
@@ -40079,6 +40086,19 @@
           "NO_PREVIEW": "Sem pré-visualização",
           "PENDING_INTEGRATION": "Pendente de integração"
         }
+      },
+      "channel": "Como é respondido",
+      "nextTitle": "O que vem agora:",
+      "next": {
+        "RECEIVED": "verifique a identidade da pessoa (aba Decisão).",
+        "IDENTITY_VERIFIED": "comece a revisão do pedido (aba Decisão).",
+        "IN_REVIEW": "decida se aprova, aprova em parte ou rejeita (aba Decisão).",
+        "INFO_REQUESTED": "espere a resposta da pessoa; o prazo continua correndo.",
+        "APPROVED": "execute o pedido (aba Execução).",
+        "IN_EXECUTION": "espere cada serviço confirmar (aba Execução).",
+        "CONFIRMED_BY_ALL": "informe o resultado à pessoa (aba Execução).",
+        "INFORMED": "nada mais a fazer: o pedido está encerrado.",
+        "REJECTED": "nada mais a fazer: o pedido foi rejeitado."
       }
     },
     "norms": {
@@ -40127,7 +40147,8 @@
       "status": {
         "DRAFT": "Rascunho",
         "APPROVED": "Aprovado",
-        "PUBLISHED": "Vigente"
+        "PUBLISHED": "Vigente",
+        "SUPERSEDED": "Substituído"
       },
       "secondApproval": "Um prazo de dados guardados bloqueados está abaixo do recomendado: outro admin da instituição precisa aprová-lo.",
       "issues": {
@@ -40162,7 +40183,13 @@
         "from": "Da versão",
         "to": "Até a versão",
         "diffFailed": "Não conseguimos comparar as versões.",
-        "diffCaption": "O que mudou entre as duas versões"
+        "diffCaption": "O que mudou entre as duas versões",
+        "lead": "Escolha duas versões para ver quais prazos mudaram entre elas."
+      },
+      "current": "Prazos vigentes",
+      "columns": {
+        "data": "Dado",
+        "days": "Dias guardado"
       }
     },
     "calendar": {
@@ -40233,7 +40260,9 @@
       "justificationHint": "É guardada cifrada e auditada.",
       "place": "Colocar uma retenção",
       "placeMessage": "A retenção freia a exclusão desta pessoa. Fica “sendo colocada” até todos os serviços confirmarem.",
-      "placed": "Pedimos a retenção aos serviços."
+      "placed": "Pedimos a retenção aos serviços.",
+      "newTitle": "Frear a eliminação de uma pessoa",
+      "newLead": "Indique quem e por quê. Até todos os serviços confirmarem, fica «sendo colocada» e nenhuma eliminação sai."
     },
     "batches": {
       "lead": "Um lote apaga os dados de várias pessoas de uma vez e não pode ser desfeito. Sempre o aprovam dois admins diferentes e ele espera uma quarentena antes de executar.",
@@ -40280,7 +40309,10 @@
         "QUARANTINE": "Em quarentena",
         "EXECUTED": "Executado",
         "CANCELLED": "Cancelado"
-      }
+      },
+      "newTitle": "Montar um lote",
+      "newLead": "Siga os passos: pessoas, pré-visualização, motivo, confirmação, segunda aprovação e quarentena. Nada é apagado até o fim.",
+      "warning": "Não dá para desfazer: quando a quarentena termina e o lote executa, os dados de todas estas pessoas são apagados."
     },
     "inactivity": {
       "lead": "Antes de remover uma conta inativa avisa-se por e-mail. Sem aviso entregue não há remoção.",
@@ -40297,7 +40329,10 @@
       "batch": "Montar o lote de remoções",
       "batchMessage": "Monta um lote apenas com as contas cujo aviso chegou. Depois precisa de dois aprovadores e da quarentena.",
       "batched": "Montamos o lote.",
-      "noWarningNoRemoval": "Sem aviso entregue não há remoção por inatividade."
+      "noWarningNoRemoval": "Sem aviso entregue não há remoção por inatividade.",
+      "warnWhat": "Enviar avisos: mandamos um e-mail a cada uma destas contas para que saibam que serão removidas se não entrarem.",
+      "batchWhat": "Montar um lote de baixa: reúne só as contas cujo aviso foi entregue. Depois precisa de duas aprovações e uma quarentena.",
+      "previewWhat": "Veja quantas contas não entram há tantos dias. É só uma pré-visualização: não avisa nem dá baixa em ninguém."
     },
     "audit": {
       "view": "Ver",
@@ -40332,7 +40367,13 @@
         "USER_ERASURE_REQUESTED": "Exclusão executada",
         "SEALED_IDENTITY_REVEALED": "Identidade revelada"
       },
-      "exportFailed": "Não conseguimos exportar a auditoria. Tente novamente."
+      "exportFailed": "Não conseguimos exportar a auditoria. Tente novamente.",
+      "outcomes": {
+        "OK": "Correto",
+        "DENIED": "Recusado",
+        "FAILED": "Falhou"
+      },
+      "intactOne": "Registro íntegro (1 entrada)"
     },
     "masked": {
       "empty": "Não há pessoas para mostrar."
@@ -40487,6 +40528,53 @@
       "unlock": "Desbloquear para baixar",
       "downloadFailed": "Não conseguimos baixar o comprovante. Tente de novo.",
       "fileName": "comprovante"
-    }
+    },
+    "panes": {
+      "inbox": {
+        "title": "Pedidos de dados",
+        "lead": "Os pedidos das pessoas sobre seus dados: ver, corrigir, apagar ou se opor. Abra um para revisar, decidir e executar antes do prazo."
+      },
+      "pending": {
+        "title": "Meus pendentes",
+        "lead": "Os pedidos que cabem a você: revisar ou executar. Vencer o prazo não encerra um pedido; ele se encerra quando é respondido."
+      },
+      "templates": {
+        "title": "Prazos de guarda",
+        "lead": "Quanto tempo cada tipo de dado é guardado antes de ser apagado. Os pisos são definidos pela plataforma e não podem ser reduzidos."
+      },
+      "calendar": {
+        "title": "Calendário útil",
+        "lead": "Os dias que você cadastrar aqui (feriados) não contam para os 5 dias úteis que a instituição tem para responder."
+      },
+      "profile": {
+        "title": "Perfil de privacidade",
+        "lead": "Quem é o responsável pela base de dados e como contatá-lo. É o que as pessoas leem em «Quem cuida dos seus dados»."
+      },
+      "retention": {
+        "title": "Retenções",
+        "lead": "Uma retenção freia a eliminação de uma pessoa (por reclamação, revisão de nota ou ordem judicial) até ser retirada."
+      },
+      "batches": {
+        "title": "Lotes de eliminação",
+        "lead": "Um lote apaga os dados de várias pessoas de uma vez. Dois admins diferentes aprovam e ele espera uma quarentena antes de executar."
+      },
+      "inactivity": {
+        "title": "Contas inativas",
+        "lead": "Contas que não entram há tempo. Antes da baixa elas são avisadas por e-mail: sem aviso entregue não há baixa."
+      },
+      "services": {
+        "title": "Serviços esperados",
+        "lead": "Quais serviços precisam responder para encerrar um pedido e quanto tempo são esperados."
+      },
+      "maintenance": {
+        "title": "Manutenção",
+        "lead": "Tarefas da plataforma: apagar o vencido, restaurar e reduzir o registro. Cada uma diz o que faz antes de executar."
+      },
+      "audit": {
+        "title": "Registro de movimentos",
+        "lead": "Quem fez o quê com os dados das pessoas. O registro é encadeado: se alguém o alterar, aparece."
+      }
+    },
+    "choose": "Escolha uma opção"
   }
 }

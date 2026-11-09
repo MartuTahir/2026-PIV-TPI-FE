@@ -1,0 +1,10 @@
+.head {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+}
+
+.lead {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--tpi-text-secondary);
+}

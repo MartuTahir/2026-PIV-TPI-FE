@@ -52,8 +52,10 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <generic-callout tone="warning">{{ 'privacy.batches.lead' | t }}</generic-callout>
+    <generic-callout tone="warning">{{ 'privacy.batches.warning' | t }}</generic-callout>
 
+    <h3>{{ 'privacy.batches.newTitle' | t }}</h3>
+    <p class="lead">{{ 'privacy.batches.newLead' | t }}</p>
     <generic-stepper [steps]="steps()" [currentIndex]="step()" [readonly]="true" />
 
     @switch (step()) {

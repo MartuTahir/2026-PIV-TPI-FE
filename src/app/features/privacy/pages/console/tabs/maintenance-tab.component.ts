@@ -115,6 +115,7 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
           <div class="grid">
             <generic-select
               [label]="'privacy.maintenance.truncate.table' | t"
+              [placeholder]="'privacy.choose' | t"
               [options]="tableOptions()"
               [value]="table()"
               (valueChange)="table.set($event)"

@@ -17,6 +17,10 @@ import { validateTerms } from '../../data-access/retention-floors';
   imports: [GenericBadge, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="legend" aria-hidden="true">
+      <span>{{ 'privacy.templates.columns.data' | t }}</span>
+      <span>{{ 'privacy.templates.columns.days' | t }}</span>
+    </div>
     <ul class="entries" [attr.aria-label]="'privacy.templates.entries' | t">
       @for (entry of entries(); track entry.term.dataKey) {
         <li class="entry">
@@ -31,6 +35,7 @@ import { validateTerms } from '../../data-access/retention-floors';
               type="number"
               [label]="'privacy.templates.days' | t"
               [labelHidden]="true"
+              [placeholder]="'privacy.terms.noLimit' | t"
               [ariaLabel]="entry.name"
               [disabled]="readonly()"
               [value]="entry.value"

@@ -74,7 +74,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
           (valueChange)="userId.set($event.trim())"
         />
         <generic-select
-          [label]="'privacy.form.type' | t"
+          [label]="'privacy.intake.type' | t"
+          [placeholder]="'privacy.choose' | t"
           [required]="true"
           [options]="typeOptions()"
           [value]="type()"
@@ -82,13 +83,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
           (valueChange)="type.set($any($event))"
         />
         <generic-select
-          [label]="'privacy.form.requester' | t"
+          [label]="'privacy.intake.requester' | t"
           [options]="requesterOptions()"
           [value]="requester()"
           (valueChange)="requester.set($any($event))"
         />
         <generic-select
-          [label]="'privacy.form.channel' | t"
+          [label]="'privacy.intake.channel' | t"
           [options]="channelOptions()"
           [value]="channel()"
           (valueChange)="channel.set($any($event))"
@@ -111,7 +112,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       </div>
 
       <generic-textarea
-        [label]="'privacy.form.reason' | t"
+        [label]="'privacy.intake.reason' | t"
         [required]="needsReason(type())"
         [rows]="3"
         [maxLength]="2000"

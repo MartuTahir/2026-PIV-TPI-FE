@@ -23,7 +23,6 @@ import { PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
   imports: [ErrorStateComponent, GenericBadge, GenericTable, GenericTableCell, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="lead">{{ 'privacy.pending.lead' | t: { count: store.pendingCount() } }}</p>
     @if (store.tasks.error()) {
       <app-error-state
         [description]="'privacy.pending.loadError' | t"
@@ -68,12 +67,19 @@ export class PendingTabComponent {
     return [{ id: 'open', label: this.i18n.t('privacy.inbox.open'), icon: 'eye' }];
   });
 
+  /** The task and the request it is about, e.g. "Revisar una solicitud · DR-2026-000105". */
+  private taskName(type: string, reference: string | undefined): string {
+    const name = this.i18n.t(`privacy.pending.types.${type}`);
+    const number = this.store.rows().find(request => request.id === reference)?.number;
+    return number ? `${name} · ${number}` : name;
+  }
+
   protected readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return (this.store.tasks.value()?.tasks ?? []).map(task => ({
       id: task.id,
       reference: task.referenceId ?? null,
-      typeName: this.i18n.t(`privacy.pending.types.${task.taskType}`),
+      typeName: this.taskName(task.taskType, task.referenceId),
       urgent: task.urgent,
       urgentMark: '',
       due: task.dueAt ? new Date(task.dueAt).toLocaleDateString(this.i18n.locale()) : '',

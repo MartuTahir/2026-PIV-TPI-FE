@@ -231,6 +231,12 @@ registerPrivacyMock(app, { requireSession, getDb: () => db });
 
 // --- Auth: login -> 2FA -> session -------------------------------------
 
+/** Platform sign-in routes: for the previews that need them and `PRIVACY_PLATFORM=1` (the platform privacy console). */
+const PLATFORM_AUTH_MOCK =
+  process.env.CREATE_CHALLENGE_PREVIEW === '1' ||
+  CALIBRATION_MOCK ||
+  process.env.PRIVACY_PLATFORM === '1';
+
 const handleMockLogin = (req, res) => {
   const { email, password } = req.body ?? {};
   const user = db.users.find(u => u.email === email && u.password === password);
@@ -264,7 +270,7 @@ const handleMockLogin = (req, res) => {
   });
 };
 app.post('/api/users/public/auth/login', handleMockLogin);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
+if (PLATFORM_AUTH_MOCK) {
   app.post('/api/users/public/platform/login', handleMockLogin);
 }
 
@@ -285,7 +291,7 @@ const handleMockVerify = (req, res) => {
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
 };
 app.post('/api/users/public/auth/2fa/verify', handleMockVerify);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
+if (PLATFORM_AUTH_MOCK) {
   app.post('/api/users/public/platform/2fa/verify', handleMockVerify);
 }
 
@@ -296,7 +302,7 @@ const handleMockRefresh = (req, res) => {
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
 };
 app.post('/api/users/public/auth/refresh', handleMockRefresh);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
+if (PLATFORM_AUTH_MOCK) {
   app.post('/api/users/public/platform/refresh', handleMockRefresh);
 }
 
@@ -540,6 +546,26 @@ if (process.env.CREATE_CHALLENGE_PREVIEW !== '1') {
     const user = requireSession(req, res);
     if (!user) return;
     const organization = sessionOrganization(req);
+    if (!organization && process.env.PRIVACY_PLATFORM === '1' && user.role === 'ADMIN') {
+      // The platform console of privacy: a platform session holds the platform codes, no organization.
+      res.status(200).json({
+        user_id: user.id,
+        organization_id: null,
+        version: 1,
+        permissions: [
+          ...ADMIN_PRIVACY_PERMISSIONS,
+          'platform.data-requests.read',
+          'platform.data-requests.resolve',
+          'platform.data-requests.execute',
+          'platform.retention.read',
+          'platform.retention.write',
+          'platform.privacy-services.write',
+          'platform.privacy-restores.execute',
+          'platform.privacy-audit.read',
+        ],
+      });
+      return;
+    }
     if (!organization) {
       sendProblem(
         res,

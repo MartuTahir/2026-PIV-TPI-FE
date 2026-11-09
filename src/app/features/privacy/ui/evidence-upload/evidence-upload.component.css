@@ -5,12 +5,14 @@
 }
 
 .label {
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
 .hint {
   margin: 0;
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .files {

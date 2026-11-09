@@ -42,7 +42,6 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <p class="lead">{{ 'privacy.calendar.lead' | t }}</p>
     @if (calendar.error()) {
       <app-error-state
         [description]="'privacy.calendar.loadError' | t"
@@ -118,7 +117,7 @@ export class CalendarTabComponent {
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'day', header: this.i18n.t('privacy.calendar.day'), priority: 'primary' },
+      { key: 'dayLabel', header: this.i18n.t('privacy.calendar.day'), priority: 'primary' },
       {
         key: 'description',
         header: this.i18n.t('privacy.calendar.description'),
@@ -139,7 +138,14 @@ export class CalendarTabComponent {
     ];
   });
   protected readonly rows = computed(() =>
-    [...this.days()].sort((a, b) => a.day.localeCompare(b.day)).map(d => ({ ...d })),
+    [...this.days()]
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .map(d => ({
+        ...d,
+        dayLabel: new Date(`${d.day}T00:00:00`).toLocaleDateString(this.i18n.locale(), {
+          dateStyle: 'long',
+        }),
+      })),
   );
 
   protected add(): void {

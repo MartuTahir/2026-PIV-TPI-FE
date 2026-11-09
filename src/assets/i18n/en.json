@@ -39659,7 +39659,8 @@
       "term": "Term",
       "days": "{{ days }} days",
       "immediate": "Immediately",
-      "noLimit": "No limit"
+      "noLimit": "No limit",
+      "years": "{{ years }} years"
     },
     "dataKeys": {
       "users": {
@@ -39852,7 +39853,11 @@
       "registered": "Request registered with number {{ number }}.",
       "saved": "We registered the request.",
       "evidence": "Proof (optional)",
-      "evidenceHint": "Attach the file the person handed in: PDF, JPG or PNG up to 5 MB. Type their identifier first."
+      "evidenceHint": "Attach the file the person handed in: PDF, JPG or PNG up to 5 MB. Type their identifier first.",
+      "type": "Kind of request",
+      "requester": "Who makes it?",
+      "channel": "How is it answered?",
+      "reason": "Why do they ask?"
     },
     "console": {
       "title": "Privacy and data rights",
@@ -39916,7 +39921,7 @@
       "overdueMark": "Overdue",
       "needsOtherSuperAdmin": "Needs another super admin",
       "own": "This is your own request: you cannot act on it. Someone else resolves it.",
-      "tier": "Who resolves",
+      "tier": "Who resolves it",
       "saved": "Done, it is recorded.",
       "termsLead": "These are the institution terms that would apply when the request is carried out.",
       "tabs": {
@@ -39998,7 +40003,9 @@
         "confirm": "The decision is told to the person.",
         "button": "Record decision",
         "done": "Decision made: {{ decision }}.",
-        "notYet": "It cannot be decided yet: identity must be verified and reviewed first."
+        "notYet": "It cannot be decided yet: identity must be verified and reviewed first.",
+        "lead": "Choose what to do with this request. What you record goes in the history and the person is told.",
+        "askHint": "Missing something? Ask the person: it is recorded and the deadline keeps running."
       },
       "execute": {
         "title": "Carry out the request",
@@ -40010,7 +40017,7 @@
         "button": "Carry out"
       },
       "execution": {
-        "notYet": "There is nothing to carry out yet.",
+        "notYet": "There is nothing to carry out yet. First the request must be approved (Decision tab); then you will see here what happened in each service.",
         "justification": {
           "title": "Justify an answer",
           "message": "You explain why it can close anyway. It is stored encrypted and audited.",
@@ -40079,6 +40086,19 @@
           "NO_PREVIEW": "No preview",
           "PENDING_INTEGRATION": "Pending integration"
         }
+      },
+      "channel": "How it is answered",
+      "nextTitle": "Next:",
+      "next": {
+        "RECEIVED": "verify the person's identity (Decision tab).",
+        "IDENTITY_VERIFIED": "start the review of the request (Decision tab).",
+        "IN_REVIEW": "decide whether to approve, approve in part or reject (Decision tab).",
+        "INFO_REQUESTED": "wait for the person's answer; the deadline keeps running.",
+        "APPROVED": "carry out the request (Execution tab).",
+        "IN_EXECUTION": "wait for each service to confirm (Execution tab).",
+        "CONFIRMED_BY_ALL": "tell the person the result (Execution tab).",
+        "INFORMED": "nothing else to do: the request is closed.",
+        "REJECTED": "nothing else to do: the request was rejected."
       }
     },
     "norms": {
@@ -40127,7 +40147,8 @@
       "status": {
         "DRAFT": "Draft",
         "APPROVED": "Approved",
-        "PUBLISHED": "Current"
+        "PUBLISHED": "Current",
+        "SUPERSEDED": "Replaced"
       },
       "secondApproval": "A term for data kept blocked is under the recommended value: another admin of the institution must approve it.",
       "issues": {
@@ -40162,7 +40183,13 @@
         "from": "From version",
         "to": "To version",
         "diffFailed": "We could not compare the versions.",
-        "diffCaption": "What changed between the two versions"
+        "diffCaption": "What changed between the two versions",
+        "lead": "Choose two versions to see which terms changed between them."
+      },
+      "current": "Current terms",
+      "columns": {
+        "data": "Data",
+        "days": "Days kept"
       }
     },
     "calendar": {
@@ -40233,7 +40260,9 @@
       "justificationHint": "It is stored encrypted and audited.",
       "place": "Place a hold",
       "placeMessage": "The hold stops the deletion of this person. It is “being placed” until every service confirms it.",
-      "placed": "We asked the services for the hold."
+      "placed": "We asked the services for the hold.",
+      "newTitle": "Stop a person's erasure",
+      "newLead": "Say who and why. Until every service confirms it, it stays \"being placed\" and no erasure goes out."
     },
     "batches": {
       "lead": "A batch deletes the data of several people at once and cannot be undone. Two different admins always approve it and it waits out a quarantine before it runs.",
@@ -40280,7 +40309,10 @@
         "QUARANTINE": "In quarantine",
         "EXECUTED": "Carried out",
         "CANCELLED": "Cancelled"
-      }
+      },
+      "newTitle": "Build a batch",
+      "newLead": "Follow the steps: people, preview, reason, confirmation, second approval and quarantine. Nothing is erased until the end.",
+      "warning": "It cannot be undone: once the quarantine ends and it runs, the data of all these people is erased."
     },
     "inactivity": {
       "lead": "An inactive account is warned by e-mail before removal. Without a delivered warning there is no removal.",
@@ -40297,7 +40329,10 @@
       "batch": "Build the removal batch",
       "batchMessage": "It builds a batch only with the accounts whose warning arrived. It then needs two approvers and the quarantine.",
       "batched": "We built the batch.",
-      "noWarningNoRemoval": "Without a delivered warning there is no removal for inactivity."
+      "noWarningNoRemoval": "Without a delivered warning there is no removal for inactivity.",
+      "warnWhat": "Send warnings: we e-mail each of these accounts so they know they will be removed if they do not sign in.",
+      "batchWhat": "Build a removal batch: it gathers only the accounts whose warning was delivered. It then needs two approvals and a quarantine.",
+      "previewWhat": "See how many accounts have not signed in for that many days. It is only a preview: it warns and removes nobody."
     },
     "audit": {
       "view": "View",
@@ -40332,7 +40367,13 @@
         "USER_ERASURE_REQUESTED": "Erasure carried out",
         "SEALED_IDENTITY_REVEALED": "Identity revealed"
       },
-      "exportFailed": "We could not export the audit. Try again."
+      "exportFailed": "We could not export the audit. Try again.",
+      "outcomes": {
+        "OK": "Done",
+        "DENIED": "Refused",
+        "FAILED": "Failed"
+      },
+      "intactOne": "Log intact (1 entry)"
     },
     "masked": {
       "empty": "There are no people to show."
@@ -40487,6 +40528,53 @@
       "unlock": "Unlock to download",
       "downloadFailed": "We could not download the proof. Try again.",
       "fileName": "proof"
-    }
+    },
+    "panes": {
+      "inbox": {
+        "title": "Data requests",
+        "lead": "The requests people make about their data: see, correct, erase or object. Open one to review, decide and carry it out before the deadline."
+      },
+      "pending": {
+        "title": "My pending",
+        "lead": "The requests that are yours: review or carry out. A passed deadline does not close a request; it closes when it is answered."
+      },
+      "templates": {
+        "title": "Retention terms",
+        "lead": "How long each kind of data is kept before it is erased. The floors are set by the platform and cannot be lowered."
+      },
+      "calendar": {
+        "title": "Business calendar",
+        "lead": "The days you add here (holidays) do not count toward the 5 business days the institution has to answer."
+      },
+      "profile": {
+        "title": "Privacy profile",
+        "lead": "Who is responsible for the database and how to reach them. It is what people read in \"Who takes care of your data\"."
+      },
+      "retention": {
+        "title": "Holds",
+        "lead": "A hold stops a person's erasure (for a complaint, a grade review or a court order) until it is lifted."
+      },
+      "batches": {
+        "title": "Erasure batches",
+        "lead": "A batch erases the data of several people at once. Two different admins approve it and it waits in quarantine before it runs."
+      },
+      "inactivity": {
+        "title": "Inactive accounts",
+        "lead": "Accounts that have not signed in for a while. They are warned by e-mail before removal: no delivered warning, no removal."
+      },
+      "services": {
+        "title": "Expected services",
+        "lead": "Which services must answer before a request is closed and how long they are waited for."
+      },
+      "maintenance": {
+        "title": "Maintenance",
+        "lead": "Platform tasks: erase what expired, restore and trim the log. Each one says what it does before it runs."
+      },
+      "audit": {
+        "title": "Activity log",
+        "lead": "Who did what with people's data. The log is chained: if someone alters it, it shows."
+      }
+    },
+    "choose": "Choose an option"
   }
 }

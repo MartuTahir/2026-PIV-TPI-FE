@@ -33,6 +33,12 @@
     }
     <generic-data-list [items]="summary()" [columns]="2" [dense]="true" />
 
+    @if (nextStep()) {
+      <generic-callout tone="info">
+        <strong>{{ 'privacy.drawer.nextTitle' | t }}</strong>
+        {{ nextStep() }}
+      </generic-callout>
+    }
     <generic-tabs #drawerTabs [idPrefix]="'privacy-drawer'" [tabs]="tabs()" [(activeId)]="tab" />
     <section
       class="pane"
@@ -185,6 +191,7 @@
           }
         }
         @case ('decision') {
+          <p class="lead">{{ 'privacy.drawer.decision.lead' | t }}</p>
           @if (req.decision) {
             <generic-callout tone="success">
               {{
@@ -217,6 +224,7 @@
                 </generic-button>
               }
               @case ('IN_REVIEW') {
+                <p class="lead">{{ 'privacy.drawer.decision.askHint' | t }}</p>
                 <generic-button
                   variant="secondary"
                   [disabled]="!canAct()"
@@ -238,6 +246,7 @@
             @if (decision() && decision() !== 'APPROVE') {
               <generic-select
                 [label]="'privacy.drawer.decision.norm' | t"
+                [placeholder]="'privacy.choose' | t"
                 [required]="true"
                 [options]="normOptions()"
                 [value]="norm()"
@@ -337,6 +346,7 @@
             </h3>
             <generic-select
               [label]="'privacy.drawer.execution.justification.code' | t"
+              [placeholder]="'privacy.choose' | t"
               [required]="true"
               [options]="justificationOptions()"
               [value]="justifyCode()"

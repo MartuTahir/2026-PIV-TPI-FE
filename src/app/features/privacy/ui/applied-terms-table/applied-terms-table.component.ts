@@ -33,10 +33,15 @@ export class AppliedTermsTableComponent {
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'data', header: this.i18n.t('privacy.terms.data'), priority: 'primary' },
-      { key: 'category', header: this.i18n.t('privacy.terms.category'), priority: 'primary' },
-      { key: 'action', header: this.i18n.t('privacy.terms.action') },
-      { key: 'term', header: this.i18n.t('privacy.terms.term') },
+      { key: 'data', header: this.i18n.t('privacy.terms.data'), priority: 'primary', width: '30%' },
+      {
+        key: 'category',
+        header: this.i18n.t('privacy.terms.category'),
+        priority: 'primary',
+        width: '28%',
+      },
+      { key: 'action', header: this.i18n.t('privacy.terms.action'), width: '24%' },
+      { key: 'term', header: this.i18n.t('privacy.terms.term'), minWidth: '8rem' },
     ];
   });
 
@@ -56,7 +61,9 @@ export class AppliedTermsTableComponent {
             ? this.i18n.t('privacy.terms.noLimit')
             : days === 0
               ? this.i18n.t('privacy.terms.immediate')
-              : this.i18n.t('privacy.terms.days', { days }),
+              : days >= 365 && days % 365 === 0
+                ? this.i18n.t('privacy.terms.years', { years: days / 365 })
+                : this.i18n.t('privacy.terms.days', { days }),
       };
     });
   });

@@ -142,7 +142,10 @@ export class InboxTabComponent {
       { key: 'typeName', header: this.i18n.t('privacy.requests.type'), priority: 'primary' },
       { key: 'status', header: this.i18n.t('privacy.requests.status'), priority: 'primary' },
       { key: 'deadline', header: this.i18n.t('privacy.requests.deadline') },
-      { key: 'tier', header: this.i18n.t('privacy.inbox.tier') },
+      // The organization console only has one level: the column says nothing there.
+      ...(this.store.scope() === 'platform'
+        ? [{ key: 'tier', header: this.i18n.t('privacy.inbox.tier') }]
+        : []),
     ];
   });
 

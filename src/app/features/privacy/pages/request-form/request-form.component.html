@@ -59,6 +59,7 @@
     @if (needsValue()) {
       <generic-select
         [label]="'privacy.form.field' | t"
+        [placeholder]="'privacy.choose' | t"
         [required]="true"
         [options]="fieldOptions()"
         [value]="draft().field"
