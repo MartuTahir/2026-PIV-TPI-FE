@@ -190,9 +190,12 @@ export class CourseAgentChatComponent {
       // `value()` throws while the resource is in error (e.g. 404 before the backend ships it).
       const sources = valueOr(this.sourcesRef, undefined);
       if (!sources) return;
-      untracked(() =>
-        this.state.loadSources(sources.items, loadUnselectedSources(this.cohortId())),
-      );
+      untracked(() => {
+        const cohortId = this.cohortId();
+        this.state.loadSources(sources.items, loadUnselectedSources(cohortId));
+        // The pruned choice goes back, so a source that is gone does not stay stored.
+        saveUnselectedSources(cohortId, this.state.unselected());
+      });
     });
   }
 

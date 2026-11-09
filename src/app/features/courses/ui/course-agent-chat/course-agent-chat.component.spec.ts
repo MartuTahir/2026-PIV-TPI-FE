@@ -1073,6 +1073,12 @@ describe('CourseAgentChatComponent', () => {
       expect(service.ask.mock.calls[0][3]).toBeUndefined();
     });
 
+    it('stores the choice pruned of the sources that are gone', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['gone']));
+      await withSources();
+      expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBeNull();
+    });
+
     it('does not carry the choice to another course', async () => {
       await withSources();
       toggle().click();
