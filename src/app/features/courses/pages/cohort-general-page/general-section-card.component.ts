@@ -32,6 +32,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
+  DEFAULT_SECTION_SETTINGS,
   SectionBlockedBy,
   SectionResponse,
   VisibilityConfig,
@@ -170,6 +171,15 @@ export class GeneralSectionCardComponent {
 
   /** HTML or plain text body for the expanded section body. */
   readonly sectionContent = computed(() => sectionBodyContent(this.section()));
+
+  /** Chosen color; null when the professor removed it (the default), so it stays neutral. */
+  readonly accentColor = computed(() => {
+    const color = this.section().settings.presentation.accentColor;
+    return !color ||
+      color.toLowerCase() === DEFAULT_SECTION_SETTINGS.presentation.accentColor.toLowerCase()
+      ? null
+      : color;
+  });
 
   readonly sectionExpanded = linkedSignal({
     source: () => ({
