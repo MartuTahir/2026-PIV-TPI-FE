@@ -386,6 +386,9 @@ export class SectionResourcesContainerComponent {
   });
 
   challengeBadge(node: Activity): StudentNodeBadge | null {
+    // A recovery node rotates its challenge on every attempt: it is a utility, not a progress
+    // badge, so it never shows as approved here.
+    if (this.isRecovery(node)) return null;
     const state = this.studentNodeState(node);
     if (state === 'blocked' || state === 'loading') return null;
     const counted = this.countedAttempts().get(node.id);

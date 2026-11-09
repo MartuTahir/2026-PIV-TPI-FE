@@ -52,6 +52,7 @@ import {
 import { I18nPort } from '../i18n';
 import { LoggerService } from '../logger/logger.service';
 import { ApiError } from '../models/problem-details.model';
+import { organizationLoginTree } from '../organization/organization-route.util';
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { ToastService } from '../services/toast.service';
@@ -298,10 +299,32 @@ export class AuthService {
         error: (error: unknown) => {
           const status = httpStatusOf(error);
           this.logger.warn('Scheduled session refresh failed', { status });
-          this.warnUser(status === 401 ? 'auth.session.expired' : 'auth.session.renewFailed');
+          if (status === 401) {
+            this.endRejectedSession();
+            return;
+          }
+          this.warnUser('auth.session.renewFailed');
         },
       });
     }, fireInMilliseconds);
+  }
+
+  /**
+   * The server rejected the refresh token (expired, rotated or replaced): the session is gone, so
+   * the person goes to the login of the organization they were in, with the page they were on as
+   * `returnUrl` and the expiry banner, instead of staying on screens whose calls all fail.
+   */
+  private endRejectedSession(): void {
+    const router = this.router;
+    const slug =
+      this.organizationSlugFromPath() ??
+      this.tokenStore.organizationSlug() ??
+      this.tokenStore.rememberedOrganizationSlug();
+    const url = this.currentUrl();
+    this.clearLocalSession();
+    if (!router || url.split(/[?#]/, 1)[0]?.split('/').includes('login')) return;
+    const tree = organizationLoginTree(router, url, slug, 'session-expired');
+    void router.navigateByUrl(tree);
   }
 
   /**
@@ -517,15 +540,15 @@ export class AuthService {
     return undefined;
   }
 
-  private organizationSlugFromPath(): string | null {
+  private currentUrl(): string {
     const routerUrl = this.router?.url ?? '';
-    const url =
-      routerUrl && routerUrl !== '/'
-        ? routerUrl
-        : typeof location === 'undefined'
-          ? ''
-          : `${location.pathname}${location.search}${location.hash}`;
-    return organizationSlugFromUrl(url);
+    if (routerUrl && routerUrl !== '/') return routerUrl;
+    if (typeof location === 'undefined') return routerUrl || '/';
+    return `${location.pathname}${location.search}${location.hash}`;
+  }
+
+  private organizationSlugFromPath(): string | null {
+    return organizationSlugFromUrl(this.currentUrl());
   }
 
   private refreshBody(): { organizationSlug?: string } {

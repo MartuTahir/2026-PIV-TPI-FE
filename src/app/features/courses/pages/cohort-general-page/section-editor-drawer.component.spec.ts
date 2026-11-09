@@ -8,6 +8,7 @@ import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -101,7 +102,9 @@ describe('SectionEditorDrawerComponent', () => {
     courseMap: signal(null),
     unitOfCourseSection: vi.fn().mockReturnValue(undefined),
     sections: vi.fn().mockReturnValue([]),
+    connections: vi.fn().mockReturnValue([]),
     updateSection: vi.fn(),
+    saveUnitRules: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -125,6 +128,164 @@ describe('SectionEditorDrawerComponent', () => {
   it('initializes with section title and default effectiveSection', () => {
     expect(component.effectiveSection().id).toBe('section-1');
     expect(component.effectiveSection().title).toBe('Unidad 1: Introducción');
+  });
+
+  it('resolves the roadmap unit by section id even when its name differs', () => {
+    const unit = { id: 'unit-1', name: 'Roadmap name', biome: 'Forest' };
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(unit);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    expect(component.unit()).toBe(unit);
+    expect(roadmapStoreStub.unitOfCourseSection).toHaveBeenLastCalledWith(
+      mockSection.title,
+      mockSection.id,
+    );
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('saves an XP-only rule as an empty AND tree with a minimum', () => {
+    const unit = { id: 'unit-1', name: 'Roadmap name', biome: 'Forest' };
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(unit);
+    roadmapStoreStub.sections.mockReturnValue([{ ...unit, activities: [] }]);
+    roadmapStoreStub.saveUnitRules = vi.fn((_id: string, _rules: unknown, done: () => void): void =>
+      done(),
+    );
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    Object.defineProperty(component, 'settingsEditor', {
+      value: () => ({ collect: () => ({ ...mockSection, settings: DEFAULT_SECTION_SETTINGS }) }),
+    });
+    Object.assign(sectionsStub, {
+      replaceSectionSettings: vi.fn().mockReturnValue(of(DEFAULT_SECTION_SETTINGS_RESPONSE)),
+      invalidateListingCache: vi.fn(),
+    });
+    component.setRuleMinXp('200');
+    component.save();
+    expect(roadmapStoreStub.saveUnitRules).toHaveBeenCalledWith(
+      'unit-1',
+      expect.objectContaining({ rule: { op: 'AND', minXp: 200, operands: [] } }),
+      expect.any(Function),
+      expect.any(Function),
+      { inlineError: true },
+    );
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('renders the XP field before the prerequisite picker', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({ id: 'unit-1', name: 'Unit' });
+    roadmapStoreStub.sections.mockReturnValue([{ id: 'unit-1', name: 'Unit', activities: [] }]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
+    const panel = fixture.nativeElement as HTMLElement;
+    const input = panel.querySelector('.xp-field');
+    const picker = panel.querySelector('app-prerequisite-picker');
+    if (!input || !picker) throw new Error('Expected XP input and prerequisite picker');
+    expect(input.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('blocks own-section nodes and cyclic section nodes with a specific reason', () => {
+    const owner = { id: 'unit-1', name: 'Unit', activities: [] as Activity[] };
+    const later = { id: 'unit-2', name: 'Later', activities: [] as Activity[] };
+    const depends = {
+      id: 'unit-3',
+      name: 'Depends',
+      activities: [] as Activity[],
+      prerequisiteSectionIds: ['unit-1'],
+    };
+    const ownNode = {
+      id: 'own-node',
+      name: 'Own node',
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    const laterNode = {
+      id: 'later-node',
+      name: 'Later node',
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    const dependsNode = {
+      id: 'depends-node',
+      name: 'Depends node',
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    owner.activities.push(ownNode);
+    later.activities.push(laterNode);
+    depends.activities.push(dependsNode);
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(owner);
+    roadmapStoreStub.sections.mockReturnValue([owner, later, depends]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    const options = component.ruleOptions().elements;
+    const ownOption = options.find(option => option.id === 'own-node');
+    const laterOption = options.find(option => option.id === 'later-node');
+    const dependsOption = options.find(option => option.id === 'depends-node');
+    expect(ownOption?.blocked).toBe(true);
+    expect(ownOption?.reason).toContain('misma sección');
+    expect(laterOption?.blocked).toBe(false);
+    expect(dependsOption?.blocked).toBe(true);
+    expect(dependsOption?.reason).toContain('ciclo');
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('blocks a node that depends on this section through a legacy connection', () => {
+    const node = (id: string): Activity => ({
+      id,
+      name: id,
+      type: 'theory' as const,
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    });
+    const owner = { id: 'unit-1', name: 'Unit', activities: [node('own-node')] };
+    const later = { id: 'unit-2', name: 'Later', activities: [node('legacy-node')] };
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(owner);
+    roadmapStoreStub.sections.mockReturnValue([owner, later]);
+    roadmapStoreStub.connections.mockReturnValue([
+      { id: 'c-1', nodeOriginId: 'own-node', nodeDestinationId: 'legacy-node' },
+    ]);
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    fixture.detectChanges();
+    const legacy = component.ruleOptions().elements.find(option => option.id === 'legacy-node');
+    expect(legacy?.blocked).toBe(true);
+    expect(legacy?.reason).toContain('ciclo');
+    roadmapStoreStub.connections.mockReturnValue([]);
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
+  });
+
+  it('blocks save when minimum XP is invalid', () => {
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue({ id: 'unit-1', name: 'Unit' });
+    fixture = TestBed.createComponent(SectionEditorDrawerComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('section', mockSection);
+    const saveSettings = vi.fn();
+    Object.defineProperty(component, 'settingsEditor', {
+      value: () => ({ collect: saveSettings }),
+    });
+    component.setRuleMinXp('-1');
+    component.save();
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(component.saveError()).toContain('número entero');
+    roadmapStoreStub.unitOfCourseSection.mockReturnValue(undefined);
   });
 
   it('emits closed output when drawer is dismissed', () => {

@@ -38,12 +38,14 @@ export class SurveysService {
    * Pending surveys of the student as a resource, for a screen that lists them: quiet like
    * {@link getPendingSurveys}, since the screen shows its own error. The screen hands what it
    * read to {@link pendingSurveys} with {@link keepPendingSurveys}.
+   * @param enabled reads only while it returns `true` (e.g. while a home widget is shown)
    */
-  pendingSurveysResource(): HttpResourceRef<PendingSurvey[] | undefined> {
-    return this.httpService.resource<PendingSurvey[]>(() => ({
-      url: PENDING_SURVEYS_URL,
-      context: skipErrorToast(),
-    }));
+  pendingSurveysResource(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<PendingSurvey[] | undefined> {
+    return this.httpService.resource<PendingSurvey[]>(() =>
+      enabled() ? { url: PENDING_SURVEYS_URL, context: skipErrorToast() } : undefined,
+    );
   }
 
   /**

@@ -43,7 +43,9 @@
     }
 
     <generic-input
-      inputmode="decimal"
+      #amountField
+      type="number"
+      inputmode="numeric"
       autocomplete="off"
       [label]="'accounting.coinAdjustment.amount.label' | t"
       [hint]="
@@ -53,7 +55,8 @@
       [required]="true"
       [disabled]="busy()"
       [value]="amountText()"
-      (valueChange)="amountText.set($event)"
+      (keydown)="blockNonWholeKey($event)"
+      (valueChange)="typeAmount($event)"
     />
   </div>
 
@@ -137,27 +140,47 @@
   </fieldset>
 
   <div class="result" aria-live="polite">
-    @if (failure(); as failed) {
+    <!-- "Nobody could get it" is said by the list of who and why, never on its own. -->
+    @if (visibleFailure(); as failed) {
       <generic-callout
         tone="danger"
         density="compact"
         [title]="'accounting.coinAdjustment.errors.' + failed.kind | t"
       />
     }
-    @if (skipped().length) {
+    @if (shownSkipped().length) {
       <generic-callout
         tone="warning"
         density="compact"
-        [title]="'accounting.coinAdjustment.skipped.title' | t: { count: skipped().length }"
+        [title]="'accounting.coinAdjustment.skipped.title' | t: { count: shownSkipped().length }"
       >
-        <ul class="skipped">
-          @for (student of skipped(); track student.id) {
+        <!-- Closed at first: the arrow opens who was left out and why. -->
+        <ul class="skipped" id="coin-adjustment-skipped" [hidden]="!skippedOpen()">
+          @for (student of shownSkipped(); track student.id) {
             <li>
               <strong>{{ student.name }}</strong>
               — {{ student.reasonKey | t }}
             </li>
           }
         </ul>
+        <button
+          action
+          genericIconButton
+          size="sm"
+          type="button"
+          class="skipped-toggle"
+          aria-controls="coin-adjustment-skipped"
+          [attr.aria-expanded]="skippedOpen()"
+          [attr.aria-label]="
+            (skippedOpen()
+              ? 'accounting.coinAdjustment.skipped.hide'
+              : 'accounting.coinAdjustment.skipped.show'
+            ) | t
+          "
+          (click)="skippedOpen.set(!skippedOpen())"
+        >
+          <generic-icon class="chevron" name="chevron" [size]="16" aria-hidden="true" />
+        </button>
       </generic-callout>
     }
   </div>
@@ -168,7 +191,7 @@
       @if (total() !== null && selectedCount()) {
         ·
         {{
-          'accounting.coinAdjustment.summary.total' | t: { total: (total() | appNumber: '1.2-2') }
+          'accounting.coinAdjustment.summary.total' | t: { total: (total() | appNumber: '1.0-0') }
         }}
       }
       @if (missingKey()) {

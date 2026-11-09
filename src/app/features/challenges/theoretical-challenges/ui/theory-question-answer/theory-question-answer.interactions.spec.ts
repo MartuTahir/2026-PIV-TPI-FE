@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryQuestionAnswerComponent } from './theory-question-answer.component';
@@ -36,18 +36,20 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     fixture.detectChanges();
   };
 
-  it('keeps a CLOZE field compact while allowing its long-option popup to expand', () => {
+  it('keeps a long CLOZE choice inline and uses a wide floating option panel', () => {
     render('CLOZE', {
-      text: 'Java ___',
+      text: 'Java ___ works',
       blanks: [
         { type: 'MULTIPLE_CHOICE', payload: { options: ['long option '.repeat(100), 'second'] } },
       ],
     });
-    const control = fixture.debugElement.query(By.directive(GenericSelect))
-      .componentInstance as GenericSelect;
-    expect(control.inline()).toBe(true);
-    expect(control.chars()).toBe(14);
-    expect(control.variant()).toBe('listbox');
+    const picker = fixture.debugElement.query(By.directive(GenericPopover))
+      .componentInstance as GenericPopover;
+    expect(picker.width()).toBe(640);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.cloze-blank-wide')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-popover.cloze-choice'),
+    ).not.toBeNull();
   });
 
   it('selects multiple long answers through actual checkbox clicks', () => {
@@ -139,6 +141,18 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     },
   );
 
+  it('tells the student when a numeric field holds text that is not a number', () => {
+    const component = render('NUMERIC', {});
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text()).not.toContain('Escribí solo un número');
+    change('generic-input', 'abc');
+    expect(component.response()).toBeUndefined();
+    expect(text()).toContain('Escribí solo un número');
+    change('generic-input', '12,5');
+    expect(component.response()).toEqual({ value: 12.5 });
+    expect(text()).not.toContain('Escribí solo un número');
+  });
+
   it('accepts a decimal comma and zero in a numeric answer', () => {
     const component = render('NUMERIC', {});
     change('generic-input', '-12,5');
@@ -165,6 +179,24 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
       .triggerEventHandler('click');
     fixture.detectChanges();
     expect(component.response()).toEqual({ order: ['First', 'Second', 'Third'] });
+  });
+
+  it('offers to confirm an untouched order, which then counts as the answer', () => {
+    const component = render('ORDERING', { items: ['First', 'Second'] });
+    expect(component.response()).toBeUndefined();
+    const confirm = fixture.debugElement.query(By.css('.ordering-pending generic-button'));
+    expect(confirm).not.toBeNull();
+    confirm.triggerEventHandler('click');
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ order: ['First', 'Second'] });
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
+  });
+
+  it('does not offer to confirm an order that is already answered or submitted', () => {
+    render('ORDERING', { items: ['First', 'Second'] }, { order: ['Second', 'First'] });
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
+    render('ORDERING', { items: ['First', 'Second'] }, undefined, true);
+    expect(fixture.debugElement.query(By.css('.ordering-pending'))).toBeNull();
   });
 
   it('restores a complete saved ordering into the displayed rows', () => {
