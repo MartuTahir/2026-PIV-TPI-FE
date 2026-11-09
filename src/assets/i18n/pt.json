@@ -17103,10 +17103,12 @@
           "CHALLENGE_CREDIT": "Desafio resolvido",
           "DIRECT_PURCHASE_DEBIT": "Compra na loja",
           "AUCTION_WIN_DEBIT": "Leilão ganho na loja",
+          "AUCTION_LOSING_BID_DEBIT": "Lance perdedor cobrado em um leilão",
           "COLLECTIVE_PURCHASE_DEBIT": "Contribuição para um objetivo coletivo",
           "COLLECTIVE_FORFEIT_DEBIT": "Moedas perdidas em uma meta coletiva",
           "COINS_REVERSAL": "Reversão de um movimento",
-          "CHEST_REWARD_CREDIT": "Recompensa de um baú",
+          "CHEST_REWARD_CREDIT": "Recompensa do baú no mapa",
+          "CHEST_COIN_PRIZE_CREDIT": "Prêmio em moedas de um baú",
           "MANUAL_GRANT_CREDIT": "Crédito manual",
           "MANUAL_GRANT_DEBIT": "Débito manual"
         },
@@ -17236,7 +17238,7 @@
       "loadErrorTitle": "Não foi possível carregar os movimentos",
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",
-      "truncated": "Mostramos apenas as {{ count }} movimentações mais recentes do período. Escolha um período mais curto para ver o resto.",
+      "truncated": "Mostramos apenas as {{ count }} transações mais recentes do período. Escolha um período mais curto para ver o resto.",
       "history": {
         "open": "Ver todas as movimentações de {{ student }}",
         "subtitle": "Todas as suas movimentações no curso",
@@ -17383,6 +17385,9 @@
       "export": {
         "button": "Exportar",
         "filenamePrefix": "movimentacoes-economia",
+        "busy": "Exportando…",
+        "cut": "Foram exportadas apenas as {{ count }} transações mais recentes: o período tem mais. Escolha um período mais curto para exportar o resto.",
+        "failed": "Não foi possível exportar as movimentações. Tente novamente em alguns segundos.",
         "col": {
           "date": "Data e hora",
           "student": "Aluno",
