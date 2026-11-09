@@ -291,6 +291,20 @@ describe('AttemptReviewPageComponent', () => {
     expect(text()).not.toContain('Tu nota');
   });
 
+  // #2433, review: the back does not mask the points of a challenge whose results show after its
+  // close, and Motor does not confirm its lives while they are hidden. The page keeps the review
+  // hidden while the professor grades it instead of trusting the state alone.
+  it('keeps the questions and their points hidden while the professor grades the attempt', () => {
+    service.load.mockReturnValue(
+      of({ view, result: result({ status: 'UNDER_REVIEW', grade: null }) }),
+    );
+    render();
+
+    expect(questionAt(0)).toBeUndefined();
+    expect(text()).not.toContain('pts');
+    expect(text()).not.toContain('Tu nota');
+  });
+
   // #2433: Motor answers the life outcome PENDING on purpose until the professor grades it, which
   // can take days. The page shows the state of the attempt instead of a lives wait with a retry.
   it('does not wait for the life outcome of an attempt a professor is still grading', () => {

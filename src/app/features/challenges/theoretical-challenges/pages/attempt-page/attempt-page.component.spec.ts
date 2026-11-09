@@ -1957,15 +1957,16 @@ describe('AttemptPageComponent', () => {
       confirmedAt: null,
     };
 
-    it('shows the correction notice, which says a life at stake stays reserved', () => {
-      vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
-        of(motorPending),
-      );
+    it('shows the correction notice and does not ask Motor for the life outcome', () => {
+      const resolve = vi
+        .spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve')
+        .mockReturnValue(of(motorPending));
       service.result.mockReturnValue(
         of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
       );
       const page = render();
 
+      expect(resolve).not.toHaveBeenCalled();
       expect(page.feedbackConfirmed()).toBe(true);
       expect(pageText()).toContain('En corrección por el profesor');
       expect(pageText()).toContain('queda reservada hasta entonces');
@@ -1991,7 +1992,12 @@ describe('AttemptPageComponent', () => {
 
       expect(resolve).toHaveBeenCalledWith(ATTEMPT);
       expect(page.feedbackConfirmed()).toBe(false);
-      expect(pageText()).not.toContain('73');
+      // The lives wait, with its retry, takes the place of the result: no grade, no summary.
+      expect(page.lifeOutcome.value()?.kind).toBe('pending');
+      expect(page.canRetryLife()).toBe(true);
+      const shown = fixture.nativeElement as HTMLElement;
+      expect(shown.querySelector('app-attempt-result')).toBeNull();
+      expect(shown.querySelector('app-attempt-summary')).toBeNull();
     });
   });
 
