@@ -2,12 +2,14 @@ import { computed, inject, InjectionToken, Provider, Signal } from '@angular/cor
 import { map, Observable } from 'rxjs';
 
 import { SafeResource } from '../../../core/http/safe-resource';
+import { I18nPort } from '../../../core/i18n';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
 import { casesForRubric } from './calibration-history-view';
 import {
   CalibrationModelChoice,
   CalibrationModelsService,
+  isDefaultMissing,
   modelOptionLabel,
   modelOptionsOf,
   startingModelId,
@@ -18,6 +20,7 @@ import {
   isNotFound,
   RubricAnchors,
   RunMetric,
+  ScoreCorrection,
   StabilityState,
   VersionState,
 } from './calibration.models';
@@ -29,6 +32,7 @@ import {
   CourseRubricsService,
   QUIET_WIRE,
 } from './course-calibration-api';
+import { GoldenSetCorrectionService } from './golden-set-correction';
 
 /** Scope id of the admin's authoring: llm-service answers it under `/admin/rubric-authoring`. */
 export const PLATFORM_SCOPE = 'platform';
@@ -136,6 +140,16 @@ export interface CalibrationScope extends AuthoringScope {
     deploymentId: string,
     key: string,
   ): Observable<{ id: string } | null>;
+  /**
+   * Publishes the next version of a set of test cases with the scores that were changed after a
+   * run (the version the run used and its runs stay as they were).
+   *
+   * @returns the new published version
+   */
+  publishCorrections(
+    baseVersionId: string,
+    corrections: readonly ScoreCorrection[],
+  ): Observable<GoldenSetVersion>;
   /** Retires a published rubric and its prepared cases; 409 `LLM_RESOURCE_IN_USE` when in use. */
   retireRubric(versionId: string): Observable<void>;
   /** The platform only: the last start saved the global profile and then failed to run. */
@@ -169,14 +183,25 @@ function courseScope(): AuthoringScope {
   const facade = inject(CohortContextFacade);
   const id = computed(() => facade.cohort()?.id);
   const models = inject(CalibrationModelsService).modelsResource(id);
-  const options = computed(() =>
-    modelOptionsOf(
+  const i18n = inject(I18nPort);
+  const options = computed(() => {
+    i18n.lang();
+    const sourceLabels = {
+      COURSE_ASSIGNED: i18n.t('calibrationFlow.model.source.courseAssigned'),
+      PLATFORM_ACTIVE: i18n.t('calibrationFlow.model.source.platformActive'),
+      CANDIDATE: i18n.t('calibrationFlow.model.source.candidate'),
+    } as const;
+    return modelOptionsOf(
       (models.value()?.items ?? []).map(item => ({
         id: item.id,
-        label: modelOptionLabel(item),
+        label: modelOptionLabel(item, sourceLabels),
         credential: item.credential_name,
       })),
-    ),
+    );
+  });
+  // A default that the list does not hold is never replaced by another model: the person picks.
+  const defaultMissing = computed(() =>
+    isDefaultMissing(models.value()?.default_deployment_id, options()),
   );
   return {
     id,
@@ -187,10 +212,17 @@ function courseScope(): AuthoringScope {
     hubLink: computed(() => ['/courses', id() ?? '', 'ai-consumption', 'calibration']),
     models: {
       options,
-      // The course's default when it is listed; otherwise the first, never an empty choice.
-      defaultId: computed(() => startingModelId(options(), models.value()?.default_deployment_id)),
+      // The course's default when it is listed; the first when the course names none; nothing
+      // when it names one that is not listed.
+      defaultId: computed(() =>
+        defaultMissing() ? '' : startingModelId(options(), models.value()?.default_deployment_id),
+      ),
       loading: models.isLoading,
       failed: computed(() => !!models.error()),
+      defaultMissing,
+      manageLink: computed(() =>
+        id() ? ['/courses', id() ?? '', 'ai-consumption', 'models'] : null,
+      ),
       reload: () => void models.reload(),
     },
   };
@@ -208,6 +240,7 @@ function courseCalibration(): CalibrationScope {
   const permissions = inject(PermissionsService);
   const runsApi = inject(CourseCalibrationRunsService);
   const packsApi = inject(CourseRubricPacksService);
+  const corrections = inject(GoldenSetCorrectionService);
   const id = base.id;
   const cases = inject(CourseGoldenSetsService).goldenSetsResource(id);
   const groups = runsApi.groupsResource(id, QUIET_WIRE);
@@ -241,6 +274,8 @@ function courseCalibration(): CalibrationScope {
     },
     start: (rubricId, casesId, deploymentId, key) =>
       runsApi.start(courseId(), rubricId, casesId, key, deploymentId),
+    publishCorrections: (baseVersionId, changes) =>
+      corrections.publishCorrections(courseId(), baseVersionId, changes),
     retireRubric: versionId => packsApi.retire(courseId(), versionId),
     // `loading` until the server answers; a 404 means the course has no active calibration.
     state: computed(() => {

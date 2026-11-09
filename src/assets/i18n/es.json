@@ -37662,11 +37662,20 @@
       "loading": "Buscando los modelos disponibles…",
       "loadFailed": "No se pudieron leer los modelos disponibles.",
       "noneTitle": "No hay un modelo para calibrar",
-      "none": "Todavía no hay ningún modelo disponible. El administrador de la plataforma tiene que dejar uno listo.",
+      "none": "Asigná un modelo evaluador en Modelos LLM del curso.",
       "needChoice": "Elegí un modelo para poder iniciar la calibración.",
       "errors": {
         "unavailable": "No hay un modelo listo para calibrar, o el elegido no está disponible. Elegí otro o avisale al administrador.",
         "invalid": "El modelo elegido no sirve para calibrar. Elegí otro de la lista."
+      },
+      "nonePlatform": "Todavía no hay ningún modelo disponible. Cargá y habilitá uno en Modelos LLM.",
+      "goToModels": "Ir a Modelos LLM",
+      "defaultMissingTitle": "El modelo del curso no está disponible para calibrar todavía.",
+      "defaultMissing": "No elegimos otro por vos: elegí uno de la lista.",
+      "source": {
+        "courseAssigned": "asignado al curso",
+        "platformActive": "en uso en la plataforma",
+        "candidate": "candidato"
       }
     },
     "retire": {

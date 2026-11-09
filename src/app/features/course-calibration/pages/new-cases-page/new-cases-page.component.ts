@@ -74,7 +74,7 @@ import {
 })
 export class NewCasesPageComponent {
   /** The course, or the platform for the admin. */
-  private readonly scope = inject(AUTHORING_SCOPE);
+  protected readonly scope = inject(AUTHORING_SCOPE);
   private readonly api = inject(RubricAuthoringService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);

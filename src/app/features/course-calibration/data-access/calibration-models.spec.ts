@@ -8,6 +8,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   CalibrationModelsService,
+  isDefaultMissing,
   modelFailureKey,
   modelOptionLabel,
   modelOptionsOf,
@@ -23,6 +24,37 @@ describe('calibration models', () => {
       'main · claude-a',
     );
     expect(modelOptionLabel({ id: 'd1' })).toBe('d1');
+  });
+
+  it('says where a model comes from when the server does, and nothing when it does not', () => {
+    const labels = {
+      COURSE_ASSIGNED: 'asignado al curso',
+      PLATFORM_ACTIVE: 'en uso en la plataforma',
+      CANDIDATE: 'candidato',
+    } as const;
+    const model = { id: 'd1', provider_key: 'openai', model_id: 'gpt-b' };
+    expect(modelOptionLabel({ ...model, source: 'COURSE_ASSIGNED' }, labels)).toBe(
+      'openai · gpt-b — asignado al curso',
+    );
+    expect(modelOptionLabel({ ...model, source: 'PLATFORM_ACTIVE' }, labels)).toBe(
+      'openai · gpt-b — en uso en la plataforma',
+    );
+    expect(modelOptionLabel({ ...model, source: 'CANDIDATE' }, labels)).toBe(
+      'openai · gpt-b — candidato',
+    );
+    // An older back sends no source: the label stays as it was.
+    expect(modelOptionLabel(model, labels)).toBe('openai · gpt-b');
+    expect(modelOptionLabel({ ...model, source: 'CANDIDATE' })).toBe('openai · gpt-b');
+  });
+
+  it('knows when the default model the server names is not in the list', () => {
+    const options = [{ id: 'd1' }, { id: 'd2' }];
+    expect(isDefaultMissing('d2', options)).toBe(false);
+    expect(isDefaultMissing('d9', options)).toBe(true);
+    // No default named is not a default that is missing.
+    expect(isDefaultMissing(null, options)).toBe(false);
+    expect(isDefaultMissing(undefined, [])).toBe(false);
+    expect(isDefaultMissing('d1', [])).toBe(true);
   });
 
   it('tells apart two models that read the same by their credential', () => {

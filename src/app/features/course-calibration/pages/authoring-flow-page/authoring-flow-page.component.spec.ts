@@ -982,6 +982,8 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
       defaultId: signal('d1'),
       loading: signal(false),
       failed: signal(false),
+      defaultMissing: signal(false),
+      manageLink: signal(null),
       reload: vi.fn(),
     },
   });
@@ -1146,6 +1148,8 @@ describe('AuthoringFlowPageComponent (model for the calibration)', () => {
         defaultId: signal('d1'),
         loading: signal(false),
         failed: signal(false),
+        defaultMissing: signal(false),
+        manageLink: signal(null),
         reload: vi.fn(),
       },
     });

@@ -1,6 +1,7 @@
 import { computed, inject, Provider, signal } from '@angular/core';
-import { catchError, defer, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
+import { catchError, defer, forkJoin, map, Observable, of, switchMap, tap, throwError } from 'rxjs';
 
+import { safeResource } from '../../../../../core/http/safe-resource';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import {
   AUTHORING_SCOPE,
@@ -17,8 +18,10 @@ import {
 import {
   GoldenSetVersion,
   HistoryRun,
+  isNotFound,
   StabilityState,
 } from '../../../../course-calibration/data-access/calibration.models';
+import { publishCorrectedVersion } from '../../../../course-calibration/data-access/golden-set-correction';
 import { isMissingProfile } from '../../../data-access/calibration-facade';
 import { InstitutionalGoldenSetsService } from '../../12-golden-set-cases/data-access/institutional-golden-sets.service';
 import { CalibrationProfileService } from '../../12-golden-set-profile/data-access/calibration-profile.service';
@@ -49,16 +52,15 @@ const UNUSABLE_STATES = ['DISABLED'];
  */
 export function platformCalibrationModels(): CalibrationModelChoice {
   const runs = inject(CalibrationRunsService);
-  const candidates = runs.candidatesResource();
-  const target = runs.calibrationTargetResource();
+  // `safeResource`: `value()` of an httpResource throws after a failed read.
+  const candidates = safeResource(runs.candidatesResource());
+  const target = safeResource(runs.calibrationTargetResource());
   const list = computed(() =>
-    toEvaluatorCandidates(candidates.hasValue() ? candidates.value() : null).filter(
+    toEvaluatorCandidates(candidates.value() ?? null).filter(
       item => !UNUSABLE_STATES.includes(item.state ?? ''),
     ),
   );
-  const targetId = computed(
-    () => toEvaluatorCandidate(target.hasValue() ? target.value() : null)?.id ?? '',
-  );
+  const targetId = computed(() => toEvaluatorCandidate(target.value() ?? null)?.id ?? '');
   const options = computed(() =>
     list().map(item => ({ id: item.id, label: candidateLabel(item) })),
   );
@@ -71,6 +73,9 @@ export function platformCalibrationModels(): CalibrationModelChoice {
     // The target only says where the picker starts: without it the picker starts on the evaluator
     // in use or the first candidate, so only the candidates can make the choice fail.
     failed: computed(() => !!candidates.error()),
+    // The picker starts on a model that is always listed, so a default is never missing here.
+    defaultMissing: signal(false).asReadonly(),
+    manageLink: signal<string[] | null>(['/admin', 'llm', 'models']).asReadonly(),
     reload: (): void => {
       candidates.reload();
       target.reload();
@@ -134,16 +139,15 @@ function platformCalibration(): CalibrationScope {
   const runsApi = inject(CalibrationRunsService);
   const profileApi = inject(CalibrationProfileService);
   const templatesApi = inject(RubricTemplatesService);
-  const profile = profileApi.profileResource();
-  const history = runsApi.runsResource();
-  const evaluator = runsApi.activeEvaluatorResource();
-  const cases = inject(InstitutionalGoldenSetsService).goldenSetsResource();
+  // An httpResource throws on `value()` after a failure: every read goes through a safe resource.
+  const profile = safeResource(profileApi.profileResource());
+  const history = safeResource(runsApi.runsResource());
+  const evaluator = safeResource(runsApi.activeEvaluatorResource());
+  const goldenSetsApi = inject(InstitutionalGoldenSetsService);
+  const cases = goldenSetsApi.goldenSetsResource();
 
-  // An httpResource throws on `value()` after a failure: every read asks `hasValue()` first.
-  const pair = computed(() => profilePairOf(profile.hasValue() ? profile.value() : null));
-  const activeEvaluator = computed(() =>
-    toEvaluatorCandidate(evaluator.hasValue() ? evaluator.value() : null),
-  );
+  const pair = computed(() => profilePairOf(profile.value() ?? null));
+  const activeEvaluator = computed(() => toEvaluatorCandidate(evaluator.value() ?? null));
   const canAuthor = computed(() => permissions.can('authorInstitutionalRubric'));
   const canLaunch = computed(() => permissions.can('startInstitutionalCalibration'));
 
@@ -160,27 +164,38 @@ function platformCalibration(): CalibrationScope {
     cases,
     casesFor: rubricId => institutionalCasesFor(cases.value()?.items ?? [], rubricId),
     runs: {
-      groups: computed<ScopeGroup[] | undefined>(() =>
-        history.hasValue()
-          ? historyRunsOf(history.value()).map(run => ({
+      groups: computed<ScopeGroup[] | undefined>(() => {
+        const answer = history.value();
+        return answer === undefined
+          ? undefined
+          : historyRunsOf(answer).map(run => ({
               id: run.id,
               state: groupStateOf(run),
               created_at: run.created_at,
               runs: [run],
-            }))
-          : undefined,
-      ),
+            }));
+      }),
       isLoading: history.isLoading,
       error: history.error,
       reload: () => void history.reload(),
       numbers: runId =>
-        runsApi.run(runId).pipe(
-          map(detail => {
+        forkJoin({
+          detail: runsApi.run(runId),
+          // A back without the endpoint answers 404: the run then shows only its error per
+          // criterion, and the scores cannot be edited from it.
+          metrics: runsApi
+            .metrics(runId)
+            .pipe(
+              catchError((failure: unknown) =>
+                isNotFound(failure) ? of([]) : throwError(() => failure),
+              ),
+            ),
+        }).pipe(
+          map(({ detail, metrics }) => {
             const promotion = (detail as { evaluator_promotion?: { state?: unknown } | null })
               ?.evaluator_promotion?.state;
             return {
-              // llm-service sends only the error per dimension of an institutional run.
-              metrics: [],
+              metrics,
               byCriterion: errorsByDimension(detail),
               promotion: typeof promotion === 'string' ? promotion : null,
             };
@@ -205,12 +220,25 @@ function platformCalibration(): CalibrationScope {
       );
     },
     profileSavedWithoutRun: savedWithoutRun.asReadonly(),
+    publishCorrections: (baseVersionId, corrections) =>
+      publishCorrectedVersion(
+        {
+          detail: versionId => goldenSetsApi.detail(versionId),
+          nextVersion: versionId => goldenSetsApi.nextVersion(versionId),
+          updateCase: (versionId, caseId, input) =>
+            goldenSetsApi.updateCase(versionId, caseId, input),
+          publish: versionId => goldenSetsApi.publish(versionId),
+          remove: versionId => goldenSetsApi.deleteDraft(versionId),
+        },
+        baseVersionId,
+        corrections,
+      ),
     retireRubric: versionId => templatesApi.retire(versionId),
     // Active once the profile is set and a calibrated evaluator grades the platform.
     state: computed(() => {
       const error = profile.error();
       if (error) return isMissingProfile(error) ? 'inactive' : 'unknown';
-      if (!profile.hasValue() && profile.isLoading()) return 'loading';
+      if (profile.value() === undefined && profile.isLoading()) return 'loading';
       if (!pair()) return 'inactive';
       return activeEvaluator() ? 'active' : 'inactive';
     }),

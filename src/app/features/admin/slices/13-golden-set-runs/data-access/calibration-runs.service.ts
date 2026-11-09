@@ -2,6 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
+import { RunMetric } from '../../../../course-calibration/data-access/calibration.models';
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -77,6 +78,23 @@ export class CalibrationRunsService {
         context: this.requestContext(),
       })
       .pipe(map(toRunDetail));
+  }
+
+  /**
+   * The case by case numbers of one finished run (`GET .../runs/{runId}/metrics`, same schema as a
+   * course's): the reference score, the evaluator's and the gap of each case in each criterion.
+   * Quiet: the screen says a failure itself. A back without the endpoint answers 404.
+   *
+   * @param runId the run.
+   * @returns one row per case and criterion.
+   */
+  metrics(runId: string): Observable<RunMetric[]> {
+    return this.httpService
+      .get<{ metrics?: RunMetric[] } | RunMetric[]>(
+        `${CALIBRATION_RUNS_ENDPOINT}/${encodeURIComponent(runId)}/metrics`,
+        { context: this.requestContext() },
+      )
+      .pipe(map(answer => (Array.isArray(answer) ? answer : (answer?.metrics ?? []))));
   }
 
   /**

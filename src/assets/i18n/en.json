@@ -37659,11 +37659,20 @@
       "loading": "Looking for the available models…",
       "loadFailed": "The available models could not be read.",
       "noneTitle": "There is no model to calibrate",
-      "none": "There is no model available yet. The platform administrator has to leave one ready.",
+      "none": "Assign an evaluator model in the course LLM Models.",
       "needChoice": "Choose a model to be able to start the calibration.",
       "errors": {
         "unavailable": "There is no model ready to calibrate, or the chosen one is not available. Choose another or tell the administrator.",
         "invalid": "The chosen model cannot be used to calibrate. Choose another one from the list."
+      },
+      "nonePlatform": "There is no model available yet. Add and enable one in LLM Models.",
+      "goToModels": "Go to LLM Models",
+      "defaultMissingTitle": "The course model is not available to calibrate yet.",
+      "defaultMissing": "We did not pick another one for you: choose one from the list.",
+      "source": {
+        "courseAssigned": "assigned to the course",
+        "platformActive": "in use on the platform",
+        "candidate": "candidate"
       }
     },
     "retire": {

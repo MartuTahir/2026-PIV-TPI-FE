@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { GenericConfirmModal } from '@2026-p4-fe/ui';
@@ -59,6 +59,8 @@ function fakeScope(options: ScopeOptions = {}): CalibrationScope {
       defaultId: signal(''),
       loading: signal(false),
       failed: signal(false),
+      defaultMissing: signal(false),
+      manageLink: signal(null),
       reload: vi.fn(),
     },
     cases: resource({ items: [] }),
@@ -72,6 +74,7 @@ function fakeScope(options: ScopeOptions = {}): CalibrationScope {
     },
     start: vi.fn(),
     retireRubric: vi.fn(options.retire ?? (() => of(undefined))),
+    publishCorrections: vi.fn(() => EMPTY),
     state: signal(options.state ?? 'inactive'),
     currentName: signal(options.state === 'active' ? 'Entrega TP1 · v2' : ''),
     activeRubricId: signal(options.state === 'active' ? 'p1' : null),
