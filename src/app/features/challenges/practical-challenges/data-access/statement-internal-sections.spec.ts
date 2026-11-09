@@ -16,7 +16,8 @@ describe('withoutInternalSections', () => {
   });
 
   it('keeps what follows the section once a heading of the same level comes back', () => {
-    const readme = '## A\n\ntext\n\n### Internal notes\n\nsecret\n\n### Hints\n\nuse a loop\n\n## B\n\nend';
+    const readme =
+      '## A\n\ntext\n\n### Internal notes\n\nsecret\n\n### Hints\n\nuse a loop\n\n## B\n\nend';
 
     const visible = withoutInternalSections(readme);
 
