@@ -225,6 +225,7 @@ function platformCalibration(): CalibrationScope {
       return [rubric, set].filter(part => !!part).join(' · ');
     }),
     activeRubricId: computed(() => pair()?.rubricId ?? null),
+    currentCasesId: computed(() => pair()?.goldenSetId ?? null),
     activeRunId: signal(null).asReadonly(),
     evaluatorName: computed(() => {
       const candidate = activeEvaluator();

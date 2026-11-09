@@ -75,6 +75,7 @@ function fakeScope(options: ScopeOptions = {}): CalibrationScope {
     state: signal(options.state ?? 'inactive'),
     currentName: signal(options.state === 'active' ? 'Entrega TP1 · v2' : ''),
     activeRubricId: signal(options.state === 'active' ? 'p1' : null),
+    currentCasesId: signal(null),
     activeRunId: signal(null),
     evaluatorName: platform ? signal('openai · gpt-b') : null,
     canAuthor: signal(options.canAuthor ?? true),
