@@ -44,15 +44,7 @@ import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .lead {
-      margin: 0 0 var(--space-2, 0.5rem);
-    }
-    .stops {
-      margin: 0 0 var(--space-4, 1rem);
-      padding-inline-start: var(--space-5, 1.25rem);
-    }
-  `,
+  styleUrl: './ai-consent-panel.component.css',
 })
 export class AiConsentPanelComponent {
   protected readonly store = inject(MyPrivacyStore);

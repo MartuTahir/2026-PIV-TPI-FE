@@ -27,23 +27,7 @@ import type { Term } from '../../data-access/privacy.models';
       }
     </fieldset>
   `,
-  styles: `
-    .scope {
-      display: grid;
-      gap: var(--space-2, 0.5rem);
-      border: 0;
-      margin: 0;
-      padding: 0;
-    }
-    legend {
-      font-weight: 600;
-      padding: 0;
-    }
-    .hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './scope-picker.component.css',
 })
 export class ScopePickerComponent {
   private readonly i18n = inject(I18nPort);

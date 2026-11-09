@@ -103,25 +103,7 @@ import type { StrongConfirmation } from '../../data-access/privacy.models';
       </div>
     </generic-modal>
   `,
-  styles: `
-    .lead {
-      margin: 0 0 var(--space-4, 1rem);
-      color: var(--tpi-text-secondary);
-    }
-    .form {
-      display: grid;
-      gap: var(--space-4, 1rem);
-    }
-    .hint {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2, 0.5rem);
-    }
-  `,
+  styleUrl: './strong-confirmation-dialog.component.css',
 })
 export class StrongConfirmationDialogComponent {
   readonly open = input(false);

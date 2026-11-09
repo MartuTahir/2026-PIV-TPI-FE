@@ -48,12 +48,7 @@ import { PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
       </generic-table>
     }
   `,
-  styles: `
-    .lead {
-      margin: 0 0 var(--space-4, 1rem);
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './pending-tab.component.css',
 })
 export class PendingTabComponent {
   protected readonly store = inject(PrivacyInboxStore);

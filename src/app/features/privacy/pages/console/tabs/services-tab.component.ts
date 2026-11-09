@@ -123,21 +123,7 @@ const MAX_HOURS = 720;
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .lead {
-      margin: 0 0 var(--space-4, 1rem);
-      color: var(--tpi-text-secondary);
-    }
-    h3 {
-      margin: var(--space-4, 1rem) 0 var(--space-2, 0.5rem);
-    }
-    .timeout {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: var(--space-3, 0.75rem);
-      align-items: end;
-    }
-  `,
+  styleUrl: './services-tab.component.css',
 })
 export class ServicesTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

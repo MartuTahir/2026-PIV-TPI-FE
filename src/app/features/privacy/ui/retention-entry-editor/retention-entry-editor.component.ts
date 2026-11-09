@@ -43,35 +43,7 @@ import { validateTerms } from '../../data-access/retention-floors';
       }
     </ul>
   `,
-  styles: `
-    .entries {
-      display: grid;
-      gap: var(--space-3, 0.75rem);
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    .entry {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 12rem;
-      gap: var(--space-3, 0.75rem);
-      align-items: start;
-    }
-    .name {
-      display: flex;
-      gap: var(--space-2, 0.5rem);
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .locked {
-      color: var(--tpi-text-secondary);
-    }
-    @media (max-width: 40rem) {
-      .entry {
-        grid-template-columns: 1fr;
-      }
-    }
-  `,
+  styleUrl: './retention-entry-editor.component.css',
 })
 export class RetentionEntryEditorComponent {
   private readonly i18n = inject(I18nPort);

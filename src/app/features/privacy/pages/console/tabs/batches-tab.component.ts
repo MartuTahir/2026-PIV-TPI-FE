@@ -169,20 +169,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2, 0.5rem);
-      margin-block: var(--space-4, 1rem);
-    }
-    .note {
-      color: var(--tpi-text-secondary);
-    }
-    h3 {
-      margin: var(--space-4, 1rem) 0 var(--space-2, 0.5rem);
-    }
-  `,
+  styleUrl: './batches-tab.component.css',
 })
 export class BatchesTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

@@ -108,15 +108,7 @@ const PAGE_SIZE = 8;
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-3, 0.75rem);
-      align-items: end;
-      margin-bottom: var(--space-4, 1rem);
-    }
-  `,
+  styleUrl: './audit-tab.component.css',
 })
 export class AuditTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

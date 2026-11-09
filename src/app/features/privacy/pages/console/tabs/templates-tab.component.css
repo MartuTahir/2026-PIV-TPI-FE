@@ -1,0 +1,40 @@
+.head,
+.actions {
+  display: flex;
+  gap: var(--space-2, 0.5rem);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: var(--space-4, 1rem);
+}
+
+.head h3,
+.floors h3 {
+  margin: 0;
+}
+
+.lead {
+  color: var(--tpi-text-secondary);
+}
+
+.version-list {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  list-style: none;
+  margin: 0 0 var(--space-3, 0.75rem);
+  padding: 0;
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3, 0.75rem);
+  margin-bottom: var(--space-3, 0.75rem);
+}
+
+.floor {
+  display: grid;
+  grid-template-columns: 8rem repeat(2, minmax(0, 1fr));
+  gap: var(--space-3, 0.75rem);
+  align-items: end;
+  margin-bottom: var(--space-3, 0.75rem);
+}

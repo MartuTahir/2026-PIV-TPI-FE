@@ -142,30 +142,7 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
     </div>
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .stack {
-      display: grid;
-      gap: var(--space-6, 1.5rem);
-    }
-    .section h3 {
-      margin: 0 0 var(--space-2, 0.5rem);
-    }
-    .lead {
-      margin: 0 0 var(--space-3, 0.75rem);
-      color: var(--tpi-text-secondary);
-    }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2, 0.5rem);
-      margin-block: var(--space-3, 0.75rem);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: var(--space-3, 0.75rem);
-    }
-  `,
+  styleUrl: './maintenance-tab.component.css',
 })
 export class MaintenanceTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

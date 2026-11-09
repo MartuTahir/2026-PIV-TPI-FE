@@ -162,22 +162,7 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    h3 {
-      margin: var(--space-4, 1rem) 0 var(--space-2, 0.5rem);
-    }
-    .lead {
-      margin: 0 0 var(--space-3, 0.75rem);
-      color: var(--tpi-text-secondary);
-    }
-    .place {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-      gap: var(--space-3, 0.75rem);
-      align-items: end;
-      margin-bottom: var(--space-4, 1rem);
-    }
-  `,
+  styleUrl: './retention-tab.component.css',
 })
 export class RetentionTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

@@ -103,18 +103,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .form {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-      gap: var(--space-4, 1rem);
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      margin-block: var(--space-4, 1rem);
-    }
-  `,
+  styleUrl: './profile-tab.component.css',
 })
 export class ProfileTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

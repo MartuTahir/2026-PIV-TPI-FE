@@ -1,0 +1,4 @@
+.lead {
+  margin: 0 0 var(--space-4, 1rem);
+  color: var(--tpi-text-secondary);
+}

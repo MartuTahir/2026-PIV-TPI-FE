@@ -1,0 +1,7 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3, 0.75rem);
+  align-items: end;
+  margin-bottom: var(--space-4, 1rem);
+}

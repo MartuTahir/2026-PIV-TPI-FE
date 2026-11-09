@@ -1,0 +1,11 @@
+.contact {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
+a {
+  color: inherit;
+  text-decoration: underline;
+}

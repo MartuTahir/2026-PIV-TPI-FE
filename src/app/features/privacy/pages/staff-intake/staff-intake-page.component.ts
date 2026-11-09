@@ -127,29 +127,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     </div>
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .page {
-      display: grid;
-      gap: var(--space-4, 1rem);
-      max-width: 60rem;
-    }
-    h1 {
-      margin: 0;
-    }
-    .lead {
-      margin: var(--space-1, 0.25rem) 0 0;
-      color: var(--tpi-text-secondary);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-      gap: var(--space-4, 1rem);
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-    }
-  `,
+  styleUrl: './staff-intake-page.component.css',
 })
 export class StaffIntakePageComponent {
   private readonly api = inject(PrivacyApi);

@@ -76,19 +76,7 @@ const MIN_DAYS = 30;
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .bar,
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-3, 0.75rem);
-      align-items: end;
-      margin-block: var(--space-4, 1rem);
-    }
-    .note {
-      color: var(--tpi-text-secondary);
-    }
-  `,
+  styleUrl: './inactivity-tab.component.css',
 })
 export class InactivityTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

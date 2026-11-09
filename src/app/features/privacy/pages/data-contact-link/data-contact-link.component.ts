@@ -28,18 +28,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       </p>
     }
   `,
-  styles: `
-    .contact {
-      margin: 0;
-      font-size: var(--fs-sm, 0.875rem);
-      color: var(--tpi-text-secondary);
-      text-align: center;
-    }
-    a {
-      color: inherit;
-      text-decoration: underline;
-    }
-  `,
+  styleUrl: './data-contact-link.component.css',
 })
 export class DataContactLinkComponent {
   private readonly organization = inject(OrganizationContextService);

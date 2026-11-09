@@ -87,28 +87,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .lead {
-      color: var(--tpi-text-secondary);
-    }
-    .add {
-      display: grid;
-      grid-template-columns: 12rem minmax(0, 1fr) auto;
-      gap: var(--space-3, 0.75rem);
-      align-items: end;
-      margin-bottom: var(--space-4, 1rem);
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      margin-top: var(--space-4, 1rem);
-    }
-    @media (max-width: 40rem) {
-      .add {
-        grid-template-columns: 1fr;
-      }
-    }
-  `,
+  styleUrl: './calendar-tab.component.css',
 })
 export class CalendarTabComponent {
   private readonly api = inject(PrivacyConsoleApi);

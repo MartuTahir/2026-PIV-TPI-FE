@@ -26,12 +26,7 @@ import type { PrivacyProfile } from '../../data-access/privacy.models';
       }
     </generic-callout>
   `,
-  styles: `
-    .lead,
-    .notice {
-      margin: 0 0 var(--space-2, 0.5rem);
-    }
-  `,
+  styleUrl: './aaip-legend.component.css',
 })
 export class AaipLegendComponent {
   private readonly i18n = inject(I18nPort);

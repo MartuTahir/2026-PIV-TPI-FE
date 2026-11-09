@@ -41,15 +41,7 @@ import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm
     </ul>
     <app-confirm-flow-dialog [flow]="flow" />
   `,
-  styles: `
-    .list {
-      display: grid;
-      gap: var(--space-4, 1rem);
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-  `,
+  styleUrl: './objections-panel.component.css',
 })
 export class ObjectionsPanelComponent {
   private readonly api = inject(PrivacyApi);

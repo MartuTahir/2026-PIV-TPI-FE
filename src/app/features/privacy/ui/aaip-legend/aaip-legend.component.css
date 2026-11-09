@@ -1,0 +1,4 @@
+.lead,
+.notice {
+  margin: 0 0 var(--space-2, 0.5rem);
+}

@@ -119,19 +119,7 @@ import { RequestDrawerComponent } from '../../request-drawer/request-drawer.comp
       (changed)="store.refresh()"
     />
   `,
-  styles: `
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-      gap: var(--space-3, 0.75rem);
-      margin-bottom: var(--space-4, 1rem);
-    }
-    .filter {
-      display: block;
-      max-width: 20rem;
-      margin-bottom: var(--space-4, 1rem);
-    }
-  `,
+  styleUrl: './inbox-tab.component.css',
 })
 export class InboxTabComponent {
   protected readonly statusTone = statusTone;
