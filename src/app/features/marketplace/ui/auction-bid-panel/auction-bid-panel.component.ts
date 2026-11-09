@@ -69,7 +69,11 @@ const BLIND_QUICK_STEP = 10;
       @if (isClosed()) {
         <p class="note">{{ 'marketplace.studentAuctions.bidPanel.closedNotice' | t }}</p>
       } @else {
-        @if (blind()) {
+        @if (isExcluded()) {
+          <generic-callout tone="warning" density="compact" [live]="false">
+            {{ 'marketplace.studentAuctions.bidPanel.excludedNotice' | t }}
+          </generic-callout>
+        } @else if (blind()) {
           <generic-callout tone="warning" density="compact" [live]="false">
             {{ 'marketplace.studentAuctions.bidPanel.blindWarning' | t }}
           </generic-callout>
@@ -131,7 +135,7 @@ const BLIND_QUICK_STEP = 10;
                 [ariaLabel]="'marketplace.studentAuctions.amountLabel' | t"
                 [value]="amount()"
                 [placeholder]="String(minimum())"
-                [disabled]="isSubmitting()"
+                [disabled]="isSubmitting() || isExcluded()"
                 (valueChange)="amount.set($event)"
               />
               <button
@@ -155,7 +159,7 @@ const BLIND_QUICK_STEP = 10;
               <generic-button
                 size="sm"
                 [variant]="amountValue() === minimum() ? 'primary' : 'ghost'"
-                [disabled]="isSubmitting()"
+                [disabled]="isSubmitting() || isExcluded()"
                 (click)="amount.set(String(minimum()))"
               >
                 {{ 'marketplace.studentAuctions.bidPanel.minimum' | t: { n: format(minimum()) } }}
@@ -164,7 +168,7 @@ const BLIND_QUICK_STEP = 10;
                 <generic-button
                   size="sm"
                   [variant]="amountValue() === chip.total ? 'primary' : 'ghost'"
-                  [disabled]="isSubmitting() || chip.total > (max() ?? chip.total)"
+                  [disabled]="isSubmitting() || isExcluded() || chip.total > (max() ?? chip.total)"
                   (click)="amount.set(String(chip.total))"
                 >
                   {{ 'marketplace.studentAuctions.bidPanel.plus' | t: { n: format(chip.extra) } }}
@@ -214,7 +218,7 @@ const BLIND_QUICK_STEP = 10;
           </div>
         }
 
-        @if (state() === 'OUTBID') {
+        @if (state() === 'OUTBID' && !isExcluded()) {
           <generic-callout tone="warning" density="compact" [live]="false">
             {{ 'marketplace.studentAuctions.bidPanel.outbid' | t }}
           </generic-callout>
@@ -239,6 +243,7 @@ export class AuctionBidPanelComponent {
   /** Coins the student has available, or `null` while unknown (loading or unavailable). */
   readonly balance = input.required<number | null>();
   readonly isSubmitting = input(false);
+  readonly isExcluded = input(false);
 
   readonly bid = output<number>();
   readonly withdraw = output<void>();
@@ -342,7 +347,7 @@ export class AuctionBidPanelComponent {
   });
 
   protected readonly canShowWithdraw = computed(
-    () => this.blind() && !!this.myBid() && !this.isClosed(),
+    () => this.blind() && !!this.myBid() && !this.isClosed() && !this.isExcluded(),
   );
 
   protected readonly canSend = computed(
@@ -350,12 +355,15 @@ export class AuctionBidPanelComponent {
       !this.isClosed() &&
       !this.isLocked() &&
       !this.isSubmitting() &&
+      !this.isExcluded() &&
       !Number.isNaN(this.amountValue()) &&
       this.error() === '' &&
       (!this.blind() || this.accepted()),
   );
 
-  private readonly stepperEnabled = computed(() => !this.isSubmitting() && !this.notEnough());
+  private readonly stepperEnabled = computed(
+    () => !this.isSubmitting() && !this.notEnough() && !this.isExcluded(),
+  );
 
   protected readonly canDecrease = computed(
     () =>

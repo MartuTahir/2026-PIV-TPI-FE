@@ -99,11 +99,16 @@ export type BackendCoinMovementType =
   | 'CHALLENGE_CREDIT'
   | 'DIRECT_PURCHASE_DEBIT'
   | 'AUCTION_WIN_DEBIT'
+  /** A losing bid of an auction where the losing bids pay (tpi-accounting#453). */
+  | 'AUCTION_LOSING_BID_DEBIT'
   | 'COLLECTIVE_PURCHASE_DEBIT'
   | 'COLLECTIVE_FORFEIT_DEBIT'
   | 'CHALLENGE_ADJUSTMENT_CREDIT'
   | 'CHALLENGE_ADJUSTMENT_DEBIT'
+  /** The prize of the chest minigame of the map, by attempt: it joins nothing. */
   | 'CHEST_REWARD_CREDIT'
+  /** The coins a store chest gave, in the Mercado order that bought it (tpi-accounting#419). */
+  | 'CHEST_COIN_PRIZE_CREDIT'
   | 'COINS_REVERSAL'
   /** A professor of the cohort or an admin credited or debited coins by hand. */
   | 'MANUAL_GRANT_CREDIT'

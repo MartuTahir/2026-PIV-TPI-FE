@@ -976,6 +976,13 @@ app-challenge-node-create-page .cn-actions {
   background: var(--tpi-bg);
 }
 
+app-challenge-node-create-page .cn-actions .cn-next-hint {
+  align-self: center;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 app-challenge-node-create-page .cn-actions .cn-back {
   margin-inline-end: auto;
 }
