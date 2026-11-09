@@ -230,37 +230,45 @@ describe('MultiSelectDropdownComponent', () => {
       { value: 'lives', label: 'Vidas' },
     ];
 
-    /** Moves the focus out of the trigger to `next`, as the browser reports it. */
-    function blurTo(next: Element): void {
-      host()
-        .querySelector('.dropdown-trigger')
-        ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: next }));
-      fixture.detectChanges();
+    /** Presses the mouse on `element`; true when the dropdown kept the focus where it was. */
+    function press(element: Element): boolean {
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
     }
 
-    it('focusOut_toAContainer_staysOpenSoAClickOnTheTextChecksTheBox', () => {
-      // A click on the text of an option sends the focus to the nearest focusable ancestor.
-      const panel = document.createElement('div');
-      panel.tabIndex = -1;
-      document.body.append(panel);
-      panel.append(host());
+    it('mousedown_onTheTextOfAnOption_keepsTheFocusSoTheClickChecksTheBox', () => {
+      setInputs({ label: 'Tipo', options: TYPES, selected: [] });
+      open();
+      const option = host().querySelector('.popover-body .checkbox-option')!;
+
+      expect(press(option.querySelector('span')!)).toBe(true);
+      expect(press(host().querySelector('.popover-body')!)).toBe(true);
+    });
+
+    it('mousedown_onACheckboxOrAButton_focusesItAsUsual', () => {
       setInputs({ label: 'Tipo', options: TYPES, selected: [] });
       open();
 
-      blurTo(panel);
-      expect(host().querySelector('.dropdown-popover')).not.toBeNull();
-      panel.remove();
+      expect(press(host().querySelector('.popover-body input')!)).toBe(false);
+      expect(press(host().querySelector('.clear-link-btn')!)).toBe(false);
     });
 
     it('focusOut_toAnotherControl_closesThePopover', () => {
       const other = document.createElement('button');
       document.body.append(other);
-      setInputs({ label: 'Tipo', options: TYPES, selected: [] });
-      open();
+      try {
+        setInputs({ label: 'Tipo', options: TYPES, selected: [] });
+        open();
 
-      blurTo(other);
-      expect(host().querySelector('.dropdown-popover')).toBeNull();
-      other.remove();
+        host()
+          .querySelector('.dropdown-trigger')
+          ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: other }));
+        fixture.detectChanges();
+        expect(host().querySelector('.dropdown-popover')).toBeNull();
+      } finally {
+        other.remove();
+      }
     });
   });
 });

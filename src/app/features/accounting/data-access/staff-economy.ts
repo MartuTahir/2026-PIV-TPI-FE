@@ -24,6 +24,8 @@ import {
   mergeParts,
   orderOrigin,
   partRank,
+  phaseOf,
+  transactionRef,
   type OrderOrigin,
 } from './movement-transactions';
 import { MANUAL_GRANT_TYPES, manualGrantNote, withoutIds } from './without-ids';
@@ -44,7 +46,8 @@ export interface BackendStaffMovement {
   /**
    * Transaction of the movement within its student, as Accounting names it: `order:<order>`,
    * `attempt:<attempt>`, `fix:<attempt>:<revision>` or `undo:<order, attempt or grant>`. Null on
-   * one that joins nothing (a manual adjustment, the initial lives, the chest of the map).
+   * one that joins nothing (a manual adjustment, the initial lives, the chest of the map). Absent
+   * (undefined) from a deploy without tpi-accounting#481: see `rowRef`.
    */
   transactionRef?: string | null;
 }
@@ -360,6 +363,16 @@ function joinStaffLegs(legs: readonly StaffMovement[]): StaffMovement[] {
   );
 }
 
+/**
+ * Transaction of a row as Accounting names it, in lower case. A deploy without
+ * tpi-accounting#481 sends no `transaction_ref` at all (not even null): the front then works it
+ * out from the type and the reference, as it did before, so a purchase still reads as one row.
+ * Without the revision, two rectifications of one attempt read as one.
+ */
+function rowRef(row: BackendStaffMovement, derived: () => string | null): string | null {
+  return row.transactionRef === undefined ? derived() : (row.transactionRef?.toLowerCase() ?? null);
+}
+
 /** A row without its movement entry: the backend broke its own contract, so it is dropped. */
 export function toStaffMovements(rows: readonly BackendStaffMovement[]): StaffMovement[] {
   return rows.flatMap(row => {
@@ -408,7 +421,9 @@ function fromCoins(row: BackendStaffMovement, entry: BackendCoinsMovement): Staf
     after: entry.balanceAfter,
     item: null,
     orderRef: entry.movementType === 'DIRECT_PURCHASE_DEBIT' ? entry.sourceReferenceId : null,
-    transactionRef: row.transactionRef ?? null,
+    transactionRef: rowRef(row, () =>
+      transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    ),
   };
 }
 
@@ -424,7 +439,9 @@ function fromLives(row: BackendStaffMovement, entry: BackendLivesMovement): Staf
     after: entry.livesAfter,
     item: null,
     orderRef: null,
-    transactionRef: row.transactionRef ?? null,
+    transactionRef: rowRef(row, () =>
+      transactionRef(phaseOf(entry.movementType), entry.sourceReferenceId),
+    ),
   };
 }
 
@@ -465,7 +482,15 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
     reason: null,
     requestedByRole: null,
     requestedBy: null,
-    transactionRef: row.transactionRef ?? null,
+    // A purchase and its revocation name the order; a charge, the attempt that moved it.
+    transactionRef: rowRef(row, () =>
+      transactionRef(
+        phaseOf(entry.movementType),
+        entry.movementType === 'ACQUIRED' || entry.movementType === 'REVOKED'
+          ? entry.orderId
+          : entry.challengeId,
+      ),
+    ),
   };
 }
 

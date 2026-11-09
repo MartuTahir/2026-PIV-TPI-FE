@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { catchError, finalize, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -84,17 +84,18 @@ import {
 import {
   amountRangeOf,
   amountRangeProblem,
-  applyDirectionAndAmount,
+  applyListFilters,
   coinsAmountOf,
   parseAmountBound,
-  applyTypes,
   MOVEMENT_DIRECTIONS,
+  type ListFilters,
   type MovementDirection,
 } from '../../data-access/staff-filters';
 import { isOrderRef } from '../../data-access/movement-transactions';
 import {
   StaffEconomyService,
   type StaffMovementsQuery,
+  type SalesRead,
   type StaffMovementsRead,
 } from '../../data-access/staff-economy.service';
 import { CoinAdjustmentPanelComponent } from '../../ui/coin-adjustment-panel/coin-adjustment-panel.component';
@@ -137,6 +138,21 @@ const EXPORT_DATE_TIME = 'yyyy-MM-dd HH:mm';
 
 /** Transactions per page, the standard of a list. */
 const PAGE_SIZE = 10;
+
+/** The last page of a server read that came back past its end; null for any other read. */
+const lastPageOf = (read: StaffMovementsRead | undefined): number | null =>
+  read?.paged && read.totalPages > 0 && read.page >= read.totalPages ? read.totalPages - 1 : null;
+
+/** What the table shows at once: its rows, the transactions it counts and the page open. */
+interface ListView {
+  rows: StaffMovementRow[];
+  total: number;
+  page: number;
+  /** Built from a read that settled: false until the first one, which shows the skeleton. */
+  ready: boolean;
+}
+
+const NO_VIEW: ListView = { rows: [], total: 0, page: 0, ready: false };
 /** Wait after the last keystroke: the search asks the server, and typing a year emits partial dates. */
 const DEBOUNCE_MS = 300;
 
@@ -431,16 +447,16 @@ export class StaffEconomyPageComponent {
       : joinStaffTransactions(toStaffMovements(this.lastPage()?.content ?? [])),
   );
 
-  /**
-   * The transactions the filters show, with the amounts each one shows: the type first (it decides
-   * which parts the amount column shows), then the direction and the amount of the coins.
-   */
+  /** The filters of the list worked out on screen; the export takes them at the click. */
+  private readonly listFilters = computed<ListFilters>(() => ({
+    types: this.types(),
+    direction: this.direction(),
+    range: this.amountRange(),
+  }));
+
+  /** The transactions the filters show, with the amounts each one shows (see `applyListFilters`). */
   private readonly filtered = computed(() =>
-    applyDirectionAndAmount(
-      applyTypes(this.transactions(), this.types(), this.chestOrders()),
-      this.direction(),
-      this.amountRange(),
-    ),
+    applyListFilters(this.transactions(), this.listFilters(), this.chestOrders()),
   );
 
   /** Transactions of the list: the server counts them when it pages, the screen otherwise. */
@@ -451,7 +467,7 @@ export class StaffEconomyPageComponent {
 
   /** Transactions the totals bar counts; null until the movements are first read, never a 0. */
   protected readonly totalsMovements = computed(() =>
-    this.lastPage() || this.nobodyMatched() ? this.total() : null,
+    this.view().ready || this.nobodyMatched() ? this.view().total : null,
   );
 
   /** Transactions read when the read of the whole period was cut: it has more than that. */
@@ -471,15 +487,16 @@ export class StaffEconomyPageComponent {
     return this.filtered().slice(start, start + PAGE_SIZE);
   });
 
-  /** The purchases and chests tell each other apart with the sales: the list waits for them. */
-  protected readonly loading = computed(
-    () => this.movements.isLoading() || (this.needsSales() && this.sales.isLoading()),
-  );
+  /**
+   * A read is on its way: the movements, or the sales that name what each purchase bought and tell
+   * a chest from a purchase. The list waits for both, so no title changes under the eyes.
+   */
+  protected readonly loading = computed(() => this.movements.isLoading() || this.sales.isLoading());
   protected readonly firstLoad = computed(
     () =>
       !this.nobodyMatched() &&
       !this.searchUnavailable() &&
-      !this.lastPage() &&
+      !this.view().ready &&
       !this.movements.error() &&
       !!this.window(),
   );
@@ -542,11 +559,29 @@ export class StaffEconomyPageComponent {
   /** Chest orders of the period: Accounting pays a chest as a purchase. */
   private readonly chestOrders = computed(() => chestOrdersOf(this.salesByOrder()));
 
-  protected readonly rows = computed<StaffMovementRow[]>(() =>
+  private readonly rows = computed<StaffMovementRow[]>(() =>
     this.toRows(this.ledger(), this.salesByOrder(), this.chestOrders()),
   );
 
-  /** Every page of the period is being read for the export. */
+  /**
+   * What the table shows: its rows, its total and its page, always from the same read. While the
+   * next one is on its way (another page, another filter, a reload) the list keeps the one it
+   * shows, dimmed (E-04), instead of mixing the new page number or total with the old rows.
+   */
+  protected readonly view = linkedSignal<{ loading: boolean; next: ListView }, ListView>({
+    source: () => ({
+      loading: this.loading(),
+      next: {
+        rows: this.rows(),
+        total: this.total(),
+        page: this.shownPage(),
+        ready: !!this.lastPage() || this.nobodyMatched(),
+      },
+    }),
+    computation: ({ loading, next }, previous) => (loading ? (previous?.value ?? NO_VIEW) : next),
+  });
+
+  /** Every page of the period is being read for the export: the button says so. */
   protected readonly exporting = signal(false);
 
   /** There is something to export, read and with valid dates. */
@@ -641,14 +676,43 @@ export class StaffEconomyPageComponent {
   );
 
   /** The page of the server as it came: one row per transaction. */
-  protected readonly historyRows = computed<StaffMovementRow[]>(() => {
+  private readonly historyRows = computed<StaffMovementRow[]>(() => {
     const sales = this.historySalesByOrder();
     return this.toRows(this.historyFiltered(), sales, chestOrdersOf(sales));
   });
 
+  /**
+   * What the panel shows, from one read as the table does: another page keeps the one shown,
+   * dimmed, until it and its sales arrive. Another student starts over, with the skeleton.
+   */
+  protected readonly historyView = linkedSignal<
+    { student: string | undefined; loading: boolean; next: ListView },
+    ListView
+  >({
+    source: () => ({
+      student: this.historyStudent()?.id,
+      loading: this.historyLoading(),
+      next: {
+        rows: this.historyRows(),
+        total: this.historyTotal(),
+        page: this.historyShownPage(),
+        ready: !!this.historyRead(),
+      },
+    }),
+    computation: ({ student, loading, next }, previous) => {
+      const kept = previous && previous.source.student === student ? previous.value : NO_VIEW;
+      return loading ? kept : next;
+    },
+  });
+
+  /** A page of the student, or the sales that name its purchases, is on its way. */
+  protected readonly historyLoading = computed(
+    () => this.history.isLoading() || this.historySales.isLoading(),
+  );
+
   /** The first read of a student: the skeleton, not the list of the one shown before. */
   protected readonly historyFirstLoad = computed(
-    () => this.history.isLoading() && !this.historyRead(),
+    () => this.historyLoading() && !this.historyView().ready,
   );
 
   protected readonly historyErrorDescription = computed(() => {
@@ -803,6 +867,16 @@ export class StaffEconomyPageComponent {
       const timer = setTimeout(() => this.applied.set(next), DEBOUNCE_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    // A reload (an adjustment, a voided grant) can leave fewer pages than the one open: the server
+    // answers an empty page past the end, so the list goes back to its last page and asks again.
+    effect(() => {
+      const last = lastPageOf(valueOr(this.movements, undefined));
+      if (last !== null && untracked(this.page) > last) this.page.set(last);
+    });
+    effect(() => {
+      const last = lastPageOf(valueOr(this.history, undefined));
+      if (last !== null && untracked(this.historyPage) > last) this.historyPage.set(last);
+    });
     effect(() => {
       const breakdown = valueOr(this.breakdown, undefined);
       if (!breakdown) return;
@@ -908,6 +982,8 @@ export class StaffEconomyPageComponent {
       this.writeCsv(this.filtered(), this.salesByOrder(), this.chestOrders());
       return;
     }
+    // The filters of the click: changing one while the pages are read does not change the file.
+    const filters = this.listFilters();
     this.exporting.set(true);
     this.economy
       .movements(query)
@@ -918,31 +994,25 @@ export class StaffEconomyPageComponent {
         })),
         switchMap(({ transactions, cut }) => {
           const window = salesWindow(transactions);
-          // Without the sales the purchases keep their plain title, as in the list.
-          const sales = window
+          // Without the sales the purchases keep their plain title; the file says so after.
+          const sales: Observable<Pick<SalesRead, 'byOrder' | 'cut'> & { failed: boolean }> = window
             ? this.economy.sales(courseId, window).pipe(
-                map(read => read.byOrder),
-                catchError(() => of(new Map<string, BackendSale>())),
+                map(read => ({ ...read, failed: false })),
+                catchError(() =>
+                  of({ byOrder: new Map<string, BackendSale>(), cut: false, failed: true }),
+                ),
               )
-            : of(new Map<string, BackendSale>());
-          return sales.pipe(map(byOrder => ({ transactions, cut, byOrder })));
+            : of({ byOrder: new Map<string, BackendSale>(), cut: false, failed: false });
+          return sales.pipe(map(read => ({ transactions, cut, sales: read })));
         }),
         finalize(() => this.exporting.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ transactions, cut, byOrder }) => {
-          const chests = chestOrdersOf(byOrder);
-          this.writeCsv(
-            applyDirectionAndAmount(
-              applyTypes(transactions, this.types(), chests),
-              this.direction(),
-              this.amountRange(),
-            ),
-            byOrder,
-            chests,
-          );
-          // The paged list shows no notice of the cut: the file would be short without a word.
+        next: ({ transactions, cut, sales }) => {
+          const chests = chestOrdersOf(sales.byOrder);
+          this.writeCsv(applyListFilters(transactions, filters, chests), sales.byOrder, chests);
+          // The paged list shows none of these notices: without a word the file would differ.
           if (cut) {
             this.toast.warning(
               this.i18n.t('accounting.staffEconomy.export.cut', {
@@ -950,6 +1020,8 @@ export class StaffEconomyPageComponent {
               }),
             );
           }
+          if (sales.failed) this.toast.warning(this.i18n.t('accounting.staffEconomy.salesFailed'));
+          else if (sales.cut) this.toast.warning(this.i18n.t('accounting.staffEconomy.salesCut'));
         },
         error: (error: unknown) => {
           const kind = toAccountingLoadError(error).kind;

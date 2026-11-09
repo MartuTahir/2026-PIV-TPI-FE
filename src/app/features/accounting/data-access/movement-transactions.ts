@@ -111,7 +111,7 @@ export function orderOrigin(
   chestOrders: ReadonlySet<string> = new Set(),
 ): OrderOrigin | undefined {
   if (!isOrderRef(ref)) return undefined;
-  if (chestOrders.has(ref!.slice('order:'.length))) return 'chest';
+  if (chestOrders.has(ref!.slice('order:'.length).toLowerCase())) return 'chest';
   const origins = types.flatMap(type => (Object.hasOwn(ORIGINS, type) ? [ORIGINS[type]] : []));
   return origins.includes('chest') ? 'chest' : origins[0];
 }

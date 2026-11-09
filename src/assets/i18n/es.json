@@ -17369,6 +17369,7 @@
       "export": {
         "button": "Exportar",
         "filenamePrefix": "movimientos-economia",
+        "busy": "Exportando…",
         "cut": "Se exportaron solo las {{ count }} transacciones más recientes: el período tiene más. Elegí un período más corto para exportar el resto.",
         "failed": "No se pudieron exportar los movimientos. Volvé a intentarlo en unos segundos.",
         "col": {

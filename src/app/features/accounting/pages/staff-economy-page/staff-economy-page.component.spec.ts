@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpParams, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -517,6 +517,12 @@ describe('StaffEconomyPageComponent', () => {
     const rows = (): number => host().querySelectorAll('button.more').length;
     const movementReads = (): TestRequest[] =>
       http.match(request => request.url.endsWith('/economy/movements'));
+    /** Answers the pending reads of the movements with the two of them; what each one asked. */
+    const answerReads = (): HttpParams[] =>
+      movementReads().map(read => {
+        read.flush(twoMovements('/economy/movements')!);
+        return read.request.params;
+      });
     const multiSelect = (index: number): MultiSelectDropdownComponent =>
       parts('app-multi-select-dropdown')[index].componentInstance as MultiSelectDropdownComponent;
 
@@ -549,15 +555,13 @@ describe('StaffEconomyPageComponent', () => {
       pickDirection('debit');
       await settle();
       // The server knows no direction: the list reads the period at once and filters it.
-      const whole = movementReads();
-      expect(whole.map(read => read.request.params.get('size'))).toEqual(['100']);
-      whole[0].flush(twoMovements('/economy/movements')!);
+      expect(answerReads().map(params => params.get('size'))).toEqual(['100']);
       await answer(twoMovements);
       expect(rows()).toBe(1);
 
       pickDirection('all');
       await settle();
-      expect(movementReads().map(read => read.request.params.get('size'))).toEqual(['10']);
+      expect(answerReads().map(params => params.get('size'))).toEqual(['10']);
       await answer(twoMovements);
       expect(rows()).toBe(2);
       expect((directionSelect().componentInstance as GenericSelect).value()).toBe('all');
@@ -566,15 +570,18 @@ describe('StaffEconomyPageComponent', () => {
     it('asks the server for one type, and for every one when several are checked', async () => {
       pickTypes(['purchase']);
       await settle();
-      expect(movementReads()[0].request.params.getAll('movement_type')).toContain(
-        'DIRECT_PURCHASE_DEBIT',
-      );
+      const [purchase] = answerReads();
+      expect(purchase.getAll('movement_type')).toContain('DIRECT_PURCHASE_DEBIT');
+      // Only Mercado tells a purchase from a chest: the whole period, filtered on screen.
+      expect(purchase.get('size')).toBe('100');
       await answer(twoMovements);
       expect(rows()).toBe(1);
 
       pickTypes(['purchase', 'auction']);
       await settle();
-      expect(movementReads()[0].request.params.has('movement_type')).toBe(false);
+      const [both] = answerReads();
+      expect(both.has('movement_type')).toBe(false);
+      expect(both.get('size')).toBe('100');
       await answer(twoMovements);
       // The challenge credit is of neither type.
       expect(rows()).toBe(1);
@@ -599,7 +606,8 @@ describe('StaffEconomyPageComponent', () => {
     it('filters by amount on the whole period, and an invalid range filters nothing', async () => {
       typeAmount('min', '100');
       await settle();
-      expect(movementReads().map(read => read.request.params.get('size'))).toEqual(['100']);
+      // One bound alone is a filter of the screen too.
+      expect(answerReads().map(params => params.get('size'))).toEqual(['100']);
       await answer(twoMovements);
       expect(rows()).toBe(1);
 
@@ -607,6 +615,74 @@ describe('StaffEconomyPageComponent', () => {
       await answer(twoMovements);
       expect(rows()).toBe(2);
       expect(fields()[3].error()).toBe('accounting.staffEconomy.filters.amountOrder');
+    });
+
+    it('pages on the server only with the filters the server applies', async () => {
+      const sizeFor = async (pick: () => void): Promise<string | null> => {
+        pick();
+        await settle();
+        const [params] = answerReads();
+        await answer(twoMovements);
+        return params?.get('size') ?? null;
+      };
+      // One type the server tells apart: one page of ten.
+      expect(await sizeFor(() => pickTypes(['coins']))).toBe('10');
+      // A chest is paid as a purchase: only Mercado's sales tell it, on screen.
+      expect(await sizeFor(() => pickTypes(['chest']))).toBe('100');
+      // Two types at once: the server would add them up, the screen keeps either.
+      expect(await sizeFor(() => pickTypes(['coins', 'lives']))).toBe('100');
+      expect(await sizeFor(() => pickTypes([]))).toBe('10');
+      // One bound of the amount alone.
+      expect(await sizeFor(() => typeAmount('max', '50'))).toBe('100');
+    });
+
+    it('keeps the rows, the total and the page it shows, dimmed, until the next read arrives', async () => {
+      expect(rows()).toBe(2);
+      pickDirection('debit');
+      await settle();
+      // The whole period is on its way: nothing of the page read before is filtered again.
+      expect(rows()).toBe(2);
+      expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('true');
+
+      answerReads();
+      await answer(twoMovements);
+      expect(rows()).toBe(1);
+      expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('false');
+    });
+
+    it('goes back to the last page when a reload leaves fewer pages than the one open', async () => {
+      const page = (number: number, totalPages: number): object => ({
+        ...MOVEMENTS,
+        page: number,
+        totalElements: totalPages * 10,
+        totalPages,
+      });
+      const pager = (): GenericPagination | undefined =>
+        fixture.debugElement.query(By.directive(GenericPagination))?.componentInstance as
+          GenericPagination | undefined;
+      /** The page open and the read of the list, as the pager and a reload reach them. */
+      const list = fixture.componentInstance as unknown as {
+        page: { set(page: number): void };
+        movements: { reload(): void };
+      };
+      // Three pages: the professor opens the third one.
+      list.page.set(2);
+      await settle();
+      movementReads()[0].flush(page(2, 3));
+      await answer(twoMovements);
+      expect(pager()?.page()).toBe(2);
+
+      // After a reload there are two: the server answers the third one empty.
+      list.movements.reload();
+      await settle();
+      movementReads()[0].flush({ ...page(2, 2), content: [] });
+      await settle();
+      const [again] = movementReads();
+      expect(again.request.params.get('page')).toBe('1');
+      again.flush(page(1, 2));
+      await answer(twoMovements);
+      expect(pager()?.page()).toBe(1);
+      expect(rows()).toBe(1);
     });
 
     it('counts the filters in use on "Filtros" and clears them all', async () => {
@@ -674,8 +750,9 @@ describe('StaffEconomyPageComponent', () => {
     const exportButton = (): HTMLButtonElement | null =>
       Array.from(
         host().querySelectorAll<HTMLButtonElement>('.filter-bar generic-button button'),
-      ).find(button => button.textContent?.includes('accounting.staffEconomy.export.button')) ??
-      null;
+      ).find(button =>
+        /accounting.staffEconomy.export.(button|busy)/.test(button.textContent ?? ''),
+      ) ?? null;
 
     beforeEach(() => exporter.exportToCsv.mockClear());
 
@@ -721,7 +798,12 @@ describe('StaffEconomyPageComponent', () => {
       const whole = movements();
       expect(whole.map(read => read.request.params.get('size'))).toEqual(['100']);
       expect(whole[0].request.params.get('group')).toBe('transaction');
+      // Busy: disabled, its label says so, and so does the live region.
       expect(exportButton()?.disabled).toBe(true);
+      expect(exportButton()?.textContent).toContain('accounting.staffEconomy.export.busy');
+      expect(host().querySelector('.list [role="status"]')?.textContent).toContain(
+        'accounting.staffEconomy.export.busy',
+      );
       whole[0].flush({
         content: [...purchases, credit],
         page: 0,
@@ -771,6 +853,75 @@ describe('StaffEconomyPageComponent', () => {
 
       expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);
       expect(warning).toHaveBeenCalledWith('accounting.staffEconomy.export.cut');
+    });
+
+    /** Shows a first page of ten purchases out of thirteen, paged by the server, and exports. */
+    async function exportPagedList(): Promise<TestRequest> {
+      await settle();
+      http
+        .match(request => request.url.endsWith('/economy/movements'))[0]
+        .flush({
+          content: purchases.slice(0, 10),
+          page: 0,
+          size: 10,
+          totalElements: 13,
+          totalPages: 2,
+        });
+      await answer(backend);
+      exportButton()?.click();
+      await settle();
+      return http.match(request => request.url.endsWith('/economy/movements'))[0];
+    }
+
+    it('says why the export failed, writes nothing and lets it be tried again', async () => {
+      const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+      const whole = await exportPagedList();
+      whole.flush({ code: 'UNAVAILABLE' }, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(exporter.exportToCsv).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(exportButton()?.disabled).toBe(false);
+      expect(exportButton()?.textContent).toContain('accounting.staffEconomy.export.button');
+    });
+
+    it('exports without the names of the purchases when the sales fail, and says so', async () => {
+      const warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+      const whole = await exportPagedList();
+      whole.flush({
+        content: [...purchases, credit],
+        page: 0,
+        size: 100,
+        totalElements: 13,
+        totalPages: 1,
+      });
+      await settle();
+      for (const sales of http.match(request => request.url.endsWith('/sales/history'))) {
+        sales.flush({}, { status: 500, statusText: 'Error' });
+      }
+      await answer(backend);
+
+      expect(exporter.exportToCsv).toHaveBeenCalledTimes(1);
+      expect(warning).toHaveBeenCalledWith('accounting.staffEconomy.salesFailed');
+    });
+
+    it('exports with the filters of the click, whatever changes while it reads', async () => {
+      const whole = await exportPagedList();
+      // A filter of the screen picked while the pages are read: the file keeps every transaction.
+      await openFilters();
+      pickDirection('credit');
+      await settle();
+      whole.flush({
+        content: [...purchases, credit],
+        page: 0,
+        size: 100,
+        totalElements: 13,
+        totalPages: 1,
+      });
+      await answer(backend);
+
+      const [data] = exporter.exportToCsv.mock.calls[0] as [Record<string, unknown>[]];
+      expect(data.length).toBe(13);
     });
 
     it('exports every filtered transaction, not only the page, with translated headers', async () => {

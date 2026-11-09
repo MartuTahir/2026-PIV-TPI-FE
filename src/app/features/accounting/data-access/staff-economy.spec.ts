@@ -460,6 +460,25 @@ describe('joinStaffTransactions', () => {
     ]);
   });
 
+  it('works the reference out when a deploy without #481 does not send transaction_ref', () => {
+    /** The row as an older Accounting sends it: no `transaction_ref` at all. */
+    const legacy = ({ transactionRef: _ref, ...row }: BackendStaffMovement): BackendStaffMovement =>
+      row;
+    const rows = joinStaffTransactions(
+      toStaffMovements([legacy(itemRow('i1', 'order-1')), legacy(debit)]),
+    );
+    expect(rows.map(row => [row.id, row.legs?.map(leg => leg.resource)])).toEqual([
+      ['coins-c1', ['items']],
+    ]);
+  });
+
+  it('reads the transaction_ref of Accounting in lower case', () => {
+    const rows = joinStaffTransactions(
+      toStaffMovements([{ ...itemRow('i1', 'order-1'), transactionRef: 'ORDER:ORDER-1' }, debit]),
+    );
+    expect(rows.map(row => row.id)).toEqual(['coins-c1']);
+  });
+
   it('shows a movement without a transaction_ref as a row of its own', () => {
     const rows = joinStaffTransactions(
       toStaffMovements([
