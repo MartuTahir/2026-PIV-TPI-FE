@@ -80,8 +80,8 @@ import {
   detectLaunchOs,
 } from '../../ui/launch-short-command/launch-short-command.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
-import { LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
-import { LaunchBriefChip, challengeBriefChips } from '../../ui/launch-hero/launch-hero.component';
+import { LaunchShellOption } from '../../data-access/launch-brief';
+import { LaunchBriefChip, challengeBriefChips } from '../../data-access/launch-brief';
 import { LaunchWizardComponent } from '../../ui/launch-wizard/launch-wizard.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
 
@@ -578,6 +578,7 @@ export class AttemptLaunchPageComponent {
     () =>
       this.handoff.launchedChallengeOf(this.attemptId()) ??
       this.attemptDetail()?.practicalChallengeId,
+    () => this.handoff.introRulesOf(this.attemptId()),
   );
   /** Challenge of the attempt, once the attempt is read. */
   readonly challengeIdOfAttempt = computed(

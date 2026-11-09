@@ -44,9 +44,13 @@ describe('AttemptPreparingPageComponent', () => {
   const isDesktop = signal(true);
   let requested: () => string | undefined;
   let challenge: PracticalChallengeDetail;
+  const detailLoading = signal(false);
+  let queryParams: Record<string, string>;
 
   beforeEach(() => {
     isDesktop.set(true);
+    detailLoading.set(false);
+    queryParams = { courseId: 'c-1', sectionId: 's-1' };
     challenge = CHALLENGE;
     TestBed.configureTestingModule({
       imports: [AttemptPreparingPageComponent],
@@ -59,8 +63,7 @@ describe('AttemptPreparingPageComponent', () => {
           useValue: {
             snapshot: {
               queryParamMap: {
-                get: (k: string): string | null =>
-                  ({ courseId: 'c-1', sectionId: 's-1' })[k] ?? null,
+                get: (k: string): string | null => queryParams[k] ?? null,
               },
             },
           },
@@ -71,9 +74,9 @@ describe('AttemptPreparingPageComponent', () => {
             challengeContextResource: (id: () => string | undefined): HttpResourceRef<unknown> => {
               requested = id;
               return {
-                hasValue: () => id() !== undefined,
+                hasValue: () => id() !== undefined && !detailLoading(),
                 value: () => (id() === undefined ? undefined : challenge),
-                isLoading: () => false,
+                isLoading: () => detailLoading(),
                 error: () => undefined,
               } as unknown as HttpResourceRef<unknown>;
             },
@@ -110,6 +113,51 @@ describe('AttemptPreparingPageComponent', () => {
     (host?.tagName === 'BUTTON' ? host : host?.querySelector('button'))?.click();
     fixture.detectChanges();
   }
+
+  it('offers a link back to the unit that opened the challenge', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('app-back-link a')?.getAttribute('href')).toBe('/roadmap/play/c-1/s-1');
+  });
+
+  it('preserves the return URL query and fragment for the unit', () => {
+    queryParams['returnUrl'] = '/roadmap/play/c-1/s-1?view=map#challenge-42';
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('app-back-link a')?.getAttribute('href')).toBe(
+      '/roadmap/play/c-1/s-1?view=map#challenge-42',
+    );
+  });
+
+  it('keeps the wizard visible while the challenge type is loading', () => {
+    detailLoading.set(true);
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('app-launch-wizard')).not.toBeNull();
+    expect(query('generic-page-loading')).toBeNull();
+    expect(query('[data-testid="stage-computer"]')).not.toBeNull();
+    expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
+    detailLoading.set(false);
+    fixture.detectChanges();
+    expect(query('app-launch-wizard')).not.toBeNull();
+    expect(query('[data-testid="preparing-inline"]')).toBeNull();
+  });
+
+  it('switches to the inline waiting state when the loaded type is solved in the browser', () => {
+    detailLoading.set(true);
+    challenge = { ...CHALLENGE, type: ChallengeType.BugHunting };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+    expect(query('app-launch-wizard')).not.toBeNull();
+
+    detailLoading.set(false);
+    fixture.detectChanges();
+    expect(query('app-launch-wizard')).toBeNull();
+    expect(query('generic-page-loading')).not.toBeNull();
+  });
 
   it('opens the wizard on the computer level: the statement was read on the introduction', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });

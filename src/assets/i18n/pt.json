@@ -23221,7 +23221,6 @@
     "statusStale": "Não conseguimos atualizar o status. Mostramos o último que conhecemos e seguimos tentando.",
     "requestFailedTitle": "Não foi possível solicitar o código",
     "requestAnother": "Gerar outro código",
-    "generate": "Gerar código",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "Não foi possível montar o comando",
     "contactTeacher": "Consulte seu docente.",
@@ -23229,7 +23228,6 @@
     "imageMissingBody": "Ainda não há uma imagem do app de avaliação disponível. Use o código abaixo quando o app estiver instalado, ou consulte seu docente.",
     "codeExpiredTitle": "O código expirou",
     "codeExpiredBody": "Peça outro código. Se o app já estiver aberto, digite-o na janela dele.",
-    "codeValidity": "Código de uso único · expira em",
     "troubleTitle": "Se o terminal mostrar um erro",
     "diagnosticsIntro": "Para verificar se o Docker e o WSL estão prontos, você pode executar:",
     "requirementsTitle": "Requisitos do seu computador",
@@ -23323,31 +23321,7 @@
     },
     "statementErrorTitle": "Não conseguimos carregar o enunciado",
     "statementErrorBody": "Você pode abrir o app mesmo assim. Recarregue a página para tentar de novo.",
-    "emptyTitle": "Abra o aplicativo para começar",
-    "emptyBody": "Gere seu código de acesso e copie o comando no seu terminal para abrir esta tentativa.",
-    "liveTitle": "Abra o aplicativo",
-    "stepTitle": {
-      "pull": "Baixe o aplicativo",
-      "run": "Abra a tentativa no aplicativo",
-      "consent": "Na janela do aplicativo, leia e aceite o consentimento"
-    },
-    "stepPullNote": "(apenas na primeira vez, pode demorar alguns minutos)",
-    "stepState": {
-      "done": "Etapa concluída",
-      "active": "Etapa atual",
-      "todo": "Etapa pendente",
-      "blocked": "Passo que precisa de atenção"
-    },
-    "waitingForApp": "Aguardando a conexão do aplicativo…",
     "pairHint": "Seu código de uso único:",
-    "connectedTitle": "Seu aplicativo está conectado",
-    "connectedBody": "Resolva o desafio na janela do aplicativo. Para entregar, use o botão “Entregar” no aplicativo.",
-    "connectedReopen": "Se você fechou a janela por engano, peça outro código e abra-a novamente.",
-    "doneStep": {
-      "pull": "Você baixou o aplicativo",
-      "run": "Você abriu o aplicativo",
-      "consent": "Você aceitou o consentimento"
-    },
     "closedTitle": "Esta tentativa foi encerrada",
     "closedBody": "Não é mais possível abrir o app para esta tentativa.",
     "helpTitle": "Precisa de uma ajuda?",
@@ -23360,13 +23334,8 @@
       "wsl": "WSL e WSLg",
       "resources": "Memória e armazenamento"
     },
-    "generateHint": "Deixe o Docker Desktop aberto. O código dura 5 minutos e é usado uma só vez.",
-    "terminalHint": "Abra {{ terminal }} no seu computador. Copie e execute os comandos na ordem indicada.",
-    "pullHint": "Espere o download terminar antes de continuar. Se você já tem a imagem, o Docker verifica se ela está disponível.",
-    "runHint": "Copie o comando completo, cole-o no mesmo terminal e pressione Enter. Mantenha o Docker aberto enquanto você resolve.",
     "manualPairTitle": "Você já está com o aplicativo aberto?",
     "manualPairSummary": "Vincule esta tentativa sem baixá-la de novo.",
-    "guideIntro": "Prepare seu computador, abra o app de desktop e vincule esta tentativa. Orientamos você passo a passo.",
     "fullCommand": {
       "title": "Comando completo (se o curto não funcionar)",
       "hint": "Expanda as etapas para baixar o app e abrir a tentativa.",
@@ -23390,40 +23359,16 @@
       "unavailable": "Não há comando curto disponível para este sistema."
     },
     "helpLead": "Abra a ajuda que corresponde ao seu caso.",
-    "nextStep": "Seu próximo passo",
-    "liveBody": "Copie o comando para o seu terminal e execute-o para abrir esta tentativa.",
-    "livePendingBody": "Copie o comando e execute-o no terminal. A tentativa e seu cronômetro começam quando o repositório estiver pronto e o aplicativo de avaliação se conectar.",
     "pairPending": "Gere um código acima e ele aparecerá aqui.",
     "pairSteps": {
       "open": "No aplicativo, abra a opção de vincular uma tentativa.",
       "enter": "Digite o código de uso único.",
       "consent": "Revise o consentimento para começar."
     },
-    "quickSteps": {
-      "label": "Como abrir o aplicativo",
-      "terminal": {
-        "title": "Abra seu terminal",
-        "body": "Procure o PowerShell no menu Iniciar do Windows ou abra o Terminal no Linux ou macOS."
-      },
-      "run": {
-        "title": "Cole o comando e execute-o",
-        "body": "Pressione Enter e espere o aplicativo abrir."
-      },
-      "start": {
-        "title": "Comece seu desafio",
-        "body": "Revise o consentimento e comece a resolver."
-      }
-    },
     "statementTitle": "O enunciado",
     "deadlineLabel": "Prazo",
     "deadlineValue": "{{ date }} · {{ left }}",
     "requirementsIntro": "Para o ambiente Windows deste guia:",
-    "breadcrumb": {
-      "label": "Rota do desafio",
-      "courses": "Meus cursos",
-      "roadmap": "Unidade de roteiro",
-      "current": "Desafio prático"
-    },
     "motorPending": {
       "title": "Estamos preparando a tentativa",
       "checkingTitle": "Verificando a tentativa",

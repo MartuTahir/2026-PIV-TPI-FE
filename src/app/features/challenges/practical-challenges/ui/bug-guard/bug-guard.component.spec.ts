@@ -91,6 +91,44 @@ describe('BugGuardComponent', () => {
     expect(fixture.componentInstance.paused()).toBe(true);
   });
 
+  it('pauses when the pause button receives focus before the click', () => {
+    fixture = TestBed.createComponent(BugGuardComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.play();
+    fixture.detectChanges();
+    const canvas = host().querySelector<HTMLCanvasElement>('canvas');
+    const button = host().querySelector<HTMLButtonElement>('footer button');
+    if (canvas === null || button === null) throw new Error('Game controls are not rendered');
+
+    button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    canvas.dispatchEvent(new FocusEvent('blur', { relatedTarget: button }));
+    button.click();
+
+    expect(fixture.componentInstance.paused()).toBe(true);
+    expect(sounds.play).toHaveBeenLastCalledWith('tab');
+  });
+
+  it('plays game-over only when the last file is lost', () => {
+    fixture = TestBed.createComponent(BugGuardComponent);
+    fixture.detectChanges();
+    const game = fixture.componentInstance as unknown as {
+      files: boolean[];
+      bugs: { x: number; y: number; target: number; speed: number }[];
+      spawn: number;
+      update: (dt: number, height: number) => void;
+    };
+    game.files = [true, true, false, false];
+    game.spawn = 1;
+    game.bugs = [{ x: 90, y: 400, target: 0, speed: 0 }];
+    game.update(0, 450);
+    expect(sounds.play).toHaveBeenLastCalledWith('file-lost');
+
+    game.bugs = [{ x: 230, y: 400, target: 1, speed: 0 }];
+    game.update(0, 450);
+    expect(sounds.play).toHaveBeenLastCalledWith('game-over');
+    expect(fixture.componentInstance.lost()).toBe(true);
+  });
+
   it('cancels its animation frame on destroy', () => {
     fixture = TestBed.createComponent(BugGuardComponent);
     fixture.detectChanges();

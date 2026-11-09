@@ -4,7 +4,7 @@ import { I18nPort } from '../../../../core/i18n';
 import {
   IntroFact,
   IntroTranslate,
-  introAttemptsValue,
+  IntroRules,
   formatIntroDate,
   introFacts,
 } from '../../../courses/data-access/challenge-intro-facts';
@@ -33,6 +33,7 @@ export interface LaunchIntroSummary {
 export function launchIntroSummary(
   courseId: () => string | undefined,
   challengeId: () => string | undefined,
+  rules: () => IntroRules | undefined = () => undefined,
 ): LaunchIntroSummary {
   const i18n = inject(I18nPort);
   const intro = inject(ChallengeIntroService).intro(courseId, challengeId);
@@ -51,8 +52,19 @@ export function launchIntroSummary(
     const current = data();
     if (!current) return [];
     const t: IntroTranslate = (key, params) => i18n.t('courses.challengeIntro.' + key, params);
-    return introFacts(current, t, introAttemptsValue(current.retries, used(), t), value =>
-      formatIntroDate(value, i18n.locale()),
+    return introFacts(
+      current,
+      t,
+      rules() ?? {
+        retries: current.retries,
+        timeLimitMinutes: current.timeLimitMinutes,
+        used: used(),
+        isExam: false,
+        livesPolicy: null,
+        itemsAllowed: current.itemsAllowed,
+        llmAllowed: current.llmAllowed === true,
+      },
+      value => formatIntroDate(value, i18n.locale()),
     );
   });
   const helpers = computed<readonly string[]>(() => {
@@ -60,8 +72,11 @@ export function launchIntroSummary(
     const current = data();
     if (!current) return [];
     const words: string[] = [];
-    if (current.itemsAllowed) words.push(i18n.t('courses.challengeIntro.itemsAllowed'));
-    if (current.llmAllowed) words.push(i18n.t('courses.challengeIntro.llmAllowed'));
+    const effective = rules();
+    if (effective ? effective.itemsAllowed : current.itemsAllowed)
+      words.push(i18n.t('courses.challengeIntro.itemsAllowed'));
+    if (effective ? effective.llmAllowed : current.llmAllowed)
+      words.push(i18n.t('courses.challengeIntro.llmAllowed'));
     return words;
   });
   // A statement made only of spaces is no statement: the README is shown instead.

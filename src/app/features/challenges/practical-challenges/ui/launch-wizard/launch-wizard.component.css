@@ -568,7 +568,7 @@
   mask-composite: intersect;
 }
 
-.wp-body.framed .consigna,
+.wp-body.framed .assignment,
 .wp-body.framed app-challenge-description,
 .wp-body.framed app-challenge-description ::ng-deep .challenge-description-html {
   display: flex;

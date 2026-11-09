@@ -500,7 +500,7 @@ describe('LaunchWizardComponent', () => {
     fixture.componentRef.setInput('introStatement', '<p>Consigna del profesor</p>');
     fixture.detectChanges();
 
-    expect(el(fixture).querySelector('[data-testid="wizard-consigna"]')?.textContent).toContain(
+    expect(el(fixture).querySelector('[data-testid="wizard-assignment"]')?.textContent).toContain(
       'Consigna del profesor',
     );
     expect(el(fixture).querySelector('.wp-body app-attempt-launch-brief')).toBeNull();

@@ -50,7 +50,7 @@ import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import { IntroFact } from '../../data-access/challenge-intro-facts';
+import { IntroFact, IntroRules, introFacts } from '../../data-access/challenge-intro-facts';
 import { ChallengeIntroBackpackComponent } from '../../ui/challenge-intro-backpack/challenge-intro-backpack.component';
 import { roadmapReturnTarget } from '../../../challenges/data-access/roadmap-return-context';
 import {
@@ -489,6 +489,16 @@ export class ChallengeIntroPageComponent {
    */
   readonly morphs = computed(() => this.data()?.type === 'PRACTICAL');
 
+  private readonly introRules = computed<IntroRules>(() => ({
+    retries: this.effectiveRetries(),
+    timeLimitMinutes: this.effectiveTimeLimitMinutes(),
+    used: this.historyReady() ? this.attemptsUsed() : null,
+    isExam: this.isExam(),
+    livesPolicy: this.livesPolicy() ?? null,
+    itemsAllowed: this.itemsAllowed(),
+    llmAllowed: this.llmAllowed(),
+  }));
+
   /** The rules that decide how the attempt goes, only the ones the challenge defines. */
   readonly facts = computed<IntroFact[]>(() => {
     this.i18n.lang();
@@ -496,56 +506,7 @@ export class ChallengeIntroPageComponent {
     if (!intro) return [];
     const t = (key: string, params?: I18nParams): string =>
       this.i18n.t('courses.challengeIntro.' + key, params);
-    const facts: IntroFact[] = [];
-    facts.push({
-      key: 'attempts',
-      // A recovery node is about lives, and an exam counts every attempt: only a normal challenge
-      // says how many attempts do not consume a life.
-      label: t(
-        this.livesPolicy() === 'RECOVERY'
-          ? 'facts.lives'
-          : this.isExam()
-            ? 'facts.attempts'
-            : 'facts.freeAttempts',
-      ),
-      value: this.attemptsValue(t),
-    });
-    const minutes = this.effectiveTimeLimitMinutes();
-    facts.push({
-      key: 'time',
-      label: t('facts.time'),
-      value:
-        minutes === null || minutes === 0
-          ? t('facts.noTimeLimit')
-          : t('facts.minutes', { minutes }),
-    });
-    if (intro.approvalThreshold !== null) {
-      facts.push({
-        key: 'threshold',
-        label: t('facts.threshold'),
-        value: t(intro.thresholdInclusive ? 'facts.thresholdFrom' : 'facts.thresholdAbove', {
-          score: intro.approvalThreshold,
-        }),
-      });
-    }
-    if (intro.dueDate) {
-      facts.push({ key: 'due', label: t('facts.due'), value: this.formatDate(intro.dueDate) });
-    }
-    if (intro.xp !== null) {
-      facts.push({
-        key: 'xp',
-        label: t('facts.xp'),
-        value: t('facts.xpValue', { amount: intro.xp }),
-      });
-    }
-    if (intro.coins !== null) {
-      facts.push({
-        key: 'coins',
-        label: t('facts.coins'),
-        value: t('facts.coinsValue', { amount: intro.coins }),
-      });
-    }
-    return facts;
+    return introFacts(intro, t, this.introRules(), value => this.formatDate(value));
   });
 
   /** Opens (or resumes) the attempt with the same command the roadmap node used to send. */
@@ -578,6 +539,7 @@ export class ChallengeIntroPageComponent {
       nodeId,
       challengeId,
       nodeType,
+      introRules: this.introRules(),
       sectionId,
       livesPolicy: this.livesPolicyKind(),
       // The attempt keeps the origin so its way back is this page and not the world.
@@ -607,32 +569,6 @@ export class ChallengeIntroPageComponent {
   cancelEntry(): void {
     const asked = this.askedEntry();
     if (asked) this.attempts.cancelEntry(asked);
-  }
-
-  /**
-   * Attempts in words. A normal challenge shows how many of its attempts do not consume a life;
-   * an exam keeps a hard total and never pays with a life.
-   * @param t translator of the introduction keys
-   * @returns the attempts fact value
-   */
-  private attemptsValue(t: (key: string, params?: I18nParams) => string): string {
-    // A recovery node is offered only without lives and gives one back: its budget is not the
-    // normal free/paid series, so the normal attempt copy would be the opposite of its policy.
-    if (this.livesPolicy() === 'RECOVERY') return t('facts.recoveryAttempts');
-    const free = this.effectiveRetries();
-    if (free === null) return t('facts.unlimited');
-    if (this.isExam()) {
-      const total = free + 1;
-      return this.historyReady()
-        ? t('facts.attemptsOf', { used: this.attemptsUsed(), total })
-        : t('facts.attemptsTotal', { total });
-    }
-    if (free === 0) return t('facts.attemptsFreeNone');
-    if (!this.historyReady()) return t('facts.attemptsFreeTotal', { total: free });
-    const used = this.attemptsUsed();
-    return used < free
-      ? t('facts.attemptsFreeOf', { used, total: free })
-      : t('facts.attemptsFreeUsed');
   }
 
   /** Close the backpack with Escape and restore focus to its trigger. */

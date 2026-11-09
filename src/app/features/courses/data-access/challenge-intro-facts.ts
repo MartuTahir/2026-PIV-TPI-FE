@@ -11,22 +11,33 @@ export interface IntroFact {
 /** Translator of the introduction keys (`courses.challengeIntro.*`). */
 export type IntroTranslate = (key: string, params?: I18nParams) => string;
 
-/**
- * Attempts in words: unlimited, used of total once the history is read, or only the total while
- * it is not, so a screen never claims «0 used» it does not know.
- * @param retries attempts the challenge allows, or null when unlimited
- * @param used attempts the student already used, or null while the history is unknown
- * @param t translator of the introduction keys
- * @returns the attempts fact value
- */
-export function introAttemptsValue(
-  retries: number | null,
-  used: number | null,
-  t: IntroTranslate,
-): string {
-  if (retries === null) return t('facts.unlimited');
-  if (used === null) return t('facts.attemptsTotal', { total: retries });
-  return t('facts.attemptsOf', { used, total: retries });
+/** Effective node rules and the student's known attempt history. */
+export interface IntroRules {
+  readonly retries: number | null;
+  readonly timeLimitMinutes: number | null;
+  readonly used: number | null;
+  readonly isExam: boolean;
+  readonly livesPolicy: string | null;
+  readonly itemsAllowed: boolean | null;
+  readonly llmAllowed: boolean;
+}
+
+/** Attempts in the words appropriate to the node's policy. */
+export function introAttemptsValue(rules: IntroRules, t: IntroTranslate): string {
+  if (rules.livesPolicy === 'RECOVERY') return t('facts.recoveryAttempts');
+  const free = rules.retries;
+  if (free === null) return t('facts.unlimited');
+  if (rules.isExam) {
+    const total = free + 1;
+    return rules.used === null
+      ? t('facts.attemptsTotal', { total })
+      : t('facts.attemptsOf', { used: rules.used, total });
+  }
+  if (free === 0) return t('facts.attemptsFreeNone');
+  if (rules.used === null) return t('facts.attemptsFreeTotal', { total: free });
+  return rules.used < free
+    ? t('facts.attemptsFreeOf', { used: rules.used, total: free })
+    : t('facts.attemptsFreeUsed');
 }
 
 /**
@@ -34,25 +45,35 @@ export function introAttemptsValue(
  * introduction and the launch wizard, so both say the same thing with the same words.
  * @param intro the introduction the Motor returned
  * @param t translator of the introduction keys
- * @param attempts the attempts fact value, from {@link introAttemptsValue}
+ * @param rules effective node rules and attempt history
  * @param formatDate formats the due date of the challenge
  * @returns the facts, in display order
  */
 export function introFacts(
   intro: ChallengeIntro,
   t: IntroTranslate,
-  attempts: string,
+  rules: IntroRules,
   formatDate: (value: string) => string,
 ): IntroFact[] {
   const facts: IntroFact[] = [];
-  facts.push({ key: 'attempts', label: t('facts.attempts'), value: attempts });
+  facts.push({
+    key: 'attempts',
+    label: t(
+      rules.livesPolicy === 'RECOVERY'
+        ? 'facts.lives'
+        : rules.isExam
+          ? 'facts.attempts'
+          : 'facts.freeAttempts',
+    ),
+    value: introAttemptsValue(rules, t),
+  });
   facts.push({
     key: 'time',
     label: t('facts.time'),
     value:
-      intro.timeLimitMinutes === null
+      rules.timeLimitMinutes === null || rules.timeLimitMinutes === 0
         ? t('facts.noTimeLimit')
-        : t('facts.minutes', { minutes: intro.timeLimitMinutes }),
+        : t('facts.minutes', { minutes: rules.timeLimitMinutes }),
   });
   if (intro.approvalThreshold !== null) {
     facts.push({

@@ -348,7 +348,6 @@ export class PracticalAttemptPageComponent {
     return value?.id === this.attemptId() ? value : undefined;
   });
 
-  private readonly launchHandoff = inject(PracticalLaunchHandoff);
   private readonly wizardProgress = inject(LaunchWizardProgressService);
   /**
    * The attempt comes from the preparing screen, and its challenge is not known to be solved
@@ -356,13 +355,8 @@ export class PracticalAttemptPageComponent {
    * the student goes from the preparing screen to the attempt without a loading screen in between.
    * The reads still run, and an attempt that turns out to be solved in the browser takes over.
    */
-  readonly launchedHere = computed(
-    () =>
-      this.wizardProgress.showsWizardAtOnce(
-        this.launchHandoff.launchedChallengeOf(this.attemptId()),
-      ) &&
-      !this.inlineMode() &&
-      !this.view(),
+  readonly launchedHere = computed(() =>
+    this.wizardProgress.showsWizardAtOnce(this.handoff.launchedChallengeOf(this.attemptId())),
   );
   /**
    * Challenge being opened, as the opening names it: the one the preparing screen follows, or

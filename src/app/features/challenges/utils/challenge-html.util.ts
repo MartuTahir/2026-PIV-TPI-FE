@@ -82,8 +82,36 @@ const ALLOWED_CSS_PROPERTIES = new Set([
 ]);
 const ALLOWED_DISPLAY =
   /^(?:block|inline|inline-block|flex|inline-flex|grid|table|table-row|table-cell|list-item)$/i;
-const FORBIDDEN_CSS_VALUE =
-  /url\s*\(|expression|javascript:|@import|behavio(?:u)?r|binding|var\s*\(|[\\<>]/i;
+const FORBIDDEN_CSS_VALUE = /expression|javascript:|@import|behavio(?:u)?r|binding|\/\*|[\\<>]/i;
+const ALLOWED_CSS_FUNCTIONS = new Set([
+  'rgb',
+  'rgba',
+  'hsl',
+  'hsla',
+  'hwb',
+  'lab',
+  'lch',
+  'oklab',
+  'oklch',
+  'color',
+  'color-mix',
+  'linear-gradient',
+  'radial-gradient',
+  'conic-gradient',
+  'repeating-linear-gradient',
+  'repeating-radial-gradient',
+  'repeating-conic-gradient',
+  'calc',
+  'min',
+  'max',
+  'clamp',
+]);
+
+function hasUnsafeCssFunction(value: string): boolean {
+  return Array.from(value.matchAll(/([a-z_][\w-]*)\s*\(/gi)).some(
+    match => !ALLOWED_CSS_FUNCTIONS.has(match[1].toLowerCase()),
+  );
+}
 
 /** Keeps only the safe declarations of an inline style attribute. */
 export function sanitizeStyle(style: string): string {
@@ -97,7 +125,7 @@ export function sanitizeStyle(style: string): string {
       .trim()
       .replace(/\s*!important\s*$/i, '');
     if (!ALLOWED_CSS_PROPERTIES.has(property) || !value || value.length > 200) continue;
-    if (FORBIDDEN_CSS_VALUE.test(value)) continue;
+    if (FORBIDDEN_CSS_VALUE.test(value) || hasUnsafeCssFunction(value)) continue;
     if (property === 'display' && !ALLOWED_DISPLAY.test(value)) continue;
     kept.push(`${property}:${value}`);
   }
@@ -359,7 +387,29 @@ export function hasOwnBackground(description: string | null | undefined): boolea
   return /^\s*<[a-z][a-z0-9]*\b[^>]*\sstyle\s*=\s*["'][^"']*background/i.test(description ?? '');
 }
 
-const SOLID_COLOR = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\([\d\s.,%/-]+\)|[a-z]{3,20})$/i;
+// Only opaque hexadecimal colors can be evaluated independently of the document and theme.
+const SOLID_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function luminance(color: string): number {
+  const hex =
+    color.length === 4 ? [...color.slice(1)].map(char => char + char).join('') : color.slice(1);
+  const channels = [0, 2, 4].map(index => {
+    const value = parseInt(hex.slice(index, index + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function hasThemeTextContrast(color: string): boolean {
+  const background = luminance(color);
+  // Kit text-primary in light and dark themes. Check both for live theme changes.
+  return ['#1e293b', '#f8fafc'].every(text => {
+    const foreground = luminance(text);
+    return (
+      (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05) >= 4.5
+    );
+  });
+}
 
 /**
  * The solid background color the professor's page sets on its first element, or null when there is
@@ -377,7 +427,11 @@ export function ownBackgroundColor(description: string | null | undefined): stri
     const colon = declaration.indexOf(':');
     const property = declaration.slice(0, colon).trim();
     const value = declaration.slice(colon + 1).trim();
-    if ((property === 'background' || property === 'background-color') && SOLID_COLOR.test(value)) {
+    if (
+      (property === 'background' || property === 'background-color') &&
+      SOLID_COLOR.test(value) &&
+      hasThemeTextContrast(value)
+    ) {
       return value;
     }
   }

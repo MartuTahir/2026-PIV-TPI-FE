@@ -50,8 +50,8 @@ import { hasOwnBackground } from '../../../utils/challenge-html.util';
 import { ChallengeDescriptionComponent } from '../../../ui/challenge-description/challenge-description.component';
 import { AttemptLaunchBriefComponent } from '../attempt-launch-brief/attempt-launch-brief.component';
 import { IntroFact } from '../../../../courses/data-access/challenge-intro-facts';
-import { LaunchBriefChip } from '../launch-hero/launch-hero.component';
-import { LaunchShellOption } from '../launch-flow/launch-flow.component';
+import { LaunchBriefChip } from '../../data-access/launch-brief';
+import { LaunchShellOption } from '../../data-access/launch-brief';
 import { LaunchHelpComponent } from '../launch-help/launch-help.component';
 import { BugGuardComponent } from '../bug-guard/bug-guard.component';
 import { LaunchOs } from '../launch-short-command/launch-short-command.component';
@@ -242,14 +242,14 @@ const SPIN_MS = 900;
                     </generic-callout>
                   } @else {
                     <ng-content select="[wizardStatement]">
-                      @if (introStatement(); as consigna) {
+                      @if (introStatement(); as assignment) {
                         <!-- The professor's statement, as the introduction showed it. -->
                         <div
-                          class="consigna"
-                          data-testid="wizard-consigna"
+                          class="assignment"
+                          data-testid="wizard-assignment"
                           [class.framed]="framedStatement()"
                         >
-                          <app-challenge-description [description]="consigna" />
+                          <app-challenge-description [description]="assignment" />
                         </div>
                       } @else {
                         <app-attempt-launch-brief
@@ -1075,12 +1075,6 @@ export class LaunchWizardComponent {
     effect(() => {
       if (this.pendingFailed()) {
         untracked(() => this.stage.set(LAST_STAGE));
-      }
-    });
-    // While the attempt opens on another screen there are no levels to walk: the statement stays.
-    effect(() => {
-      if (this.opening()) {
-        untracked(() => this.stage.set(0));
       }
     });
     this.destroyRef.onDestroy(() => clearTimeout(this.spinTimer));

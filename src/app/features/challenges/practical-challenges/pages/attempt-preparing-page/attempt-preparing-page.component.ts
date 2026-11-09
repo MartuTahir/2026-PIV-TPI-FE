@@ -19,6 +19,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericPageLoading, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { buildPullCommand } from '../../data-access/run-command';
 import { PracticalEnvironmentService } from '../../data-access/practical-environment.service';
 import { PracticalInstallCommandService } from '../../data-access/practical-install-command.service';
@@ -40,7 +42,7 @@ import { rendersStatementAsMarkdown } from '../../data-access/statement-preview'
 import { ViewportService } from '../../data-access/viewport.service';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchWizardComponent } from '../../ui/launch-wizard/launch-wizard.component';
-import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component';
+import { challengeBriefChips } from '../../data-access/launch-brief';
 
 /**
  * Launch screen shown while the attempt is still being created (`challenges/practical/launch/:desafioId`).
@@ -58,6 +60,7 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
 @Component({
   selector: 'app-attempt-preparing-page',
   imports: [
+    BackLinkComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
@@ -68,13 +71,24 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
   ],
   template: `
     <section class="page preparing-page">
-      @if (opening()) {
+      <app-back-link
+        [to]="returnLink?.target ?? coursesTarget"
+        [label]="
+          (returnLink?.kind === 'course'
+            ? 'practicalAttempt.backToCourse'
+            : returnLink
+              ? 'practicalAttempt.backToRoadmap'
+              : 'attemptPreparing.toCourses'
+          ) | t
+        "
+      />
+      @if (opening() && inlineChallenge()) {
         <generic-page-loading
           [title]="'attemptPreparing.opening' | t"
           [loading]="true"
           data-testid="preparing-inline"
         />
-      } @else if (!isDesktop() && !inlineChallenge()) {
+      } @else if (!isDesktop() && !inlineChallenge() && !detailLoading()) {
         <app-desktop-only-notice />
       } @else if (progress(); as current) {
         <app-launch-wizard
@@ -185,6 +199,11 @@ export class AttemptPreparingPageComponent {
   /** Challenge being opened, bound from the `launch/:desafioId` route parameter. */
   readonly desafioId = input<string>();
 
+  readonly coursesTarget = ['/courses'];
+  get returnLink(): AttemptReturnLink | null {
+    return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
+  }
+
   readonly isDesktop = this.viewport.isDesktop;
   readonly troubles = computed(() => {
     this.i18n.lang();
@@ -217,6 +236,10 @@ export class AttemptPreparingPageComponent {
   protected readonly summary = launchIntroSummary(
     () => this.route.snapshot.queryParamMap.get('courseId') ?? undefined,
     () => this.desafioId(),
+    () =>
+      this.handoff.progress()?.challengeId === this.desafioId()
+        ? this.handoff.introRulesOf()
+        : undefined,
   );
   /** The request behind this page, or null when the page was opened without one. */
   readonly progress = computed(() => {

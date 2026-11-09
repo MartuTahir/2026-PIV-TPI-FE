@@ -6,6 +6,7 @@ import {
   isHtmlDescription,
   legacyPlainToHtml,
   normalizeDescription,
+  ownBackgroundColor,
   safeChallengeUrl,
   sanitizeDescriptionHtml,
 } from './challenge-html.util';
@@ -134,6 +135,44 @@ describe('rich HTML descriptions', () => {
     expect(sanitizeStyle('display:flex;display:inline-block')).toBe(
       'display:flex;display:inline-block',
     );
+  });
+
+  it('rejects resource-loading and unknown CSS functions, including nested functions', () => {
+    for (const value of [
+      "image-set('https://evil.example/p.png' 1x)",
+      "-webkit-image-set('https://evil.example/p.png' 1x)",
+      "src('https://evil.example/p.png')",
+      "image('https://evil.example/p.png')",
+      "cross-fade('https://evil.example/p.png', red)",
+      'linear-gradient(red, image-set("https://evil.example/p.png" 1x))',
+      'element(#external)',
+    ]) {
+      expect(sanitizeStyle(`background-image:${value};color:red`)).toBe('color:red');
+    }
+    expect(
+      sanitizeStyle('background:linear-gradient(rgb(1, 2, 3), #fff);width:calc(100% - 2px)'),
+    ).toBe('background:linear-gradient(rgb(1, 2, 3), #fff);width:calc(100% - 2px)');
+  });
+
+  it('never paints the shell with transparent, invalid, or insufficient-contrast colors', () => {
+    for (const color of [
+      'transparent',
+      'inherit',
+      'initial',
+      'unset',
+      'revert',
+      'revert-layer',
+      'currentcolor',
+      'notacolor',
+      '#12345',
+      '#fff8',
+      '#ffffff',
+      '#000000',
+      '#888888',
+      'rgba(0,0,0,0.5)',
+    ]) {
+      expect(ownBackgroundColor(`<div style="background:${color}">x</div>`)).toBeNull();
+    }
   });
 
   it('keeps headings level one to six', () => {

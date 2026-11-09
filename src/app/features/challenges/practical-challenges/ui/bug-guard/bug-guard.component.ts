@@ -47,7 +47,7 @@ interface Bug {
         (keydown)="key($event, true)"
         (keyup)="key($event, false)"
         (focus)="activate()"
-        (blur)="pause()"
+        (blur)="onCanvasBlur($event, pauseButton)"
         (pointerdown)="pointerDown()"
       ></canvas>
       @if (paused()) {
@@ -82,6 +82,7 @@ interface Bug {
         <span class="loading">◌ {{ 'attemptLaunch.wizard.bugGuard.loading' | t }}</span>
         <div>
           <button
+            #pauseButton
             genericButton
             (click)="toggle()"
             [attr.aria-label]="
@@ -113,14 +114,13 @@ interface Bug {
       .game {
         position: relative;
         overflow: hidden;
-        border: 1px solid #2a303c;
+        border: 1px solid var(--tpi-border);
         border-radius: 4px;
-        background: #0f1117;
-        color: #f8fafc;
+        background: var(--tpi-bg);
+        color: var(--tpi-text);
         min-width: 0;
-        font:
-          12px ui-monospace,
-          monospace;
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
       }
       header,
       footer {
@@ -145,13 +145,13 @@ interface Bug {
         width: 6px;
         height: 6px;
         border-radius: 50%;
-        background: #38bdf8;
+        background: var(--tpi-primary);
         margin-right: 7px;
       }
       small,
       .loading {
-        color: #94a3b8;
-        font-size: 10px;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-micro);
       }
       canvas {
         display: block;
@@ -160,7 +160,7 @@ interface Bug {
         outline: none;
       }
       canvas:focus-visible {
-        box-shadow: inset 0 0 0 2px #38bdf8;
+        box-shadow: inset 0 0 0 2px var(--tpi-primary);
       }
       .overlay {
         position: absolute;
@@ -170,32 +170,32 @@ interface Bug {
         align-items: center;
         justify-content: center;
         gap: 10px;
-        background: #0f1117d9;
+        background: var(--tpi-surface);
         text-align: center;
         padding: 12px;
       }
       .overlay b {
-        font-size: clamp(15px, 2vw, 20px);
+        font-size: var(--fs-title-3);
       }
       .overlay span {
-        font-size: 11px;
-        color: #94a3b8;
+        font-size: var(--fs-micro);
+        color: var(--tpi-text-secondary);
       }
       button {
         cursor: pointer;
-        border: 1px solid #2a303c;
-        background: #1e222d;
-        color: #f8fafc;
+        border: 1px solid var(--tpi-border);
+        background: var(--tpi-surface);
+        color: var(--tpi-text);
         border-radius: 7px;
         padding: 7px 12px;
         font: inherit;
         pointer-events: auto;
       }
       button:hover {
-        background: #2a303c;
+        background: var(--tpi-surface-subtle);
       }
       button:focus-visible {
-        outline: 2px solid #38bdf8;
+        outline: 2px solid var(--tpi-primary);
         outline-offset: 2px;
       }
       footer div {
@@ -203,8 +203,8 @@ interface Bug {
         gap: 6px;
       }
       .overlay button {
-        background: #38bdf8;
-        color: #03131f;
+        background: var(--tpi-primary);
+        color: var(--tpi-surface);
         border: 0;
         padding: 11px 16px;
       }
@@ -270,6 +270,10 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
   pause() {
     this.paused.set(true);
     this.keys.clear();
+  }
+  onCanvasBlur(event: FocusEvent, pauseButton: HTMLButtonElement): void {
+    this.keys.clear();
+    if (event.relatedTarget !== pauseButton) this.pause();
   }
   pointerDown(): void {
     this.idle = 0;
@@ -405,11 +409,7 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
       }
       if (b.y > h - 143) {
         this.files[b.target] = false;
-        this.sounds.play(
-          this.files.every((file, index) => (index === b.target ? false : !file))
-            ? 'game-over'
-            : 'file-lost',
-        );
+        this.sounds.play(this.files.every(file => !file) ? 'game-over' : 'file-lost');
         return false;
       }
       return true;
