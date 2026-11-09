@@ -870,6 +870,25 @@ describe('AuthoringFlowPageComponent (next version of a rubric)', () => {
     expect(page.store.savedPrompt()).toBe('Prompt de la plantilla');
   });
 
+  it('keeps the test cases closed until every level has its behavior and example', () => {
+    const { fixture, page } = mount([goldenSet], baseCases, 'scores');
+    const casesStep = (): boolean | undefined =>
+      page.steps().find(step => step.id === 'cases')?.locked;
+    expect(page.levelProblemCount()).toBe(0);
+    expect(casesStep()).toBe(false);
+
+    page.store.step.set('levels');
+    page.store.updateLevel(0, 1, { example: '' });
+    fixture.detectChanges();
+
+    expect(page.levelProblemCount()).toBeGreaterThan(0);
+    expect(casesStep()).toBe(true);
+    const next = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ).find(button => button.textContent?.includes('Siguiente: casos de prueba'));
+    expect(next?.querySelector('button')?.disabled).toBe(true);
+  });
+
   it('waits for the saved prompt before it opens the AI request', () => {
     const source = new Subject<string | null>();
     const { page } = mount([goldenSet], baseCases, 'ai', null, source);

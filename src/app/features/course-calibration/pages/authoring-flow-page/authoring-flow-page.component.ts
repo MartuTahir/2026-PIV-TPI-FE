@@ -519,7 +519,8 @@ export class AuthoringFlowPageComponent {
     const reachable = (step: AuthoringStep): boolean => {
       if (step === 'criteria') return true;
       if (step === 'request') return this.mode() === 'external' && !this.store.block();
-      return this.store.draftReady();
+      // The test cases wait for every level and example, whichever way the levels were written.
+      return this.store.draftReady() && (step !== 'cases' || this.levelProblemCount() === 0);
     };
     return this.visibleSteps().map((step, index) => ({
       id: step,

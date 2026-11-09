@@ -185,7 +185,11 @@
                   }}
                 </span>
               }
-              <generic-button variant="primary" (click)="store.step.set('cases')">
+              <generic-button
+                variant="primary"
+                [disabled]="levelProblemCount() > 0"
+                (click)="store.step.set('cases')"
+              >
                 {{ 'calibrationFlow.levels.toCases' | t }}
               </generic-button>
             </span>
