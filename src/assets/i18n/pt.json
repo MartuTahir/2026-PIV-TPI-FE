@@ -11398,6 +11398,7 @@
         "riskHint": "Sem seleção, todos os níveis são incluídos.",
         "surveyMetricsHint": "As métricas de pesquisa são calculadas por curso, com a pesquisa já encerrada. O período do relatório não se aplica a elas.",
         "outcomeMetricsHint": "Promoção e abandono são calculados por curso, com a coorte já arquivada. O período do relatório não se aplica a eles.",
+        "courseRequiredHint": "Com o seu perfil, os relatórios são gerados um curso por vez: ver todos os cursos juntos é só para administradores.",
         "assignmentMetricsHint": "As entregas atrasadas são calculadas por curso com o que o Práticos informa e atualizadas a cada poucos minutos. O período do relatório não se aplica a elas.",
         "cohortGroupByHint": "Com métricas de pesquisa, promoção, abandono ou entregas atrasadas só é possível agrupar por curso: cada uma é calculada sobre a coorte de um curso.",
         "cohortRiskHint": "As métricas de pesquisa, promoção, abandono e entregas atrasadas não podem ser filtradas por nível de risco, para que não sejam cruzadas com subgrupos de alunos.",
@@ -11581,6 +11582,16 @@
       },
       "error": {
         "title": "Não foi possível concluir a exportação"
+      },
+      "noData": {
+        "intro": "O arquivo não foi gerado: o relatório não tem dados para mostrar.",
+        "unavailable": "Estas métricas ainda não podem ser calculadas: {{ metrics }}.",
+        "survey": "As métricas de pesquisa só mostram cursos com a pesquisa encerrada e respondida por pelo menos {{ minimum }} pessoas.",
+        "outcome": "A taxa de promoção e a de abandono só existem para cursos arquivados, com pelo menos {{ minimum }} matrículas validadas.",
+        "assignments": "As entregas atrasadas vêm do Práticos: um curso sem tentativas, ou ainda não atualizado, fica vazio.",
+        "activity": "Não há atividade registrada dos alunos no período escolhido.",
+        "advice": "Tente outro curso ou período, ou remova essas métricas do relatório.",
+        "adviceUnavailable": "Remova-as do relatório ou espere até que estejam disponíveis."
       },
       "errors": {
         "forbiddenCourse": "Você não tem acesso aos relatórios desse curso.",

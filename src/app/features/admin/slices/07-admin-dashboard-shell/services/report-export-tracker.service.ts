@@ -20,6 +20,7 @@ import {
   reportExportFileStamp,
   reportExportLabelKey,
 } from './report-export.models';
+import { exportNoDataMessage } from './report-export-no-data';
 import { ExportFollowTimeoutError, ReportExportService } from './report-export.service';
 
 /** Code of the backend when a report has no rows to export (422). */
@@ -249,7 +250,7 @@ export class ReportExportTracker {
     const status = statusOf(error);
     // A report with no rows is refused when it is requested, so the person reads why before any file exists.
     if (error instanceof ApiError && error.code === NO_DATA_CODE) {
-      return backofficeErrorText(error, this.i18n).message;
+      return exportNoDataMessage(error, request.config, this.i18n);
     }
     if (needsDefinition(request.exportType) && (status === 400 || status === 422)) {
       return backofficeErrorText(error, this.i18n).message;

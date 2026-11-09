@@ -11398,6 +11398,7 @@
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
         "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
+        "courseRequiredHint": "With your role, reports are generated one course at a time: viewing all courses together is for administrators only.",
         "assignmentMetricsHint": "Late submissions are calculated per course from what Practicals reports and refreshed every few minutes. The report period does not apply to them.",
         "cohortGroupByHint": "With survey, promotion, dropout or late submissions metrics you can only group by course: each one is calculated on the cohort of a course.",
         "cohortRiskHint": "Survey, promotion, dropout and late submissions metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
@@ -11581,6 +11582,16 @@
       },
       "error": {
         "title": "The export could not be completed"
+      },
+      "noData": {
+        "intro": "The file was not generated: the report has no data to show.",
+        "unavailable": "These metrics cannot be calculated yet: {{ metrics }}.",
+        "survey": "Survey metrics only show courses whose survey is closed and that at least {{ minimum }} people answered.",
+        "outcome": "Promotion and dropout rates only exist for archived courses with at least {{ minimum }} validated enrollments.",
+        "assignments": "Late submissions come from Practicals: a course with no attempts, or not refreshed yet, stays empty.",
+        "activity": "There is no recorded student activity in the chosen period.",
+        "advice": "Try another course or period, or remove those metrics from the report.",
+        "adviceUnavailable": "Remove them from the report or wait until they are available."
       },
       "errors": {
         "forbiddenCourse": "You do not have access to the reports of that course.",

@@ -11401,6 +11401,7 @@
         "riskHint": "Sin selección se incluyen todos los niveles.",
         "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
         "outcomeMetricsHint": "Promoción y abandono se calculan por curso, con su cohorte ya archivada. El período del reporte no se aplica a ellas.",
+        "courseRequiredHint": "Con tu rol los reportes se generan de a un curso: ver todos los cursos juntos es solo para administradores.",
         "assignmentMetricsHint": "Las entregas tardías se calculan por curso con lo que informa Prácticos y se actualizan cada pocos minutos. El período del reporte no se aplica a ellas.",
         "cohortGroupByHint": "Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.",
         "cohortRiskHint": "Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
@@ -11584,6 +11585,16 @@
       },
       "error": {
         "title": "No se pudo completar el export"
+      },
+      "noData": {
+        "intro": "No se generó el archivo: el reporte no tiene datos para mostrar.",
+        "unavailable": "Todavía no se pueden calcular estas métricas: {{ metrics }}.",
+        "survey": "Las métricas de encuesta solo muestran los cursos con la encuesta cerrada y al menos {{ minimum }} personas que la respondieron.",
+        "outcome": "La tasa de promoción y la de abandono solo existen para cursos archivados, con al menos {{ minimum }} matrículas validadas.",
+        "assignments": "Las entregas tardías vienen de Prácticos: un curso sin intentos, o que todavía no se actualizó, queda vacío.",
+        "activity": "No hay actividad registrada de los alumnos en el período elegido.",
+        "advice": "Probá con otro curso o período, o quitá esas métricas del reporte.",
+        "adviceUnavailable": "Quitalas del reporte o esperá a que estén disponibles."
       },
       "errors": {
         "forbiddenCourse": "No tenés acceso a los reportes de ese curso.",
