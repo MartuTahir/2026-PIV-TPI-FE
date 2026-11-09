@@ -21,7 +21,7 @@ describe('CourseMarketHeaderComponent', () => {
   }
 
   function nav(): HTMLElement | null {
-    return element().querySelector('nav[aria-label="Secciones del mercado del curso"]');
+    return element().querySelector('nav[aria-label="Secciones de la tienda del curso"]');
   }
 
   function tabs(): HTMLAnchorElement[] {
@@ -81,7 +81,7 @@ describe('CourseMarketHeaderComponent', () => {
     await TestBed.inject(Router).navigateByUrl('/courses/c-1/market/offers/42');
     fixture.detectChanges();
 
-    expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
+    expect(element().querySelector('h1')?.textContent).toContain('Catálogo · Curso uno');
     expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
   });
 
@@ -215,7 +215,7 @@ describe('CourseMarketHeaderComponent', () => {
       const bar = element().querySelector('generic-nav-tabs');
 
       expect(bar?.querySelector('nav')?.getAttribute('aria-label')).toBe(
-        'Secciones del mercado del curso',
+        'Secciones de la tienda del curso',
       );
       expect(bar?.querySelectorAll('a.tpi-tab').length).toBe(5);
       expect(element().querySelector('nav.tpi-tabs:not(generic-nav-tabs nav)')).toBeNull();
@@ -226,7 +226,7 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.textContent?.trim())).toEqual([
         'Vitrina',
-        'Tienda',
+        'Catálogo',
         'Subastas',
         'Metas colaborativas',
         'Cofres',
