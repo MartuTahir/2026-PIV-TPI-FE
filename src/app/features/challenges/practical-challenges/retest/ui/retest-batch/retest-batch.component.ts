@@ -256,7 +256,7 @@ export class RetestBatchComponent {
       { key: 'change', header: this.i18n.t('challengeRetest.batch.column.change') },
       { key: 'status', header: this.i18n.t('challengeRetest.batch.column.status') },
     ];
-    if (this.batch().confirmedAt === null) {
+    if (this.batch().confirmedAt == null) {
       columns.push({ key: 'exclude', header: this.i18n.t('challengeRetest.batch.column.exclude') });
     }
     return columns;
@@ -266,9 +266,9 @@ export class RetestBatchComponent {
     (this.batch().items ?? []).map(item => ({
       id: item.attemptId,
       student: this.students()[item.attemptId] ?? item.attemptId,
-      previous: item.previousQuality === null ? '—' : item.previousQuality.toFixed(2),
+      previous: item.previousQuality == null ? '—' : item.previousQuality.toFixed(2),
       proposed:
-        item.proposedQuality === null
+        item.proposedQuality == null
           ? this.i18n.t('challengeRetest.batch.noNewGrade')
           : item.proposedQuality.toFixed(2),
       change: item.change,
@@ -276,8 +276,8 @@ export class RetestBatchComponent {
       reason: item.reasonCode,
       ai: item.aiState,
       detail: item.failureDetail,
-      retryable: this.batch().confirmedAt === null && canRetry(item),
-      excludable: this.batch().confirmedAt === null && item.proposedQuality !== null,
+      retryable: this.batch().confirmedAt == null && canRetry(item),
+      excludable: this.batch().confirmedAt == null && item.proposedQuality != null,
     })),
   );
 

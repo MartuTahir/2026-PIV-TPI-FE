@@ -18,6 +18,7 @@ import {
   CreateRetestRequest,
   RetestBatch,
   RetestCandidate,
+  RetestItem,
   RetestSummary,
 } from '../../data-access/challenge-retest.models';
 import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
@@ -76,6 +77,39 @@ const batch = (overrides: Partial<RetestBatch> = {}): RetestBatch => ({
   confirmedAt: null,
   summary: summary(),
   items: [],
+  ...overrides,
+});
+
+/**
+ * A batch as the deployed backend sends an open one: `confirmed_at` and `confirmed_by_user_id` are absent
+ * instead of null, and so is every other nullable field it omits.
+ */
+const wireOpenBatch = (overrides: Partial<RetestBatch> = {}): RetestBatch => {
+  const value = { ...batch(overrides) } as Record<string, unknown>;
+  if (value['confirmedAt'] == null) {
+    delete value['confirmedAt'];
+  }
+  if (value['confirmedByUserId'] == null) {
+    delete value['confirmedByUserId'];
+  }
+  return value as unknown as RetestBatch;
+};
+
+const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
+  attemptId: 'attempt-1',
+  gradingKind: 'ENGINE',
+  status: 'DISPATCHED',
+  reasonCode: null,
+  previousQuality: 60,
+  previousRevision: 1,
+  runStatus: 'COMPLETED',
+  proposedQuality: 80,
+  change: 'UP',
+  regradeId: null,
+  adjustmentId: null,
+  aiState: null,
+  aiCalls: null,
+  failureDetail: null,
   ...overrides,
 });
 
@@ -318,6 +352,28 @@ describe('ChallengeRetestPageComponent', () => {
     expect(service.batch.mock.calls.length).toBe(readsWhenFinished);
   });
 
+  it('keeps polling an open batch that arrived without confirmed_at while the AI is scoring', async () => {
+    const aiRunning = wireOpenBatch({
+      summary: summary({ finished: true }),
+      items: [item({ aiState: 'RUNNING' })],
+    });
+    const finished = wireOpenBatch({ summary: summary({ finished: true }) });
+    service.batch.mockReturnValueOnce(of(aiRunning)).mockReturnValue(of(finished));
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.batch).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(service.batch).toHaveBeenCalledTimes(2);
+    expect(page.batch()?.summary?.finished).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(POLL_MS * 4);
+    expect(service.batch).toHaveBeenCalledTimes(2);
+  });
+
   it('authorizes the AI spend of the batch and watches it while the AI scores', () => {
     create();
     page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 3, finished: false }) }));
@@ -386,6 +442,25 @@ describe('ChallengeRetestPageComponent', () => {
     create();
 
     expect(service.batches).toHaveBeenCalledWith(CHALLENGE);
+    expect(service.batch).toHaveBeenCalledWith(CHALLENGE, 'batch-2');
+    expect(page.batch()?.batchId).toBe('batch-2');
+  });
+
+  it('recovers the newest open batch when the wire omits confirmed_at, as the deployed backend sends it', () => {
+    service.batches.mockReturnValue(
+      of({
+        batches: [
+          wireOpenBatch({ batchId: 'batch-2' }),
+          batch({ batchId: 'batch-1', confirmedAt: '2026-10-30T13:00:00Z' }),
+        ],
+      }),
+    );
+    service.batch.mockImplementation((_challenge: string, id: string) =>
+      of(wireOpenBatch({ batchId: id })),
+    );
+
+    create();
+
     expect(service.batch).toHaveBeenCalledWith(CHALLENGE, 'batch-2');
     expect(page.batch()?.batchId).toBe('batch-2');
   });

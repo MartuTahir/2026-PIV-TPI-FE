@@ -331,7 +331,7 @@ export class ChallengeRetestPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: response => {
-          const open = response.batches.find(candidate => candidate.confirmedAt === null);
+          const open = response.batches.find(candidate => candidate.confirmedAt == null);
           if (open !== undefined) {
             this.openBatch(open.batchId);
           }

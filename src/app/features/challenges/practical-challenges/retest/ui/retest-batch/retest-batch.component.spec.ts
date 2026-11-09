@@ -1,0 +1,107 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { RetestBatch, RetestItem, RetestSummary } from '../../data-access/challenge-retest.models';
+import { RetestBatchComponent } from './retest-batch.component';
+
+const summary = (overrides: Partial<RetestSummary> = {}): RetestSummary => ({
+  total: 1,
+  waiting: 0,
+  running: 0,
+  ready: 1,
+  rising: 1,
+  falling: 0,
+  unchanged: 0,
+  noLongerCompiling: 0,
+  failed: 0,
+  skipped: 0,
+  firstGraded: 0,
+  awaitingAi: 0,
+  aiCalls: 0,
+  finished: true,
+  ...overrides,
+});
+
+const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
+  attemptId: 'attempt-1',
+  gradingKind: 'ENGINE',
+  status: 'DISPATCHED',
+  reasonCode: null,
+  previousQuality: 60,
+  previousRevision: 1,
+  runStatus: 'COMPLETED',
+  proposedQuality: 80,
+  change: 'UP',
+  regradeId: null,
+  adjustmentId: null,
+  aiState: null,
+  aiCalls: null,
+  failureDetail: null,
+  ...overrides,
+});
+
+const batch = (overrides: Partial<RetestBatch> = {}): RetestBatch => ({
+  batchId: 'batch-1',
+  challengeId: 'challenge-1',
+  testsSha: 'c'.repeat(40),
+  reason: 'Fixed case 3',
+  llmPolicy: 'KEEP',
+  rubricMode: 'PINNED',
+  requestedByUserId: 'professor-1',
+  requestedAt: '2026-10-30T12:00:00Z',
+  confirmedByUserId: null,
+  confirmedAt: null,
+  summary: summary(),
+  items: [item()],
+  ...overrides,
+});
+
+/** A batch as the deployed backend sends an open one: the nullable header keys are absent, not null. */
+const wireOpenBatch = (overrides: Partial<RetestBatch> = {}): RetestBatch => {
+  const value = { ...batch(overrides) } as Record<string, unknown>;
+  if (value['confirmedAt'] == null) {
+    delete value['confirmedAt'];
+  }
+  if (value['confirmedByUserId'] == null) {
+    delete value['confirmedByUserId'];
+  }
+  return value as unknown as RetestBatch;
+};
+
+describe('RetestBatchComponent', () => {
+  let fixture: ComponentFixture<RetestBatchComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
+  function render(value: RetestBatch): string {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput('batch', value);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('offers the confirmation and the exclude column for a finished open batch whose confirmed_at is absent', () => {
+    const text = render(wireOpenBatch());
+
+    expect(text).toContain('Confirmar y aplicar las notas');
+    expect(text).toContain('Dejar afuera');
+  });
+
+  it('offers neither the confirmation nor the exclude column once the batch is confirmed', () => {
+    const text = render(wireOpenBatch({ confirmedAt: '2026-10-30T13:00:00Z' }));
+
+    expect(text).not.toContain('Confirmar y aplicar las notas');
+    expect(text).not.toContain('Dejar afuera');
+  });
+
+  it('says "Sin nota nueva" when the proposed grade arrived missing instead of null', () => {
+    const proposedMissing = { ...item(), proposedQuality: undefined } as unknown as RetestItem;
+    const text = render(wireOpenBatch({ items: [proposedMissing] }));
+
+    expect(text).toContain('Sin nota nueva');
+  });
+});
