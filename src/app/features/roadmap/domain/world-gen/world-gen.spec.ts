@@ -421,20 +421,15 @@ describe('world-gen v2 (world per section)', () => {
     const maxR = Math.max(...rs);
     expect(maxR - minR).toBeGreaterThanOrEqual(2);
 
-    // Contains forks (D, E or F) and curves (B or C)
-    const forks = w.roads.filter(
-      r =>
-        r.model.includes('hex_road_D') ||
-        r.model.includes('hex_road_E') ||
-        r.model.includes('hex_road_F'),
-    );
+    // Contains forks (D through L) and curves (B or C)
+    const forks = w.roads.filter(r => /hex_road_[D-L]\.gltf$/.test(r.model));
     expect(forks.length).toBeGreaterThanOrEqual(2);
     const curves = w.roads.filter(
       r => r.model.includes('hex_road_B') || r.model.includes('hex_road_C'),
     );
     expect(curves.length).toBeGreaterThanOrEqual(2);
 
-    // All the road tiles have valid modular models (A, B, C, D, E, F, M)
+    // All the road tiles have valid modular models (A through M)
     const validModels = [
       'hex_road_A',
       'hex_road_B',
@@ -442,6 +437,12 @@ describe('world-gen v2 (world per section)', () => {
       'hex_road_D',
       'hex_road_E',
       'hex_road_F',
+      'hex_road_G',
+      'hex_road_H',
+      'hex_road_I',
+      'hex_road_J',
+      'hex_road_K',
+      'hex_road_L',
       'hex_road_M',
     ];
     for (const r of w.roads) {

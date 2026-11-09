@@ -62,6 +62,22 @@ describe('reward chest area', () => {
           expect(visited.has(key(tile)), `unreachable ${biome} ${seed}: ${key(tile)}`).toBe(true);
         }
         expect(new Set(layout.roads.map(key)).size).toBe(layout.roads.length);
+        const roadKeys = new Set(layout.roads.map(key));
+        const roadVisited = new Set([key(layout.spawn)]);
+        const roadQueue = [layout.spawn];
+        for (const tile of roadQueue) {
+          for (const [dq, dr] of NB) {
+            const next = { q: tile.q + dq, r: tile.r + dr };
+            if (roadKeys.has(key(next)) && !roadVisited.has(key(next))) {
+              roadVisited.add(key(next));
+              roadQueue.push(next);
+            }
+          }
+        }
+        expect(roadVisited.has(key(area.entry)), 'shore approach must have a road').toBe(true);
+        expect(roadVisited.has(key(area.connection[0])), 'chest spur must join the road').toBe(
+          true,
+        );
         expect(area.tiles.length).toBe(7);
         for (const t of [...area.tiles, ...area.connection]) {
           expect(walk.has(key(t))).toBe(true);

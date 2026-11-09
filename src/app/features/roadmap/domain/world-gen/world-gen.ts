@@ -1,4 +1,5 @@
 import { placeRewardChestArea } from './reward-area-placement';
+import { hexPath } from './hex-path';
 import type { Biome, AttachmentType, ChallengeKind, Section } from './world-types';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { LIBRARIAN, type NpcCharacter } from '../npc/npc-dialogue';
@@ -758,7 +759,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
 
   // Select an accessible boundary only after the original island and portals are complete.
-  // All added coordinates are free: no existing land or road is removed or reassigned.
+  // The approach converts existing land to road without changing walkable connectivity.
   const rewardChestArea = placeRewardChestArea({
     walkable: [...tiles.values(), ...roads],
     occupied: [...modules, ...attachments, ...portals, { q: endQ, r: endR }],
@@ -777,31 +778,57 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                 ? 'courtyard'
                 : 'clearing',
   });
+  const approachBlocked = new Set(
+    [...modules, ...attachments, ...portals, { q: endQ, r: endR }].map(t => key(t.q, t.r)),
+  );
+  const shorePath = hexPath(mkDoor, rewardChestArea.entry, {
+    walkable: new Set([...tiles.keys(), ...roadKeySet]),
+    road: roadKeySet,
+    blocked: t => approachBlocked.has(key(t.q, t.r)),
+  });
+  if (!shorePath) throw new Error('Reward chest approach is unreachable from the market');
+  const rewardApproach = [mkDoor, ...shorePath, ...rewardChestArea.connection];
   const rewardReserved = new Set(
-    [...rewardChestArea.tiles, ...rewardChestArea.connection].map(t => key(t.q, t.r)),
+    [...rewardChestArea.tiles, ...rewardApproach].map(t => key(t.q, t.r)),
   );
   const rewardClearance = new Set(rewardReserved);
-  for (const t of [...rewardChestArea.tiles, ...rewardChestArea.connection]) {
+  for (const t of [...rewardChestArea.tiles, ...rewardApproach]) {
     for (const [dq, dr] of NB) rewardClearance.add(key(t.q + dq, t.r + dr));
   }
   for (const k of rewardReserved) taken.add(k);
   for (const t of rewardChestArea.tiles) put(t.q, t.r);
+  for (let i = 1; i < rewardApproach.length; i++) {
+    const a = rewardApproach[i - 1];
+    const b = rewardApproach[i];
+    connect(a.q, a.r, b.q, b.r, '__start');
+  }
   const first = rewardChestArea.connection[0];
   const direction = NB.findIndex(
     ([dq, dr]) =>
       first.q - rewardChestArea.entry.q === dq && first.r - rewardChestArea.entry.r === dr,
   );
   const approach = getRoadModelAndRot([direction, (direction + 3) % 6]);
-  for (const t of rewardChestArea.connection) {
-    roadKeySet.add(key(t.q, t.r));
-    roads.push({
+  for (const t of rewardApproach) {
+    const k = key(t.q, t.r);
+    const connections = [...(roadEdges.get(k) ?? [])].map(nk => {
+      const [q, r] = nk.split(',').map(Number);
+      return NB.findIndex(([dq, dr]) => q - t.q === dq && r - t.r === dr);
+    });
+    const last = rewardChestArea.connection.at(-1)!;
+    const info = t.q === last.q && t.r === last.r ? approach : getRoadModelAndRot(connections);
+    roadKeySet.add(k);
+    tiles.delete(k);
+    const road = {
       ...t,
-      model: approach.model,
+      model: info.model,
       ox: 0,
       oz: 0,
-      rotY: approach.rotY,
+      rotY: info.rotY,
       group: '__start',
-    });
+    };
+    const index = roads.findIndex(r => r.q === t.q && r.r === t.r);
+    if (index === -1) roads.push(road);
+    else roads[index] = road;
   }
 
   // Reserve of outer islets
