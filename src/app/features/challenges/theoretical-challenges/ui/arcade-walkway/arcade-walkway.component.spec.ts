@@ -750,6 +750,35 @@ describe('ArcadeWalkwayComponent', () => {
       return fixture.nativeElement as HTMLElement;
     };
 
+    it('uses themed matching pieces and a contact height in every world', () => {
+      for (const world of ROADMAP_WORLDS) {
+        fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+        fixture.componentRef.setInput('world', world);
+        fixture.componentRef.setInput('questions', [
+          {
+            itemVersionId: 101,
+            type: 'MATCHING',
+            statement: 'Match',
+            points: 1,
+            payload: { left: ['one', 'two'], right: ['first', 'second'] },
+          },
+        ]);
+        fixture.componentRef.setInput('answers', {
+          101: { pairs: [{ left: 'one', right: 'first' }] },
+        });
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const base = host.querySelector<HTMLElement>('.pedestal.skinned');
+        expect(base).not.toBeNull();
+        expect(base!.style.backgroundImage).toContain('matching-base.png');
+        expect(Number(base!.style.getPropertyValue('--matching-base-height'))).toBeGreaterThan(0);
+        expect(
+          base!.querySelector<HTMLElement>('.crate.on-pedestal')?.style.backgroundImage,
+        ).toContain('matching-item.png');
+        fixture.destroy();
+      }
+    });
+
     it('draws the meadow when the world is unknown', () => {
       renderIn(null);
 
@@ -764,6 +793,30 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('.npc.flip')).not.toBeNull();
+    });
+
+    it('uses each character orientation and scale when a scene mixes sprite sheets', () => {
+      const host = renderIn('ZOMBIE');
+      const actors = Array.from(host.querySelectorAll<HTMLElement>('.npc'));
+
+      expect(actors[0].style.getPropertyValue('--npc-scale')).toBe('1.35');
+      expect(actors[0].classList.contains('flip')).toBe(false);
+      expect(actors[3].classList.contains('flip')).toBe(true);
+      expect(actors[4].style.getPropertyValue('--npc-scale')).toBe('1.35');
+    });
+
+    it('faces only the right-facing sprites toward the player in mixed scenes', () => {
+      const host = renderIn('CEMETERY');
+      const actors = Array.from(host.querySelectorAll<HTMLElement>('.npc'));
+
+      expect(actors.map(actor => actor.classList.contains('flip'))).toEqual([
+        true,
+        false,
+        false,
+        true,
+        true,
+      ]);
+      expect(actors[3].style.getPropertyValue('--npc-scale')).toBe('1.15');
     });
 
     it('draws a wooden door without a door picture, and the picture when the scene has one', () => {
@@ -807,6 +860,24 @@ describe('ArcadeWalkwayComponent', () => {
       expect(layers[0].style.backgroundImage).toContain('pyramids/background/layer-1.png');
       // The creatures already look left, toward the player.
       expect(host.querySelector('.npc.flip')).toBeNull();
+    });
+
+    it('uses a calm Splinter idle and portrait for the third meadow character', () => {
+      renderIn('MEADOW');
+      const character = walkway.character(2);
+      expect(character.idle.image).toContain('splinter-idle.png');
+      expect(character.portrait).toContain('splinter.png');
+      expect(character.idle.frames).toBe(8);
+      expect(character.scale).toBe(0.55);
+      expect(walkway.spriteStyle(character.idle)['--duration']).toBe('2s');
+    });
+
+    it('keeps the first meadow character compact and plays its gentle idle', () => {
+      renderIn('MEADOW');
+      const character = walkway.character(0);
+      expect(character.scale).toBe(0.55);
+      expect(character.idle.frames).toBe(4);
+      expect(walkway.spriteStyle(character.idle)['--duration']).toBe('2s');
     });
 
     it('takes turns among the characters of the scene and plays each sheet with its frames', () => {
@@ -2017,6 +2088,66 @@ describe('ArcadeWalkwayComponent', () => {
       walkway = fixture.componentInstance;
       return fixture.nativeElement as HTMLElement;
     };
+
+    for (const world of [
+      'MEADOW',
+      'PIRATE_ISLAND',
+      'JAPAN',
+      'LAVA',
+      'SNOW',
+      'CYBERPUNK',
+      'DESERT',
+      'CEMETERY',
+      'ZOMBIE',
+      'SPACE',
+    ] as const) {
+      it(`uses one checkpoint for a mixed CLOZE in autopilot on ${world}`, () => {
+        vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+        vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue(undefined);
+        const question: StudentQuestion = {
+          itemVersionId: 42,
+          statement: 'Complete',
+          type: 'CLOZE',
+          points: 10,
+          payload: {
+            text: '___ ___ ___',
+            blanks: [
+              { type: 'TRUE_FALSE', payload: {} },
+              { type: 'NUMERIC', payload: {} },
+              { type: 'SHORT_ANSWER', payload: {} },
+            ],
+          },
+        };
+        fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+        fixture.componentRef.setInput('questions', [question]);
+        fixture.componentRef.setInput('world', world);
+        fixture.componentRef.setInput('autopilot', true);
+        fixture.detectChanges();
+        walkway = fixture.componentInstance;
+        const host = fixture.nativeElement as HTMLElement;
+        expect(walkway.stations()[0]?.spots).toEqual([]);
+        expect(
+          host.querySelectorAll(
+            '.choice-door, .japan-checkpoint, .lava-checkpoint, .snow-checkpoint, .cyberpunk-checkpoint',
+          ).length,
+        ).toBe(1);
+        expect(host.querySelectorAll('.desk').length).toBe(0);
+        fixture.componentRef.setInput('answers', {
+          42: { blanks: [{ index: 0, response: { value: false } }] },
+        });
+        fixture.detectChanges();
+        expect(walkway.isAnswered(42)).toBe(false);
+        const checkpoint = host.querySelector(
+          '.choice-door, .japan-checkpoint, .lava-checkpoint, .snow-checkpoint, .cyberpunk-checkpoint',
+        )!;
+        expect(checkpoint.matches('.chosen') || !!checkpoint.querySelector('.active')).toBe(true);
+        const replay = walkway as unknown as {
+          desertCheckpointX: (index: number) => number;
+          answerStops: (index: number) => number[];
+        };
+        expect(replay.answerStops(0)).toContain(replay.desertCheckpointX(0));
+      });
+    }
 
     it('draws the single chest open once an option is chosen', () => {
       const host = renderIn(multipleChoice, 'PIRATE_ISLAND', { 2: { selectedIndex: 1 } });

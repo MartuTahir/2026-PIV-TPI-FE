@@ -9944,7 +9944,7 @@
         "character": "Character {{number}}",
         "question": "Question {{number}}",
         "speed": "Character speed: {{speed}}. Change",
-        "deliver": "Submit",
+        "deliver": "Answer",
         "skip": "Skip",
         "skipFreeHint": "Move on: you can come back to this one whenever you want.",
         "skipWarning": "If you skip this question it stays incomplete and is worth 0. You won't be able to come back to it.",
@@ -17231,8 +17231,8 @@
         "open": "See every movement of {{ student }}",
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
-        "count": "Transactions: {{ count }}",
-        "truncated": "Only their {{ count }} most recent movements are shown.",
+        "count": "Movements: {{ count }}",
+        "truncated": "Only their {{ count }} most recent movements are shown: the totals come from those, and the balance is the current one.",
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },
@@ -17243,6 +17243,7 @@
       "legajo": "ID {{ number }}",
       "balanceNone": "No coins balance",
       "totals": {
+        "balance": "Balance",
         "movements": "Movements",
         "earned": "Credited (period)",
         "spent": "Used (period)",
@@ -26697,89 +26698,6 @@
       }
     }
   },
-  "inventoryRm": {
-    "effect": {
-      "ABSORB_FAILURE": "Shield: absorbs one failure",
-      "XP_MULTIPLIER": "XP multiplier",
-      "COIN_MULTIPLIER": "Coin multiplier"
-    },
-    "itemType": {
-      "SHIELD": "Shield",
-      "BOOST_XP": "XP booster",
-      "BOOST_COINS": "Coin booster",
-      "LIFE": "Extra life",
-      "LOOT_CHEST": "Chest"
-    },
-    "scope": {
-      "ALL": "All challenges",
-      "THEORETICAL_ONLY": "Theoretical only",
-      "PRACTICAL_ONLY": "Practical only",
-      "NO_EXAMS": "No exams"
-    },
-    "error": {
-      "notEnrolledTitle": "You are not enrolled in this course",
-      "notEnrolledBody": "That is why there is no inventory to show. If you think this is a mistake, tell the course teacher.",
-      "unavailableTitle": "Inventory not available",
-      "unavailableBody": "The inventory service is not answering right now. Try again in a few minutes.",
-      "unknownTitle": "The inventory could not be loaded",
-      "unknownBody": "Try again. If the problem continues, reload the page."
-    },
-    "title": "MY INVENTORY",
-    "lives": "{{ current }} of {{ max }} lives",
-    "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
-    "staleTitle": "Outdated data",
-    "staleDefault": "Accounting did not answer; the last known information is shown.",
-    "lastRead": "Last read: {{ at }}",
-    "retry": "try again",
-    "emptyTitle": "You have no items yet",
-    "emptyBody": "Items are earned by completing challenges.",
-    "page": "INVENTORY",
-    "back": "◀ Back",
-    "loading": "Loading inventory...",
-    "pageRetry": "Retry",
-    "blocked": {
-      "noCourseTitle": "Choose a course to see your inventory",
-      "noCourseBody": "Open the inventory from one of your courses: each course has its own.",
-      "chooseCourse": "Go to my courses",
-      "notStudentTitle": "The inventory is for students",
-      "notStudentBody": "Sign in with a student account to see your inventory."
-    },
-    "livesCurrent": "{{ current }} lives",
-    "livesOver": "{{ current }} lives (the course maximum is now {{ max }})",
-    "board": {
-      "title": "My backpack",
-      "hint": "Tap an item to add it to your team. Hover it or focus it to see what it does.",
-      "appliesTo": "Works in: {{ scope }}",
-      "owned": "You have {{ count }}",
-      "inTeam": "In your team: {{ count }}",
-      "total": "{{ items }} different items · {{ units }} units",
-      "tipPress": "Tap to add it to your team or take it out.",
-      "tipMore": "Tap to add another unit.",
-      "tipFull": "Your team is full. Take an item out to add this one.",
-      "tipRemove": "Tap to take it out of your team.",
-      "tipLocked": "Your data is out of date. Use “try again” above to refresh it.",
-      "type": "Challenge type",
-      "typeAny": "All"
-    },
-    "dock": {
-      "lives": "Lives",
-      "team": "Your team · {{ count }}",
-      "teamHint": "Tap an item of the team to take a unit out.",
-      "teamEmpty": "You have not picked any items yet.",
-      "full": "Your team is full. Take an item out to add another.",
-      "stale": "Your data is out of date. Use “try again” to refresh it before equipping.",
-      "equip": "Equip ({{ count }})",
-      "saveTeam": "Save team",
-      "saving": "Saving..."
-    },
-    "equipErrorTitle": "Could not equip",
-    "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
-    "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
-    "noneToEquipTitle": "You have no items to equip right now",
-    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
-    "reservedIn": "Held by: {{ titles }}",
-    "reservedUnknown": "Held by open attempts"
-  },
   "desktopGate": {
     "title": "This section requires a computer",
     "note": "It is not available on phones, tablets or small screens.",
@@ -26788,9 +26706,7 @@
   "roadmapShell": {
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
-    "streakLost": "No streak yet",
-    "lives": "{{ filled }} of {{ max }} lives",
-    "livesReserved": "reserved: {{ reserved }}"
+    "streakLost": "No streak yet"
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
@@ -29209,6 +29125,7 @@
       "confirm": "Replace files",
       "bugFixingReadme": "# Shipping: delivery cost\n\nSample project in Java 21, Maven and JUnit 5 for a **bug-fixing** challenge.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
       "refactoringReadme": "# Tickets: price table\n\nSample project in Java 21, Maven and JUnit 5 for a **refactoring** challenge.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
+      "refactoringReadmeCsharp": "# Tickets: price table\n\nSample project in C# (.NET 10 and MSTest) for a **refactoring** challenge.\n\n## What it does\n\n`TicketPricer.PriceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `ArgumentException`.\n\n## What is asked\n\nRefactor `src/Exercise/TicketPricer.cs` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\ndotnet test visible/VisibleTests.csproj\n```\n\nA compilation failure is not part of the exercise: check your code before going on.",
       "springBugFixingReadme": "# Shipping: delivery cost\n\nSample Spring Boot module (Java 21, Maven and JUnit 5) for a **bug-fixing** challenge.\n\n## Where the code is\n\nThe module is in `components/api`: the code in `src/main/java`, the visible tests in `src/test/java` and the private tests apart, in the `tests` folder of the repository. `Application` and the Spring Boot configuration are already set up: you do not need to touch them.\n\n## What it does\n\n`ShippingCalculator.shippingCostCents` computes what the customer pays for shipping. Amounts are integer cents, so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a defect those tests do not detect. Find it and fix it without breaking the rest of the behavior. The correction tests, which you cannot see, check the rules above.\n\n## How to validate\n\n```\ncd components/api\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is a different problem from the defect you have to fix: check your code before going on.",
       "springRefactoringReadme": "# Tickets: price table\n\nSample Spring Boot module (Java 21, Maven and JUnit 5) for a **refactoring** challenge.\n\n## Where the code is\n\nThe module is in `components/api`: the code in `src/main/java`, the visible tests in `src/test/java` and the private tests apart, in the `tests` folder of the repository. `Application` and the Spring Boot configuration are already set up: you do not need to touch them.\n\n## What it does\n\n`TicketPricer.priceCents` computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is a weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `IllegalArgumentException`.\n\n## What is asked\n\nRefactor `TicketPricer` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to validate\n\n```\ncd components/api\nmvn test\n```\n\nA compilation failure, or `mvn` not starting, is not part of the exercise: check your code before going on.",
       "error": "The sample challenge could not be loaded. The draft was not changed.",
@@ -31767,7 +31684,7 @@
       "answers": {
         "title": "Community answers",
         "step1": "All answers are listed here sorted by score and relevance.",
-        "step2": "The question author or a teacher can mark the answer that solves the issue."
+        "step2": "Only the question author can mark the answer that solves the issue; teachers endorse answers through teacher validation."
       },
       "yourAnswer": {
         "title": "How to answer",
@@ -31789,6 +31706,17 @@
         "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
         "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
         "step3": "Teachers, managers and administrators see it; student moderators do not."
+      },
+      "forums": {
+        "title": "Forums management",
+        "step1": "Forums organize course posts into thematic spaces.",
+        "step2": "Use «+ New forum» to create a space and «Reorder forums» to organize the list.",
+        "step3": "An archived forum becomes read-only; only forums without posts can be deleted."
+      },
+      "validation": {
+        "title": "Teacher validation",
+        "step1": "«Validate» certifies with staff endorsement that an answer or resolution is technically correct.",
+        "step2": "The answer receives the «Validated by teacher» badge and is highlighted in the course feed."
       }
     },
     "moderation": {
@@ -38509,6 +38437,9 @@
       },
       "ai-usage": {
         "title": "AI usage"
+      },
+      "community": {
+        "title": "Community"
       }
     },
     "guides": {
@@ -39532,6 +39463,106 @@
           "2": {
             "title": "Check the latency",
             "body": "A high p95 means that some calls take a long time. Domains without calls do not appear."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "How to search and browse posts",
+        "goal": "find questions from your cohort and locate those that already have answers.",
+        "tip": "«Resolved» means the author accepted an answer. The «Validated by teacher» badge indicates the course staff endorsed it.",
+        "steps": {
+          "0": {
+            "title": "Go to your course community",
+            "body": "Open your course and go to the «Community» section."
+          },
+          "1": {
+            "title": "Search questions",
+            "body": "Type in «Search questions». It searches for complete words in titles and content."
+          },
+          "2": {
+            "title": "Filter",
+            "body": "Under «Filters» choose «Forum», «Tag», and «Status» (All, Featured, Answered, Unanswered, Resolutions). Applied filters appear as chips; «Clear filters» removes them all."
+          },
+          "3": {
+            "title": "Change view",
+            "body": "Under «Explore» choose, for example, Popular, Recent, or Unanswered."
+          },
+          "4": {
+            "title": "Open a post",
+            "body": "Click its title to view the full thread."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "How to ask a question and attach files",
+        "goal": "share a question with your cohort, with supporting code or screenshots.",
+        "tip": "Before asking, search to see if someone already asked the same question. If a question duplicates another, moderation can mark it as duplicate.",
+        "steps": {
+          "0": {
+            "title": "Start your question",
+            "body": "Click «Ask»."
+          },
+          "1": {
+            "title": "Choose the forum",
+            "body": "Select the «Destination forum»."
+          },
+          "2": {
+            "title": "Write title and content",
+            "body": "The title must be between 10 and 255 characters. The content supports Markdown and has a «Preview» tab."
+          },
+          "3": {
+            "title": "Add tags and attachments",
+            "body": "Up to 5 optional tags, separated by commas or Enter. You can attach up to 10 files of up to 5 MB each (.java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg)."
+          },
+          "4": {
+            "title": "Publish your question",
+            "body": "Click «Publish question». You can also choose «Challenge resolution» if you want to share a solution to a completed challenge."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "How to reply, comment, vote, and accept an answer",
+        "goal": "help your peers and highlight useful answers.",
+        "tip": "You cannot vote on your own content. In a closed post, new answers are not accepted, and in a locked post, votes are not accepted either.",
+        "steps": {
+          "0": {
+            "title": "Reply",
+            "body": "Under «Join the conversation», write your answer and click «Publish answer»."
+          },
+          "1": {
+            "title": "Comment",
+            "body": "Use «Comment» to ask for a brief clarification about the question or an answer."
+          },
+          "2": {
+            "title": "Vote",
+            "body": "Use «Upvote» or «Downvote». Clicking again removes your vote."
+          },
+          "3": {
+            "title": "Accept solution",
+            "body": "If the question is yours, click «Accept answer» on the one that resolved your query."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "How to report inappropriate content",
+        "goal": "notify moderation when content violates community guidelines.",
+        "tip": "The author and the rest of the cohort do not see who reported, but moderation does. You cannot report the same content twice.",
+        "steps": {
+          "0": {
+            "title": "Click «Report»",
+            "body": "Click «Report» on the question, answer, or comment."
+          },
+          "1": {
+            "title": "Choose the reason",
+            "body": "Choose between Spam, Offensive, Duplicate, Inappropriate, or Other."
+          },
+          "2": {
+            "title": "Describe what happened",
+            "body": "The description is required if you select «Other»."
+          },
+          "3": {
+            "title": "Send report",
+            "body": "Click «Send». You will see the message «Thank you, we will review it»."
           }
         }
       }
