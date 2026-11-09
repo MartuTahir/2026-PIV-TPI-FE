@@ -72,6 +72,31 @@ describe('challenge HTML', () => {
     expect(isHtmlDescription('a < b')).toBe(false));
   it('normalizes legacy plain descriptions', () =>
     expect(normalizeDescription('a\nb')).toBe('<p>a<br>b</p>'));
+  it('renders a Markdown description', () =>
+    expect(normalizeDescription('Hola **mundo**\n\n- uno\n- dos')).toBe(
+      '<p>Hola <strong>mundo</strong></p>\n<ul>\n<li>uno</li>\n<li>dos</li>\n</ul>',
+    ));
+  it('renders a Markdown link with the https policy', () =>
+    expect(normalizeDescription('[guía](https://ejemplo.test/g)')).toContain(
+      '<a href="https://ejemplo.test/g" rel="noopener noreferrer" target="_blank">guía</a>',
+    ));
+  it('never reads raw HTML typed inside Markdown as markup', () => {
+    const html = normalizeDescription('H</</</ y **negrita**');
+    expect(html).toBe('<p>H&lt;/&lt;/&lt;/ y <strong>negrita</strong></p>');
+  });
+  it('shows an image as a link instead of loading it', () => {
+    const html = normalizeDescription('![logo](https://ejemplo.test/a.png)');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('logo');
+  });
+  it('drops a javascript link from Markdown', () =>
+    expect(normalizeDescription('[x](javascript:alert(1))')).not.toContain('javascript'));
+  it('does not mistake a tag inside code for an HTML description', () => {
+    expect(isHtmlDescription('Usá `<p>` para párrafos')).toBe(false);
+    expect(normalizeDescription('Usá `<p>` para párrafos')).toContain('<code>&lt;p&gt;</code>');
+  });
+  it('extracts plain text from a Markdown description', () =>
+    expect(htmlToPlain('Hola **mundo**\n\n- uno\n- dos')).toBe('Hola mundo\nuno\ndos'));
   it('normalizes stored HTML', () =>
     expect(normalizeDescription('<p onclick="x()">a</p>')).toBe('<p>a</p>'));
   it('extracts plain text with block boundaries', () =>

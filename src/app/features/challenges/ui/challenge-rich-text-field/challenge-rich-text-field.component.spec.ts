@@ -97,45 +97,28 @@ describe('ChallengeRichTextFieldComponent', () => {
     expect(component().title()).toBe('Título final');
   });
 
-  it('keeps the HTML as written in the box and stores it as the description', () => {
+  it('keeps the Markdown as written in the box and stores it as the description', () => {
     typeTitle('Mi título');
-    typeSource('<p>Implementá un <strong>ABB</strong>.</p>\n<ul><li>Insertar</li></ul>');
-    expect(box.value).toBe(
-      '<p>Implementá un <strong>ABB</strong>.</p>\n<ul><li>Insertar</li></ul>',
-    );
+    typeSource('Implementá un **ABB**.\n\n- Insertar\n- Buscar');
+    expect(box.value).toBe('Implementá un **ABB**.\n\n- Insertar\n- Buscar');
     expect(component().title()).toBe('Mi título');
-    expect(component().description()).toBe(
-      '<p>Implementá un <strong>ABB</strong>.</p>\n<ul><li>Insertar</li></ul>',
-    );
+    expect(component().description()).toBe('Implementá un **ABB**.\n\n- Insertar\n- Buscar');
   });
 
-  it('keeps the whole page pasted as source in the box and stores its safe HTML', () => {
-    const source =
-      '<!DOCTYPE html><html><body style="background:#0f172a;color:#e2e8f0"><header style="display:flex;padding:20px"><h2 style="color:#38bdf8">CodeQuest</h2></header></body></html>';
-    typeSource(source);
-    expect(box.value).toBe(source);
-    const stored = component().description();
-    expect(stored.startsWith('<div style="background:#0f172a;color:#e2e8f0">')).toBe(true);
-    expect(stored).toContain('<header style="display:flex;padding:20px">');
-    expect(stored).not.toContain('DOCTYPE');
-  });
-
-  it('stores the sanitized HTML but does not rewrite what the author typed', () => {
-    typeSource('<p onclick="bad()">hola</p><script>bad()</script><style>p{color:red}</style>');
-    expect(box.value).toContain('<script>');
-    expect(component().description()).toBe('<p>hola</p>');
+  it('stores what the author typed as is: it is sanitized when shown, not when saved', () => {
+    typeSource('<p onclick="bad()">hola</p> **negrita**');
+    expect(box.value).toBe('<p onclick="bad()">hola</p> **negrita**');
+    expect(component().description()).toBe('<p onclick="bad()">hola</p> **negrita**');
   });
 
   it('stores an empty description for an empty box or only whitespace', () => {
     typeSource('   \n  ');
     expect(component().description()).toBe('');
-    typeSource('<p><br></p>');
-    expect(component().description()).toBe('');
   });
 
-  it('counts the stored HTML, which is what the backend limits', () => {
-    typeSource('<p>hola</p>');
-    expect(host.querySelector('.rt-count')?.textContent).toContain('11/20000');
+  it('counts the typed characters, which is what the backend limits', () => {
+    typeSource('**hola**');
+    expect(host.querySelector('.rt-count')?.textContent).toContain('8/20000');
   });
 
   it('shows the title error under the title input and the description error under the box', () => {
@@ -153,37 +136,37 @@ describe('ChallengeRichTextFieldComponent', () => {
   });
 
   describe('toolbar', () => {
-    it('wraps the selection in the tag', () => {
+    it('wraps the selection in Markdown marks', () => {
       typeSource('hola mundo');
       selectText(5, 10);
       click('bold');
-      expect(box.value).toBe('hola <strong>mundo</strong>');
-      expect(component().description()).toBe('hola <strong>mundo</strong>');
+      expect(box.value).toBe('hola **mundo**');
+      expect(component().description()).toBe('hola **mundo**');
     });
 
-    it('italic and code wrap with their own tags', () => {
+    it('italic and code wrap with their own marks', () => {
       typeSource('uno dos');
       selectText(0, 3);
       click('italic');
-      expect(box.value).toBe('<em>uno</em> dos');
+      expect(box.value).toBe('*uno* dos');
       selectText(box.value.length - 3, box.value.length);
       click('code');
-      expect(box.value).toBe('<em>uno</em> <code>dos</code>');
+      expect(box.value).toBe('*uno* `dos`');
     });
 
-    it('leaves the caret between the tags when nothing is selected', () => {
+    it('leaves the caret between the marks when nothing is selected', () => {
       typeSource('');
       selectText(0, 0);
       click('bold');
-      expect(box.value).toBe('<strong></strong>');
-      expect(box.selectionStart).toBe('<strong>'.length);
+      expect(box.value).toBe('****');
+      expect(box.selectionStart).toBe('**'.length);
     });
 
     it('turns the selected lines into a list', () => {
       typeSource('Insertar\nBuscar\n\nRecorrer');
       selectText(0, box.value.length);
       click('list');
-      expect(box.value).toBe('<ul>\n<li>Insertar</li>\n<li>Buscar</li>\n<li>Recorrer</li>\n</ul>');
+      expect(box.value).toBe('- Insertar\n- Buscar\n- Recorrer');
     });
 
     it('inserts a link around the selection only with an https address', () => {
@@ -197,14 +180,14 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(box.value).toBe('ver la guía');
       input.value = 'https://ejemplo.test/guia';
       component().addLink();
-      expect(box.value).toBe('ver la <a href="https://ejemplo.test/guia">guía</a>');
+      expect(box.value).toBe('ver la [guía](https://ejemplo.test/guia)');
     });
 
     it('has a shortcut for bold', () => {
       typeSource('hola');
       selectText(0, 4);
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true }));
-      expect(box.value).toBe('<strong>hola</strong>');
+      expect(box.value).toBe('**hola**');
     });
 
     it('is not available while the field is read only', () => {
@@ -229,22 +212,9 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(event.defaultPrevented).toBe(false);
     });
 
-    it('pastes formatted content as HTML source, sanitized', () => {
-      typeSource('');
-      const event = paste(
-        '<p onclick="bad()"><strong>negrita</strong></p><script>bad()</script>',
-        'negrita',
-      );
-      expect(event.defaultPrevented).toBe(true);
-      expect(box.value).toBe('<p><strong>negrita</strong></p>');
-      expect(component().description()).toBe('<p><strong>negrita</strong></p>');
-    });
-
-    it('pastes the formatted content at the caret', () => {
-      typeSource('antes  después');
-      selectText(6, 6);
-      paste('<em>medio</em>', 'medio');
-      expect(box.value).toBe('antes <em>medio</em> después');
+    it('leaves formatted clipboard content to the browser, which pastes its text', () => {
+      const event = paste('<p><strong>negrita</strong></p>', 'negrita');
+      expect(event.defaultPrevented).toBe(false);
     });
   });
 
@@ -257,10 +227,10 @@ describe('ChallengeRichTextFieldComponent', () => {
       expect(box.value).toBe('<p>Texto</p>');
     });
 
-    it('turns a legacy plain description into HTML paragraphs', () => {
+    it('shows a legacy plain description as it was saved', () => {
       component().description.set('línea uno\n\nlínea dos');
       fixture.detectChanges();
-      expect(box.value).toBe('<p>línea uno</p><p>línea dos</p>');
+      expect(box.value).toBe('línea uno\n\nlínea dos');
     });
   });
 

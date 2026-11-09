@@ -31,10 +31,8 @@ import {
   DESCRIPTION_HTML_MAX_LENGTH,
   htmlToPlain,
   legacyPlainToHtml,
-  looksLikeHtmlSource,
   normalizeDescription,
   safeChallengeUrl,
-  sanitizeDescriptionHtml,
 } from '../../utils/challenge-html.util';
 
 type FormatCommand = 'bold' | 'italic' | 'code' | 'link' | 'list';
@@ -44,17 +42,18 @@ const PREVIEW_WIDTH = 560;
 const PREVIEW_GAP = 8;
 const PREVIEW_VIEWPORT_MARGIN = 12;
 
-/** Tags inserted around the selection by the toolbar. */
-const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
-  bold: ['<strong>', '</strong>'],
-  italic: ['<em>', '</em>'],
-  code: ['<code>', '</code>'],
+/** Markdown marks inserted around the selection by the toolbar. */
+const WRAP_MARKS: Record<'bold' | 'italic' | 'code', [string, string]> = {
+  bold: ['**', '**'],
+  italic: ['*', '*'],
+  code: ['`', '`'],
 };
 
 /**
- * The challenge title (GenericInput) and its description, written as HTML source in a
- * GenericTextarea code box. The preview renders it as the challenges screens will show it. The
- * stored description is the sanitized HTML. Manual mode swaps the code box for plain text via GenericTextarea.
+ * The challenge title (GenericInput) and its description, written as Markdown in a
+ * GenericTextarea. The preview renders it as the challenges screens will show it. The stored
+ * description is the Markdown as typed; it is sanitized when it is rendered. Manual mode swaps the
+ * box for plain text via GenericTextarea.
  */
 /** Nearest ancestor that scrolls, or null when only the page does. */
 function scrollParent(element: HTMLElement): HTMLElement | null {
@@ -108,7 +107,6 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   /** The page shown in the preview: title plus description, rendered in a sandboxed iframe. */
   readonly previewDoc = signal('');
   readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
-  readonly normalizedDescription = computed(() => normalizeDescription(this.description()));
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
@@ -133,7 +131,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     if (mode === 'manual') {
       this.manualDescription().value = htmlToPlain(normalizeDescription(description));
     } else {
-      this.source().value = normalizeDescription(description);
+      this.source().value = description;
     }
     this.showCount();
   });
@@ -192,7 +190,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   ngAfterViewInit(): void {
     this.setupElementIds();
     this.titleInput().value = this.title();
-    this.source().value = normalizeDescription(this.description());
+    this.source().value = this.description();
     this.updatePreview(this.title(), this.description());
     this.initialized = true;
     this.showCount();
@@ -218,7 +216,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
       const html = this.snapshot?.plain === plain ? this.snapshot.html : legacyPlainToHtml(plain);
       this.description.set(html);
       this.ownOutput = null;
-      this.source().value = normalizeDescription(html);
+      this.source().value = html;
       this.snapshot = null;
       this.formatHidden.set(false);
     }
@@ -243,11 +241,10 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.showCount();
   }
 
-  /** The code box changed: the description is its sanitized HTML. */
+  /** The box changed: the description is the Markdown as typed (empty when only blank). */
   onEditorInput(val?: string): void {
     const raw = val ?? this.source().value;
-    const html = sanitizeDescriptionHtml(raw);
-    const description = htmlToPlain(html) ? html : '';
+    const description = raw.trim() ? raw : '';
     this.ownOutput = [this.title(), description];
     this.description.set(description);
     this.updatePreview(this.title(), description);
@@ -304,22 +301,6 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     }
   }
 
-  /**
-   * Content copied from a rendered page arrives as formatted HTML: it is pasted as HTML source, so
-   * the box keeps the formatting. Text that already is HTML source, or plain text, pastes as is.
-   */
-  onPaste(event: ClipboardEvent): void {
-    const clipboard = event.clipboardData;
-    if (!clipboard || this.disabled() || this.readOnly()) return;
-    const html = clipboard.getData('text/html');
-    const plain = clipboard.getData('text/plain');
-    if (!html.trim() || looksLikeHtmlSource(plain)) return;
-    const formatted = sanitizeDescriptionHtml(html);
-    if (!formatted) return;
-    event.preventDefault();
-    this.insertText(formatted);
-  }
-
   runCommand(command: FormatCommand): void {
     if (this.disabled() || this.readOnly()) return;
     const box = this.source();
@@ -337,11 +318,11 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
         .split('\n')
         .map(line => line.trim())
         .filter(Boolean);
-      const items = (lines.length ? lines : ['']).map(line => `<li>${line}</li>`).join('\n');
-      this.replaceSelection(`<ul>\n${items}\n</ul>`, start, end);
+      const items = (lines.length ? lines : ['']).map(line => `- ${line}`).join('\n');
+      this.replaceSelection(items, start, end);
       return;
     }
-    const [open, close] = WRAP_TAGS[command];
+    const [open, close] = WRAP_MARKS[command];
     this.wrapSelection(open, close, start, end);
   }
 
@@ -361,7 +342,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
       end: box.selectionEnd,
     };
     const label = box.value.slice(start, end) || url.replace(/^https:\/\//, '');
-    this.replaceSelection(`<a href="${url}">${label}</a>`, start, end);
+    this.replaceSelection(`[${label}](${url})`, start, end);
     this.linkSelection = null;
   }
 
@@ -421,7 +402,6 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
       sourceArea.id = 'rtEditor';
       sourceArea.setAttribute('name', 'description');
       sourceArea.addEventListener('input', () => this.onEditorInput(sourceArea.value));
-      sourceArea.addEventListener('paste', (e: ClipboardEvent) => this.onPaste(e));
     }
 
     const manualArea = this.element.nativeElement.querySelector<HTMLTextAreaElement>(
@@ -491,11 +471,6 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.onEditorInput();
   }
 
-  private insertText(text: string): void {
-    const box = this.source();
-    this.replaceSelection(text, box.selectionStart, box.selectionEnd);
-  }
-
   private updatePreview(title: string, description: string): void {
     this.previewDoc.set(buildPreviewDocument(title, normalizeDescription(description)));
   }
@@ -503,7 +478,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   private showCount(): void {
     const count = this.element.nativeElement.querySelector<HTMLElement>('.rt-count');
     if (!count) return;
-    const value = normalizeDescription(this.description()).length;
+    const value = this.description().length;
     count.textContent = `${this.i18n.t('challengeCreate.richText.descriptionLabel')} ${value}/${DESCRIPTION_HTML_MAX_LENGTH}`;
     count.title = this.i18n.t('challengeCreate.richText.countTitle');
     count.classList.toggle('over', value > DESCRIPTION_HTML_MAX_LENGTH);
