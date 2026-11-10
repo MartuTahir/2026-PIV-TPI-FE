@@ -56,6 +56,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../help-topics';
+import { PrivacyPager } from '../../data-access/privacy-pager';
 
 /** Stable codes of the norm that backs a rejection or a partial decision. */
 export const DECISION_NORMS = [
@@ -108,6 +109,7 @@ const JUSTIFICATION_CODES = ['UNCLASSIFIED_DATA', 'SERVICE_ERROR', 'LEGAL_BASIS'
   styleUrl: './request-drawer.component.css',
 })
 export class RequestDrawerComponent {
+  protected readonly pager = inject(PrivacyPager);
   protected readonly help = PRIVACY_HELP_TOPICS;
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);

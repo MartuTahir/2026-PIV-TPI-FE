@@ -40591,6 +40591,13 @@
         "lead": "Who did what with people's data. The log is chained: if someone alters it, it shows."
       }
     },
-    "choose": "Choose an option"
+    "choose": "Choose an option",
+    "pagination": {
+      "noun": "entries"
+    },
+    "table": {
+      "search": "Search…",
+      "actions": "Actions"
+    }
   }
 }

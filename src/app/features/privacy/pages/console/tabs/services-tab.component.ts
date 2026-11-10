@@ -19,6 +19,7 @@ import { PermissionsService } from '../../../../../core/services/permissions.ser
 import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { PrivacyPager } from '../../../data-access/privacy-pager';
 
 /** The orchestrator itself is always expected: it cannot be disabled. */
 const ALWAYS_ON = 'users';
@@ -58,6 +59,10 @@ const MAX_HOURS = 720;
         [columns]="columns()"
         [rows]="rows()"
         [pageSize]="8"
+        [pageSizeOptions]="[]"
+        [paginationLabels]="pager.labels()"
+        [searchPlaceholder]="pager.search()"
+        [rangeLabel]="pager.range()"
         [caption]="'privacy.servicesTab.title' | t"
         [emptyMessage]="'privacy.servicesTab.empty' | t"
       >
@@ -128,6 +133,7 @@ const MAX_HOURS = 720;
   styleUrl: './services-tab.component.css',
 })
 export class ServicesTabComponent {
+  protected readonly pager = inject(PrivacyPager);
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);

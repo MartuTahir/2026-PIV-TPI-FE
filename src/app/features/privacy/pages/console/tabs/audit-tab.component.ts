@@ -5,7 +5,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericIcon,
-  GenericPagination,
   GenericSelect,
   GenericTable,
   type GenericSelectOption,
@@ -26,6 +25,7 @@ import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { PrivacyScope } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { PrivacyPager } from '../../../data-access/privacy-pager';
 
 type AuditKind = 'paged' | 'mine' | 'access-log';
 const PAGE_SIZE = 8;
@@ -45,7 +45,6 @@ const PAGE_SIZE = 8;
     GenericButton,
     GenericCallout,
     GenericIcon,
-    GenericPagination,
     GenericSelect,
     GenericTable,
     TPipe,
@@ -97,24 +96,24 @@ const PAGE_SIZE = 8;
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
-        [pageSize]="8"
+        [pageSize]="PAGE_SIZE"
+        [total]="audit.value()?.totalElements ?? 0"
+        [page]="page()"
+        (pageChange)="page.set($event)"
+        [pageSizeOptions]="[]"
+        [paginationLabels]="pager.labels()"
+        [searchPlaceholder]="pager.search()"
+        [rangeLabel]="pager.range()"
         [caption]="'privacy.audit.caption' | t"
         [emptyMessage]="'privacy.audit.empty' | t"
       />
-      @if ((audit.value()?.totalElements ?? 0) > PAGE_SIZE) {
-        <generic-pagination
-          [page]="page()"
-          [total]="audit.value()?.totalElements ?? 0"
-          [pageSize]="PAGE_SIZE"
-          (pageChange)="page.set($event)"
-        />
-      }
     }
     <app-confirm-flow-dialog [flow]="flow" />
   `,
   styleUrl: './audit-tab.component.css',
 })
 export class AuditTabComponent {
+  protected readonly pager = inject(PrivacyPager);
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);

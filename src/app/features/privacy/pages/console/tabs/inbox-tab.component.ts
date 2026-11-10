@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import {
   GenericBadge,
-  GenericPagination,
   GenericSelect,
   GenericStat,
   GenericTable,
@@ -20,6 +19,7 @@ import { statusTone } from '../../../data-access/status-tone';
 import { REQUEST_STATUSES } from '../../../data-access/privacy.models';
 import { DeadlineSemaphoreComponent } from '../../../ui/deadline-semaphore/deadline-semaphore.component';
 import { RequestDrawerComponent } from '../../request-drawer/request-drawer.component';
+import { PrivacyPager } from '../../../data-access/privacy-pager';
 
 /**
  * Inbox of requests: KPIs, a status filter, about eight rows per page, the deadline semaphore and an
@@ -32,7 +32,6 @@ import { RequestDrawerComponent } from '../../request-drawer/request-drawer.comp
     DeadlineSemaphoreComponent,
     ErrorStateComponent,
     GenericBadge,
-    GenericPagination,
     GenericSelect,
     GenericStat,
     GenericTable,
@@ -71,7 +70,15 @@ import { RequestDrawerComponent } from '../../request-drawer/request-drawer.comp
         [columns]="columns()"
         [rows]="rows()"
         [actions]="actions()"
-        [pageSize]="8"
+        [actionsHeader]="pager.actionsHeader()"
+        [pageSize]="INBOX_PAGE_SIZE"
+        [total]="store.total()"
+        [page]="store.page()"
+        (pageChange)="store.setPage($event)"
+        [pageSizeOptions]="[]"
+        [paginationLabels]="pager.labels()"
+        [searchPlaceholder]="pager.search()"
+        [rangeLabel]="pager.range()"
         [caption]="'privacy.inbox.caption' | t"
         [emptyMessage]="'privacy.inbox.empty' | t"
         (actionClick)="store.select($any($event).row['id'])"
@@ -102,14 +109,6 @@ import { RequestDrawerComponent } from '../../request-drawer/request-drawer.comp
           }
         </ng-template>
       </generic-table>
-      @if (store.total() > INBOX_PAGE_SIZE) {
-        <generic-pagination
-          [page]="store.page()"
-          [total]="store.total()"
-          [pageSize]="INBOX_PAGE_SIZE"
-          (pageChange)="store.setPage($event)"
-        />
-      }
     }
 
     <app-request-drawer
@@ -122,6 +121,7 @@ import { RequestDrawerComponent } from '../../request-drawer/request-drawer.comp
   styleUrl: './inbox-tab.component.css',
 })
 export class InboxTabComponent {
+  protected readonly pager = inject(PrivacyPager);
   protected readonly statusTone = statusTone;
   protected readonly store = inject(PrivacyInboxStore);
   private readonly i18n = inject(I18nPort);

@@ -40591,6 +40591,13 @@
         "lead": "Quién hizo qué con los datos de las personas. El registro está encadenado: si alguien lo altera, se nota."
       }
     },
-    "choose": "Elegí una opción"
+    "choose": "Elegí una opción",
+    "pagination": {
+      "noun": "registros"
+    },
+    "table": {
+      "search": "Buscar…",
+      "actions": "Acciones"
+    }
   }
 }

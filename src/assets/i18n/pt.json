@@ -40238,7 +40238,7 @@
       "states": {
         "PLACING": "Sendo colocada",
         "ACTIVE": "Ativa",
-        "RELEASED": "Levantada"
+        "RELEASED": "Liberada"
       },
       "reasons": {
         "GRADE_REVIEW": "Revisão de nota",
@@ -40246,9 +40246,9 @@
         "CLAIM": "Reclamação",
         "COURT_ORDER": "Ordem judicial"
       },
-      "release": "Levantar",
+      "release": "Liberar",
       "releaseMessage": "A exclusão desta pessoa é retomada se estava pedida.",
-      "released": "Levantamos a retenção.",
+      "released": "Liberamos a retenção.",
       "requests": "Pedidos de retenção de outros serviços",
       "requestsLead": "Um serviço pode pedir que algo não seja apagado. Você decide se aceita.",
       "noRequests": "Não há pedidos.",
@@ -40591,6 +40591,13 @@
         "lead": "Quem fez o quê com os dados das pessoas. O registro é encadeado: se alguém o alterar, aparece."
       }
     },
-    "choose": "Escolha uma opção"
+    "choose": "Escolha uma opção",
+    "pagination": {
+      "noun": "registros"
+    },
+    "table": {
+      "search": "Buscar…",
+      "actions": "Ações"
+    }
   }
 }

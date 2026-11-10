@@ -172,6 +172,10 @@
               [rows]="inventoryRows()"
               [compact]="true"
               [pageSize]="8"
+              [pageSizeOptions]="[]"
+              [paginationLabels]="pager.labels()"
+              [searchPlaceholder]="pager.search()"
+              [rangeLabel]="pager.range()"
               [caption]="'privacy.drawer.inventory.caption' | t"
               [emptyMessage]="'privacy.drawer.inventory.empty' | t"
             />
@@ -193,6 +197,10 @@
                 [rows]="previewRows()"
                 [compact]="true"
                 [pageSize]="8"
+                [pageSizeOptions]="[]"
+                [paginationLabels]="pager.labels()"
+                [searchPlaceholder]="pager.search()"
+                [rangeLabel]="pager.range()"
                 [caption]="'privacy.drawer.preview.title' | t"
                 [emptyMessage]="'privacy.drawer.preview.empty' | t"
               />

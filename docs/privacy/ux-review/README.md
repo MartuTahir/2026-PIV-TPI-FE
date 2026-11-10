@@ -74,3 +74,9 @@ Captured with `PRIVACY_PLATFORM=1 npm run mock:auth` and `super@utn.edu.ar` / `s
 - The first load of "Mis datos y privacidad" uses `generic-page-loading` (translated in es/en/pt) instead of a bare spinner.
 - Lists: the proofs of a request and the chosen proof use `generic-list-item` (title + trailing button). The other `ul` stay: the version list and the "what each action does" list hold badges and plain sentences (no title/meta row), the retention-entry list holds number inputs, and the staff lists of reasons are plain text; a `generic-list-item` would add a divider and a title line they do not have.
 - What changes visually comes from the kit: the page title of the person tab uses the kit's display font, and the cards have the kit's header.
+
+## Pagination and table texts in English and Portuguese
+
+- The 14 tables with eight rows per page get their pager texts, the hidden range announcement, the search placeholder and the actions header from one place (`PrivacyPager`), with the `common.pagination.*` keys plus `privacy.pagination.noun` and `privacy.table.*`. Before, the kit spoke Spanish in English and Portuguese ("Paginación de", "Acciones", "Buscar…").
+- The inbox, the audit log and "Mis solicitudes" had a table plus a second, outside `generic-pagination`. They now use the table's own external pagination (`[total]`, `[page]`, `(pageChange)`), so there is one pager. Captures with more than eight rows in English and Portuguese: `after/pager-en-*.png` and `after/pager-pt-*.png`.
+- Portuguese retention: "Levantar" is now "Liberar" (and "Liberada").

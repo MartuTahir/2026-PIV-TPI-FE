@@ -24,6 +24,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
 import { MaskedPersonListComponent } from '../../../ui/masked-person-list/masked-person-list.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
+import { PrivacyPager } from '../../../data-access/privacy-pager';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarantine'] as const;
@@ -142,6 +143,10 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
         [columns]="columns()"
         [rows]="rows()"
         [pageSize]="8"
+        [pageSizeOptions]="[]"
+        [paginationLabels]="pager.labels()"
+        [searchPlaceholder]="pager.search()"
+        [rangeLabel]="pager.range()"
         [caption]="'privacy.batches.list' | t"
         [emptyMessage]="'privacy.batches.empty' | t"
       >
@@ -197,6 +202,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
   styleUrl: './batches-tab.component.css',
 })
 export class BatchesTabComponent {
+  protected readonly pager = inject(PrivacyPager);
   protected readonly help = PRIVACY_HELP_TOPICS;
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);

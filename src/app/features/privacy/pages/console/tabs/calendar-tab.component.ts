@@ -24,6 +24,7 @@ import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { CalendarDay, PrivacyScope } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
+import { PrivacyPager } from '../../../data-access/privacy-pager';
 
 /**
  * Business calendar of the institution: the holidays that do not count toward the 5 business days a
@@ -73,7 +74,12 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
         [columns]="columns()"
         [rows]="rows()"
         [actions]="actions()"
+        [actionsHeader]="pager.actionsHeader()"
         [pageSize]="8"
+        [pageSizeOptions]="[]"
+        [paginationLabels]="pager.labels()"
+        [searchPlaceholder]="pager.search()"
+        [rangeLabel]="pager.range()"
         [caption]="'privacy.calendar.caption' | t"
         [emptyMessage]="'privacy.calendar.empty' | t"
         (actionClick)="remove($any($event).row['day'])"
@@ -89,6 +95,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
   styleUrl: './calendar-tab.component.css',
 })
 export class CalendarTabComponent {
+  protected readonly pager = inject(PrivacyPager);
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);

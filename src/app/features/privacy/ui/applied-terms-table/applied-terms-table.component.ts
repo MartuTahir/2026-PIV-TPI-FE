@@ -4,6 +4,7 @@ import { GenericTable, type GenericTableColumn, type GenericTableRow } from '@20
 
 import { I18nPort } from '../../../../core/i18n';
 import type { Term } from '../../data-access/privacy.models';
+import { PrivacyPager } from '../../data-access/privacy-pager';
 
 /**
  * What happens to each data category with the terms of the institution: the table the person
@@ -20,12 +21,17 @@ import type { Term } from '../../data-access/privacy.models';
       [rows]="rows()"
       [compact]="true"
       [pageSize]="8"
+      [pageSizeOptions]="[]"
+      [paginationLabels]="pager.labels()"
+      [searchPlaceholder]="pager.search()"
+      [rangeLabel]="pager.range()"
       [caption]="i18n.t('privacy.terms.caption')"
       [emptyMessage]="i18n.t('privacy.terms.empty')"
     />
   `,
 })
 export class AppliedTermsTableComponent {
+  protected readonly pager = inject(PrivacyPager);
   protected readonly i18n = inject(I18nPort);
 
   readonly terms = input<readonly Term[] | undefined>();

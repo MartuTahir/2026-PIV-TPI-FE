@@ -12,6 +12,7 @@ import {
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
+import { PrivacyPager } from '../../../data-access/privacy-pager';
 
 /**
  * "My pending": what this resolver has to do, with a counter. Nobody depends on the bell: the tasks
@@ -34,7 +35,12 @@ import { PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
         [columns]="columns()"
         [rows]="rows()"
         [actions]="actions()"
+        [actionsHeader]="pager.actionsHeader()"
         [pageSize]="8"
+        [pageSizeOptions]="[]"
+        [paginationLabels]="pager.labels()"
+        [searchPlaceholder]="pager.search()"
+        [rangeLabel]="pager.range()"
         [caption]="'privacy.pending.caption' | t"
         [emptyMessage]="'privacy.pending.empty' | t"
         (actionClick)="store.select($any($event).row['reference'])"
@@ -50,6 +56,7 @@ import { PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
   styleUrl: './pending-tab.component.css',
 })
 export class PendingTabComponent {
+  protected readonly pager = inject(PrivacyPager);
   protected readonly store = inject(PrivacyInboxStore);
   private readonly i18n = inject(I18nPort);
 

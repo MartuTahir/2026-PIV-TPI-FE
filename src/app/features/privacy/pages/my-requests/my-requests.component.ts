@@ -7,7 +7,6 @@ import {
   GenericCallout,
   GenericDataList,
   GenericDrawer,
-  GenericPagination,
   GenericTable,
   GenericTableCell,
   GenericTitle,
@@ -29,6 +28,7 @@ import type { DataRequest } from '../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { DeadlineSemaphoreComponent } from '../../ui/deadline-semaphore/deadline-semaphore.component';
 import { RequestTimelineComponent } from '../../ui/request-timeline/request-timeline.component';
+import { PrivacyPager } from '../../data-access/privacy-pager';
 
 /** Statuses from which the person may still withdraw: after the execution starts there is no way back. */
 const WITHDRAWABLE = ['RECEIVED', 'IDENTITY_VERIFIED', 'IN_REVIEW', 'APPROVED'];
@@ -48,7 +48,6 @@ const WITHDRAWABLE = ['RECEIVED', 'IDENTITY_VERIFIED', 'IN_REVIEW', 'APPROVED'];
     GenericCallout,
     GenericDataList,
     GenericDrawer,
-    GenericPagination,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -61,6 +60,7 @@ const WITHDRAWABLE = ['RECEIVED', 'IDENTITY_VERIFIED', 'IN_REVIEW', 'APPROVED'];
   styleUrl: './my-requests.component.css',
 })
 export class MyRequestsComponent {
+  protected readonly pager = inject(PrivacyPager);
   protected readonly statusTone = statusTone;
   protected readonly store = inject(MyPrivacyStore);
   private readonly api = inject(PrivacyApi);

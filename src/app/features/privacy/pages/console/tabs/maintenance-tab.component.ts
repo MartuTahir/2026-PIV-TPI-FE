@@ -24,6 +24,7 @@ import type { SweepResult } from '../../../data-access/privacy.models';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
+import { PrivacyPager } from '../../../data-access/privacy-pager';
 
 /** Chains a platform admin can truncate once their entries are old enough. */
 const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as const;
@@ -96,6 +97,10 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
             [rows]="restoreRows()"
             [compact]="true"
             [pageSize]="8"
+            [pageSizeOptions]="[]"
+            [paginationLabels]="pager.labels()"
+            [searchPlaceholder]="pager.search()"
+            [rangeLabel]="pager.range()"
             [caption]="'privacy.maintenance.restore.listTitle' | t"
             [emptyMessage]="'privacy.maintenance.restore.empty' | t"
           />
@@ -163,6 +168,7 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
   styleUrl: './maintenance-tab.component.css',
 })
 export class MaintenanceTabComponent {
+  protected readonly pager = inject(PrivacyPager);
   protected readonly help = PRIVACY_HELP_TOPICS;
   private readonly api = inject(PrivacyConsoleApi);
   private readonly i18n = inject(I18nPort);

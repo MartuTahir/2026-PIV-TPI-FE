@@ -10,7 +10,15 @@
     [columns]="columns()"
     [rows]="rows()"
     [actions]="actions()"
+    [actionsHeader]="pager.actionsHeader()"
     [pageSize]="8"
+    [total]="store.total()"
+    [page]="store.page()"
+    (pageChange)="store.setPage($event)"
+    [pageSizeOptions]="[]"
+    [paginationLabels]="pager.labels()"
+    [searchPlaceholder]="pager.search()"
+    [rangeLabel]="pager.range()"
     [caption]="'privacy.requests.caption' | t"
     [emptyMessage]="'privacy.requests.empty' | t"
     (actionClick)="open($event)"
@@ -30,14 +38,6 @@
       />
     </ng-template>
   </generic-table>
-  @if (store.total() > store.rows().length) {
-    <generic-pagination
-      [page]="store.page()"
-      [total]="store.total()"
-      [pageSize]="8"
-      (pageChange)="store.setPage($event)"
-    />
-  }
 }
 
 <generic-drawer
