@@ -29278,6 +29278,11 @@
         "stackUnavailable": "The chosen stack is not available right now, so this component cannot be generated. It cannot be fixed from this dialog: try again later or choose another stack.",
         "multiServiceUnavailable": "This composition already has another HTTP service, and the component you are adding would be one too. Remove the second service or change its function, then try again.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
+        "rootMoved": "The original project was moved to its own folder so the new component can sit next to it. Review the moved files and save to apply the change.",
+        "rootMoveUnsaved": "Some files of the original project have no saved content yet, so the project cannot be moved. Save your draft first and add the component again.",
+        "rootPathConflict": "The original project cannot move to its own folder because that folder already exists. Rename or remove it and try again.",
+        "gradingRejected": "Adding this component would leave the grading setup invalid. Your draft was not changed; review the grading file and try again.",
+        "compositionRejected": "Adding this component would leave the composition invalid. Your draft was not changed; check the values and try again.",
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."

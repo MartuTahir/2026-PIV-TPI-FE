@@ -29415,6 +29415,11 @@
         "stackUnavailable": "O stack escolhido não está disponível no momento, então este componente não pode ser gerado. Não é possível corrigir isso neste diálogo: tente mais tarde ou escolha outro stack.",
         "multiServiceUnavailable": "Esta composição já tem outro serviço HTTP, e o componente que você quer adicionar também seria um. Remova o segundo serviço ou mude a função dele e tente novamente.",
         "initialPathExists": "A primeira composição substituiria arquivos que seu rascunho já tem com outro conteúdo. Nada foi alterado: renomeie ou remova esses arquivos e tente de novo.",
+        "rootMoved": "O projeto original foi movido para a própria pasta para que o novo componente fique ao lado dele. Revise os arquivos movidos e salve para aplicar a mudança.",
+        "rootMoveUnsaved": "Alguns arquivos do projeto original ainda não têm conteúdo salvo, então o projeto não pode ser movido. Salve seu rascunho primeiro e adicione o componente de novo.",
+        "rootPathConflict": "O projeto original não pode ser movido para a própria pasta porque essa pasta já existe. Renomeie ou remova e tente de novo.",
+        "gradingRejected": "Adicionar este componente deixaria a configuração de correção inválida. Seu rascunho não foi alterado; revise o arquivo de correção e tente de novo.",
+        "compositionRejected": "Adicionar este componente deixaria a composição inválida. Seu rascunho não foi alterado; confira os valores e tente de novo.",
         "draftChanged": "Seu rascunho mudou enquanto o componente era preparado, então a proposta foi descartada. Nada foi alterado: adicione o componente de novo.",
         "generic": "Não foi possível adicionar o componente. Seu rascunho não foi alterado; confira os valores e tente de novo.",
         "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente."

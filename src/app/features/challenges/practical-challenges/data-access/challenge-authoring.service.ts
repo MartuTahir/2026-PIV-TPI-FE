@@ -43,6 +43,7 @@ import {
   WorkspaceFileDto,
   WorkspaceSyncResult,
 } from './practical-challenges.models';
+import { repeatSameSave } from './template-sync-retry';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import { ChallengeComposition } from './technology-selection.models';
 import {
@@ -662,16 +663,16 @@ export class ChallengeAuthoringService {
         ...ref,
       })),
       commitMessage,
+      // One id per save: every repeat of this request carries it, so the backend answers the
+      // stored result instead of committing twice. A new save is a new id.
+      operationId: crypto.randomUUID(),
     };
     const path = templateSyncEndpoint(id);
     const quiet = (): RequestOptions => ({
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
-    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>(
-      'POST',
-      path,
-      body,
-      quiet(),
+    return repeatSameSave(() =>
+      this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body, quiet()),
     ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
@@ -685,11 +686,13 @@ export class ChallengeAuthoringService {
           take(1),
           timeout({ first: 330_000 }),
           switchMap(() =>
-            this.writeJson<WorkspaceSyncResult>(
-              'POST',
-              path,
-              { ...body, operationId: result.operationId },
-              quiet(),
+            repeatSameSave(() =>
+              this.writeJson<WorkspaceSyncResult>(
+                'POST',
+                path,
+                { ...body, operationId: result.operationId },
+                quiet(),
+              ),
             ),
           ),
           catchError((failure: unknown) => {

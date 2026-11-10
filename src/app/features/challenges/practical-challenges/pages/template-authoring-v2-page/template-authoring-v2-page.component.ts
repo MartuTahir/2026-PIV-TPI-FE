@@ -324,6 +324,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
 const REPLACEABLE_PATHS: ReadonlySet<string> = new Set([
   COMPOSITION_PATH,
   COMPOSITION_EVALUATION_PATH,
+  GRADING_YAML_PATH,
 ]);
 
 /** The initial preview found a composition the status read did not know about yet. */
@@ -5153,8 +5154,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       generation === this.componentAddGeneration && challengeId === this.challengeId();
     // The composition the backend builds the scaffold from; the merge only applies it while the
     // draft still holds that same copy.
-    let sentComposition: string | undefined;
-    let sentEvaluation: string | undefined;
+    let sentDraft: ReadonlyMap<string, string> = new Map();
     // Once the draft holds a composition document (the first add proposed it and it is not saved
     // yet), the next component builds on that copy instead of asking for a first one again.
     const draftHasComposition = this.draftFiles().some(file => file.path === COMPOSITION_PATH);
@@ -5178,13 +5178,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               this.componentAdd.refresh();
             } else if (outcome.kind === 'rejected') {
               throw new InitialCompositionRejected(outcome.codes, outcome.repairable);
-            } else if (!this.applyInitialComposition(outcome.files)) {
+            } else if (!this.applyInitialComposition(outcome.files, outcome.deletedPaths)) {
               throw new InitialCompositionClash();
             }
           }
           const sent = this.draftFiles();
-          sentComposition = sent.find(file => file.path === COMPOSITION_PATH)?.content;
-          sentEvaluation = sent.find(file => file.path === COMPOSITION_EVALUATION_PATH)?.content;
+          sentDraft = new Map(sent.map(file => [file.path, file.content]));
           return this.componentAdd.preview(intent, this.service.editorBaselineRefs(), sent);
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -5195,7 +5194,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.componentAddBusy.set(false);
           const outcome = toScaffoldOutcome(wire);
           if (outcome.kind === 'proposed') {
-            this.mergeComponentScaffold(intent, outcome, sentComposition, sentEvaluation);
+            this.mergeComponentScaffold(intent, outcome, sentDraft);
             return;
           }
           this.componentAddDiagnostics.set(outcome.diagnostics);
@@ -5258,15 +5257,21 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * anything changes (the same content is kept as it is).
    * @returns whether the proposal was merged
    */
-  private applyInitialComposition(proposed: readonly { path: string; content: string }[]): boolean {
-    const current = new Map(this.draftFiles().map(file => [file.path, file.content]));
+  private applyInitialComposition(
+    proposed: readonly { path: string; content: string }[],
+    deletedPaths: readonly string[] = [],
+  ): boolean {
+    const removed = new Set(deletedPaths);
+    const kept = this.draftFiles().filter(file => !removed.has(file.path));
+    const current = new Map(kept.map(file => [file.path, file.content]));
     if (proposed.some(file => current.has(file.path) && current.get(file.path) !== file.content)) {
       return false;
     }
     this.draftFiles.set([
-      ...this.draftFiles(),
+      ...kept,
       ...proposed.filter(file => !current.has(file.path)).map(file => ({ ...file })),
     ]);
+    this.forgetRemovedPaths(removed);
     this.persistDraft();
     return true;
   }
@@ -5296,8 +5301,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (codes.includes('STACK_UNAVAILABLE')) return `${prefix}stackUnavailable`;
     if (codes.includes('STACK_MULTI_SERVICE_UNAVAILABLE'))
       return `${prefix}multiServiceUnavailable`;
+    if (codes.includes('ROOT_MOVE_UNSAVED_FILES')) return `${prefix}rootMoveUnsaved`;
+    if (codes.includes('ROOT_PATH_CONFLICT')) return `${prefix}rootPathConflict`;
+    if (codes.some(code => code.startsWith('GRADING_'))) return `${prefix}gradingRejected`;
     if (codes.some(code => code.startsWith('TEMPLATE_') || code.endsWith('_UNAVAILABLE'))) {
       return `${prefix}unavailable`;
+    }
+    if (codes.some(code => code.startsWith('COMPOSITION_') || code.startsWith('COMPONENT_'))) {
+      return `${prefix}compositionRejected`;
     }
     return `${prefix}generic`;
   }
@@ -5313,18 +5324,20 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private mergeComponentScaffold(
     intent: ComponentAddIntent,
     outcome: Extract<ScaffoldOutcome, { kind: 'proposed' }>,
-    sentComposition: string | undefined,
-    sentEvaluation: string | undefined,
+    sentDraft: ReadonlyMap<string, string>,
   ): void {
     const proposed = outcome.files;
-    const currentComposition = this.draftFiles().find(file => file.path === COMPOSITION_PATH);
-    const currentEvaluation = this.draftFiles().find(
-      file => file.path === COMPOSITION_EVALUATION_PATH,
-    );
-    if (
-      currentComposition?.content !== sentComposition ||
-      currentEvaluation?.content !== sentEvaluation
-    ) {
+    const removed = new Set(outcome.deletedPaths);
+    const current = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    // The proposal was built from the copies sent with the request: every document it rebuilds,
+    // replaces or moves must still be that same copy, or an edit made meanwhile would be lost.
+    const touched = [
+      COMPOSITION_PATH,
+      COMPOSITION_EVALUATION_PATH,
+      ...removed,
+      ...proposed.filter(file => REPLACEABLE_PATHS.has(file.path)).map(file => file.path),
+    ];
+    if (touched.some(path => current.get(path) !== sentDraft.get(path))) {
       this.toast.show(
         'warning',
         this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
@@ -5333,7 +5346,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       );
       return;
     }
-    const taken = new Set(this.draftFiles().map(file => file.path));
+    const taken = new Set(
+      this.draftFiles()
+        .map(file => file.path)
+        .filter(path => !removed.has(path)),
+    );
     const clash = proposed.some(file => !REPLACEABLE_PATHS.has(file.path) && taken.has(file.path));
     if (clash) {
       this.componentAddDiagnostics.set([{ code: 'PATH_EXISTS', field: 'rootPath' }]);
@@ -5341,14 +5358,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     const replaced = new Map(proposed.map(file => [file.path, file.content]));
     const files = [
-      ...this.draftFiles().map(file =>
-        replaced.has(file.path)
-          ? { path: file.path, content: replaced.get(file.path) ?? '' }
-          : file,
-      ),
+      ...this.draftFiles()
+        .filter(file => !removed.has(file.path))
+        .map(file =>
+          replaced.has(file.path)
+            ? { path: file.path, content: replaced.get(file.path) ?? '' }
+            : file,
+        ),
       ...proposed.filter(file => !taken.has(file.path)).map(file => ({ ...file })),
     ];
     this.draftFiles.set(files);
+    this.forgetRemovedPaths(removed);
     this.componentAdd.markAdded({ id: intent.name, rootPath: intent.rootPath });
     this.persistDraft();
     this.componentAddOpen.set(false);
@@ -5362,6 +5382,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.i18n.t('practicalAuthoringV2.componentAdd.notice.added', { name: intent.name }),
       6000,
     );
+    if (removed.size > 0) {
+      // The original project now lives in its own folder; the save sends the old paths as deleted.
+      this.toast.show(
+        'info',
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.rootMoved'),
+        10000,
+      );
+    }
     for (const warning of outcome.warnings) {
       const key = warning.code === 'COMPONENT_NOT_SELECTED' ? 'componentNotSelected' : 'generic';
       this.toast.show(
@@ -5372,6 +5401,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         }),
         8000,
       );
+    }
+  }
+
+  /** Closes the tabs of files a proposal moved away, so no editor keeps a path the draft lost. */
+  private forgetRemovedPaths(removed: ReadonlySet<string>): void {
+    if (removed.size === 0) return;
+    this.openPaths.update(paths => paths.filter(path => !removed.has(path)));
+    const selected = this.selectedPath();
+    if (selected !== null && removed.has(selected)) {
+      this.selectedPath.set(this.openPaths()[0] ?? null);
     }
   }
 
