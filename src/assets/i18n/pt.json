@@ -36541,7 +36541,8 @@
         "permissions": "Perfis e permissões",
         "accounts": "Contas da plataforma",
         "basePacks": "Pacotes base",
-        "legalTerms": "Termos e Condições"
+        "legalTerms": "Termos e Condições",
+        "helpManuals": "Manuais de ajuda"
       },
       "readDeniedDescription": "Você poderá voltar à lista quando uma pessoa administradora atribuir a você a permissão de leitura.",
       "actionFailed": "Não foi possível aplicar a alteração",
@@ -37078,6 +37079,158 @@
         "region": "Alterações não salvas",
         "discarded": "Alterações descartadas.",
         "saved": "Alterações salvas."
+      }
+    },
+    "helpManuals": {
+      "title": "Manuais de ajuda",
+      "subtitle": "4 manuais · Catálogo global, visível para todas as organizações de acordo com o papel",
+      "navigation": {
+        "helpManuals": "Manuais de ajuda"
+      },
+      "view": {
+        "label": "Visualização dos manuais",
+        "cards": "Cartões",
+        "cardsTitle": "Ver como cartões",
+        "list": "Tabela",
+        "listTitle": "Ver como tabela"
+      },
+      "table": {
+        "empty": "Não há manuais para mostrar.",
+        "stalled": "A indexação está demorando mais que o esperado, então a lista parou de atualizar sozinha.",
+        "caption": "Manuais de ajuda por público",
+        "audience": "Público",
+        "version": "Versão",
+        "status": "Estado",
+        "file": "Arquivo",
+        "actions": "Ações"
+      },
+      "audience": {
+        "STUDENT": {
+          "name": "Alunos",
+          "code": "STUDENT",
+          "description": "O chat de alunos responde com este manual."
+        },
+        "PROFESSOR": {
+          "name": "Professores",
+          "code": "PROFESSOR",
+          "description": "O chat de professores responde com este manual."
+        },
+        "GESTOR": {
+          "name": "Gestores",
+          "code": "GESTOR",
+          "description": "O chat de gestores responde com este manual."
+        },
+        "ADMIN": {
+          "name": "Administradores",
+          "code": "ADMIN · ORG_ADMIN",
+          "description": "O chat de administradores (e org-admins) responde com este manual."
+        }
+      },
+      "status": {
+        "active": "Ativo",
+        "activeIndexing": "Ativo · indexando nova versão",
+        "activeVersion": "v{{ version }}",
+        "indexing": "Indexando…",
+        "indexingTooltip": "Uma versão está sendo indexada para este público. Enquanto isso, continua respondendo com a atual.",
+        "failed": "Erro ao carregar",
+        "none": "Sem manual",
+        "noneDescription": "Este público ainda não tem nenhum manual carregado.",
+        "failedTooltip": "A versão ativa continua em uso. O último upload falhou: {{ reason }}"
+      },
+      "file": {
+        "name": "{{ name }}",
+        "size": "{{ size }}",
+        "none": "Nenhum arquivo carregado",
+        "loadError": "Erro ao carregar."
+      },
+      "actions": {
+        "upload": "Enviar manual",
+        "preview": "Pré-visualizar",
+        "previewDisabled": "Não há arquivo para pré-visualizar",
+        "menu": "Ações de {{ audience }}",
+        "discard": "Excluir",
+        "update": "Atualizar"
+      },
+      "empty": {
+        "title": "Não foi possível carregar os manuais",
+        "description": "Verifique sua conexão e tente novamente.",
+        "retry": "Tentar novamente"
+      },
+      "loading": "Carregando manuais de ajuda…",
+      "upload": {
+        "title": "Enviar manual",
+        "audience": {
+          "label": "Público",
+          "hint": "Para quem o chatbot que usa este manual fala."
+        },
+        "file": {
+          "label": "Arquivo PDF",
+          "dropzone": "Arraste um PDF aqui ou clique para escolher",
+          "format": "Formato: PDF",
+          "limit": "Limite: 25 MB.",
+          "ready": "Pronto para enviar",
+          "chooseAnother": "Escolher outro arquivo",
+          "errors": {
+            "empty": "O arquivo está vazio.",
+            "invalidType": "O arquivo deve ser um PDF.",
+            "tooLarge": "O PDF excede 25 MB. Escolha um arquivo mais leve."
+          }
+        },
+        "info": {
+          "currentKeepsWorking": "Substitui o manual atual de {{ audience }} quando a indexação terminar. Se falhar, o atual continua ativo."
+        },
+        "buttons": {
+          "cancel": "Cancelar",
+          "upload": "Enviar",
+          "uploading": "Enviando e indexando…"
+        },
+        "toast": {
+          "success": "O manual de {{ audience }} foi enviado. Está sendo indexado.",
+          "invalidType": "O arquivo deve ser um PDF.",
+          "tooLarge": "O PDF é pesado demais. O limite é 25 MB.",
+          "conflict": "Já há uma indexação em andamento para esta audiência. Aguarde terminar e tente novamente.",
+          "unprocessable": "Não foi possível extrair texto do PDF. Está digitalizado? Envie um PDF com texto selecionável.",
+          "forbidden": "Você não tem permissão para enviar manuais de ajuda.",
+          "serverError": "Não foi possível enviar o manual. Tente novamente em alguns minutos."
+        },
+        "confirm": {
+          "title": "Publicar o manual?",
+          "messageReplace": "Você vai publicar «{{ file }}» para {{ audience }}. Substitui o manual atual. Confirma?",
+          "messageNew": "Você vai publicar «{{ file }}» para {{ audience }}. Confirma?",
+          "confirm": "Publicar"
+        }
+      },
+      "preview": {
+        "title": "Pré-visualizar · {{ fileName }}",
+        "close": "Fechar",
+        "meta": {
+          "audience": "Público",
+          "audienceCode": "Código",
+          "size": "Tamanho"
+        },
+        "pages": "Página {{ current }} de {{ total }}",
+        "previous": "Página anterior",
+        "next": "Próxima página",
+        "zoomOut": "Diminuir zoom",
+        "zoom": "{{ percent }} %",
+        "zoomIn": "Aumentar zoom",
+        "note": "É assim que o PDF é lido antes de indexar: só é extraído o texto.",
+        "unavailable": "Pré-visualização indisponível",
+        "unavailableDescription": "Não foi possível obter o arquivo deste manual.",
+        "loading": "Carregando o PDF…",
+        "notFound": "O manual não existe mais. A lista foi atualizada.",
+        "forbidden": "Você não tem permissão para ver este manual.",
+        "error": "Não foi possível carregar o PDF. Tente novamente em alguns minutos."
+      },
+      "discard": {
+        "title": "Excluir a tentativa com falha de {{ audience }}?",
+        "message": "A tentativa com falha é excluída. O manual ativo desta audiência, se houver, continua respondendo.",
+        "confirm": "Excluir",
+        "cancel": "Cancelar",
+        "toast": {
+          "success": "A tentativa com falha de {{ audience }} foi excluída.",
+          "error": "Não conseguimos excluir a tentativa. Tente novamente."
+        }
       }
     },
     "platformAccounts": {
@@ -40077,6 +40230,29 @@
           }
         }
       }
+    }
+  },
+  "assistantChat": {
+    "agentLabel": "Material",
+    "open": "Abrir o assistente",
+    "close": "Fechar o assistente",
+    "selectorLabel": "O que você quer consultar?",
+    "you": "Você",
+    "thinking": "{{ name }} está procurando a resposta…",
+    "send": "Enviar"
+  },
+  "helpAssistant": {
+    "label": "Ajuda",
+    "title": "Ajuda da plataforma",
+    "legend": "Eu explico como usar a plataforma.",
+    "author": "Ajuda",
+    "emptyTitle": "Como você usa a plataforma?",
+    "emptyBody": "Pergunte como fazer algo na plataforma e eu respondo com o que diz o manual.",
+    "placeholder": "Pergunte como fazer algo…",
+    "failure": {
+      "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",
+      "blocked": "Não consegui processar essa mensagem. Revise e tente novamente.",
+      "failed": "Não foi possível enviar sua mensagem. Tente novamente."
     }
   }
 }

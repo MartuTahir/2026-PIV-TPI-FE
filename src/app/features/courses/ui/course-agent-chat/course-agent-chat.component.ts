@@ -11,6 +11,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -24,6 +25,8 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -31,10 +34,12 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { valueOr } from '../../../../core/http/safe-resource';
 import { errorCode, errorDetail, errorStatus } from '../../../../core/http/user-error-message';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
+import { ASSISTANT_HELP_OFFER } from '../../../../core/ui/assistant-chat/assistant-chat-help';
+import { AssistantChatBodyComponent } from '../../../../core/ui/assistant-chat/assistant-chat-body.component';
 import {
   AGENT_CHAT_MAX_LENGTH,
   AGENT_CHAT_MAX_SOURCES,
@@ -42,22 +47,10 @@ import {
 } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import {
-  BUBBLE_MARGIN,
-  BUBBLE_SIZE,
   HIDE_TARGET_OFFSET,
   HIDE_TARGET_SIZE,
-  BubbleEdge,
-  PANEL_GAP,
-  PanelSide,
-  clampBottom,
-  loadBubbleBottom,
-  loadBubbleEdge,
-  panelSide as choosePanelSide,
-  rootScale,
-  saveBubbleBottom,
-  saveBubbleEdge,
-} from './agent-chat-bubble';
-import { BubbleDragController } from './agent-chat-bubble-drag';
+} from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble';
+import { BubblePlacement } from '../../../../core/ui/assistant-chat/bubble/bubble-placement';
 import {
   SOURCES_WAIT_MS,
   groupSourcesByUnit,
@@ -69,9 +62,6 @@ import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
 let nextId = 0;
-
-/** How far one Alt + Up / Down key press moves the bubble, in px at the default font size. */
-const KEYBOARD_STEP = 48;
 
 /**
  * Private chat of the student with the course agent: a launcher at the bottom right and a
@@ -91,10 +81,12 @@ const KEYBOARD_STEP = 48;
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
+    GenericSegmented,
     GenericTextarea,
     GenericTooltip,
     TPipe,
     AgentSourcesComponent,
+    AssistantChatBodyComponent,
   ],
   templateUrl: './course-agent-chat.component.html',
   styleUrl: './course-agent-chat.component.css',
@@ -108,14 +100,40 @@ export class CourseAgentChatComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly regional = inject(RegionalFormatService);
+  private readonly i18n = inject(I18nPort);
+  private readonly helpBody = viewChild(AssistantChatBodyComponent);
+
+  /** The help bot as a second destination of this panel; absent where the app offers none. */
+  protected readonly help = inject(ASSISTANT_HELP_OFFER, { optional: true });
+  /** What the person picked in the selector; only meaningful while the help is offered. */
+  private readonly picked = signal<'agent' | 'help'>('agent');
+  protected readonly hasHelp = computed(() => this.help?.visible() === true);
+  protected readonly onHelp = computed(() => this.hasHelp() && this.picked() === 'help');
+  protected readonly destinations = computed<GenericSegmentedOption[]>(() => [
+    { value: 'agent', label: this.i18n.t('assistantChat.agentLabel') },
+    { value: 'help', label: this.help?.target().label ?? '' },
+  ]);
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
+  /** Where the bubble is and how it moves: shared with the help bubble, so they cannot drift. */
+  private readonly placement = new BubblePlacement({
+    prefix: 'agent-chat',
+    query: <T extends Element>(selector: string): T | null => this.query<T>(selector),
+    afterRender: (fn: () => void): void => this.afterRender(fn),
+    isOpen: (): boolean => this.state.open(),
+    closePanel: (): void => this.state.open.set(false),
+    dropped: (): void => {
+      if (!this.state.open()) return;
+      this.scrollToEnd();
+      this.focusComposerOrLog();
+    },
+    hide: (): void => this.bubble.hide(),
+  });
   readonly maxSources = AGENT_CHAT_MAX_SOURCES;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
-  private readonly scale = signal(rootScale());
-  protected readonly bubbleSize = computed(() => BUBBLE_SIZE * this.scale());
-  protected readonly targetSize = computed(() => HIDE_TARGET_SIZE * this.scale());
-  protected readonly targetOffset = computed(() => HIDE_TARGET_OFFSET * this.scale());
+  protected readonly bubbleSize = this.placement.bubbleSize;
+  protected readonly targetSize = computed(() => HIDE_TARGET_SIZE * this.placement.scale());
+  protected readonly targetOffset = computed(() => HIDE_TARGET_OFFSET * this.placement.scale());
   readonly panelId = `agent-chat-panel-${++nextId}`;
   readonly titleId = `${this.panelId}-title`;
   readonly sourcesId = `${this.panelId}-sources`;
@@ -137,27 +155,11 @@ export class CourseAgentChatComponent {
   /** The question on its way; a change of course drops it, so its answer never lands in another. */
   private inFlight: Subscription | undefined;
 
-  /** Distance of the bubble from the bottom edge once the student moved it; `null` = default. */
-  readonly bubbleBottom = signal<number | null>(this.storedBottom());
-  /** The side of the screen the bubble sits on; everything else mirrors it. */
-  readonly bubbleEdge = signal<BubbleEdge>(loadBubbleEdge());
-  /** Where the panel opens, so it never overlaps the bubble nor runs off the screen. */
-  readonly panelSide = signal<PanelSide>('above');
+  readonly bubbleBottom = this.placement.bubbleBottom;
+  readonly bubbleEdge = this.placement.bubbleEdge;
+  readonly panelSide = this.placement.panelSide;
   /** The pointer gesture on the bubble: drag, drop on an edge, hide target, tooltip and click guard. */
-  readonly drag = new BubbleDragController({
-    scale: (): number => this.scale(),
-    bubbleSize: (): number => this.bubbleSize(),
-    afterRender: (fn: () => void): void => this.afterRender(fn),
-    drop: (bottom: number, edge: BubbleEdge): void => this.placeBubble(bottom, edge),
-    dropped: (): void => {
-      if (!this.state.open()) return;
-      this.scrollToEnd();
-      this.focusComposerOrLog();
-    },
-    closePanel: (): void => this.state.open.set(false),
-    hide: (): void => this.bubble.hide(),
-  });
-  private resizeFrame = 0;
+  readonly drag = this.placement.drag;
   /** The focus requests at construction: older ones were made before this widget existed. */
   private seenLauncherFocus = this.bubble.launcherFocus();
 
@@ -171,8 +173,7 @@ export class CourseAgentChatComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
-      cancelAnimationFrame(this.resizeFrame);
-      this.drag.destroy();
+      this.placement.destroy();
       this.bubble.available.set(false);
     });
     effect(() => this.bubble.available.set(this.available()));
@@ -257,6 +258,15 @@ export class CourseAgentChatComponent {
     return instant ? this.regional.time(instant) : '';
   }
 
+  /** Switches between the course agent and the help bot, and leaves the cursor in the composer. */
+  pick(value: string): void {
+    this.picked.set(value === 'help' ? 'help' : 'agent');
+    this.afterRender(() => {
+      if (this.onHelp()) this.helpBody()?.focusComposer();
+      else this.focusComposerOrLog();
+    });
+  }
+
   toggle(event?: MouseEvent): void {
     if (this.drag.consumeClick(event)) return;
     if (this.state.open()) this.close(event);
@@ -264,7 +274,7 @@ export class CourseAgentChatComponent {
   }
 
   openPanel(): void {
-    this.updatePanelSide();
+    this.placement.updatePanelSide();
     this.state.open.set(true);
     afterNextRender(
       () => {
@@ -291,41 +301,12 @@ export class CourseAgentChatComponent {
     });
   }
 
-  /** The scale is measured again at every press, as the font size may have changed since. */
   onBubblePointerDown(event: PointerEvent): void {
-    this.scale.set(rootScale());
-    this.drag.pointerDown(event);
+    this.placement.pointerDown(event);
   }
 
-  /**
-   * Alt + arrows move the bubble without a pointer: up and down by a step, left and right to the
-   * other edge of the screen. The arrow keys alone keep their usual job.
-   */
   onBubbleKeydown(event: KeyboardEvent): void {
-    if (!event.altKey || event.ctrlKey || event.metaKey) return;
-    const bubble = event.currentTarget as HTMLElement;
-    const rest = window.innerHeight - bubble.getBoundingClientRect().bottom;
-    let bottom = rest;
-    let edge = this.bubbleEdge();
-    switch (event.key) {
-      case 'ArrowUp':
-        bottom = rest + KEYBOARD_STEP * this.scale();
-        break;
-      case 'ArrowDown':
-        bottom = rest - KEYBOARD_STEP * this.scale();
-        break;
-      case 'ArrowLeft':
-        edge = 'left';
-        break;
-      case 'ArrowRight':
-        edge = 'right';
-        break;
-      default:
-        return;
-    }
-    // Alt + Left / Right would otherwise go back / forward in the history.
-    event.preventDefault();
-    this.placeBubble(clampBottom(bottom, window.innerHeight, this.bubbleSize()), edge);
+    this.placement.keydown(event);
   }
 
   /** Hides the bubble from the panel's header, the way for those who cannot drag it to the target. */
@@ -336,64 +317,8 @@ export class CourseAgentChatComponent {
     this.bubble.requestRestoreFocus();
   }
 
-  /** Puts the bubble at a height and an edge, remembers it and gives an open panel its side. */
-  private placeBubble(bottom: number, edge: BubbleEdge): void {
-    this.bubbleBottom.set(bottom);
-    this.bubbleEdge.set(edge);
-    saveBubbleBottom(bottom);
-    saveBubbleEdge(edge);
-    if (this.state.open()) this.updatePanelSide(bottom);
-  }
-
-  /** The saved height, kept on screen at the size of this window; `null` when never moved. */
-  private storedBottom(): number | null {
-    const stored = loadBubbleBottom();
-    return stored === null
-      ? null
-      : clampBottom(stored, window.innerHeight, BUBBLE_SIZE * this.scale());
-  }
-
-  /**
-   * A resized window changes the room around the bubble, and may come with another root font size:
-   * the geometry is measured again and the open panel picks its side again. Once per frame, so
-   * dragging the window edge does not recalculate styles on every event.
-   */
   onResize(): void {
-    if (this.resizeFrame) return;
-    this.resizeFrame = requestAnimationFrame(() => {
-      this.resizeFrame = 0;
-      this.scale.set(rootScale());
-      // A smaller window can leave the bubble below its floor: bring it back on screen.
-      const bottom = this.bubbleBottom();
-      if (bottom !== null) {
-        this.bubbleBottom.set(clampBottom(bottom, window.innerHeight, this.bubbleSize()));
-      }
-      if (this.state.open()) this.updatePanelSide();
-    });
-  }
-
-  /** Chooses the side of the bubble with room for the panel, from where the bubble really is. */
-  private updatePanelSide(restBottom?: number): void {
-    const bubble = this.query<HTMLElement>('.agent-chat-launcher');
-    if (!bubble) return;
-    // Right after a drop the bubble is still drawn where it was let go: its resting place is given.
-    const floor = this.bottomFloor();
-    const top =
-      restBottom === undefined
-        ? bubble.getBoundingClientRect().top
-        : window.innerHeight - Math.max(restBottom, floor) - this.bubbleSize();
-    const spaceAbove = top - PANEL_GAP - BUBBLE_MARGIN;
-    const spaceBelow = window.innerHeight - (top + this.bubbleSize()) - PANEL_GAP - floor;
-    this.panelSide.set(choosePanelSide(spaceAbove, spaceBelow));
-  }
-
-  /** The lowest the panel may reach, as the stylesheet resolved it (screen margin plus bottom nav). */
-  private bottomFloor(): number {
-    const container = this.query<HTMLElement>('.agent-chat');
-    const floor = container
-      ? parseFloat(getComputedStyle(container).getPropertyValue('--agent-chat-floor'))
-      : Number.NaN;
-    return Number.isFinite(floor) ? floor : BUBBLE_MARGIN;
+    this.placement.resize();
   }
 
   /**

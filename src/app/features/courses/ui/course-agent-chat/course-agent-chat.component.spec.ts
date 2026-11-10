@@ -17,7 +17,7 @@ import {
   AgentChatSources,
   AgentChatTurn,
 } from '../../data-access/agent-chat.models';
-import { dragTransform } from './agent-chat-bubble-motion';
+import { dragTransform } from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble-motion';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import { SOURCES_WAIT_MS } from './agent-chat-sources';

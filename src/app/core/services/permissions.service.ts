@@ -449,6 +449,17 @@ const RULES = {
   /** Editing the platform-wide base packs (`platform.base-packs.write`). */
   manageBasePacks: ['ADMIN'],
   managePlatformOrganizationDomains: ['ADMIN'],
+  /**
+   * The help chatbot manuals screen (`/platform/help-manuals`): a global catalog of one PDF per
+   * audience, managed only from the platform console. The manuals belong to no organization, so
+   * this is a platform capability.
+   */
+  manageHelpManuals: ['ADMIN'],
+  /**
+   * The help chatbot (`POST /llm/v1/help/chat`). llm-service answers every audience with its own
+   * manual, and 403s a person with none of the four `llm.help-*.read` grants.
+   */
+  useHelpChat: ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
@@ -467,6 +478,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
   'manageTerms',
+  'manageHelpManuals',
 ];
 
 /**
@@ -597,6 +609,15 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   managePlatformPacks: ['platform.pack.write'],
   manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
+  /** Uploading and retiring help manuals: read to see the catalog, write to upload/retire. */
+  manageHelpManuals: ['llm.help-manual.read', 'llm.help-manual.write'],
+  // Any one of the four audiences' grants opens the chat (the permission check is "some").
+  useHelpChat: [
+    'llm.help-student.read',
+    'llm.help-professor.read',
+    'llm.help-gestor.read',
+    'llm.help-admin.read',
+  ],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
