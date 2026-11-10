@@ -3,15 +3,14 @@ import {
   Component,
   computed,
   DestroyRef,
-  effect,
   inject,
   input,
   linkedSignal,
   signal,
-  untracked,
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 
 import { concat, Observable, toArray } from 'rxjs';
 
@@ -21,14 +20,13 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericDrawer,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -59,26 +57,9 @@ import {
   PlatformOrganizationStatus,
 } from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
-import {
-  OrganizationSummaryCoursesService,
-  SummaryPeriod,
-  SummaryPeriodProblem,
-  defaultSummaryPeriod,
-  summaryPeriodProblem,
-} from '../../data-access/organization-summary-report';
-import { ReportExportTracker } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export-tracker.service';
-import { ReportExportJob } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export.models';
 
 /** Users accepts at most 100 allowed domains. */
 const DOMAINS_MAX_COUNT = 100;
-
-/** i18n key of the message for each problem with the chosen period. */
-const REPORT_PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> = {
-  required: 'organization.platform.report.errors.required',
-  inverted: 'organization.platform.report.errors.inverted',
-  tooLong: 'organization.platform.report.errors.tooLong',
-  future: 'organization.platform.report.errors.future',
-};
 
 /** One organization: a read-only view that switches to edit mode for branding and domains. */
 @Component({
@@ -94,22 +75,20 @@ const REPORT_PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> =
     GenericEmptyState,
     GenericInput,
     GenericConfirmModal,
-    GenericDrawer,
+    GenericButtonStyle,
     GenericSkeleton,
     GenericSwitch,
     HelpHintComponent,
     LocalDateTimePipe,
     OrganizationBrandPreviewComponent,
     OrganizationLogoPickerComponent,
-    OverlayFocusDirective,
     PageComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './platform-organization-detail-page.component.html',
   styleUrl: './platform-organization-detail-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  // Own tracker: the summary's requests and downloads live while this page is open.
-  providers: [ReportExportTracker],
 })
 export class PlatformOrganizationDetailPageComponent {
   private readonly i18n = inject(I18nPort);
@@ -117,8 +96,6 @@ export class PlatformOrganizationDetailPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly summaryCourses = inject(OrganizationSummaryCoursesService);
-  protected readonly reportTracker = inject(ReportExportTracker);
 
   readonly organizationId = input<string>();
   /** `?edit=1` opens the screen already in edit mode (from the list's row menu). */
@@ -248,88 +225,6 @@ export class PlatformOrganizationDetailPageComponent {
       () => [{ label: this.i18n.t('organization.platform.title'), path: '/platform' }],
       'before',
     );
-    // Saves the summary as soon as its export is ready, once per job.
-    effect(() => {
-      const job = this.reportJob();
-      if (job?.status === 'COMPLETED' && this.reportDownloadedJobId() !== job.jobId) {
-        untracked(() => {
-          this.reportDownloadedJobId.set(job.jobId);
-          this.reportDrawerOpen.set(false);
-          this.reportTracker.download(job);
-        });
-      }
-    });
-  }
-
-  // ---- Summary report ---------------------------------------------------------------------
-  readonly reportDrawerOpen = signal(false);
-  readonly reportPeriod = signal<SummaryPeriod>(defaultSummaryPeriod(new Date()));
-  /** Key of the message when the courses could not be read; empty otherwise. */
-  readonly reportCourseErrorKey = signal('');
-  readonly reportLoadingCourses = signal(false);
-  private readonly reportDownloadedJobId = signal<string | null>(null);
-  /** The latest summary export of this page: the tracker keeps the newest first. */
-  protected readonly reportJob = computed<ReportExportJob | null>(
-    () => this.reportTracker.jobs().find(job => job.exportType === 'ORGANIZATION_SUMMARY') ?? null,
-  );
-  protected readonly reportBusy = computed(() => {
-    const status = this.reportJob()?.status;
-    return (
-      this.reportLoadingCourses() ||
-      this.reportTracker.submitting() ||
-      status === 'PENDING' ||
-      status === 'PROCESSING'
-    );
-  });
-  /** Key of the message for the period as it stands; null when it can be generated. */
-  protected readonly reportProblemKey = computed(() => {
-    const problem = summaryPeriodProblem(this.reportPeriod(), new Date());
-    return problem === null ? null : REPORT_PROBLEM_KEYS[problem];
-  });
-
-  protected openReportDrawer(): void {
-    this.reportCourseErrorKey.set('');
-    this.reportDrawerOpen.set(true);
-  }
-
-  protected setReportFrom(value: string): void {
-    this.reportPeriod.update(period => ({ ...period, from: value }));
-  }
-
-  protected setReportTo(value: string): void {
-    this.reportPeriod.update(period => ({ ...period, to: value }));
-  }
-
-  /**
-   * Reads the session's courses, then asks for the summary of this organization for the chosen
-   * period. The tracker follows the export; the effect saves the file when it is ready.
-   */
-  protected generateReport(): void {
-    const id = this.organizationId();
-    if (!id || this.reportBusy() || this.reportProblemKey() !== null) {
-      return;
-    }
-    const period = this.reportPeriod();
-    this.reportCourseErrorKey.set('');
-    this.reportLoadingCourses.set(true);
-    this.summaryCourses
-      .readCourses()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: courses => {
-          this.reportLoadingCourses.set(false);
-          this.reportTracker.request({
-            exportType: 'ORGANIZATION_SUMMARY',
-            format: 'PDF',
-            organizationId: id,
-            organizationSummary: { from: period.from, to: period.to, courses },
-          });
-        },
-        error: () => {
-          this.reportLoadingCourses.set(false);
-          this.reportCourseErrorKey.set('organization.platform.report.errors.courses');
-        },
-      });
   }
 
   private readonly attempted = signal(false);
@@ -358,6 +253,11 @@ export class PlatformOrganizationDetailPageComponent {
 
   protected errorKind(error: unknown): string {
     return platformOrganizationErrorKind(error);
+  }
+
+  /** Where the report is generated: the settings of the organization, behind its own sign-in. */
+  protected settingsReturnUrl(slug: string): string {
+    return `/o/${encodeURIComponent(slug)}/admin/settings`;
   }
 
   protected retry(): void {

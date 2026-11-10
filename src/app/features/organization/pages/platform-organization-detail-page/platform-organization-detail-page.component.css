@@ -97,17 +97,6 @@ h2 {
   font-size: var(--fs-small);
 }
 
-.report-form {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.report-problem {
-  color: var(--tpi-danger);
-  font-size: var(--fs-small);
-  margin: 0;
-}
-
 .report-actions {
   display: flex;
   justify-content: flex-end;
