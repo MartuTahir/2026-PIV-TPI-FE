@@ -277,7 +277,6 @@
 .agent-chat-input ::ng-deep .tpi-control {
   min-block-size: var(--agent-chat-control-size);
   max-block-size: 7.5rem;
-  resize: none;
   field-sizing: content;
 }
 
