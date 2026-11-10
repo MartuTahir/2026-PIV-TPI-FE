@@ -34,6 +34,7 @@ import type {
 import {
   type FakeTechnologySelectionStore,
   provideFakeTechnologySelection,
+  resolvedSelection,
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
@@ -3216,5 +3217,176 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
 
     expect(page.nextBlocked()).toBe(false);
     expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
+  });
+
+  it('renders no separate “Generar desafío” action on Contenido', () => {
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    const labels = [...host().querySelectorAll('generic-button, button')].map(button =>
+      button.textContent?.trim(),
+    );
+    expect(labels).not.toContain('Generar desafío');
+    expect(page.nextGenerates()).toBe(true);
+  });
+
+  it('generates from Siguiente and opens the editor once the challenge is created', async () => {
+    const creation = new Subject<Challenge>();
+    createChallenge.mockReturnValue(creation.asObservable());
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    const next = host().querySelector<HTMLElement>('[data-testid="next-step"]');
+    next?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    // While it generates, the action says so, stays disabled and does not navigate yet.
+    expect(page.generating()).toBe(true);
+    expect(next?.textContent?.trim()).toBe('Generando el desafío…');
+    expect(navigate).not.toHaveBeenCalled();
+
+    creation.next({ ...CREATED, type: 'PRACTICAL' });
+    creation.complete();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    const [commands, extras] = navigate.mock.calls[0] ?? [];
+    expect(commands).toEqual(['/challenges', 'practical', 'edit', CREATED.id]);
+    expect((extras?.queryParams as Record<string, string>)['returnTo']).toBe('content');
+  });
+
+  it('stays on Contenido and shows the error when generating fails', async () => {
+    createChallenge.mockReturnValue(throwError(() => new Error('refused')));
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    host()
+      .querySelector<HTMLElement>('[data-testid="next-step"]')
+      ?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(page.generating()).toBe(false);
+    expect(page.errorMessage()).not.toBe('');
+    expect(host().querySelector('[data-testid="next-step"]')?.textContent?.trim()).toBe(
+      'Siguiente',
+    );
+  });
+
+  it('binds Siguiente disabled and generates nothing when Contenido cannot generate yet', async () => {
+    reachPracticalContent();
+    (page.form.selection as unknown as FakeTechnologySelectionStore).state.set('loading');
+    fixture.detectChanges();
+
+    expect(page.canGenerate()).toBe(false);
+    // The kit button is not mounted here (NO_ERRORS_SCHEMA), so this reads the value bound to its
+    // `disabled` input, not the kit's own rendering of it.
+    const next = host().querySelector<HTMLElement & { disabled?: boolean }>(
+      '[data-testid="next-step"]',
+    );
+    expect(next?.disabled).toBe(true);
+
+    // Even if the click reached the page, the guard behind the action creates nothing.
+    next?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+
+    expect(page.generating()).toBe(false);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('reopens the editor without creating another challenge when the content was not saved', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+    fixture.detectChanges();
+    expect(page.challengeLocked()).toBe(true);
+    expect(page.contentReady()).toBe(false);
+
+    host()
+      .querySelector<HTMLElement>('[data-testid="next-step"]')
+      ?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+
+    // The same action that generated it now only goes back to its editor.
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(
+      ['/challenges', 'practical', 'edit', CREATED.id],
+      expect.anything(),
+    );
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — technology summary', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const rows = (): readonly string[] =>
+    [...host().querySelectorAll('.cn-summary-tech li')].map(row => row.textContent?.trim() ?? '');
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+    reachPracticalContent();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  });
+
+  it('says no technology is picked, instead of an empty box', () => {
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    selection.replace([]);
+    selection.result.set(undefined);
+    selection.state.set('idle');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.cn-summary-tech')).toBeNull();
+    expect(host().querySelector('.cn-summary-empty')?.textContent).toContain(
+      'Todavía no elegiste tecnologías',
+    );
+  });
+
+  it('lists one technology in its own row, with the role it runs as', () => {
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    selection.resolveAs(
+      resolvedSelection(['java'], {
+        components: [{ technology: 'java', role: 'BACKEND', runtime: 'JVM' }],
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('Java');
+    expect(rows()[0]).toContain('Se ejecuta como backend');
+  });
+
+  it('keeps one row per technology, in the resolver order, with names that do not fit', () => {
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    const components = [
+      'postgresql',
+      'spring-boot-backend-with-a-very-long-name',
+      'angular-frontend-with-a-very-long-name-too',
+      'sql',
+      'a-fifth-technology-with-a-long-name',
+      'a-sixth-technology-with-a-long-name',
+    ].map((technology, index) => ({
+      technology,
+      role: index % 2 === 0 ? 'BACKEND' : 'FRONTEND',
+      runtime: 'runtime',
+    }));
+    selection.resolveAs(
+      resolvedSelection(
+        components.map(component => component.technology),
+        { components },
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(components.length);
+    components.forEach((component, index) => {
+      expect(rows()[index]).toContain(component.technology);
+    });
+    expect(page.technologySummaryState()).toBe('ready');
   });
 });

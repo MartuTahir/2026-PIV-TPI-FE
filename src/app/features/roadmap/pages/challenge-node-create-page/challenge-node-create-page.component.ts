@@ -322,6 +322,14 @@ interface TechnologyRow {
   readonly radio: GenericRadioOption[];
 }
 
+/** One technology of the summary beside the generation: its catalog id, icon and role. */
+interface TechnologySummaryRow {
+  readonly id: string;
+  readonly iconId: string;
+  readonly name: string;
+  readonly role: string;
+}
+
 /** Where the challenge comes from: written here, or one the teacher already has. */
 type ChallengeSource = 'new' | 'existing' | 'replacement';
 
@@ -1467,31 +1475,39 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const key = 'challengeNodeCreate.content.practical.modalities.' + this.form.practicalType();
     return this.i18n.has(key) ? this.i18n.t(key) : '';
   });
-  /** What generating creates, as the review will show it: it follows the pick as it changes. */
-  readonly generateSummary = computed<GenericDataItem[]>(() => {
+  /**
+   * The technologies the challenge is made of, one row each: the name the catalog gives it, the
+   * icon of its row and what it runs as. Same data the joined line carried, laid out to read.
+   */
+  readonly technologySummary = computed<readonly TechnologySummaryRow[]>(() => {
     this.i18n.lang();
-    const t = (key: string): string => this.i18n.t(key);
     const result = this.form.selection.resolved() ? this.form.selection.result() : undefined;
     // A single-language challenge is never run: its file is solved in the browser, whatever role
     // the resolver names for the language.
     const inline = this.form.selection.singleTechnology();
-    const runs = (result?.components ?? [])
-      .map(component => {
-        const role = `technologySelector.role.${inline ? 'INLINE' : component.role}`;
-        return `${this.technologyName(component.technology)} · ${
-          this.i18n.has(role) ? t(role) : component.role
-        }`;
-      })
-      .join(' · ');
-    // Only what the card beside does not show: how it runs, and how it is left.
+    return (result?.components ?? []).map(component => {
+      const role = `technologySelector.role.${inline ? 'INLINE' : component.role}`;
+      const picked = this.technologyPick().find(row => row.id === component.technology);
+      return {
+        id: component.technology,
+        iconId: picked?.iconId ?? component.technology,
+        name: this.technologyName(component.technology),
+        role: this.i18n.has(role) ? this.i18n.t(role) : component.role,
+      };
+    });
+  });
+  /** Whether the summary lists technologies, waits for the resolver or has none to show. */
+  readonly technologySummaryState = computed<'ready' | 'pending' | 'empty'>(() => {
+    if (this.technologySummary().length) return 'ready';
+    return this.form.selection.selection().length ? 'pending' : 'empty';
+  });
+  /** How the challenge is left once generated: the one line that is not about a technology. */
+  readonly generateOutcome = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
     return [
       {
-        label: t('challengeNodeCreate.content.practical.runs'),
-        value: runs || t('challengeNodeCreate.content.practical.runsPending'),
-      },
-      {
-        label: t('challengeNodeCreate.content.practical.starts'),
-        value: t('challengeNodeCreate.content.practical.startsDraft'),
+        label: this.i18n.t('challengeNodeCreate.content.practical.starts'),
+        value: this.i18n.t('challengeNodeCreate.content.practical.startsDraft'),
       },
     ];
   });
@@ -1596,6 +1612,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The modality and technologies resolved and a course to prepare the repository in. */
   readonly canGenerate = computed(
     () => this.form.practicalChoiceValid() && !!this.practicalDestination(),
+  );
+  /** The challenge is being created and its repository prepared, from the footer's action. */
+  readonly generating = computed(() => this.saving() && this.target === 'generate');
+  /**
+   * Whether the footer's action generates the practical challenge instead of advancing: on
+   * «Contenido», for a practical challenge written now, until its editor saved the content. Once
+   * the content is saved, the same action advances to the review.
+   */
+  readonly nextGenerates = computed(
+    () =>
+      this.step() === 'content' &&
+      !this.nodeId() &&
+      !this.composesQuiz() &&
+      this.contentTiming() === 'now' &&
+      !this.contentReady(),
+  );
+  /** The footer's action: it names the generation while it runs, and goes on otherwise. */
+  readonly nextLabelKey = computed(() =>
+    this.generating() ? 'challengeNodeCreate.content.practical.generating' : 'common.actions.next',
   );
   /** Why «Contenido» cannot go on yet, once the teacher tried: generate it or leave it for later. */
   readonly contentError = computed(() => {
@@ -2635,6 +2670,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     while (index < STEPS.length - 1 && this.skipped(STEPS[index])) index += 1;
     this.reached.update(reached => Math.max(reached, index));
     this.show(STEPS[index]);
+  }
+
+  /**
+   * The footer's action. On «Contenido» for a practical challenge written now, the way forward is
+   * generating it and opening its editor, which is exactly what the card used to offer beside the
+   * summary; any other step or content advances as before.
+   */
+  advance(): void {
+    if (this.nextGenerates()) {
+      this.generatePractical();
+      return;
+    }
+    this.next();
   }
 
   /**
