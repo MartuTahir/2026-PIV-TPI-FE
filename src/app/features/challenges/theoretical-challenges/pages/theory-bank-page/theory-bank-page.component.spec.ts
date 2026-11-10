@@ -1345,6 +1345,20 @@ describe('TheoryBankPageComponent', () => {
       expect(page.cardColumns()).toBe(3);
     });
 
+    it('accepts a typed list size like 35 and ignores invalid ones', () => {
+      const page = render();
+      serviceStub.setPageSize.mockClear();
+
+      page.onListPageSizeChange(35);
+      expect(page.listPageSize()).toBe(35);
+      expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(35);
+
+      serviceStub.setPageSize.mockClear();
+      for (const bad of [0, 101, 2.5]) page.onListPageSizeChange(bad);
+      expect(page.listPageSize()).toBe(35);
+      expect(serviceStub.setPageSize).not.toHaveBeenCalled();
+    });
+
     it('asks for a new size once the window settles, not on every step of a resize', () => {
       vi.useFakeTimers();
       const page = render();

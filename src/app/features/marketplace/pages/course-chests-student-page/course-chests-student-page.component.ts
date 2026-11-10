@@ -40,7 +40,7 @@ import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component'
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 
 /**
  * When the account is read again after a coins prize, counted from the roulette stop: Accounting
@@ -489,8 +489,9 @@ export class CourseChestsStudentPageComponent {
   }
 
   setPageSize(size: number): void {
-    if (!this.pageSizeOptions.includes(size)) return;
-    this.pageSize.set(size);
+    const valid = parsePageSize(size, this.pageSize());
+    if (valid === this.pageSize()) return;
+    this.pageSize.set(valid);
     this.page.set(0);
   }
 

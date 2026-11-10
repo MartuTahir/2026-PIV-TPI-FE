@@ -20,7 +20,7 @@ import {
   isCoinsPrize,
 } from '../../data-access/chest.models';
 import { itemIconColorOf } from '../../data-access/item-icon';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
@@ -325,7 +325,7 @@ export class ChestsViewComponent {
   });
 
   protected setPrizesPerPage(size: number): void {
-    if (this.prizePageSizeOptions.includes(size)) this.prizesPerPage.set(size);
+    this.prizesPerPage.set(parsePageSize(size, this.prizesPerPage()));
   }
 
   protected readonly isLimitReached = computed(() => {

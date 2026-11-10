@@ -75,7 +75,7 @@ import {
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../core/pagination';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   bankUrl,
@@ -979,11 +979,12 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Changes the table page size and returns to its first page. */
   onListPageSizeChange(size: number): void {
-    if (!this.listPageSizeOptions().includes(size)) return;
+    const valid = parsePageSize(size, this.listPageSize());
+    if (valid === this.listPageSize()) return;
     clearTimeout(this.capacityTimer);
-    this.listPageSize.set(size);
+    this.listPageSize.set(valid);
     this.listPageSizeSelected.set(true);
-    this.service.setPageSize(size);
+    this.service.setPageSize(valid);
     this.service.goToPage(0);
     this.results()?.nativeElement.focus();
   }

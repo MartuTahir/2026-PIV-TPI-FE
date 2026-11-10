@@ -169,6 +169,20 @@ describe('ChestsViewComponent', () => {
       );
     });
 
+    it('accepts a typed prizes-per-page size like 35 and keeps it on 0, 101 or 2.5', () => {
+      render({ selected: CHEST });
+      const view = fixture.componentInstance as unknown as {
+        setPrizesPerPage(size: number): void;
+        prizesPerPage(): number;
+      };
+
+      view.setPrizesPerPage(35);
+      expect(view.prizesPerPage()).toBe(35);
+
+      for (const bad of [0, 101, 2.5]) view.setPrizesPerPage(bad);
+      expect(view.prizesPerPage()).toBe(35);
+    });
+
     it('emits opened with the chest when the student can open it', () => {
       render({ selected: CHEST, canOpen: true });
       const opened = vi.fn();

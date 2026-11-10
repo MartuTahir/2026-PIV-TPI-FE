@@ -226,7 +226,7 @@ export class AccessHistoryPanelComponent {
 
   /** A different size changes where every page starts, so it goes back to the first one. */
   protected setPageSize(requested: number): void {
-    const size = pickPageSize(PAGE_SIZE_OPTIONS.dense, this.pageSize(), String(requested));
+    const size = pickPageSize(this.pageSize(), String(requested));
     if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);

@@ -290,6 +290,15 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(cards()).toBe(24);
   });
 
+  it('accepts a typed page size like 35 and keeps the size on 0, 101 or 2.5', () => {
+    const paging = component as unknown as { pageSize(): number };
+    component.setPageSize(35);
+    expect(paging.pageSize()).toBe(35);
+
+    for (const bad of [0, 101, 2.5]) component.setPageSize(bad);
+    expect(paging.pageSize()).toBe(35);
+  });
+
   it('disables purchase and warns if balance is insufficient', () => {
     // Chest 2 costs 500, wallet has 300
     component.selectChest(mockChests[1]);
