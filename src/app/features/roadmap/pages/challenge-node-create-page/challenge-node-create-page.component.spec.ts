@@ -827,6 +827,12 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
 });
 
 describe('ChallengeNodeCreatePageComponent — route context and authoring permission', () => {
+  it('opens the primary roadmap on entry so a reused store cannot leave stale node data', async () => {
+    await createPage();
+
+    expect(store.open).toHaveBeenCalledWith(COHORT_ID, null);
+  });
+
   it('offers only existing challenges without authoring permission', async () => {
     await createPage({ canAuthor: false });
     expect(page.source()).toBe('existing');

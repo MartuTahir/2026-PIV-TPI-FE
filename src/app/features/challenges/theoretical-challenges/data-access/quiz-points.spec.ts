@@ -18,14 +18,22 @@ const points = (entries: QuizPointsEntry[]): string[] => entries.map(entry => en
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('quiz points', () => {
-  it('splits the full score in equal parts rounded to the cent, without forcing the total', () => {
+  it('splits evenly while keeping rounded shares from exceeding the full score', () => {
     expect(points(rebalancePoints([auto(), auto(), auto()], 10000))).toEqual([
       '33,33',
       '33,33',
       '33,33',
     ]);
     const seven = Array.from({ length: 7 }, () => auto());
-    expect(points(rebalancePoints(seven, 10000))).toEqual(Array(7).fill('14,29'));
+    expect(points(rebalancePoints(seven, 10000))).toEqual([
+      '14,29',
+      '14,29',
+      '14,29',
+      '14,29',
+      '14,28',
+      '14,28',
+      '14,28',
+    ]);
   });
 
   it('keeps the values fixed by hand and splits what is left between the others', () => {
@@ -65,22 +73,22 @@ describe('sum tolerance (0,005 per question, up to 0,05)', () => {
     expect(within(9998, 3)).toBe(false);
   });
 
-  it('accepts 6 x 16,67 (100,02) and 7 x 14,29 (100,03)', () => {
-    expect(within(10002, 6)).toBe(true);
-    expect(within(10003, 7)).toBe(true);
-    expect(within(10004, 7)).toBe(false);
+  it('rejects every overshoot, including 100,01 with 3 questions', () => {
+    expect(within(10001, 3)).toBe(false);
+    expect(within(10002, 6)).toBe(false);
+    expect(within(10003, 7)).toBe(false);
   });
 
   it('caps the tolerance at 0,05 from 10 questions on', () => {
     expect(within(9995, 10)).toBe(true);
     expect(within(9994, 10)).toBe(false);
-    expect(within(10005, 20)).toBe(true);
+    expect(within(10005, 20)).toBe(false);
     expect(within(10006, 20)).toBe(false);
   });
 
-  it('accepts the exact total and anything inside the tolerance on both sides', () => {
+  it('accepts the exact total and a small shortfall only', () => {
     expect(within(10000, 1)).toBe(true);
-    expect(within(10001, 3)).toBe(true);
+    expect(within(10001, 3)).toBe(false);
     expect(within(9999, 1)).toBe(false);
   });
 

@@ -1825,8 +1825,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       const roadmapId = this.roadmapId();
       const group = this.group();
       untracked(() => {
-        if (roadmapId) this.store.open(cohortId, roadmapId);
-        else this.store.ensureOpen(cohortId);
+        // This route must resolve its `nodeId` against the selected roadmap now. `ensureOpen`
+        // only checks the cohort, so a reused route injector can keep an old roadmap snapshot and
+        // incorrectly report that a node visible in the map is missing.
+        this.store.open(cohortId, roadmapId ?? null);
         if (group) this.store.selectGroup(group);
       });
     });
