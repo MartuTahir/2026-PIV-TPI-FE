@@ -38,7 +38,7 @@ describe('CategoryChecklistComponent', () => {
   });
 
   it('hides its visible label when a heading above it already names the field (H-07), keeping it for screen readers', () => {
-    const visibleLabel = element.querySelector('.field-label') as HTMLElement;
+    const visibleLabel = element.querySelector('.field-label')!;
     expect(visibleLabel.classList.contains('tpi-sr-only')).toBe(false);
 
     fixture.componentRef.setInput('showLabel', false);

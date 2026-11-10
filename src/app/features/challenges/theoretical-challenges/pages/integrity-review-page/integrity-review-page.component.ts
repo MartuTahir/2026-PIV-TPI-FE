@@ -400,9 +400,10 @@ export class IntegrityReviewPageComponent {
    * The course the list is about: the one in the URL, else the active course of the context (the
    * last one the professor opened), else none. Without a course the page asks for one instead.
    */
-  protected readonly activeCourseId = computed(
-    () => this.cohortId() || this.cohortContext.cohort()?.id || '',
-  );
+  protected readonly activeCourseId = computed(() => {
+    const fromUrl = this.cohortId();
+    return fromUrl !== '' ? fromUrl : (this.cohortContext.cohort()?.id ?? '');
+  });
   /**
    * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
    * filter only changes what the list holds, so the way back must not follow it.

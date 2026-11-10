@@ -27978,6 +27978,7 @@
       "template": {
         "title": "Para Excel ou CSV, baixe o modelo",
         "body": "Possui uma coluna por dado e um exemplo de cada tipo: múltipla escolha, verdadeiro/falso, resposta curta, numérica e aberta.",
+        "jsonOnly": "Completar, ordenar, relacionar, calculadas e completar lacunas só são importadas por JSON: o template do Excel e o CSV não as incluem.",
         "download": {
           "xlsx": "Baixar template do Excel",
           "csv": "Baixar em CSV"

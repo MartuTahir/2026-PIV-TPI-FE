@@ -149,7 +149,7 @@ describe('entryDetail', () => {
         at(3, 'content-c', 'RESTORE', 2, '2026-11-01T12:00:00Z', 'content-a'),
       ];
 
-      expect(restoredEntry(history[2]!, history)).toEqual({
+      expect(restoredEntry(history[2], history)).toEqual({
         versionNumber: 1,
         operation: 'CREATE',
       });
@@ -162,13 +162,13 @@ describe('entryDetail', () => {
         at(3, 'content-d', 'RESTORE', 3, '2026-11-01T12:00:00Z', 'content-a'),
       ];
 
-      expect(restoredEntry(history[2]!, history)?.operation).toBe('EDIT_POINTS');
+      expect(restoredEntry(history[2], history)?.operation).toBe('EDIT_POINTS');
     });
 
     it('is undefined when the history does not hold the content it copied', () => {
       const history = [at(3, 'content-d', 'RESTORE', 3, '2026-11-01T12:00:00Z', 'content-a')];
 
-      expect(restoredEntry(history[0]!, history)).toBeUndefined();
+      expect(restoredEntry(history[0], history)).toBeUndefined();
     });
   });
 });

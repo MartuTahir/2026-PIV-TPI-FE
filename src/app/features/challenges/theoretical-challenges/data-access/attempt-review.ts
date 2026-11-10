@@ -372,6 +372,7 @@ export const buildAttemptReview = (
     const item = items.get(question.itemVersionId);
     const written = feedbacks.get(question.itemVersionId);
     const teacherFeedback = written?.teacherFeedback?.trim() ?? '';
+    const annulmentReason = written?.annulmentReason?.trim() ?? '';
     const lines = describeResponse(
       question.type,
       question.payload,
@@ -396,7 +397,7 @@ export const buildAttemptReview = (
       teacherFeedback: teacherFeedback.length > 0 ? teacherFeedback : null,
       aiAssisted: written?.aiAssisted === true,
       annulled: written?.annulled === true,
-      annulmentReason: written?.annulmentReason?.trim() || null,
+      annulmentReason: annulmentReason.length > 0 ? annulmentReason : null,
       points: question.points,
       // Only the types the page shows with their options; the rest never carries its payload here.
       payload: KEY_VIEW_TYPES.has(question.type) ? question.payload : null,

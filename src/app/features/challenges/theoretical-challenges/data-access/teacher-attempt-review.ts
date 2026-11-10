@@ -273,7 +273,7 @@ const answerPayloadOf = (question: TeacherReviewQuestionWire): unknown => {
       ...(payload as object | null),
       blanks: Array.isArray(keyBlanks)
         ? keyBlanks.map((blank, index) => {
-            const view = Array.isArray(viewBlanks) ? viewBlanks[index] : undefined;
+            const view: unknown = Array.isArray(viewBlanks) ? viewBlanks[index] : undefined;
             const declared = responseField(blank, 'type');
             const type = typeof declared === 'string' ? declared : responseField(view, 'type');
             const calculated = typeof type === 'string' && type.startsWith('CALCULATED');
