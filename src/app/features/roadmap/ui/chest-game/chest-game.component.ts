@@ -51,6 +51,7 @@ export class ChestGameComponent implements OnInit {
   readonly rewardCoins = input<number>(2);
   readonly closed = output<void>();
   readonly won = output<void>();
+  readonly started = output<void>();
 
   protected readonly phase = signal<Phase>('loading');
   protected readonly open = signal(true);
@@ -84,28 +85,21 @@ export class ChestGameComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    void this.initialize();
-  }
-
-  private async initialize(): Promise<void> {
-    try {
-      const attempt = await this.game.open(this.courseId());
-      if (this.destroyRef.destroyed) {
-        this.game.close(this.courseId(), attempt.attemptId);
-        return;
-      }
-      this.attemptId = attempt.attemptId;
-      this.previewCards.set(attempt.cards);
-      this.cardCount.set(attempt.cards.length);
-      this.setPhase('preview');
-    } catch {
-      if (!this.destroyRef.destroyed) this.setPhase('error');
-    }
+    // Inspecting the public symbol catalogue never creates a server attempt or starts cooldown.
+    const cards = CHEST_SYMBOLS.flatMap(symbol =>
+      [0, 1].map(copy => ({
+        id: symbol.id + '-' + copy,
+        symbol: symbol.id,
+      })),
+    );
+    this.previewCards.set(cards);
+    this.cardCount.set(cards.length);
+    this.setPhase('preview');
   }
 
   protected async begin(): Promise<void> {
     const currentPhase = this.phase();
-    if ((currentPhase !== 'preview' && currentPhase !== 'startRetry') || !this.attemptId) return;
+    if (currentPhase !== 'preview' && currentPhase !== 'startRetry') return;
     try {
       if (currentPhase === 'preview') {
         this.setPhase('hiding');
@@ -115,6 +109,15 @@ export class ChestGameComponent implements OnInit {
       this.setPhase('gathering');
       await this.wait(450);
       if (!this.alive()) return;
+      if (!this.attemptId) {
+        const attempt = await this.game.open(this.courseId());
+        if (!this.alive()) {
+          this.game.close(this.courseId(), attempt.attemptId);
+          return;
+        }
+        this.attemptId = attempt.attemptId;
+        this.started.emit();
+      }
       this.setPhase('shuffling');
       const start = await this.game.begin(this.courseId(), this.attemptId);
       await this.wait(750);
@@ -127,7 +130,7 @@ export class ChestGameComponent implements OnInit {
       if (!this.alive()) return;
       // Keep cards covered and preserve attemptId on transient errors so the student can retry
       // the idempotent `start` endpoint without losing their cooldown.
-      if (this.isTransient(error)) this.setPhase('startRetry');
+      if (this.attemptId && this.isTransient(error)) this.setPhase('startRetry');
       else this.setPhase('error');
     }
   }

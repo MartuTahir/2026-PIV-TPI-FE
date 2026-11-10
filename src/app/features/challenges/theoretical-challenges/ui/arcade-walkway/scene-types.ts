@@ -44,6 +44,8 @@ export interface SceneArt {
   layers: readonly BackgroundLayer[];
   /** Characters take turns: question 5 of a scene with 4 is drawn as the first one. */
   characters: readonly SceneCharacter[];
+  /** Optional character reserved for the last question. */
+  finalCharacter?: SceneCharacter;
   /** Whether the character sheets look right, so they are flipped to face the player. */
   charactersFaceRight: boolean;
   player: { idle: SpriteSheet; walk: SpriteSheet };

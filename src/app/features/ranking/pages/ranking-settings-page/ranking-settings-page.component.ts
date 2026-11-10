@@ -101,7 +101,7 @@ export class RankingSettingsPageComponent {
         .pipe(map(response => response.data)),
   });
   private readonly draft = linkedSignal(() =>
-    this.stored.hasValue() ? { ...this.stored.value(), order: 'XP' as const } : undefined,
+    this.stored.hasValue() ? { ...this.stored.value() } : undefined,
   );
   protected readonly visibility = computed(() => this.draft()?.visibility ?? 'COMPACT');
   protected readonly published = computed(() => this.visibility() === 'FULL');
@@ -186,31 +186,11 @@ export class RankingSettingsPageComponent {
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
   protected readonly details = ['level', 'metric', 'badges', 'percentile', 'standing'] as const;
-  protected readonly previewPosition = computed(() => {
-    const view = this.displayedPreview();
-    if (!view?.me?.studentId) return view?.me?.position ?? null;
-    return this.coursePosition(view.me.studentId, view) ?? view.me.position;
-  });
+  protected readonly previewPosition = computed(() => this.displayedPreview()?.me?.position ?? null);
   protected readonly exampleName = computed(() => {
     const profile = this.displayedPreview()?.me?.profile;
     return [profile?.firstNames, profile?.lastNames].filter(Boolean).join(' ');
   });
-
-  private coursePosition(studentId: string, view: BackendStudentRankingView): number | null {
-    if (studentId === this.student() && this.examplePlace() !== null) {
-      return this.examplePlace()! + 1;
-    }
-    const roster = this.roster.hasValue() ? this.roster.value() : undefined;
-    if (roster?.role === 'TEACHER' && roster.rows.length === view.totalEnrolled) {
-      const index = roster.rows.findIndex(row => row.studentId === studentId);
-      if (index >= 0) return index + 1;
-    }
-    if (view.list.length === view.totalEnrolled) {
-      const index = view.list.findIndex(row => row.studentId === studentId);
-      if (index >= 0) return index + 1;
-    }
-    return null;
-  }
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     return [
@@ -245,7 +225,7 @@ export class RankingSettingsPageComponent {
     }
     const items: GenericTableRow[] = previewRows.map((row, index) => ({
       id: row.studentId === view.me?.studentId ? 'self' : (row.studentId ?? String(index + 1)),
-      position: (row.studentId && this.coursePosition(row.studentId, view)) ?? row.position,
+      position: row.position,
       name:
         [row.profile?.firstNames, row.profile?.lastNames].filter(Boolean).join(' ') ||
         this.i18n.t('ranking.page.hidden.student'),

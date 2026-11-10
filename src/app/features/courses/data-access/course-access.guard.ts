@@ -65,7 +65,7 @@ export function toLastCourse(...section: string[]): CanActivateFn {
 
 /**
  * A section of a course, for the shell menu items that stand for it (Mi progreso, Comunidad,
- * Mercado, Calificaciones, IA). Whoever the person is, the section only exists inside a course:
+ * Tienda, Calificaciones, IA). Whoever the person is, the section only exists inside a course:
  * they land in the course they opened last, or in their first active course, or on their courses.
  * @param section path of the section inside `/courses/:cohortId`
  */

@@ -212,9 +212,16 @@ function isOwnRow(tr: Element | null | undefined): boolean {
 describe('RankingPageComponent', () => {
   it('shows staff names, the cutoff marks and the status of each row', () => {
     const rows = Array.from({ length: 10 }, (_, i) =>
-      row(i + 1, i === 9 ? { mandatoryPassedPct: 50 } : {}),
+      row(
+        i + 1,
+        i === 0
+          ? { zone: 'p90', percentile: 100 }
+          : i === 9
+            ? { zone: 'p10', mandatoryPassedPct: 50 }
+            : {},
+      ),
     );
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 10 });
+    const el = create({ role: 'TEACHER', rows, cutoffs: { p90: 1, p10: 10 }, totalEnrolled: 10 });
     const states = [
       ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:last-child'),
     ].map(td => td.textContent?.trim());
@@ -238,10 +245,12 @@ describe('RankingPageComponent', () => {
   });
 
   it('places an eligible student above an ineligible student with more XP', () => {
-    const rows = Array.from({ length: 10 }, (_, i) =>
-      row(i + 1, i === 0 ? { mandatoryPassedPct: 7, lostLives: 10 } : {}),
-    );
-    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 10 });
+    const rows = [
+      row(2, { position: 1, zone: 'p90', percentile: 100 }),
+      ...Array.from({ length: 8 }, (_, i) => row(i + 3, { position: i + 2 })),
+      row(1, { position: 10, zone: 'p10', mandatoryPassedPct: 7, lostLives: 10 }),
+    ];
+    const el = create({ role: 'TEACHER', rows, cutoffs: { p90: 1, p10: 10 }, totalEnrolled: 10 });
     const first = el.querySelector(
       'generic-table.staff-table tbody tr:not(.tpi-table-separator-row)',
     );
@@ -253,14 +262,13 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('generic-table.staff-table tbody button.who-open')).toHaveLength(10);
   });
 
-  it('sets the zones from the consecutive places, even when the backend shared the last one', () => {
-    // dafa123c: 14 enrolled, all but the first tied at 0 XP on a shared 2nd place, so the backend
-    // left nobody in P10. In consecutive places the 14th is the last tenth.
+  it('keeps the backend shared positions and zones without inventing a P10 student', () => {
     const rows = Array.from({ length: 14 }, (_, i) =>
       row(i === 0 ? 1 : 2, {
         xpTotal: i === 0 ? 50 : 0,
         mandatoryPassedPct: i === 0 ? 100 : 0,
         zone: i === 0 ? 'p90' : 'none',
+        percentile: i === 0 ? 100 : 93,
         tiebreak: i === 0 ? null : 'shared',
       }),
     );
@@ -293,10 +301,8 @@ describe('RankingPageComponent', () => {
       fixture.componentInstance as unknown as { pressStanding(v: string, pressed: boolean): void }
     ).pressStanding('risk', true);
     fixture.detectChanges();
-    // The 14th place is the last tenth, and it has the mandatory items pending: at risk.
-    expect(cells('first-child')).toHaveLength(1);
-    expect(cells('first-child')[0]).toContain('14');
-    expect(cells('nth-last-child(2)')).toEqual(['7']);
+    // All the remaining students share second place, so none has a P10 zone.
+    expect(cells('first-child')).toHaveLength(0);
   });
 
   it('draws a profile photo only once it loads, and the initials for a broken one', async () => {
@@ -334,8 +340,8 @@ describe('RankingPageComponent', () => {
           fileNumber: '4321',
           mandatoryPassedPct: 75,
           lostLives: 2,
-          percentile: 100,
-          zone: 'p90',
+          percentile: 89,
+          zone: 'none',
         }),
       ],
       cutoffs: null,
@@ -468,7 +474,7 @@ describe('RankingPageComponent', () => {
           me,
           anon(3),
           anon(4),
-          anon(28, { mandatoryPassedPct: 70 }),
+          anon(28, { zone: 'p10', mandatoryPassedPct: 70 }),
           anon(29),
           anon(30),
         ],
@@ -601,7 +607,11 @@ describe('RankingPageComponent', () => {
       const el = student({
         me,
         totalEnrolled: 30,
-        list: [anon(1), me, anon(28, { mandatoryPassedPct: 70 })],
+        list: [
+          anon(1, { zone: 'p90', percentile: 100 }),
+          me,
+          anon(28, { zone: 'p10', mandatoryPassedPct: 70 }),
+        ],
       });
       const rows = [...el.querySelectorAll(DATA_ROWS)];
       const marker = (tr: Element): string =>
@@ -648,7 +658,14 @@ describe('RankingPageComponent', () => {
       );
       const me = row(50);
       list[49] = me;
-      const el = student({ me, list, totalEnrolled: 100 });
+      list[9] = anon(10, { zone: 'p90' });
+      list[90] = anon(91, { zone: 'p10' });
+      const el = student({
+        me,
+        list,
+        totalEnrolled: 100,
+        cutoffs: { p90: list[9] as RankingAnonRow, p10: list[90] as RankingAnonRow },
+      });
       const places = [...el.querySelectorAll(`${DATA_ROWS} td:first-child`)].map(td =>
         Number(cellText(td)),
       );
@@ -658,21 +675,15 @@ describe('RankingPageComponent', () => {
     });
 
     it('does not show an XP cutoff as P90 when its student fails the promotion requirements', () => {
-      const me = row(1, { zone: 'p90', lostLives: 10, mandatoryPassedPct: 7, xpTotal: 11766 });
-      const invalidCutoff = anon(1, {
-        zone: 'p90',
-        lostLives: 10,
-        mandatoryPassedPct: 7,
-        xpTotal: 11766,
-      });
+      const me = row(1, { lostLives: 10, mandatoryPassedPct: 7, xpTotal: 11766 });
       // The API can give the last tied row position 10 even though it occupies slot 12.
-      const p10 = anon(10, { zone: 'p10', xpTotal: 0 });
+      const p10 = anon(12, { zone: 'p10', xpTotal: 0 });
       const el = student({
         me,
         visibility: 'COMPACT',
         totalEnrolled: 12,
         list: [me, anon(2), anon(3), p10],
-        cutoffs: { p90: invalidCutoff, p10 },
+        cutoffs: { p90: null, p10 },
       });
 
       expect(el.querySelector('.cut-p90')).toBeNull();
@@ -832,8 +843,8 @@ describe('RankingPageComponent', () => {
       expect(el.querySelector('tbody')).toBeNull();
     });
 
-    it('numbers the members of a group with the places of the table', () => {
-      // The backend shares the 1st place between s1 and s2: the table shows 1 and 2.
+    it('keeps shared backend positions in the group detail', () => {
+      // The backend shares the 1st place between s1 and s2.
       const shared: StaffRankingView = {
         ...zoned(),
         rows: zoned().rows.map(r => (r.studentId === 's2' ? { ...r, position: 1 } : r)),
@@ -859,7 +870,7 @@ describe('RankingPageComponent', () => {
         }
       ).rankedGroups();
 
-      expect(groups[0].members.map(m => m.position)).toEqual([1, 2]);
+      expect(groups[0].members.map(m => m.position)).toEqual([1, 1]);
     });
 
     it('goes back to the students when the next course has no groups', () => {
@@ -943,7 +954,7 @@ describe('RankingPageComponent', () => {
       fixture.detectChanges();
       // What the stat counts: the two official candidates, not the third of the P90 zone, regular
       // because of its pending mandatory items.
-      expect(bodyRows()).toBe(2);
+      expect(bodyRows()).toBe(1);
       expect(clear().disabled).toBe(false);
 
       clear().click();
@@ -1025,7 +1036,11 @@ describe('RankingPageComponent', () => {
   });
 
   it('keeps staff on the table with the cutoffs in it', () => {
-    const el = create(staffOf(10));
+    const view = staffOf(10);
+    view.rows[0] = { ...view.rows[0], zone: 'p90' };
+    view.rows[9] = { ...view.rows[9], zone: 'p10' };
+    view.cutoffs = { p90: 1, p10: 10 };
+    const el = create(view);
 
     expect(el.querySelector('.rank-card')).toBeNull();
     expect(el.querySelector('generic-view-toggle')).toBeNull();
@@ -1161,7 +1176,7 @@ describe('RankingPageComponent', () => {
     );
   });
 
-  it('numbers the rows of a shared position in sequence, with no shared note', () => {
+  it('keeps a shared backend position and its shared note', () => {
     const rows = [
       row(1, { studentId: 'a', lastName: 'Uno', xpTotal: 900, tiebreak: 'shared' }),
       row(1, { studentId: 'b', lastName: 'Dos', xpTotal: 900, tiebreak: 'shared' }),
@@ -1173,8 +1188,8 @@ describe('RankingPageComponent', () => {
     expect(bodyRows).toHaveLength(3);
     expect(bodyRows[0].textContent).toContain('Ana Uno');
     expect(bodyRows[1].textContent).toContain('Ana Dos');
-    expect(bodyRows.map(r => r.querySelector('td')?.textContent?.trim())).toEqual(['1', '2', '3']);
-    expect(el.querySelectorAll('tbody .tiebreak')).toHaveLength(0);
+    expect(bodyRows.map(r => r.querySelector('td')?.textContent?.trim())).toEqual(['1', '1', '3']);
+    expect(el.querySelectorAll('tbody .tiebreak')).toHaveLength(2);
   });
 
   it('shows the tiebreak text on the anonymous rows and on the own row of the student view', () => {
@@ -1447,7 +1462,7 @@ describe('RankingPageComponent', () => {
     );
 
     expect(places.slice(0, 3)).toEqual(['1', '2', '3']);
-    expect(el.querySelectorAll('tr:has(.cut-rule)')).toHaveLength(1);
+    expect(el.querySelectorAll('tr:has(.cut-rule)')).toHaveLength(0);
   });
 
   it('refetches from the first page when :courseId changes', () => {

@@ -84,12 +84,10 @@ import { anonymousAlias } from '../../domain/anonymous-alias';
 import {
   activeCutoffs,
   censorRow,
-  coursePlacement,
   consecutiveCourseRows,
   meetsPromotionRequirements,
   standingOf,
   positionGap,
-  rankBy,
   rankGroups,
   type RankedGroup,
   type PositionGap,
@@ -954,10 +952,8 @@ export class RankingPageComponent {
     () => this.view()?.rankingOrder ?? 'XP',
   );
 
-  /** The page follows the course's official order; an unconfigured student sees XP. */
-  protected readonly currentOrder = computed<RankingOrder>(() =>
-    this.staff() || this.configuredStudentView() ? this.officialOrder() : 'XP',
-  );
+  /** The page follows the order used by roadmap for the course ranking. */
+  protected readonly currentOrder = computed<RankingOrder>(() => this.officialOrder());
 
   /** Whether staff picked the groups; it starts over with each course. */
   private readonly groupsPicked = linkedSignal({
@@ -993,8 +989,7 @@ export class RankingPageComponent {
   protected readonly rankedGroups = computed<RankedGroup[]>(() => {
     const v = this.view();
     if (v?.role !== 'TEACHER') return [];
-    // The places of the table (consecutive, in the order shown) over the whole course, so a member
-    // reads the same place in the detail of its group as in the list.
+    // Keep the official course places in group details as well as in the course table.
     const placed = this.inViewOrder(
       v.rows.map(r => this.toLine(r, `${r.name} ${r.lastName}`, false)),
     ).map(line => line.row as RankingRow);
@@ -1031,18 +1026,13 @@ export class RankingPageComponent {
     const decile = Math.max(1, Math.floor(total / 10));
     const view = this.view();
     const visible = this.lines();
-    const backendP90 =
-      view?.role === 'STUDENT'
-        ? view.cutoffs?.p90 && meetsPromotionRequirements(view.cutoffs.p90)
-          ? view.cutoffs.p90.position
-          : 0
-        : view?.cutoffs?.p90;
+    const backendP90 = view?.role === 'STUDENT' ? view.cutoffs?.p90?.position : view?.cutoffs?.p90;
+    const backendP10 = view?.role === 'STUDENT' ? view.cutoffs?.p10.position : view?.cutoffs?.p10;
     return {
-      p90:
-        visible.length === total
-          ? visible.filter(line => line.row.zone === 'p90').length
-          : (backendP90 ?? 0),
-      p10: total - decile + 1,
+      p90: this.staffGroup()
+        ? visible.filter(line => line.row.zone === 'p90').length
+        : (backendP90 ?? 0),
+      p10: this.staffGroup() ? total - decile + 1 : (backendP10 ?? total - decile + 1),
     };
   });
 
@@ -1076,29 +1066,10 @@ export class RankingPageComponent {
     return this.withZones(this.inViewOrder(all));
   });
 
-  /**
-   * Zone, percentile and state of each row from its consecutive place in the order of the course
-   * (RF-RNK-02/04/05/06), the places the page shows. The backend counts a shared place instead,
-   * so in a course where many tie at 0 XP no row reached the last tenth and nobody was at risk.
-   * The zones stay those of the course when staff reorder their own view.
-   */
+  /** Preserve roadmap's course placement; recalculate zones only for a selected group. */
   private withZones(lines: Line[]): Line[] {
+    if (!this.staffGroup()) return lines;
     const total = this.total();
-    if (lines.length < total) {
-      return lines.map(line => {
-        const placement = coursePlacement(line.position, total);
-        const zone =
-          placement.zone === 'p90' && !meetsPromotionRequirements(line.row)
-            ? 'none'
-            : placement.zone;
-        const percentile =
-          !activeCutoffs(total) || zone === 'p90'
-            ? placement.percentile
-            : Math.min(placement.percentile, 89);
-        const row = { ...line.row, zone, percentile };
-        return { ...line, percentile, standing: standingOf(row), row };
-      });
-    }
     const available = Math.min(
       Math.max(1, Math.floor(total / 10)),
       lines.filter(line => meetsPromotionRequirements(line.row)).length,
@@ -1111,48 +1082,26 @@ export class RankingPageComponent {
     });
   }
 
-  /**
-   * The lines placed in the order the page shows (`currentOrder`), each with a place of its own
-   * (1, 2, 3...), so the ranking reads in sequence. In the course order the backend already ranked
-   * them with the RF-RNK-11 cascade: its order and its tiebreak notes stay, and a place it shared
-   * between rows nothing tells apart becomes consecutive (no "shared" note). In another order the
-   * cascade runs here. The place and the note go into the row too, so the detail and the gap to
-   * the position above read the same numbers as the table.
-   */
+  /** Keep official course positions; selected groups have their own local positions. */
   private inViewOrder(lines: Line[]): Line[] {
-    const order = this.currentOrder();
-    if (order === this.officialOrder()) {
-      return [...lines]
-        .sort(
-          (a, b) =>
-            (this.zonesActive() && lines.length === this.total()
-              ? Number(meetsPromotionRequirements(b.row)) -
-                Number(meetsPromotionRequirements(a.row))
-              : 0) || a.position - b.position,
-        )
-        .map((line, i) => {
-          const position = lines.length < this.total() ? Math.max(i + 1, line.position) : i + 1;
-          const tiebreak = line.row.tiebreak === 'shared' ? null : (line.row.tiebreak ?? null);
-          return {
-            ...line,
-            position,
-            tiebreakKey: tiebreak ? TIEBREAK_KEY[tiebreak] : null,
-            row: { ...line.row, position, tiebreak },
-          };
-        });
-    }
-    return rankBy(
-      lines.map(line => line.row),
-      order,
-    ).map(({ index, position, tiebreak }) => {
-      const line = lines[index];
-      return {
-        ...line,
-        position,
-        tiebreakKey: tiebreak ? TIEBREAK_KEY[tiebreak] : null,
-        row: { ...line.row, position, tiebreak },
-      };
-    });
+    if (!this.staffGroup()) return [...lines].sort((a, b) => a.position - b.position);
+    return [...lines]
+      .sort(
+        (a, b) =>
+          (this.zonesActive()
+            ? Number(meetsPromotionRequirements(b.row)) - Number(meetsPromotionRequirements(a.row))
+            : 0) || a.position - b.position,
+      )
+      .map((line, i) => {
+        const position = i + 1;
+        const tiebreak = line.row.tiebreak === 'shared' ? null : (line.row.tiebreak ?? null);
+        return {
+          ...line,
+          position,
+          tiebreakKey: tiebreak ? TIEBREAK_KEY[tiebreak] : null,
+          row: { ...line.row, position, tiebreak },
+        };
+      });
   }
 
   protected readonly me = computed(() => this.lines().find(l => l.isMe) ?? null);

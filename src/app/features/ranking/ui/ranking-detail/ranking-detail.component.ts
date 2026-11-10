@@ -372,6 +372,7 @@ export class RankingDetailComponent {
   protected readonly promotionReasonKey = computed(() => {
     const f = this.identified();
     if (!f || !this.zonesActive()) return 'ranking.detail.promotionReason.inactive';
+    if (f.lostLives === null) return 'ranking.detail.promotionReason.unknown';
     if (!meetsPromotionRequirements(f)) return 'ranking.detail.promotionReason.requirements';
     return f.zone === 'p90'
       ? 'ranking.detail.promotionReason.inside'
