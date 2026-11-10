@@ -920,8 +920,21 @@ export class PracticalReviewPageComponent {
   reloadInlineReview(): void {
     this.inlineReviewResource.reload();
   }
+  /**
+   * Whether the challenge is an SQL query, read by the teacher too. Its grade comes from the pinned
+   * key, whether the answer lives in the row or in Git, so there is no Git correction to wait for.
+   */
+  readonly isSqlChallenge = computed(() => {
+    const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
+    return (
+      challenge?.id === this.challengeId() &&
+      challenge?.language === 'SQL' &&
+      challenge.type === ChallengeType.SqlQuery
+    );
+  });
   private readonly inlineResultId = computed(() =>
-    this.canInspectSubmission() && (this.isInline() || this.isSqlReview())
+    this.canInspectSubmission() &&
+    (this.isInline() || this.isSqlReview() || (this.isTeacher && this.isSqlChallenge()))
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
@@ -1606,6 +1619,13 @@ export class PracticalReviewPageComponent {
       this.llmCriteria.isLoading() ||
       this.studentReviews.isLoading() ||
       this.codeReviews.isLoading(),
+  );
+  /**
+   * Whether the grade comes from fixed rules (bug hunting, completion, SQL) instead of a technical
+   * correction. Such an attempt never has one, so its missing correction is not a failed read.
+   */
+  readonly ruleGraded = computed(
+    () => this.inlineAnswer() || this.isSqlChallenge() || !!this.inlineResult(),
   );
   readonly breakdownFailed = computed(
     () => !!this.llmCriteria.error() || !!this.studentReviews.error() || !!this.codeReviews.error(),

@@ -755,13 +755,17 @@
           } @else if (breakdownLoading() || correctionLoading()) {
             <p class="tpi-sr-only" role="status">{{ 'practicalReview.breakdown.loading' | t }}</p>
             <generic-skeleton variant="text" [lines]="3" />
-          } @else if (breakdownFailed() || correctionFailure()) {
+          } @else if (breakdownFailed() || (correctionFailure() && !ruleGraded())) {
             <generic-callout tone="danger" [title]="'practicalReview.breakdown.failed' | t">
               {{ 'practicalReview.breakdown.failedBody' | t }}
               <generic-button action variant="secondary" size="sm" (click)="reloadBreakdown()">
                 {{ 'practicalReview.retry' | t }}
               </generic-button>
             </generic-callout>
+          } @else if (ruleGraded()) {
+            <p role="status" data-testid="rule-graded-breakdown">
+              {{ 'practicalReview.breakdown.ruleGraded' | t }}
+            </p>
           } @else {
             <p role="status">{{ 'practicalReview.breakdown.unavailable' | t }}</p>
           }

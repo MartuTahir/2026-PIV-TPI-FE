@@ -1048,6 +1048,7 @@
       "loading": "Loading the breakdown…",
       "failed": "We could not load the breakdown",
       "failedBody": "Try again to read the available criteria and results.",
+      "ruleGraded": "This challenge is graded with the teacher's pinned key, without a technical corrector, so there is no breakdown by criteria. The result of each item is in the attempt detail.",
       "unavailable": "The breakdown is unavailable: no criterion or dimension results were provided.",
       "labelsFailed": "We could not load the pinned rubric names. You can retry.",
       "partialScore": "{{ score }} out of 100",

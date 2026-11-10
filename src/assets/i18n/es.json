@@ -1048,6 +1048,7 @@
       "loading": "Cargando el desglose…",
       "failed": "No pudimos cargar el desglose",
       "failedBody": "Probá de nuevo para consultar los criterios y resultados disponibles.",
+      "ruleGraded": "Este desafío se corrige con la clave fijada del docente, sin un corrector técnico: no hay un desglose por criterios. El resultado de cada ítem está en el detalle del intento.",
       "unavailable": "El desglose no está disponible: no se informaron resultados por criterio ni por dimensión.",
       "labelsFailed": "No pudimos cargar los nombres de la rúbrica fijada. Podés reintentar.",
       "partialScore": "{{ score }} de 100",
