@@ -541,6 +541,13 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     expect(page.page()).toBe(0);
     expect(page.rows().map(row => row['name'])).toEqual(['Bruno Díaz']);
+
+    page.page.set(1);
+    page.onPageSizeChange(20);
+    tick();
+    expect(page.pageSize()).toBe(20);
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(14);
   });
   it('keeps the last balance with a notice on a temporary refresh failure and hides it on denial', async () => {
     await load();

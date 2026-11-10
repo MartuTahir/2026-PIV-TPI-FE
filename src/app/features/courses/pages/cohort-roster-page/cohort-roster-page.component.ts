@@ -154,7 +154,8 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
               [page]="page()"
               (pageChange)="goToPage($event)"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[]"
+              [pageSizeOptions]="pageSizeOptions"
+              (pageSizeChange)="onPageSizeChange($event)"
               [total]="totalElements()"
               [noun]="'courses.roster.paginationNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -360,12 +361,18 @@ export class CohortRosterPageComponent {
     );
   });
 
+  readonly pageSizeOptions = [10, 20, 50];
+
   onSearchChange(term: string): void {
     this.facade.setSearch(term);
   }
 
   goToPage(page: number): void {
     this.facade.goToPage(page);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.facade.setPageSize(newSize);
   }
 
   reloadRoster(): void {

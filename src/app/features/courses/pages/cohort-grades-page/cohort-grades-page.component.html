@@ -107,13 +107,14 @@
         }
       </div>
 
-      @if (totalElements() > pageSize) {
+      @if (totalElements() > pageSize()) {
         <div class="pagination">
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            (pageSizeChange)="onPageSizeChange($event)"
             (pageChange)="onPageChange($event)"
             [total]="totalElements()"
             [noun]="'courses.grades.pagination.noun' | t"

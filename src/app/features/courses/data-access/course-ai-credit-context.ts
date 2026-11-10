@@ -277,14 +277,15 @@ export function maintainCourseCreditPage(
   search: Signal<string>,
   page: WritableSignal<number>,
   total: Signal<number>,
-  pageSize: number,
+  pageSize: number | Signal<number>,
 ): void {
   effect(() => {
     search();
     page.set(0);
   });
   effect(() => {
-    const last = Math.max(0, Math.ceil(total() / pageSize) - 1);
+    const size = typeof pageSize === 'number' ? pageSize : pageSize();
+    const last = Math.max(0, Math.ceil(total() / size) - 1);
     page.update(current => Math.min(current, last));
   });
 }

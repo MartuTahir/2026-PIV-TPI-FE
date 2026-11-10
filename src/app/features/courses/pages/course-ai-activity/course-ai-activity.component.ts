@@ -103,7 +103,8 @@ export class CourseAiActivityComponent {
   /** Course students, listed even when they have no AI records in the period. */
   readonly rosterStudents = input<{ id: string; name: string }[]>([]);
 
-  readonly pageSize = COURSE_CREDIT_TABLE_PAGE_SIZE;
+  readonly pageSize = signal(COURSE_CREDIT_TABLE_PAGE_SIZE);
+  readonly pageSizeOptions = [10, 20, 50];
   readonly search = signal('');
   readonly page = signal(0);
   readonly sort = signal<{ key: SortKey; direction: 'asc' | 'desc' }>({
@@ -199,10 +200,10 @@ export class CourseAiActivityComponent {
   });
   /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
   readonly rows = computed<SpendRow[]>(() => {
-    const start = this.page() * this.pageSize;
+    const start = this.page() * this.pageSize();
     const desc = this.sort().direction === 'desc';
     return this.filtered()
-      .slice(start, start + this.pageSize)
+      .slice(start, start + this.pageSize())
       .map((row, index, page) => ({
         ...row,
         costRank: desc ? page.length - index : index,
@@ -236,6 +237,11 @@ export class CourseAiActivityComponent {
 
   setGranularity(value: string): void {
     if (value === 'day' || value === 'week' || value === 'month') this.granularity.set(value);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pageSize.set(newSize);
+    this.page.set(0);
   }
 
   /** Each column starts from the most relevant order: highest spend first, names A to Z. */

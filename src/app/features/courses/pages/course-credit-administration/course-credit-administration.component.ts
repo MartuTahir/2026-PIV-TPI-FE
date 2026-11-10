@@ -151,11 +151,15 @@ export class CourseCreditAdministrationComponent {
   });
   readonly matchPage = signal(0);
   readonly matchCount = computed(() => this.matches().length);
-  readonly matchPageSize = MAX_MATCHES;
+  readonly matchPageSize = signal(MAX_MATCHES);
+  readonly matchPageSizeOptions = [8, 16, 24];
   /** Students one atomic operation can reach (contract limit). */
   readonly maxRecipients = CREDIT_COMMAND_LIMITS.recipients;
   readonly shownMatches = computed(() =>
-    this.matches().slice(this.matchPage() * MAX_MATCHES, (this.matchPage() + 1) * MAX_MATCHES),
+    this.matches().slice(
+      this.matchPage() * this.matchPageSize(),
+      (this.matchPage() + 1) * this.matchPageSize(),
+    ),
   );
   readonly allSelected = computed(
     () => this.studentIds().length > 0 && this.recipients().length === this.studentIds().length,
@@ -288,6 +292,10 @@ export class CourseCreditAdministrationComponent {
       { injector: this.injector },
     );
     return true;
+  }
+  onMatchPageSizeChange(newSize: number): void {
+    this.matchPageSize.set(newSize);
+    this.matchPage.set(0);
   }
   review(): void {
     this.submitted.set(true);

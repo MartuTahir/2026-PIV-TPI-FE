@@ -103,6 +103,9 @@ export class CohortParticipantsTableComponent {
   /** Items per page. */
   readonly pageSize = input<number>(10);
 
+  /** Available page size options for the pager. */
+  readonly pageSizeOptions = input<number[]>([10, 20, 50]);
+
   /** Total pages available. */
   readonly totalPages = input<number>(1);
 
@@ -142,6 +145,9 @@ export class CohortParticipantsTableComponent {
 
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
+
+  /** Emitted when page size is changed. */
+  readonly pageSizeChange = output<number>();
 
   /** ID of the participant whose row is currently in edit mode. */
   readonly activeEditId = signal<string | null>(null);

@@ -253,6 +253,8 @@ const SEARCH_DEBOUNCE_MS = 300;
             [page]="page()"
             (pageChange)="setPage($event)"
             [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            (pageSizeChange)="onPageSizeChange($event)"
             [total]="totalItems()"
             [noun]="'courses.attempts.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -339,7 +341,9 @@ export class CohortAttemptsPageComponent {
   readonly stateFilter = signal<string>(ALL);
   readonly typeFilter = signal<string>(ALL);
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? 6 : 8));
+  readonly pageSizeOverride = signal<number | null>(null);
+  readonly pageSize = computed(() => this.pageSizeOverride() ?? (this.mode() === 'cards' ? 6 : 8));
+  readonly pageSizeOptions = [6, 8, 12, 16, 24];
   readonly page = signal(0);
 
   /** Deep link challenge from route; reset when user explicitly pages or focus resolves. */
@@ -610,6 +614,14 @@ export class CohortAttemptsPageComponent {
     this.pendingSelection.set(null);
     this.deepLinkTarget.set(undefined);
     this.page.set(page);
+    this.heading().nativeElement.focus();
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pendingSelection.set(null);
+    this.deepLinkTarget.set(undefined);
+    this.pageSizeOverride.set(newSize);
+    this.page.set(0);
     this.heading().nativeElement.focus();
   }
 

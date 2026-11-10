@@ -990,6 +990,14 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.page()).toBe(1);
     expect(component.paginatedParticipants().length).toBe(5);
     expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
+
+    component.onPageSizeChange(20);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(20);
+    expect(component.page()).toBe(0);
+    expect(component.totalPages()).toBe(1);
+    expect(component.paginatedParticipants().length).toBe(15);
   });
 
   it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {

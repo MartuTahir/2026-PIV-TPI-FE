@@ -135,6 +135,25 @@ describe('StudentStaffAttendanceComponent', () => {
     expect(root.querySelector('generic-pagination')).not.toBeNull();
   });
 
+  it('updates page size and resets page when onPageSizeChange is called', () => {
+    const many = Array.from({ length: 25 }, (_, index) =>
+      mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
+    );
+    render('ready', many);
+    const instance = fixture.componentInstance as unknown as {
+      onPageSizeChange: (size: number) => void;
+      pageSize: () => number;
+      page: { set: (v: number) => void; (): number };
+    };
+    instance.page.set(1);
+    instance.onPageSizeChange(20);
+    fixture.detectChanges();
+
+    expect(instance.pageSize()).toBe(20);
+    expect(instance.page()).toBe(0);
+    expect(marks(fixture.nativeElement as HTMLElement).length).toBe(20);
+  });
+
   it('goes back to the first page when the classes change', () => {
     const many = Array.from({ length: 12 }, (_, index) =>
       mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),

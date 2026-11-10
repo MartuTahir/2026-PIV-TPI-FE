@@ -93,6 +93,19 @@ describe('CohortGroupMembersManagerComponent', () => {
       expect(picked).toEqual([1]);
     });
 
+    it('emits the new page size when pageSizeChange fires', () => {
+      const picked: number[] = [];
+      component.pageSizeChange.subscribe(size => picked.push(size));
+
+      const selectEl = compiled().querySelector<HTMLSelectElement>('.tpi-pager-size');
+      expect(selectEl).not.toBeNull();
+      if (selectEl) {
+        selectEl.value = '20';
+        selectEl.dispatchEvent(new Event('change'));
+        expect(picked).toEqual([20]);
+      }
+    });
+
     it('disables the pager while a membership change is in flight', () => {
       const next = (): HTMLButtonElement =>
         compiled().querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')!;

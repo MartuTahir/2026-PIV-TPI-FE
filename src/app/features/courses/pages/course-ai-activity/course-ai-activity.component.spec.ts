@@ -152,6 +152,13 @@ describe('CourseAiActivityComponent', () => {
     tick();
     expect(page.page()).toBe(0);
     expect(page.filtered().map(row => row.name)).toEqual(['Bruno Díaz']);
+
+    page.page.set(1);
+    page.onPageSizeChange(20);
+    tick();
+    expect(page.pageSize()).toBe(20);
+    expect(page.page()).toBe(0);
+    expect(page.rows()).toHaveLength(14);
   });
 
   it('clamps the page when the available roster shrinks after a refresh', async () => {

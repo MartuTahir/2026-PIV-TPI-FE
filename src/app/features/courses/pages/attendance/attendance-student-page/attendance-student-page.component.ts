@@ -6,6 +6,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
 } from '@angular/core';
 
 import {
@@ -175,8 +176,9 @@ const PAGE_SIZE = 10;
             <generic-pagination
               appAnnouncePagination
               [(page)]="page"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              (pageSizeChange)="onPageSizeChange($event)"
               [total]="rows().length"
               [noun]="'courses.attendance.mine.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -338,7 +340,8 @@ export class AttendanceStudentPageComponent {
     this.formatNumber(this.history.value()?.absences ?? 0),
   );
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = signal(PAGE_SIZE);
+  protected readonly pageSizeOptions = [10, 20, 50];
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     {
@@ -380,9 +383,14 @@ export class AttendanceStudentPageComponent {
   protected readonly page = linkedSignal({ source: this.rows, computation: () => 0 });
 
   protected readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize;
-    return this.rows().slice(start, start + this.pageSize);
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
   });
+
+  protected onPageSizeChange(newSize: number): void {
+    this.pageSize.set(newSize);
+    this.page.set(0);
+  }
 
   protected classOf(id: unknown): AttendanceClass | undefined {
     return typeof id === 'string' ? this.classById().get(id) : undefined;

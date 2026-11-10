@@ -192,7 +192,8 @@ export class CohortGradesPageComponent {
   });
 
   readonly viewMode = signal<ViewMode>(readGradesView());
-  readonly pageSize = GRADEBOOK_PAGE_SIZE;
+  readonly pageSize = signal(GRADEBOOK_PAGE_SIZE);
+  readonly pageSizeOptions = [10, 20, 50];
 
   readonly search = signal('');
   readonly debouncedSearch = signal('');
@@ -225,7 +226,7 @@ export class CohortGradesPageComponent {
     return {
       cohortId,
       page: this.page(),
-      size: this.pageSize,
+      size: this.pageSize(),
       search: search || undefined,
       groupId: groupId || undefined,
       focusUserId: focusUserId ?? undefined,
@@ -890,6 +891,15 @@ export class CohortGradesPageComponent {
     this.selectedStudentId.set(null);
     this.lastSelectedStudent.set(null);
     this.page.set(newPage);
+    this.shouldFocusResultsAfterLoad.set(true);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pendingDrawerSelection.set(null);
+    this.selectedStudentId.set(null);
+    this.lastSelectedStudent.set(null);
+    this.pageSize.set(newSize);
+    this.page.set(0);
     this.shouldFocusResultsAfterLoad.set(true);
   }
 

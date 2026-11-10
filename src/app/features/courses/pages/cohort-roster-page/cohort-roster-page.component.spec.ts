@@ -139,6 +139,11 @@ class RosterFacadeStub {
     this.page.set(index);
   }
 
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   reload(): void {
     this.reloadCalled = true;
   }
@@ -307,6 +312,13 @@ describe('CohortRosterPageComponent', () => {
     expect(compiled.querySelector('generic-pagination')?.textContent).toContain('de 25');
 
     previous().click();
+    expect(facade.page()).toBe(0);
+  });
+
+  it('updates page size and resets page when pageSize changes', () => {
+    facade.page.set(2);
+    component.onPageSizeChange(20);
+    expect(facade.pageSize()).toBe(20);
     expect(facade.page()).toBe(0);
   });
 

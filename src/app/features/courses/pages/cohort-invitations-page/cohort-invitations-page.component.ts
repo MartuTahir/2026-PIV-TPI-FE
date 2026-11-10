@@ -124,6 +124,7 @@ export class CohortInvitationsPageComponent {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   readonly page = signal(0);
   readonly pageSize = signal(20);
+  readonly pageSizeOptions = [10, 20, 50];
   readonly statusFilter = signal<InvitationStatus | 'ALL'>('ALL');
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
@@ -346,6 +347,11 @@ export class CohortInvitationsPageComponent {
 
   onStatusChange(value: string): void {
     this.statusFilter.set(value as InvitationStatus | 'ALL');
+    this.page.set(0);
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
     this.page.set(0);
   }
 

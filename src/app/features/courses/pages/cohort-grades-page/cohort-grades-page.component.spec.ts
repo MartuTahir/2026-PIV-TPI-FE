@@ -1023,5 +1023,17 @@ describe('CohortGradesPageComponent', () => {
 
       expect(breakdownRequests.length).toBe(reads);
     });
+
+    it('updates page size and resets page and selection on pageSizeChange', async () => {
+      await render();
+      fixture.componentInstance.page.set(2);
+      fixture.componentInstance.selectedStudentId.set('u1');
+      fixture.componentInstance.onPageSizeChange(20);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pageSize()).toBe(20);
+      expect(fixture.componentInstance.page()).toBe(0);
+      expect(fixture.componentInstance.selectedStudentId()).toBeNull();
+    });
   });
 });

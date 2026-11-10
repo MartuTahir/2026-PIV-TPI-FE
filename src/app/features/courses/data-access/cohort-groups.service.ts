@@ -76,8 +76,13 @@ export class CohortGroupsService {
     cohortId: () => string | undefined,
     page: () => number,
     search: () => string,
-    options: { quiet?: boolean } = {},
+    sizeOrOptions?: (() => number) | { quiet?: boolean },
+    maybeOptions: { quiet?: boolean } = {},
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    const sizeFn =
+      typeof sizeOrOptions === 'function' ? sizeOrOptions : (): number => PARTICIPANTS_PAGE_SIZE;
+    const options =
+      typeof sizeOrOptions === 'object' && sizeOrOptions !== null ? sizeOrOptions : maybeOptions;
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
       const id = cohortId();
       if (!id) return undefined;
@@ -85,7 +90,7 @@ export class CohortGroupsService {
       const params = new URLSearchParams({
         role: 'STUDENT',
         page: page().toString(),
-        size: PARTICIPANTS_PAGE_SIZE.toString(),
+        size: sizeFn().toString(),
       });
       const query = search().trim();
       if (query) params.set('search', query);

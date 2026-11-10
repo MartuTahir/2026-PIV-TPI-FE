@@ -321,6 +321,11 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.shownMatches()).toHaveLength(3);
     page.toggle('18', true);
     expect(page.recipients()).toEqual(['18']);
+
+    page.onMatchPageSizeChange(16);
+    expect(page.matchPageSize()).toBe(16);
+    expect(page.matchPage()).toBe(0);
+    expect(page.shownMatches()).toHaveLength(16);
   });
   it('locks editing and retries the immutable pending payload after navigation', async () => {
     const pending: CourseCreditCommand = {

@@ -210,7 +210,8 @@ const DELETE_GROUP_ACTION = 'delete';
                   [participants]="participants()"
                   [search]="search()"
                   [page]="page()"
-                  [pageSize]="pageSize"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="pageSizeOptions"
                   [totalPages]="totalPages()"
                   [totalElements]="totalElements()"
                   [canWrite]="canWrite()"
@@ -221,6 +222,7 @@ const DELETE_GROUP_ACTION = 'delete';
                   (addParticipants)="addParticipants($event)"
                   (removeParticipants)="removeParticipants($event)"
                   (pageChange)="goToPage($event)"
+                  (pageSizeChange)="onPageSizeChange($event)"
                 >
                   @if (canWrite()) {
                     <div groupActions class="group-actions">
@@ -398,7 +400,8 @@ export class CohortGroupsPageComponent {
     clearTimeout(this.searchTimer),
   );
   readonly page = signal(0);
-  readonly pageSize = PARTICIPANTS_PAGE_SIZE;
+  readonly pageSize = signal(PARTICIPANTS_PAGE_SIZE);
+  readonly pageSizeOptions = [10, 20, 50];
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
   readonly groupsResource = this.service.listGroups(() => this.activeCohortId(), { quiet: true });
@@ -421,6 +424,7 @@ export class CohortGroupsPageComponent {
     () => (this.selectedGroupId() ? this.activeCohortId() : undefined),
     () => this.page(),
     () => this.appliedSearch(),
+    () => this.pageSize(),
     { quiet: true },
   );
   readonly participants = computed(() => {
@@ -696,6 +700,11 @@ export class CohortGroupsPageComponent {
   /** Moves to a zero-based page, ignoring indexes outside the available pages. */
   goToPage(index: number): void {
     if (index >= 0 && index < this.totalPages()) this.page.set(index);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pageSize.set(newSize);
+    this.page.set(0);
   }
 
   addParticipants(participantIds: readonly string[]): void {

@@ -188,6 +188,8 @@
           [pageLabel]="'cohort.invitations.pagination.page' | t"
           [page]="page()"
           [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          (pageSizeChange)="onPageSizeChange($event)"
           [total]="totalElements()"
           (pageChange)="page.set($event)"
           [pageSizeLabel]="'common.pagination.pageSize' | t"

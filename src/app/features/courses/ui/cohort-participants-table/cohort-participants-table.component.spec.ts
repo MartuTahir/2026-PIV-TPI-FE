@@ -377,6 +377,26 @@ describe('CohortParticipantsTableComponent', () => {
     expect(emittedPage).toBe(1);
   });
 
+  it('emits pageSizeChange when page size is changed', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('page', 0);
+    fixture.componentRef.setInput('totalPages', 3);
+    fixture.componentRef.setInput('total', 30);
+    fixture.componentRef.setInput('pageSize', 10);
+    fixture.detectChanges();
+
+    let emittedPageSize = -1;
+    component.pageSizeChange.subscribe(s => (emittedPageSize = s));
+
+    const selectEl = element.querySelector<HTMLSelectElement>('.tpi-pager-size');
+    expect(selectEl).not.toBeNull();
+    if (selectEl) {
+      selectEl.value = '20';
+      selectEl.dispatchEvent(new Event('change'));
+      expect(emittedPageSize).toBe(20);
+    }
+  });
+
   it('offers "Dar de baja" in the row menu and emits deactivate output', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('currentUserRole', 'PROFESSOR');

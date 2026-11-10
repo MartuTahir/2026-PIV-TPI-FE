@@ -205,7 +205,8 @@ export class CohortAiCreditsPageComponent {
   private readonly loadedStudents = computed(() =>
     this.studentsCurrent() ? this.cursor.studentItems() : [],
   );
-  readonly pageSize = COURSE_CREDIT_TABLE_PAGE_SIZE;
+  readonly pageSize = signal(COURSE_CREDIT_TABLE_PAGE_SIZE);
+  readonly pageSizeOptions = [10, 20, 50];
   readonly page = signal(0);
   readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({
     key: 'name',
@@ -263,10 +264,10 @@ export class CohortAiCreditsPageComponent {
   });
   /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
   readonly rows = computed<GenericTableRow[]>(() => {
-    const start = this.page() * this.pageSize;
+    const start = this.page() * this.pageSize();
     const desc = this.sort().direction === 'desc';
     return this.filtered()
-      .slice(start, start + this.pageSize)
+      .slice(start, start + this.pageSize())
       .map((row, index, page) => {
         const rank = desc ? page.length - index : index;
         return {
@@ -343,6 +344,11 @@ export class CohortAiCreditsPageComponent {
   /** Relative to this page's route, so it does not repeat the course path. */
   studentLink(studentId: string): string[] {
     return ['students', studentId];
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pageSize.set(newSize);
+    this.page.set(0);
   }
   constructor() {
     this.destroyRef.onDestroy(() => (this.destroyed = true));

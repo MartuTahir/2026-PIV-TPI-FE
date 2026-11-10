@@ -212,7 +212,8 @@ interface ParticipantOption {
             [page]="page()"
             (pageChange)="pageChange.emit($event)"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="[]"
+            [pageSizeOptions]="pageSizeOptions()"
+            (pageSizeChange)="pageSizeChange.emit($event)"
             [total]="totalElements()"
             [noun]="'courses.groupMembers.paginationNoun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -383,6 +384,7 @@ export class CohortGroupMembersManagerComponent {
   readonly search = input('');
   readonly page = input(0);
   readonly pageSize = input(10);
+  readonly pageSizeOptions = input<readonly number[]>([10, 20, 50]);
   readonly totalPages = input(0);
   readonly totalElements = input(0);
   readonly canWrite = input(false);
@@ -396,6 +398,7 @@ export class CohortGroupMembersManagerComponent {
   readonly removeParticipants = output<readonly string[]>();
   /** Emits the zero-based index of the page the user picked. */
   readonly pageChange = output<number>();
+  readonly pageSizeChange = output<number>();
 
   private readonly i18n = inject(I18nPort);
 

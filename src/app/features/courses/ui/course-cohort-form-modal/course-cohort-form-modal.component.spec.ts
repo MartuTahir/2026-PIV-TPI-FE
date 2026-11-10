@@ -549,6 +549,10 @@ describe('CourseCohortFormModalComponent', () => {
     component.cloneQuestionPage.set(1);
     expect(component.pagedCloneQuestions().map(question => question.itemId)).toEqual([7, 8]);
 
+    component.onCloneQuestionPageSizeChange(12);
+    expect(component.cloneQuestionPageSize()).toBe(12);
+    expect(component.cloneQuestionPage()).toBe(0);
+
     component.setCloneQuestionSelected(8, false);
     component.setCloneQuestionType('TRUE_FALSE');
     expect(component.cloneQuestionPage()).toBe(0);

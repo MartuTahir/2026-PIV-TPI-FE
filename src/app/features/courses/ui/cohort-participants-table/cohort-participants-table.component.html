@@ -131,7 +131,8 @@
           appAnnouncePagination
           [page]="page()"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
+          [pageSizeOptions]="pageSizeOptions()"
+          (pageSizeChange)="pageSizeChange.emit($event)"
           [total]="total()"
           (pageChange)="onPageChange($event)"
           [noun]="'courses.participantsTable.paginationNoun' | t"

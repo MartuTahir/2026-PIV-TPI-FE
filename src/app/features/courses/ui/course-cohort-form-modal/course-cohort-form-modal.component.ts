@@ -655,16 +655,18 @@ function cohortYear(startDate: string): number {
                                 </div>
                               }
                             </div>
-                            @if (filteredCloneQuestions().length > cloneQuestionPageSize) {
+                            @if (filteredCloneQuestions().length > cloneQuestionPageSize()) {
                               <generic-pagination
                                 class="clone-question-pagination"
                                 [(page)]="cloneQuestionPage"
                                 [total]="filteredCloneQuestions().length"
-                                [pageSize]="cloneQuestionPageSize"
-                                [pageSizeOptions]="[]"
+                                [pageSize]="cloneQuestionPageSize()"
+                                [pageSizeOptions]="cloneQuestionPageSizeOptions"
+                                (pageSizeChange)="onCloneQuestionPageSizeChange($event)"
                                 [noun]="'courses.cohortForm.cloneQuestionsNoun' | t"
                                 [showingLabel]="'common.pagination.showing' | t"
                                 [ofLabel]="'common.pagination.of' | t"
+                                [pageSizeLabel]="'common.pagination.pageSize' | t"
                                 [navLabel]="'common.pagination.nav' | t"
                                 [previousLabel]="'common.pagination.previous' | t"
                                 [nextLabel]="'common.pagination.next' | t"
@@ -2134,7 +2136,8 @@ export class CourseCohortFormModalComponent {
   readonly cloneQuestionSearch = signal('');
   readonly cloneQuestionType = signal('');
   readonly cloneQuestionPage = signal(0);
-  readonly cloneQuestionPageSize = 6;
+  readonly cloneQuestionPageSize = signal(6);
+  readonly cloneQuestionPageSizeOptions = [6, 12, 24];
   readonly cloneQuestionTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     const types = [...new Set(this.originQuestions().map(question => question.type))];
@@ -2153,9 +2156,14 @@ export class CourseCohortFormModalComponent {
     );
   });
   readonly pagedCloneQuestions = computed(() => {
-    const first = this.cloneQuestionPage() * this.cloneQuestionPageSize;
-    return this.filteredCloneQuestions().slice(first, first + this.cloneQuestionPageSize);
+    const first = this.cloneQuestionPage() * this.cloneQuestionPageSize();
+    return this.filteredCloneQuestions().slice(first, first + this.cloneQuestionPageSize());
   });
+
+  onCloneQuestionPageSizeChange(newSize: number): void {
+    this.cloneQuestionPageSize.set(newSize);
+    this.cloneQuestionPage.set(0);
+  }
   readonly isCloneContentDisclosureOpen = signal(true);
   readonly isCloneQuestionsDisclosureOpen = signal(false);
   readonly openCloneSections = signal<Readonly<Record<string, boolean>>>({});

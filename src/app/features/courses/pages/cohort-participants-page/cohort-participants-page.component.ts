@@ -287,6 +287,7 @@ export class CohortParticipantsPageComponent {
 
   /** Items per page. */
   readonly pageSize = signal<number>(10);
+  readonly pageSizeOptions = [10, 20, 50];
 
   /** Active participant being confirmed for status change (deactivate). */
   readonly statusModalParticipant = signal<CohortParticipant | null>(null);
@@ -898,6 +899,11 @@ export class CohortParticipantsPageComponent {
 
   onPageChange(newPage: number): void {
     this.page.set(newPage);
+  }
+
+  onPageSizeChange(newPageSize: number): void {
+    this.pageSize.set(newPageSize);
+    this.page.set(0);
   }
 
   onDirectRoleChange(event: {

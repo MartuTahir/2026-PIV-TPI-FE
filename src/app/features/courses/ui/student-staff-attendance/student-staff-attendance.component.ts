@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 
 import {
@@ -81,7 +82,8 @@ export class StudentStaffAttendanceComponent {
     });
   });
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = signal(PAGE_SIZE);
+  protected readonly pageSizeOptions = [10, 20, 50];
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -125,9 +127,14 @@ export class StudentStaffAttendanceComponent {
   readonly page = linkedSignal({ source: this.rows, computation: () => 0 });
 
   protected readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize;
-    return this.rows().slice(start, start + this.pageSize);
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
   });
+
+  protected onPageSizeChange(newSize: number): void {
+    this.pageSize.set(newSize);
+    this.page.set(0);
+  }
 
   protected markOf(id: unknown): AttendanceClassMark | undefined {
     return typeof id === 'string' ? this.markById().get(id) : undefined;
