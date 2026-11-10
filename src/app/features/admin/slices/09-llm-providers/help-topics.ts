@@ -13,16 +13,19 @@ export const LLM_PROVIDERS_HELP_TOPICS = {
       'admin.llm.providers.help.global.step2',
       'admin.llm.providers.help.global.step3',
     ],
+    staffKey: 'admin.llm.providers.help.global.staff',
   },
   course: {
     id: 'providers-course',
     titleKey: 'admin.llm.providers.courseTitle',
     stepKeys: ['admin.llm.providers.courseLede', 'admin.llm.providers.courseBudget'],
+    staffKey: 'admin.llm.providers.courseStaff',
   },
   mine: {
     id: 'providers-mine',
     titleKey: 'admin.llm.providers.mineTitle',
     stepKeys: ['admin.llm.providers.mineLede', 'admin.llm.providers.mineNote'],
+    staffKey: 'admin.llm.providers.mineStaff',
   },
   vault: {
     id: 'providers-vault',
@@ -32,5 +35,6 @@ export const LLM_PROVIDERS_HELP_TOPICS = {
       'admin.llm.providers.help.vault.step2',
       'admin.llm.providers.help.vault.step3',
     ],
+    staffKey: 'admin.llm.providers.help.vault.staff',
   },
 } as const satisfies Record<string, HelpTopic>;

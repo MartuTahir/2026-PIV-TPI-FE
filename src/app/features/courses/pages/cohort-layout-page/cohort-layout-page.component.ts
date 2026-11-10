@@ -18,6 +18,7 @@ import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxj
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
@@ -591,7 +592,9 @@ export class CohortLayoutPageComponent {
     if (!this.isStudent()) return null;
     const id = this.cohort()?.id;
     if (!id) return null;
-    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
+    const balance = valueOr(this.accounting.userAccounting, undefined)?.courses.find(
+      c => c.courseId === id,
+    );
     if (!balance) {
       return null;
     }

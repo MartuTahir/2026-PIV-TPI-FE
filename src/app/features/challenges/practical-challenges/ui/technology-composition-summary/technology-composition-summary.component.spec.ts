@@ -103,6 +103,26 @@ describe('TechnologyCompositionSummaryComponent', () => {
     expect(host().querySelector('generic-radio-group')).toBeNull();
   });
 
+  it('names the role of an application persistence instead of showing the raw enum', () => {
+    fixture.componentRef.setInput('state', 'answered');
+    fixture.componentRef.setInput(
+      'result',
+      answer({
+        selection: ['java', 'h2'],
+        components: [
+          { technology: 'java', role: 'BACKEND', runtime: 'java' },
+          { technology: 'h2', role: 'PERSISTENCE', runtime: 'java' },
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const rows = Array.from(host().querySelectorAll('li')).map(row =>
+      row.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows[1]).not.toContain('PERSISTENCE');
+    expect(rows[1]).toContain('Guarda los datos en una base en memoria');
+  });
+
   it('says an inline challenge is solved in the browser instead of how it runs', () => {
     fixture.componentRef.setInput('state', 'answered');
     fixture.componentRef.setInput('inline', true);
