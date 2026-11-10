@@ -6528,14 +6528,25 @@
       "uncreditedLabel": "Charged without item",
       "uncreditedTitle": "We could not deliver your item",
       "uncreditedDetail": "Coins were deducted but the item could not be credited. Contact your teacher. Do not buy the same item again.",
-      "insufficient": "You do not have enough coins. You were not charged."
+      "insufficient": "You do not have enough coins. You were not charged.",
+      "aiCredits": {
+        "deliveringLabel": "Adding credits",
+        "deliveringTitle": "We are adding your AI credits",
+        "deliveringDetail": "Your purchase is paid. The credits show up in My AI credits in a moment.",
+        "failedLabel": "Credits pending",
+        "failedTitle": "We could not add your AI credits",
+        "failedDetail": "The coins were charged but the credits did not arrive. The purchase is under review: tell a teacher and do not buy it again.",
+        "unavailableDetail": "There are no AI credits left in the course. You were not charged.",
+        "confirmedDetail": "The credits are already in My AI credits."
+      }
     },
     "effect": {
       "itemType": {
         "SHIELD": "Shield",
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
-        "LIFE": "Extra life"
+        "LIFE": "Extra life",
+        "AI_CREDITS": "AI credits"
       },
       "priceOne": "{{ amount }} coin",
       "priceMany": "{{ amount }} coins",
@@ -6573,7 +6584,11 @@
       "consumptionLabel": "Usage",
       "lives": "Lives",
       "livesOne": "Gives you {{ n }} extra life",
-      "livesMany": "Gives you {{ n }} extra lives"
+      "livesMany": "Gives you {{ n }} extra lives",
+      "aiCredits": "AI credits",
+      "aiCreditsPackage": "One package of {{ n }} credits",
+      "aiCreditsUseLabel": "What they are for",
+      "aiCreditsUse": "You use them with the course's AI tutor. They are added to your AI credits shortly after the purchase is confirmed."
     },
     "shop": {
       "priceTerm": "Price",
@@ -6584,6 +6599,8 @@
       "buy": "Buy",
       "courseClosed": "Course closed",
       "soldOut": "Sold out",
+      "aiCreditsSoldOut": "No credits left",
+      "aiCreditsPackagesLeft": "{{ n }} packages left in the AI pool",
       "notAvailable": "Not available",
       "maxLivesBlocked": "Max lives reached",
       "maxLivesReached": "You already have the maximum lives for this course",
@@ -6641,6 +6658,7 @@
       "processing": "Processing the purchase, please wait a moment.",
       "purchaseSuccessTitle": "Purchase successful!",
       "purchaseSuccessDetail": "{{ name }} is now in your inventory.",
+      "purchaseSuccessAiCredits": "You paid for {{ name }}. Your AI credits are added in a moment.",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "This reward has no additional description.",
@@ -6668,13 +6686,15 @@
         "SHIELD": "Absorbs failures in challenges",
         "BOOST_XP": "Multiplies XP for a while",
         "BOOST_COINS": "Multiplies the coins earned",
-        "LIFE": "Restores lost lives"
+        "LIFE": "Restores lost lives",
+        "AI_CREDITS": "Adds credits to use the AI tutor"
       },
       "mechanicsTitle": {
         "SHIELD": "Shield mechanics",
         "BOOST_XP": "Booster mechanics",
         "BOOST_COINS": "Booster mechanics",
-        "LIFE": "Extra life mechanics"
+        "LIFE": "Extra life mechanics",
+        "AI_CREDITS": "AI credits package"
       },
       "step": {
         "template": "Type",
@@ -6727,6 +6747,10 @@
       "chargesHint": "Each covered failure does not take a life. Up to 99.",
       "wherePlaceholder": "Choose where it applies",
       "livesHint": "It never goes over the course life limit. Up to 10.",
+      "aiCreditsTerm": "Credits per package",
+      "aiCreditsHint": "A multiple of 10. Each purchase delivers one package.",
+      "aiCreditsPoolTitle": "Course credits pool",
+      "aiCreditsPool": "The credits come from the pool the AI team opened for this course. If there is no pool yet, the offer is saved paused and you can turn it on once it is ready.",
       "multiplierHint": "For example, 1.5 gives 50% more XP. Up to x10.",
       "boostModeLabel": "Booster mode",
       "boostModePlaceholder": "Choose the mode",
@@ -6754,6 +6778,7 @@
       "summaryMinutes": " ({{ n }} min)",
       "summaryAttempts": " ({{ n }} attempts)",
       "summaryLife": "Restores +{{ n }} life/lives of the course",
+      "summaryAiCredits": "Delivers {{ n }} AI credits",
       "error": {
         "template": "Choose a base template to continue.",
         "nameRequired": "The name is required.",
@@ -6786,6 +6811,8 @@
         "ruleRequired": "Choose the usage rule.",
         "livesRequired": "The lives are required.",
         "livesInvalid": "The lives must be a whole number from 1 to {{ max }}.",
+        "aiCreditsRequired": "Enter how many credits the package has.",
+        "aiCreditsInvalid": "Credits must be a multiple of {{ step }}, up to {{ max }}.",
         "multiplierMax": "The multiplier can be up to x{{ max }}, with up to 2 decimals."
       },
       "perExamAttemptsOne": "By exam ({{ n }} attempt)",
@@ -6917,7 +6944,8 @@
         "SHIELD": "Shields",
         "BOOST_XP": "XP",
         "BOOST_COINS": "Coins",
-        "LIFE": "Lives"
+        "LIFE": "Lives",
+        "AI_CREDITS": "AI credits"
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
@@ -6975,7 +7003,8 @@
         "SHIELD": "Shields",
         "BOOST_XP": "XP boosters",
         "BOOST_COINS": "Coin boosters",
-        "LIFE": "Extra lives"
+        "LIFE": "Extra lives",
+        "AI_CREDITS": "AI credits"
       },
       "status": {
         "ALL": "All",
@@ -7030,6 +7059,8 @@
       "savedUnpublished": "\"{{ name }}\" was saved in the storefront{{ cohort }}, unpublished.",
       "pauseFailed": "We published \"{{ name }}\", but could not pause it. Pause it from the catalog.",
       "published": "\"{{ name }}\" is now in the storefront{{ cohort }}.",
+      "aiCreditsPausedTitle": "\"{{ name }}\" was saved but paused",
+      "aiCreditsPausedDetail": "The AI team has not opened this course's credits pool yet. Turn the offer on from the store once it is ready.",
       "editTitle": "Edit offer",
       "editSubtitle": "Changes show up in the shop of {{ name }} as soon as you save.",
       "editFailedTitle": "We could not save the changes",
@@ -7190,6 +7221,7 @@
           "BOOST_XP": "XP booster",
           "BOOST_COINS": "Coin booster",
           "LIFE": "Extra life",
+          "AI_CREDITS": "AI credits",
           "LOOT_CHEST": "Chest"
         },
         "status": {
@@ -8106,7 +8138,8 @@
           "SHIELD": "Shields",
           "BOOST_XP": "XP",
           "BOOST_COINS": "Coins",
-          "LIFE": "Lives"
+          "LIFE": "Lives",
+          "AI_CREDITS": "AI credits"
         },
         "sort": {
           "recent": "Newest",
@@ -8145,7 +8178,8 @@
         "SHIELD": "Shield",
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
-        "LIFE": "Extra life"
+        "LIFE": "Extra life",
+        "AI_CREDITS": "AI credits"
       },
       "auctions": {
         "title": "Auctions",
@@ -8806,7 +8840,8 @@
             "LIFE": "Lives",
             "SHIELD": "Shields",
             "BOOST_XP": "XP boosts",
-            "BOOST_COINS": "Coin boosts"
+            "BOOST_COINS": "Coin boosts",
+            "AI_CREDITS": "AI credits"
           },
           "gridLabel": "Course offers",
           "keysHint": "Use the arrow keys to go from offer to offer, and Enter to add it to the chest or take it out.",
@@ -9921,7 +9956,7 @@
       "result": {
         "title": "Result",
         "pendingTitle": "Under review",
-        "pendingText": "This challenge has questions a professor corrects, so there is no grade yet. You will see it when the correction is done.",
+        "pendingText": "This challenge has questions a professor corrects, so there is no grade yet. You will see it when the correction is done. If this attempt put a life at stake, it stays reserved until then.",
         "noAnswersTitle": "Submitted without answers",
         "noAnswersText": "The attempt closed with no answers, so there is nothing to correct.",
         "expiredTitle": "The correction period ended",
@@ -16191,6 +16226,9 @@
       "saveChanges": "Save changes",
       "emptyPreview": "There are no students to preview.",
       "saveFailed": "Could not save the ranking settings.",
+      "loadFailed": "Could not load the ranking settings. Check your connection and try again.",
+      "studentsLoadFailed": "Could not load the course students for the preview. Check your connection and try again.",
+      "previewFailed": "Could not generate this student's preview. Choose another student or try again.",
       "saved": "Ranking changes saved.",
       "presentation": "Presentation",
       "showCutoff": "Show the top 10% cutoff",
@@ -16204,14 +16242,15 @@
       "open": "Configure ranking",
       "back": "Back to ranking",
       "title": "Ranking settings",
-      "previewHelp": "Select a student to see their ranking with the selected settings.",
+      "previewHelp": "The preview uses a student in the middle of the course to show how the ranking looks with the selected settings.",
+      "exampleStudent": "Example student:",
       "previousPosition": "Previous position",
       "nextPosition": "Next position",
       "options": "Preview options",
       "visibility": "What students see",
       "reserved": "My position and neighbors",
       "published": "Full ranking",
-      "promotion": "P90 marks the top 10%. Promotion candidates must also have lost no lives and passed all required challenges.",
+      "promotion": "The ranking places students who never lost a life and passed every mandatory challenge first. Top places among them can occupy P90.",
       "preview": "Student preview",
       "ownPosition": "Your position: 47 ·",
       "cutoff": "Top 10% cutoff:",
@@ -16378,9 +16417,9 @@
       "meXp": "{{ xp }} XP",
       "meScore": "Average grade: {{ score }}",
       "meLevel": "Level {{ level }}",
-      "meBar": "Progress to the next position",
+      "meBar": "XP compared with the position above",
       "meBarValue": "{{ xp }} of {{ target }} XP",
-      "meBarScore": "Progress to the next position",
+      "meBarScore": "Grade compared with the position above",
       "meBarScoreValue": "Grade {{ score }} of {{ target }}",
       "zoneGap": {
         "behind": "{{ xp }} XP to go to enter the promotion zone",
@@ -16405,29 +16444,36 @@
         "percentile": "Percentile"
       },
       "cut": {
-        "p90": "P90 cutoff · promotion zone",
-        "p10": "P10 cutoff · risk zone"
+        "p90": "P90 cutoff",
+        "p90Xp": "P90 · last eligible candidate",
+        "p90Score": "P90 · grade cutoff",
+        "p10": "P10 cutoff · risk zone",
+        "p90Position": "P90 · promotion candidates through position {{ position }} of {{ total }}",
+        "p10Position": "P10 · start of bottom 10% · position {{ position }} of {{ total }}"
+      },
+      "requirements": {
+        "open": "View details and promotion requirements"
       },
       "state": {
         "promo": "Candidate",
-        "regular": "Regular",
+        "regular": "Not a candidate",
         "risk": "At risk"
       },
       "you": "You",
       "noun": "positions",
       "zonesOff": "This course has fewer than 10 students enrolled: there are no promotion or risk zones yet.",
       "howPromo": {
-        "summary": "How is promotion calculated?",
-        "intro": "A student is a promotion candidate when they meet all three conditions:",
-        "zone": "Be in the top 10 % of the course by XP (P90 zone).",
+        "summary": "How is candidacy calculated?",
+        "intro": "Requirements come first; XP orders students within each group. A candidate must:",
+        "zone": "Occupy an available P90 place among students who meet the requirements.",
         "lives": "Not have lost any life.",
-        "mandatory": "Have passed every mandatory exercise.",
-        "risk": "Whoever is in the bottom 10 % by XP (P10 zone) with mandatory exercises pending has their regularity at risk.",
+        "mandatory": "Have passed every available mandatory challenge in the course.",
+        "risk": "Students in the last ranking places (P10 zone) with mandatory challenges pending have their regularity at risk.",
         "min": "Zones turn on when the course has 10 or more students enrolled."
       },
       "gap": {
-        "behind": "{{ xp }} XP to reach position {{ position }}",
-        "behindScore": "{{ score }} grade points to reach position {{ position }}",
+        "behind": "Position {{ position }} has {{ xp }} more XP",
+        "behindScore": "Position {{ position }} has {{ score }} more grade points",
         "tied": "Tied on XP with position {{ position }}: the tiebreak decides",
         "tiedScore": "Tied on grade with position {{ position }}: the tiebreak decides",
         "top": "You are in first place"
@@ -16486,17 +16532,17 @@
         "lostLives": "Number of lives lost in challenges with limited attempts.",
         "badges": "Special badges and achievements earned in the course.",
         "level": "Level reached based on total experience points.",
-        "percentile": "Share of the course at this place or below it. The P90 zone is the top 10 %: an exact 90th percentile stays out."
+        "percentile": "The ranking places students who passed every mandatory challenge and never lost a life first. XP orders students within each group. Only top places meeting both requirements can be in P90."
       },
       "roadmap": {
         "label": "Ranking scope",
         "course": "Entire course"
       },
       "summary": {
-        "label": "Students by zone",
-        "promo": "Promoted",
-        "regular": "Regular",
-        "free": "Free"
+        "label": "Ranking candidacy and risk",
+        "promo": "Candidates",
+        "regular": "Not candidates",
+        "free": "At risk"
       }
     },
     "detail": {
@@ -16513,14 +16559,23 @@
       "noScoreHint": "No challenges attempted",
       "lives": "Lives",
       "livesOf": "{{ lives }} of {{ max }} lives",
-      "closing": "Course closing",
+      "closing": "Promotion at course close",
+      "provisional": "The teacher confirms the final academic status when the course closes.",
+      "promotionReason": {
+        "inactive": "P90 places activate when the course has at least 10 enrolled students.",
+        "requirements": "A general ranking position does not grant a P90 place: both conditions below must be met first.",
+        "unknown": "P90 candidacy cannot be confirmed until the lost-life history is available.",
+        "inside": "Meets the conditions and occupies a P90 place.",
+        "outside": "Meets the conditions but is outside the available P90 places."
+      },
+      "progressResources": "Progress and resources",
       "badges": "Badges",
       "lostLives": "Lost lives",
       "exercises": "Exercises",
       "mandatory": "Mandatory",
       "candidate": "Promotion candidate",
       "risk": "Regularity at risk",
-      "regular": "Regular",
+      "regular": "Not a candidate",
       "noZones": "No zones yet",
       "earned": "Earned",
       "locked": "Locked",
@@ -16540,14 +16595,16 @@
         "top": "First place"
       },
       "checklist": {
-        "title": "Promotion conditions",
-        "zone": "Be in the top 10 % of the course (P90)",
-        "zoneOff": "The zones turn on with 10 or more enrolled",
+        "title": "Conditions for a P90 place",
         "lostLives": "Lose no lives",
         "lostLivesValue": "{{ n }} lost",
-        "mandatory": "Pass every mandatory item",
-        "mandatoryValue": "{{ pct }} % passed",
-        "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
+        "mandatory": "Mandatory challenges passed",
+        "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
+        "mandatoryEmptyBadge": "No challenges",
+        "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory challenges passed ({{ pct }} %)",
+        "mandatoryNote": "The remaining challenges are not recorded as passed; some may not have been attempted.",
+        "toComplete": "To complete",
         "ok": "Met",
         "pending": "Pending",
         "failed": "Not met",
@@ -16560,10 +16617,10 @@
     "help": {
       "promo": {
         "title": "Promotion requirements",
-        "step1": "Be in the top XP decile of the course (P90 zone). With the same XP, the place goes by more badges, fewer lost lives, more passed exercises and who reached that XP first, in that order.",
-        "step2": "Have 100% of the assigned mandatory activities completed.",
-        "step3": "Have 0 lost lives in challenges with attempt limits.",
-        "staff": "Be in the top XP decile of the course, complete 100% of the mandatory activities and have lost no lives in challenges with attempt limits."
+        "step1": "The ranking places students who meet the promotion requirements first, then applies the configured criterion and its tiebreakers within each group. Only the top eligible places enter P90.",
+        "step2": "Complete and pass every mandatory challenge in the course.",
+        "step3": "Never lose a life during the course.",
+        "staff": "The ranking places students who passed every mandatory challenge and never lost a life first. Within each group it applies the configured criterion and its tiebreakers; only the top eligible students enter P90."
       }
     },
     "cinematic": {
@@ -17220,7 +17277,7 @@
       "lives": {
         "title": "Lives",
         "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
-        "step2": "When you start a challenge with a life at stake, that life is reserved until it ends.",
+        "step2": "When you start a challenge with a life at stake, that life is reserved until the attempt is resolved, also while it waits for a professor's correction.",
         "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
       },
       "movements": {
@@ -18582,6 +18639,7 @@
       "archived": "Archived",
       "statsAria": "Course progress and stats",
       "livesTitle": "Lives available to attempt course challenges",
+      "livesTitleReserved": "Course lives. Reserved lives are at stake in attempts that are not resolved yet (in progress or waiting for the professor's correction): you cannot use them until they are resolved.",
       "lives": "Lives",
       "coinsTitle": "Coins earned in the course to spend in the shop",
       "coins": "Coins",
@@ -18594,7 +18652,7 @@
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reserved: {{ count }}"
+      "freeAndReservedLives": "Free: {{ free }} · Reserved: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -27764,7 +27822,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Being graded by the teacher",
-        "message": "This challenge has questions a teacher grades. You will see your grade when they do."
+        "message": "This challenge has questions a teacher grades. You will see your grade and the result of your lives when they do. If this attempt put a life at stake, it stays reserved until then."
       },
       "NO_ANSWERS": {
         "title": "Submitted without answers",
@@ -28872,7 +28930,6 @@
     "verifyFailedTitle": "We could not verify the repository",
     "verifyFailedBody": "We could not compare your template with the newly created repository. Retry to be able to save.",
     "baselineUpdated": "The repository had changes compared with the initial template. We updated the base and kept your edits.",
-    "baselineUpdatedTitle": "We updated the repository baseline",
     "conflictTitle": "Review these files",
     "conflictBody": "The repository and your draft changed these files differently. We kept your version. If you prefer the repository one, choose it below.",
     "conflictFiles": "Files in conflict",

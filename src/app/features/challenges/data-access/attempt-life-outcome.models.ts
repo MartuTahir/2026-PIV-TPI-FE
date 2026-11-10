@@ -273,3 +273,26 @@ export function canRetryLifeOutcome(state: AttemptLifeOutcomeState | null | unde
   }
   return state.retryable;
 }
+
+/** What {@link awaitsManualCorrection} reads of an attempt result. */
+export interface AttemptStatusOf {
+  readonly attemptId: string;
+  readonly status: string;
+}
+
+/**
+ * Whether the attempt still waits for a professor to grade it (`UNDER_REVIEW`), so its life outcome
+ * has nothing to wait for yet. Motor decides the lives only once the professor grades: until then it
+ * answers `PENDING` with no result revision on purpose, which can last days (#2433). The pages do not
+ * ask Motor for such an attempt and show its state instead of the lives wait. A result counts only
+ * when it is the one of this attempt.
+ * @param result the result read for the page, if any
+ * @param attemptId the attempt of the page
+ * @returns true while the professor still has to grade this attempt
+ */
+export function awaitsManualCorrection(
+  result: AttemptStatusOf | null | undefined,
+  attemptId: string,
+): boolean {
+  return result?.attemptId === attemptId && result.status === 'UNDER_REVIEW';
+}

@@ -36,6 +36,7 @@ import {
 import {
   isCourseClosedError,
   isMarketForbidden,
+  extractMarketCode,
   marketErrorMessage,
 } from '../../data-access/market-api-error';
 import {
@@ -298,6 +299,18 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
         this.leave.leaveAfterSave(this.link(this.courseId()));
       },
       error: (error: unknown) => {
+        if (isAiCreditsSavedPaused(payload, error)) {
+          // tpi-market saved the offer, paused, because LLM has not opened the course's AI credits
+          // pool yet: a retry would publish it twice, so the form leaves as after a save.
+          this.isSubmitting.set(false);
+          this.toast.warning(
+            this.i18n.t('marketplace.manage.aiCreditsPausedTitle', { name: payload.customName }),
+            this.i18n.t('marketplace.manage.aiCreditsPausedDetail'),
+          );
+          this.form()?.markSaved();
+          this.leave.leaveAfterSave(this.link(this.courseId()));
+          return;
+        }
         if (isCourseClosedError(error)) {
           this.closedByServer.set(true);
         } else if (isMarketForbidden(error)) {
@@ -312,4 +325,19 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
       },
     });
   }
+}
+
+/**
+ * Whether an AI credits publication was refused after it was saved: tpi-market stores the offer,
+ * asks LLM for the course's pool and, when there is none yet, pauses it and answers
+ * `409 MARKET_OFFER_INACTIVE` (`CourseCatalogManageServiceImpl.linkAiCreditPool`).
+ * @param payload the publication that was sent
+ * @param error what tpi-market answered
+ * @returns true when the offer exists, paused
+ */
+export function isAiCreditsSavedPaused(
+  payload: CatalogOfferPublishRequest,
+  error: unknown,
+): boolean {
+  return payload.itemType === 'AI_CREDITS' && extractMarketCode(error) === 'MARKET_OFFER_INACTIVE';
 }

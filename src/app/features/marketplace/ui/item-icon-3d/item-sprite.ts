@@ -66,11 +66,17 @@ export interface PixelRun {
   readonly color: string;
 }
 
+/**
+ * Kinds the kit recolours through a palette of its own without tiers, like chests: the AI token
+ * (`AI_TOKEN_PALETTE` in the kit). A free tint is laid on them the way it is on a chest.
+ */
+function isPaletteKind(kind: ItemKind): boolean {
+  return kind === 'ai-token' || (ITEM_ICON_CHEST_KINDS as readonly ItemKind[]).includes(kind);
+}
+
 /** Item kinds a free tint recolours: the ones the kit paints through its five-step ramps. */
 export function isTintableKind(kind: ItemKind): boolean {
-  return (
-    MAX_TIER[kind] !== undefined || (ITEM_ICON_CHEST_KINDS as readonly ItemKind[]).includes(kind)
-  );
+  return MAX_TIER[kind] !== undefined || isPaletteKind(kind);
 }
 
 /**

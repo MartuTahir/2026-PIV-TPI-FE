@@ -845,7 +845,6 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             [verifying]="verifyingBaseline()"
             [verifyFailed]="verifyFailed()"
             [conflictPaths]="conflictPaths()"
-            [baselineNotice]="baselineNotice()"
             (retry)="provisioning.retry()"
             (verifyRetry)="verifyBaseline()"
             (keepMine)="keepConflictingChanges()"
@@ -2601,11 +2600,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   /** Paths where the repository and the local draft differ and the professor must review. */
   readonly conflictPaths = signal<string[]>([]);
-  /**
-   * Visible notice for the case the repository baseline changed and the local
-   * edits were re-applied on top of it; the conflict callout covers the rest.
-   */
-  readonly baselineNotice = signal(false);
   private announceReady = false;
   private previousProvisioningStatus: ChallengeProvisioningStatus | null | undefined;
   private readonly seededFor = signal<string | undefined>(undefined);
@@ -3301,7 +3295,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.draftFiles.set([]);
         this.seededSource.set('REPOSITORY');
         this.conflictPaths.set([]);
-        this.baselineNotice.set(false);
         this.verifyingBaseline.set(false);
         this.verifyFailed.set(false);
         this.watchedBaseline = null;
@@ -4333,7 +4326,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private applyRepositoryBaseline(read: TemplateBaselineRead): void {
     const result = this.incorporateBaseline(read);
     this.conflictPaths.set(result.conflictingPaths);
-    this.baselineNotice.set(result.baselineChanged && result.conflictingPaths.length === 0);
     this.seededSource.set('REPOSITORY');
     this.verifyingBaseline.set(false);
     this.announceReady = false;
@@ -5255,7 +5247,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.selectedFolder.set('');
     this.cancelCreation();
     this.conflictPaths.set([]);
-    this.baselineNotice.set(false);
     // Discarding deletes the whole draft, so no stored conflict list can survive it.
     this.clearDraft();
     this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
@@ -6168,7 +6159,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           }
           this.baseline.set(savedFiles);
           this.conflictPaths.set([]);
-          this.baselineNotice.set(false);
           this.clearDraft();
           this.refreshBaselineAfterSave(this.challengeId());
           this.completeSave(result.commitSha, onSettled);
@@ -6317,7 +6307,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.verifyFailed.set(false);
     if (result.baselineChanged) {
       this.conflictPaths.set(result.conflictingPaths);
-      this.baselineNotice.set(result.conflictingPaths.length === 0);
     }
     return result;
   }
