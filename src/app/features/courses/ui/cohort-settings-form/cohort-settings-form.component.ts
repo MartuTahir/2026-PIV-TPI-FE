@@ -181,7 +181,9 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                   [label]="'courses.settingsForm.displayName' | t"
                   [placeholder]="'courses.settingsForm.displayNamePlaceholder' | t"
                   [maxlength]="displayNameMaxLength"
-                  [error]="displayNameError() || limitReachedMessage(displayName(), displayNameMaxLength)"
+                  [error]="
+                    displayNameError() || limitReachedMessage(displayName(), displayNameMaxLength)
+                  "
                   [disabled]="locked()"
                   [(value)]="displayName"
                 />
@@ -227,7 +229,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [label]="'courses.settingsForm.shortDescription' | t"
                 [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
                 [maxLength]="shortDescriptionMaxLength"
-                [error]="shortDescriptionError() || limitReachedMessage(shortDescription(), shortDescriptionMaxLength)"
+                [error]="
+                  shortDescriptionError() ||
+                  limitReachedMessage(shortDescription(), shortDescriptionMaxLength)
+                "
                 [showCount]="true"
                 [rows]="2"
                 [disabled]="locked()"
@@ -238,7 +243,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [label]="'courses.settingsForm.longDescription' | t"
                 [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
                 [maxLength]="longDescriptionMaxLength"
-                [error]="longDescriptionError() || limitReachedMessage(longDescription(), longDescriptionMaxLength)"
+                [error]="
+                  longDescriptionError() ||
+                  limitReachedMessage(longDescription(), longDescriptionMaxLength)
+                "
                 [showCount]="true"
                 [rows]="3"
                 [disabled]="locked()"
