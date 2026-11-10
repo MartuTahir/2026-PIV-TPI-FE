@@ -10092,6 +10092,7 @@
       },
       "sent": {
         "sending": "Entregando tu intento…",
+        "sendingTitle": "Entregando…",
         "waitingItems": "Revisando qué pasó con tus ítems…",
         "seeResult": "Ver resultado sin esperar",
         "title": "¡Entrega exitosa!",
