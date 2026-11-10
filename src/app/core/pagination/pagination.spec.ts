@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../utils/persisted-page-size.util';
 import {
   PAGE_SIZE,
   fromUrlPage,
@@ -81,11 +83,26 @@ describe('toSpringPage', () => {
 });
 
 describe('pageState', () => {
+  beforeEach(() => {
+    localStorage.removeItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
+  });
+
   it('starts on the first page with the list size', () => {
     const state = pageState();
 
     expect(state.page()).toBe(0);
     expect(state.size()).toBe(PAGE_SIZE.list);
+  });
+
+  it('uses the configured default page size when available', () => {
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '25');
+    const state = pageState();
+
+    expect(state.size()).toBe(25);
   });
 
   it('takes the initial size, e.g. the cards one', () => {

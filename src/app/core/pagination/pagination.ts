@@ -1,5 +1,7 @@
 import { signal, type WritableSignal } from '@angular/core';
 
+import { readDefaultPageSize } from '../utils/persisted-page-size.util';
+
 /**
  * Items per page of every paginated list of the platform. Cards are a multi-column grid, so they
  * take a bigger page than a list.
@@ -94,12 +96,12 @@ export interface PageState {
 }
 
 /**
- * @param initialSize items per page at the start
+ * @param initialSize items per page at the start (defaults to configured default page size or 10)
  * @returns the page state of one list
  */
-export function pageState(initialSize: number = PAGE_SIZE.list): PageState {
+export function pageState(initialSize?: number): PageState {
   const page = signal(0);
-  const size = signal(initialSize);
+  const size = signal(initialSize ?? readDefaultPageSize());
   return {
     page,
     size,
