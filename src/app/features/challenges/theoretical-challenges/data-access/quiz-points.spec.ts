@@ -19,16 +19,25 @@ const points = (entries: QuizPointsEntry[]): string[] => entries.map(entry => en
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('pointsChoices', () => {
-  it('offers every 5,00 up to the most the question may take, and the even share when it fits', () => {
+  it('offers every 0,50 up to the most the question may take, and the even share when it fits', () => {
     // Three questions, none fixed: 10000 - 2 cents kept for the other two.
     const choices = pointsChoices(null, 9998, 3333);
     expect(choices).toContain(3333);
-    expect(choices[0]).toBe(500);
-    expect(choices.slice(-2)).toEqual([9000, 9500]);
+    expect(choices[0]).toBe(50);
+    expect(choices).toContain(750);
+    expect(choices).toContain(1200);
+    expect(choices.slice(-2)).toEqual([9900, 9950]);
+  });
+
+  it('offers half and whole points on the scale of 10', () => {
+    // Four questions out of 10, none fixed: 1000 - 3 cents kept for the other three.
+    const choices = pointsChoices(null, 997, 250);
+    expect(choices).toEqual(expect.arrayContaining([100, 150, 200, 250, 300]));
+    expect(choices.at(-1)).toBe(950);
   });
 
   it('offers the even share only when it fits under the maximum', () => {
-    expect(pointsChoices(null, 400, 3333)).toEqual([]);
+    expect(pointsChoices(null, 40, 3333)).toEqual([]);
     expect(pointsChoices(null, 3400, 3333)).toContain(3333);
     expect(pointsChoices(null, 3000, 3333)).not.toContain(3333);
   });
@@ -48,7 +57,7 @@ describe('pointsChoices', () => {
   it('lowers the maximum when another question is fixed', () => {
     // Another question fixed at 50,00 and two free ones: 10000 - 5000 - 2 = 4998.
     const choices = pointsChoices(null, 4998, 2500);
-    expect(choices.at(-1)).toBe(4500);
+    expect(choices.at(-1)).toBe(4950);
     expect(choices).not.toContain(5000);
   });
 });

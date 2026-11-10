@@ -63,11 +63,14 @@ export const isWithinSumTolerance = (
   scale: GradeScale,
 ): boolean => Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
 
-/** The step of the points choices, in cents: 5,00. */
-const POINTS_CHOICE_STEP_CENTS = 500;
+/**
+ * The step of the points choices, in cents: half a point. Small enough for both scales (1,5 or 3
+ * out of 10; 7,5 or 12 out of 100), so the select never takes away a value the professor could type.
+ */
+const POINTS_CHOICE_STEP_CENTS = 50;
 
 /**
- * The values a question's points can take from its select: every 5,00 up to the most it may take,
+ * The values a question's points can take from its select: every 0,50 up to the most it may take,
  * the even share of the full score when it fits, and the current value even when it is off the list.
  * @param currentCents the value the question has now, in cents of the scale; null when it has none
  * @param maxCents the most the question may take, in cents of the scale

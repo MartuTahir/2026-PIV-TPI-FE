@@ -1006,13 +1006,13 @@ describe('ComposeQuizPageComponent', () => {
         (page.questionRows()[index].pointsOptions ?? []).map(option => option.value);
 
       expect(values(0)).toContain('33,33');
-      expect(values(0)).toContain('95,00');
+      expect(values(0)).toContain('99,50');
       expect(values(0)).not.toContain('100,00');
 
-      // Fixed at 50,00: the two free questions keep 1 cent each, so the others top out at 45,00.
+      // Fixed at 50,00: the two free questions keep 1 cent each, so the others top out at 49,50.
       page.setSelectionPoints('bank-10', '50');
       expect(values(0)).toContain('50,00');
-      expect(values(1).at(-1)).toBe('45,00');
+      expect(values(1).at(-1)).toBe('49,50');
       expect(values(1)).not.toContain('50,00');
     });
 
