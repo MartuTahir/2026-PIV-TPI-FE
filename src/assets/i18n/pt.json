@@ -29328,6 +29328,7 @@
       "previewRequestFailed": "Não foi possível solicitar o teste do rascunho. Tente novamente.",
       "previewRejected": "O rascunho foi rejeitado. Verifique se ele tem código, o teste privado, tests/grading.yml e tests/refactoring.yml, e os caminhos e limites dos arquivos. Nada foi salvo.",
       "previewMissingDescriptor": "O rascunho precisa do descritor do projeto em {{ path }} para ser testado.",
+      "previewMissingPrivateTest": "O rascunho precisa de pelo menos um teste privado em {{ path }} para ser testado.",
       "previewUnsafePath": "O arquivo {{ path }} não tem um caminho seguro para o teste do rascunho. Revise o nome e a localização.",
       "previewTestPath": "O arquivo {{ path }} está dentro de uma pasta tests, que o backend reserva para os testes. Mova-o para fora de tests/ antes de testar o rascunho.",
       "previewBaselineNotReady": "Primeiro salve o conteúdo do desafio, incluindo os testes privados, para poder testar o rascunho.",

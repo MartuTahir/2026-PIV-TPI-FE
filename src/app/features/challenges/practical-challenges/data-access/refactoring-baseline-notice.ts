@@ -5,7 +5,7 @@ import {
   RefactoringPreview,
 } from './challenge-authoring.models';
 import { httpStatus } from './attempt-workspace.state';
-import type { LanguageDefinition } from './language-registry';
+import { COMPONENT_TESTS_ROOT, type LanguageDefinition } from './language-registry';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { WriteHttpError } from './write-http-error';
 
@@ -291,6 +291,37 @@ const isLanguageSource = (path: string, language: LanguageDefinition): boolean =
   return language.extensions.some(extension => normalized.endsWith(`.${extension.toLowerCase()}`));
 };
 
+/** Hidden-tests folder of the backend component, or null for a root-layout project. */
+const componentTestsRoot = (backendRoot: string): string | null => {
+  const root = normalizePath(backendRoot).replace(/\/+$/, '');
+  if (!root) return null;
+  const componentId = root.slice(root.lastIndexOf('/') + 1);
+  return componentId ? `${COMPONENT_TESTS_ROOT}${componentId}/` : null;
+};
+
+/** Whether a file is a private test source the backend accepts for the draft. */
+const isPrivateTestFile = (
+  file: WorkspaceFileDto,
+  language: LanguageDefinition,
+  backendRoot: string,
+): boolean => {
+  if (file.content.trim().length === 0) return false;
+  const path = normalizePath(file.path);
+  const privateRoot = language.privateTests ? `${normalizePath(language.privateTests)}/` : null;
+  const componentRoot = componentTestsRoot(backendRoot);
+  const underPrivateRoot =
+    (privateRoot !== null && path.startsWith(privateRoot)) ||
+    (componentRoot !== null && path.startsWith(componentRoot));
+  if (!underPrivateRoot) return false;
+  const lower = path.toLowerCase();
+  return language.extensions.some(extension => lower.endsWith(`.${extension.toLowerCase()}`));
+};
+
+/** Folder a missing private test should be reported in. */
+const privateTestsHint = (language: LanguageDefinition, backendRoot: string): string =>
+  componentTestsRoot(backendRoot) ??
+  (language.privateTests ? `${normalizePath(language.privateTests)}/` : 'tests/');
+
 /** The backend rejects absolute paths, drive prefixes, `..` segments and colons. */
 const isUnsafePreviewPath = (path: string): boolean => {
   const normalized = normalizePath(path);
@@ -344,9 +375,16 @@ export function refactoringDraftPreviewProblem(
   if (nestedProductionTest) {
     return { key: `${KEY}.previewTestPath`, params: { path: nestedProductionTest.path } };
   }
-  return files.some(file => isLanguageSource(file.path, language))
-    ? null
-    : { key: `${KEY}.previewLimits.source`, params: {} };
+  if (!files.some(file => isLanguageSource(file.path, language))) {
+    return { key: `${KEY}.previewLimits.source`, params: {} };
+  }
+  if (!files.some(file => isPrivateTestFile(file, language, backendRoot))) {
+    return {
+      key: `${KEY}.previewMissingPrivateTest`,
+      params: { path: privateTestsHint(language, backendRoot) },
+    };
+  }
+  return null;
 }
 
 /**

@@ -554,6 +554,7 @@ describe('refactoringDraftPreviewProblem', () => {
           file('pom.xml'),
           file('src/main/java/A.java'),
           file('src/test/java/ATest.java'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
           file('tests/grading.yml', 'x'),
           file('tests/refactoring.yml', 'x'),
         ],
@@ -568,6 +569,7 @@ describe('refactoringDraftPreviewProblem', () => {
         [
           file('components/api/pom.xml'),
           file('components/api/src/main/java/A.java'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
           file('tests/grading.yml', 'x'),
           file('tests/refactoring.yml', 'x'),
         ],
@@ -582,6 +584,31 @@ describe('refactoringDraftPreviewProblem', () => {
         'components/api',
       )?.params,
     ).toEqual({ path: 'components/api/pom.xml' });
+  });
+
+  it('accepts a private test under the backend component', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('components/api/src/main/java/A.java'),
+          file('tests/components/api/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      ),
+    ).toBeNull();
+  });
+
+  it('reports a missing private test', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [file('pom.xml'), file('src/main/java/A.java'), file('tests/grading.yml', 'x')],
+        java,
+      )?.params,
+    ).toEqual({ path: 'tests/src/test/java/ar/edu/utn/hidden/' });
   });
 
   it('still rejects unsafe paths, oversized drafts and drafts without sources', () => {
