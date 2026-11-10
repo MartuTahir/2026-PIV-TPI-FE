@@ -3217,4 +3217,94 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     expect(page.nextBlocked()).toBe(false);
     expect(host().querySelector('[data-testid="next-blocked-hint"]')).toBeNull();
   });
+
+  it('renders no separate “Generar desafío” action on Contenido', () => {
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    const labels = [...host().querySelectorAll('generic-button, button')].map(button =>
+      button.textContent?.trim(),
+    );
+    expect(labels).not.toContain('Generar desafío');
+    expect(page.nextGenerates()).toBe(true);
+  });
+
+  it('generates from Siguiente and opens the editor once the challenge is created', async () => {
+    const creation = new Subject<Challenge>();
+    createChallenge.mockReturnValue(creation.asObservable());
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    const next = host().querySelector<HTMLElement>('[data-testid="next-step"]');
+    next?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    // While it generates, the action says so, stays disabled and does not navigate yet.
+    expect(page.generating()).toBe(true);
+    expect(next?.textContent?.trim()).toBe('Generando el desafío…');
+    expect(navigate).not.toHaveBeenCalled();
+
+    creation.next({ ...CREATED, type: 'PRACTICAL' });
+    creation.complete();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    const [commands, extras] = navigate.mock.calls[0] ?? [];
+    expect(commands).toEqual(['/challenges', 'practical', 'edit', CREATED.id]);
+    expect((extras?.queryParams as Record<string, string>)['returnTo']).toBe('content');
+  });
+
+  it('stays on Contenido and shows the error when generating fails', async () => {
+    createChallenge.mockReturnValue(throwError(() => new Error('refused')));
+    reachPracticalContent();
+    fixture.detectChanges();
+
+    host()
+      .querySelector<HTMLElement>('[data-testid="next-step"]')
+      ?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(page.generating()).toBe(false);
+    expect(page.errorMessage()).not.toBe('');
+    expect(host().querySelector('[data-testid="next-step"]')?.textContent?.trim()).toBe(
+      'Siguiente',
+    );
+  });
+
+  it('is disabled when Contenido cannot generate yet, as the removed action was', () => {
+    reachPracticalContent();
+    (page.form.selection as unknown as FakeTechnologySelectionStore).state.set('loading');
+    fixture.detectChanges();
+
+    expect(page.canGenerate()).toBe(false);
+    const next = host().querySelector<HTMLElement & { disabled?: boolean }>(
+      '[data-testid="next-step"]',
+    );
+    expect(next?.disabled).toBe(true);
+  });
+
+  it('reopens the editor without creating another challenge when the content was not saved', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+    fixture.detectChanges();
+    expect(page.challengeLocked()).toBe(true);
+    expect(page.contentReady()).toBe(false);
+
+    host()
+      .querySelector<HTMLElement>('[data-testid="next-step"]')
+      ?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+
+    // The same action that generated it now only goes back to its editor.
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(
+      ['/challenges', 'practical', 'edit', CREATED.id],
+      expect.anything(),
+    );
+  });
 });

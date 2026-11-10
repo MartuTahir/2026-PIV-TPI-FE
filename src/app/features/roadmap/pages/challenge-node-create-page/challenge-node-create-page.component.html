@@ -1042,21 +1042,6 @@
                           {{ contentError() }}
                         </p>
                       }
-                      <div class="cn-generate-actions">
-                        <generic-button
-                          variant="secondary"
-                          type="button"
-                          [disabled]="saving() || (!challengeLocked() && !canGenerate())"
-                          (click)="generatePractical()"
-                        >
-                          {{
-                            (challengeLocked()
-                              ? 'challengeNodeCreate.content.practical.openEditor'
-                              : 'challengeNodeCreate.content.practical.generate'
-                            ) | t
-                          }}
-                        </generic-button>
-                      </div>
                     </div>
                   </generic-section-card>
                 </div>
@@ -1369,17 +1354,21 @@
               {{ submitLabelKey() | t }}
             </generic-button>
           } @else {
-            @if (nextBlocked()) {
+            @if (nextBlocked() && !nextGenerates()) {
               <p class="cn-next-hint" role="status" data-testid="next-blocked-hint">
                 {{ 'challengeNodeCreate.actions.nextBlocked' | t }}
               </p>
             }
             <generic-button
               variant="primary"
-              [disabled]="saving() || nextBlocked()"
-              (click)="next()"
+              data-testid="next-step"
+              [attr.aria-busy]="generating() ? 'true' : null"
+              [disabled]="
+                saving() || (nextGenerates() ? !challengeLocked() && !canGenerate() : nextBlocked())
+              "
+              (click)="advance()"
             >
-              {{ 'common.actions.next' | t }}
+              {{ nextLabelKey() | t }}
             </generic-button>
           }
         </footer>

@@ -1597,6 +1597,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly canGenerate = computed(
     () => this.form.practicalChoiceValid() && !!this.practicalDestination(),
   );
+  /** The challenge is being created and its repository prepared, from the footer's action. */
+  readonly generating = computed(() => this.saving() && this.target === 'generate');
+  /**
+   * Whether the footer's action generates the practical challenge instead of advancing: on
+   * «Contenido», for a practical challenge written now, until its editor saved the content. Once
+   * the content is saved, the same action advances to the review.
+   */
+  readonly nextGenerates = computed(
+    () =>
+      this.step() === 'content' &&
+      !this.nodeId() &&
+      !this.composesQuiz() &&
+      this.contentTiming() === 'now' &&
+      !this.contentReady(),
+  );
+  /** The footer's action: it names the generation while it runs, and goes on otherwise. */
+  readonly nextLabelKey = computed(() =>
+    this.generating() ? 'challengeNodeCreate.content.practical.generating' : 'common.actions.next',
+  );
   /** Why «Contenido» cannot go on yet, once the teacher tried: generate it or leave it for later. */
   readonly contentError = computed(() => {
     this.i18n.lang();
@@ -2635,6 +2654,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     while (index < STEPS.length - 1 && this.skipped(STEPS[index])) index += 1;
     this.reached.update(reached => Math.max(reached, index));
     this.show(STEPS[index]);
+  }
+
+  /**
+   * The footer's action. On «Contenido» for a practical challenge written now, the way forward is
+   * generating it and opening its editor, which is exactly what the card used to offer beside the
+   * summary; any other step or content advances as before.
+   */
+  advance(): void {
+    if (this.nextGenerates()) {
+      this.generatePractical();
+      return;
+    }
+    this.next();
   }
 
   /**
