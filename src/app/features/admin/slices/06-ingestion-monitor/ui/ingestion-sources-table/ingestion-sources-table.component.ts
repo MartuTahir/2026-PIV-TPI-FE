@@ -26,6 +26,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { formatRelativeTime, RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   connectionKey,
@@ -39,13 +40,9 @@ import {
 } from '../../data-access/ingestion-guidance';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
-  INGESTION_PAGE_SIZES,
   IngestionSourceOverview,
   IngestionSourceStatus,
 } from '../../data-access/ingestion-monitor.model';
-
-/** Sources per page when the admin chose none: every source the catalog knows fits in it. */
-const SOURCES_PAGE_SIZE = 10;
 
 /** Action of a source: open the failures or the received events filtered by it. */
 export type SourceAction = 'failures' | 'history';
@@ -116,8 +113,8 @@ export class IngestionSourcesTableComponent {
 
   readonly view = signal<SourcesView>('list');
   /** Rows per page chosen in the pager. */
-  readonly pageSize = signal(SOURCES_PAGE_SIZE);
-  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /** Zero-based page; another sort or page size starts over. */
   readonly page = linkedSignal({
     source: () => [this.sort(), this.pageSize()],
@@ -235,7 +232,7 @@ export class IngestionSourcesTableComponent {
   }
 
   protected setPageSize(size: number): void {
-    this.pageSize.set(size || SOURCES_PAGE_SIZE);
+    this.pageSize.set(size || PAGE_SIZE.dense);
   }
 
   /** The line under a state: why it is off, why nothing arrives, or what the state means. */

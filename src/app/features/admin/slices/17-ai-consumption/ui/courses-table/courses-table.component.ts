@@ -8,6 +8,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RegionalFormatService } from '../../../../../../core/format';
 
@@ -91,7 +92,7 @@ export class CoursesTableComponent {
   readonly courses = input.required<CourseConsumption[]>();
 
   /** Rows per page; the page passes exactly one page, so the table never pages on its own. */
-  readonly pageSize = input(10);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());

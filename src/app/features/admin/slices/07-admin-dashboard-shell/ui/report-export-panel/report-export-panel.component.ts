@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
 import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
@@ -45,7 +46,6 @@ import {
   requiresCourse,
 } from '../../services/report-export.models';
 import {
-  JOB_PAGE_SIZE_OPTIONS,
   NO_JOB_FILTERS,
   ReportExportJobFilters,
   activeDateBounds,
@@ -227,10 +227,10 @@ export class ReportExportPanelComponent {
   /** Zero-based page of the list asked for; the one shown is clamped to the exports left. */
   private readonly requestedJobPage = signal(0);
 
-  protected readonly jobPageSize = signal(JOB_PAGE_SIZE_OPTIONS[0]);
+  protected readonly jobPageSize = signal<number>(PAGE_SIZE.list);
 
   /** Rows per page to choose from. */
-  protected readonly jobPageSizeOptions = [...JOB_PAGE_SIZE_OPTIONS];
+  protected readonly jobPageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** The exports left by the search and the filters. */
   readonly matchingJobs = computed(() => {
@@ -254,7 +254,7 @@ export class ReportExportPanelComponent {
 
   /** Everything fits in the smallest page: no pager. */
   protected readonly showJobPager = computed(
-    () => this.matchingJobs().length > JOB_PAGE_SIZE_OPTIONS[0],
+    () => this.matchingJobs().length > PAGE_SIZE_OPTIONS.list[0],
   );
 
   /** Filters and search in force, for "Clear filters (n)". */

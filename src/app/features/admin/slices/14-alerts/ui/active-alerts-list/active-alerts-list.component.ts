@@ -34,6 +34,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
@@ -66,10 +67,6 @@ export type AlertStatusFilter = typeof ALL_STATUSES | AlertStatus;
 
 /** Where the chosen view of this screen is remembered (`list-views` §1). */
 export const ALERTS_VIEW_KEY = 'tpi.view.admin.alerts';
-
-/** Alerts per page: cards are taller than rows, so a page of cards holds fewer. */
-export const CARDS_PAGE_SIZE = 6;
-export const LIST_PAGE_SIZE = 10;
 
 /** The view this screen was left in; cards by default, as HU23 CA1 asks for a grid of cards. */
 function savedView(): ViewMode {
@@ -170,7 +167,15 @@ export class ActiveAlertsListComponent {
   /** Cards or table, remembered for this screen. */
   readonly mode = signal<ViewMode>(savedView());
 
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /** Alerts per page chosen in each view: cards are taller than rows, so each view keeps its own. */
+  private readonly cardsPageSize = signal<number>(PAGE_SIZE.cards);
+  private readonly listPageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = computed(() =>
+    this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
+  );
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? PAGE_SIZE_OPTIONS.cards : PAGE_SIZE_OPTIONS.list,
+  );
 
   /** Platform filtering stays available even when the current page has no global row. */
   readonly platformOption = computed(() => {
@@ -390,6 +395,13 @@ export class ActiveAlertsListComponent {
   }
 
   /** Return keyboard focus to the results after explicit pagination. */
+  /** Applies the rows per page picked in the pager to the current view; the page starts over. */
+  changePageSize(size: number): void {
+    if (this.mode() === 'cards') this.cardsPageSize.set(size);
+    else this.listPageSize.set(size);
+    this.page.set(0);
+  }
+
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

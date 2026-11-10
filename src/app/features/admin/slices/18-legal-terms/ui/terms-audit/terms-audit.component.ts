@@ -22,7 +22,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AppDateTimePipe, todayDateValue } from '../../../../../../core/format';
-import { PAGE_SIZE as PAGE_SIZES } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { Role } from '../../../../../../core/models/auth.model';
@@ -39,7 +39,6 @@ import {
 import { AdminTermsService } from '../../data-access/admin-terms.service';
 
 /** Rows per page, the same as the rest of the backoffice lists. */
-const PAGE_SIZE = PAGE_SIZES.list;
 
 /** How long the typing has to rest before the text filters ask again. */
 const TYPING_PAUSE_MS = 350;
@@ -102,7 +101,8 @@ export class TermsAuditComponent {
   private readonly adminTerms = inject(AdminTermsService);
   private readonly i18n = inject(I18nPort);
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly open = signal(false);
   protected readonly page = signal(0);
 
@@ -117,7 +117,7 @@ export class TermsAuditComponent {
   private pause: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly auditResource = this.adminTerms.auditResource(() =>
-    this.open() ? { filters: this.applied(), page: this.page(), size: PAGE_SIZE } : undefined,
+    this.open() ? { filters: this.applied(), page: this.page(), size: this.pageSize() } : undefined,
   );
 
   protected readonly total = computed(() => this.auditResource.value()?.totalElements);
@@ -205,16 +205,21 @@ export class TermsAuditComponent {
     this.pause = null;
   }
 
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   protected tone(action: TermsAuditAction): BadgeTone {
     return TONES[action];
   }
 
   protected rangeFrom(): number {
-    return this.page() * PAGE_SIZE + 1;
+    return this.page() * this.pageSize() + 1;
   }
 
   protected rangeTo(total: number): number {
-    return Math.min((this.page() + 1) * PAGE_SIZE, total);
+    return Math.min((this.page() + 1) * this.pageSize(), total);
   }
 
   /** The version a row is about: its code, or "draft" while it has none (the row shows its date). */

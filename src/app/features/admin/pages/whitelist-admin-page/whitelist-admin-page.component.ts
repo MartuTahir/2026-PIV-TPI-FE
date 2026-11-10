@@ -10,6 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { BackofficeStatusService } from '../../slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
@@ -116,9 +117,11 @@ export class WhitelistAdminPageComponent {
   private dialogTrigger: HTMLElement | null = null;
 
   protected readonly skeletonLines = SKELETON_LINES;
-  protected readonly pageSize = 10;
-  /** A non-empty list keeps the kit pager (with its "x of y" summary) visible on a single page. */
-  protected readonly pageSizeOptions = [10, 12, 20];
+  /** Rows per page of the server-paged enabled list. */
+  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  /** Rows per page of the client-paged request tables (pending and resolved). */
+  protected readonly requestsPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');
@@ -521,6 +524,14 @@ export class WhitelistAdminPageComponent {
     this.loadEntries(true, false, target);
   }
 
+  /** Changes the rows per page of the enabled list and goes back to its first page. */
+  protected setPageSize(size: number): void {
+    if (size === this.pageSize()) return;
+    this.pageSize.set(size);
+    this.page.set(0);
+    this.loadEntries(false, false, 0);
+  }
+
   protected retryEntries(): void {
     if (!this.entriesLoading()) this.loadEntries();
   }
@@ -543,14 +554,14 @@ export class WhitelistAdminPageComponent {
     // changes, the table stays mounted and keeps its sort state and focus.
     if (showLoading && this.entries() == null) this.entries.set(undefined);
     this.entriesRequest = this.adminService
-      .listWhitelist(requestedPage, this.pageSize, query)
+      .listWhitelist(requestedPage, this.pageSize(), query)
       .pipe(
         catchError((error: unknown) => {
           if (requestedPage > 0 && errorSlug(error) === 'validation') {
             this.page.set(0);
             this.toast.info(this.i18n.t('admin.whitelist.toasts.listChanged'));
             return this.adminService
-              .listWhitelist(0, this.pageSize, query)
+              .listWhitelist(0, this.pageSize(), query)
               .pipe(catchError((fallbackError: unknown) => this.entriesFailure(fallbackError)));
           }
           return this.entriesFailure(error);

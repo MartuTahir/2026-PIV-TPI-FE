@@ -864,10 +864,10 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.goToPage(2);
 
     // WHEN
-    fixture.componentInstance.setPageSize(25);
+    fixture.componentInstance.setPageSize(50);
 
-    // THEN: the old offset meant 10-row pages, so it starts over
-    expect(capturedQuery?.()?.pageSize).toBe(25);
+    // THEN: the old offset meant 20-row pages, so it starts over
+    expect(capturedQuery?.()?.pageSize).toBe(50);
     expect(capturedQuery?.()?.offset).toBe(0);
     expect(fixture.componentInstance.pageIndex()).toBe(0);
   });

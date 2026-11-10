@@ -37,6 +37,7 @@ import {
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
@@ -88,9 +89,6 @@ import {
   ParameterRejection,
 } from '../../data-access/parameter-definition-creation.models';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
-
-/** Rows per page of the catalog table. */
-const PAGE_SIZE = 10;
 
 /**
  * Global parameters catalog (Slice 01, HU01): every parameter of the Backoffice registry merged
@@ -342,9 +340,9 @@ export class ParameterCatalogPageComponent {
     this.activeTab() === 'system' ? this.systemColumns() : this.courseColumns(),
   );
 
-  readonly pageSize = signal(PAGE_SIZE);
+  readonly pageSize = signal<number>(PAGE_SIZE.list);
   /** The standard page sizes of a list (`list-views`). */
-  readonly pageSizeOptions = [10, 12, 20];
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);

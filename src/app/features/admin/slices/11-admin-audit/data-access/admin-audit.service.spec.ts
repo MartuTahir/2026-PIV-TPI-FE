@@ -95,8 +95,8 @@ describe('AdminAuditService', () => {
     const plain = buildAuditRequest({ filters: { ...EMPTY_AUDIT_FILTERS, q: '  ' }, offset: 0 });
 
     // THEN
-    expect(asked.params).toEqual({ limit: 10, offset: 0, q: 'umbral', sort: 'entity_key,asc' });
-    expect(plain.params).toEqual({ limit: 10, offset: 0 });
+    expect(asked.params).toEqual({ limit: 20, offset: 0, q: 'umbral', sort: 'entity_key,asc' });
+    expect(plain.params).toEqual({ limit: 20, offset: 0 });
   });
 
   it('auditResource_noFilters_queriesFirstPageOfTheAuditEndpoint', () => {
@@ -109,7 +109,7 @@ describe('AdminAuditService', () => {
     // THEN
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
     expect(request.url).toBe('/backoffice/audit');
-    expect(request.params).toEqual({ limit: 10, offset: 0 });
+    expect(request.params).toEqual({ limit: 20, offset: 0 });
     expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
@@ -124,7 +124,7 @@ describe('AdminAuditService', () => {
     // THEN
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
     expect(request.url).toBe(AUDIT_URL);
-    expect(request.params).toEqual({ limit: 10, offset: 40, eventType: 'PARAMETER_CHANGED' });
+    expect(request.params).toEqual({ limit: 20, offset: 40, eventType: 'PARAMETER_CHANGED' });
   });
 });
 
@@ -191,7 +191,7 @@ describe('AdminAuditService with the real HttpGenericService', () => {
     // THEN
     const request = httpTesting.expectOne(candidate => candidate.url === '/api/backoffice/audit');
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('limit')).toBe('10');
+    expect(request.request.params.get('limit')).toBe('20');
     expect(request.request.params.get('offset')).toBe('0');
     request.flush({ items: [], total: 0, next_offset: null });
   });
@@ -348,7 +348,7 @@ describe('buildAuditRequest', () => {
     // THEN
     expect(request.url).toBe(AUDIT_URL);
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 20,
       resource: 'PAR-13',
       actorId: 'usr-admin-1',
@@ -368,7 +368,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 0,
       from: new Date('2026-09-27T10:15:00.000').toISOString(),
       to: new Date('2026-09-27T10:15:59.999').toISOString(),
@@ -383,7 +383,7 @@ describe('buildAuditRequest', () => {
     const request = buildAuditRequest({ filters, offset: 0 });
 
     // THEN
-    expect(request.params).toEqual({ limit: 10, offset: 0 });
+    expect(request.params).toEqual({ limit: 20, offset: 0 });
   });
 
   it('buildAuditRequest_entityFilter_isUiOnlyAndDoesNotSendEntityTypeParam', () => {
@@ -395,7 +395,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 0,
     });
   });
@@ -409,7 +409,7 @@ describe('buildAuditRequest', () => {
 
     // THEN
     expect(request.params).toEqual({
-      limit: 10,
+      limit: 20,
       offset: 0,
       to: new Date('2026-09-27T10:00:59.999').toISOString(),
     });

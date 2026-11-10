@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
@@ -86,7 +87,8 @@ export class AcademicSummaryPageComponent implements OnInit {
   readonly searchQuery = signal('');
   readonly viewMode = signal<ViewMode>('cards');
   readonly page = signal(0);
-  readonly pageSize = signal(10);
+  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly sortKey = signal<string>('courseName');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
 

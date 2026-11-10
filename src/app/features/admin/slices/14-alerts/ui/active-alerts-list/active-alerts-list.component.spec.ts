@@ -251,7 +251,7 @@ describe('ActiveAlertsListComponent', () => {
       expect(emit).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 0,
-          size: 6,
+          size: 12,
           status: 'ACTIVE',
           courseId: 'CURS-2W2',
           indicators: ['FAILURE_RATE'],
@@ -605,7 +605,7 @@ describe('ActiveAlertsListComponent', () => {
       fixture.detectChanges();
       expect(component.visible().length).toBe(2);
       expect(root().querySelector('generic-pagination')).not.toBeNull();
-      expect(component.rangeLabel()).toBe('Mostrando 25–30 de 1000 alertas');
+      expect(component.rangeLabel()).toBe('Mostrando 49–60 de 1000 alertas');
     });
 
     it('preserves server ordering instead of sorting the page in the browser', () => {

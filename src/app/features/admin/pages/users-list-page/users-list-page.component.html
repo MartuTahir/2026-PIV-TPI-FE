@@ -183,7 +183,7 @@
             [page]="visiblePageIndex()"
             [pageSizeLabel]="'common.pagination.pageSize' | t"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="pageSizes"
+            [pageSizeOptions]="pageSizeOptions"
             [total]="filtered().length"
             (pageChange)="setPage($event)"
             (pageSizeChange)="setPageSize($event)"

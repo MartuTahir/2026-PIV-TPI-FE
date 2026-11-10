@@ -93,14 +93,16 @@
           }
         </ul>
         <!-- The pager only shows once there is more than a page. -->
-        @if (audit.totalElements > pageSize) {
+        @if (audit.totalElements > pageSizeOptions[0]) {
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
             (pageChange)="page.set($event)"
             [total]="audit.totalElements"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            (pageSizeChange)="setPageSize($event)"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
             [noun]="'admin.legalTerms.audit.noun' | t"
             [summaryText]="
               'admin.legalTerms.audit.showingRange'

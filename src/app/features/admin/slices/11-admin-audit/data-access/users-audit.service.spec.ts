@@ -18,7 +18,7 @@ describe('buildUsersAuditParams', () => {
     const params = buildUsersAuditParams({ kinds: [], from: '', to: '', page: 2 });
 
     // THEN
-    expect(params).toEqual({ page: 2, size: 10 });
+    expect(params).toEqual({ page: 2, size: 20 });
   });
 
   it('kindsAndPeriod_travelAsTheBackendNamesThem', () => {

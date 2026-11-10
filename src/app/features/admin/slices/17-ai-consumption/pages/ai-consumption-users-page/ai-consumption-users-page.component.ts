@@ -12,6 +12,7 @@ import {
 
 import { GenericPagination, GenericTabs, GenericTabItem, GenericTitle } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -42,9 +43,6 @@ import { CoursesTableComponent } from '../../ui/courses-table/courses-table.comp
 import { ProfessorDetailDrawerComponent } from '../../ui/professor-detail-drawer/professor-detail-drawer.component';
 import { ProfessorsTableComponent } from '../../ui/professors-table/professors-table.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
-
-/** Rows per page of both tabs: the kit's default and the size of every Backoffice table. */
-export const USERS_PAGE_SIZE = 10;
 
 /** Prefix of the ids that link the role tabs to their panels. */
 const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
@@ -149,15 +147,16 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           }
         </div>
 
-        @if (totalPages() > 1) {
+        @if (pageTotal() > pageSizeOptions[0]) {
           <div class="pager-row">
             <generic-pagination
               appAnnouncePagination
               [noun]="pagerNounKey() | t"
               [page]="page()"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[]"
+              [pageSizeOptions]="pageSizeOptions"
               [total]="pageTotal()"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
               [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
               [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
@@ -165,6 +164,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
               [showingLabel]="'admin.aiConsumption.users.pager.showing' | t"
               [ofLabel]="'admin.aiConsumption.users.pager.of' | t"
               (pageChange)="setPage($event)"
+              (pageSizeChange)="setPageSize($event)"
             />
           </div>
         }
@@ -352,7 +352,8 @@ export class AiConsumptionUsersPageComponent {
   });
 
   /** Rows per page; the same on both tabs. */
-  readonly pageSize = signal(USERS_PAGE_SIZE).asReadonly();
+  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Translation key of the noun the pager counts on the tab on display. */
   protected readonly pagerNounKey = computed(() =>
@@ -442,6 +443,11 @@ export class AiConsumptionUsersPageComponent {
    *
    * @param page zero-based page to show.
    */
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   setPage(page: number): void {
     this.page.set(page);
     this.listTop()?.nativeElement.focus();
