@@ -29013,6 +29013,10 @@
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
+      },
+      "warnings": {
+        "componentNotSelected": "Component “{{ component }}” was added, but it is not selected for evaluation, so it does not score. You can still save.",
+        "generic": "Component “{{ component }}” was added with a warning. You can still save."
       }
     },
     "compositionWarnings": {

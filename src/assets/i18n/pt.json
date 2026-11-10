@@ -29150,6 +29150,10 @@
         "draftChanged": "Seu rascunho mudou enquanto o componente era preparado, então a proposta foi descartada. Nada foi alterado: adicione o componente de novo.",
         "generic": "Não foi possível adicionar o componente. Seu rascunho não foi alterado; confira os valores e tente de novo.",
         "requestFailed": "A solicitação falhou. Seu rascunho e os valores digitados foram mantidos; tente novamente."
+      },
+      "warnings": {
+        "componentNotSelected": "O componente “{{ component }}” foi adicionado, mas não está selecionado para avaliação, então não pontua. Você pode salvar mesmo assim.",
+        "generic": "O componente “{{ component }}” foi adicionado com um aviso. Você pode salvar mesmo assim."
       }
     },
     "compositionWarnings": {
