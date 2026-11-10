@@ -429,6 +429,27 @@ describe('CalibrationRunPageComponent', () => {
     expect(page.publishing()).toBe(false);
   });
 
+  it('says the Golden Set is gone and reads the versions again when publishing answers 404', () => {
+    render(FINISHED);
+    corrections.publishCorrections.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    page.review(page.metricRows()[0]);
+    page.addCorrection({
+      case_id: 'a1',
+      dimension: 'AUTONOMY',
+      from: 80,
+      to: 65,
+      reason: 'pidió la solución',
+    });
+
+    page.publish();
+
+    expect(page.pending()).toHaveLength(1);
+    expect(page.publishProblem()).toBe('courses.calibration.runDetail.publishGone');
+    expect(versionsResource.reload).toHaveBeenCalled();
+  });
+
   it('says publishing failed when the failure is not a conflict', () => {
     render(FINISHED);
     corrections.publishCorrections.mockReturnValue(

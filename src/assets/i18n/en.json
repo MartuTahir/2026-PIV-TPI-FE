@@ -567,7 +567,8 @@
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
-      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction."
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
+      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -12444,7 +12445,7 @@
         },
         "balanceByProvider": {
           "title": "Balance by provider",
-          "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
+          "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its organization and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
           "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out.",
           "staff": "Balance per key: what was loaded minus the cost of the tokens used. “Add funds” adds an amount; “Correct balance” sets the current one. Amounts are estimated."
@@ -12917,8 +12918,8 @@
         },
         "title": "Balance per key",
         "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed. Spent in period is what each key used between the chosen dates; each provider adds up its keys.",
-        "tableCaption": "Approximate balance of each global and course key",
-        "empty": "There are no active global or course keys.",
+        "tableCaption": "Approximate balance of each organization and course key",
+        "empty": "There are no active organization or course keys.",
         "noResults": "No keys match this search.",
         "notLoaded": "Not loaded",
         "topUp": "Add funds",
@@ -12934,7 +12935,7 @@
           "periodSpent": "Spent in period"
         },
         "scope": {
-          "GLOBAL": "Global",
+          "GLOBAL": "Organization",
           "COURSE": "Course",
           "USER": "Personal"
         },
@@ -14854,9 +14855,9 @@
         "protocolsLoadFailedBody": "You cannot add a provider until the list is available. Try loading it again.",
         "vaultStatusLoadFailedTitle": "We could not check the protected keys",
         "vaultStatusLoadFailedBody": "You can still view providers, but we could not confirm whether the key service is available. Try the check again.",
-        "emptyTitle": "No providers yet",
-        "empty": "Add a provider with its key so the AI functions have models to choose from.",
-        "emptyCourseTitle": "This course uses the platform keys",
+        "emptyTitle": "Your organization has no providers yet",
+        "empty": "Add a provider with its key so the AI functions have models to choose from. Without one, your organization has no AI.",
+        "emptyCourseTitle": "This course uses the organization keys",
         "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
         "vault": {
           "up": "Keys active",
@@ -14870,10 +14871,10 @@
         },
         "help": {
           "global": {
-            "step1": "A provider is the company that offers the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+            "step1": "A provider is the company that offers the AI models your organization uses, such as OpenAI, Anthropic or Groq.",
             "step2": "To connect it, you add the key that company gives you. Then, in LLM models, you choose which model each function uses (for example, the Tutor or the Evaluator).",
-            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings.",
-            "staff": "Company that offers the AI models (OpenAI, Anthropic, Groq). It connects with its key and applies to the whole platform; each course can have its own."
+            "step3": "What you set here applies to your whole organization, and no other organization sees or uses it. Each course can add its own keys from its settings.",
+            "staff": "Company that offers the AI models (OpenAI, Anthropic, Groq). It connects with its key and applies to your whole organization; each course can have its own."
           },
           "vault": {
             "step1": "Provider keys are kept in a secure store of the platform, separate from the rest of the data.",
@@ -15060,11 +15061,11 @@
         "title": "Models by function",
         "lede": "Choose which model each AI function uses. The models come from the providers you added.",
         "courseTitle": "Course models",
-        "courseLede": "Each function uses the platform settings unless you customize it for this course.",
+        "courseLede": "Each function uses the organization settings unless you customize it for this course.",
         "globalScope": "Applies to every course.",
         "globalScopeBody": "Changes apply from the next answer, with no restart.",
         "courseScope": "Applies to this course only.",
-        "courseScopeBody": "You can pick any enabled platform model or a model from the course keys.",
+        "courseScopeBody": "You can pick any enabled organization model or a model from the course keys.",
         "loadError": "The models could not be loaded",
         "TUTOR": {
           "name": "Tutor",
@@ -15084,7 +15085,7 @@
         },
         "GENERATOR": {
           "name": "Theory generator",
-          "description": "Drafts theory questions from the course material. It is set for the whole platform only."
+          "description": "Drafts theory questions from the course material. It is set for the whole organization only."
         },
         "AGENT": {
           "name": "Agent",
@@ -15139,7 +15140,7 @@
         "addBackup": "Add backup",
         "maxBackups": "(2 at most)",
         "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
-        "courseFallbackHint": "If the course key fails, the platform key is not used unless you pick it as a backup.",
+        "courseFallbackHint": "If the course key fails, the organization key is not used unless you pick it as a backup.",
         "cannotSave": "Cannot save",
         "sameProvider": "The principal and the backups must come from different providers.",
         "reindexTitle": "Reindexing needed",
@@ -15151,14 +15152,14 @@
         "candidateBody": "This model will replace the active evaluator once it passes calibration. Meanwhile, the active evaluator continues grading challenges.",
         "goToCalibration": "Go to Calibration",
         "dropCandidate": "Drop candidate",
-        "usesGlobal": "Uses the platform settings ·",
+        "usesGlobal": "Uses the organization settings ·",
         "customized": "Customized ·",
         "personalize": "Customize for this course",
-        "reset": "Back to the platform settings",
-        "originPlatform": "Platform",
+        "reset": "Back to the organization settings",
+        "originPlatform": "Organization",
         "originCourse": "This course",
-        "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
-        "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
+        "readOnlyNote": "Your organization's administration sets this model. For now it cannot be changed from the course.",
+        "readOnlyNoteWithKey": "The administration sets the organization model. If you want, you can use your own key in this course.",
         "keyAction": "Use my key",
         "byMyKey": "Your key",
         "byOtherKey": "Another teacher's key",
@@ -15204,7 +15205,7 @@
           "coursePendingBody": "It is pending the course calibration.",
           "agentInherited": "The agent uses the tutor's model again.",
           "candidateDropped": "Candidate dropped",
-          "reset": "{{ name }} is back to the platform settings",
+          "reset": "{{ name }} is back to the organization settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
           "assignmentFailed": "The model assignment for the selected function could not be updated. Try the operation again."
         },
@@ -15213,7 +15214,16 @@
         "primaryModel": "Primary model",
         "noBackups": "No backups",
         "backupCountOne": "1 backup",
-        "backupCountMany": "{{ count }} backups"
+        "backupCountMany": "{{ count }} backups",
+        "errors": {
+          "evaluatorGone": "That model is no longer available in your organization. We refreshed the screen: pick another one.",
+          "evaluatorChanged": "The evaluator changed while you were choosing. We refreshed the screen: check which one is in use and try again."
+        },
+        "noAi": {
+          "title": "Your organization has no AI configured",
+          "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
+          "action": "Add a provider"
+        }
       }
     },
     "calibration": {
@@ -15227,7 +15237,7 @@
       "help": {
         "institutionalProfile": {
           "title": "Institutional calibration profile",
-          "step1": "It is the golden set and the rubric that the platform models are calibrated with before they are used as evaluator.",
+          "step1": "It is the golden set and the rubric that your organization's models are calibrated with before they are used as evaluator.",
           "step2": "The golden set is a collection of cases with human reference scores; the rubric defines what is scored and how much each dimension weighs.",
           "step3": "Each line shows the version in use and when it was configured; a published version does not change, editing it creates another."
         }
@@ -15235,7 +15245,7 @@
       "profile": {
         "loading": "Loading the calibration profile…",
         "title": "Institutional calibration profile",
-        "subtitle": "Golden set and rubric of the base calibration: platform models are calibrated with them before being used as evaluator.",
+        "subtitle": "Golden set and rubric of the base calibration: your organization's models are calibrated with them before being used as evaluator.",
         "unavailableTitle": "Calibration unavailable",
         "loadErrorTitle": "The calibration profile could not be loaded",
         "retry": "Retry",
@@ -15340,7 +15350,7 @@
         "notPassedTitle": "Why it did not pass",
         "candidates": {
           "title": "Model to calibrate",
-          "intro": "The run grades the golden set cases with the chosen candidate. If it passes, that model becomes the platform evaluator.",
+          "intro": "The run grades the golden set cases with the chosen candidate. If it passes, that model becomes your organization's evaluator.",
           "active": "Evaluator in use",
           "target": "Candidate chosen for calibration",
           "none": "None",
@@ -15380,8 +15390,8 @@
         },
         "promotion": {
           "label": "Evaluator",
-          "PROMOTED": "It became active and assigned as the platform evaluator",
-          "ACTIVATED": "It became active and verified, without reassigning the platform evaluator (reassignment is turned off)",
+          "PROMOTED": "It became active and assigned as your organization's evaluator",
+          "ACTIVATED": "It became active and verified, without reassigning your organization's evaluator (reassignment is turned off)",
           "FAILED": "It could not be activated or assigned ({{ reason }}): the evaluator did not change",
           "NONE": "It passed without a promotion trace (before this was recorded)",
           "UNKNOWN": "State without its own text: {{ state }}"
@@ -16186,15 +16196,15 @@
     "institutionalCalibration": {
       "evaluator": "Evaluator in use:",
       "noEvaluator": "none yet",
-      "launchIntro": "Pick a template, its test cases and the model to calibrate. The calibration takes a few minutes; if it passes, that model grades the platform.",
+      "launchIntro": "Pick a template, its test cases and the model to calibrate. The calibration takes a few minutes; if it passes, that model grades in your organization.",
       "noRubrics": "There are no published templates yet",
       "noCases": "There are no published test cases yet",
       "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
       "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models.",
       "needsWrite": "You need permission to edit the institutional templates.",
-      "launchReadOnly": "Your role can see the platform calibrations but not launch them.",
+      "launchReadOnly": "Your role can see your organization's calibrations but not launch them.",
       "relaunchTitle": "Launch this calibration again?",
-      "relaunchBody": "The platform goes back to this run’s template, test cases and model for every course."
+      "relaunchBody": "Your organization goes back to this run’s template, test cases and model for all its courses."
     },
     "academicSummary": {
       "title": "Academic summary",
@@ -21476,7 +21486,7 @@
       "personal": {
         "title": "Your key in this course",
         "fallbackTitle": "If your key fails, the administration's models are used",
-        "optPlatform": "Platform AI",
+        "optPlatform": "Organization AI",
         "optMine": "My key",
         "inUse": "In use",
         "changeModel": "Change model",
@@ -21487,55 +21497,55 @@
         "use": "Use my key",
         "using": "Turning on…",
         "stop": "Stop using my key",
-        "stopOther": "Go back to the platform AI",
+        "stopOther": "Go back to the organization AI",
         "stopping": "Saving…",
-        "platform": "Uses the platform AI.",
+        "platform": "Uses the organization AI.",
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
         "otherActive": "Uses the personal key of another teacher of the course.",
-        "unavailable": "Your key or its model is no longer available: the platform AI is used.",
+        "unavailable": "Your key or its model is no longer available: the organization AI is used.",
         "uses": {
           "moderator": {
             "title": "Tutor classifier",
-            "body": "Decides what kind of question the student asks before the tutor answers. Every student of the course uses it and there is only one per course. If your key fails before answering, the platform classifier takes over."
+            "body": "Decides what kind of question the student asks before the tutor answers. Every student of the course uses it and there is only one per course. If your key fails before answering, the organization classifier takes over."
           },
           "authoring": {
             "title": "Practical generator",
-            "body": "The practicals you ask to generate in this course. There is only one per course. If your key fails before generating, the platform model is used."
+            "body": "The practicals you ask to generate in this course. There is only one per course. If your key fails before generating, the organization model is used."
           },
           "practical_grader": {
             "title": "Practical evaluator",
-            "body": "Grades the practicals of the students of the course. There is only one per course. If your key fails before grading, the platform grades."
+            "body": "Grades the practicals of the students of the course. There is only one per course. If your key fails before grading, the organization AI grades."
           },
           "open_answer_grader": {
             "title": "Theory evaluator",
-            "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails before grading, the platform grades; if it takes too long, that grading is left without AI."
+            "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails before grading, the organization AI grades; if it takes too long, that grading is left without AI."
           },
           "agent": {
             "title": "Agent",
-            "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the platform answers."
+            "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the organization AI answers."
           },
           "evaluator": {
             "title": "Tutor evaluator",
-            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."
+            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the organization key."
           },
           "generator": {
             "title": "Theory generator",
-            "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
+            "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the organization AI is not used."
           },
           "tutor": {
             "title": "Tutor",
-            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails before answering, your students go on with the platform tutor."
+            "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails before answering, your students go on with the organization tutor."
           }
         },
         "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
-        "failedTutor": "Your key failed on {{ date }}. If it did not answer, your students went on with the platform tutor.",
-        "failedPlatform": "Your key failed on {{ date }}. If it did not answer, the course continued with the platform.",
+        "failedTutor": "Your key failed on {{ date }}. If it did not answer, your students went on with the organization tutor.",
+        "failedPlatform": "Your key failed on {{ date }}. If it did not answer, the course continued with the organization AI.",
         "noRecommendedModels": "Only the recommended models work for this function, and your keys do not offer any yet.",
         "noSameModel": "This evaluator only accepts the same model the administration calibrated, and your keys do not offer it yet.",
-        "otherSuspended": "The personal key of another teacher of the course is suspended: the platform AI is used.",
-        "suspendedQuota": "Your key has been suspended{{ since }}: the balance at the provider ran out. The platform AI is used meanwhile. It reopens when you change the key or with Test.",
-        "suspendedFailuresUntil": "Your key has been suspended{{ since }} because of repeated failures, until {{ until }}. The platform AI is used meanwhile. You can reopen it earlier with Test.",
-        "suspendedFailures": "Your key has been suspended{{ since }} because of repeated failures. The platform AI is used meanwhile. You can reopen it with Test.",
+        "otherSuspended": "The personal key of another teacher of the course is suspended: the organization AI is used.",
+        "suspendedQuota": "Your key has been suspended{{ since }}: the balance at the provider ran out. The organization AI is used meanwhile. It reopens when you change the key or with Test.",
+        "suspendedFailuresUntil": "Your key has been suspended{{ since }} because of repeated failures, until {{ until }}. The organization AI is used meanwhile. You can reopen it earlier with Test.",
+        "suspendedFailures": "Your key has been suspended{{ since }} because of repeated failures. The organization AI is used meanwhile. You can reopen it with Test.",
         "probe": "Test",
         "probing": "Testing…",
         "sinceDate": " since {{ date }}",
@@ -21543,7 +21553,7 @@
         "keysLoadError": "Your personal keys could not be loaded",
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
-        "stopped": "Back to the platform AI",
+        "stopped": "Back to the organization AI",
         "modelsLoading": "Loading the models of your keys…"
       },
       "functions": {
@@ -21552,8 +21562,8 @@
         "setByAdmin": "Set by the administration",
         "personalMine": "With your personal key",
         "personalOther": "With another teacher's personal key",
-        "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
-        "unknownModel": "Platform model",
+        "personalTutor": "Personal key of a teacher; if it fails, the organization AI goes on",
+        "unknownModel": "Organization model",
         "deploymentsError": "The models of each function could not be loaded. They are shown without the model name.",
         "loadError": "The course functions could not be loaded.",
         "loadErrorBody": "Without the list you can't choose the model each function uses. Try again in a few seconds."
@@ -21926,7 +21936,7 @@
           "rebaseRequired": "The course calibration changed since you created the draft. Update it before calibrating.",
           "challengeLocked": "This challenge already has graded attempts: it keeps the calibration they started with.",
           "overlayChangeUnsupported": "For now a challenge's own calibration can only replace the Golden Set.",
-          "modelNotSelected": "No model has been chosen for the Evaluator yet. Ask the platform administrator to set it.",
+          "modelNotSelected": "No model has been chosen for the Evaluator yet. Ask your organization's administrator to set it.",
           "runNotPassed": "Only a passed calibration can be put in use.",
           "draftRequired": "First create the challenge's own calibration.",
           "versionsNotPublished": "The chosen Golden Set is not published in the course. Choose a published one."
@@ -22010,7 +22020,8 @@
           "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
           "messages": "Write at least one message of the conversation.",
           "score": "Enter a whole score from 0 to 100.",
-          "title": "Could not save"
+          "title": "Could not save",
+          "gone": "The case or its Golden Set no longer exists. Go back to the Golden Set to see its cases."
         },
         "externalChallengeId": "Challenge identifier",
         "externalChallengeIdHint": "Optional. The code you know it by.",
@@ -22212,7 +22223,7 @@
         "goldenSet": "Golden Set",
         "versionOption": "{{ name }} · version {{ version }}",
         "goldenSetOption": "{{ name }} · version {{ version }} · {{ count }} cases",
-        "model": "The server picks the model: the Evaluator the course chose or, if none, the platform's.",
+        "model": "The server picks the model: the Evaluator the course chose or, if none, your organization's.",
         "thresholds": "It runs 3 times in a row. It passes if the mean error (MAE) is at most {{ mae }} and no case deviates more than {{ error }} points.",
         "submit": "Start calibration",
         "submitAgain": "Start new calibration",
@@ -22324,7 +22335,7 @@
         "openAria": "Open {{ name }}, version {{ version }}",
         "nextAria": "New version of {{ name }} from version {{ version }}",
         "createTitle": "Create a rubric",
-        "createIntro": "It starts from a platform template; then you adjust it to your course.",
+        "createIntro": "It starts from an institutional template; then you adjust it to your course.",
         "template": "Template",
         "name": "Rubric name",
         "create": "Create rubric",
@@ -22344,7 +22355,7 @@
         "intro": "The Golden Set is cases with the score a teacher would give. Publishing it needs between {{ min }} and {{ max }} cases.",
         "caption": "Versions of the course Golden Set",
         "empty": "No Golden Sets yet",
-        "emptyBody": "Copy the platform's or start an empty one.",
+        "emptyBody": "Copy the institutional one or start an empty one.",
         "columns": {
           "name": "Name",
           "version": "Version",
@@ -22364,12 +22375,12 @@
         "deleted": "The draft “{{ name }}” was deleted.",
         "deleteInUse": "It cannot be deleted: the Golden Set was published, calibrated or is linked to a challenge.",
         "createTitle": "Create a Golden Set",
-        "copyTitle": "Copy the platform's",
-        "copyIntro": "You start with the platform's cases and scores, and adjust them to your course.",
-        "base": "Platform Golden Set",
+        "copyTitle": "Copy the institutional one",
+        "copyIntro": "You start with the cases and scores of the institutional Golden Set, and adjust them to your course.",
+        "base": "Institutional Golden Set",
         "baseOption": "{{ name }} · version {{ version }} · {{ count }} cases",
         "copy": "Copy",
-        "noBase": "The platform has not published a Golden Set yet.",
+        "noBase": "Your organization has not published a Golden Set yet.",
         "baseLoadError": {
           "title": "We could not read the base versions",
           "body": "Try again in a few seconds."
@@ -22464,7 +22475,8 @@
           "stay": "Stay",
           "confirm": "Leave and discard"
         },
-        "caseWithoutOrder": "No number"
+        "caseWithoutOrder": "No number",
+        "publishGone": "The Golden Set of this run no longer exists. Check it in the Golden Set tab: your corrections are still here."
       },
       "review": {
         "title": "Case {{ n }} · {{ dimension }}",
@@ -37857,7 +37869,7 @@
       "readOnlyTitle": "Read only",
       "readOnlyBody": "You can see the calibrations and their history, but not create rubrics or launch calibrations in this course.",
       "pendingTitle": "You have a proposal in progress",
-      "pendingBody": "The platform AI is building «{{ name }}». You can go back to it.",
+      "pendingBody": "The organization AI is building «{{ name }}». You can go back to it.",
       "resume": "Resume",
       "howTitle": "How do you want to build the rubric?",
       "viewLabel": "How to show the options",
@@ -37872,10 +37884,10 @@
           "action": "Start: by hand"
         },
         "ai": {
-          "title": "With the platform AI",
+          "title": "With the organization AI",
           "description": "The AI proposes the levels and the cases; you review them.",
           "cta": "Start",
-          "action": "Start: with the platform AI"
+          "action": "Start: with the organization AI"
         },
         "external": {
           "title": "With an external AI",
@@ -37893,7 +37905,7 @@
     },
     "modes": {
       "ai": {
-        "title": "With the platform AI",
+        "title": "With the organization AI",
         "intro": "You enter the criteria and the AI proposes levels and test cases. You review them."
       },
       "external": {
@@ -37956,7 +37968,7 @@
       "templateLoadedReusable": "Its criteria were loaded. You can use them as they are or change them.",
       "templateChanged": "You already changed it: it will be saved as a new rubric.",
       "blankTemplate": "Blank",
-      "platformTemplate": "Platform template · {{ name }} · {{ n }} criteria",
+      "platformTemplate": "Institutional template · {{ name }} · {{ n }} criteria",
       "courseTemplate": "{{ name }} · v{{ version }} (from the course)",
       "caseCount": "Test cases",
       "templateUnchanged": "You loaded «{{ name }}» and have not changed it yet. Change, add or remove a criterion so it is a new rubric.",
@@ -38000,7 +38012,7 @@
     },
     "proposal": {
       "title": "Use the calibration the administration proposes?",
-      "message": "The platform proposes «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
+      "message": "We propose «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
       "accept": "Use the proposal",
       "decline": "Start blank",
       "stale": "The administration published another calibration while you were deciding. Review the new proposal.",
@@ -38108,7 +38120,7 @@
     },
     "external": {
       "title": "Use an external AI",
-      "intro": "Copy the text on the left, paste it into your AI and paste its answer on the right. No platform AI is spent.",
+      "intro": "Copy the text on the left, paste it into your AI and paste its answer on the right. No organization AI is spent.",
       "copyTitle": "1. Copy this into your AI",
       "copyHint": "Paste it as is into ChatGPT, Gemini or the AI you use. It includes the rules and the template it has to fill in.",
       "copyFile": "Text to copy",
@@ -38274,7 +38286,7 @@
       "noCases": "No test cases",
       "noCasesError": "This rubric has no test cases yet. Create new cases for it to calibrate it.",
       "profileSaved": "The institutional profile now has this rubric and these cases, but the calibration did not start.",
-      "profileChange": "Launching with this rubric and these cases changes the platform's institutional profile.",
+      "profileChange": "Launching with this rubric and these cases changes your organization's institutional profile.",
       "profileUnknown": "The current institutional profile could not be read, so nothing is launched to avoid replacing it unseen. Try again.",
       "casesHint": "Only the test cases prepared for the chosen rubric are listed.",
       "newCases": "New test cases",
@@ -38317,7 +38329,7 @@
       "defaultMissing": "We did not pick another one for you: choose one from the list.",
       "source": {
         "courseAssigned": "assigned to the course",
-        "platformActive": "in use on the platform",
+        "platformActive": "in use in your organization",
         "candidate": "candidate"
       }
     },
@@ -38333,7 +38345,7 @@
       "listEmpty": "There are no published rubrics yet.",
       "inUseTitle": "It cannot be retired",
       "inUse": "The rubric is in use: it is being calibrated, it is active in the course or it is assigned to a challenge.",
-      "inUsePlatform": "The template is in use: it is being calibrated or it is the one in the platform calibration profile."
+      "inUsePlatform": "The template is in use: it is being calibrated or it is the one in your organization's calibration profile."
     },
     "newCases": {
       "title": "New test cases",
@@ -38343,8 +38355,8 @@
       "who": {
         "manual": "Me, by hand",
         "manualHint": "You write each conversation and its score.",
-        "platform": "Platform AI",
-        "platformHint": "The platform AI proposes the conversations. You review them.",
+        "platform": "Organization AI",
+        "platformHint": "The organization AI proposes the conversations. You review them.",
         "external": "With another AI",
         "externalHint": "You copy a text into the AI you use and paste its answer. You review it."
       },
@@ -38482,13 +38494,13 @@
       },
       "prompt": {
         "title": "Request to the AI",
-        "step1": "It is the text the platform AI receives.",
+        "step1": "It is the text the organization AI receives.",
         "step2": "Before building anything, it checks that each criterion has enough information; if not, it tells you what is missing."
       },
       "external": {
         "title": "External AI",
         "step1": "Useful if you prefer an external AI.",
-        "step2": "Nothing is saved until you start the calibration and no platform AI is spent."
+        "step2": "Nothing is saved until you start the calibration and no organization AI is spent."
       },
       "levels": {
         "title": "Levels",
@@ -39808,7 +39820,7 @@
       },
       "llm-providers": {
         "title": "LLM providers",
-        "goal": "connect the companies that offer the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+        "goal": "connect the companies that offer the AI models your organization uses, such as OpenAI, Anthropic or Groq.",
         "location": "Backoffice › AI › LLM providers",
         "tip": "Keys are kept in a secure vault and loaded only once: after that, only part of them is shown. If the vault does not respond, you can see the providers but not add or change keys.",
         "areas": {

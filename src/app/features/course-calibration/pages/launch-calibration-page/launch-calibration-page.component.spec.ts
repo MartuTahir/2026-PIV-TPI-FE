@@ -410,7 +410,7 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.modelId()).toBe('d1');
     expect(page.models.options().map(option => option.label)).toEqual([
       'anthropic · claude-a — asignado al curso',
-      'openai · gpt-b — en uso en la plataforma',
+      'openai · gpt-b — en uso en tu organización',
       'groq · llama — candidato',
     ]);
     expect(page.models.defaultMissing()).toBe(false);
@@ -965,7 +965,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   it('tells a read-only admin, disables the actions and never calls the back', () => {
     const host = render([platformRun('r1', 'PASSED')], ['authorInstitutionalRubric']);
 
-    expect(host.textContent).toContain('puede ver las calibraciones de la plataforma');
+    expect(host.textContent).toContain('puede ver las calibraciones de tu organización');
     page.launch();
     page.writeCases(3, 'manual');
     page.openRun('r1');

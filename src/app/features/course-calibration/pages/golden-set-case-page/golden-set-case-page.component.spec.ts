@@ -398,6 +398,30 @@ describe('GoldenSetCasePageComponent', () => {
     expect(page.notFound()).toBe(true);
     expect(host.textContent).toContain('courses.calibration.caseEditor.notFound');
   });
+
+  it('a Golden Set the server does not find (404) says the case does not exist, not a failure', () => {
+    const host = render('case-1');
+    resource.value.set(undefined);
+    resource.error.set(llmProblem(404));
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(page.notFound()).toBe(true);
+    expect(host.textContent).toContain('courses.calibration.caseEditor.notFound');
+    expect(host.textContent).not.toContain('courses.calibration.caseEditor.loadError');
+  });
+
+  it('a save answered 404 says the case is gone instead of a generic failure', () => {
+    render('case-1');
+    goldenSets.updateCase.mockReturnValue(throwError(() => llmProblem(404)));
+
+    page.save();
+
+    expect(page.saveError()).toBe(true);
+    expect(page.saveErrorKey()).toBe('courses.calibration.caseEditor.errors.gone');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   describe('leaving with unsaved edits', () => {
     it('leaves right away without edits, and a published version never asks', () => {
       render('case-1');
