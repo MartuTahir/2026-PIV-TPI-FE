@@ -190,7 +190,7 @@ describe('RankingCoursePickerComponent', () => {
     expect(asStudent.querySelector('generic-switch')).toBeNull();
   });
 
-  it('pages 10 rows or 15 cards, with the page in the URL, and no pager on a single page', () => {
+  it('pages 10 rows or 15 cards, with the page in the URL, and the pager even on a single page', () => {
     const courses = Array.from({ length: 12 }, (_, i) =>
       course(`c${i}`, `Curso ${String(i).padStart(2, '0')}`, '2026-03-01'),
     );
@@ -201,7 +201,7 @@ describe('RankingCoursePickerComponent', () => {
 
     const cards = open(courses, { view: 'cards' }).el;
     expect(titles(cards)).toHaveLength(12);
-    expect(cards.querySelector('generic-pagination')).toBeNull();
+    expect(cards.querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('opens the ranking from the whole card, not from a nested button', () => {

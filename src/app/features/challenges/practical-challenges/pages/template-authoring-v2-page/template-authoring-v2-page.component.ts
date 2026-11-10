@@ -97,11 +97,13 @@ import {
 } from '../../ui/authoring-worktree/authoring-worktree.component';
 import { ComponentAddStore } from '../../data-access/component-add.store';
 import {
+  COMPOSITION_EVALUATION_PATH,
   COMPOSITION_PATH,
   InitialCompositionClash,
   InitialCompositionRejected,
   ScaffoldPreviewWire,
   ScaffoldRejection,
+  ScaffoldOutcome,
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
 import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
@@ -311,6 +313,15 @@ interface CopilotVerifiedSnapshot {
 }
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
+
+/** Draft documents a component proposal rebuilds from the draft's own copy and so may replace. */
+const REPLACEABLE_PATHS: ReadonlySet<string> = new Set([
+  COMPOSITION_PATH,
+  COMPOSITION_EVALUATION_PATH,
+]);
+
+/** The initial preview found a composition the status read did not know about yet. */
+const COMPOSITION_ALREADY_PRESENT = 'COMPOSITION_ALREADY_PRESENT';
 
 /** Dictionary entry of each composition warning the backend publishes; unknown codes are not shown. */
 const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
@@ -1466,17 +1477,20 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             (cancelled)="useRepositoryConfirmOpen.set(false)"
           />
         }
-        <app-component-add-dialog
-          [open]="componentAddOpen()"
-          [technologies]="componentAdd.technologies()"
-          [existingComponents]="componentAdd.existing()"
-          [diagnostics]="componentAddDiagnostics()"
-          [unavailableReason]="componentAddUnavailable()"
-          [busy]="componentAddBusy()"
-          (add)="addComponent($event)"
-          (closed)="closeComponentAdd()"
-          (edited)="componentAddDiagnostics.set([])"
-        />
+        <!-- Destroyed on close: every open starts from the defaults, never from the last add. -->
+        @if (componentAddOpen()) {
+          <app-component-add-dialog
+            [open]="true"
+            [technologies]="componentAdd.technologies()"
+            [existingComponents]="componentAdd.existing()"
+            [diagnostics]="componentAddDiagnostics()"
+            [unavailableReason]="componentAddUnavailable()"
+            [busy]="componentAddBusy()"
+            (add)="addComponent($event)"
+            (closed)="closeComponentAdd()"
+            (edited)="componentAddDiagnostics.set([])"
+          />
+        }
         @if (sampleConfirmOpen()) {
           <generic-confirm-modal
             destructive
@@ -5015,6 +5029,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   openComponentAdd(): void {
     if (this.saving() || this.componentAddBusy()) return;
     this.componentAdd.open(this.challengeId(), this.service.challenge.value()?.compositionVersion);
+    // The status was read on arrival; a save or another tab may have written the composition since.
+    this.componentAdd.refreshStatus();
     this.componentAddDiagnostics.set([]);
     this.componentAddOpen.set(true);
   }
@@ -5043,6 +5059,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // The composition the backend builds the scaffold from; the merge only applies it while the
     // draft still holds that same copy.
     let sentComposition: string | undefined;
+    let sentEvaluation: string | undefined;
     // Once the draft holds a composition document (the first add proposed it and it is not saved
     // yet), the next component builds on that copy instead of asking for a first one again.
     const draftHasComposition = this.draftFiles().some(file => file.path === COMPOSITION_PATH);
@@ -5057,15 +5074,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (!isCurrent()) return EMPTY;
           if (first) {
             const outcome = toScaffoldOutcome(first);
-            if (outcome.kind === 'rejected') {
+            if (
+              outcome.kind === 'rejected' &&
+              outcome.codes.includes(COMPOSITION_ALREADY_PRESENT)
+            ) {
+              // The status this page read is older than the repository: read it again and add the
+              // component to the composition that exists, as if no first one had been asked for.
+              this.componentAdd.refresh();
+            } else if (outcome.kind === 'rejected') {
               throw new InitialCompositionRejected(outcome.codes, outcome.repairable);
-            }
-            if (!this.applyInitialComposition(outcome.files)) {
+            } else if (!this.applyInitialComposition(outcome.files)) {
               throw new InitialCompositionClash();
             }
           }
           const sent = this.draftFiles();
           sentComposition = sent.find(file => file.path === COMPOSITION_PATH)?.content;
+          sentEvaluation = sent.find(file => file.path === COMPOSITION_EVALUATION_PATH)?.content;
           return this.componentAdd.preview(intent, this.service.editorBaselineRefs(), sent);
         }),
         takeUntilDestroyed(this.destroyRef),
@@ -5076,7 +5100,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.componentAddBusy.set(false);
           const outcome = toScaffoldOutcome(wire);
           if (outcome.kind === 'proposed') {
-            this.mergeComponentScaffold(intent, outcome.files, sentComposition);
+            this.mergeComponentScaffold(intent, outcome, sentComposition, sentEvaluation);
             return;
           }
           this.componentAddDiagnostics.set(outcome.diagnostics);
@@ -5184,19 +5208,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * Adds the proposed files to the draft. Only `.tpi/composition.json` may replace a draft file
-   * (the backend built it from the draft's own copy); any other path already in the draft stops
-   * the merge before anything changes. The proposal was built from the composition sent with the
-   * request: if the draft's copy changed while it was pending, the proposal is discarded so it
-   * cannot overwrite the newer content.
+   * Adds the proposed files to the draft. Only `.tpi/composition.json` and
+   * `tests/composition-evaluation.json` may replace a draft file (the backend built them from the
+   * draft's own copies); any other path already in the draft stops the merge before anything
+   * changes. The proposal was built from the two documents sent with the request: if the draft's
+   * copy of either changed while it was pending, the proposal is discarded so it cannot overwrite
+   * the newer content.
    */
   private mergeComponentScaffold(
     intent: ComponentAddIntent,
-    proposed: readonly { path: string; content: string }[],
+    outcome: Extract<ScaffoldOutcome, { kind: 'proposed' }>,
     sentComposition: string | undefined,
+    sentEvaluation: string | undefined,
   ): void {
+    const proposed = outcome.files;
     const currentComposition = this.draftFiles().find(file => file.path === COMPOSITION_PATH);
-    if (currentComposition?.content !== sentComposition) {
+    const currentEvaluation = this.draftFiles().find(
+      file => file.path === COMPOSITION_EVALUATION_PATH,
+    );
+    if (
+      currentComposition?.content !== sentComposition ||
+      currentEvaluation?.content !== sentEvaluation
+    ) {
       this.toast.show(
         'warning',
         this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
@@ -5206,7 +5239,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return;
     }
     const taken = new Set(this.draftFiles().map(file => file.path));
-    const clash = proposed.some(file => file.path !== COMPOSITION_PATH && taken.has(file.path));
+    const clash = proposed.some(file => !REPLACEABLE_PATHS.has(file.path) && taken.has(file.path));
     if (clash) {
       this.componentAddDiagnostics.set([{ code: 'PATH_EXISTS', field: 'rootPath' }]);
       return;
@@ -5226,7 +5259,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.componentAddOpen.set(false);
     this.saveMessage.set('');
     this.saveError.set('');
-    const first = proposed.find(file => file.path !== COMPOSITION_PATH);
+    const first = proposed.find(file => !REPLACEABLE_PATHS.has(file.path));
     if (first) this.selectFile(first.path);
     this.toast.show(
       'success',
@@ -5234,6 +5267,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.i18n.t('practicalAuthoringV2.componentAdd.notice.added', { name: intent.name }),
       6000,
     );
+    for (const warning of outcome.warnings) {
+      const key = warning.code === 'COMPONENT_NOT_SELECTED' ? 'componentNotSelected' : 'generic';
+      this.toast.show(
+        'warning',
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+        this.i18n.t(`practicalAuthoringV2.componentAdd.warnings.${key}`, {
+          component: warning.componentId ?? intent.name,
+        }),
+        8000,
+      );
+    }
   }
 
   cancelChanges(): void {
