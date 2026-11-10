@@ -88,6 +88,11 @@
           }
         }
         @if (failure() === null || entries().length > 0) {
+          @if (sortUnavailable()) {
+            <generic-callout tone="info">
+              <p>{{ 'admin.backoffice.audit.page.sortUnavailable' | t }}</p>
+            </generic-callout>
+          }
           @if (exportNotice(); as notice) {
             <generic-callout
               tone="warning"

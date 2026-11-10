@@ -247,6 +247,22 @@
             />
           </div>
         }
+        @if (asksCeiling()) {
+          <div class="ai-ceiling">
+            <generic-option-cards
+              name="assessment-ai-ceiling"
+              density="compact"
+              [label]="'challengeCreate.rules.aiCeilingLabel' | t"
+              [options]="ceilingOptions()"
+              [value]="settings().assessmentAiCeiling ?? undefined"
+              (valueChange)="setCeiling($event)"
+            />
+            <app-field-help placement="right" field="assessmentAiCeiling" />
+            @if (errors()['assessmentAiCeiling']; as ceilingError) {
+              <p class="err" id="aiCeilingError" role="status">{{ ceilingError }}</p>
+            }
+          </div>
+        }
         <!-- The live region stays in the page, so a notice that appears later is announced. -->
         <div class="ai-live" aria-live="polite">
           @if (aiNotice()) {

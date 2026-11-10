@@ -157,6 +157,28 @@ describe('auction-manage-view', () => {
       ).toBe('x2 · Por intento: 1 · Solo si aprueba');
     });
 
+    it('says where a booster applies and whether it works in exams', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'BOOST_XP',
+          configuration: {
+            multiplier: 1.5,
+            boostMode: 'TTL',
+            durationMinutes: 60,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: false,
+          },
+        }),
+      ).toBe(
+        [
+          'x1,5',
+          'Por tiempo: 60 min',
+          i18n.t('marketplace.professor.auctions.lot.applies.PRACTICAL_ONLY'),
+          i18n.t('marketplace.effect.usableInExams.no'),
+        ].join(' · '),
+      );
+    });
+
     it('says the lives granted for a life item', () => {
       expect(
         auctionLotSummary(i18n, {

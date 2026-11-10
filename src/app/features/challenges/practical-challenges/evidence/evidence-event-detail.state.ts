@@ -145,6 +145,8 @@ export interface RunStartedEventDetail {
   readonly toolchainAlias?: string;
   readonly imageDigest?: string;
   readonly command?: string;
+  /** Who started the run: the student or the agent (contract 08, consent v5). */
+  readonly launchedBy?: string;
 }
 
 /** Counts of one execution's test summary. */
@@ -174,6 +176,13 @@ export interface AiRequestEventDetail {
   readonly clientRequestId?: string;
   readonly interactionKey?: string;
   readonly aiPolicy?: string;
+  readonly attemptMode?: string;
+  readonly hintStep?: number;
+  readonly intentLabel?: string;
+  readonly client?: string;
+  readonly initiator?: string;
+  /** Paths of the files attached as context; the hashes stay in the payload. */
+  readonly contextFiles?: readonly string[];
   readonly message?: string;
   readonly contextDigest?: string;
 }
@@ -352,6 +361,19 @@ const asStringList = (value: unknown): string[] | undefined =>
     ? value.filter((entry): entry is string => typeof entry === 'string')
     : undefined;
 
+/** Paths of the context files of an AI request: `{ path, sha256 }` entries or plain paths. */
+const contextFilePaths = (value: unknown): string[] | undefined =>
+  Array.isArray(value)
+    ? value.flatMap((entry: unknown) => {
+        if (typeof entry === 'string') return [entry];
+        const path = isRecordLike(entry) ? entry['path'] : undefined;
+        return typeof path === 'string' ? [path] : [];
+      })
+    : undefined;
+
+const isRecordLike = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
 /** Compact, safe JSON for objects and arrays; never throws. */
 const compactJson = (value: unknown): string => {
   try {
@@ -455,6 +477,7 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         toolchainAlias: asString(record['toolchainAlias']),
         imageDigest: asString(record['imageDigest']),
         command: asString(record['command']),
+        launchedBy: asString(record['launchedBy']),
       };
     case 'RUN_FINISHED':
       return {
@@ -475,6 +498,12 @@ export const toEventDetail = (type: string, payload: unknown): EventDetail => {
         clientRequestId: asString(record['clientRequestId']),
         interactionKey: asString(record['interactionKey']),
         aiPolicy: asString(record['aiPolicy']),
+        attemptMode: asString(record['attemptMode']),
+        hintStep: asNumber(record['hintStep']),
+        intentLabel: asString(record['intentLabel']),
+        client: asString(record['client']),
+        initiator: asString(record['initiator']),
+        contextFiles: contextFilePaths(record['contextFiles']),
         message: asString(record['message']),
         contextDigest: asString(record['contextDigest']),
       };

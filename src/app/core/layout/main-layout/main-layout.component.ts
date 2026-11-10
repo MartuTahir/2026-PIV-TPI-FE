@@ -21,6 +21,8 @@ import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
+import { AgentChatBubbleService } from '../../../features/courses/ui/course-agent-chat/agent-chat-bubble.service';
+import { HelpAssistantComponent } from '../../../features/help/pages/help-assistant/help-assistant.component';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { BadgeAwardCelebrationHostComponent } from '../../../features/roadmap/ui/badge-award-celebration-host/badge-award-celebration-host.component';
 import { TPipe } from '../../i18n';
@@ -70,6 +72,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     TopbarComponent,
     BottomNavComponent,
     BadgeAwardCelebrationHostComponent,
+    HelpAssistantComponent,
   ],
   template: `
     <a class="skip-link" href="#main" (click)="skipToMain($event)">
@@ -121,6 +124,9 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
         </main>
+        @if (!isPlatform() && !agentBubbleShown()) {
+          <app-help-assistant />
+        }
       </div>
       <div
         class="shell-panel-resize"
@@ -379,6 +385,12 @@ export class MainLayoutComponent {
   private readonly cohortContext = inject(CohortContextFacade);
   private readonly router = inject(Router);
   protected readonly sidebarState = inject(SidebarStateService);
+  private readonly agentBubble = inject(AgentChatBubbleService);
+
+  /** The course agent's bubble is on screen: the help assistant waits so both never overlap. */
+  protected readonly agentBubbleShown = computed(
+    () => this.agentBubble.available() && !this.agentBubble.hidden(),
+  );
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   protected readonly panelWidthPercent = signal(36);

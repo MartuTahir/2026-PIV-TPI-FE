@@ -448,6 +448,45 @@
                   </div>
                 </div>
               }
+              <!-- How the AI helps is the node's own choice: asked whenever the node uses the AI. -->
+              @if (asksAiMode()) {
+                <generic-section-card
+                  class="cn-ai-mode"
+                  [title]="'entityEditor.overrides.groups.ai' | t"
+                  [headingLevel]="3"
+                >
+                  <div class="cn-stack" [attr.inert]="saving() ? '' : null">
+                    <generic-option-cards
+                      name="node-ai-mode"
+                      density="compact"
+                      [label]="'entityEditor.ai.modeLabel' | t"
+                      [options]="aiModeOptions()"
+                      [value]="aiMode() ?? undefined"
+                      (valueChange)="pickAiMode($event)"
+                    />
+                    @if (aiMode() === 'AGENT') {
+                      <generic-option-cards
+                        name="node-agent-level"
+                        density="compact"
+                        [label]="'entityEditor.ai.levelLabel' | t"
+                        [options]="agentLevelOptions()"
+                        [value]="agentLevelChoice()"
+                        (valueChange)="pickAgentLevel($event)"
+                      />
+                    }
+                    @if (aiChoiceIncomplete()) {
+                      <p class="cn-ai-choice-required" role="status">
+                        {{
+                          (aiMode() === null
+                            ? 'entityEditor.ai.modeRequired'
+                            : 'entityEditor.ai.levelRequired'
+                          ) | t
+                        }}
+                      </p>
+                    }
+                  </div>
+                </generic-section-card>
+              }
             }
 
             @case ('course') {
@@ -918,11 +957,39 @@
                     stack
                   >
                     <div class="cn-generate">
-                      <generic-data-list
-                        class="cn-generate-summary"
-                        [items]="generateSummary()"
-                        [columns]="1"
-                      />
+                      <div class="cn-generate-summary">
+                        <div class="cn-summary-block">
+                          <span class="cn-summary-label" id="cnSummaryTechLabel">
+                            {{ 'challengeNodeCreate.content.practical.runs' | t }}
+                          </span>
+                          @switch (technologySummaryState()) {
+                            @case ('ready') {
+                              <ul class="cn-summary-tech" aria-labelledby="cnSummaryTechLabel">
+                                @for (row of technologySummary(); track row.id) {
+                                  <li>
+                                    <app-technology-icon [technologyId]="row.iconId" />
+                                    <span class="cn-summary-name">{{ row.name }}</span>
+                                    <generic-badge tone="neutral" appearance="soft" size="sm">
+                                      {{ row.role }}
+                                    </generic-badge>
+                                  </li>
+                                }
+                              </ul>
+                            }
+                            @case ('pending') {
+                              <p class="cn-summary-empty">
+                                {{ 'challengeNodeCreate.content.practical.runsPending' | t }}
+                              </p>
+                            }
+                            @default {
+                              <p class="cn-summary-empty">
+                                {{ 'challengeNodeCreate.content.practical.noTechnologies' | t }}
+                              </p>
+                            }
+                          }
+                        </div>
+                        <generic-data-list [items]="generateOutcome()" [columns]="1" />
+                      </div>
                       @switch (practicalGeneration()) {
                         @case ('checking') {
                           <generic-spinner
@@ -984,21 +1051,6 @@
                           {{ contentError() }}
                         </p>
                       }
-                      <div class="cn-generate-actions">
-                        <generic-button
-                          variant="secondary"
-                          type="button"
-                          [disabled]="saving() || (!challengeLocked() && !canGenerate())"
-                          (click)="generatePractical()"
-                        >
-                          {{
-                            (challengeLocked()
-                              ? 'challengeNodeCreate.content.practical.openEditor'
-                              : 'challengeNodeCreate.content.practical.generate'
-                            ) | t
-                          }}
-                        </generic-button>
-                      </div>
                     </div>
                   </generic-section-card>
                 </div>
@@ -1289,17 +1341,21 @@
               {{ submitLabelKey() | t }}
             </generic-button>
           } @else {
-            @if (nextBlocked()) {
+            @if (nextBlocked() && !nextGenerates()) {
               <p class="cn-next-hint" role="status" data-testid="next-blocked-hint">
                 {{ 'challengeNodeCreate.actions.nextBlocked' | t }}
               </p>
             }
             <generic-button
               variant="primary"
-              [disabled]="saving() || nextBlocked()"
-              (click)="next()"
+              data-testid="next-step"
+              [attr.aria-busy]="generating() ? 'true' : null"
+              [disabled]="
+                saving() || (nextGenerates() ? !challengeLocked() && !canGenerate() : nextBlocked())
+              "
+              (click)="advance()"
             >
-              {{ 'common.actions.next' | t }}
+              {{ nextLabelKey() | t }}
             </generic-button>
           }
         </footer>

@@ -35,8 +35,11 @@ export interface BubbleDragOptions {
   dropped: () => void;
   /** The bubble was let go over the hide target, before it animates away. */
   closePanel: () => void;
-  /** The hide animation is over: the bubble can go. */
-  hide: () => void;
+  /**
+   * The hide animation is over: the bubble can go. Absent where the bubble has no way back, and
+   * then there is no hide target either: a drop anywhere is just a drop.
+   */
+  hide?: () => void;
 }
 
 /**
@@ -113,11 +116,12 @@ export class BubbleDragController {
     const center = { x: press.center.x + offset.x, y: press.center.y + offset.y };
     const scale = this.options.scale();
     this.overHideTarget.set(
-      isOverHideTarget(
-        center,
-        hideTargetCenter(window.innerWidth, window.innerHeight, scale),
-        scale,
-      ),
+      !!this.options.hide &&
+        isOverHideTarget(
+          center,
+          hideTargetCenter(window.innerWidth, window.innerHeight, scale),
+          scale,
+        ),
     );
   }
 
@@ -140,10 +144,11 @@ export class BubbleDragController {
     clearTimeout(this.swallowTimer);
     this.swallowTimer = setTimeout(() => (this.swallowClick = false), SWALLOW_CLICK_MS);
     press.bubble.blur();
-    if (overTarget) {
+    const hide = this.options.hide;
+    if (overTarget && hide) {
       this.endPress();
       this.options.closePanel();
-      this.cancelMotion = animateHide(press.bubble, offset, () => this.options.hide());
+      this.cancelMotion = animateHide(press.bubble, offset, hide);
       return;
     }
     // Dropped anywhere: it settles on the nearest side edge at the height it was let go.
