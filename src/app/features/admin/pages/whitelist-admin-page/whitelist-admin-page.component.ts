@@ -47,6 +47,12 @@ import {
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import {
+  buildPageSizeOptions,
+  readPersistedPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
+
+export const WHITELIST_PAGE_SIZE_KEY = 'tpi.whitelist.pageSize';
 
 /** The back answers a repeated email with the `duplicate-email` problem type. */
 function isDuplicateEmail(error: unknown): boolean {
@@ -116,9 +122,11 @@ export class WhitelistAdminPageComponent {
   private dialogTrigger: HTMLElement | null = null;
 
   protected readonly skeletonLines = SKELETON_LINES;
-  protected readonly pageSize = 10;
+  protected readonly pageSize = readPersistedPageSize(WHITELIST_PAGE_SIZE_KEY, 10);
   /** A non-empty list keeps the kit pager (with its "x of y" summary) visible on a single page. */
-  protected readonly pageSizeOptions = [10, 12, 20];
+  protected get pageSizeOptions(): number[] {
+    return buildPageSizeOptions([10, 12, 20], this.pageSize);
+  }
 
   protected readonly view = signal<WhitelistView>('enabled');
   protected readonly query = signal('');

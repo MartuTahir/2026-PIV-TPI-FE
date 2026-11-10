@@ -32,6 +32,11 @@ import {
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
 import {
+  buildPageSizeOptions,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../../../core/utils/persisted-page-size.util';
+import {
   connectionKey,
   disabledReasonKey,
   errorRatePercent,
@@ -52,6 +57,7 @@ import {
 const SOURCES_PAGE_SIZE = 10;
 
 export const INGESTION_SOURCES_VIEW_KEY = 'tpi.ingestionMonitor.sources.viewMode';
+export const INGESTION_SOURCES_PAGE_SIZE_KEY = 'tpi.ingestionMonitor.sources.pageSize';
 
 /** Action of a source: open the failures or the received events filtered by it. */
 export type SourceAction = 'failures' | 'history';
@@ -122,8 +128,12 @@ export class IngestionSourcesTableComponent {
 
   readonly view = signal<SourcesView>(readPersistedViewMode(INGESTION_SOURCES_VIEW_KEY, 'list'));
   /** Rows per page chosen in the pager. */
-  readonly pageSize = signal(SOURCES_PAGE_SIZE);
-  readonly pageSizes = [...INGESTION_PAGE_SIZES];
+  readonly pageSize = signal(
+    readPersistedPageSize(INGESTION_SOURCES_PAGE_SIZE_KEY, SOURCES_PAGE_SIZE),
+  );
+  get pageSizes(): number[] {
+    return buildPageSizeOptions(INGESTION_PAGE_SIZES, this.pageSize());
+  }
   /** Zero-based page; another sort or page size starts over. */
   readonly page = linkedSignal({
     source: () => [this.sort(), this.pageSize()],
@@ -241,7 +251,9 @@ export class IngestionSourcesTableComponent {
   }
 
   protected setPageSize(size: number): void {
-    this.pageSize.set(size || SOURCES_PAGE_SIZE);
+    const next = size || SOURCES_PAGE_SIZE;
+    this.pageSize.set(next);
+    persistPageSize(INGESTION_SOURCES_PAGE_SIZE_KEY, next);
   }
 
   /** The line under a state: why it is off, why nothing arrives, or what the state means. */

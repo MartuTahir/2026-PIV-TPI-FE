@@ -1,12 +1,26 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/utils/persisted-page-size.util';
+import { DEFAULT_VIEW_MODE_STORAGE_KEY } from '../../../../../../core/utils/persisted-view-mode.util';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { sourceOverview } from '../../testing/ingestion-monitor.testing';
-import { IngestionSourcesTableComponent, SourceAction } from './ingestion-sources-table.component';
+import {
+  INGESTION_SOURCES_PAGE_SIZE_KEY,
+  IngestionSourcesTableComponent,
+  SourceAction,
+} from './ingestion-sources-table.component';
 
 describe('IngestionSourcesTableComponent', () => {
   let fixture: ComponentFixture<IngestionSourcesTableComponent>;
   let emitted: { sourceTeam: string; action: SourceAction }[];
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
 
   async function createFixture(): Promise<void> {
     await TestBed.configureTestingModule({
@@ -173,5 +187,26 @@ describe('IngestionSourcesTableComponent', () => {
 
     // THEN
     expect(emitted).toEqual([{ sourceTeam: 'T03', action: 'history' }]);
+  });
+
+  it('initializesPageSizeFromGlobalPreferenceWhenNoScreenPreferenceIsSet', async () => {
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '50');
+    await createFixture();
+    expect(fixture.componentInstance.pageSize()).toBe(50);
+    expect(fixture.componentInstance.pageSizes).toContain(50);
+  });
+
+  it('persistsPageSizeLocallyWhenChanged', async () => {
+    await createFixture();
+    (fixture.componentInstance as unknown as { setPageSize: (size: number) => void }).setPageSize(
+      25,
+    );
+    expect(localStorage.getItem(INGESTION_SOURCES_PAGE_SIZE_KEY)).toBe('25');
+  });
+
+  it('initializesViewModeFromGlobalPreferenceWhenSet', async () => {
+    localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'cards');
+    await createFixture();
+    expect(fixture.componentInstance.view()).toBe('cards');
   });
 });

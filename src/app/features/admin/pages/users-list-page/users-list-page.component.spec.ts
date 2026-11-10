@@ -7,6 +7,7 @@ import { Router, provideRouter } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
+import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../core/utils/persisted-page-size.util';
 import { API } from '../../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -74,6 +75,7 @@ describe('UsersListPageComponent', () => {
   }
 
   beforeEach(() => {
+    localStorage.clear();
     canEdit = true;
     deniedCapability = null;
     TestBed.configureTestingModule({
@@ -843,5 +845,23 @@ describe('UsersListPageComponent', () => {
 
       expect(host().textContent).toContain('El servidor no pudo procesar la solicitud');
     });
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('initializes default page size from global preference when size param is not present', () => {
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '20');
+    const localFixture = TestBed.createComponent(UsersListPageComponent);
+    localFixture.detectChanges();
+    expect(
+      (
+        localFixture.componentInstance as unknown as { defaultPageSize: () => number }
+      ).defaultPageSize(),
+    ).toBe(20);
+    expect(
+      (localFixture.componentInstance as unknown as { pageSize: () => number }).pageSize(),
+    ).toBe(20);
   });
 });

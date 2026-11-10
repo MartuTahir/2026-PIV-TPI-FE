@@ -48,6 +48,10 @@ import {
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
+import {
+  buildPageSizeOptions,
+  readConfiguredDefaultPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
@@ -237,12 +241,18 @@ export class UsersListPageComponent {
   /** Account being deleted in the confirmation modal; `null` hides it. */
   protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
+  protected readonly defaultPageSize = computed(
+    () => readConfiguredDefaultPageSize() ?? DEFAULT_PAGE_SIZE,
+  );
   /** Rows per page from the URL (`?size=`), so a deep link or back/forward keeps the same slice; an unknown value falls back to the default. */
   protected readonly pageSize = computed(() => {
     const requested = Number(this.size());
-    return PAGE_SIZES.includes(requested) ? requested : DEFAULT_PAGE_SIZE;
+    const fallback = this.defaultPageSize();
+    return this.pageSizes.includes(requested) ? requested : fallback;
   });
-  protected readonly pageSizes = PAGE_SIZES;
+  protected get pageSizes(): number[] {
+    return buildPageSizeOptions(PAGE_SIZES, this.defaultPageSize());
+  }
   /** One placeholder per row of the page, so the loading state has the height of the real one. */
   protected readonly skeletonRows = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
@@ -519,7 +529,7 @@ export class UsersListPageComponent {
     // Both in one navigation: the kit also emits `pageChange(0)`, and two merged navigations
     // against the same URL would leave the later one's params and a stale `?page=`.
     this.pageIndex.set(0);
-    this.updateParams({ size: size === DEFAULT_PAGE_SIZE ? null : String(size), page: null });
+    this.updateParams({ size: size === this.defaultPageSize() ? null : String(size), page: null });
   }
 
   protected clearFilters(): void {
