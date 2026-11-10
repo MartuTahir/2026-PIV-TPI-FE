@@ -170,7 +170,13 @@ export class ActiveAlertsListComponent {
   /** Cards or table, remembered for this screen. */
   readonly mode = signal<ViewMode>(savedView());
 
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /** Alerts per page chosen in each view: cards are taller than rows, so each view keeps its own. */
+  private readonly cardsPageSize = signal<number>(CARDS_PAGE_SIZE);
+  private readonly listPageSize = signal<number>(LIST_PAGE_SIZE);
+  readonly pageSize = computed(() =>
+    this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
+  );
+  readonly pageSizeOptions = computed(() => (this.mode() === 'cards' ? [6, 12, 24] : [10, 20, 50]));
 
   /** Platform filtering stays available even when the current page has no global row. */
   readonly platformOption = computed(() => {
@@ -390,6 +396,13 @@ export class ActiveAlertsListComponent {
   }
 
   /** Return keyboard focus to the results after explicit pagination. */
+  /** Applies the rows per page picked in the pager to the current view; the page starts over. */
+  changePageSize(size: number): void {
+    if (this.mode() === 'cards') this.cardsPageSize.set(size);
+    else this.listPageSize.set(size);
+    this.page.set(0);
+  }
+
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

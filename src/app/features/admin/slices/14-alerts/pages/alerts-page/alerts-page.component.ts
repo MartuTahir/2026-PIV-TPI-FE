@@ -190,6 +190,7 @@ export class AlertsPageComponent {
     },
   );
   readonly manualPage = signal(0);
+  readonly manualPageSize = signal<number>(10);
   /**
    * Backend order of the manual history picked with a column arrow; none is newest first. It
    * starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot draw
@@ -205,7 +206,7 @@ export class AlertsPageComponent {
   );
   readonly manualQuery = computed<AlertPageQuery>(() => ({
     page: this.manualPage(),
-    size: 10,
+    size: this.manualPageSize(),
     sort: this.manualSort(),
   }));
   readonly manualAlertsResource = this.alertsService.manualAlertsPage(
@@ -401,7 +402,7 @@ export class AlertsPageComponent {
     });
     effect(() => {
       if (this.manualAlertsResource.hasValue()) {
-        const last = Math.max(0, Math.ceil(this.manualTotal() / 10) - 1);
+        const last = Math.max(0, Math.ceil(this.manualTotal() / this.manualPageSize()) - 1);
         if (this.manualPage() > last) this.manualPage.set(last);
       }
     });

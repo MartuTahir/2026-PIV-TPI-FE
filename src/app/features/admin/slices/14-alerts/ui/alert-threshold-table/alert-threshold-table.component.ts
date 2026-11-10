@@ -33,6 +33,9 @@ const KEYS = 'admin.alerts.thresholdTable';
 export class AlertThresholdTableComponent {
   private readonly i18n = inject(I18nPort);
 
+  /** Standard page size choices for the built-in pager. */
+  readonly pageSizeOptions = [10, 20, 50];
+
   /** Configured alert thresholds list. */
   readonly thresholds = input<AlertThreshold[]>([]);
 
