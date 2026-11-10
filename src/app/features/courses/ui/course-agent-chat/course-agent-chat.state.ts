@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 
-import { errorCode, errorStatus } from '../../../../core/http/user-error-message';
+import { errorBody, errorCode, errorStatus } from '../../../../core/http/user-error-message';
 import {
   AGENT_CHAT_MAX_SOURCES,
   AgentChat,
@@ -17,6 +17,7 @@ export type AgentChatFailure =
   | 'blocked'
   | 'forbidden'
   | 'noSources'
+  | 'tooManySources'
   | 'failed';
 
 /**
@@ -43,10 +44,28 @@ export function agentChatFailure(error: unknown): AgentChatFailure {
   if (code === 'LLM_AGENT_CHAT_UNAVAILABLE') return 'unavailable';
   if (code === 'LLM_AGENT_CHAT_NO_SOURCES') return 'noSources';
   if (status === 403) return 'forbidden';
+  if (status === 400 && rejectsDocumentIds(error)) return 'tooManySources';
   if (status === 400) return 'blocked';
   if (status === 429) return 'quotaExceeded';
   // Any other 409 (the same key still being answered, for one) can be retried with that key.
   return 'failed';
+}
+
+/**
+ * Whether a 400 is the validation of `document_ids` (more sources than a question takes), not a
+ * question the agent refuses: the student fixes it by narrowing the sources, not the text.
+ */
+function rejectsDocumentIds(error: unknown): boolean {
+  const errors = errorBody(error)?.['errors'];
+  return (
+    Array.isArray(errors) &&
+    errors.some(
+      entry =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        /^document_?ids$/i.test(String((entry as Record<string, unknown>)['field'])),
+    )
+  );
 }
 
 /**
@@ -169,10 +188,11 @@ export class AgentChatState {
     this.choose(new Set(selected ? [] : this.sources().map(source => source.id)));
   }
 
-  /** Picking sources is the answer to "pick at least one": that notice goes. */
+  /** Picking sources is the answer to "pick at least one" and to "too many": that notice goes. */
   private choose(unselected: ReadonlySet<string>): void {
     this.unselected.set(unselected);
-    if (this.failure() === 'noSources') this.failure.set(null);
+    const failure = this.failure();
+    if (failure === 'noSources' || failure === 'tooManySources') this.failure.set(null);
   }
 
   /**

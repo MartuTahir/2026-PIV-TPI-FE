@@ -195,6 +195,11 @@
               {{ 'agent.chat.widget.sources.required' | t }}
             </generic-callout>
           }
+          @case ('tooManySources') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.sources.tooMany' | t: { max: maxSources } }}
+            </generic-callout>
+          }
           @case ('failed') {
             <generic-callout tone="danger" density="compact">
               {{ 'agent.chat.widget.failed' | t }}

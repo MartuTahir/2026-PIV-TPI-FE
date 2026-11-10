@@ -242,6 +242,24 @@ describe('agentChatFailure', () => {
       expect([...chat.unselected()]).toEqual(['d2']);
     });
 
+    it('maps a rejected document_ids to its own failure, dismissed by picking', () => {
+      const rejected = new HttpErrorResponse({
+        status: 400,
+        error: { code: 'VALIDATION_ERROR', errors: [{ field: 'documentIds', code: 'X' }] },
+      });
+      expect(agentChatFailure(rejected)).toBe('tooManySources');
+      expect(agentChatFailure(httpError(400, 'VALIDATION_ERROR'))).toBe('blocked');
+
+      const chat = state();
+      chat.loadSources(sources);
+      chat.setDraft('Hola');
+      chat.begin();
+      chat.fail('tooManySources');
+      expect(chat.pending()).toBeNull();
+      chat.setSource('d1', false);
+      expect(chat.failure()).toBeNull();
+    });
+
     it('makes other sources another question, with another key', () => {
       const chat = state();
       chat.loadSources(sources);
