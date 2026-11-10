@@ -179,7 +179,16 @@ const navigate = vi.fn<Router['navigate']>();
 const navigateByUrl = vi.fn<Router['navigateByUrl']>();
 const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
-const publishChallenge = vi.fn<(id: string, status: string) => Observable<Challenge>>();
+const publishChallenge =
+  vi.fn<
+    (
+      id: string,
+      status: string,
+      opening?: unknown,
+      options?: unknown,
+      type?: string,
+    ) => Observable<Challenge>
+  >();
 const getChallenge = vi.fn();
 const updateChallenge = vi.fn((_id: string, _payload: UpdateChallengeRequest, _options: unknown) =>
   of(CREATED),
@@ -1988,7 +1997,14 @@ describe('ChallengeNodeCreatePageComponent', () => {
       page.submit();
       await settle();
 
-      expect(publishChallenge).toHaveBeenCalledWith(CREATED.id, 'PUBLISHED');
+      // #2431: a theoretical challenge is published without the freeze the engine refuses for it.
+      expect(publishChallenge).toHaveBeenCalledWith(
+        CREATED.id,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        'THEORETICAL',
+      );
       expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
     });
 
@@ -2026,6 +2042,25 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
       expect(publishChallenge).toHaveBeenCalledTimes(2);
       expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('publishes with the type kept from its creation when its state cannot be read (#2431)', async () => {
+      fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved());
+      page.setPublishVisible(true);
+      reachReview();
+      getChallenge.mockReturnValue(throwError(() => new Error('offline')));
+
+      page.submit();
+      await settle();
+
+      expect(publishChallenge).toHaveBeenCalledWith(
+        CREATED.id,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        'THEORETICAL',
+      );
     });
 
     it('skips the publish request when the challenge is already published', async () => {
