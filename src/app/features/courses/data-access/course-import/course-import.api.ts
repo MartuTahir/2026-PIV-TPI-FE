@@ -1,19 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  type Observable,
-  catchError,
-  last,
-  map,
-  of,
-  switchMap,
-  take,
-  takeWhile,
-  throwError,
-  timer,
-} from 'rxjs';
+import { type Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService, errorBody, errorStatus, skipErrorToast } from '../../../../core/http';
+import { pollUntil } from '../../../../core/http/polling';
 
 import type {
   CourseImportCreateRequest,
@@ -26,9 +16,9 @@ import type {
 
 const COURSE_IMPORTS_PATH = '/course/course-imports';
 
-/** Polling of the asynchronous course creation: one second, up to two minutes. */
+/** Polling of the asynchronous course creation: one second, up to fifteen minutes (10m lease). */
 const IMPORT_POLL_MS = 1000;
-const IMPORT_MAX_POLLS = 120;
+const IMPORT_MAX_POLLS = 900;
 
 function isCreating(status: CourseImportResponse['status']): boolean {
   return status === 'QUEUED' || status === 'CREATING';
@@ -118,15 +108,14 @@ export class CourseImportApi {
   private awaitCreated(response: CourseImportResponse): Observable<CourseImportResponse> {
     if (response.status === 'FAILED') return this.failedImport(response);
     if (!isCreating(response.status)) return of(response);
-    return timer(IMPORT_POLL_MS, IMPORT_POLL_MS).pipe(
-      switchMap(() =>
+    return pollUntil(
+      () =>
         this.httpService.get<CourseImportResponse>(this.pathOf(response.importId), {
           context: skipErrorToast(),
         }),
-      ),
-      takeWhile(current => isCreating(current.status), true),
-      take(IMPORT_MAX_POLLS),
-      last(),
+      current => isCreating(current.status),
+      { intervalMs: IMPORT_POLL_MS, maxPolls: IMPORT_MAX_POLLS },
+    ).pipe(
       switchMap(current => {
         if (current.status === 'FAILED') return this.failedImport(current);
         if (isCreating(current.status)) {
@@ -158,7 +147,9 @@ export class CourseImportApi {
   }
 
   /**
-   * Reads an import, with the payload Courses stored for it.
+   * Reads an import, with the payload Courses stored for it. While the creation is still
+   * `QUEUED`/`CREATING` it waits for the terminal state, so a resumed run gets the created course;
+   * a `FAILED` creation throws with its code and violations.
    * @param importId the import UUID
    */
   get(importId: string): Observable<CourseImportResponse> {

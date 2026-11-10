@@ -1,17 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import {
-  last,
-  map,
-  of,
-  switchMap,
-  take,
-  takeWhile,
-  throwError,
-  timer,
-  type Observable,
-} from 'rxjs';
+import { map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { pollUntil } from '../../../../core/http/polling';
 import type { Challenge } from '../../../challenges/types/challenge-response';
 import { challengeListEndpoint } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import { CONTENTS_PATH } from '../../../challenges/theoretical-challenges/data-access/content-catalog.service';
@@ -48,9 +39,9 @@ const COURSE_IMPORT_MATERIAL_REF_HEADER = 'X-Course-Import-Material-Ref';
 /** Roadmap endpoints are served under this prefix; the same one the Roadmap adapter uses. */
 const ROADMAP_PATH = '/roadmap';
 
-/** Polling of the asynchronous sync job: one second, up to two minutes. */
+/** Polling of the asynchronous sync job: one second, up to five minutes. */
 const SYNC_POLL_MS = 1000;
-const SYNC_MAX_POLLS = 120;
+const SYNC_MAX_POLLS = 300;
 
 /** Envelope of the Roadmap responses: the payload sits under `data`. */
 export interface CourseImportRoadmapEnvelope {
@@ -139,17 +130,17 @@ export class CourseImportStepsClient {
   ): Observable<BackendSyncJobResponse> {
     if (job.status === 'FAILED') return this.failedSyncJob(job);
     if (job.status === 'DONE') return of(job);
-    return timer(SYNC_POLL_MS, SYNC_POLL_MS).pipe(
-      switchMap(() =>
-        this.httpService.get<CourseImportSyncJobEnvelope>(
-          `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync/${job.id}`,
-          { context: skipErrorToast() },
-        ),
-      ),
-      map(envelope => envelope.data),
-      takeWhile(current => current.status === 'QUEUED' || current.status === 'RUNNING', true),
-      take(SYNC_MAX_POLLS),
-      last(),
+    return pollUntil(
+      () =>
+        this.httpService
+          .get<CourseImportSyncJobEnvelope>(
+            `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/sections/sync/${job.id}`,
+            { context: skipErrorToast() },
+          )
+          .pipe(map(envelope => envelope.data)),
+      current => current.status === 'QUEUED' || current.status === 'RUNNING',
+      { intervalMs: SYNC_POLL_MS, maxPolls: SYNC_MAX_POLLS },
+    ).pipe(
       switchMap(current =>
         current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),
       ),

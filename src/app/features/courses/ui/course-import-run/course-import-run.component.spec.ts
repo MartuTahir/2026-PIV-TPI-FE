@@ -253,7 +253,7 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).not.toContain('courses.import.run.pendingTitle');
   });
 
-  it('shows the fatal error with Reintentar, and Reintentar resumes the same import', () => {
+  it('shows the fatal error with Reintentar, and Reintentar resumes the same import when the answer was lost', () => {
     render({ submission: SUBMISSION });
     const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;
 
@@ -275,6 +275,29 @@ describe('CourseImportRunComponent', () => {
     retry?.click();
 
     expect(orchestrator.resume).toHaveBeenCalledWith(importId);
+  });
+
+  it('starts a new import when Courses refused the creation, so the retry does not replay it', () => {
+    render({ submission: SUBMISSION });
+    const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;
+
+    orchestrator.current.next(
+      stateOf('interrupted', ELEMENTS_RUNNING, {
+        fatalError: { code: 'COURSE_IMPORT_VALIDATION_FAILED', status: 422 },
+      }),
+    );
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).find(button => button.textContent?.includes('courses.import.run.retry'));
+    retry?.click();
+
+    expect(orchestrator.resume).not.toHaveBeenCalled();
+    expect(orchestrator.start).toHaveBeenCalledTimes(2);
+    const secondId = (orchestrator.start.mock.calls[1]?.[0] as { importId: string }).importId;
+    expect(secondId).not.toBe(importId);
   });
 
   it('resumes an open import by its id and reads its stored document for the pending files', () => {

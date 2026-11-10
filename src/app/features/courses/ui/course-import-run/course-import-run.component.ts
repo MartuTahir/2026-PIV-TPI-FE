@@ -155,6 +155,13 @@ interface PendingFileView {
   readonly files: readonly { readonly name: string; readonly description: string }[];
 }
 
+/** Failures where the import may not exist yet: retrying the same id is safe. */
+const RETRY_SAME_IMPORT = new Set([
+  'COURSE_IMPORT_CREATE_INTERRUPTED',
+  'COURSE_IMPORT_UNREACHABLE',
+  'COURSE_IMPORT_UNEXPECTED',
+]);
+
 /** i18n prefix of every text of the run. */
 const RUN_KEYS = 'courses.import.run';
 
@@ -404,9 +411,19 @@ export class CourseImportRunComponent implements OnInit {
     }
   }
 
-  /** Runs the import again from what Courses recorded, with the same import id. */
+  /**
+   * Runs the import again. A creation refused by Courses stays FAILED for its import id: retrying
+   * that id would replay the same failure. A new document/attempt gets a new id; a lost answer is
+   * resumed with the same id, where the replay is idempotent and does not create a second course.
+   */
   retry(): void {
     if (this.running() || !this.importId) return;
+    const submission = this.submission();
+    const code = this.state().fatalError?.code ?? '';
+    if (submission && this.phase() === 'interrupted' && !RETRY_SAME_IMPORT.has(code)) {
+      this.start(submission);
+      return;
+    }
     this.run(this.orchestrator.resume(this.importId));
   }
 

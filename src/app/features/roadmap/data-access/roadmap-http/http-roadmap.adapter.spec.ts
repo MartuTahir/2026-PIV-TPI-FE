@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, map, of, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
@@ -497,6 +497,29 @@ describe('HttpRoadmapAdapter', () => {
     vi.useRealTimers();
 
     expect(polls).toBe(2);
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('does not cancel a slow poll with the next tick', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    let polls = 0;
+    httpService.getHandler = endpoint => {
+      if (!endpoint.includes('/sections/sync/job-1')) return of(envelope());
+      polls += 1;
+      // The first poll takes 1.5 s: the tick at 2 s must not cancel it.
+      return polls === 1
+        ? timer(1500).pipe(map(() => wrap(DONE_SYNC_JOB)))
+        : of(wrap(DONE_SYNC_JOB));
+    };
+    let names: string[] = [];
+
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+    await vi.advanceTimersByTimeAsync(2600);
+    vi.useRealTimers();
+
+    expect(polls).toBe(1);
     expect(names).toEqual(['Unit']);
   });
 

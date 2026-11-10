@@ -10,18 +10,15 @@ import {
   catchError,
   concatMap,
   from,
-  last,
   map,
   of,
   switchMap,
-  take,
-  takeWhile,
   tap,
   throwError,
-  timer,
   toArray,
 } from 'rxjs';
 
+import { pollUntil } from '../../../../core/http/polling';
 import { skipErrorToast } from '../../../../core/http/http-context-tokens';
 import {
   HttpGenericService,
@@ -200,9 +197,9 @@ function quietRequest(): RequestOptions {
 /** The read of the roadmap a write makes first: its failure is the write's failure. */
 const QUIET_READ: RoadmapReadOptions = { quiet: true };
 
-/** Polling of the asynchronous sync job: one second, up to two minutes. */
+/** Polling of the asynchronous sync job: one second, up to five minutes. */
 const SYNC_POLL_MS = 1000;
-const SYNC_MAX_POLLS = 120;
+const SYNC_MAX_POLLS = 300;
 
 /** Groups of a `group.selection-required` body, in either case the interceptor left them. */
 function availableGroupsOf(body: Record<string, unknown> | undefined): GroupOption[] | undefined {
@@ -454,21 +451,18 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<BackendSyncJobResponse> {
     if (job.status === 'FAILED') return this.failedSyncJob(job);
     if (job.status === 'DONE') return of(job);
-    return timer(SYNC_POLL_MS, SYNC_POLL_MS).pipe(
-      switchMap(() =>
-        this.http.get<ApiResponse<BackendSyncJobResponse>>(
-          `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync/${job.id}`,
-          quietRequest(),
-        ),
-      ),
-      map((response: ApiResponse<BackendSyncJobResponse>) => response.data),
-      takeWhile(
-        (current: BackendSyncJobResponse) =>
-          current.status === 'QUEUED' || current.status === 'RUNNING',
-        true,
-      ),
-      take(SYNC_MAX_POLLS),
-      last(),
+    return pollUntil(
+      () =>
+        this.http
+          .get<ApiResponse<BackendSyncJobResponse>>(
+            `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/sync/${job.id}`,
+            quietRequest(),
+          )
+          .pipe(map((response: ApiResponse<BackendSyncJobResponse>) => response.data)),
+      (current: BackendSyncJobResponse) =>
+        current.status === 'QUEUED' || current.status === 'RUNNING',
+      { intervalMs: SYNC_POLL_MS, maxPolls: SYNC_MAX_POLLS },
+    ).pipe(
       switchMap((current: BackendSyncJobResponse) =>
         current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),
       ),
