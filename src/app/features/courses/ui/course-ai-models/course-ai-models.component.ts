@@ -33,6 +33,7 @@ import {
   PersonalKeyActivation,
   PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
+import { EvaluatorSlot } from '../../../admin/slices/10-llm-models/data-access/evaluator-slots';
 import { FUNCTION_OF_USE } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import {
   CourseFunctionState,
@@ -111,6 +112,8 @@ export class CourseAiModelsComponent {
   readonly activations = input<readonly PersonalKeyActivation[]>([]);
   /** Extra drawer content per function: the personal key controls of the tutor and the generator. */
   readonly drawerExtras = input<Partial<Record<LlmFunction, TemplateRef<unknown>>>>({});
+  /** The three evaluator places, shown read only in the Evaluator drawer; null shows none. */
+  readonly evaluatorPlaces = input<readonly EvaluatorSlot[] | null>(null);
   readonly loading = input(false);
   readonly failed = input(false);
   /** The models behind the cards could not be loaded: the cards stay, without the model name. */

@@ -172,6 +172,23 @@ export class FunctionModelsService {
   }
 
   /**
+   * The three evaluator places: the candidates that hold one, the one in use included. The screen
+   * shows a failure as its load error, so it raises no toast.
+   *
+   * @param when whether to fetch
+   * @returns the evaluator models that hold a candidate place
+   */
+  evaluatorPlacesResource(when: () => boolean): HttpResourceRef<readonly EvaluatorDeployment[]> {
+    return this.http.resource<readonly EvaluatorDeployment[]>(
+      () => (when() ? { url: EVALUATOR_MODELS_BASE, context: quiet() } : undefined),
+      {
+        defaultValue: [],
+        parse: itemsOf<EvaluatorDeployment>,
+      },
+    ) as HttpResourceRef<readonly EvaluatorDeployment[]>;
+  }
+
+  /**
    * A count the screen reads on its own: a failure only leaves the count out, so it raises no toast.
    *
    * @param when whether to fetch

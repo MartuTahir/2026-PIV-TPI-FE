@@ -721,8 +721,16 @@ export function registerLlmKeysMock(app, { requireSession }) {
         }
       : null;
   };
+  // How many of the three evaluator places are taken (the principal counts as one). Start the mock
+  // with MOCK_EVALUATOR_SLOTS=1, 2 or 3 to see the drawer with no candidate, one, or all taken.
+  const takenPlaces = () => Math.min(3, Math.max(1, Number(process.env.MOCK_EVALUATOR_SLOTS) || 3));
   // Candidates with a card (the three slots), as /admin/evaluator-models lists them.
   state.evaluator.slots ??= {};
+  const placeDeployments = () => {
+    const chat = allDeployments().filter(d => d.kind !== 'moderation' && d.kind !== 'embedding');
+    const inUse = chat.filter(d => d.id === state.evaluator.active);
+    return [...inUse, ...chat.filter(d => d.id !== state.evaluator.active)].slice(0, takenPlaces());
+  };
   const candidateView = (d, slot) => ({
     ...evaluatorView(d.id),
     candidate_slot: slot,
@@ -732,19 +740,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
     '/api/llm/admin/evaluator-models',
     route((req, res) =>
       send(res, 200, {
-        items: allDeployments()
-          .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
-          .slice(0, 3)
-          .map((d, index) => candidateView(d, index + 1)),
+        items: placeDeployments().map((d, index) => candidateView(d, index + 1)),
       }),
     ),
   );
   // The candidates a calibration can run with, in the order the list shows them. The calibration
   // mock reads them through `app.locals` to refuse a model that is not one (422).
-  const candidateDeployments = () =>
-    allDeployments()
-      .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
-      .slice(0, 3);
+  const candidateDeployments = () => placeDeployments();
   app.locals.evaluatorCandidateIds = () => candidateDeployments().map(d => d.id);
   // What a course can calibrate with (llm-service B1): the model assigned to the course first, then
   // the one in use on the platform, then the candidates, each with its `source`; and the default
@@ -814,7 +816,11 @@ export function registerLlmKeysMock(app, { requireSession }) {
   );
   app.get(
     '/api/llm/admin/evaluator-models/active',
-    route((req, res) => send(res, 200, evaluatorView(state.evaluator.active))),
+    route((req, res) => {
+      const index = placeDeployments().findIndex(d => d.id === state.evaluator.active);
+      const view = evaluatorView(state.evaluator.active);
+      return send(res, 200, view && index >= 0 ? { ...view, candidate_slot: index + 1 } : view);
+    }),
   );
   app.get(
     '/api/llm/admin/evaluator-models/calibration-target',

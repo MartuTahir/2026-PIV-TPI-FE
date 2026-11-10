@@ -85,6 +85,7 @@ describe('LlmFunctionsPanelComponent', () => {
         credentialName: 'Anthropic',
       }),
       candidate: fakeHttpResource(null),
+      places: fakeHttpResource([]),
       overrides: fakeHttpResource([
         { function: 'TUTOR', courseCohortId: 'c1', activationState: 'ACTIVE' },
       ]),
@@ -108,6 +109,7 @@ describe('LlmFunctionsPanelComponent', () => {
       saveChatModeration: vi.fn(() => of({})),
       activeEvaluatorResource: vi.fn(() => resources['active']),
       evaluatorCandidateResource: vi.fn(() => resources['candidate']),
+      evaluatorPlacesResource: vi.fn(() => resources['places']),
       overridesResource: vi.fn(() => resources['overrides']),
       courseAssignmentsResource: vi.fn(() => resources['assignments']),
       courseDeploymentsResource: vi.fn(() => resources['deployments']),
@@ -1142,6 +1144,30 @@ describe('LlmFunctionsPanelComponent', () => {
       candidateSlot,
     });
 
+    it('thePlaces_listThePrincipalFirst_andKnowWhenTheThreeAreTaken_beforeSaving', () => {
+      render();
+      const inUse = { ...slotted('d3', 3), state: 'ACTIVE' };
+      resources['active'].value.set(inUse);
+      resources['places'].value.set([slotted('d7', 1), inUse]);
+
+      expect(panel.evaluatorSlots()?.map(slot => slot.id)).toEqual(['d3', 'd7']);
+      expect(panel.evaluatorPlacesFull()).toBe(false);
+
+      resources['places'].value.set([slotted('d7', 1), slotted('d8', 2), inUse]);
+
+      expect(panel.evaluatorSlots()?.map(slot => slot.id)).toEqual(['d3', 'd7', 'd8']);
+      expect(panel.evaluatorPlacesFull()).toBe(true);
+      expect(panel.slotRace()).toBe(false);
+    });
+
+    it('aFailedReadOfThePlaces_showsNoBlock_andNeverBlocksSaving', () => {
+      render();
+      resources['places'].error.set(new HttpErrorResponse({ status: 503 }));
+
+      expect(panel.evaluatorSlots()).toBeNull();
+      expect(panel.evaluatorPlacesFull()).toBe(false);
+    });
+
     it('aNewModel_isRegisteredInTheFirstFreeSlot_thenProposedWithTheReturnedId', () => {
       render();
 
@@ -1206,24 +1232,20 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(models['proposeEvaluator']).not.toHaveBeenCalled();
       expect(toast.error).not.toHaveBeenCalled();
       expect(panel.busy().EVALUATOR).toBe(false);
-      const banner = host.querySelector('generic-callout[role="alert"]');
-      expect(banner?.textContent).toContain('Las 3 tarjetas de candidato están ocupadas');
-      expect(banner?.textContent).toContain('descartá uno de los candidatos');
-      // Every slot holder can be dropped from the banner, not only the calibration target; d3 is
-      // the evaluator in use, so it is left out.
-      const rows = banner?.querySelectorAll('.slot-holder') ?? [];
-      expect(rows.length).toBe(2);
-      expect(rows[1]?.textContent).toContain('d8 · Groq');
+      // There is no page banner any more: the card says it inside its drawer (slotRace), and the
+      // places are read again so the block shows who took the last one. d3 is the evaluator in
+      // use, so it is not a holder to drop.
+      expect(host.querySelector('generic-callout[role="alert"]')).toBeNull();
+      expect(panel.slotRace()).toBe(true);
+      expect(panel.slotHolders().map(holder => holder.id)).toEqual(['d7', 'd8']);
+      expect(resources['places'].reload).toHaveBeenCalled();
 
-      const drop = rows[1]?.querySelector('button');
-      expect(drop).toBeTruthy();
-      drop?.click();
+      panel.dropCandidate('d8');
       fixture.detectChanges();
 
       expect(models['dropEvaluatorCandidate']).toHaveBeenCalledWith('d8');
-
-      expect(panel.evaluatorSlotsFull()).toBe(false);
-      expect(host.querySelector('generic-callout[role="alert"]')).toBeNull();
+      expect(panel.slotRace()).toBe(false);
+      expect(resources['places'].reload).toHaveBeenCalledTimes(2);
     });
 
     it('withoutAFreeSlot_neverOffersToDropTheEvaluatorInUse', () => {
@@ -1237,8 +1259,8 @@ describe('LlmFunctionsPanelComponent', () => {
       fixture.detectChanges();
 
       expect(panel.slotHolders().map(holder => holder.id)).toEqual(['d7', 'd8']);
-      const banner = host.querySelector('generic-callout[role="alert"]');
-      expect(banner?.querySelectorAll('.slot-holder').length).toBe(2);
+      expect(host.querySelector('generic-callout[role="alert"]')).toBeNull();
+      expect(panel.slotRace()).toBe(true);
     });
 
     it('aDisabledCandidateOfTheSameModel_isNotReused_aFreeSlotIsTakenInstead', () => {
@@ -1286,7 +1308,7 @@ describe('LlmFunctionsPanelComponent', () => {
         'No se pudo completar la operación',
         'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
       );
-      expect(panel.evaluatorSlotsFull()).toBe(false);
+      expect(panel.slotRace()).toBe(false);
       expect(panel.busy().EVALUATOR).toBe(false);
     });
 

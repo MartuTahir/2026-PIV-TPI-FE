@@ -41,6 +41,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
+import { EvaluatorSlot } from '../../data-access/evaluator-slots';
 import {
   FunctionDraft,
   FunctionSpec,
@@ -51,6 +52,7 @@ import {
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
+import { EvaluatorCandidatesComponent } from '../evaluator-candidates/evaluator-candidates.component';
 import {
   FunctionChatState,
   LlmChatProbeComponent,
@@ -103,6 +105,7 @@ export interface EvaluatorState {
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
+    EvaluatorCandidatesComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -139,6 +142,12 @@ export class LlmFunctionCardComponent {
   /** Courses that override this function (platform variant). */
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
+  /** Evaluator: the rows of "Candidatos (N de 3)"; null when they cannot be shown. */
+  readonly places = input<readonly EvaluatorSlot[] | null>(null);
+  /** Evaluator: the three places are taken, so no model can be proposed. */
+  readonly placesFull = input(false);
+  /** Evaluator: another administrator took the last place while this one was saving. */
+  readonly slotRace = input(false);
   readonly course = input<CourseFunctionState | null>(null);
   /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
   readonly editable = input(true);
@@ -243,6 +252,14 @@ export class LlmFunctionCardComponent {
 
   /** Platform evaluator with a candidate: no selector until it is calibrated or dropped. */
   readonly hasCandidate = computed(() => this.isEvaluator() && !!this.evaluator()?.candidateId);
+
+  /**
+   * Platform evaluator with the three places taken: a model cannot be proposed (the back would
+   * refuse it), so the selector and "Guardar" wait until a candidate is discarded.
+   */
+  readonly proposalBlocked = computed(
+    () => this.isEvaluator() && !this.isCourse() && !this.readOnly() && this.placesFull(),
+  );
 
   /** The course variant shows the selectors once personalized or while personalizing. */
   readonly showSelectors = computed(() => {
