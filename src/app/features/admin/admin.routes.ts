@@ -124,6 +124,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/launch',
         canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
         providers: [platformCalibrationScope()],
         loadComponent: () =>
           import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(

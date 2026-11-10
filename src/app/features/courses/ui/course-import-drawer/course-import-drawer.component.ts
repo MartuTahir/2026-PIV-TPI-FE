@@ -105,6 +105,13 @@ export class CourseImportDrawerComponent {
 
   readonly canApply = computed(() => this.result()?.ok === true);
 
+  /** The reviewed document has a practical, which the Motor creates only once GitHub is linked. */
+  readonly hasPractical = computed(() =>
+    (this.result()?.document?.units ?? []).some(unit =>
+      unit.challenges.some(challenge => challenge.type === 'PRACTICAL'),
+    ),
+  );
+
   /** Issues listed at most; a document with many broken units would otherwise flood the drawer. */
   private static readonly MAX_ISSUE_ROWS = 50;
 

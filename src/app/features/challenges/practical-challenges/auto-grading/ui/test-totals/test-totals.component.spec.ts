@@ -201,6 +201,7 @@ describe('TestTotalsComponent', () => {
     serverErrors?: ServerFieldError[];
     overlapCount?: number;
     errorCardCount?: number;
+    localErrorCount?: number;
     cards?: TestCard[];
   }): void {
     fixture.componentRef.setInput('cards', options.cards ?? [card(1, 100)]);
@@ -209,6 +210,7 @@ describe('TestTotalsComponent', () => {
     fixture.componentRef.setInput('serverErrors', options.serverErrors ?? []);
     fixture.componentRef.setInput('overlapCount', options.overlapCount ?? 0);
     fixture.componentRef.setInput('errorCardCount', options.errorCardCount ?? 0);
+    fixture.componentRef.setInput('localErrorCount', options.localErrorCount ?? 0);
     fixture.detectChanges();
   }
 
@@ -230,6 +232,13 @@ describe('TestTotalsComponent', () => {
     renderValidation({ status: 'valid' });
 
     expect(sandbox()).toBe('Sandbox: sin errores');
+  });
+
+  it('does not say the Sandbox found no errors while a test fails the local validation', () => {
+    renderValidation({ status: 'valid', localErrorCount: 1 });
+
+    expect(sandbox()).not.toBe('Sandbox: sin errores');
+    expect(sandbox()).toContain('Corregí las pruebas marcadas');
   });
 
   it('counts the tests with errors, with the singular, and the overlaps when there are some', () => {

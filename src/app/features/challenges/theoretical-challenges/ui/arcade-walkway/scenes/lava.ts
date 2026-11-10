@@ -13,6 +13,7 @@ export const LAVA_SCENE: SceneArt = {
   characters: [4, 6, 4, 6].map((frames, index) => ({
     idle: { image: `${ART}/lava/characters/npc-${index + 1}-idle.png`, frames },
     portrait: `${ART}/lava/portraits/npc-${index + 1}.png`,
+    facesRight: index === 1,
   })),
   charactersFaceRight: false,
   player: {
@@ -44,6 +45,7 @@ export const LAVA_SCENE: SceneArt = {
       ribbonOutline: '#10141c',
     },
   },
+  matchingBaseHeight: 15,
   props: {
     // One art pixel is 2 background pixels of the 240 px cavern: 100 / 240 × 2.
     pixel: 0.833,
@@ -52,8 +54,8 @@ export const LAVA_SCENE: SceneArt = {
     plank: `${ART}/lava/props/plank.png`,
     bottle: `${ART}/lava/props/bottle.png`,
     anchor: `${ART}/lava/props/anchor.png`,
-    box: `${ART}/lava/props/box.png`,
-    barrel: `${ART}/lava/props/barrel.png`,
+    box: `${ART}/lava/props/matching-item.png`,
+    barrel: `${ART}/lava/props/matching-base.png`,
   },
   terrain: {
     // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.

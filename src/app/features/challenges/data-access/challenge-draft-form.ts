@@ -90,14 +90,44 @@ export function createChallengeDraftForm() {
     languageCatalog.languages().map(language => ({ value: language.code, label: language.name })),
   );
   /**
-   * Types the form has a flow for that the technology catalog publishes for the resolved language
+   * The one language the ticked technologies stand for, or null when they name none or several. It is read
+   * from what is ticked now, so the modalities offered never depend on which answer arrived last.
+   */
+  const pickedLanguage = computed<string | null>(() => {
+    const options = selection.options();
+    const languages = new Set(
+      selection.selection().flatMap(id => {
+        const language = options.find(option => option.id === id)?.language;
+        return language ? [language] : [];
+      }),
+    );
+    return languages.size === 1 ? ([...languages][0] ?? null) : null;
+  });
+  /**
+   * The language the modalities are narrowed by: the one the ticked technologies stand for, or else the one the
+   * resolver answered for exactly this pick. Never the last answer received for an earlier pick.
+   */
+  const modalityLanguage = computed<string | null>(
+    () =>
+      pickedLanguage() ?? (selection.resolved() ? (selection.result()?.language ?? null) : null),
+  );
+  /**
+   * Types the form has a flow for that the technology catalog publishes for the language of the pick
    * (`challenge_types`); which language accepts which type is never decided here. SQL has no
    * project to build: besides the query it only offers the inline modalities (bug hunting and code
    * completion), where SQL is the language of the one file the student reads.
    */
   const creatableTypes = computed<readonly PracticalChallengeType[]>(() => {
-    const language = programmingLanguage();
-    const published = publishedChallengeTypes(selection.options(), language);
+    const language = modalityLanguage();
+    // With no language to narrow by (nothing ticked, or an unresolved mixed pick) every modality the
+    // catalog publishes is offered: the list never stays narrowed by a pick that is no longer there.
+    const published = language
+      ? publishedChallengeTypes(selection.options(), language)
+      : new Set(
+          selection
+            .options()
+            .flatMap(option => option.combinations.map(pair => pair.challengeType)),
+        );
     const publishedForForm = FORM_PRACTICAL_TYPES.filter(value => published.has(value));
     return language === String(ProgrammingLanguage.Sql)
       ? publishedForForm.filter(
@@ -108,13 +138,40 @@ export function createChallengeDraftForm() {
   /** Whether the catalog publishes the type for the resolved language and the form has its flow. */
   const isCreatableType = (value: string): value is PracticalChallengeType =>
     (creatableTypes() as readonly string[]).includes(value);
+  /**
+   * The modalities the select offers: every one the form has a flow for, at all times and in the form's own order.
+   * The modality is chosen first and the technologies follow from it, so the list never narrows with what is
+   * ticked. A modality that the ticked technologies do not take says so in words (this only happens when the
+   * modality was set by something other than the select, such as a saved challenge).
+   */
   const practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     i18n.lang();
-    return creatableTypes().map(value => ({
-      value,
-      label: i18n.t('contentPage.type.' + value),
-    }));
+    const taken: readonly string[] = creatableTypes();
+    const hasPick = selection.selection().length > 0;
+    return FORM_PRACTICAL_TYPES.map(value => {
+      const label = i18n.t('contentPage.type.' + value);
+      return {
+        value,
+        label:
+          !hasPick || taken.includes(value)
+            ? label
+            : i18n.t('technologySelector.modalityUnavailable', { type: label }),
+      };
+    });
   });
+  /**
+   * The author picks a modality in the select: it becomes the modality and the ticked technologies are cleared,
+   * because the technologies on offer depend on it. Choosing the modality already chosen changes nothing. Loading a
+   * saved challenge or a route sets the modality directly and keeps its technologies, so it does not come here.
+   *
+   * @param value the modality the author chose
+   */
+  const chooseModality = (value: string): void => {
+    if (value === practicalType()) return;
+    practicalType.set(value);
+    selection.replace([]);
+    pendingType.set(null);
+  };
   /** Name of a modality, as the selector shows it. */
   const typeLabel = (value: string): string => i18n.t('contentPage.type.' + value);
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
@@ -144,10 +201,6 @@ export function createChallengeDraftForm() {
     if (!selection.resolved() || !answer) return undefined;
     return toChallengeComposition(answer, selection.chosenStackId());
   });
-  /** The pick resolves to SQL: a query, unless an inline modality reads it as one file. */
-  const sqlResolved = computed(
-    () => selection.result()?.language === String(ProgrammingLanguage.Sql),
-  );
 
   /** Catalog technologies an imported language and frontend kind name; the resolver judges them. */
   const technologiesFor = (language: string, kind: string | null | undefined): string[] => {
@@ -394,15 +447,8 @@ export function createChallengeDraftForm() {
     const chosen = practicalType();
     untracked(() => selection.challengeType.set(chosen));
   });
-  // Picking a technology the chosen modality does not accept (SQL under algorithms) moves the
-  // modality to one it accepts, so the pick and the modality are never a circular restriction.
-  effect(() => {
-    const chosen = selection.challengeType();
-    if (!chosen || !(FORM_PRACTICAL_TYPES as readonly string[]).includes(chosen)) return;
-    untracked(() => {
-      if (practicalType() !== chosen) practicalType.set(chosen);
-    });
-  });
+  // The modality is the author's: no pick, answer or untick writes it. `practicalType` is the only
+  // owner and the store only reads it (effect above), so there is no second copy to fall out of step.
   // A resolved language that does not offer the chosen modality (a query technology only offers
   // the query) never swaps it silently: the author confirms the replacement or changes the pick.
   effect(() => {
@@ -415,25 +461,6 @@ export function createChallengeDraftForm() {
           ? (creatable[0] ?? null)
           : null,
       );
-    });
-  });
-  // A challenge written in SQL is a query unless the modality is an inline one (bug hunting, code
-  // completion), where SQL is the language of the file: the inline modality stays. A pick that is no
-  // longer SQL never leaves the query modality behind (it would narrow every language offered).
-  // Only an answer judges it: while a modality change is asked again, the pick has no language yet,
-  // and reading that as "not SQL" would drop the query modality the author just chose.
-  effect(() => {
-    if (selection.state() !== 'answered') return;
-    const isQuery = sqlResolved();
-    const picked = selection.selection();
-    const chosen = practicalType();
-    const query = String(PracticalChallengeType.SqlQuery);
-    untracked(() => {
-      if (isQuery && chosen !== query && !isInlineType(chosen)) {
-        practicalType.set(PracticalChallengeType.SqlQuery);
-      } else if (!isQuery && picked.length > 0 && chosen === query) {
-        practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-      }
     });
   });
 
@@ -458,6 +485,7 @@ export function createChallengeDraftForm() {
     creatableTypes,
     isCreatableType,
     practicalTypeOptions,
+    chooseModality,
     typeLabel,
     composition,
     technologiesFor,

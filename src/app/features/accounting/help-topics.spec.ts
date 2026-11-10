@@ -34,7 +34,11 @@ describe('staff economy and catalog help', () => {
   for (const [topics, sources] of sets) {
     for (const topic of Object.values(topics)) {
       it(`has "${topic.id}" in the three languages, brief and with a source`, () => {
-        const keys = [topic.titleKey, ...topic.stepKeys];
+        const keys = [
+          topic.titleKey,
+          ...topic.stepKeys,
+          ...(topic.staffKey ? [topic.staffKey] : []),
+        ];
         for (const dictionary of [es, en, pt]) {
           expect(keys.filter(key => textOf(dictionary, key) === '')).toEqual([]);
         }
@@ -63,7 +67,7 @@ describe('ACCOUNTING_HELP_TOPICS', () => {
 
   for (const topic of topics) {
     it(`has the title and each step of "${topic.id}" written in Spanish and in English`, () => {
-      const keys = [topic.titleKey, ...topic.stepKeys];
+      const keys = [topic.titleKey, ...topic.stepKeys, ...(topic.staffKey ? [topic.staffKey] : [])];
       expect(keys.filter(key => textOf(es, key) === '')).toEqual([]);
       expect(keys.filter(key => textOf(en, key) === '')).toEqual([]);
     });
@@ -83,7 +87,11 @@ describe('ACCOUNTING_HELP_TOPICS', () => {
   });
 
   it('does not repeat the id or the keys of another topic', () => {
-    const keys = topics.flatMap(topic => [topic.titleKey, ...topic.stepKeys]);
+    const keys = topics.flatMap(topic => [
+      topic.titleKey,
+      ...topic.stepKeys,
+      ...(topic.staffKey ? [topic.staffKey] : []),
+    ]);
     expect(new Set(topics.map(topic => topic.id)).size).toBe(topics.length);
     expect(new Set(keys).size).toBe(keys.length);
   });

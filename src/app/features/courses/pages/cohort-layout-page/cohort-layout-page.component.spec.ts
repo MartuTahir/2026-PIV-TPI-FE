@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, vi } from 'vitest';
+import { beforeEach, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -102,9 +102,16 @@ describe('CohortLayoutPageComponent', () => {
     }),
   };
 
+  let balancesFailed = false;
+  const balances = { userId: 'prof-1', courses: [] };
   const accountingStub = {
     userAccounting: {
-      value: signal({ userId: 'prof-1', courses: [] }),
+      hasValue: (): boolean => !balancesFailed,
+      // Like a resource in error, `value()` throws when the balances failed.
+      value: (): typeof balances => {
+        if (balancesFailed) throw new Error('balances failed');
+        return balances;
+      },
     },
   };
 
@@ -120,6 +127,7 @@ describe('CohortLayoutPageComponent', () => {
   };
 
   beforeEach(async () => {
+    balancesFailed = false;
     can.mockReset();
     can.mockReturnValue(true);
     await TestBed.configureTestingModule({
@@ -142,6 +150,16 @@ describe('CohortLayoutPageComponent', () => {
     router = TestBed.inject(Router);
 
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
+  });
+
+  it('has no student stats, and does not throw, while the balances are in error', () => {
+    balancesFailed = true;
+    Object.defineProperty(facade, 'isStudent', { value: signal(true) });
+    facade.cohort.set(mockCohort);
+
+    const page = TestBed.createComponent(CohortLayoutPageComponent);
+
+    expect(page.componentInstance.studentStats()).toBeNull();
   });
 
   it('hides from the nav the tabs whose permission the pack lacks and the ones the sidebar has', () => {
@@ -334,7 +352,24 @@ describe('CohortLayoutPageComponent', () => {
     expect(lastNavigated).toEqual(['/courses']);
   });
 
-  it('opens the question bank of the course from the "Administrar curso" menu of the header', () => {
+  it.each([true, false])('passes the bank capability to the header: %s', allowed => {
+    can.mockImplementation(capability => capability === 'readTheoreticalBank' && allowed);
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const header = fixture.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+      .componentInstance as CohortProfessorHeaderComponent;
+
+    expect(header.canOpenQuestionBank()).toBe(allowed);
+    expect(
+      Boolean((fixture.nativeElement as HTMLElement).querySelector('.question-bank-button')),
+    ).toBe(allowed);
+    expect(can).toHaveBeenCalledWith('readTheoreticalBank');
+  });
+
+  it('opens the question bank of the course from the header', () => {
     let lastNavigated: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
       lastNavigated = [...commands];

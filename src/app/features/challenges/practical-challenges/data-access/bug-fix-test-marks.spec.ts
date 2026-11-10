@@ -215,3 +215,169 @@ describe('bugFixTestMarks', () => {
     expect(marks.map(mark => [mark.from, mark.to])).toEqual([[2, 11]]);
   });
 });
+
+describe('bugFixTestMarks for a Vitest file', () => {
+  const TS_PATH = 'tests/hidden/boundary.test.ts';
+  const TS_SOURCE = [
+    "import { describe, expect, it } from 'vitest';", // 1
+    "import { shippingCostCents } from '../src/shipping.js';", // 2
+    '', // 3
+    "describe('free shipping threshold', () => {", // 4
+    "  it('a cart exactly at the threshold ships for free', () => {", // 5
+    '    expect(shippingCostCents(5000, false)).toBe(0);', // 6
+    '  });', // 7
+    '', // 8
+    "  it('one cent below the threshold still pays the standard fee', () => {", // 9
+    '    if (true) {', // 10
+    '      expect(shippingCostCents(4999, false)).toBe(799);', // 11
+    '    }', // 12
+    '  });', // 13
+    '});', // 14
+  ].join('\n');
+
+  const FAILING =
+    'hidden/boundary.test.ts#free shipping threshold > a cart exactly at the threshold ships for free#0';
+  const PASSING =
+    'hidden/boundary.test.ts#free shipping threshold > one cent below the threshold still pays the standard fee#2';
+
+  it('marks each case by the title of its it, from the call to its closing brace', () => {
+    const marks = bugFixTestMarks(TS_PATH, TS_SOURCE, run([FAILING], [PASSING]), LABELS);
+
+    expect(marks).toEqual([
+      { from: 5, to: 7, label: 'Detecta el bug', tone: 'danger' },
+      { from: 9, to: 13, label: 'Ya pasa', tone: 'success' },
+    ]);
+  });
+
+  it('reads a backslash path and a visible suite', () => {
+    const visible = [
+      "describe('shipping cost', () => {",
+      "  it('a small cart pays the standard fee', () => {",
+      '    expect(1).toBe(1);',
+      '  });',
+      '});',
+    ].join('\n');
+    const marks = bugFixTestMarks(
+      String.raw`visible\shipping.test.ts`,
+      visible,
+      run([], ['visible/shipping.test.ts#shipping cost > a small cart pays the standard fee#0']),
+      LABELS,
+    );
+
+    expect(marks).toEqual([{ from: 2, to: 4, label: 'Ya pasa', tone: 'success' }]);
+  });
+
+  it('skips cases of another suite, of a file that does not hold them, and titles it cannot find', () => {
+    expect(
+      bugFixTestMarks('tests/hidden/other.test.ts', TS_SOURCE, run([FAILING], [PASSING]), LABELS),
+    ).toEqual([]);
+    expect(
+      bugFixTestMarks(
+        TS_PATH,
+        TS_SOURCE,
+        run(['hidden/boundary.test.ts#suite > not here#0'], []),
+        LABELS,
+      ),
+    ).toEqual([]);
+    expect(bugFixTestMarks(TS_PATH, TS_SOURCE, run(['not-a-case'], []), LABELS)).toEqual([]);
+  });
+
+  it('prefers a failure when a title repeats, and marks a one-line case on its line', () => {
+    const source = "it('same', () => expect(1).toBe(1));\n";
+    const marks = bugFixTestMarks(
+      'visible/a.test.ts',
+      source,
+      run(['visible/a.test.ts#same#1'], ['visible/a.test.ts#same#0']),
+      LABELS,
+    );
+
+    expect(marks).toEqual([{ from: 1, to: 1, label: 'Detecta el bug', tone: 'danger' }]);
+  });
+
+  it('does not count braces inside strings or comments of the test', () => {
+    const source = [
+      "it('braces', () => {",
+      "  expect(text).toBe('}');", // a brace in a string
+      '  // }',
+      '});',
+    ].join('\n');
+
+    expect(
+      bugFixTestMarks('visible/b.test.ts', source, run(['visible/b.test.ts#braces#0'], []), LABELS),
+    ).toEqual([{ from: 1, to: 4, label: 'Detecta el bug', tone: 'danger' }]);
+  });
+});
+
+describe('bugFixTestMarks for repeated Vitest titles', () => {
+  const marksOf = (
+    source: string,
+    failing: string[],
+    passing: string[],
+  ): ReturnType<typeof bugFixTestMarks> =>
+    bugFixTestMarks('tests/hidden/a.test.ts', source, run(failing, passing), LABELS);
+
+  it('tells apart the same title in two describe blocks by its full name', () => {
+    const source = [
+      "describe('A', () => {", // 1
+      "  it('same', () => {});", // 2
+      '});', // 3
+      "describe('B', () => {", // 4
+      "  it('same', () => {});", // 5
+      '});', // 6
+    ].join('\n');
+
+    expect(
+      marksOf(source, ['hidden/a.test.ts#B > same#1'], ['hidden/a.test.ts#A > same#0']),
+    ).toEqual([
+      { from: 2, to: 2, label: 'Ya pasa', tone: 'success' },
+      { from: 5, to: 5, label: 'Detecta el bug', tone: 'danger' },
+    ]);
+  });
+
+  it('follows nested describe blocks', () => {
+    const source = [
+      "describe('outer', () => {", // 1
+      "  describe('inner', () => {", // 2
+      "    it('works', () => {", // 3
+      '      expect(1).toBe(1);', // 4
+      '    });', // 5
+      '  });', // 6
+      "  it('works', () => {});", // 7
+      '});', // 8
+    ].join('\n');
+
+    expect(
+      marksOf(
+        source,
+        ['hidden/a.test.ts#outer > inner > works#0'],
+        ['hidden/a.test.ts#outer > works#1'],
+      ),
+    ).toEqual([
+      { from: 3, to: 5, label: 'Detecta el bug', tone: 'danger' },
+      { from: 7, to: 7, label: 'Ya pasa', tone: 'success' },
+    ]);
+  });
+
+  it('marks nothing when two calls have the same full name, instead of attaching a result to a guess', () => {
+    const source = [
+      "describe('A', () => {",
+      "  it('same', () => {});",
+      "  it('same', () => {});",
+      '});',
+    ].join('\n');
+
+    expect(marksOf(source, ['hidden/a.test.ts#A > same#0'], [])).toEqual([]);
+  });
+
+  it('does not read a title that only appears in a string or a comment as a test', () => {
+    const source = [
+      'const note = "it(\'quoted\', () => {})";', // 1
+      "// it('quoted', () => {})", // 2
+      "it('quoted', () => {});", // 3
+    ].join('\n');
+
+    expect(marksOf(source, ['hidden/a.test.ts#quoted#0'], [])).toEqual([
+      { from: 3, to: 3, label: 'Detecta el bug', tone: 'danger' },
+    ]);
+  });
+});

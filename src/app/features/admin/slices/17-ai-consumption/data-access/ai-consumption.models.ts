@@ -204,6 +204,16 @@ export interface CredentialsConsumption {
   /** Period the spending was asked for [4.17.0]. */
   period?: ConsumptionPeriod;
   items: CredentialFunds[];
+  /** Present when the admin query requested server-side paging. */
+  page?: { number: number; size: number; totalItems: number; totalPages: number };
+}
+
+/** Server-side filter, ordering and page for admin credential balances. */
+export interface CredentialsQuery extends ConsumptionFilters {
+  page: number;
+  size: number;
+  q: string;
+  sort: string;
 }
 
 /** `GET /api/llm/admin/consumption/providers` [3.6.0]. Providers without usage are left out. */
