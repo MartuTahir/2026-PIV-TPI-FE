@@ -65,7 +65,11 @@ import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.gua
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { supportsStatementPreview } from '../../data-access/statement-preview';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
-import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
+import {
+  BACKEND_COMPONENT_ROOT,
+  monacoLanguageForPath,
+  validLanguageTestPath,
+} from '../../data-access/language-registry';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
 import {
   authoringTemplatePaths,
@@ -2958,8 +2962,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (!challenge?.stackId?.trim()) return '';
     const underComponents =
       challenge.componentsLayout === true ||
-      this.draftFiles().some(file => file.path.startsWith('components/api/'));
-    return underComponents ? 'components/api' : '';
+      this.draftFiles().some(file => file.path.startsWith(`${BACKEND_COMPONENT_ROOT}/`));
+    return underComponents ? BACKEND_COMPONENT_ROOT : '';
   });
 
   readonly frontendKindLabel = computed<string | null>(() => {

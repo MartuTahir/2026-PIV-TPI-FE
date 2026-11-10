@@ -10768,7 +10768,7 @@
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requires {{ technology }}: the challenge is already built with another technology.",
       "PERSISTENCE_CONFLICT": "This stack does not include the database you already chose.",
-      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING does not support Spring Boot with in-memory H2."
+      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING does not support a stack with in-memory H2."
     }
   },
   "teachingDestination": {

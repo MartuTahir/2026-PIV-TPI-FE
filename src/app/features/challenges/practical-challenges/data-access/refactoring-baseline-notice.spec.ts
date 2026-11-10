@@ -611,6 +611,35 @@ describe('refactoringDraftPreviewProblem', () => {
     ).toEqual({ path: 'tests/src/test/java/ar/edu/utn/hidden/' });
   });
 
+  it('does not count a private test as the production source', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('pom.xml'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+      )?.key,
+    ).toContain('previewLimits.source');
+  });
+
+  it('requires the production source under the backend component', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('tests/components/api/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      )?.key,
+    ).toContain('previewLimits.source');
+  });
+
   it('still rejects unsafe paths, oversized drafts and drafts without sources', () => {
     expect(refactoringDraftPreviewProblem([file('../A.java')], java)?.key).toContain(
       'previewUnsafePath',

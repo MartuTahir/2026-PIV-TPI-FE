@@ -291,6 +291,22 @@ const isLanguageSource = (path: string, language: LanguageDefinition): boolean =
   return language.extensions.some(extension => normalized.endsWith(`.${extension.toLowerCase()}`));
 };
 
+/** Whether a file is a production source, not a test and under the project root the backend checks. */
+const isProductionSource = (
+  file: WorkspaceFileDto,
+  language: LanguageDefinition,
+  backendRoot: string,
+): boolean => {
+  if (file.content.trim().length === 0) return false;
+  const path = normalizePath(file.path);
+  if (isRefactoringTestFile(path, language)) return false;
+  if (backendRoot) {
+    const root = normalizePath(backendRoot).replace(/\/+$/, '');
+    if (!root || !path.startsWith(`${root}/`)) return false;
+  }
+  return isLanguageSource(path, language);
+};
+
 /** Hidden-tests folder of the backend component, or null for a root-layout project. */
 const componentTestsRoot = (backendRoot: string): string | null => {
   const root = normalizePath(backendRoot).replace(/\/+$/, '');
@@ -375,7 +391,7 @@ export function refactoringDraftPreviewProblem(
   if (nestedProductionTest) {
     return { key: `${KEY}.previewTestPath`, params: { path: nestedProductionTest.path } };
   }
-  if (!files.some(file => isLanguageSource(file.path, language))) {
+  if (!files.some(file => isProductionSource(file, language, backendRoot))) {
     return { key: `${KEY}.previewLimits.source`, params: {} };
   }
   if (!files.some(file => isPrivateTestFile(file, language, backendRoot))) {
