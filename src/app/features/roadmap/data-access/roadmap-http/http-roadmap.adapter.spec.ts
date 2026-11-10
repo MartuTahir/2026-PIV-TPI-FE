@@ -518,11 +518,8 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
-  it('carries the sections a sync refused for short titles, so the editor can offer to rename them', () => {
-    const sections = [
-      { sectionId: 's-1', title: 'a', position: 1 },
-      { sectionId: 's-2', title: 'bb', position: 3 },
-    ];
+  it('carries the named params of a rejected sync, so the screen can explain it', () => {
+    const params = { name: 'Unidad II', position: 1 };
     httpService.post = <T>(): Observable<T> =>
       throwError(
         () =>
@@ -531,9 +528,9 @@ describe('HttpRoadmapAdapter', () => {
             error: {
               title: 'Bad Request',
               detail:
-                'La sección «a» (posición 1) de Materias tiene un título de menos de 3 caracteres.',
-              code: 'ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT',
-              params: { min: '3', title: 'a', sectionId: 's-1', position: 1, count: 2, sections },
+                'Courses devolvió la unidad Unidad II en la posición 1, que está inválida o repetida.',
+              code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+              params,
             },
           }),
       );
@@ -541,9 +538,8 @@ describe('HttpRoadmapAdapter', () => {
     adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
 
     expect(failure?.status).toBe(400);
-    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_TITLE_TOO_SHORT');
-    expect(failure?.params['count']).toBe(2);
-    expect(failure?.params['sections']).toEqual(sections);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
+    expect(failure?.params).toEqual(params);
   });
 
   it('saves rules through PATCH /rules as a one-level tree', () => {
