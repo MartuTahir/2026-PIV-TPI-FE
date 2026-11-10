@@ -322,6 +322,14 @@ interface TechnologyRow {
   readonly radio: GenericRadioOption[];
 }
 
+/** One technology of the summary beside the generation: its catalog id, icon and role. */
+interface TechnologySummaryRow {
+  readonly id: string;
+  readonly iconId: string;
+  readonly name: string;
+  readonly role: string;
+}
+
 /** Where the challenge comes from: written here, or one the teacher already has. */
 type ChallengeSource = 'new' | 'existing' | 'replacement';
 
@@ -1467,31 +1475,39 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const key = 'challengeNodeCreate.content.practical.modalities.' + this.form.practicalType();
     return this.i18n.has(key) ? this.i18n.t(key) : '';
   });
-  /** What generating creates, as the review will show it: it follows the pick as it changes. */
-  readonly generateSummary = computed<GenericDataItem[]>(() => {
+  /**
+   * The technologies the challenge is made of, one row each: the name the catalog gives it, the
+   * icon of its row and what it runs as. Same data the joined line carried, laid out to read.
+   */
+  readonly technologySummary = computed<readonly TechnologySummaryRow[]>(() => {
     this.i18n.lang();
-    const t = (key: string): string => this.i18n.t(key);
     const result = this.form.selection.resolved() ? this.form.selection.result() : undefined;
     // A single-language challenge is never run: its file is solved in the browser, whatever role
     // the resolver names for the language.
     const inline = this.form.selection.singleTechnology();
-    const runs = (result?.components ?? [])
-      .map(component => {
-        const role = `technologySelector.role.${inline ? 'INLINE' : component.role}`;
-        return `${this.technologyName(component.technology)} · ${
-          this.i18n.has(role) ? t(role) : component.role
-        }`;
-      })
-      .join(' · ');
-    // Only what the card beside does not show: how it runs, and how it is left.
+    return (result?.components ?? []).map(component => {
+      const role = `technologySelector.role.${inline ? 'INLINE' : component.role}`;
+      const picked = this.technologyPick().find(row => row.id === component.technology);
+      return {
+        id: component.technology,
+        iconId: picked?.iconId ?? component.technology,
+        name: this.technologyName(component.technology),
+        role: this.i18n.has(role) ? this.i18n.t(role) : component.role,
+      };
+    });
+  });
+  /** Whether the summary lists technologies, waits for the resolver or has none to show. */
+  readonly technologySummaryState = computed<'ready' | 'pending' | 'empty'>(() => {
+    if (this.technologySummary().length) return 'ready';
+    return this.form.selection.selection().length ? 'pending' : 'empty';
+  });
+  /** How the challenge is left once generated: the one line that is not about a technology. */
+  readonly generateOutcome = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
     return [
       {
-        label: t('challengeNodeCreate.content.practical.runs'),
-        value: runs || t('challengeNodeCreate.content.practical.runsPending'),
-      },
-      {
-        label: t('challengeNodeCreate.content.practical.starts'),
-        value: t('challengeNodeCreate.content.practical.startsDraft'),
+        label: this.i18n.t('challengeNodeCreate.content.practical.starts'),
+        value: this.i18n.t('challengeNodeCreate.content.practical.startsDraft'),
       },
     ];
   });

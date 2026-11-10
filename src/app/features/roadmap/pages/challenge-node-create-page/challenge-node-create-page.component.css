@@ -507,6 +507,70 @@ app-challenge-node-create-page .cn-generate {
   gap: var(--space-3);
 }
 
+/* The summary beside the generation: one row per technology with its role, then how it is left.
+   The rows take the card's width instead of one joined line, and wrap their text on narrow ones. */
+app-challenge-node-create-page .cn-generate-summary {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-summary-block {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+app-challenge-node-create-page .cn-summary-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+app-challenge-node-create-page .cn-summary-tech {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--tpi-border);
+  border-radius: 8px;
+  background: var(--tpi-border);
+  overflow: hidden;
+}
+
+app-challenge-node-create-page .cn-summary-tech li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--tpi-surface-2);
+}
+
+app-challenge-node-create-page .cn-summary-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+app-challenge-node-create-page .cn-summary-empty {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+@media (width <= 30rem) {
+  app-challenge-node-create-page .cn-summary-tech li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  app-challenge-node-create-page .cn-summary-tech li generic-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
 app-challenge-node-create-page .cn-generate-error {
   display: flex;
   align-items: center;

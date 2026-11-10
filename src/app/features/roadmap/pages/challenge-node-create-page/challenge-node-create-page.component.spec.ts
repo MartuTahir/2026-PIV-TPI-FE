@@ -34,6 +34,7 @@ import type {
 import {
   type FakeTechnologySelectionStore,
   provideFakeTechnologySelection,
+  resolvedSelection,
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
@@ -3306,5 +3307,76 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
       ['/challenges', 'practical', 'edit', CREATED.id],
       expect.anything(),
     );
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — technology summary', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const rows = (): readonly string[] =>
+    [...host().querySelectorAll('.cn-summary-tech li')].map(row => row.textContent?.trim() ?? '');
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+    reachPracticalContent();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  });
+
+  it('says no technology is picked, instead of an empty box', () => {
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    selection.replace([]);
+    selection.result.set(undefined);
+    selection.state.set('idle');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.cn-summary-tech')).toBeNull();
+    expect(host().querySelector('.cn-summary-empty')?.textContent).toContain(
+      'Todavía no elegiste tecnologías',
+    );
+  });
+
+  it('lists one technology in its own row, with the role it runs as', () => {
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    selection.resolveAs(
+      resolvedSelection(['java'], {
+        components: [{ technology: 'java', role: 'BACKEND', runtime: 'JVM' }],
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('Java');
+    expect(rows()[0]).toContain('Se ejecuta como backend');
+  });
+
+  it('keeps one row per technology, in the resolver order, with names that do not fit', () => {
+    const selection = page.form.selection as unknown as FakeTechnologySelectionStore;
+    const components = [
+      'postgresql',
+      'spring-boot-backend-with-a-very-long-name',
+      'angular-frontend-with-a-very-long-name-too',
+      'sql',
+      'a-fifth-technology-with-a-long-name',
+      'a-sixth-technology-with-a-long-name',
+    ].map((technology, index) => ({
+      technology,
+      role: index % 2 === 0 ? 'BACKEND' : 'FRONTEND',
+      runtime: 'runtime',
+    }));
+    selection.resolveAs(
+      resolvedSelection(
+        components.map(component => component.technology),
+        { components },
+      ),
+    );
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(components.length);
+    components.forEach((component, index) => {
+      expect(rows()[index]).toContain(component.technology);
+    });
+    expect(page.technologySummaryState()).toBe('ready');
   });
 });

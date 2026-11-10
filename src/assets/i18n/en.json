@@ -38652,6 +38652,7 @@
         "resolved": "Combination verified",
         "runs": "How it runs",
         "runsPending": "Confirmed once the technologies are verified",
+        "noTechnologies": "You have not chosen any technologies yet.",
         "starts": "Stays",
         "startsDraft": "As a draft, with its node hidden",
         "modalities": {

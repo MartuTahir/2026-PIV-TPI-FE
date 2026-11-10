@@ -38652,6 +38652,7 @@
         "resolved": "Combinación verificada",
         "runs": "Cómo se ejecuta",
         "runsPending": "Se confirma al verificar las tecnologías",
+        "noTechnologies": "Todavía no elegiste tecnologías.",
         "starts": "Queda",
         "startsDraft": "En borrador, con su nodo oculto",
         "modalities": {

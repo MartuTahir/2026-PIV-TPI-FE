@@ -976,11 +976,39 @@
                     stack
                   >
                     <div class="cn-generate">
-                      <generic-data-list
-                        class="cn-generate-summary"
-                        [items]="generateSummary()"
-                        [columns]="1"
-                      />
+                      <div class="cn-generate-summary">
+                        <div class="cn-summary-block">
+                          <span class="cn-summary-label" id="cnSummaryTechLabel">
+                            {{ 'challengeNodeCreate.content.practical.runs' | t }}
+                          </span>
+                          @switch (technologySummaryState()) {
+                            @case ('ready') {
+                              <ul class="cn-summary-tech" aria-labelledby="cnSummaryTechLabel">
+                                @for (row of technologySummary(); track row.id) {
+                                  <li>
+                                    <app-technology-icon [technologyId]="row.iconId" />
+                                    <span class="cn-summary-name">{{ row.name }}</span>
+                                    <generic-badge tone="neutral" appearance="soft" size="sm">
+                                      {{ row.role }}
+                                    </generic-badge>
+                                  </li>
+                                }
+                              </ul>
+                            }
+                            @case ('pending') {
+                              <p class="cn-summary-empty">
+                                {{ 'challengeNodeCreate.content.practical.runsPending' | t }}
+                              </p>
+                            }
+                            @default {
+                              <p class="cn-summary-empty">
+                                {{ 'challengeNodeCreate.content.practical.noTechnologies' | t }}
+                              </p>
+                            }
+                          }
+                        </div>
+                        <generic-data-list [items]="generateOutcome()" [columns]="1" />
+                      </div>
                       @switch (practicalGeneration()) {
                         @case ('checking') {
                           <generic-spinner
