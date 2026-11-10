@@ -1,3 +1,44 @@
 :host {
   display: block;
 }
+
+.ai-status {
+  display: grid;
+  gap: var(--tpi-space-3, 0.75rem);
+  margin-block-end: var(--tpi-space-4, 1rem);
+}
+
+.ai-status-title {
+  margin: 0;
+  color: var(--tpi-text);
+}
+
+.ai-status-list {
+  display: grid;
+  gap: var(--tpi-space-3, 0.75rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-status-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tpi-space-2, 0.5rem);
+  padding: var(--tpi-space-3, 0.75rem);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md, 0.5rem);
+  background: var(--tpi-surface);
+}
+
+.ai-status-name {
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+.ai-status-line {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}

@@ -25,6 +25,7 @@ import {
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { LlmFunctionCardComponent } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CourseAiFunction } from '../../data-access/personal-key-row.models';
 import { CourseAiPanelComponent } from './course-ai-panel.component';
 
 const MY_KEY: ProviderCard = {
@@ -44,6 +45,7 @@ describe('CourseAiPanelComponent', () => {
   let activations: FakeResource<readonly PersonalKeyActivation[]>;
   let cards: FakeResource<readonly ProviderCard[]>;
   let assignments: FakeResource<readonly CourseAssignment[]>;
+  let aiFunctions: FakeResource<readonly CourseAiFunction[]>;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -52,8 +54,10 @@ describe('CourseAiPanelComponent', () => {
     keys: readonly ProviderCard[] = [MY_KEY],
     current: readonly PersonalKeyActivation[] = [],
     test?: () => Observable<unknown>,
+    functions: readonly CourseAiFunction[] = [],
   ): HTMLElement {
     activations = fakeResource<readonly PersonalKeyActivation[]>(current);
+    aiFunctions = fakeResource<readonly CourseAiFunction[]>(functions);
     cards = fakeResource<readonly ProviderCard[]>(keys);
     assignments = fakeResource<readonly CourseAssignment[]>([]);
     deployments = fakeResource<readonly CourseDeployment[]>([]);
@@ -73,6 +77,7 @@ describe('CourseAiPanelComponent', () => {
       courseAssignmentsResource: vi.fn(() => assignments),
       courseDeploymentsResource: vi.fn(() => deployments),
       personalKeysResource: vi.fn(() => activations),
+      courseAiFunctionsResource: vi.fn(() => aiFunctions),
       activatePersonalKey: vi.fn(() => of({})),
       deactivatePersonalKey: vi.fn(() => of(undefined)),
       probePersonalKey: vi.fn(() => of({})),
@@ -682,5 +687,80 @@ describe('CourseAiPanelComponent', () => {
     expect(panel.failed()).toBe(false);
     expect(panel.rowFor('tutor').state).toBe('other');
     expect(panel.rowFor('generator').state).toBe('platform');
+  });
+
+  describe('AI function status', () => {
+    const base: CourseAiFunction = {
+      function: 'TUTOR',
+      effectiveStatus: 'AVAILABLE',
+      effectiveMode: 'ORGANIZATION',
+      fallback: { enabled: false },
+    };
+    const item = (name: string, root: HTMLElement): HTMLElement =>
+      root.querySelector<HTMLElement>(`[data-function="${name}"]`)!;
+
+    it('saysWhoCoversEachFunction_andItsStatus', () => {
+      const root = render([MY_KEY], [], undefined, [
+        base,
+        { ...base, function: 'GENERATOR', effectiveMode: 'TEACHER_KEY_ONLY' },
+        { ...base, function: 'AGENT', effectiveMode: 'OFF', effectiveStatus: 'UNAVAILABLE' },
+        { ...base, function: 'EVALUATOR', effectiveStatus: 'DEGRADED' },
+      ]);
+
+      expect(item('TUTOR', root).textContent).toContain('La org la cubre');
+      expect(item('TUTOR', root).textContent).toContain('Disponible');
+      expect(item('GENERATOR', root).textContent).toContain('Requiere tu key');
+      expect(item('AGENT', root).textContent).toContain('Apagada');
+      expect(item('AGENT', root).textContent).toContain('No disponible');
+      expect(item('EVALUATOR', root).textContent).toContain('Funciona con limitaciones');
+    });
+
+    it('showsTheScheduledChangeWithItsDate', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          pendingChange: { mode: 'TEACHER_KEY_ONLY', effectiveAt: '2026-12-15T12:00:00Z' },
+        },
+      ]);
+
+      const text = item('TUTOR', root).textContent;
+      expect(text).toContain('Cambia el 15/12/2026');
+      expect(text).toContain('Solo con key del docente');
+    });
+
+    it('showsTheFallbackBalanceWithItsCapAndPeriod', () => {
+      const root = render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          effectiveMode: 'TEACHER_KEY_ONLY',
+          fallback: { enabled: true, capUsd: 20, capPeriod: 'MONTH', remainingUsd: 12.5 },
+        },
+      ]);
+
+      expect(item('TUTOR', root).textContent).toContain('USD 12,50 de 20,00 este mes');
+    });
+
+    it('showsTheActivationSectionOnlyWhenTheTeacherHasOne', () => {
+      const root = render([MY_KEY], [], undefined, [
+        { ...base, activation: { enabled: true, status: 'ACTIVE' } },
+        { ...base, function: 'AGENT' },
+      ]);
+
+      expect(item('TUTOR', root).querySelector('[data-part="activation"]')?.textContent).toContain(
+        'Tu key está activa',
+      );
+      expect(item('AGENT', root).querySelector('[data-part="activation"]')).toBeNull();
+    });
+
+    it('saysAPlainLoadErrorWithoutTheBackendDetail', () => {
+      const root = render([MY_KEY], [], undefined, [base]);
+      aiFunctions.error.set({ status: 500, message: 'SECRET: stack trace' });
+      fixture.detectChanges();
+
+      const text = root.textContent;
+      expect(text).toContain('No se pudo cargar el estado de la IA del curso.');
+      expect(text).not.toContain('SECRET');
+      expect(item('TUTOR', root)).toBeNull();
+    });
   });
 });

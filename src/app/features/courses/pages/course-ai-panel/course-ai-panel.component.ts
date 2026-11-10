@@ -15,10 +15,15 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
-import { type GenericSelectOption } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  type GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -43,7 +48,11 @@ import {
   PERSONAL_KEY_USES,
   tutorFallbackOf,
 } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
-import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
+import {
+  CourseAiFunction,
+  CourseAiFunctionStatus,
+  PersonalKeyRow,
+} from '../../data-access/personal-key-row.models';
 import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
@@ -57,6 +66,47 @@ const FAILURE_KEY: Partial<Record<PersonalKeyUse, string>> = {
 };
 const FAILURE_KEY_DEFAULT = 'courses.aiSettings.personal.failedPlatform';
 
+type BadgeTone = 'success' | 'gold' | 'danger' | 'neutral' | 'primary';
+
+/** Literal keys, so every text the status shows is found by the i18n checks. */
+const MODE_TEXT: Record<CourseAiFunction['effectiveMode'], { key: string; tone: BadgeTone }> = {
+  ORGANIZATION: { key: 'courses.aiPolicy.status.orgCovers', tone: 'neutral' },
+  TEACHER_KEY_ONLY: { key: 'courses.aiPolicy.status.requiresKey', tone: 'primary' },
+  OFF: { key: 'courses.aiPolicy.status.off', tone: 'danger' },
+};
+const STATUS_TEXT: Record<CourseAiFunctionStatus, { key: string; tone: BadgeTone }> = {
+  AVAILABLE: { key: 'courses.aiPolicy.status.available', tone: 'success' },
+  DEGRADED: { key: 'courses.aiPolicy.status.degraded', tone: 'gold' },
+  UNAVAILABLE: { key: 'courses.aiPolicy.status.unavailable', tone: 'danger' },
+};
+const PERIOD_TEXT = {
+  MONTH: 'courses.aiPolicy.period.MONTH',
+  WEEK: 'courses.aiPolicy.period.WEEK',
+  COURSE: 'courses.aiPolicy.period.COURSE',
+} as const;
+const MODE_NAME = {
+  ORGANIZATION: 'admin.llm.policy.mode.ORGANIZATION.name',
+  TEACHER_KEY_ONLY: 'admin.llm.policy.mode.TEACHER_KEY_ONLY.name',
+  OFF: 'admin.llm.policy.mode.OFF.name',
+} as const;
+
+/** One function of the course as the status list shows it, already worded. */
+export interface AiFunctionStatusView {
+  readonly function: CourseAiFunction['function'];
+  readonly name: string;
+  readonly mode: string;
+  readonly modeTone: BadgeTone;
+  readonly status: string;
+  readonly statusTone: BadgeTone;
+  /** "Cambia el dd/mm" when the administration scheduled a change, else empty. */
+  readonly change: string;
+  readonly pendingNotice: string;
+  readonly fallback: string;
+  /** Only the teacher's own activation; empty when they have none. */
+  readonly activation: string;
+  readonly detail: string;
+}
+
 /** Provider key of the embeddings that run inside llm-service. */
 const LOCAL_EMBEDDINGS = 'onnx-local';
 
@@ -68,7 +118,14 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
  */
 @Component({
   selector: 'app-course-ai-panel',
-  imports: [CourseAiModelsComponent, PersonalKeyUseComponent],
+  imports: [
+    CourseAiModelsComponent,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    PersonalKeyUseComponent,
+    TPipe,
+  ],
   templateUrl: './course-ai-panel.component.html',
   styleUrl: './course-ai-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,6 +146,12 @@ export class CourseAiPanelComponent {
   readonly assignments = this.models.courseAssignmentsResource(() => this.courseId());
   readonly deployments = this.models.courseDeploymentsResource(() => this.courseId());
   readonly activations = this.models.personalKeysResource(() => this.courseId());
+  /** How each function stands in the course today, and what is scheduled. */
+  readonly aiFunctions = this.models.courseAiFunctionsResource(() => this.courseId());
+  readonly aiFunctionsFailed = computed(() => !!this.aiFunctions.error());
+  readonly statusViews = computed<AiFunctionStatusView[]>(() =>
+    this.aiFunctionsFailed() ? [] : this.aiFunctions.value().map(item => this.viewOf(item)),
+  );
   /** My personal keys; their models are the only ones that can be turned on. */
   readonly cards = this.providers.cardsResource(() => MINE_SCOPE);
   /** Models each of my keys offers, from one quiet connection test per key. */
@@ -355,6 +418,7 @@ export class CourseAiPanelComponent {
     this.assignments.reload();
     this.deployments.reload();
     this.activations.reload();
+    this.aiFunctions.reload();
   }
 
   /**
@@ -368,6 +432,86 @@ export class CourseAiPanelComponent {
   /** Retry after the personal keys failed to load. */
   retryKeys(): void {
     this.cards.reload();
+  }
+
+  private viewOf(item: CourseAiFunction): AiFunctionStatusView {
+    const mode = MODE_TEXT[item.effectiveMode];
+    const status = STATUS_TEXT[item.effectiveStatus];
+    const when = item.pendingChange ? this.formatDay(item.pendingChange.effectiveAt) : '';
+    return {
+      function: item.function,
+      name: this.i18n.t(`admin.llm.functions.${item.function}.name`),
+      mode: this.i18n.t(mode.key),
+      modeTone: mode.tone,
+      status: this.i18n.t(status.key),
+      statusTone: status.tone,
+      change:
+        item.pendingChange && when
+          ? this.i18n.t('courses.aiPolicy.status.changesOn', { date: when })
+          : '',
+      pendingNotice:
+        item.pendingChange && when
+          ? this.i18n.t('courses.aiPolicy.pendingNotice', {
+              date: when,
+              mode: this.i18n.t(MODE_NAME[item.pendingChange.mode]),
+            })
+          : '',
+      fallback: this.fallbackText(item),
+      activation: this.activationText(item),
+      detail: item.ragIndexModel
+        ? this.i18n.t('courses.aiPolicy.ragIndexModel', { model: item.ragIndexModel })
+        : item.calibratedModel
+          ? this.i18n.t('courses.aiPolicy.calibratedModel', { model: item.calibratedModel })
+          : '',
+    };
+  }
+
+  /** The backup only matters where a teacher key answers or may answer. */
+  private fallbackText(item: CourseAiFunction): string {
+    if (item.effectiveMode !== 'TEACHER_KEY_ONLY' && !item.activation) {
+      return '';
+    }
+    const { enabled, capUsd, capPeriod, remainingUsd } = item.fallback;
+    if (!enabled) {
+      return this.i18n.t('courses.aiPolicy.fallback.disabled');
+    }
+    if (capUsd === undefined || !capPeriod) {
+      return this.i18n.t('courses.aiPolicy.fallback.noCap');
+    }
+    if (remainingUsd === undefined) {
+      return this.i18n.t('courses.aiPolicy.fallback.enabled');
+    }
+    return this.i18n.t(
+      remainingUsd <= 0
+        ? 'courses.aiPolicy.fallback.exhausted'
+        : 'courses.aiPolicy.fallback.balance',
+      {
+        remaining: this.regionalFormat.number(remainingUsd, '1.2-2'),
+        cap: this.regionalFormat.number(capUsd, '1.2-2'),
+        period: this.i18n.t(PERIOD_TEXT[capPeriod]),
+      },
+    );
+  }
+
+  private activationText(item: CourseAiFunction): string {
+    switch (item.activation?.status) {
+      case 'ACTIVE':
+        return this.i18n.t('courses.aiPolicy.status.keyActive');
+      case 'SUSPENDED':
+        return this.i18n.t('courses.aiPolicy.status.keySuspended');
+      case 'UNAVAILABLE':
+        return this.i18n.t('courses.aiSettings.personal.unavailable');
+      default:
+        return '';
+    }
+  }
+
+  /** A day for the screen, or empty when the backend sent none or an unreadable one. */
+  private formatDay(iso: string | null | undefined): string {
+    if (!iso || Number.isNaN(Date.parse(iso))) {
+      return '';
+    }
+    return this.regionalFormat.date(iso);
   }
 
   private rowOf(

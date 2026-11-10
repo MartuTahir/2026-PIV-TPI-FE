@@ -830,4 +830,36 @@ describe('FunctionModelsService', () => {
       },
     ]);
   });
+
+  it('courseAiFunctions_readTheStatusOfTheCourseQuietly', async () => {
+    const functions = TestBed.runInInjectionContext(() =>
+      service.courseAiFunctionsResource(() => 'c 1'),
+    );
+    TestBed.tick();
+    const request = http.expectOne('/api/llm/courses/c%201/ai-functions');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      items: [
+        {
+          function: 'TUTOR',
+          effective_status: 'DEGRADED',
+          effective_mode: 'TEACHER_KEY_ONLY',
+          pending_change: { mode: 'OFF', effective_at: '2026-12-01T00:00:00Z' },
+          fallback: { enabled: true, cap_usd: 10, cap_period: 'WEEK', remaining_usd: 4 },
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const first = functions.value()[0];
+    expect(first.effectiveStatus).toBe('DEGRADED');
+    expect(first.effectiveMode).toBe('TEACHER_KEY_ONLY');
+    expect(first.pendingChange).toEqual({ mode: 'OFF', effectiveAt: '2026-12-01T00:00:00Z' });
+    expect(first.fallback).toEqual({
+      enabled: true,
+      capUsd: 10,
+      capPeriod: 'WEEK',
+      remainingUsd: 4,
+    });
+  });
 });

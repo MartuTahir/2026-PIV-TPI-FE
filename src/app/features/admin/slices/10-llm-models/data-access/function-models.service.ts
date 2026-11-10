@@ -32,6 +32,7 @@ import {
   SingleAssignment,
   TutorChain,
 } from './function-models.models';
+import { CourseAiFunction } from '../../../../courses/data-access/personal-key-row.models';
 
 /** Platform-wide assignments of llm-service, through the Gateway. */
 export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
@@ -490,6 +491,24 @@ export class FunctionModelsService {
       },
       { defaultValue: [], parse: itemsOf<PersonalKeyActivation> },
     ) as HttpResourceRef<readonly PersonalKeyActivation[]>;
+  }
+
+  /**
+   * "Estado de la IA del curso": read only, the screen shows a load failure itself.
+   *
+   * @param courseId course (cohort) id
+   * @returns how each AI function stands in the course for the teacher looking at it
+   */
+  courseAiFunctionsResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<readonly CourseAiFunction[]> {
+    return this.http.resource<readonly CourseAiFunction[]>(
+      () => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/ai-functions`, context: quiet() } : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<CourseAiFunction> },
+    ) as HttpResourceRef<readonly CourseAiFunction[]>;
   }
 
   /**
