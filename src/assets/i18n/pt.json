@@ -6128,7 +6128,7 @@
     "textDetail": "O texto de {{ count }} questões foi editado.",
     "textDetailOne": "O texto de 1 questão foi editado.",
     "configDetail": "Configuração: {{ changes }}.",
-    "restoreDetail": "A versão {{ number }} foi restaurada.",
+    "restoreDetail": "A versão {{ number }} foi restaurada ({{ operation }}).",
     "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
     "config": {
       "yes": "sim",
@@ -6163,6 +6163,12 @@
     "pointsDetail": "As pontuações foram alteradas; {{ count }} entregas foram enviadas para recálculo.",
     "questionDetail": "O questionário ficou com {{ count }} questões.",
     "changeDetail": "O questionário foi alterado.",
+    "titles": {
+      "create": "Criação · v{{ number }}",
+      "editPoints": "Mudança de pontuações (sobre v{{ number }})",
+      "restore": "Restauração · v{{ number }}",
+      "other": "{{ operation }} · v{{ number }}"
+    },
     "operations": {
       "CREATE": "Criação",
       "EDIT_QUESTIONS": "Alteração de questões",
@@ -6427,6 +6433,7 @@
     "preview": {
       "title": "Visualização",
       "subtitle": "É assim que o aluno verá: sem respostas marcadas.",
+      "draw": "Sorteiam-se {{ count }} de {{ total }} perguntas por aluno.",
       "loading": "Procurando o questionário...",
       "errorTitle": "Não conseguimos trazer o questionário",
       "errorDescription": "Não foi possível carregar a prévia. Tente novamente.",
@@ -10140,9 +10147,13 @@
           "partial": "Parcialmente correto",
           "incorrect": "Incorreto",
           "penalized": "Incorreto, com penalidade",
-          "pending": "Correção pendente"
+          "pending": "Correção pendente",
+          "annulled": "Anulada"
         },
-        "manuallyAdjusted": "Nota ajustada pelo professor"
+        "manuallyAdjusted": "Nota ajustada pelo professor",
+        "annulledTitle": "Tentativa anulada",
+        "attemptAnnulled": "Esta tentativa foi anulada pelo professor.",
+        "annulmentReason": "Motivo da anulação"
       },
       "result": {
         "title": "Resultado",
@@ -27669,7 +27680,8 @@
     },
     "actionOn": "{{ action }}: {{ subject }}",
     "questionActionsLabel": "Resolver a questão {{ order }}",
-    "attemptActionsLabel": "Resolver a tentativa inteira"
+    "attemptActionsLabel": "Resolver a tentativa inteira",
+    "annulNeedsCorrection": "Corrija primeiro as perguntas abertas pendentes e anule a tentativa de novo."
   },
   "theoryBankUi": {
     "searchTooShort": "Escreva pelo menos {{ n }} letras para pesquisar.",
@@ -28082,6 +28094,8 @@
     "moveDown": "Baixar",
     "gap": "Lacuna {{ n }}",
     "gapUnavailable": "Esta lacuna não pode ser respondida nesta tela.",
+    "gapNotEditable": "Lacuna não editável aqui",
+    "calculatedOptionsPerAttempt": "As opções são calculadas para cada tentativa",
     "viewShort": "Resposta curta",
     "viewNumeric": "Resposta numérica",
     "viewOpen": "Resposta aberta",
@@ -28237,7 +28251,9 @@
     "classicDescription": "As perguntas uma a uma, em uma tela simples.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Uma passarela 2D: o mascote caminha e os personagens fazem as perguntas a ele.",
-    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?"
+    "sampleQuestion1": "Qual protocolo é orientado à conexão?",
+    "sampleQuestion2": "Qual dos dois não garante que o dado chegue?",
+    "sampleQuestion3": "Qual faz a conexão com um aperto de mão de três vias?"
   },
   "typewriter": {
     "saved": "Resposta salva: {{ text }}",
@@ -37590,8 +37606,16 @@
   },
   "teacherAttempt": {
     "title": "Entrega da tentativa",
-    "back": "Voltar às notas",
-    "backToTracking": "Voltar ao acompanhamento das entregas",
+    "back": "notas",
+    "backToTracking": "acompanhamento das entregas",
+    "saveHint": "É salvo com “Corrigir” no final da página",
+    "saveHintAction": "Ir para “Corrigir”",
+    "annulled": {
+      "badge": "Anulada",
+      "reasonLabel": "Motivo",
+      "attemptTitle": "Tentativa anulada",
+      "attempt": "O professor anulou esta tentativa por integridade."
+    },
     "loading": "Carregando a entrega...",
     "loadErrorTitle": "Não foi possível abrir a entrega",
     "loadError": "O serviço de desafios teóricos não respondeu. Tente de novo em instantes.",
@@ -37631,6 +37655,7 @@
     "pointsLabel": "Pontuação (máximo {{ max }})",
     "preview": {
       "title": "Prévia da nota",
+      "applyHint": "São aplicadas com “Corrigir”, no final da página.",
       "pending": "Alterações não aplicadas",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "Com estas pontuações a nota total ficaria em {{ to }}.",
@@ -38803,6 +38828,7 @@
       "editContent": "Editar conteúdo",
       "content": {
         "configured": "Configurado · {{ count }} perguntas · {{ total }} pts",
+        "configuredDraw": "Configurado · cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts",
         "invalid": "Sem terminar: revise os pontos das perguntas",
         "empty": "Sem configurar: ainda não tem perguntas",
         "later": "Sem configurar: montado mais tarde",
