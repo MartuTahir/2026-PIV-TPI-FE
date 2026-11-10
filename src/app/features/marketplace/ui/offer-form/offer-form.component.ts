@@ -257,35 +257,37 @@ let nextLegendGroup = 0;
 
           @case ('general') {
             <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
-              <legend class="pane-title beside-aside">
+              <legend class="pane-title">
                 <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
                 <app-help-hint [topic]="helpTopics.offerGeneral" />
               </legend>
-              <app-item-icon-picker
-                class="pane-aside"
-                [kind]="itemKind()"
-                [maxShape]="maxIconShape()"
-                [variants]="iconVariants()"
-                [allowTint]="true"
-                [shape]="iconShape()"
-                [variant]="iconVariant()"
-                (shapeSelect)="iconShape.set($event)"
-                (variantSelect)="iconVariant.set($event)"
-              />
               <!-- Always rendered so the notice is announced when it fills in. -->
               <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
               <div class="tpi-form-grid">
-                <generic-input
-                  class="tpi-full"
-                  [label]="'marketplace.offerForm.nameLabel' | t"
-                  [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
-                  [required]="true"
-                  [maxlength]="maxNameLength"
-                  [value]="customName()"
-                  (valueChange)="onFieldChange('customName', customName, $event)"
-                  [error]="visibleError('customName', customNameRawError())"
-                  [hint]="nameLimitNotice()"
-                />
+                <div class="name-field-row tpi-full">
+                  <generic-input
+                    class="name-input"
+                    [label]="'marketplace.offerForm.nameLabel' | t"
+                    [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
+                    [required]="true"
+                    [maxlength]="maxNameLength"
+                    [value]="customName()"
+                    (valueChange)="onFieldChange('customName', customName, $event)"
+                    [error]="visibleError('customName', customNameRawError())"
+                    [hint]="nameLimitNotice()"
+                  />
+                  <app-item-icon-picker
+                    class="name-icon"
+                    [kind]="itemKind()"
+                    [maxShape]="maxIconShape()"
+                    [variants]="iconVariants()"
+                    [allowTint]="true"
+                    [shape]="iconShape()"
+                    [variant]="iconVariant()"
+                    (shapeSelect)="iconShape.set($event)"
+                    (variantSelect)="iconVariant.set($event)"
+                  />
+                </div>
                 <generic-textarea
                   class="tpi-full"
                   [label]="'marketplace.offerForm.descriptionLabel' | t"
