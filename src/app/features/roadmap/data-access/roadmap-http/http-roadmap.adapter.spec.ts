@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, defer, map, of, throwError, timer } from 'rxjs';
+import { NEVER, Observable, defer, map, of, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
@@ -572,6 +572,22 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(failure?.status).toBe(400);
     expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
+  });
+
+  it('ends the sync with a timeout when the poll never answers', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    httpService.getHandler = endpoint =>
+      endpoint.includes('/sections/sync/job-1') ? NEVER : of(envelope());
+    let failure: RoadmapApiError | undefined;
+
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+    await vi.advanceTimersByTimeAsync(31_000);
+    vi.useRealTimers();
+
+    expect(failure?.status).toBe(504);
+    expect(failure?.code).toBe('SYNC_TIMEOUT');
   });
 
   it('keeps the status of a failed sync, so the editor knows whether to offer a retry', () => {
@@ -1908,7 +1924,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     it('syncs the units and lists the materials quietly: the editor shows those failures', () => {
-      httpService.postResult = ROADMAP;
+      httpService.postResult = DONE_SYNC_JOB;
       adapter.syncSections('c-1').subscribe();
       expect(quiet(httpService.lastOptions)).toBe(true);
 

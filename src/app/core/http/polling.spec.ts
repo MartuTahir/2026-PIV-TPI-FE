@@ -24,9 +24,15 @@ function collecting<T>(source: Observable<T>): {
 } {
   const result = { values: [] as T[], error: null as unknown, completed: false };
   source.subscribe({
-    next: value => result.values.push(value),
-    error: error => (result.error = error),
-    complete: () => (result.completed = true),
+    next: (value: T) => {
+      result.values.push(value);
+    },
+    error: (caught: unknown) => {
+      result.error = caught;
+    },
+    complete: () => {
+      result.completed = true;
+    },
   });
   return result;
 }
