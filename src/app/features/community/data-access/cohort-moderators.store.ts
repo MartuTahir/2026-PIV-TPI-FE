@@ -248,6 +248,12 @@ export class CohortModeratorsStore {
     this.requery({ page });
   }
 
+  /** Changes how many assignments a page holds, from the first page; the active size is a no-op. */
+  setPageSize(size: number): void {
+    if (size === untracked(this.query).size) return;
+    this.requery({ size, page: 0 });
+  }
+
   private requery(change: Partial<ModeratorQuery>): void {
     this.query.update(current => ({ ...current, ...change }));
     this.load();

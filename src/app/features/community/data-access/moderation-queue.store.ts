@@ -29,7 +29,7 @@ export class ModerationQueueStore {
   /** Zero-based page of the tray. */
   readonly page = signal(0);
 
-  /** Reports per page; the tray keeps the backend default range. */
+  /** Reports per page; the moderator picks it in the pager. */
   readonly pageSize = signal(MODERATION_PAGE_SIZE);
 
   /** Free-text term the tray searches for; empty when the moderator is not searching. */
@@ -120,6 +120,18 @@ export class ModerationQueueStore {
    */
   selectPage(page: number): void {
     this.page.set(Math.max(0, page));
+  }
+
+  /**
+   * Changes how many reports a page holds and returns to the first page: the previous
+   * offset would point at different reports. The size already active changes nothing.
+   *
+   * @param size Reports per page the pager picked.
+   */
+  setPageSize(size: number): void {
+    if (this.pageSize() === size) return;
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   /** Re-reads the tray: the moderator list and the reports. */

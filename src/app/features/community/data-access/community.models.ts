@@ -550,6 +550,12 @@ export const MODERATION_PAGE_SIZE = 10;
 /** Audit records shown per page of the moderation audit table. */
 export const MODERATION_AUDIT_PAGE_SIZE = 10;
 
+/**
+ * Sizes the pagers of the moderation tables offer (reports, audit and moderators history),
+ * following the kit standard; each table starts on its own default size.
+ */
+export const COMMUNITY_TABLE_PAGE_SIZES = [10, 12, 20] as const;
+
 // --- Moderation audit (HU-C6.6) ----------------------------------------------------
 
 /**

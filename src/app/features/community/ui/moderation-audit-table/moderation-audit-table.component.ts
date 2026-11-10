@@ -22,6 +22,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 import { ModerationFiltersComponent } from '../moderation-filters/moderation-filters.component';
 import {
+  COMMUNITY_TABLE_PAGE_SIZES,
   MODERATION_AUDIT_ACTIONS,
   type ModerationAuditItem,
 } from '../../data-access/community.models';
@@ -88,6 +89,8 @@ export class ModerationAuditTableComponent {
   readonly searchFeedback = input('');
 
   readonly pageChange = output<number>();
+  /** Records per page the moderator picked in the pager. */
+  readonly pageSizeChange = output<number>();
   readonly actionFilterChange = output<string | null>();
   readonly moderatorFilterChange = output<string | null>();
   /** Every keystroke of the search field; the container debounces it. */
@@ -104,6 +107,9 @@ export class ModerationAuditTableComponent {
 
   /** Always under the table, even with one page, so the total of entries is in sight. */
   protected readonly showPagination = computed(() => this.total() > 0);
+
+  /** Sizes the pager offers; the kit select takes a mutable array. */
+  protected readonly pageSizeOptions = [...COMMUNITY_TABLE_PAGE_SIZES];
 
   /** Same order as the other tabs: date, person, content, action, role, delegated, reason. */
   protected readonly columns = computed<GenericTableColumn[]>(() => {
