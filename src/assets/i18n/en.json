@@ -15810,7 +15810,17 @@
         "viewMode": {
           "label": "Default view mode",
           "hint": "Sets whether platform lists and catalogs initially display as cards or as a table."
+        },
+        "pageSize": {
+          "label": "Default page size limit",
+          "hint": "Number of items per page that tables and panels display initially.",
+          "other": "Other...",
+          "customLabel": "Custom number of items",
+          "customHint": "Enter a positive integer greater than 0."
         }
+      },
+      "pageSize": {
+        "other": "Other..."
       },
       "viewMode": {
         "cards": "Cards",
@@ -15847,6 +15857,8 @@
         "language": "Default language",
         "timeZone": "Official time zone",
         "viewMode": "Default view mode",
+        "pageSize": "Default page size limit",
+        "pageSizeValue": "{{ size }} per page",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",

@@ -15810,7 +15810,17 @@
         "viewMode": {
           "label": "Modo de visualización predeterminado",
           "hint": "Define si las listas y catálogos de la plataforma se muestran inicialmente como tarjetas o como tabla."
+        },
+        "pageSize": {
+          "label": "Límite de paginado predeterminado",
+          "hint": "Cantidad de registros por página que muestran inicialmente las tablas y paneles.",
+          "other": "Otro...",
+          "customLabel": "Cantidad personalizada de registros",
+          "customHint": "Ingresá un número entero positivo mayor a 0."
         }
+      },
+      "pageSize": {
+        "other": "Otro..."
       },
       "viewMode": {
         "cards": "Tarjetas",
@@ -15847,6 +15857,8 @@
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
         "viewMode": "Modo de visualización predeterminado",
+        "pageSize": "Límite de paginado predeterminado",
+        "pageSizeValue": "{{ size }} por página",
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",

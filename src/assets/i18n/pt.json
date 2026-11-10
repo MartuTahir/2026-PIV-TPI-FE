@@ -15810,7 +15810,17 @@
         "viewMode": {
           "label": "Modo de exibição padrão",
           "hint": "Define se listas e catálogos da plataforma são exibidos inicialmente como cartões ou como tabela."
+        },
+        "pageSize": {
+          "label": "Limite de paginação padrão",
+          "hint": "Quantidade de registros por página que as tabelas e painéis exibem inicialmente.",
+          "other": "Outro...",
+          "customLabel": "Quantidade personalizada de registros",
+          "customHint": "Digite um número inteiro positivo maior que 0."
         }
+      },
+      "pageSize": {
+        "other": "Outro..."
       },
       "viewMode": {
         "cards": "Cartões",
@@ -15847,6 +15857,8 @@
         "language": "Idioma padrão",
         "timeZone": "Fuso horário oficial",
         "viewMode": "Modo de visualização padrão",
+        "pageSize": "Limite de paginação padrão",
+        "pageSizeValue": "{{ size }} por página",
         "date": "Data e hora",
         "number": "Números",
         "period": "Período padrão dos relatórios",
