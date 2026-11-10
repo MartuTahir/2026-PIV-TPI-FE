@@ -119,6 +119,10 @@ describe('PracticalAttemptPageComponent', () => {
       .match(req => req.url.includes('/course-cohorts/'))
       .filter(req => !req.cancelled)
       .forEach(req => req.flush({}));
+    http
+      .match(req => req.url.includes('/practical-challenge/challenges/'))
+      .filter(req => !req.cancelled)
+      .forEach(req => req.flush({}));
     http.verify();
   });
 

@@ -54,6 +54,7 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { ReviewAttemptPageComponent } from '../review-attempt-page/review-attempt-page.component';
 import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 
@@ -131,6 +132,7 @@ const activationRetryMs = (error: unknown): number => {
     GenericPageLoading,
     InlineAttemptWorkbenchComponent,
     SqlAttemptComponent,
+    ReviewAttemptPageComponent,
     TPipe,
     AttemptItemsComponent,
   ],
@@ -176,6 +178,8 @@ const activationRetryMs = (error: unknown): number => {
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
+    } @else if (isVirtualPeerReview()) {
+      <app-review-attempt-page [attemptId]="attemptId()!" />
     } @else if (
       launchJourney() ||
       (attemptMissing() && !browserWaiting()) ||
@@ -287,6 +291,7 @@ export class PracticalAttemptPageComponent {
       !this.inlineMode() &&
       !this.view() &&
       !this.sqlUnsupported() &&
+      !this.isVirtualPeerReview() &&
       !this.openingInBrowser(),
   );
 
@@ -366,6 +371,18 @@ export class PracticalAttemptPageComponent {
     this.attemptDetail()?.resolutionMode ? undefined : this.openingChallengeId(),
   );
 
+  /** The challenge of an attempt that Practical already registered. */
+  readonly challengeResource = this.challenges.challengeContextResource(
+    () => this.attemptDetail()?.practicalChallengeId,
+  );
+
+  /** A VPCR attempt opens the review screen, never the desktop launch or the inline workbench. */
+  readonly isVirtualPeerReview = computed(
+    () =>
+      this.challengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview ||
+      this.openingChallengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
+
   /**
    * Whether the challenge being opened is solved in the browser (bug hunting, code completion)
    * and its opening has not failed. An SQL query can be answered in the browser or in the desktop
@@ -412,7 +429,9 @@ export class PracticalAttemptPageComponent {
 
   /** The inline attempt, read when the attempt says it is solved here or does not say how. */
   readonly viewResource = this.api.viewResource(() =>
-    this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
+    !this.isVirtualPeerReview() && (this.inlineMode() || this.modeUnknown())
+      ? this.attemptId()
+      : undefined,
   );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */
