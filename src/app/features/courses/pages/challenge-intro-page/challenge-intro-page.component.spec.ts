@@ -93,6 +93,9 @@ describe('ChallengeIntroPageComponent', () => {
   /** Statement Practical keeps for the challenge (the template README); null when it is unread. */
   const practicalStatement = signal<string | null>(null);
   const practicalLoading = signal(false);
+  const practicalError = signal<unknown>(undefined);
+  const practicalType = signal('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+  const practicalReload = vi.fn();
   const practicalChallengeId = vi.fn<(id: string | undefined) => void>();
   const history = signal<CourseGradeBreakdown | undefined>(undefined);
   const opening = signal(false);
@@ -155,6 +158,9 @@ describe('ChallengeIntroPageComponent', () => {
     reload.mockClear();
     practicalStatement.set(null);
     practicalLoading.set(false);
+    practicalError.set(undefined);
+    practicalType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+    practicalReload.mockClear();
     practicalChallengeId.mockClear();
     markAttemptOpened.mockClear();
     entryConfirmation.set(null);
@@ -188,10 +194,14 @@ describe('ChallengeIntroPageComponent', () => {
             challengeContextResource: (challengeId: () => string | undefined) => ({
               hasValue: () => {
                 practicalChallengeId(challengeId());
-                return challengeId() !== undefined && practicalStatement() !== null;
+                return (
+                  challengeId() !== undefined && !practicalError() && practicalStatement() !== null
+                );
               },
-              value: () => ({ statement: practicalStatement() }),
+              value: () => ({ statement: practicalStatement(), type: practicalType() }),
               isLoading: () => challengeId() !== undefined && practicalLoading(),
+              error: () => (challengeId() !== undefined ? practicalError() : undefined),
+              reload: practicalReload,
             }),
           },
         },
@@ -271,7 +281,7 @@ describe('ChallengeIntroPageComponent', () => {
     it('falls back on the practical statement when the Motor has no description', () => {
       practicalStatement.set('# Calculator\n\nImplement **sum**.');
       setIntro({ description: null });
-      const statement = root().querySelector('app-challenge-description')!;
+      const statement = root().querySelector('[data-testid="practical-statement"]')!;
       expect(statement.textContent).toContain('Implement');
       expect(root().textContent).not.toContain('no escribió una consigna');
     });
@@ -282,6 +292,97 @@ describe('ChallengeIntroPageComponent', () => {
         'README',
       );
       expect(practicalChallengeId).not.toHaveBeenCalledWith('challenge-1');
+    });
+
+    it('renders the practical statement as Markdown for a Markdown type, without internal sections', () => {
+      practicalStatement.set(
+        [
+          '# Calculator',
+          '',
+          'Implement **sum**.',
+          '',
+          '## Generator notes',
+          '',
+          'Secret generator hint.',
+          '',
+          '## Examples',
+          '',
+          'sum(1, 2) = 3',
+          '',
+          '<!-- internal:start -->',
+          'Maintainer only text.',
+          '<!-- internal:end -->',
+        ].join('\n'),
+      );
+      setIntro({ description: null });
+      const statement = root().querySelector('[data-testid="practical-statement"]')!;
+      expect(statement.textContent).toContain('Implement');
+      expect(statement.textContent).toContain('Examples');
+      expect(statement.textContent).not.toContain('Secret generator hint');
+      expect(statement.textContent).not.toContain('Maintainer only text');
+      expect(statement.textContent).not.toContain('internal:start');
+    });
+
+    it('shows the practical statement as typed, still without internal sections, for a text type', () => {
+      practicalType.set('OTHER');
+      practicalStatement.set('Solve it.\n\n## Internal\n\nHidden.\n\n## Output\n\nA number.');
+      setIntro({ description: null });
+      const statement = root().querySelector('p[data-testid="practical-statement"]')!;
+      expect(statement.textContent).toContain('Solve it.');
+      expect(statement.textContent).toContain('A number.');
+      expect(statement.textContent).not.toContain('Hidden');
+    });
+
+    it('does not request Practical for a theoretical challenge with an empty description', () => {
+      setIntro({ type: 'THEORETICAL', description: '' });
+      expect(practicalChallengeId).not.toHaveBeenCalledWith('challenge-1');
+      expect(root().textContent).toContain('no escribió una consigna');
+    });
+
+    it('treats an empty paragraph as no Motor description and falls back on Practical', () => {
+      practicalStatement.set('Implement sum.');
+      setIntro({ description: '<p></p>' });
+      expect(practicalChallengeId).toHaveBeenCalledWith('challenge-1');
+      expect(root().querySelector('[data-testid="practical-statement"]')?.textContent).toContain(
+        'Implement sum.',
+      );
+    });
+
+    it('says there is no statement when Practical has only internal sections or nothing', () => {
+      practicalStatement.set('## Generator\n\nOnly internal notes.');
+      setIntro({ description: null });
+      expect(root().querySelector('[data-testid="practical-statement"]')).toBeNull();
+      expect(root().textContent).toContain('no escribió una consigna');
+    });
+
+    it('says the statement could not be read, not that there is none, when Practical fails', () => {
+      practicalError.set(new Error('boom'));
+      setIntro({ description: null });
+      expect(root().querySelector('[data-testid="statement-error"]')).not.toBeNull();
+      expect(root().textContent).not.toContain('no escribió una consigna');
+    });
+
+    it('reads the practical statement again from the retry of that error', () => {
+      practicalError.set(new Error('boom'));
+      setIntro({ description: null });
+      root().querySelector<HTMLButtonElement>('[data-testid="statement-error"] button')!.click();
+      expect(practicalReload).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('announces the loading statement as a busy status with a text skeleton', () => {
+      practicalLoading.set(true);
+      setIntro({ description: null });
+      const loading = root().querySelector('[data-testid="statement-loading"]')!;
+      expect(loading.getAttribute('aria-busy')).toBe('true');
+      expect(loading.querySelector('[role="status"]')?.textContent).toContain(
+        'Cargando la consigna',
+      );
+    });
+
+    it('does not trim the Motor description before rendering it', () => {
+      setIntro({ description: '    indented code\n\nafter' });
+      expect(root().querySelector('app-challenge-description pre')).not.toBeNull();
     });
 
     it('does not claim there is no statement while the practical one is loading', () => {
