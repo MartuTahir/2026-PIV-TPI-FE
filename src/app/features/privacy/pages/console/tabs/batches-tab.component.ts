@@ -4,6 +4,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericListItem,
   GenericStepper,
   GenericTable,
   GenericTableCell,
@@ -25,8 +26,9 @@ import { MaskedPersonListComponent } from '../../../ui/masked-person-list/masked
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
+import type { Person } from '../../../data-access/person-search';
+import { PersonPickerComponent } from '../../../ui/person-picker/person-picker.component';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarantine'] as const;
 
 /**
@@ -44,6 +46,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericListItem,
     GenericStepper,
     GenericTable,
     GenericTableCell,
@@ -51,6 +54,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
     GenericTitle,
     HelpHintComponent,
     MaskedPersonListComponent,
+    PersonPickerComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,21 +67,28 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
 
     @switch (step()) {
       @case (0) {
-        <generic-textarea
+        <app-person-picker
+          [multiple]="true"
           [label]="'privacy.batches.people' | t"
-          [rows]="5"
           [hint]="'privacy.batches.peopleHint' | t"
-          [error]="
-            invalid().length > 0
-              ? ((invalid().length === 1
-                  ? 'privacy.batches.peopleInvalidOne'
-                  : 'privacy.batches.peopleInvalid'
-                ) | t: { count: invalid().length })
-              : ''
-          "
-          [value]="rawIds()"
-          (valueChange)="rawIds.set($event)"
+          (picked)="addPerson($event)"
         />
+        @if (people().length > 0) {
+          <div role="list" class="chosen" [attr.aria-label]="'privacy.batches.chosen' | t">
+            @for (person of people(); track person.id) {
+              <generic-list-item [title]="person.name" [meta]="person.email">
+                <generic-button
+                  trailing
+                  variant="quiet"
+                  size="sm"
+                  (click)="removePerson(person.id)"
+                >
+                  {{ 'privacy.batches.removePerson' | t }}
+                </generic-button>
+              </generic-list-item>
+            }
+          </div>
+        }
       }
       @case (1) {
         <p>
@@ -212,24 +223,25 @@ export class BatchesTabComponent {
   protected readonly batches = this.api.batchesResource();
 
   protected readonly step = signal(0);
-  protected readonly rawIds = signal('');
+  protected readonly people = signal<readonly Person[]>([]);
   protected readonly reason = signal('');
 
   protected readonly canWrite = computed(() => this.permissions.can('executeDataBatches'));
 
-  /** One id per line or separated by commas or spaces; repeats are dropped. */
-  private readonly tokens = computed(() => [
-    ...new Set(
-      this.rawIds()
-        .split(/[\s,;]+/)
-        .map(token => token.trim())
-        .filter(token => token !== ''),
-    ),
-  ]);
-  protected readonly ids = computed(() => this.tokens().filter(token => UUID.test(token)));
-  protected readonly invalid = computed(() => this.tokens().filter(token => !UUID.test(token)));
+  protected readonly ids = computed(() => this.people().map(person => person.id));
+
+  protected addPerson(person: Person): void {
+    this.people.update(list =>
+      list.some(item => item.id === person.id) ? list : [...list, person],
+    );
+  }
+
+  protected removePerson(id: string): void {
+    this.people.update(list => list.filter(person => person.id !== id));
+  }
+
   protected readonly canNext = computed(() => {
-    if (this.step() === 0) return this.ids().length > 0 && this.invalid().length === 0;
+    if (this.step() === 0) return this.ids().length > 0;
     if (this.step() === 2) return this.reason().trim().length >= 5;
     return true;
   });
@@ -299,7 +311,7 @@ export class BatchesTabComponent {
       run: confirmation => this.api.createBatch(body, confirmation),
       done: () => {
         this.step.set(0);
-        this.rawIds.set('');
+        this.people.set([]);
         this.reason.set('');
         this.batches.reload();
       },

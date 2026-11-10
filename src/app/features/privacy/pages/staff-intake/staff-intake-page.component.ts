@@ -29,6 +29,7 @@ import {
   EvidenceUploadComponent,
   type EvidenceValue,
 } from '../../ui/evidence-upload/evidence-upload.component';
+import { PersonPickerComponent } from '../../ui/person-picker/person-picker.component';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,6 +50,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     GenericSelect,
     GenericTextarea,
     GenericTitle,
+    PersonPickerComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,13 +69,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       }
 
       <div class="grid">
-        <generic-input
+        <app-person-picker
           [label]="'privacy.intake.person' | t"
-          [required]="true"
           [hint]="'privacy.intake.personHint' | t"
           [error]="showErrors() && !personValid() ? ('privacy.intake.personInvalid' | t) : ''"
-          [value]="userId()"
-          (valueChange)="userId.set($event.trim())"
+          [(value)]="userId"
         />
         <generic-select
           [label]="'privacy.intake.type' | t"

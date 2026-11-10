@@ -44,3 +44,7 @@ generic-table generic-button + generic-button {
 :host h4 {
   margin: 0;
 }
+
+.chosen {
+  display: grid;
+}

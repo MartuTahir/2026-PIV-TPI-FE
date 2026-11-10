@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import {
   GenericBadge,
   GenericButton,
-  GenericInput,
   GenericSelect,
   GenericTable,
   GenericTableCell,
@@ -24,6 +23,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRIVACY_HELP_TOPICS } from '../../../help-topics';
 import { PrivacyPager } from '../../../data-access/privacy-pager';
+import { PersonPickerComponent } from '../../../ui/person-picker/person-picker.component';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as const;
@@ -41,13 +41,13 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
     ErrorStateComponent,
     GenericBadge,
     GenericButton,
-    GenericInput,
     GenericSelect,
     GenericTable,
     GenericTableCell,
     GenericTextarea,
     GenericTitle,
     HelpHintComponent,
+    PersonPickerComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,12 +59,12 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
     <p class="lead">{{ 'privacy.retention.newLead' | t }}</p>
 
     <div class="place">
-      <generic-input
+      <app-person-picker
+        [scope]="scope()"
         [label]="'privacy.retention.personId' | t"
         [hint]="'privacy.retention.personIdHint' | t"
         [error]="showErrors() && !personValid() ? ('privacy.retention.personInvalid' | t) : ''"
-        [value]="userId()"
-        (valueChange)="userId.set($event.trim())"
+        [(value)]="userId"
       />
       <generic-select
         [label]="'privacy.retention.reason' | t"

@@ -39858,9 +39858,9 @@
       "title": "Registrar un pedido recibido por escrito",
       "lead": "Si una persona te entregó un pedido sobre sus datos, cargalo acá para que lo resuelva la institución.",
       "cannotResolve": "Vos solo registrás y derivás el pedido. No lo podés resolver.",
-      "person": "Identificador de la persona",
-      "personHint": "Es el identificador que figura en la ficha de la persona.",
-      "personInvalid": "El identificador no tiene el formato correcto.",
+      "person": "Persona",
+      "personHint": "Buscá a la persona por nombre, correo o legajo.",
+      "personInvalid": "Elegí a la persona de la lista.",
       "receivedAt": "Fecha en que te lo entregaron",
       "receivedAtHint": "El plazo de respuesta cuenta desde este día, no desde hoy.",
       "dateInvalid": "Poné una fecha que no sea futura.",
@@ -40305,9 +40305,9 @@
       },
       "decideMessage": "Tu respuesta se le informa al servicio.",
       "decided": "Registramos tu respuesta.",
-      "personId": "Identificador de la persona",
-      "personIdHint": "Es el identificador que figura en la ficha de la persona.",
-      "personInvalid": "El identificador no tiene el formato correcto.",
+      "personId": "Persona",
+      "personIdHint": "Buscá a la persona por nombre, correo o legajo.",
+      "personInvalid": "Elegí a la persona de la lista.",
       "reasonRequired": "Elegí un motivo.",
       "justification": "Justificación",
       "justificationHint": "Se guarda cifrada y queda auditada.",
@@ -40346,7 +40346,7 @@
         "quarantine": "Cuarentena"
       },
       "people": "Personas del lote",
-      "peopleHint": "Pegá un identificador por línea (o separados por comas).",
+      "peopleHint": "Buscá a cada persona por nombre, correo o legajo y elegila de la lista. Solo aparecen miembros de tu institución.",
       "peopleInvalid": "{{ count }} identificadores no tienen el formato correcto.",
       "person": "Persona",
       "reason": "Motivo del lote",
@@ -40368,7 +40368,9 @@
       "warning": "No se puede deshacer: cuando termina la cuarentena y se ejecuta, los datos de todas estas personas se borran.",
       "peopleInvalidOne": "1 identificador no tiene el formato correcto.",
       "previewLeadOne": "Este lote alcanza a 1 persona.",
-      "createMessageOne": "Se crea un lote para 1 persona. Todavía no se borra nada."
+      "createMessageOne": "Se crea un lote para 1 persona. Todavía no se borra nada.",
+      "chosen": "Personas del lote",
+      "removePerson": "Quitar"
     },
     "inactivity": {
       "lead": "Antes de dar de baja una cuenta inactiva se avisa por correo. Sin aviso entregado no hay baja.",
@@ -40650,6 +40652,18 @@
       "activity": "Actividad",
       "records": "Pedidos, registros y términos",
       "other": "Otros servicios"
+    },
+    "people": {
+      "placeholder": "Buscá por nombre, correo o legajo",
+      "typeMore": "Escribí al menos 2 letras.",
+      "none": "No encontramos a nadie con eso en tu institución.",
+      "legajo": "Legajo {{ legajo }}",
+      "roles": {
+        "STUDENT": "Alumno",
+        "PROFESSOR": "Docente",
+        "GESTOR": "Gestor",
+        "ADMIN": "Administrador"
+      }
     }
   }
 }

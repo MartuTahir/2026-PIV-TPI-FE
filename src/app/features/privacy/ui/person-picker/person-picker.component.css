@@ -1,0 +1,18 @@
+.picker {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.hint {
+  color: var(--tpi-text-secondary);
+}
+
+.error {
+  color: var(--tpi-danger);
+}

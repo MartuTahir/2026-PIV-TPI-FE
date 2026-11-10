@@ -55,10 +55,9 @@ const CATEGORY_TONES: Record<string, Tone> = {
               } @else {
                 <generic-input
                   type="number"
-                  [label]="'privacy.templates.days' | t"
+                  [label]="entry.name + ' · ' + ('privacy.templates.days' | t)"
                   [labelHidden]="true"
                   [placeholder]="'privacy.terms.noLimit' | t"
-                  [ariaLabel]="entry.name"
                   [disabled]="readonly()"
                   [value]="entry.value"
                   [error]="entry.error"

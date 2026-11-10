@@ -863,6 +863,27 @@ app.get('/api/users/profile/:id', (req, res) => {
 
 // --- Admin: user directory ----------------------------------------------
 
+// The directory with search, as users-service: `q` looks in name, e-mail and legajo.
+app.get('/api/users/paged', (req, res) => {
+  if (!requireSession(req, res)) return;
+  const q = String(req.query.q ?? '')
+    .trim()
+    .toLowerCase();
+  const size = Math.min(Number(req.query.size ?? 20) || 20, 100);
+  const items = db.users
+    .filter(u =>
+      `${u.first_names} ${u.last_names} ${u.email} ${u.legajo ?? ''}`.toLowerCase().includes(q),
+    )
+    .map(toAdminUser);
+  res.status(200).json({
+    items: items.slice(0, size),
+    page: 0,
+    size,
+    total_elements: items.length,
+    total_pages: Math.max(1, Math.ceil(items.length / size)),
+  });
+});
+
 app.get('/api/users', (req, res) => {
   if (!requireSession(req, res)) return;
   res.status(200).json(db.users.map(toAdminUser));

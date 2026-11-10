@@ -161,7 +161,10 @@ test('an admin places a hold that stays being placed and carries out a ready bat
   await signIn(page, 'admin@utn.edu.ar', 'admin123', `/o/${slug}/admin/privacy`);
 
   await page.getByRole('tab', { name: 'Retenciones' }).click();
-  await page.getByLabel('Identificador de la persona').fill('44444444-4444-4444-8444-444444444444');
+  // The person is found by name, never typed as an id.
+  await page.getByRole('combobox', { name: 'Persona' }).click();
+  await page.keyboard.type('alumno');
+  await page.getByRole('option', { name: /Alumno Demo/ }).click();
   await page.getByLabel('Motivo', { exact: true }).selectOption({ label: 'Reclamo' });
   await page.getByRole('button', { name: 'Poner una retención' }).click();
   await confirmDialog(page, 'admin123');
@@ -196,4 +199,28 @@ test('a student attaches the proof of a correction', async ({ page }) => {
   });
   await expect(page.getByText('dni.pdf')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Quitar' })).toBeVisible();
+});
+
+test('an admin edits a term, is told why it cannot be saved yet, and saves the draft', async ({
+  page,
+}) => {
+  await signIn(page, 'admin@utn.edu.ar', 'admin123', `/o/${slug}/admin/privacy`);
+  await page.getByRole('tab', { name: 'Plazos', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Guardar borrador' });
+  await expect(save).toBeDisabled();
+  await expect(page.getByText('Cambiá algún plazo para poder guardar.')).toBeVisible();
+
+  // A longer term than the one in force needs a justification, and the screen says so.
+  await page.getByRole('spinbutton', { name: /Historial de ingresos/ }).fill('200');
+  await expect(page.getByText(/Escribí la justificación: alargaste un plazo/)).toBeVisible();
+  await expect(save).toBeDisabled();
+
+  await page
+    .getByLabel(/Motivo del cambio/)
+    .first()
+    .fill('La auditoría pide conservar los ingresos más tiempo.');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await confirmDialog(page, 'admin123');
+  await expect(page.getByText('Borrador · v4')).toBeVisible();
 });

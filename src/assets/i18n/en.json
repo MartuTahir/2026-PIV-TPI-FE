@@ -39858,9 +39858,9 @@
       "title": "Register a request received in writing",
       "lead": "If a person handed you a request about their data, load it here so the institution can resolve it.",
       "cannotResolve": "You only register and pass the request on. You cannot resolve it.",
-      "person": "Person identifier",
-      "personHint": "It is the identifier shown on the person profile.",
-      "personInvalid": "The identifier does not have the right format.",
+      "person": "Person",
+      "personHint": "Search the person by name, e-mail or legajo.",
+      "personInvalid": "Choose the person from the list.",
       "receivedAt": "Date they handed it to you",
       "receivedAtHint": "The answer deadline counts from this day, not from today.",
       "dateInvalid": "Enter a date that is not in the future.",
@@ -40305,9 +40305,9 @@
       },
       "decideMessage": "Your answer is sent to the service.",
       "decided": "We recorded your answer.",
-      "personId": "Person identifier",
-      "personIdHint": "It is the identifier shown on the person profile.",
-      "personInvalid": "The identifier does not have the right format.",
+      "personId": "Person",
+      "personIdHint": "Search the person by name, e-mail or legajo.",
+      "personInvalid": "Choose the person from the list.",
       "reasonRequired": "Choose a reason.",
       "justification": "Justification",
       "justificationHint": "It is stored encrypted and audited.",
@@ -40346,7 +40346,7 @@
         "quarantine": "Quarantine"
       },
       "people": "People of the batch",
-      "peopleHint": "Paste one identifier per line (or separated by commas).",
+      "peopleHint": "Search each person by name, e-mail or legajo and choose them from the list. Only members of your institution appear.",
       "peopleInvalid": "{{ count }} identifiers do not have the right format.",
       "person": "Person",
       "reason": "Reason for the batch",
@@ -40368,7 +40368,9 @@
       "warning": "It cannot be undone: once the quarantine ends and it runs, the data of all these people is erased.",
       "peopleInvalidOne": "1 identifier has the wrong format.",
       "previewLeadOne": "This batch reaches 1 person.",
-      "createMessageOne": "A batch is created for 1 person. Nothing is erased yet."
+      "createMessageOne": "A batch is created for 1 person. Nothing is erased yet.",
+      "chosen": "People of the batch",
+      "removePerson": "Remove"
     },
     "inactivity": {
       "lead": "An inactive account is warned by e-mail before removal. Without a delivered warning there is no removal.",
@@ -40650,6 +40652,18 @@
       "activity": "Activity",
       "records": "Requests, records and terms",
       "other": "Other services"
+    },
+    "people": {
+      "placeholder": "Search by name, e-mail or legajo",
+      "typeMore": "Type at least 2 letters.",
+      "none": "We found nobody with that in your institution.",
+      "legajo": "Legajo {{ legajo }}",
+      "roles": {
+        "STUDENT": "Student",
+        "PROFESSOR": "Teacher",
+        "GESTOR": "Manager",
+        "ADMIN": "Administrator"
+      }
     }
   }
 }

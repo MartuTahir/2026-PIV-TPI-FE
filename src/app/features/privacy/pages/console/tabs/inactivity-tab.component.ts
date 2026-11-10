@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -25,7 +25,6 @@ const MIN_DAYS = 30;
     ConfirmFlowDialogComponent,
     ErrorStateComponent,
     GenericButton,
-    GenericCallout,
     GenericInput,
     MaskedPersonListComponent,
     TPipe,
