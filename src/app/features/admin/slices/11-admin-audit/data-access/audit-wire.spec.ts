@@ -127,7 +127,18 @@ describe('audit wire mapping (S3-17)', () => {
 
     // THEN
     for (const page of pages) {
-      expect(page).toEqual({ items: null, total: null, nextOffset: null });
+      expect(page).toEqual({ items: null, total: null, nextOffset: null, sortApplied: true });
+    }
+  });
+
+  it('toAuditPage_sortAppliedFalse_preservesTheBackendFallback', () => {
+    expect(toAuditPage({ sort_applied: false }).sortApplied).toBe(false);
+  });
+
+  it('toAuditPage_missingOrInvalidSortApplied_defaultsToTrueForOlderBackends', () => {
+    const bodies = [{}, { sort_applied: true }, { sort_applied: null }, { sort_applied: 'false' }];
+    for (const body of bodies) {
+      expect(toAuditPage(body).sortApplied).toBe(true);
     }
   });
 
