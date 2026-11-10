@@ -3437,6 +3437,10 @@
           "unexplained": {
             "label": "Sin explicación",
             "help": "Un bloque grande que ningún pegado registrado explica. Puede venir de autocompletado, de un formateo o de una herramienta."
+          },
+          "agentApplied": {
+            "label": "Aplicado por el agente",
+            "help": "Texto que agregó una edición del agente de IA y que el estudiante aceptó. Nadie lo tipeó ni lo pegó."
           }
         },
         "columns": {

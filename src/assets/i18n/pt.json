@@ -3437,6 +3437,10 @@
           "unexplained": {
             "label": "Sem explicação",
             "help": "Um bloco grande que nenhuma colagem registrada explica. Pode vir de autocompletar, de formatação ou de uma ferramenta."
+          },
+          "agentApplied": {
+            "label": "Aplicado pelo agente",
+            "help": "Texto que uma edição do agente de IA adicionou e que o estudante aceitou. Ninguém digitou nem colou."
           }
         },
         "columns": {
