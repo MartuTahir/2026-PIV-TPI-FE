@@ -1014,6 +1014,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   // ---- How the AI helps on the node: the tutor, or an agent with its level.
   readonly aiModeChoice = signal<string | undefined>(undefined);
   readonly agentLevelChoice = signal<string | undefined>(undefined);
+  /** The teacher moved the AI switch of the node: from then on the mode is theirs to choose. */
+  private readonly nodeAiTouched = signal(false);
 
   /**
    * Whether the node being saved uses the AI: what an edited node sets or inherits from its
@@ -1030,13 +1032,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /**
    * The way the AI helps that the teacher picked, or `null` while there is none. An edited node
-   * that inherits the AI from its challenge is the tutor until the teacher says otherwise: that is
-   * what a node without a mode of its own has always been.
+   * that inherits the AI from its challenge is the tutor, which is what a node without a mode of
+   * its own has always been; once the teacher moves the AI switch nothing is assumed any more.
    */
   readonly aiMode = computed<AiMode | null>(() => {
     const value = this.aiModeChoice();
     if (isAiMode(value)) return value;
-    return this.nodeId() && this.nodeAi() === 'inherit' ? 'TUTOR' : null;
+    return this.nodeId() && this.nodeAi() === 'inherit' && !this.nodeAiTouched() ? 'TUTOR' : null;
   });
 
   /** The level of the agent that the teacher picked, or `null` while there is none. */
@@ -2411,6 +2413,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.nodeTimeLimit.set(
       settings.timeLimitMinutes === inheritedTime ? '' : String(settings.timeLimitMinutes ?? ''),
     );
+    if (settings.llmAllowed !== this.nodeRuleSettings().llmAllowed) this.nodeAiTouched.set(true);
     this.nodeAi.set(
       settings.llmAllowed === inherited.llmAllowed ? 'inherit' : settings.llmAllowed ? 'on' : 'off',
     );
@@ -2434,6 +2437,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.nodeRetries.set('');
     this.nodeTimeLimit.set('');
     this.nodeAi.set('inherit');
+    this.nodeAiTouched.set(false);
     this.aiModeChoice.set(undefined);
     this.agentLevelChoice.set(undefined);
     this.nodeAiRoles.set(undefined);
@@ -2726,6 +2730,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     const changedChallenge = this.existingId() !== current.challengeId;
+    const usesAi = this.editedUsesAi();
     const result: EditorResult = {
       title: changedChallenge ? this.nodeName() : current.name,
       description: current.description ?? '',
@@ -2745,7 +2750,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       availableUntil: this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined,
       allowedRetries: this.nodeRetries() === '' ? null : Number(this.nodeRetries()),
       timeLimitMinutes: this.nodeTimeLimit() === '' ? null : Number(this.nodeTimeLimit()),
-      usesAi: this.nodeAi() === 'inherit' ? null : this.nodeAi() === 'on',
+      usesAi,
+      // How the AI helps travels with the flag; only a node that uses it carries a mode. Left out
+      // when nothing was asked (the course hides the AI), so the node keeps the mode it has.
+      ...(usesAi === true && this.asksAiMode()
+        ? { aiMode: this.aiMode(), agentLevel: this.agentLevel() }
+        : {}),
       aiRoles: this.nodeAiRolesReset() ? null : this.nodeAiRoles(),
       allowedItemEffects: this.nodeEffectsReset()
         ? null
@@ -2778,6 +2788,24 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         ),
       { inlineError: true },
     );
+  }
+
+  /**
+   * The `uses_ai` of the edited node. A node that inherits the AI stays inheriting, which is the
+   * tutor; an agent only exists on a node that sets the AI itself, so picking it makes the node own
+   * the flag.
+   */
+  private editedUsesAi(): boolean | null {
+    if (this.nodeAi() !== 'inherit') return this.nodeAi() === 'on';
+    return this.asksAiMode() && this.aiMode() === 'AGENT' ? true : null;
+  }
+
+  /** The mode of a new node: only what the teacher picked for a node that is sent using the AI. */
+  private aiModeToSend(): { aiMode?: AiMode; agentLevel?: AgentLevel } {
+    const aiMode = this.aiMode();
+    const agentLevel = this.agentLevel();
+    if (!this.asksAiMode() || !aiMode) return {};
+    return { aiMode, ...(agentLevel ? { agentLevel } : {}) };
   }
 
   confirmTurnOff(): void {
@@ -3226,6 +3254,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),
       ...this.usesAiToSend(),
+      ...this.aiModeToSend(),
     };
   }
 
