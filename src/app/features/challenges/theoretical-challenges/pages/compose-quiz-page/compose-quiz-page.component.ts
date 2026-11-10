@@ -2854,9 +2854,9 @@ export class ComposeQuizPageComponent {
           ]
         : [];
     });
-    // The UI accepts a one-cent shortfall caused by hundredth rounding (33,33 x 3). The service
-    // validates persisted compositions against an exact total, so carry that residual into the
-    // final item. Overages remain invalid in `contentProblem` and are never normalized silently.
+    // The UI accepts a small shortfall caused by hundredth rounding (33,33 x 3). Carry that
+    // residual into the final item so the request has an exact total without relying on service
+    // rounding. Overages remain invalid in `contentProblem` and are never normalized silently.
     if (!pool && request.length > 0) {
       const totalCents = request.reduce((sum, item) => sum + Math.round(item.points * 100), 0);
       const residual = FULL_SCORE_CENTS - totalCents;
