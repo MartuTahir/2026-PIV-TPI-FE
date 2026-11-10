@@ -39,6 +39,71 @@
           </button>
         </header>
 
+        @if (state.sources().length > 0) {
+          <section class="agent-chat-sources">
+            <button
+              genericButton
+              type="button"
+              variant="quiet"
+              size="sm"
+              class="agent-chat-sources-toggle"
+              [attr.aria-expanded]="sourcesOpen()"
+              [attr.aria-controls]="sourcesId"
+              (click)="sourcesOpen.set(!sourcesOpen())"
+            >
+              <generic-icon name="book" aria-hidden="true" />
+              {{
+                'agent.chat.widget.sources.toggle'
+                  | t: { selected: state.selectedCount(), total: state.sources().length }
+              }}
+            </button>
+            @if (sourcesOpen()) {
+              <div
+                class="agent-chat-sources-list"
+                role="group"
+                [id]="sourcesId"
+                [attr.aria-label]="'agent.chat.widget.sources.title' | t"
+              >
+                <div class="agent-chat-sources-actions">
+                  <button
+                    genericButton
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    (click)="setAllSources(true)"
+                  >
+                    {{ 'agent.chat.widget.sources.all' | t }}
+                  </button>
+                  <button
+                    genericButton
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    (click)="setAllSources(false)"
+                  >
+                    {{ 'agent.chat.widget.sources.none' | t }}
+                  </button>
+                </div>
+                @for (group of sourceGroups(); track $index) {
+                  <fieldset class="agent-chat-sources-group">
+                    <legend class="agent-chat-sources-unit">
+                      {{ group.unit ?? ('agent.chat.widget.sources.noUnit' | t) }}
+                    </legend>
+                    @for (source of group.sources; track source.id) {
+                      <generic-checkbox
+                        class="agent-chat-source"
+                        [label]="source.name"
+                        [checked]="!state.unselected().has(source.id)"
+                        (checkedChange)="setSource(source.id, $event)"
+                      />
+                    }
+                  </fieldset>
+                }
+              </div>
+            }
+          </section>
+        }
+
         <ol class="agent-chat-log" role="log" aria-live="polite" tabindex="-1">
           @for (message of shownMessages(); track message.id) {
             @let hour = clock(message.createdAt);
@@ -125,6 +190,16 @@
               }
             </generic-callout>
           }
+          @case ('noSources') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.sources.required' | t }}
+            </generic-callout>
+          }
+          @case ('tooManySources') {
+            <generic-callout tone="warning" density="compact">
+              {{ 'agent.chat.widget.sources.tooMany' | t: { max: maxSources } }}
+            </generic-callout>
+          }
           @case ('failed') {
             <generic-callout tone="danger" density="compact">
               {{ 'agent.chat.widget.failed' | t }}
@@ -140,6 +215,22 @@
               <generic-callout tone="warning" density="compact">
                 {{ 'agent.chat.widget.quotaExceeded' | t }}
               </generic-callout>
+            } @else if (state.noSourceSelected()) {
+              <generic-callout tone="warning" density="compact">
+                {{ 'agent.chat.widget.sources.required' | t }}
+              </generic-callout>
+            } @else if (state.sourcesStatus() === 'loading') {
+              <generic-callout tone="info" density="compact">
+                {{ 'agent.chat.widget.sources.loading' | t }}
+              </generic-callout>
+            } @else if (state.tooManySources()) {
+              <generic-callout tone="warning" density="compact">
+                {{ 'agent.chat.widget.sources.tooMany' | t: { max: maxSources } }}
+              </generic-callout>
+            } @else if (state.sourcesStatus() === 'unavailable' && state.sources().length === 0) {
+              <generic-callout tone="warning" density="compact">
+                {{ 'agent.chat.widget.sources.unavailable' | t }}
+              </generic-callout>
             }
           }
         }
@@ -149,9 +240,16 @@
             class="agent-chat-input"
             [placeholder]="'agent.chat.widget.placeholder' | t"
             [rows]="1"
+            resize="none"
             [maxLength]="maxLength"
             [showCount]="true"
-            [disabled]="state.sending() || state.outOfQuestions()"
+            [disabled]="
+              state.sending() ||
+              state.outOfQuestions() ||
+              state.noSourceSelected() ||
+              state.tooManySources() ||
+              state.sourcesStatus() === 'loading'
+            "
             [value]="state.draft()"
             (valueChange)="state.setDraft($event)"
             (keydown)="onComposerKeydown($event)"
