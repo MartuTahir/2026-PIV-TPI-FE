@@ -6528,14 +6528,25 @@
       "uncreditedLabel": "Cobrada sin ítem",
       "uncreditedTitle": "No pudimos entregarte el ítem",
       "uncreditedDetail": "Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.",
-      "insufficient": "No te alcanzan las monedas. No se te cobró nada."
+      "insufficient": "No te alcanzan las monedas. No se te cobró nada.",
+      "aiCredits": {
+        "deliveringLabel": "Acreditando",
+        "deliveringTitle": "Estamos sumando tus créditos de IA",
+        "deliveringDetail": "Ya pagaste la compra. Los créditos aparecen en Mis créditos de IA en unos instantes.",
+        "failedLabel": "Créditos pendientes",
+        "failedTitle": "No pudimos sumar tus créditos de IA",
+        "failedDetail": "Se descontaron las monedas pero los créditos no llegaron. La compra quedó para revisión: avisale a un docente y no la vuelvas a hacer.",
+        "unavailableDetail": "Ya no quedan créditos de IA disponibles en el curso. No se te cobró nada.",
+        "confirmedDetail": "Los créditos ya están en Mis créditos de IA."
+      }
     },
     "effect": {
       "itemType": {
         "SHIELD": "Escudo",
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
-        "LIFE": "Vida extra"
+        "LIFE": "Vida extra",
+        "AI_CREDITS": "Créditos de IA"
       },
       "priceOne": "{{ amount }} moneda",
       "priceMany": "{{ amount }} monedas",
@@ -6573,7 +6584,11 @@
       "consumptionLabel": "Consumo",
       "lives": "Vidas",
       "livesOne": "Te da {{ n }} vida extra",
-      "livesMany": "Te da {{ n }} vidas extra"
+      "livesMany": "Te da {{ n }} vidas extra",
+      "aiCredits": "Créditos de IA",
+      "aiCreditsPackage": "Un paquete de {{ n }} créditos",
+      "aiCreditsUseLabel": "Para qué sirven",
+      "aiCreditsUse": "Los usás en el tutor de IA del curso. Se suman a tus créditos de IA unos instantes después de confirmar la compra."
     },
     "shop": {
       "priceTerm": "Precio",
@@ -6584,6 +6599,8 @@
       "buy": "Comprar",
       "courseClosed": "Curso cerrado",
       "soldOut": "Agotada",
+      "aiCreditsSoldOut": "Sin créditos disponibles",
+      "aiCreditsPackagesLeft": "Quedan {{ n }} paquetes en el cupo de IA",
       "notAvailable": "No disponible",
       "maxLivesBlocked": "Máximo de vidas",
       "maxLivesReached": "Ya tenés el máximo de vidas de este curso",
@@ -6641,6 +6658,7 @@
       "processing": "Procesando la compra, esperá un momento.",
       "purchaseSuccessTitle": "¡Compra exitosa!",
       "purchaseSuccessDetail": "{{ name }} ya está en tu inventario.",
+      "purchaseSuccessAiCredits": "Pagaste {{ name }}. Tus créditos de IA se suman en unos instantes.",
       "keyEnter": "Enter",
       "keyEscape": "Esc",
       "noDescription": "Esta recompensa no tiene una descripción adicional.",
@@ -6668,13 +6686,15 @@
         "SHIELD": "Absorbe fallos en desafíos",
         "BOOST_XP": "Multiplica la XP por un tiempo",
         "BOOST_COINS": "Multiplica las monedas ganadas",
-        "LIFE": "Devuelve vidas perdidas"
+        "LIFE": "Devuelve vidas perdidas",
+        "AI_CREDITS": "Suma créditos para usar el tutor de IA"
       },
       "mechanicsTitle": {
         "SHIELD": "Mecánica del escudo",
         "BOOST_XP": "Mecánica del potenciador",
         "BOOST_COINS": "Mecánica del potenciador",
-        "LIFE": "Mecánica de la vida extra"
+        "LIFE": "Mecánica de la vida extra",
+        "AI_CREDITS": "Paquete de créditos de IA"
       },
       "step": {
         "template": "Tipo",
@@ -6727,6 +6747,10 @@
       "chargesHint": "Cada fallo cubierto no descuenta vida. Hasta 99.",
       "wherePlaceholder": "Elegí dónde aplica",
       "livesHint": "Nunca supera el máximo de vidas del curso. Hasta 10.",
+      "aiCreditsTerm": "Créditos por paquete",
+      "aiCreditsHint": "Múltiplo de 10. Cada compra entrega un paquete.",
+      "aiCreditsPoolTitle": "Cupo de créditos del curso",
+      "aiCreditsPool": "Los créditos salen del cupo que el equipo de IA habilitó para este curso. Si todavía no hay cupo, la oferta se guarda pausada y la podés activar cuando esté.",
       "multiplierHint": "Por ejemplo 1.5 da 50% más de XP. Hasta x10.",
       "boostModeLabel": "Modo del potenciador",
       "boostModePlaceholder": "Elegí el modo",
@@ -6754,6 +6778,7 @@
       "summaryMinutes": " ({{ n }} min)",
       "summaryAttempts": " ({{ n }} intentos)",
       "summaryLife": "Restaura +{{ n }} vida(s) del curso",
+      "summaryAiCredits": "Entrega {{ n }} créditos de IA",
       "error": {
         "template": "Elegí una plantilla base para continuar.",
         "nameRequired": "El nombre es obligatorio.",
@@ -6786,6 +6811,8 @@
         "ruleRequired": "Elegí la regla de consumo.",
         "livesRequired": "Las vidas son obligatorias.",
         "livesInvalid": "Las vidas tienen que ser un número entero de 1 a {{ max }}.",
+        "aiCreditsRequired": "Indicá cuántos créditos trae el paquete.",
+        "aiCreditsInvalid": "Los créditos tienen que ser un múltiplo de {{ step }}, hasta {{ max }}.",
         "multiplierMax": "El multiplicador puede ser hasta x{{ max }}, con hasta 2 decimales."
       },
       "perExamAttemptsOne": "Por examen ({{ n }} intento)",
@@ -6917,7 +6944,8 @@
         "SHIELD": "Escudos",
         "BOOST_XP": "XP",
         "BOOST_COINS": "Monedas",
-        "LIFE": "Vidas"
+        "LIFE": "Vidas",
+        "AI_CREDITS": "Créditos de IA"
       },
       "error": {
         "accessDenied": "Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.",
@@ -6963,7 +6991,7 @@
           "featured": "Destacados",
           "priceAsc": "Menor precio",
           "priceDesc": "Mayor precio",
-          "name": "Nombre"
+          "name": "Alfabéticamente"
         },
         "sortTrigger": "Ordenar: {{ sort }}",
         "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas"
@@ -6975,7 +7003,8 @@
         "SHIELD": "Escudos",
         "BOOST_XP": "Potenciadores de XP",
         "BOOST_COINS": "Potenciadores de monedas",
-        "LIFE": "Vidas extra"
+        "LIFE": "Vidas extra",
+        "AI_CREDITS": "Créditos de IA"
       },
       "status": {
         "ALL": "Todas",
@@ -7030,6 +7059,8 @@
       "savedUnpublished": "\"{{ name }}\" quedó guardada en la vitrina{{ cohort }}, sin publicar.",
       "pauseFailed": "Publicamos \"{{ name }}\", pero no pudimos pausarla. Pausala desde el catálogo.",
       "published": "\"{{ name }}\" ya está en la vitrina{{ cohort }}.",
+      "aiCreditsPausedTitle": "\"{{ name }}\" quedó guardada pero pausada",
+      "aiCreditsPausedDetail": "El equipo de IA todavía no habilitó el cupo de créditos de este curso. Activala desde la tienda cuando esté listo.",
       "editTitle": "Editar oferta",
       "editSubtitle": "Los cambios se ven en la tienda de {{ name }} apenas guardás.",
       "editFailedTitle": "No pudimos guardar los cambios",
@@ -7190,6 +7221,7 @@
           "BOOST_XP": "Potenciador de XP",
           "BOOST_COINS": "Potenciador de monedas",
           "LIFE": "Vida extra",
+          "AI_CREDITS": "Créditos de IA",
           "LOOT_CHEST": "Cofre"
         },
         "status": {
@@ -8106,14 +8138,15 @@
           "SHIELD": "Escudos",
           "BOOST_XP": "XP",
           "BOOST_COINS": "Monedas",
-          "LIFE": "Vidas"
+          "LIFE": "Vidas",
+          "AI_CREDITS": "Créditos de IA"
         },
         "sort": {
           "recent": "Recientes",
           "sold": "Más vendidas",
           "priceAsc": "Menor precio",
           "priceDesc": "Mayor precio",
-          "name": "Nombre"
+          "name": "Alfabéticamente"
         }
       },
       "goals": {
@@ -8145,7 +8178,8 @@
         "SHIELD": "Escudo",
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
-        "LIFE": "Vida extra"
+        "LIFE": "Vida extra",
+        "AI_CREDITS": "Créditos de IA"
       },
       "auctions": {
         "title": "Subastas",
@@ -8806,7 +8840,8 @@
             "LIFE": "Vidas",
             "SHIELD": "Escudos",
             "BOOST_XP": "Boost de XP",
-            "BOOST_COINS": "Boost de monedas"
+            "BOOST_COINS": "Boost de monedas",
+            "AI_CREDITS": "Créditos de IA"
           },
           "gridLabel": "Ofertas del curso",
           "keysHint": "Usá las flechas para ir de una oferta a otra, y Enter para agregarla o quitarla del cofre.",
@@ -9921,7 +9956,7 @@
       "result": {
         "title": "Resultado",
         "pendingTitle": "En corrección",
-        "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección.",
+        "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección. Si este intento puso una vida en juego, queda reservada hasta entonces.",
         "noAnswersTitle": "Entregado sin respuestas",
         "noAnswersText": "El intento se cerró sin ninguna respuesta, así que no hay nada para corregir.",
         "expiredTitle": "Venció el plazo de corrección",
@@ -16191,6 +16226,9 @@
       "saveChanges": "Guardar cambios",
       "emptyPreview": "No hay alumnos para previsualizar.",
       "saveFailed": "No se pudo guardar la configuración.",
+      "loadFailed": "No pudimos cargar la configuración del ranking. Revisá la conexión e intentá de nuevo.",
+      "studentsLoadFailed": "No pudimos cargar los alumnos del curso para la vista previa. Revisá la conexión e intentá de nuevo.",
+      "previewFailed": "No pudimos generar la vista previa de este alumno. Elegí otro alumno o intentá de nuevo.",
       "saved": "Se guardaron los cambios del ranking.",
       "presentation": "Presentación",
       "showCutoff": "Mostrar el corte del 10 % superior",
@@ -16204,14 +16242,15 @@
       "open": "Configurar ranking",
       "back": "Volver al ranking",
       "title": "Configuración del ranking",
-      "previewHelp": "Elegí un alumno para ver cómo le quedaría el ranking con los ajustes seleccionados.",
+      "previewHelp": "La vista previa usa un alumno ubicado en el medio del curso para mostrar cómo se ve el ranking con los ajustes seleccionados.",
+      "exampleStudent": "Alumno de ejemplo:",
       "previousPosition": "Puesto anterior",
       "nextPosition": "Puesto siguiente",
       "options": "Opciones de vista previa",
       "visibility": "Qué ven los alumnos",
       "reserved": "Vista compacta",
       "published": "Vista completa",
-      "promotion": "El P90 marca el 10 % superior. Para ser candidato a promoción también se requieren cero vidas perdidas y todos los obligatorios aprobados.",
+      "promotion": "El ranking ubica primero a quienes no perdieron vidas y aprobaron todos los obligatorios. Entre ellos, los puestos superiores pueden ocupar P90.",
       "preview": "Vista previa del alumno",
       "ownPosition": "Tu puesto: 47 ·",
       "cutoff": "Corte del 10 % superior:",
@@ -16268,7 +16307,7 @@
       "shared": "Puesto compartido"
     },
     "podium3d": {
-      "stageLabel": "Podio 3D de los tres primeros puestos",
+      "stageLabel": "Podio 3D del ranking",
       "loading": "Preparando el podio…",
       "unavailable": "No pudimos mostrar la escena 3D en este navegador. Los puestos están en las tarjetas de abajo.",
       "openList": "Ver ranking completo",
@@ -16378,9 +16417,9 @@
       "meXp": "{{ xp }} XP",
       "meScore": "Nota promedio: {{ score }}",
       "meLevel": "Nivel {{ level }}",
-      "meBar": "Avance hacia el próximo puesto",
+      "meBar": "XP frente al puesto anterior",
       "meBarValue": "{{ xp }} de {{ target }} XP",
-      "meBarScore": "Avance hacia el próximo puesto",
+      "meBarScore": "Nota frente al puesto anterior",
       "meBarScoreValue": "Nota {{ score }} de {{ target }}",
       "zoneGap": {
         "behind": "Te faltan {{ xp }} XP para entrar a la zona de promoción",
@@ -16405,29 +16444,36 @@
         "percentile": "Percentil"
       },
       "cut": {
-        "p90": "Corte P90 · zona de promoción",
-        "p10": "Corte P10 · zona de riesgo"
+        "p90": "Corte P90",
+        "p90Xp": "P90 · último candidato",
+        "p90Score": "P90 · corte por nota",
+        "p10": "Corte P10 · zona de riesgo",
+        "p90Position": "P90 · candidatos a promoción hasta el puesto {{ position }} de {{ total }}",
+        "p10Position": "P10 · inicio del 10 % inferior · puesto {{ position }} de {{ total }}"
+      },
+      "requirements": {
+        "open": "Ver detalle y condiciones de promoción"
       },
       "state": {
         "promo": "Candidato",
-        "regular": "Regular",
-        "risk": "Riesgo"
+        "regular": "No candidato",
+        "risk": "En riesgo"
       },
       "you": "Vos",
       "noun": "posiciones",
       "zonesOff": "Este curso tiene menos de 10 inscriptos: todavía no hay zonas de promoción ni de riesgo.",
       "howPromo": {
-        "summary": "¿Cómo se calcula la promoción?",
-        "intro": "Un estudiante es candidato a promoción si cumple las tres condiciones:",
-        "zone": "Estar entre el 10 % con más XP del curso (zona P90).",
+        "summary": "¿Cómo se calcula la candidatura?",
+        "intro": "Primero se verifican los requisitos; el XP ordena dentro de cada grupo. Para ser candidato se necesita:",
+        "zone": "Ocupar uno de los puestos P90 disponibles entre los alumnos que cumplen los requisitos.",
         "lives": "No haber perdido ninguna vida.",
-        "mandatory": "Tener aprobados todos los ejercicios obligatorios.",
-        "risk": "Quien queda en el 10 % con menos XP (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
+        "mandatory": "Haber superado todos los desafíos obligatorios disponibles del curso.",
+        "risk": "Quien queda en los últimos puestos del ranking (zona P10) y tiene obligatorios pendientes está en riesgo de regularidad.",
         "min": "Las zonas se activan cuando el curso tiene 10 o más inscriptos."
       },
       "gap": {
-        "behind": "Te faltan {{ xp }} XP para el puesto {{ position }}",
-        "behindScore": "Te faltan {{ score }} puntos de nota para el puesto {{ position }}",
+        "behind": "El puesto {{ position }} tiene {{ xp }} XP más",
+        "behindScore": "El puesto {{ position }} tiene {{ score }} puntos de nota más",
         "tied": "Empatás en XP con el puesto {{ position }}: lo define el desempate",
         "tiedScore": "Empatás en nota con el puesto {{ position }}: lo define el desempate",
         "top": "Estás en el primer puesto"
@@ -16486,17 +16532,17 @@
         "lostLives": "Cantidad de vidas perdidas en desafíos con límite de intentos.",
         "badges": "Insignias especiales obtenidas en el curso.",
         "level": "Nivel alcanzado según la experiencia acumulada.",
-        "percentile": "Porcentaje del curso que está en este puesto o por debajo. La zona P90 es el 10 % superior: un percentil 90 justo queda afuera."
+        "percentile": "El puesto prioriza a quienes aprobaron todos los obligatorios y nunca perdieron vidas. Dentro de cada grupo se ordena por XP. Solo los puestos superiores que cumplen ambos requisitos pueden estar en P90."
       },
       "roadmap": {
         "label": "Alcance del ranking",
         "course": "Todo el curso"
       },
       "summary": {
-        "label": "Estudiantes por zona",
-        "promo": "Promocionados",
-        "regular": "Regulares",
-        "free": "Libres"
+        "label": "Candidatura y riesgo del ranking",
+        "promo": "Candidatos",
+        "regular": "No candidatos",
+        "free": "En riesgo"
       }
     },
     "detail": {
@@ -16513,14 +16559,23 @@
       "noScoreHint": "Sin desafíos rendidos",
       "lives": "Vidas",
       "livesOf": "{{ lives }} de {{ max }} vidas",
-      "closing": "Cierre del curso",
+      "closing": "Promoción al cierre",
+      "provisional": "El estado académico final lo confirma el profesor al cerrar el curso.",
+      "promotionReason": {
+        "inactive": "El cupo P90 se activa cuando el curso tiene 10 o más inscriptos.",
+        "requirements": "El puesto general no habilita P90: primero se deben cumplir las dos condiciones de abajo.",
+        "unknown": "No se puede confirmar la candidatura a P90 hasta contar con el historial de vidas perdidas.",
+        "inside": "Cumple las condiciones y ocupa un puesto P90.",
+        "outside": "Cumple las condiciones, pero está fuera del cupo P90."
+      },
+      "progressResources": "Progreso y recursos",
       "badges": "Insignias",
       "lostLives": "Vidas perdidas",
       "exercises": "Ejercicios",
       "mandatory": "Obligatorios",
       "candidate": "Candidato a promoción",
       "risk": "Riesgo de regularidad",
-      "regular": "Regular",
+      "regular": "No es candidato",
       "noZones": "Sin zonas todavía",
       "earned": "Obtenida",
       "locked": "Bloqueada",
@@ -16540,14 +16595,16 @@
         "top": "Primer puesto"
       },
       "checklist": {
-        "title": "Condiciones de promoción",
-        "zone": "Estar en el 10 % superior del curso (P90)",
-        "zoneOff": "Las zonas se activan con 10 o más inscriptos",
+        "title": "Condiciones para habilitar P90",
         "lostLives": "No perder vidas",
         "lostLivesValue": "{{ n }} perdidas",
-        "mandatory": "Aprobar todos los obligatorios",
-        "mandatoryValue": "{{ pct }} % aprobado",
-        "mandatoryCount": "{{ passed }} de {{ total }} obligatorios superados ({{ pct }} %)",
+        "mandatory": "Desafíos obligatorios superados",
+        "mandatoryEmpty": "Todavía no hay desafíos obligatorios en el curso.",
+        "mandatoryEmptyBadge": "Sin desafíos",
+        "mandatoryValue": "{{ pct }} % de desafíos obligatorios superados",
+        "mandatoryCount": "{{ passed }} de {{ total }} desafíos obligatorios superados ({{ pct }} %)",
+        "mandatoryNote": "Los restantes aún no figuran como superados; pueden estar sin intentar.",
+        "toComplete": "Por completar",
         "ok": "Cumplido",
         "pending": "Pendiente",
         "failed": "No cumplido",
@@ -16560,10 +16617,10 @@
     "help": {
       "promo": {
         "title": "Requisitos de promoción",
-        "step1": "Ubicarse en el decil superior de XP del curso (zona P90). Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
-        "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
-        "step3": "No haber perdido vidas en los desafíos con límite de intentos.",
-        "staff": "Estar en el decil superior de XP del curso, completar el 100 % de las actividades obligatorias y no haber perdido vidas en desafíos con límite de intentos."
+        "step1": "El ranking ubica primero a quienes cumplen los requisitos de promoción; dentro de cada grupo aplica el criterio configurado y sus desempates. Solo los primeros puestos habilitados entran en P90.",
+        "step2": "Haber completado y aprobado todos los desafíos obligatorios del curso.",
+        "step3": "No haber perdido ninguna vida durante el curso.",
+        "staff": "El ranking ubica primero a quienes aprobaron todos los desafíos obligatorios y nunca perdieron una vida. Dentro de cada grupo aplica el criterio configurado y sus desempates; solo los primeros alumnos habilitados entran en P90."
       }
     },
     "cinematic": {
@@ -17220,7 +17277,7 @@
       "lives": {
         "title": "Vidas",
         "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración de la plataforma.",
-        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine.",
+        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que el intento se resuelva, también mientras espera la corrección de un profesor.",
         "step3": "Si aprobás, la vida vuelve. Si desaprobás, la perdés, salvo que un escudo la proteja."
       },
       "movements": {
@@ -17942,6 +17999,7 @@
         },
         "tabs": {
           "load": "Cargar JSON",
+          "template": "Plantilla",
           "ai": "Con IA"
         },
         "load": {
@@ -17972,6 +18030,9 @@
           "stepTwo": "Descargá o copiá la plantilla para que el asistente la use como modelo.",
           "stepThree": "Pegá o cargá aquí el JSON que te devuelva, en la pestaña Cargar JSON.",
           "copyPrompt": "Copiar prompt para IA",
+          "promptPreviewLabel": "Vista previa del prompt (solo lectura)",
+          "templateDescription": "Completá esta plantilla a mano o con un asistente de IA, y después cargala en la pestaña Cargar JSON.",
+          "templatePreviewLabel": "Vista previa de la plantilla (solo lectura)",
           "downloadTemplate": "Descargar plantilla",
           "copyTemplate": "Copiar plantilla",
           "fallbackHint": "Si el navegador bloquea la descarga, usá Copiar plantilla.",
@@ -17982,6 +18043,9 @@
         },
         "modal": {
           "importButton": "Importar JSON",
+          "reimportButton": "Cambiar archivo JSON",
+          "promptTitle": "Crear curso desde archivo JSON",
+          "promptDescription": "Cargá materias, contenidos y configuración completa a partir de una plantilla JSON.",
           "removeImport": "Quitar importación",
           "filled": "Se completaron {{ count }} campos",
           "importedFrom": "Importado desde «{{ name }}». Revisá los datos antes de crear el curso.",
@@ -18582,6 +18646,7 @@
       "archived": "Archivado",
       "statsAria": "Progreso y estadísticas del curso",
       "livesTitle": "Vidas disponibles para intentar desafíos del curso",
+      "livesTitleReserved": "Vidas del curso. Las reservadas están en juego en intentos que todavía no se resolvieron (en curso o esperando la corrección del profesor): no las podés usar hasta que se resuelvan.",
       "lives": "Vidas",
       "coinsTitle": "Monedas acumuladas en el curso para usar en la tienda",
       "coins": "Monedas",
@@ -18594,7 +18659,7 @@
       "chatAria": "Chat del curso: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reservadas: {{ count }}"
+      "freeAndReservedLives": "Libres: {{ free }} · Reservadas: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -18671,6 +18736,7 @@
       "optionsLoadError": "La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.",
       "modeNew": "Nueva desde cero",
       "modeClone": "Clonar curso existente",
+      "modeImport": "Importar JSON",
       "modeLabel": "Cómo crear el curso",
       "originLabel": "Curso de Origen a Clonar *",
       "originPlaceholder": "Buscar curso por nombre o materia...",
@@ -27764,7 +27830,7 @@
       },
       "UNDER_REVIEW": {
         "title": "En corrección por el profesor",
-        "message": "Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota cuando lo haga."
+        "message": "Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota y el resultado de tus vidas cuando lo haga. Si este intento puso una vida en juego, queda reservada hasta entonces."
       },
       "NO_ANSWERS": {
         "title": "Entregado sin respuestas",
@@ -28872,7 +28938,6 @@
     "verifyFailedTitle": "No pudimos verificar el repositorio",
     "verifyFailedBody": "No pudimos comparar tu plantilla con el repositorio recién creado. Reintentá para poder guardar.",
     "baselineUpdated": "El repositorio tenía cambios respecto de la plantilla inicial. Actualizamos la base y conservamos tus ediciones.",
-    "baselineUpdatedTitle": "Actualizamos la base del repositorio",
     "conflictTitle": "Revisá estos archivos",
     "conflictBody": "El repositorio y tu borrador modificaron estos archivos de forma distinta. Conservamos tu versión. Si preferís la del repositorio, elegila acá abajo.",
     "conflictFiles": "Archivos en conflicto",
@@ -28948,6 +29013,10 @@
         "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
         "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
+      },
+      "warnings": {
+        "componentNotSelected": "El componente “{{ component }}” se agregó, pero no está seleccionado para evaluación: no se puntúa. Podés guardar igual.",
+        "generic": "Se agregó el componente “{{ component }}” con una advertencia. Podés guardar igual."
       }
     },
     "compositionWarnings": {

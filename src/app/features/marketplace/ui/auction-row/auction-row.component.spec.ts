@@ -95,6 +95,17 @@ describe('AuctionRowComponent', () => {
     ]);
   });
 
+  it('renders lot description when present', async () => {
+    const root = await render({
+      lot: {
+        itemType: 'SHIELD',
+        name: 'Escudo del final',
+        description: 'Absorbe fallos en el examen final',
+      },
+    });
+    expect(root.querySelector('.lot-desc')?.textContent).toBe('Absorbe fallos en el examen final');
+  });
+
   it('names the lot on one line, shows it whole on hover and links its detail', async () => {
     const root = await render();
 

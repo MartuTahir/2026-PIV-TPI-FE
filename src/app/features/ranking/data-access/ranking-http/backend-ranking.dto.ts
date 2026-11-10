@@ -69,7 +69,7 @@ export interface BackendStudentRankingView extends BackendDataState {
   me: BackendRankingRow | null;
   top3: BackendRankingRow[];
   bottom3: BackendRankingRow[];
-  cutoffs: { p90: BackendRankingRow; p10: BackendRankingRow } | null;
+  cutoffs: { p90: BackendRankingRow | null; p10: BackendRankingRow } | null;
   list: BackendRankingRow[];
   totalEnrolled: number;
 }

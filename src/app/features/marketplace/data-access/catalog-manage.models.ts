@@ -2,9 +2,10 @@ import type { ItemIcon, ItemIconColor } from './item-icon';
 
 /**
  * Closed set of catalog item types a course offer can represent.
- * No additional values are planned by the backend contract.
+ * `AI_CREDITS` sells a fixed package of AI credits that LLM delivers (tpi-market B8);
+ * Mercado only lists its template while `market.ai-credits.enabled` is on.
  */
-export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
+export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
 
 /** Exam scope a Shield offer's charges apply to. */
 export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
@@ -45,9 +46,16 @@ export interface LifeConfiguration {
   livesGranted: number;
 }
 
+/** Configuration shape for an AI_CREDITS offer. */
+export interface AiCreditsConfiguration {
+  itemType: 'AI_CREDITS';
+  /** AI credits in one package: a positive multiple of 10. */
+  creditsQuantity: number;
+}
+
 /** Discriminated union of the per-itemType configuration shapes, keyed on `itemType`. */
 export type CatalogOfferConfiguration =
-  ShieldConfiguration | BoostConfiguration | LifeConfiguration;
+  ShieldConfiguration | BoostConfiguration | LifeConfiguration | AiCreditsConfiguration;
 
 /** Payload to publish a new catalog offer. Mirrors the backend `CatalogOfferPublishDto`. */
 export interface CatalogOfferPublishRequest {
@@ -127,6 +135,11 @@ export interface CourseCatalogManageOffer {
   icon: ItemIcon;
   /** Backend-computed, human-readable summary of the mechanical effect. */
   effectSummary?: string;
+  /**
+   * AI_CREDITS only: packages LLM can still sell from the pool linked to this offer.
+   * Absent when LLM could not be asked, so it never reads as zero.
+   */
+  packagesAvailable?: number;
   /** Last modification (`yyyy-MM-ddTHH:mm:ss`). */
   updatedAt?: string;
 }
@@ -147,6 +160,8 @@ export interface BaseTemplateDefaultConfiguration {
   attempts?: number | null;
   consumptionRule?: ConsumptionRule | null;
   livesGranted?: number | null;
+  /** AI credits in one package (AI_CREDITS). */
+  creditsQuantity?: number | null;
   /** Backend-computed summary; not filled for templates. */
   effectSummary?: string | null;
 }

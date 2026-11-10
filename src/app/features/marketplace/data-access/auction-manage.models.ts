@@ -46,6 +46,7 @@ export interface AuctionLotConfiguration {
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
+  readonly livesGranted?: number | null;
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */
@@ -157,6 +158,9 @@ export interface AuctionLaunchLot {
   readonly name?: string;
   /** Up to 500 characters. */
   readonly description?: string;
+  /** Icon picked for a template lot; a lot from an offer keeps the offer's. */
+  readonly iconShape?: number;
+  readonly iconVariant?: string;
   readonly configuration?:
     AuctionShieldConfiguration | AuctionBoostTtlConfiguration | AuctionBoostPerExamConfiguration;
 }
