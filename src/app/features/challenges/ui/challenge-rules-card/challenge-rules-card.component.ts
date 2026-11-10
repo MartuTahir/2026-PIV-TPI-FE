@@ -12,6 +12,7 @@ import {
 
 import {
   GenericButtonStyle,
+  GenericCallout,
   GenericFilterChipOption,
   GenericFilterChips,
   GenericInput,
@@ -34,6 +35,7 @@ import {
   ChallengeScoreRounding,
   ChallengeSettings,
   ChallengeTimeLimitAction,
+  hidesResultsUntilClose,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
@@ -54,6 +56,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
   standalone: true,
   imports: [
     GenericButtonStyle,
+    GenericCallout,
     GenericFilterChips,
     GenericInput,
     GenericOptionCards,
@@ -71,6 +74,8 @@ export class ChallengeRulesCardComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
+  /** Whether the loaded version still hides results until the due date; the next save changes that. */
+  readonly resultsVisibilityRetired = computed(() => hidesResultsUntilClose(this.settings()));
   readonly approvalThreshold = model('60');
   /**
    * `retries` is stored by the page as a string: the number of attempts that do not consume a

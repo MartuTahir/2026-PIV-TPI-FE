@@ -28,6 +28,7 @@ import {
   StartAttemptResponse,
   UpdateChallengeRequest,
 } from '../types/challenge-response';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
 import { ChallengesService, publicationNeedsFreeze } from './challenges.service';
 
 describe('ChallengesService · wire format through caseConverterInterceptor', () => {
@@ -406,6 +407,30 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
     const updated = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
     expect(created.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(updated.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    created.flush({});
+    updated.flush({});
+  });
+
+  it('writes a stored AFTER_CLOSE as on_correction, which is all the engine accepts', () => {
+    const settings = { ...CHALLENGE_SETTINGS_DEFAULTS, resultsVisibility: 'AFTER_CLOSE' as const };
+    const definition = {
+      title: 'T',
+      description: '',
+      difficulty: 'MEDIUM' as const,
+      retries: 1,
+      approvalThreshold: 60,
+      settings,
+    };
+    service.createChallenge({ ...definition, type: 'PRACTICAL' }).subscribe();
+    service.updateChallenge('chal-001', { ...definition, baseVersion: 1 }).subscribe();
+
+    const created = httpTesting.expectOne('/api/engine-challenge/challenges');
+    const updated = httpTesting.expectOne('/api/engine-challenge/challenges/chal-001');
+    const visibility = (req: TestRequest): unknown =>
+      (req.request.body as { settings: { results_visibility: string } }).settings
+        .results_visibility;
+    expect(visibility(created)).toBe('ON_CORRECTION');
+    expect(visibility(updated)).toBe('ON_CORRECTION');
     created.flush({});
     updated.flush({});
   });

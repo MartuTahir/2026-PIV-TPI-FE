@@ -4035,7 +4035,7 @@
     "allowedItemEffects": "O que faz: limita quais efeitos de itens valem: Escudo (absorve uma falha), Potenciador de XP (×1,5) e Potenciador de moedas (×2). Quando: permita só os que não distorçam a avaliação. Atenção: sem marcar nenhum, TODOS são permitidos.",
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
     "llmAllowed": "O que faz: permite que o desafio tenha uma variante gerada com um modelo de linguagem (LLM). Quando: para prática adaptada. Atenção: a variante depende do serviço de IA e sua experiência é calculada pela complexidade.",
-    "resultsVisibility": "O que faz: quando os alunos veem sua nota e veredicto: Ao corrigir (assim que é corrigido) ou Depois da data limite. Quando: Depois da data limite evita que circulem resultados antes que todos entreguem. Atenção: com essa opção ninguém vê a nota até vencer o prazo.",
+    "resultsVisibility": "O que faz: os alunos veem a nota e o veredicto assim que a tentativa é corrigida (Ao corrigir). Quando: sempre; é a única opção que o motor aceita. Atenção: um desafio salvo com “Depois da data limite” mostra um aviso e passa para “Ao corrigir” no próximo salvamento.",
     "assessmentAiCeiling": "O que faz: define até onde a IA pode ajudar somente quando este desafio é feito como avaliação: Sem IA, Tutor socrático, Assistido ou Agente. Fora de uma avaliação não tem efeito. Quando: ao permitir IA no desafio; é obrigatório e não tem valor padrão. Atenção: não é o modo de IA do nó. O modo Tutor ou Agente (e o seu nível) é escolhido no nó do roadmap; o teto o limita em uma avaliação, nunca o amplia."
   },
   "challengeSettings": {
@@ -4128,6 +4128,10 @@
     "visibility": {
       "title": "Visibilidade",
       "resultsVisibility": "Momento de ver a nota e o veredicto",
+      "retiredAfterClose": {
+        "title": "Este desafio oculta os resultados até a data limite",
+        "description": "Foi salvo com “Depois da data limite”, que não é mais oferecido: os alunos não veem a nota nem o veredicto até vencer o prazo, e sem data limite nunca os veem. Ao salvar qualquer alteração ele passa para “Ao corrigir” e os alunos verão seus resultados assim que forem corrigidos."
+      },
       "visibleBeforeOpen": "Visível antes de abrir"
     },
     "options": {
@@ -4157,8 +4161,7 @@
         "FIRST_PASSED": "Primeiro aprovado"
       },
       "resultsVisibility": {
-        "ON_CORRECTION": "Ao corrigir",
-        "AFTER_CLOSE": "Após o prazo"
+        "ON_CORRECTION": "Ao corrigir"
       },
       "lifeAtStakePolicy": {
         "NEVER": "Nunca",
@@ -23190,6 +23193,9 @@
       "rules": "Como funciona a tentativa",
       "itemsAllowed": "Você pode usar itens da sua mochila.",
       "llmAllowed": "Você pode usar o assistente de IA.",
+      "llmTutor": "Você pode usar o tutor de IA, que orienta sem dar a solução.",
+      "llmAssisted": "Você pode usar o assistente de IA, que responde dúvidas mas não altera seus arquivos.",
+      "llmAgentic": "Você pode usar o agente de IA, que também edita seus arquivos durante a tentativa.",
       "start": "Começar desafio",
       "resume": "Continuar tentativa",
       "exhausted": "Você já usou todas as tentativas deste desafio.",
@@ -25960,6 +25966,9 @@
     "allowedItemsHint": "Marque os itens da loja que o aluno pode usar neste desafio.",
     "allowedItemsSelectAll": "Selecionar todos",
     "itemList": {
+      "unavailable": "Indisponível",
+      "noneAvailable": "O desafio deste nó não permite itens, então o nó também não pode habilitar nenhum.",
+      "someUnavailable": "Alguns itens não estão disponíveis porque o desafio não os permite. O nó só pode restringir o que o desafio permite.",
       "search": "Buscar por nome",
       "searchPlaceholder": "Nome do item…",
       "type": "Tipo de item",

@@ -4036,7 +4036,7 @@
     "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
     "llmAllowed": "Qué hace: permite que el desafío tenga una variante generada con un modelo de lenguaje (LLM). Cuándo: para práctica adaptada. Ojo: la variante depende del servicio de IA y su experiencia se calcula por complejidad.",
     "assessmentAiCeiling": "Qué hace: fija hasta dónde puede ayudar la IA solo cuando este desafío se rinde como evaluación: Sin IA, Tutor socrático, Asistido o Agente. Fuera de una evaluación no tiene efecto. Cuándo: al permitir IA en el desafío; es obligatorio y no tiene valor por defecto. Ojo: no es el modo de IA del nodo. El modo Tutor o Agente (y su nivel) se elige en el nodo del roadmap; el techo lo limita en una evaluación, nunca lo amplía.",
-    "resultsVisibility": "Qué hace: cuándo ven los alumnos su nota y veredicto: Al corregir (apenas se corrige) o Después de la fecha límite. Cuándo: Después de la fecha límite evita que circulen resultados antes de que todos entreguen. Ojo: con esa opción nadie ve su nota hasta que vence el plazo."
+    "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -4128,6 +4128,10 @@
     "visibility": {
       "title": "Visibilidad",
       "resultsVisibility": "Momento de ver nota y veredicto",
+      "retiredAfterClose": {
+        "title": "Este desafío oculta los resultados hasta la fecha límite",
+        "description": "Se guardó con «Después de la fecha límite», que ya no se ofrece: los alumnos no ven su nota ni su veredicto hasta que vence el plazo, y sin fecha límite no los ven nunca. Al guardar cualquier cambio pasa a «Al corregir» y los alumnos verán sus resultados apenas se corrijan."
+      },
       "visibleBeforeOpen": "Visible antes de la apertura"
     },
     "options": {
@@ -4157,8 +4161,7 @@
         "FIRST_PASSED": "Primer aprobado"
       },
       "resultsVisibility": {
-        "ON_CORRECTION": "Al corregir",
-        "AFTER_CLOSE": "Después de la fecha límite"
+        "ON_CORRECTION": "Al corregir"
       },
       "lifeAtStakePolicy": {
         "NEVER": "Nunca",
@@ -23190,6 +23193,9 @@
       "rules": "Cómo es el intento",
       "itemsAllowed": "Podés usar ítems de tu mochila.",
       "llmAllowed": "Podés usar el asistente de IA.",
+      "llmTutor": "Podés usar el tutor de IA, que te guía sin darte la solución.",
+      "llmAssisted": "Podés usar el asistente de IA, que responde consultas pero no modifica tus archivos.",
+      "llmAgentic": "Podés usar el agente de IA, que también edita tus archivos dentro del intento.",
       "start": "Empezar desafío",
       "resume": "Continuar intento",
       "exhausted": "Ya usaste todos los intentos de este desafío.",
@@ -25971,6 +25977,9 @@
     "allowedItemsHint": "Marcá los ítems de la tienda que el alumno puede usar en este desafío.",
     "allowedItemsSelectAll": "Seleccionar todos",
     "itemList": {
+      "unavailable": "No disponible",
+      "noneAvailable": "El desafío de este nodo no permite ítems, así que el nodo tampoco puede habilitar ninguno.",
+      "someUnavailable": "Algunos ítems no están disponibles porque el desafío no los permite. El nodo solo puede restringir lo que permite el desafío.",
       "search": "Buscar por nombre",
       "searchPlaceholder": "Nombre del ítem…",
       "type": "Tipo de ítem",
