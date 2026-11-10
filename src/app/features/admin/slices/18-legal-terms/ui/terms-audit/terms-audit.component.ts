@@ -22,7 +22,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AppDateTimePipe, todayDateValue } from '../../../../../../core/format';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { Role } from '../../../../../../core/models/auth.model';
@@ -101,7 +101,7 @@ export class TermsAuditComponent {
   private readonly adminTerms = inject(AdminTermsService);
   private readonly i18n = inject(I18nPort);
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly open = signal(false);
   protected readonly page = signal(0);

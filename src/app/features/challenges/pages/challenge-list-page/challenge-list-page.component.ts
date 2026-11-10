@@ -36,7 +36,12 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -198,7 +203,7 @@ export class ChallengeListPageComponent {
 
   readonly activeFilters = signal<ChallengeFilters>({
     ...DEFAULT_CHALLENGE_FILTERS,
-    size: CATALOG_PAGE_SIZES[this.viewMode()],
+    size: readPersistedPageSize(CATALOG_PAGE_SIZES[this.viewMode()]),
   });
   readonly material = signal('ALL');
   /** Title query applied locally after typing pauses. */
@@ -584,6 +589,7 @@ export class ChallengeListPageComponent {
 
   /** A new page size always restarts from the first page. */
   setPageSize(size: number): void {
+    persistPageSize(size);
     this.updateFilters({ size, page: 0 });
   }
 
@@ -593,7 +599,7 @@ export class ChallengeListPageComponent {
     this.viewMode.set(mode);
     persistViewMode(CATALOG_VIEW_KEY, mode);
     if (mode === previous) return;
-    const size = CATALOG_PAGE_SIZES[mode];
+    const size = readPersistedPageSize(CATALOG_PAGE_SIZES[mode]);
     const current = this.activeFilters();
     if (current.size === size) return;
     this.updateFilters({ size, page: Math.floor((current.page * current.size) / size) });
@@ -616,7 +622,7 @@ export class ChallengeListPageComponent {
     this.clearSelection();
     this.activeFilters.set({
       ...DEFAULT_CHALLENGE_FILTERS,
-      size: CATALOG_PAGE_SIZES[this.viewMode()],
+      size: readPersistedPageSize(CATALOG_PAGE_SIZES[this.viewMode()]),
     });
     this.material.set('ALL');
   }

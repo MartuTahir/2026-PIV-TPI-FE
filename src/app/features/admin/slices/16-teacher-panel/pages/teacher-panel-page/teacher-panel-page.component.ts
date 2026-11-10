@@ -35,7 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
@@ -629,7 +629,7 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     return buildStudentTableActions(this.i18n, this.canSendNotices());
   });
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   private readonly table = viewChild(GenericTable);

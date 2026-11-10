@@ -126,6 +126,7 @@
               (pageSizeChange)="setPageSize($event)"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="feed.total()"
               [noun]="'notifications.page.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"

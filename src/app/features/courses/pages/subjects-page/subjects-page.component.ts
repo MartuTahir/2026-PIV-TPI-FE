@@ -34,7 +34,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { formatIsoDay } from '../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -170,7 +170,7 @@ export class SubjectsPageComponent {
   readonly filteredOut = computed(() => this.subjects().length > 0 && this.total() === 0);
   readonly hasFilters = computed(() => this.query().trim() !== '' || this.status() !== 'ACTIVE');
 
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /**
    * Back to the first page when the search or the filter changes; otherwise the page is kept,

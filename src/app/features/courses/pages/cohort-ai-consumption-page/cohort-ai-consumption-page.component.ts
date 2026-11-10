@@ -22,7 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
@@ -115,8 +115,8 @@ export class CohortAiConsumptionPageComponent {
   readonly analyticsError = computed(() => this.summary.error() ?? this.domains.error());
   readonly analyticsLoading = computed(() => this.summary.isLoading() || this.domains.isLoading());
   readonly skeletonRows = [0, 1, 2];
-  readonly domainPageSize = signal<number>(PAGE_SIZE.dense);
-  readonly providerPageSize = signal<number>(PAGE_SIZE.dense);
+  readonly domainPageSize = persistedPageSize(PAGE_SIZE.dense);
+  readonly providerPageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly domainColumns = computed(() =>
     ['domain', 'calls', 'cost'].map(key => ({

@@ -26,7 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { errorBody, invalidFieldsOf, userErrorMessage } from '../../data-access/http-error.utils';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
@@ -151,7 +151,7 @@ export class CourseCreditAdministrationComponent {
   });
   readonly matchPage = signal(0);
   readonly matchCount = computed(() => this.matches().length);
-  readonly matchPageSize = signal<number>(PAGE_SIZE.list);
+  readonly matchPageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Students one atomic operation can reach (contract limit). */
   readonly maxRecipients = CREDIT_COMMAND_LIMITS.recipients;

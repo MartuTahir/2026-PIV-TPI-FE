@@ -32,7 +32,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -146,7 +146,7 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly assignmentError = signal<unknown>(null);
 
   readonly page = signal(0);
-  readonly pageSize = signal<number>(ATTEMPTS_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(ATTEMPTS_PAGE_SIZE);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly attemptsResource = this.attemptsService.getAttemptsResource(

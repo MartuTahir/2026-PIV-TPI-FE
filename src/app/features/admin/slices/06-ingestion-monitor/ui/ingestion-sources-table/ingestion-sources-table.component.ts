@@ -26,7 +26,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { formatRelativeTime, RegionalFormatService } from '../../../../../../core/format';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
   persistViewMode,
@@ -119,7 +119,7 @@ export class IngestionSourcesTableComponent {
 
   readonly view = signal<SourcesView>(readPersistedViewMode(INGESTION_SOURCES_VIEW_KEY, 'list'));
   /** Rows per page chosen in the pager. */
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /** Zero-based page; another sort or page size starts over. */
   readonly page = linkedSignal({

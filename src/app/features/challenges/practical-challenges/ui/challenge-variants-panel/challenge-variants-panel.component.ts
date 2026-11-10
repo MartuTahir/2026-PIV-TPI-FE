@@ -30,7 +30,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { ChallengeProvisioningStatus } from '../../data-access/challenge-authoring.models';
 import {
@@ -124,7 +124,7 @@ export class ChallengeVariantsPanelComponent {
   readonly removeRequested = output<string>();
   readonly reloadRequested = output<void>();
 
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly nameMaxLength = VARIANT_NAME_MAX_LENGTH;
 

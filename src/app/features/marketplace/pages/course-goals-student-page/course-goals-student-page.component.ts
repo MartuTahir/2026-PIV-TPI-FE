@@ -56,7 +56,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.studentGoals';
 const FILTERS = 'marketplace.goals.student.filters';
@@ -260,6 +260,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
                   [nextLabel]="'marketplace.goals.manage.pager.next' | t"
                   [pageLabel]="'marketplace.goals.manage.pager.page' | t"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [total]="totalGoals()"
                   [pageSize]="pageSize()"
                   [page]="page()"
@@ -319,9 +320,7 @@ export class CourseGoalsStudentPageComponent {
     this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
   /** Goals on a page, as the student chose for the view: the server pages them. Back to the default when the view changes. */
-  readonly pageSize = linkedSignal<number>(() =>
-    this.viewMode() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  readonly pageSize = persistedViewPageSize(() => this.viewMode());
 
   /** The first page again whenever the course, the status, a filter, the search or the order change. */
   readonly page = linkedSignal<string, number>({

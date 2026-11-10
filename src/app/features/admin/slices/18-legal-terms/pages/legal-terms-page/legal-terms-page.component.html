@@ -118,6 +118,7 @@
                 [total]="drafts().length"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 (pageSizeChange)="setPageSize($event)"
                 [pageSizeLabel]="'common.pagination.pageSize' | t"
                 [noun]="'admin.legalTerms.nounDrafts' | t"
@@ -177,6 +178,7 @@
                 [total]="published().length"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 (pageSizeChange)="setPageSize($event)"
                 [pageSizeLabel]="'common.pagination.pageSize' | t"
                 [noun]="'admin.legalTerms.nounVersions' | t"

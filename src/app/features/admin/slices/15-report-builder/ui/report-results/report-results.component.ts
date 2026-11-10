@@ -15,7 +15,12 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
@@ -120,7 +125,7 @@ export class ReportResultsComponent {
   /** Zero-based page asked for; the one shown is clamped to the rows left by the filters. */
   private readonly requestedPage = signal(0);
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
 
   /** Dimension columns first, then one column per metric, in the order requested. */
   readonly columns = computed<GenericTableColumn[]>(() => {

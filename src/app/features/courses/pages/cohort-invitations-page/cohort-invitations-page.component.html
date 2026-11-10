@@ -189,6 +189,7 @@
           [page]="page()"
           [(pageSize)]="pageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="totalElements()"
           (pageChange)="page.set($event)"
           (pageSizeChange)="page.set(0)"

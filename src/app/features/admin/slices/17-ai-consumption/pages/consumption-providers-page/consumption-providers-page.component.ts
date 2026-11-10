@@ -23,7 +23,12 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -316,6 +321,7 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
               [page]="page()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="filteredItems().length"
               [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.providers.pagination.nav' | t"
@@ -450,7 +456,7 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Page size */
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly today = todayIsoDate();

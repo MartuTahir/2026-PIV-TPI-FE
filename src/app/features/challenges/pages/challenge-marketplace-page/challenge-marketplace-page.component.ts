@@ -38,7 +38,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -194,7 +194,7 @@ export class ChallengeMarketplacePageComponent {
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
   readonly copyState = signal<CopyFlowState | undefined>(undefined);
 
-  readonly pageSize = signal<number>(MARKETPLACE_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(MARKETPLACE_PAGE_SIZE);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Zero-based server page. */
   readonly page = signal(0);

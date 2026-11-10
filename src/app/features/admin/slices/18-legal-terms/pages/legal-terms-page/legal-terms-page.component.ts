@@ -52,7 +52,7 @@ import {
   SUPPORTED_LANGS,
   TPipe,
 } from '../../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -331,7 +331,7 @@ export class LegalTermsPageComponent {
   );
 
   /** Rows per page, shared by the drafts and the published versions. */
-  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly draftsPage = signal(0);
   protected setPageSize(size: number): void {

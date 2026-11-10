@@ -34,7 +34,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -176,7 +176,7 @@ export class LaunchCalibrationPageComponent {
 
   protected readonly help = CALIBRATION_HELP;
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly newCasesAvailable = AUTHORING_SERVER_SUPPORT.newCases;
   readonly scopeId = this.scope.id;
   readonly canLaunch = this.scope.canLaunch;

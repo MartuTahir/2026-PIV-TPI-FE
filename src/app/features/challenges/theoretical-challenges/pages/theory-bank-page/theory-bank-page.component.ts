@@ -468,6 +468,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  allowCustomPageSize
                   (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
                   [showingLabel]="'common.pagination.showing' | t"

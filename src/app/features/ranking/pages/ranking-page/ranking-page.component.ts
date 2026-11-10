@@ -54,7 +54,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
@@ -694,7 +694,7 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   private readonly configuredStudentView = computed(() => {
     const view = this.view();

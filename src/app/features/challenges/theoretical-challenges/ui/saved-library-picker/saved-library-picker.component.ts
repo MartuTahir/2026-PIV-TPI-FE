@@ -25,7 +25,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import {
   SavedCriterion,
@@ -88,7 +88,7 @@ export class SavedLibraryPickerComponent {
   /** A rubric was picked. */
   readonly pickedRubric = output<SavedRubric>();
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** What the search box holds; the search follows it after a short pause. */

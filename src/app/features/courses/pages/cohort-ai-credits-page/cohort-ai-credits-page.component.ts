@@ -27,7 +27,7 @@ import {
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import type {
   CourseCreditQuery,
@@ -205,7 +205,7 @@ export class CohortAiCreditsPageComponent {
   private readonly loadedStudents = computed(() =>
     this.studentsCurrent() ? this.cursor.studentItems() : [],
   );
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly page = signal(0);
   readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({

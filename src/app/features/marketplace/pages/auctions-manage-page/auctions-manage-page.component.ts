@@ -69,7 +69,7 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Minutes between the time options of the schedule dialog. */
@@ -295,6 +295,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                   [total]="total()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="requestedPage()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -430,9 +431,7 @@ export class AuctionsManagePageComponent {
   readonly pageSizeOptions = computed(() =>
     this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  readonly pageSize = linkedSignal<number>(() =>
-    this.view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
   /** One skeleton per auction of a page, shaped like the view. */
   protected readonly placeholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),

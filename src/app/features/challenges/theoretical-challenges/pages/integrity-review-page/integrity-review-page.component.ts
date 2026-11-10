@@ -240,6 +240,7 @@ const savedViewMode = (): ViewMode => {
                 (pageChange)="service.page.set($event)"
                 [pageSize]="service.size()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 (pageSizeChange)="onPageSizeChange($event)"
                 [total]="result.total"
                 [noun]="'integrity.attemptsNoun' | t"

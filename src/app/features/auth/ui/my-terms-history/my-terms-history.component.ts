@@ -22,7 +22,7 @@ import { TPipe } from '../../../../core/i18n';
 import { TermsAcceptanceEventType } from '../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TermsNoticeSyncService } from '../../data-access/terms-notice-sync.service';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -53,7 +53,7 @@ export class MyTermsHistoryComponent {
   private readonly termsService = inject(TermsService);
   private readonly termsSync = inject(TermsNoticeSyncService);
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly page = signal(0);
   /** Badge colour of an event: accepted is good, withdrawn is not, and a voided one is neither. */

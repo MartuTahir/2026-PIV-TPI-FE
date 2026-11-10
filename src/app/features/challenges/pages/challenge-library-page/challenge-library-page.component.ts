@@ -32,7 +32,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { inlineErrors } from '../../data-access/challenge-error-message';
@@ -91,7 +91,7 @@ export class ChallengeLibraryPageComponent {
     read: ElementRef,
   });
   /** Rows per page; the pager changes it. */
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Text typed in the search field. */
   readonly query = signal('');

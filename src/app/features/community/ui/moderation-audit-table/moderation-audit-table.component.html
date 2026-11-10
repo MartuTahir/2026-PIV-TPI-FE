@@ -153,6 +153,7 @@
       [pageSize]="pageSize()"
       (pageSizeChange)="pageSizeChange.emit($event)"
       [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
     />

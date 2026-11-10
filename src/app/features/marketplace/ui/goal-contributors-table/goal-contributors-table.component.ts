@@ -12,7 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   GoalContributionMode,
@@ -64,6 +64,7 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               [rows]="contributorRows()"
               [(pageSize)]="contributorsPageSize"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [paginationLabels]="paginationLabels()"
               [searchable]="false"
             />
@@ -98,6 +99,7 @@ const CONTRIBUTION_STATUS_KEYS: Record<GoalContributionStatus, string> = {
               [rows]="nonContributorRows()"
               [(pageSize)]="nonContributorsPageSize"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [paginationLabels]="paginationLabels()"
               [searchable]="false"
             />
@@ -119,8 +121,8 @@ export class GoalContributorsTableComponent {
 
   readonly activeTab = signal<string>('contributors');
 
-  protected readonly contributorsPageSize = signal<number>(PAGE_SIZE.dense);
-  protected readonly nonContributorsPageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly contributorsPageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly nonContributorsPageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** The kit pager in the active language, as the auction bids table has it. */

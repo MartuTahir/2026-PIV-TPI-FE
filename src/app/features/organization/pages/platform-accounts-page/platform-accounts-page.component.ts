@@ -31,7 +31,7 @@ import type {
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -136,7 +136,7 @@ export class PlatformAccountsPageComponent {
   private readonly capabilities = inject(UserCapabilitiesService);
   private readonly toast = inject(ToastService);
 
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly inviteOpen = signal(false);
   readonly email = signal('');

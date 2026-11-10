@@ -27,7 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 
 import {
@@ -441,7 +441,7 @@ export class AiConsumptionTimeseriesPageComponent {
   });
 
   /** Periods per page chosen for the table; the chart keeps a fixed number of bars. */
-  private readonly tablePerPage = signal<number>(PAGE_SIZE.dense);
+  private readonly tablePerPage = persistedPageSize(PAGE_SIZE.dense);
 
   /** Periods on a page: the chart draws a fixed number of bars, the table lets the admin choose. */
   readonly perPage = computed(() =>

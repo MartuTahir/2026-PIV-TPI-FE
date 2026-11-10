@@ -25,7 +25,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
 import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
@@ -227,7 +232,7 @@ export class ReportExportPanelComponent {
   /** Zero-based page of the list asked for; the one shown is clamped to the exports left. */
   private readonly requestedJobPage = signal(0);
 
-  protected readonly jobPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly jobPageSize = persistedPageSize(PAGE_SIZE.list);
 
   /** Rows per page to choose from. */
   protected readonly jobPageSizeOptions = PAGE_SIZE_OPTIONS.list;

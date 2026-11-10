@@ -155,6 +155,7 @@ export interface KeyFundsRow {
           [page]="page()"
           [pageSize]="pageSize()"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="total()"
           [pageSizeLabel]="'common.pagination.pageSize' | t"
           [navLabel]="'admin.aiConsumption.keys.pagination.nav' | t"

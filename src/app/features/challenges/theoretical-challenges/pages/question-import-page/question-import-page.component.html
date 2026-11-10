@@ -213,6 +213,7 @@
           [rows]="duplicateRows()"
           [(pageSize)]="duplicatesPageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [actions]="duplicateActions()"
           [actionsHeader]="'theoryBankUi.import.result.actions' | t"
           (actionClick)="openExisting($event)"
@@ -229,6 +230,7 @@
           [rows]="errorRows()"
           [(pageSize)]="errorsPageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
         />
       }
 

@@ -323,8 +323,9 @@
                           [caption]="'courses.calibration.run.metricsCaption' | t"
                           [columns]="metricColumns()"
                           [rows]="metricRows(run.id)"
-                          [pageSize]="pageSize"
+                          [(pageSize)]="pageSize"
                           [pageSizeOptions]="pageSizeOptions"
+                          allowCustomPageSize
                           [paginationLabels]="paginationLabels()"
                           [emptyMessage]="'courses.calibration.run.metricsEmpty' | t"
                         >

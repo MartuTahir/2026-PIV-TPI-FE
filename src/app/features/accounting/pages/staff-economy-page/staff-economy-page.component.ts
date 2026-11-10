@@ -39,7 +39,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { formatInstant } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -240,7 +240,7 @@ export class StaffEconomyPageComponent {
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   private readonly canView = computed(() => this.permissions.can('viewCohortEconomy'));

@@ -60,7 +60,7 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
@@ -291,6 +291,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [total]="listTotal()"
                   [pageSize]="pageSize()"
                   [page]="shownPage()"
@@ -378,9 +379,7 @@ export class CourseGoalsManagePageComponent {
   readonly pageSizeOptions = computed(() =>
     this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  readonly pageSize = linkedSignal<number>(() =>
-    this.viewMode() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  readonly pageSize = persistedViewPageSize(() => this.viewMode());
   /**
    * Another course, filter or view (whose page size differs) starts again from the first page in
    * the same request, so it never asks for a page past the end of the new result.

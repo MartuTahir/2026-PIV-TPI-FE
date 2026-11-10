@@ -252,6 +252,7 @@
                 [page]="shownPage()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="view().total"
                 (pageChange)="page.set($event)"
                 (pageSizeChange)="setPageSize($event)"
@@ -381,6 +382,7 @@
               [page]="historyShownPage()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="historyView().total"
               (pageChange)="historyPage.set($event)"
               (pageSizeChange)="setPageSize($event)"

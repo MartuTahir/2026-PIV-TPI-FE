@@ -42,7 +42,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDateTimePipe, endOfTodayDateTimeValue } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -172,8 +172,8 @@ export class GitCredentialsPageComponent {
 
   readonly skeletons = Array.from({ length: PAGE_SIZE.list }, (_, index) => index);
   readonly tab = signal<string>('credentials');
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
-  readonly groupsPageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  readonly groupsPageSize = persistedPageSize(PAGE_SIZE.list);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly searchDraft = signal('');

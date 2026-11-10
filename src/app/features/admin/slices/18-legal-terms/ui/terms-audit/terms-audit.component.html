@@ -101,6 +101,7 @@
             [total]="audit.totalElements"
             [pageSize]="pageSize()"
             [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             (pageSizeChange)="setPageSize($event)"
             [pageSizeLabel]="'common.pagination.pageSize' | t"
             [noun]="'admin.legalTerms.audit.noun' | t"

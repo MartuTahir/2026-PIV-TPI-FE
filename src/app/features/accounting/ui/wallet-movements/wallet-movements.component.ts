@@ -52,7 +52,7 @@ import type {
 import type { ItemArt } from '../../data-access/item-art';
 import type { MovementItem } from '../../data-access/movement-item';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
@@ -144,7 +144,7 @@ export class WalletMovementsComponent {
   private readonly formatService = inject(RegionalFormatService);
 
   protected readonly query = signal('');
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
     RESOURCES.map(value => ({

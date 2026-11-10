@@ -6,7 +6,6 @@ import {
   input,
   linkedSignal,
   output,
-  signal,
 } from '@angular/core';
 import { GenericBadge, GenericButton, GenericIcon, GenericPagination } from '@2026-p4-fe/ui';
 
@@ -20,7 +19,12 @@ import {
   isCoinsPrize,
 } from '../../data-access/chest.models';
 import { itemIconColorOf } from '../../data-access/item-icon';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../core/pagination';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
@@ -228,6 +232,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                 [page]="prizePageIndex()"
                 [pageSize]="prizesPerPage()"
                 [pageSizeOptions]="prizePageSizeOptions"
+                allowCustomPageSize
                 [total]="sortedPrizes().length"
                 [noun]="'marketplace.chests.student.prizesNoun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -294,7 +299,7 @@ export class ChestsViewComponent {
   /** The prizes are stacked rows: the shared list options. */
   protected readonly prizePageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Prizes per page, as the student chose it; it stays while other chests are opened. */
-  protected readonly prizesPerPage = signal<number>(PAGE_SIZE.list);
+  protected readonly prizesPerPage = persistedPageSize(PAGE_SIZE.list);
 
   /** Page of the prize list; back to the first one whenever another chest is opened or the size changes. */
   protected readonly prizePage = linkedSignal<string, number>({

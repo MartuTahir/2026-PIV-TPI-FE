@@ -42,7 +42,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { SEARCH_DEBOUNCE_MS, lastLoaded } from '../../data-access/catalog-paging';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { chestCountText } from '../../data-access/chest-count.text';
@@ -162,9 +162,7 @@ export class ChestsManagePageComponent {
   protected readonly pageSizeOptions = computed(() =>
     this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  protected readonly pageSize = linkedSignal<number>(() =>
-    this.viewMode() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  protected readonly pageSize = persistedViewPageSize(() => this.viewMode());
 
   // Chests resource
   readonly chestsResource = this.chestService.chests(() => this.courseId(), {

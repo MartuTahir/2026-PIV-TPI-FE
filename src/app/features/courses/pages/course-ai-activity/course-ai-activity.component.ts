@@ -25,7 +25,7 @@ import {
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -103,7 +103,7 @@ export class CourseAiActivityComponent {
   /** Course students, listed even when they have no AI records in the period. */
   readonly rosterStudents = input<{ id: string; name: string }[]>([]);
 
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly search = signal('');
   readonly page = signal(0);

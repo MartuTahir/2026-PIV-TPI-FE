@@ -40,7 +40,12 @@ import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component'
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../core/pagination';
 
 /**
  * When the account is read again after a coins prize, counted from the roulette stop: Accounting
@@ -135,6 +140,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
                 [page]="page()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="totalChests()"
                 [noun]="'marketplace.chests.student.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -179,7 +185,7 @@ export class CourseChestsStudentPageComponent {
   /** The picker is a cards grid: the shared cards options. */
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.cards;
   /** Chests per page, as the student chose it. */
-  protected readonly pageSize = signal<number>(PAGE_SIZE.cards);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.cards);
   protected readonly page = signal(0);
 
   protected readonly totalChests = computed(() => this.chestsResource.value()?.length ?? 0);

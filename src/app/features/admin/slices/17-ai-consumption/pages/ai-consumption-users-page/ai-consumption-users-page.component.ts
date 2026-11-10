@@ -12,7 +12,7 @@ import {
 
 import { GenericPagination, GenericTabs, GenericTabItem, GenericTitle } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
@@ -155,6 +155,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
               [page]="page()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="pageTotal()"
               [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
@@ -352,7 +353,7 @@ export class AiConsumptionUsersPageComponent {
   });
 
   /** Rows per page; the same on both tabs. */
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Translation key of the noun the pager counts on the tab on display. */

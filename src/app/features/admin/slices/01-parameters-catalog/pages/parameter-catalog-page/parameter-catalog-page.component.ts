@@ -37,7 +37,7 @@ import {
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
@@ -340,7 +340,7 @@ export class ParameterCatalogPageComponent {
     this.activeTab() === 'system' ? this.systemColumns() : this.courseColumns(),
   );
 
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'admin.parameters');
   /** The standard page sizes of a list (`list-views`). */
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly page = signal(0);

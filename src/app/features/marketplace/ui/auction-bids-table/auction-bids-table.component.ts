@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
   GenericEmptyState,
@@ -10,7 +10,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { AuctionBidHistoryItem, AuctionBidStatus } from '../../data-access/auction-manage.models';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 
@@ -44,6 +44,7 @@ const STATUS_KEYS: Record<AuctionBidStatus, string> = {
           [rows]="rows()"
           [(pageSize)]="pageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [paginationLabels]="paginationLabels()"
           [searchable]="false"
         />
@@ -59,7 +60,7 @@ export class AuctionBidsTableComponent {
 
   readonly bids = input<readonly AuctionBidHistoryItem[]>([]);
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {

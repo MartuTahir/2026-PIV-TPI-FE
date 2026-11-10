@@ -30,7 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import {
   CourseIntegrityRow,
   similarityPercent,
@@ -153,6 +153,7 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
               rowKey="id"
               [(pageSize)]="tablePageSize"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [searchable]="true"
               [searchPlaceholder]="'courses.reviewQueue.search' | t"
               [emptyMessage]="'courses.reviewQueue.nothingToReview.title' | t"
@@ -248,7 +249,7 @@ export class CohortReviewQueuePageComponent {
       new Map((this.gradebook.value()?.students ?? []).map(s => [s.userId, s.fullName] as const)),
   );
 
-  readonly tablePageSize = signal<number>(PAGE_SIZE.dense);
+  readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   private readonly attempts = signal<readonly CourseIntegrityRow[]>([]);
   readonly loading = signal(false);

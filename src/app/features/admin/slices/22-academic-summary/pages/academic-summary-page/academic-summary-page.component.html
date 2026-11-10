@@ -120,6 +120,7 @@
           [pageSize]="pageSize()"
           (pageSizeChange)="pageSize.set($event); page.set(0)"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [pageSizeLabel]="'common.pagination.pageSize' | t"
           [total]="filteredCourses().length"
           [noun]="'admin.academicSummary.pagination.noun' | t"

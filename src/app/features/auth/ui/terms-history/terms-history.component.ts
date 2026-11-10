@@ -27,7 +27,7 @@ import { TermsSectionChangeComponent } from '../terms-section-change/terms-secti
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
@@ -80,7 +80,7 @@ export class TermsHistoryComponent {
   /** The current version's drawer was opened: reading it counts as having seen it. */
   readonly currentOpened = output<void>();
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly page = signal(0);
   protected readonly historyResource = this.termsService.historyResource(this.page, this.pageSize);

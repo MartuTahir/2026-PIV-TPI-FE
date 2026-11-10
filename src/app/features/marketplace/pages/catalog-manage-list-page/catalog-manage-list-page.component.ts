@@ -25,7 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../core/http';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import {
   CohortStatus,
   CourseCohortPageResponse,
@@ -232,6 +232,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 [total]="totalElements()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions()"
+                allowCustomPageSize
                 [page]="page()"
                 [previousLabel]="'marketplace.misc.list.previousAria' | t"
                 [nextLabel]="'marketplace.misc.list.nextAria' | t"
@@ -316,9 +317,7 @@ export class CatalogManageListPageComponent {
   readonly pageSizeOptions = computed(() =>
     this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  readonly pageSize = linkedSignal<number>(() =>
-    this.view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
 
   readonly cohortStatus = computed<CohortStatus | 'ALL'>(() => {
     if (this.pickerMode() === 'enter') {

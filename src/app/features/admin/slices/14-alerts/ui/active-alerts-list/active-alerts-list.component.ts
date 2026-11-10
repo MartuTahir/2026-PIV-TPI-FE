@@ -34,7 +34,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
@@ -168,8 +168,8 @@ export class ActiveAlertsListComponent {
   readonly mode = signal<ViewMode>(savedView());
 
   /** Alerts per page chosen in each view: cards are taller than rows, so each view keeps its own. */
-  private readonly cardsPageSize = signal<number>(PAGE_SIZE.cards);
-  private readonly listPageSize = signal<number>(PAGE_SIZE.list);
+  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards);
+  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list);
   readonly pageSize = computed(() =>
     this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
   );

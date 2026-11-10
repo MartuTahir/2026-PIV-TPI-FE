@@ -33,7 +33,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
@@ -211,7 +211,7 @@ export class GradingRecalculationPageComponent {
 
   /** Rows the result table shows per page. */
   /** Rows per page of the result table; the pager changes it. */
-  protected readonly tablePageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly tablePageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Columns of the result table. */

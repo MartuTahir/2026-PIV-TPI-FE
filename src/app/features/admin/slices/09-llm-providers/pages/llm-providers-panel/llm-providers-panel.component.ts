@@ -34,7 +34,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -240,8 +240,8 @@ export class LlmProvidersPanelComponent {
     return [...this.cardList()].sort((a, b) => rank(a) - rank(b));
   });
   /** Rows per page chosen in each view: cards are taller than rows, so each keeps its own. */
-  private readonly cardsPageSize = signal<number>(PAGE_SIZE.cards);
-  private readonly listPageSize = signal<number>(PAGE_SIZE.list);
+  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards);
+  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list);
   readonly pageSize = computed(() =>
     this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
   );

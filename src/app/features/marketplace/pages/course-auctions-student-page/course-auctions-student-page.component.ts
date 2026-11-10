@@ -7,7 +7,6 @@ import {
   effect,
   inject,
   input,
-  linkedSignal,
   signal,
 } from '@angular/core';
 import {
@@ -26,7 +25,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -281,6 +280,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                   [page]="currentPage()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [total]="shown().length"
                   [noun]="'marketplace.studentAuctions.noun' | t"
@@ -321,9 +321,7 @@ export class CourseAuctionsStudentPageComponent {
     this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
   /** The size picked in the active view; back to its default when the view changes. */
-  protected readonly pageSize = linkedSignal<number>(() =>
-    this.viewMode() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  protected readonly pageSize = persistedViewPageSize(() => this.viewMode());
   protected readonly stageLegend = STAGE_LEGEND;
   protected readonly loadingPlaceholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, i) => i),

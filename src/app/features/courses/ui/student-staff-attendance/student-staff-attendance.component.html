@@ -60,6 +60,7 @@
                 [(pageSize)]="pageSize"
                 (pageSizeChange)="page.set(0)"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="rows().length"
                 [noun]="'courses.attendance.mine.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"

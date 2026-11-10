@@ -27,7 +27,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
@@ -107,7 +107,7 @@ export class CalibrationHistoryPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly pageSize = signal<number>(HISTORY_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(HISTORY_PAGE_SIZE);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());

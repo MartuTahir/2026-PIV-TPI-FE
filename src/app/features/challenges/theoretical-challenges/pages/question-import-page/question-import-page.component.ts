@@ -34,7 +34,7 @@ import {
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ExportService } from '../../../../../core/services/export.service';
 import {
@@ -109,9 +109,9 @@ export const OPEN_EXISTING_ACTION = 'open';
 export class QuestionImportPageComponent {
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Rows per page of the duplicates table. */
-  protected readonly duplicatesPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly duplicatesPageSize = persistedPageSize(PAGE_SIZE.list);
   /** Rows per page of the errors table. */
-  protected readonly errorsPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly errorsPageSize = persistedPageSize(PAGE_SIZE.list);
 
   private readonly imports = inject(QuestionFileImportService);
   private readonly exports = inject(QuestionFileExportService);

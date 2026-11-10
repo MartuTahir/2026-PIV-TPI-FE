@@ -249,6 +249,7 @@
             (pageChange)="changePage($event)"
             [pageSize]="pageSize()"
             [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             (pageSizeChange)="changePageSize($event)"
             [total]="response.totalElements"
             [noun]="'challengeMarketplace.noun' | t"

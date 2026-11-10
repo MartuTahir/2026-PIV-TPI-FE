@@ -39,7 +39,7 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   ActivationPreview,
@@ -141,7 +141,7 @@ const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationRunsTabComponent {
-  protected readonly pageSize = PAGE_SIZE.dense;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Texts of the built-in pager in the active language. */

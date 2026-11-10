@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   MAX_PAGE_SIZE,
@@ -8,6 +8,9 @@ import {
   lastPageIndex,
   pageState,
   parsePageSize,
+  persistPageSize,
+  persistedPageSize,
+  readPersistedPageSize,
   toSpringPage,
   toUrlPage,
   type PageSizeKind,
@@ -160,4 +163,31 @@ describe('parsePageSize', () => {
       expect(parsePageSize(raw, 10)).toBe(10);
     },
   );
+});
+
+describe('persistedPageSize', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('starts with the fallback when nothing is stored and persists changes across reloads', () => {
+    const firstVisit = persistedPageSize(PAGE_SIZE.cards, 'marketplace.catalog.cards');
+    expect(firstVisit()).toBe(12);
+
+    firstVisit.set(24);
+    expect(firstVisit()).toBe(24);
+    expect(readPersistedPageSize(PAGE_SIZE.cards, 'marketplace.catalog.cards')).toBe(24);
+
+    // Simulate F5 reload: a new signal instance reads the stored 24
+    const afterReload = persistedPageSize(PAGE_SIZE.cards, 'marketplace.catalog.cards');
+    expect(afterReload()).toBe(24);
+  });
+
+  it('supports custom typed amounts up to MAX_PAGE_SIZE and ignores invalid values', () => {
+    persistPageSize(37, PAGE_SIZE.list, 'custom.table');
+    expect(readPersistedPageSize(PAGE_SIZE.list, 'custom.table')).toBe(37);
+
+    localStorage.setItem('tpi.pageSize.custom.table', '999');
+    expect(readPersistedPageSize(PAGE_SIZE.list, 'custom.table')).toBe(10);
+  });
 });

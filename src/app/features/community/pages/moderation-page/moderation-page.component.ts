@@ -296,6 +296,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [pageSize]="store.pageSize()"
                 (pageSizeChange)="store.setPageSize($event)"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [page]="store.page()"
                 (pageChange)="store.selectPage($event)"
               />

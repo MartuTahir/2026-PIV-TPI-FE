@@ -24,7 +24,7 @@ import { Challenge } from '../../../types/challenge-response';
 import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
 import { quizEditAvailability } from '../../../utils/quiz-edit-availability.util';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 
 /**
@@ -132,6 +132,7 @@ import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination
               (pageChange)="page.set($event)"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               (pageSizeChange)="onPageSizeChange($event)"
               [total]="totalElements()"
               [noun]="'teacherCatalog.noun' | t"
@@ -158,7 +159,7 @@ export class MyQuizzesPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Rows per page of the professor's theoretical challenges; the pager changes it. */
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** A new page size always restarts from the first page. */

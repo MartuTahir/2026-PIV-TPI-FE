@@ -43,7 +43,7 @@ import type {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -172,7 +172,7 @@ export class PermissionsAdminPageComponent {
     this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : 'STUDENT',
   );
   protected readonly detailPack = signal<PermissionPack | null>(null);
-  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   protected readonly editingPackId = signal<string | null>(null);

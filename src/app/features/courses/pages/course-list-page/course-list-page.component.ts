@@ -206,6 +206,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
                 (pageSizeChange)="goToStudentPage(0)"
                 [(pageSize)]="pageSize"
                 [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="totalElements()"
                 [noun]="'courses.list.paginationNoun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -353,6 +354,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               (pageSizeChange)="goToPage(0)"
               [(pageSize)]="pageSize"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="totalElements()"
               [noun]="'courses.list.paginationNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"

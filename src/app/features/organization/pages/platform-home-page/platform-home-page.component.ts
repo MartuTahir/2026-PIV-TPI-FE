@@ -36,7 +36,7 @@ import type {
 
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -89,7 +89,7 @@ export class PlatformHomePageComponent {
   private readonly injector = inject(Injector);
   protected readonly permissions = inject(PermissionsService);
 
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly suspendTarget = signal<PlatformOrganization | null>(null);
   readonly suspendConfirmationOpen = signal(false);

@@ -157,6 +157,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
               [(pageSize)]="pageSize"
               (pageSizeChange)="goToPage(0)"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="totalElements()"
               [noun]="'courses.roster.paginationNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"

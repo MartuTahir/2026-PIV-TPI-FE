@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
   GenericChart,
@@ -10,7 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { CreditTokenUsageComponent } from '../../../../shared/ai-credits/ui/credit-token-usage/credit-token-usage.component';
 import { courseCreditDomain, courseCreditCost } from '../../data-access/course-ai-credit-context';
@@ -44,7 +44,7 @@ export class CourseCreditPhysicalComponent {
    * explains its scope. The default keeps the totals, the explanation and the token detail.
    */
   readonly breakdownOnly = input(false);
-  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly columns = computed(() => [
     { key: 'name', header: this.i18n.t('courseAiCredits.physical.group') },

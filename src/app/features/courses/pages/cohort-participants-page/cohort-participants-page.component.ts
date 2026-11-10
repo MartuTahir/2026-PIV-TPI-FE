@@ -35,7 +35,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE } from '../../../../core/pagination';
+import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -287,7 +287,7 @@ export class CohortParticipantsPageComponent {
   readonly page = signal<number>(0);
 
   /** Items per page. */
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
 
   /** Active participant being confirmed for status change (deactivate). */
   readonly statusModalParticipant = signal<CohortParticipant | null>(null);

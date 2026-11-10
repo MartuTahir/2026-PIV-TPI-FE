@@ -23,7 +23,7 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { foldText } from '../../../../../core/utils/fold-text';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 
 /**
  * Ranking of the attendance of a cohort, read only and the same for professors and students: the
@@ -116,6 +116,7 @@ import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
             [emptyMessage]="'courses.attendance.ranking.noResults' | t"
             [(pageSize)]="pageSize"
             [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
           >
             <ng-template genericTableCell="name" let-row>
               <span class="who">
@@ -219,7 +220,7 @@ export class AttendanceRankingPageComponent {
     () => this.cohortId() ?? this.facade.cohort()?.id,
   );
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [

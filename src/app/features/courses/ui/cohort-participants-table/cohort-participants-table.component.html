@@ -133,6 +133,7 @@
           [pageSize]="pageSize()"
           (pageSizeChange)="onPageSizeChange($event)"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [total]="total()"
           (pageChange)="onPageChange($event)"
           [noun]="'courses.participantsTable.paginationNoun' | t"

@@ -64,7 +64,7 @@ import {
 } from '../../data-access/marketplace.models';
 import { MarketplaceService, StorefrontSort } from '../../data-access/marketplace.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import {
   cancelOrderErrorMessage,
   purchaseErrorMessage,
@@ -529,6 +529,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                 } @else if (total() > pageSizeOptions()[0]) {
                   <generic-pagination
                     appAnnouncePagination
+                    allowCustomPageSize
                     [noun]="'marketplace.catalog.noun' | t"
                     [total]="total()"
                     [pageSize]="pageSize()"
@@ -704,9 +705,7 @@ export class CatalogPageComponent {
     this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
   /** The size picked in the full store; it goes back to the view's default when the view changes. */
-  private readonly pickedSize = linkedSignal<number>(() =>
-    this.view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  private readonly pickedSize = persistedViewPageSize(() => this.view());
   protected readonly pageSize = computed(() =>
     this.showcase() ? this.showcaseSize() : this.pickedSize(),
   );

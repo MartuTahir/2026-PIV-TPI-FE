@@ -31,7 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   persistViewMode,
@@ -256,6 +256,7 @@ const SEARCH_DEBOUNCE_MS = 300;
             [pageSize]="pageSize()"
             (pageSizeChange)="setPageSize($event)"
             [pageSizeOptions]="pageSizeOptions()"
+            allowCustomPageSize
             [total]="totalItems()"
             [noun]="'courses.attempts.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"
@@ -343,9 +344,7 @@ export class CohortAttemptsPageComponent {
   readonly typeFilter = signal<string>(ALL);
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   /** Cards use the cards profile, the list the list profile; switching the view resets the size. */
-  readonly pageSize = linkedSignal<number>(() =>
-    this.mode() === 'cards' ? PAGE_SIZE.cards : PAGE_SIZE.list,
-  );
+  readonly pageSize = persistedViewPageSize(() => this.mode());
   readonly pageSizeOptions = computed(() =>
     this.mode() === 'cards' ? PAGE_SIZE_OPTIONS.cards : PAGE_SIZE_OPTIONS.list,
   );

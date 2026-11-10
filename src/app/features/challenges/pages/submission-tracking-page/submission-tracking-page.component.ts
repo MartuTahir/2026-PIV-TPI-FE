@@ -36,7 +36,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -167,7 +167,7 @@ export class SubmissionTrackingPageComponent {
   readonly loadingInFront = computed(() => this.resource.isLoading() && !this.quietRead());
   readonly rows = computed(() => (this.snapshot() ? trackingRows(this.snapshot()!) : []));
   readonly summary = computed(() => trackingSummary(this.rows()));
-  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly selected = signal<TrackingRow | null>(null);
   readonly reason = signal('');

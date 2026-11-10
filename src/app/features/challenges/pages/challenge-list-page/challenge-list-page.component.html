@@ -297,6 +297,7 @@
             (pageChange)="setPage($event)"
             [pageSize]="pageSize()"
             [pageSizeOptions]="pageSizeOptions()"
+            allowCustomPageSize
             (pageSizeChange)="setPageSize($event)"
             [total]="paginationInfo().totalElements"
             [noun]="'teacherCatalog.noun' | t"

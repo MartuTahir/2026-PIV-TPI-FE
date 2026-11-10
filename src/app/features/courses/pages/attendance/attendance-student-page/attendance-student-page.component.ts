@@ -6,7 +6,6 @@ import {
   inject,
   input,
   linkedSignal,
-  signal,
 } from '@angular/core';
 
 import {
@@ -25,7 +24,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
@@ -177,6 +176,7 @@ import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance
               [(pageSize)]="pageSize"
               (pageSizeChange)="page.set(0)"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="rows().length"
               [noun]="'courses.attendance.mine.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -338,7 +338,7 @@ export class AttendanceStudentPageComponent {
     this.formatNumber(this.history.value()?.absences ?? 0),
   );
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [

@@ -109,6 +109,7 @@
           [rows]="rows()"
           [pageSize]="query().size"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           (pageSizeChange)="setPageSize($event)"
           [searchable]="false"
         >
@@ -211,6 +212,7 @@
         [pageSize]="query().size"
         (pageSizeChange)="setPageSize($event)"
         [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         [total]="total()"
         [noun]="'myAttempts.noun' | t"
         [showingLabel]="'myAttempts.pagination.showing' | t"

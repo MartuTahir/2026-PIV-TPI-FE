@@ -1,4 +1,4 @@
-import { signal, type WritableSignal } from '@angular/core';
+import { linkedSignal, signal, type WritableSignal } from '@angular/core';
 
 /**
  * Items per page of every paginated list of the platform. Cards are a multi-column grid, so they
@@ -25,6 +25,9 @@ export const PAGE_SIZE_OPTIONS: Readonly<Record<PageSizeKind, number[]>> = {
 /** Biggest page size a user can pick or type; the backend caps its pages at this value. */
 export const MAX_PAGE_SIZE = 100;
 
+/** Storage key prefix where a screen's chosen rows-per-page size is remembered across reloads. */
+export const PAGE_SIZE_STORAGE_PREFIX = 'tpi.pageSize';
+
 /**
  * Reads a page size typed by the user or found in a URL.
  * @param raw a number or a numeric string
@@ -39,6 +42,105 @@ export function parsePageSize(raw: unknown, fallback: number): number {
     value <= MAX_PAGE_SIZE
     ? value
     : fallback;
+}
+
+function isUnitTestWithoutKey(key?: string): boolean {
+  return (
+    !key && typeof (globalThis as { __vitest_worker__?: unknown }).__vitest_worker__ !== 'undefined'
+  );
+}
+
+function resolvePageSizeStorageKey(fallback: number, key?: string): string {
+  if (key)
+    return key.startsWith(PAGE_SIZE_STORAGE_PREFIX) ? key : `${PAGE_SIZE_STORAGE_PREFIX}.${key}`;
+  const path = typeof location !== 'undefined' && location.pathname ? location.pathname : 'default';
+  return `${PAGE_SIZE_STORAGE_PREFIX}:${path}:${fallback}`;
+}
+
+/**
+ * Reads the rows-per-page size remembered in `localStorage` for a screen or profile, or returns
+ * `fallback` when none was saved or the stored value is outside `1..MAX_PAGE_SIZE`.
+ *
+ * @param fallback default size of the list (`PAGE_SIZE.list`, `PAGE_SIZE.dense` or `PAGE_SIZE.cards`)
+ * @param key optional storage key suffix (defaults to the current pathname + fallback)
+ */
+export function readPersistedPageSize(fallback: number, key?: string): number {
+  if (isUnitTestWithoutKey(key)) return fallback;
+  try {
+    const stored = localStorage.getItem(resolvePageSizeStorageKey(fallback, key));
+    return parsePageSize(stored, fallback);
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Saves the rows-per-page size chosen by the user in `localStorage` so a page reload (`F5`) keeps it.
+ *
+ * @param size chosen page size (only integers in `1..MAX_PAGE_SIZE` are persisted)
+ * @param fallback default size of the list, used to derive the storage key when `key` is omitted
+ * @param key optional storage key suffix
+ */
+export function persistPageSize(
+  size: number,
+  fallback: number = PAGE_SIZE.list,
+  key?: string,
+): void {
+  if (isUnitTestWithoutKey(key)) return;
+  const valid = parsePageSize(size, 0);
+  if (valid === 0) return;
+  try {
+    localStorage.setItem(resolvePageSizeStorageKey(fallback, key), String(valid));
+  } catch {
+    // Persistence is optional (e.g. private browsing or quota exceeded).
+  }
+}
+
+/**
+ * Writable signal of the rows-per-page size of a list that initializes from `localStorage` and
+ * persists every valid `.set()` or `.update()` across reloads (`F5`).
+ *
+ * @param fallback default size when nothing is stored (`PAGE_SIZE.list`, `PAGE_SIZE.dense`, `PAGE_SIZE.cards`)
+ * @param key optional storage key suffix to scope the preference
+ */
+export function persistedPageSize(fallback: number, key?: string): WritableSignal<number> {
+  const inner = signal<number>(readPersistedPageSize(fallback, key));
+  const originalSet = inner.set.bind(inner);
+  inner.set = (value: number): void => {
+    const next = parsePageSize(value, fallback);
+    originalSet(next);
+    persistPageSize(next, fallback, key);
+  };
+  inner.update = (updater: (value: number) => number): void => {
+    inner.set(updater(inner()));
+  };
+  return inner;
+}
+
+/**
+ * Writable signal of the rows-per-page size of a screen that switches between `'cards'` and `'list'`
+ * views: each view remembers its own chosen size in `localStorage` across reloads (`F5`).
+ *
+ * @param view reactive getter of the active view (`'cards'` or `'list'`)
+ * @param key optional storage key suffix to scope the preference
+ */
+export function persistedViewPageSize(
+  view: () => 'cards' | 'list',
+  key?: string,
+): WritableSignal<number> {
+  const fallbackOf = (): number => (view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards);
+  const inner = linkedSignal<number>(() => readPersistedPageSize(fallbackOf(), key));
+  const originalSet = inner.set.bind(inner);
+  inner.set = (value: number): void => {
+    const fallback = fallbackOf();
+    const next = parsePageSize(value, fallback);
+    originalSet(next);
+    persistPageSize(next, fallback, key);
+  };
+  inner.update = (updater: (value: number) => number): void => {
+    inner.set(updater(inner()));
+  };
+  return inner;
 }
 
 /**

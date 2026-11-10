@@ -245,6 +245,7 @@
           [page]="page()"
           [pageSize]="pageSize()"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           (pageSizeChange)="onPageSizeChange($event)"
           [total]="totalAttempts()"
           [noun]="'studentAttempts.noun' | t"

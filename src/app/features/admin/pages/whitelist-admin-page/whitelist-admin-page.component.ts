@@ -10,7 +10,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { BackofficeStatusService } from '../../slices/07-admin-dashboard-shell/data-access/backoffice-status.service';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
@@ -118,9 +118,9 @@ export class WhitelistAdminPageComponent {
 
   protected readonly skeletonLines = SKELETON_LINES;
   /** Rows per page of the server-paged enabled list. */
-  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   /** Rows per page of the client-paged request tables (pending and resolved). */
-  protected readonly requestsPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly requestsPageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   protected readonly view = signal<WhitelistView>('enabled');

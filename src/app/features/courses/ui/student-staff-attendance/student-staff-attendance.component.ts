@@ -5,7 +5,6 @@ import {
   inject,
   input,
   linkedSignal,
-  signal,
   output,
 } from '@angular/core';
 
@@ -24,7 +23,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 
 import { AttendanceClassMark, ProgressBlockState } from '../../data-access/student-progress.view';
 import { AttendanceStatusChipComponent } from '../attendance/attendance-status-chip/attendance-status-chip.component';
@@ -80,7 +79,7 @@ export class StudentStaffAttendanceComponent {
     });
   });
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {

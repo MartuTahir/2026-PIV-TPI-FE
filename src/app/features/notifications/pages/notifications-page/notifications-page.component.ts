@@ -33,7 +33,7 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { valueOr } from '../../../../core/http';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -167,7 +167,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
 
   /** This page's own view of the history. */
   readonly feed = this.service.createFeed();
-  protected readonly pageSize = signal<number>(HISTORY_PAGE_SIZE);
+  protected readonly pageSize = persistedPageSize(HISTORY_PAGE_SIZE);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly placeholders = [0, 1, 2, 3];
   /** Moment the relative times are counted from; refreshed with every page load. */

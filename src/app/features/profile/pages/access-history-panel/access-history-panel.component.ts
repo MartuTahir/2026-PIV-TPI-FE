@@ -28,7 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
@@ -105,6 +105,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
           [pageSize]="pageSize()"
           (pageSizeChange)="setPageSize($event)"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [pageSizeLabel]="'common.pagination.pageSize' | t"
           [noun]="'profile.accessHistory.noun' | t"
           [showingLabel]="'profile.accessHistory.showing' | t"
@@ -129,7 +130,7 @@ export class AccessHistoryPanelComponent {
     read: ElementRef,
   });
 
-  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /**
    * Collapsed by default: the list is secondary to the account actions around it. A model so

@@ -21,7 +21,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { foldText } from '../../../../core/utils/fold-text';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -129,6 +129,7 @@ import {
                     rowKey="id"
                     [(pageSize)]="tablePageSize"
                     [pageSizeOptions]="pageSizeOptions"
+                    allowCustomPageSize
                     [paginationLabels]="pendingPaginationLabels()"
                     [rangeLabel]="pendingRangeLabel"
                     [emptyMessage]="'courses.submissions.queue.empty' | t"
@@ -153,6 +154,7 @@ import {
                   rowKey="id"
                   [(pageSize)]="tablePageSize"
                   [pageSizeOptions]="pageSizeOptions"
+                  allowCustomPageSize
                   [paginationLabels]="paginationLabels()"
                   [rangeLabel]="rangeLabel"
                   [emptyMessage]="'courses.submissions.noMatch' | t"
@@ -226,7 +228,7 @@ export class CohortSubmissionsPageComponent {
     return cohortId ? { cohortId } : undefined;
   });
 
-  readonly tablePageSize = signal<number>(PAGE_SIZE.dense);
+  readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly skeletonLines = PAGE_SIZE.list;
 

@@ -162,6 +162,7 @@
               [page]="page()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="totalElements()"
               (pageChange)="goToPage($event)"
               (pageSizeChange)="setPageSize($event)"
@@ -195,6 +196,7 @@
           [searchable]="false"
           [(pageSize)]="requestsPageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [actionsHeader]="'admin.whitelist.columns.actions' | t"
           [actions]="pendingActions()"
           [paginationLabels]="requestsPagination()"
@@ -241,6 +243,7 @@
           [searchable]="false"
           [(pageSize)]="requestsPageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [paginationLabels]="requestsPagination()"
           [rangeLabel]="requestsRange"
         >

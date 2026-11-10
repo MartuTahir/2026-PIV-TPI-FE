@@ -24,7 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../../core/format';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { TPipe } from '../../../../../../core/i18n';
 import {
   persistViewMode,
@@ -98,7 +98,7 @@ export class AcademicSummaryPageComponent implements OnInit {
     persistViewMode(ACADEMIC_SUMMARY_VIEW_KEY, mode);
   }
   readonly page = signal(0);
-  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly sortKey = signal<string>('courseName');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');

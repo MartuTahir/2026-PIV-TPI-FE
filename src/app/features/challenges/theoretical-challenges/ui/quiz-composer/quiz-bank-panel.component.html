@@ -193,6 +193,7 @@
       (pageChange)="pageChange.emit($event)"
       [pageSize]="pageSize()"
       [pageSizeOptions]="pageSizeOptions()"
+      allowCustomPageSize
       (pageSizeChange)="pageSizeChange.emit($event)"
       [total]="total()"
       [noun]="'myQuiz.composer.questionsNoun' | t"

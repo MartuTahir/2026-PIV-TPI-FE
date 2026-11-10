@@ -48,7 +48,7 @@ import {
   mapOffer,
 } from '../../data-access/catalog-manage.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
@@ -289,6 +289,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                   [total]="total()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="page()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -474,9 +475,7 @@ export class CatalogManagePageComponent {
   readonly pageSizeOptions = computed(() =>
     this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  readonly pageSize = linkedSignal<number>(() =>
-    this.view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
-  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
 
   /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
   protected readonly loadingPlaceholders = computed(() =>
