@@ -19,6 +19,7 @@ import {
   GenericTextarea,
   GenericTitle,
   type GenericSelectOption,
+  type Tone,
 } from '@2026-p4-fe/ui';
 
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
@@ -27,10 +28,10 @@ import { PermissionsService } from '../../../../../core/services/permissions.ser
 import { createConfirmFlow } from '../../../data-access/confirm-flow';
 import { PrivacyConsoleApi } from '../../../data-access/privacy-console.api';
 import type { Floor, PrivacyScope, Term } from '../../../data-access/privacy.models';
-import { validateTerms } from '../../../data-access/retention-floors';
+import { draftRequirements } from '../../../data-access/retention-floors';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-editor/retention-entry-editor.component';
-import { dataKeyName } from '../../../data-access/data-keys';
+import { dataKeyCategory, dataKeyName, formatDays } from '../../../data-access/data-keys';
 import { TermCategoriesLegendComponent } from '../../../ui/term-categories-legend/term-categories-legend.component';
 
 /**
@@ -67,10 +68,16 @@ import { TermCategoriesLegendComponent } from '../../../ui/term-categories-legen
     } @else if (current(); as tpl) {
       <header class="head">
         <generic-title [level]="3">{{ 'privacy.templates.current' | t }}</generic-title>
-        <generic-badge [tone]="tpl.status === 'PUBLISHED' ? 'success' : 'gold'">
-          {{ 'privacy.templates.status.' + tpl.status | t }} · v{{ tpl.version }}
+        <generic-badge [tone]="statusTone(tpl.status)">
+          {{ 'privacy.templates.status.' + tpl.status | t }}
+          @if (tpl.version !== null) {
+            · v{{ tpl.version }}
+          }
         </generic-badge>
       </header>
+      @if (tpl.status === 'DEFAULTS') {
+        <generic-callout tone="info">{{ 'privacy.templates.defaultsNote' | t }}</generic-callout>
+      }
 
       @if (tpl.needsSecondApproval) {
         <generic-callout tone="warning">
@@ -98,6 +105,7 @@ import { TermCategoriesLegendComponent } from '../../../ui/term-categories-legen
         />
         <generic-textarea
           [label]="'privacy.templates.justification' | t"
+          [required]="needsJustification()"
           [rows]="2"
           [maxLength]="2000"
           [hint]="'privacy.templates.justificationHint' | t"
@@ -107,19 +115,18 @@ import { TermCategoriesLegendComponent } from '../../../ui/term-categories-legen
       }
 
       <div class="actions">
-        <generic-button
-          variant="secondary"
-          [disabled]="!canWrite() || !dirty() || blocked()"
-          (click)="saveDraft()"
-        >
+        @if (saveReason()) {
+          <p class="save-hint">{{ saveReason() }}</p>
+        }
+        <generic-button variant="secondary" [disabled]="!canSave()" (click)="saveDraft()">
           {{ 'privacy.templates.saveDraft' | t }}
         </generic-button>
-        @if (tpl.status === 'DRAFT') {
+        @if (tpl.status === 'PENDING_APPROVAL') {
           <generic-button variant="secondary" [disabled]="!canWrite()" (click)="approve()">
             {{ 'privacy.templates.approve' | t }}
           </generic-button>
         }
-        @if (tpl.status !== 'PUBLISHED') {
+        @if (tpl.status === 'DRAFT' || tpl.status === 'APPROVED') {
           <generic-button variant="primary" [disabled]="!canWrite()" (click)="publish()">
             {{ 'privacy.templates.publish' | t }}
           </generic-button>
@@ -290,12 +297,46 @@ export class TemplatesTabComponent {
   );
   protected readonly before = computed(() => this.toMap(this.current()?.terms ?? []));
   protected readonly after = computed(() => this.toMap(this.draft()));
-  protected readonly dirty = computed(
-    () => JSON.stringify(this.before()) !== JSON.stringify(this.after()),
+  protected readonly requirements = computed(() =>
+    draftRequirements(this.draft(), this.current()?.terms ?? [], this.floors()),
   );
-  protected readonly blocked = computed(() =>
-    validateTerms(this.draft(), this.floors()).some(issue => issue.blocking),
+  protected readonly dirty = computed(() => this.requirements().changed.length > 0);
+  protected readonly needsJustification = computed(
+    () => this.requirements().justification !== null,
   );
+  protected readonly canSave = computed(
+    () => this.saveReason() === '' && this.canWrite() && this.dirty(),
+  );
+  /** Why "Guardar borrador" is grey, in the words of the rule, or nothing when it can save. */
+  protected readonly saveReason = computed(() => {
+    this.i18n.lang();
+    if (!this.canWrite()) return this.i18n.t('privacy.templates.reasons.noPermission');
+    if (!this.dirty()) return this.i18n.t('privacy.templates.reasons.noChanges');
+    const { blocking, justification } = this.requirements();
+    const first = blocking[0];
+    if (first) {
+      const name = dataKeyName(this.i18n, first.dataKey);
+      if (first.issue === 'BELOW_FLOOR') {
+        const term = this.draft().find(item => item.dataKey === first.dataKey);
+        const floor = this.floors().find(
+          item => String(item.category) === dataKeyCategory(term ?? first),
+        );
+        return this.i18n.t('privacy.templates.reasons.belowFloor', {
+          name,
+          min: formatDays(this.i18n, floor?.minDays ?? 1),
+        });
+      }
+      return this.i18n.t('privacy.templates.reasons.zero', { name });
+    }
+    if (justification && this.justification().trim().length === 0) {
+      return this.i18n.t(`privacy.templates.reasons.justify.${justification}`);
+    }
+    return '';
+  });
+
+  protected statusTone(status: string): Tone {
+    return status === 'PUBLISHED' ? 'success' : status === 'DEFAULTS' ? 'neutral' : 'gold';
+  }
 
   constructor() {
     effect(() => {
@@ -339,7 +380,7 @@ export class TemplatesTabComponent {
       run: confirmation =>
         this.api.saveDraft(
           scope,
-          this.draft(),
+          this.requirements().changed,
           this.justification().trim() || undefined,
           confirmation,
         ),

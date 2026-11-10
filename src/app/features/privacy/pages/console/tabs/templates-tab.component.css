@@ -74,3 +74,9 @@
   color: var(--tpi-text-secondary);
   align-self: center;
 }
+
+.save-hint {
+  margin: 0;
+  margin-inline-end: auto;
+  color: var(--tpi-text-secondary);
+}

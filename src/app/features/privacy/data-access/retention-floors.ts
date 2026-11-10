@@ -1,5 +1,5 @@
 import type { Floor, Term } from './privacy.models';
-import { dataKeyCategory } from './data-keys';
+import { dataKeyCategory, isImmediate } from './data-keys';
 
 export type TermIssue = 'BELOW_FLOOR' | 'ZERO_NOT_ALLOWED' | 'BELOW_RECOMMENDED';
 
@@ -34,4 +34,48 @@ export function validateTerms(terms: readonly Term[], floors: readonly Floor[]):
     }
   }
   return issues;
+}
+
+export type JustificationReason = 'C_BELOW_RECOMMENDED' | 'LONGER_THAN_PUBLISHED';
+
+export interface DraftRequirements {
+  /** The terms the person changed: the only ones sent, the others keep their value. */
+  readonly changed: readonly Term[];
+  /** Refusals caused by a change; a violation the template already had is not the person's. */
+  readonly blocking: readonly TermValidation[];
+  /** Why the back end will ask for a justification, if it will. */
+  readonly justification: JustificationReason | null;
+}
+
+/** Compares a draft with what is in force: what changed, what blocks it and what it needs. */
+export function draftRequirements(
+  draft: readonly Term[],
+  current: readonly Term[],
+  floors: readonly Floor[],
+): DraftRequirements {
+  const before = new Map(current.map(term => [term.dataKey, term.termDays ?? null]));
+  const changed = draft.filter(
+    term =>
+      !isImmediate(term) &&
+      term.termDays !== null &&
+      term.termDays !== undefined &&
+      (before.get(term.dataKey) ?? null) !== term.termDays,
+  );
+  const keys = new Set(changed.map(term => term.dataKey));
+  const blocking = validateTerms(changed, floors).filter(issue => issue.blocking);
+  const byCategory = new Map(floors.map(floor => [String(floor.category), floor]));
+  let justification: JustificationReason | null = null;
+  for (const term of changed) {
+    const days = term.termDays ?? 0;
+    const recommended = byCategory.get(dataKeyCategory(term))?.recommendedDays;
+    const published = before.get(term.dataKey);
+    if (dataKeyCategory(term) === 'C' && recommended != null && days < recommended) {
+      justification = 'C_BELOW_RECOMMENDED';
+      break;
+    }
+    if (published != null && days > published && keys.has(term.dataKey)) {
+      justification = 'LONGER_THAN_PUBLISHED';
+    }
+  }
+  return { changed, blocking, justification };
 }

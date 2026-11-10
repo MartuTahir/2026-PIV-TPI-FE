@@ -40169,7 +40169,10 @@
         "DRAFT": "Rascunho",
         "APPROVED": "Aprovado",
         "PUBLISHED": "Vigente",
-        "SUPERSEDED": "Substituído"
+        "SUPERSEDED": "Substituído",
+        "DEFAULTS": "Valores padrão da plataforma",
+        "PENDING_APPROVAL": "Aguardando um segundo admin",
+        "ARCHIVED": "Arquivado"
       },
       "secondApproval": "Um prazo de dados guardados bloqueados está abaixo do recomendado: outro admin da instituição precisa aprová-lo.",
       "issues": {
@@ -40221,7 +40224,18 @@
       },
       "floorLine": "Mínimo: {{ min }} · Recomendado: {{ recommended }}",
       "floorMin": "Mínimo: {{ min }}",
-      "floorRecommended": "Recomendado: {{ recommended }}"
+      "floorRecommended": "Recomendado: {{ recommended }}",
+      "defaultsNote": "Sua instituição ainda não tem prazos próprios: valem os valores padrão da plataforma. Para criar o modelo próprio, mude algum prazo e salve um rascunho; depois ele é publicado (e, se você reduzir um prazo do tipo C, outro admin aprova).",
+      "reasons": {
+        "noPermission": "Você não tem permissão para mudar os prazos.",
+        "noChanges": "Mude algum prazo para poder salvar.",
+        "belowFloor": "«{{ name }}» não pode ficar abaixo de {{ min }}.",
+        "zero": "«{{ name }}» não pode ter prazo 0.",
+        "justify": {
+          "C_BELOW_RECOMMENDED": "Escreva a justificativa: você reduziu um prazo do tipo C abaixo do recomendado (e outro admin terá que aprová-lo).",
+          "LONGER_THAN_PUBLISHED": "Escreva a justificativa: você alongou um prazo em relação ao vigente."
+        }
+      }
     },
     "calendar": {
       "lead": "Os dias que você carregar aqui não contam para os 5 dias úteis de resposta.",

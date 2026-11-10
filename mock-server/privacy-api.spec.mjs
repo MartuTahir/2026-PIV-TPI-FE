@@ -149,15 +149,31 @@ describe('Privacy mock API', () => {
 
   it('asks a second approver when a C term goes under the recommended value', async () => {
     current = resolver;
-    const terms = (await call('GET', '/admin/privacy/retention/template')).json.terms.map(t =>
-      t.category === 'C' ? { ...t, term_days: 730 } : t,
+    // Only the terms that change are sent, and a C term under the recommended one needs a justification.
+    const terms = (await call('GET', '/admin/privacy/retention/template')).json.terms
+      .filter(t => t.category === 'C')
+      .map(t => ({ ...t, term_days: 730 }));
+    const noReason = await call('PUT', '/admin/privacy/retention/template', {
+      terms,
+      confirmation: confirmation(),
+    });
+    assert.equal(noReason.status, 400);
+    const aTerm = (await call('GET', '/admin/privacy/retention/template')).json.terms.find(
+      t => t.category === 'A',
     );
+    const extendedA = await call('PUT', '/admin/privacy/retention/template', {
+      terms: [{ ...aTerm, term_days: 30 }],
+      confirmation: confirmation(),
+    });
+    assert.equal(extendedA.json.code, 'USERS_RETENTION_TERM_REFUSED');
     const draft = (
       await call('PUT', '/admin/privacy/retention/template', {
         terms,
+        justification: 'Plazo contractual más corto.',
         confirmation: confirmation(),
       })
     ).json;
+    assert.equal(draft.status, 'PENDING_APPROVAL');
     assert.equal(draft.needs_second_approval, true);
     const refused = await call('POST', '/admin/privacy/retention/template/publish', {
       confirmation: confirmation(),

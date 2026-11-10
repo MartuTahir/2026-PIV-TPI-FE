@@ -226,8 +226,9 @@ export interface CalendarDay {
 }
 
 export interface RetentionTemplate {
-  readonly templateId: string;
-  readonly version: number;
+  /** Null while the institution has no template of its own (status `DEFAULTS`). */
+  readonly templateId: string | null;
+  readonly version: number | null;
   readonly status: string;
   readonly needsSecondApproval: boolean;
   readonly terms: readonly Term[];

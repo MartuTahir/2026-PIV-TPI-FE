@@ -241,13 +241,22 @@ function seed() {
       data_contact: 'datos@frc.utn.edu.ar',
       aaip_registration: null,
     },
-    template: {
-      template_id: 'tpl-1',
-      version: 3,
-      status: 'PUBLISHED',
-      needs_second_approval: false,
-      terms: TERMS,
-    },
+    template:
+      process.env.PRIVACY_TEMPLATE_DEFAULTS === '1'
+        ? {
+            template_id: null,
+            version: null,
+            status: 'DEFAULTS',
+            needs_second_approval: false,
+            terms: TERMS,
+          }
+        : {
+            template_id: 'tpl-1',
+            version: 3,
+            status: 'PUBLISHED',
+            needs_second_approval: false,
+            terms: TERMS,
+          },
     draft: null,
     floors: [
       { category: 'B', min_days: 30, recommended_days: 180 },
@@ -1161,14 +1170,42 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
       `${base}/retention/template`,
       withSession((req, res, user) => {
         if (!confirmed(req, res, user)) return;
-        const terms = (req.body.terms ?? []).map(t => ({ ...t }));
-        const cBelow = terms.some(
-          t => t.category === 'C' && t.term_days !== null && t.term_days < 1825,
+        // As the real one: only the terms that change are sent, the others keep their value.
+        const base = (state.draft ?? state.template).terms;
+        const changes = req.body.terms ?? [];
+        const byKey = new Map(changes.map(t => [t.data_key, t]));
+        const published = new Map(state.template.terms.map(t => [t.data_key, t.term_days]));
+        let needsJustification = false;
+        let cBelow = false;
+        for (const change of changes) {
+          const current = base.find(t => t.data_key === change.data_key);
+          if (!current) return problem(res, 400, 'VALIDATION_ERROR', 'Unknown data key.');
+          if (current.category === 'A' && change.term_days !== 0)
+            return problem(
+              res,
+              422,
+              'USERS_RETENTION_TERM_REFUSED',
+              'Category A cannot be extended.',
+            );
+          if (change.term_days === 0 && current.category !== 'A')
+            return problem(res, 422, 'USERS_RETENTION_TERM_REFUSED', 'The term cannot be zero.');
+          if (current.category === 'C' && change.term_days < 1825) {
+            cBelow = true;
+            needsJustification = true;
+          }
+          const was = published.get(change.data_key);
+          if (was !== null && was !== undefined && change.term_days > was)
+            needsJustification = true;
+        }
+        if (needsJustification && !(req.body.justification ?? '').trim())
+          return problem(res, 400, 'VALIDATION_ERROR', 'A justification is required.');
+        const terms = base.map(t =>
+          byKey.has(t.data_key) ? { ...t, term_days: byKey.get(t.data_key).term_days } : { ...t },
         );
         state.draft = {
-          template_id: state.template.template_id,
-          version: state.template.version + 1,
-          status: 'DRAFT',
+          template_id: state.template.template_id ?? 'tpl-draft',
+          version: (state.template.version ?? 0) + 1,
+          status: cBelow ? 'PENDING_APPROVAL' : 'DRAFT',
           needs_second_approval: cBelow,
           terms,
         };
@@ -1186,7 +1223,7 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
           if (
             action === 'publish' &&
             state.draft.needs_second_approval &&
-            state.draft.status !== 'APPROVED'
+            state.draft.status === 'PENDING_APPROVAL'
           ) {
             return problem(
               res,
@@ -1195,11 +1232,8 @@ export function registerPrivacyMock(app, { requireSession, getDb }) {
               'Needs a second approver.',
             );
           }
-          if (action === 'approve') state.draft.status = 'APPROVED';
-          else {
-            state.template = { ...state.draft, status: 'PUBLISHED' };
-            state.draft = null;
-          }
+          state.template = { ...state.draft, status: 'PUBLISHED' };
+          state.draft = null;
           log(`RETENTION_TEMPLATE_${action.toUpperCase()}`, user, null);
           res.json(state.draft ?? state.template);
         }),

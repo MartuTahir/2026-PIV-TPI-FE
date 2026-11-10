@@ -40168,8 +40168,11 @@
       "status": {
         "DRAFT": "Draft",
         "APPROVED": "Approved",
-        "PUBLISHED": "Current",
-        "SUPERSEDED": "Replaced"
+        "PUBLISHED": "In force",
+        "SUPERSEDED": "Replaced",
+        "DEFAULTS": "Platform default values",
+        "PENDING_APPROVAL": "Waiting for a second admin",
+        "ARCHIVED": "Archived"
       },
       "secondApproval": "A term for data kept blocked is under the recommended value: another admin of the institution must approve it.",
       "issues": {
@@ -40221,7 +40224,18 @@
       },
       "floorLine": "Minimum: {{ min }} · Recommended: {{ recommended }}",
       "floorMin": "Minimum: {{ min }}",
-      "floorRecommended": "Recommended: {{ recommended }}"
+      "floorRecommended": "Recommended: {{ recommended }}",
+      "defaultsNote": "Your institution does not have its own terms yet: the platform default values apply. To create your own template, change a term and save a draft; then it is published (and if you lower a type C term, another admin approves it).",
+      "reasons": {
+        "noPermission": "You do not have permission to change the terms.",
+        "noChanges": "Change a term to be able to save.",
+        "belowFloor": "\"{{ name }}\" cannot go below {{ min }}.",
+        "zero": "\"{{ name }}\" cannot have a term of 0.",
+        "justify": {
+          "C_BELOW_RECOMMENDED": "Write the justification: you lowered a type C term below the recommended one (and another admin will have to approve it).",
+          "LONGER_THAN_PUBLISHED": "Write the justification: you made a term longer than the one in force."
+        }
+      }
     },
     "calendar": {
       "lead": "The days you add here do not count toward the 5 business days to answer.",

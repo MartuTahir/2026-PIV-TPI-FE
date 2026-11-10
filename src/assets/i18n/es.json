@@ -40169,7 +40169,10 @@
         "DRAFT": "Borrador",
         "APPROVED": "Aprobado",
         "PUBLISHED": "Vigente",
-        "SUPERSEDED": "Reemplazado"
+        "SUPERSEDED": "Reemplazado",
+        "DEFAULTS": "Valores por defecto de la plataforma",
+        "PENDING_APPROVAL": "Esperando a un segundo admin",
+        "ARCHIVED": "Archivado"
       },
       "secondApproval": "Un plazo de datos que se guardan bloqueados es menor al recomendado: hace falta que otro admin de la institución lo apruebe.",
       "issues": {
@@ -40221,7 +40224,18 @@
       },
       "floorLine": "Mínimo: {{ min }} · Recomendado: {{ recommended }}",
       "floorMin": "Mínimo: {{ min }}",
-      "floorRecommended": "Recomendado: {{ recommended }}"
+      "floorRecommended": "Recomendado: {{ recommended }}",
+      "defaultsNote": "Tu institución todavía no tiene plazos propios: se usan los valores por defecto de la plataforma. Para crear la plantilla propia, cambiá algún plazo y guardá un borrador; después se publica (y, si baja un plazo de tipo C, lo aprueba otro admin).",
+      "reasons": {
+        "noPermission": "No tenés permiso para cambiar los plazos.",
+        "noChanges": "Cambiá algún plazo para poder guardar.",
+        "belowFloor": "«{{ name }}» no puede bajar de {{ min }}.",
+        "zero": "«{{ name }}» no puede tener plazo 0.",
+        "justify": {
+          "C_BELOW_RECOMMENDED": "Escribí la justificación: bajaste un plazo de tipo C por debajo del recomendado (y lo va a tener que aprobar otro admin).",
+          "LONGER_THAN_PUBLISHED": "Escribí la justificación: alargaste un plazo respecto del vigente."
+        }
+      }
     },
     "calendar": {
       "lead": "Los días que cargues acá no cuentan para los 5 días hábiles de respuesta.",
