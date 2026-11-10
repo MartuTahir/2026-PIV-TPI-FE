@@ -23709,6 +23709,7 @@
       "reasons": {
         "PREPARATION_TIMEOUT": "A preparação do repositório ultrapassou o limite de 2 minutos.",
         "PROVIDER_TERMINAL_FAILURE": "O provedor Git recusou a criação do repositório.",
+        "PRACTICAL_GRADING_PLAN_MODE_UNSUPPORTED": "A tentativa não pôde começar: a correção deste desafio não é compatível com seu plano de correção. Avise o docente.",
         "ABSOLUTE_DEADLINE_BEFORE_ACTIVATION": "O prazo do desafio chegou antes de a tentativa poder começar.",
         "ACTIVATION_REFUSED": "A tentativa não pôde começar. Volte ao desafio para tentar de novo; se você tinha escolhido itens, verifique se ainda estão disponíveis.",
         "ACTIVATION_IDENTITY_MISMATCH": "A tentativa não corresponde à sua sessão, por isso não começou.",
@@ -27156,6 +27157,7 @@
       "exhausted": "Você não tem mais tentativas para este desafio.",
       "insufficientLives": "Esta tentativa arrisca uma vida e você não tem nenhuma livre. Você poderá tentar de novo quando tiver uma vida livre.",
       "contentPending": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
+      "gradingPlanMode": "O docente ainda precisa corrigir a configuração deste desafio (a correção automática não coincide com o plano de correção). Avise e tente novamente mais tarde.",
       "cooldown": "Você ainda não pode abrir outra tentativa. Aguarde alguns minutos e tente novamente.",
       "unavailable": "O serviço de desafios não está respondendo no momento. Tente de novo em alguns segundos.",
       "generic": "Ocorreu um problema ao preparar sua tentativa. Tente novamente em alguns instantes.",

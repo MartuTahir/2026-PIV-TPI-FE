@@ -65,6 +65,8 @@ export interface EntryConfirmation {
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
 const STUDENT_GIT_NOT_CONFIGURED = 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED';
+/** Practical refuses an attempt on a challenge whose grading plan needs the automatic grading mode. */
+export const GRADING_PLAN_MODE_UNSUPPORTED = 'PRACTICAL_GRADING_PLAN_MODE_UNSUPPORTED';
 
 /** Display names of the Git providers we know; an unknown value is never shown as sent. */
 const GIT_PROVIDER_LABELS: Readonly<Record<string, string>> = {
@@ -181,11 +183,15 @@ function failureKey(
   | 'missing'
   | 'contentPending'
   | 'preparing'
-  | 'courseGitNotConfigured' {
+  | 'courseGitNotConfigured'
+  | 'gradingPlanMode' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (isInsufficientLives(error)) return 'insufficientLives';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
   if (error.problem.code === 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED') return 'courseGitNotConfigured';
+  // The challenge owns a grading plan but is not graded automatically: no attempt can start until
+  // its creator fixes it, and a retry would be refused again (not a duplicate resource).
+  if (error.problem.code === GRADING_PLAN_MODE_UNSUPPORTED) return 'gradingPlanMode';
   // A challenge whose content the teacher has not confirmed yet: the Motor refuses the attempt
   // with 409 until it is. Retrying does not help, so the copy says who has to act.
   if (
@@ -843,7 +849,8 @@ export class ChallengeAttemptService {
       this.handoff.fail(
         this.describeOpenFailure(error, command.courseId),
         error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
-        error instanceof ApiError && failureKey(error) === 'preparing',
+        error instanceof ApiError &&
+          (failureKey(error) === 'preparing' || failureKey(error) === 'gradingPlanMode'),
       );
       this.watchDeparture();
       return;

@@ -114,6 +114,9 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
  * Top to bottom: the challenge (hero and statement), the launch panel with the session status in
  * its header, and the help.
  */
+/** Code Practical gives Motor when a grading plan cannot be honoured by the challenge's grading mode. */
+const GRADING_PLAN_MODE_UNSUPPORTED_CODE = 'PRACTICAL_GRADING_PLAN_MODE_UNSUPPORTED';
+
 @Component({
   selector: 'app-attempt-launch-page',
   imports: [
@@ -628,6 +631,12 @@ export class AttemptLaunchPageComponent {
       ? (this.lifecycleResource.value()?.provisioningPhase ?? null)
       : null,
   );
+  /** Stable code of the failure Practical gave Motor when it refused to prepare the attempt. */
+  private readonly motorPreparationError = computed<string | null>(() =>
+    this.lifecycleResource.hasValue()
+      ? (this.lifecycleResource.value()?.workspacePreparationError ?? null)
+      : null,
+  );
   private readonly motorStatus = computed<string | null>(() =>
     this.lifecycleResource.hasValue() ? (this.lifecycleResource.value()?.status ?? null) : null,
   );
@@ -730,6 +739,11 @@ export class AttemptLaunchPageComponent {
     this.i18n.lang();
     if (this.aborted()) return this.abortReason();
     if (this.workspaceFailed()) return this.i18n.t('workspaceStatus.failedBody');
+    // Practical refused the attempt because the challenge's grading plan needs the automatic mode:
+    // saying who has to act beats the generic technical sentence.
+    if (this.motorPreparationError() === GRADING_PLAN_MODE_UNSUPPORTED_CODE) {
+      return this.i18n.t(`attemptLaunch.aborted.reasons.${GRADING_PLAN_MODE_UNSUPPORTED_CODE}`);
+    }
     return this.i18n.t('attemptLaunch.aborted.reasons.generic');
   });
   /** Time between status reads: fast while Practical catches up, slow once final. */

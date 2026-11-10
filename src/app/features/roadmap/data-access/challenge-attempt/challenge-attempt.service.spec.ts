@@ -1895,6 +1895,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastError).not.toHaveBeenCalled();
     });
 
+    it('explains a challenge whose grading plan needs the automatic mode instead of failing silently', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          status: 409,
+          type: 'https://tpi.utn.frc/errors/grading-plan-mode-unsupported',
+          code: 'PRACTICAL_GRADING_PLAN_MODE_UNSUPPORTED',
+          detail: 'A grading plan requires an automatic Motor grading mode',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toContain('plan de corrección');
+      expect(handoff.progress()?.retryIsSecondary).toBe(true);
+    });
+
     it('uses HTTP validation guidance without inferring a Git refusal from a legacy body with no business code', async () => {
       openConfirmed(command);
       await Promise.resolve();

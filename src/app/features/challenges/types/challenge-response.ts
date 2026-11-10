@@ -59,6 +59,8 @@ export interface AttemptLifecycleResponse {
   provisioningPhase?: ProvisioningPhase | null;
   startedAt?: string | null;
   expiresAt?: string | null;
+  /** Stable code of the last workspace preparation failure, when Practical refused the attempt. */
+  workspacePreparationError?: string | null;
 }
 
 /**

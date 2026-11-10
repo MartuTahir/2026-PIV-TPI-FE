@@ -1812,6 +1812,22 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="workspace-recheck"]')).toBeNull();
     });
 
+    it('tells the student that the grading plan of the challenge blocks the attempt instead of spinning', () => {
+      statusResource.answer.set(undefined);
+      statusResource.failure.set(notFound);
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'CANCELLED',
+        provisioningPhase: 'COMPENSATION_NOT_REQUIRED',
+        workspacePreparationError: 'PRACTICAL_GRADING_PLAN_MODE_UNSUPPORTED',
+      });
+      render();
+
+      expect(textOf(fixture)).toContain('No pudimos iniciar el intento');
+      expect(textOf(fixture)).toContain('no es compatible con su plan de corrección');
+      expect(query('[data-testid="motor-preparing"]')).toBeNull();
+    });
+
     it('does not treat an authentication failure as a missing attempt or a technical end', () => {
       statusResource.answer.set(undefined);
       statusResource.failure.set(unauthorized);

@@ -23709,6 +23709,7 @@
       "reasons": {
         "PREPARATION_TIMEOUT": "Repository preparation exceeded the 2-minute limit.",
         "PROVIDER_TERMINAL_FAILURE": "The Git provider rejected the repository creation.",
+        "PRACTICAL_GRADING_PLAN_MODE_UNSUPPORTED": "The attempt could not start: this challenge's grading is not compatible with its grading plan. Let the teacher know.",
         "ABSOLUTE_DEADLINE_BEFORE_ACTIVATION": "The challenge deadline arrived before the attempt could start.",
         "ACTIVATION_REFUSED": "The attempt could not start. Go back to the challenge to try again; if you had chosen items, check they are still available.",
         "ACTIVATION_IDENTITY_MISMATCH": "The attempt does not match your session, so it did not start.",
@@ -27156,6 +27157,7 @@
       "exhausted": "You have no attempts left for this challenge.",
       "insufficientLives": "This attempt stakes a life and you have none free. You can try again once you have a free life.",
       "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
+      "gradingPlanMode": "The teacher still has to fix this challenge's setup (its automatic grading does not match its grading plan). Let them know and try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
