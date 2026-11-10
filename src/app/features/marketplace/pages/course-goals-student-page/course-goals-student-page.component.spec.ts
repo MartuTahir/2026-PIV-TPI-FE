@@ -228,14 +228,15 @@ describe('CourseGoalsStudentPageComponent', () => {
     value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 107));
     fixture.detectChanges();
     const goals = fixture.componentInstance;
-    expect(goals.pageSizeOptions).toEqual([3, 6, 12]);
+    expect(goals.pageSizeOptions()).toEqual([12, 24, 48]);
     goals.onPageChange(5);
 
-    goals.setPageSize(12);
-    expect(goals.query()).toMatchObject({ page: 0, size: 12 });
+    goals.setPageSize(24);
+    expect(goals.query()).toMatchObject({ page: 0, size: 24 });
 
     goals.onViewModeChange('list');
-    expect(goals.query().size).toBe(3);
+    expect(goals.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(goals.query().size).toBe(10);
     goals.onViewModeChange('cards');
     expect(goals.query().size).toBe(12);
     localStorage.removeItem('tpi.view.marketplace.studentGoals');
@@ -269,7 +270,7 @@ describe('CourseGoalsStudentPageComponent', () => {
     vi.advanceTimersByTime(300);
     component.setSort('progress');
     expect(component.query()).toMatchObject({
-      size: 3,
+      size: 12,
       benefitType: 'EXTERNAL',
       contributionModes: ['FIXED'],
       search: 'escudo',

@@ -58,7 +58,7 @@ import {
 } from '../../data-access/marketplace.models';
 import { MarketplaceService, StorefrontSort } from '../../data-access/marketplace.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import {
   cancelOrderErrorMessage,
   purchaseErrorMessage,
@@ -119,7 +119,7 @@ export interface PurchaseView {
 
 const ALL_TYPES = 'ALL';
 /** Most offers the showcase shows (no pager); the full store has its own fixed layout. */
-const PAGE_SIZE = 6;
+const SHOWCASE_PAGE_SIZE = 6;
 /**
  * Fallback for the success step of the purchase confirmation: it normally closes when its check
  * animation ends (~2.5s), but without motion (reduced motion, hidden tab) it closes after this.
@@ -148,7 +148,7 @@ const ROW_MIN_HEIGHT = 94;
 /** Space between showcase cards, in rem (0.75rem). */
 const GAP_REM = 0.75;
 /** Layout of the showcase before its area is measured, and on phones. */
-const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
+const FIRST_PAGE_LAYOUT = { cols: 3, rows: SHOWCASE_PAGE_SIZE / 3 };
 /**
  * Narrowest showcase card, in rem: above the 15rem under which a compact card drops its chip and
  * name under the icon (market-item-card.component.css), so the showcase always keeps them beside
@@ -689,20 +689,20 @@ export class CatalogPageComponent {
       ? fit
       : { cols: fit.cols, rows: Math.max(1, Math.ceil(limit / fit.cols)) };
   });
-  /** Offers per page the layout fits: the smallest choice of the pager, and the showcase's size. */
-  private readonly defaultPageSize = computed(
+  /** Offers of the showcase: its limit, or the ones its measured area fits. */
+  private readonly showcaseSize = computed(
     () => this.showcaseLimit() ?? this.layout().cols * this.layout().rows,
   );
-  readonly pageSizeOptions = computed(() => marketPageSizeOptions(this.defaultPageSize()));
-  /**
-   * Which choice of the pager the student picked in each view (the first one until then). The
-   * choice, not the size, is kept: the default follows the window, and so does what it multiplies.
-   */
-  private readonly pickedChoice = signal<Partial<Record<ViewMode, number>>>({});
+  /** The shared options of the active view of the full store. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  /** The size picked in the full store; it goes back to the view's default when the view changes. */
+  private readonly pickedSize = linkedSignal<number>(() =>
+    this.view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
+  );
   protected readonly pageSize = computed(() =>
-    this.showcase()
-      ? this.defaultPageSize()
-      : this.pageSizeOptions()[this.pickedChoice()[this.view()] ?? 0],
+    this.showcase() ? this.showcaseSize() : this.pickedSize(),
   );
 
   readonly affordableOnly = perCourseState(this.courseId, false);
@@ -973,8 +973,7 @@ export class CatalogPageComponent {
   }
 
   setPageSize(size: number): void {
-    const choice = this.pageSizeOptions().indexOf(size);
-    if (choice >= 0) this.pickedChoice.update(picked => ({ ...picked, [this.view()]: choice }));
+    this.pickedSize.set(size);
   }
 
   clearFilters(): void {

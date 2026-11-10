@@ -60,16 +60,11 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
-import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
-/** Backoffice lists page short so the professor does not scroll: about 6 cards or 8 rows. */
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 8;
-/** The goals grid: 20rem tracks; the columns that fit set the page size (3 until measured). */
-const GOALS_GRID: MarketGridTrack = { minTrackRem: 20, gap: '--space-3', columns: 3 };
 const CLOCK_TICK_MS = 30_000;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
@@ -379,14 +374,13 @@ export class CourseGoalsManagePageComponent {
 
   readonly selectedStatus = signal<string>('ALL');
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
-  /** The cards page whole rows of the grid, the list eight rows; the pick survives a resize. */
-  private readonly sizing = injectMarketPageSizing(
-    () => this.viewMode(),
-    LIST_PAGE_SIZE,
-    GOALS_GRID,
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  readonly pageSizeOptions = this.sizing.options;
-  readonly pageSize = this.sizing.size;
+  readonly pageSize = linkedSignal<number>(() =>
+    this.viewMode() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
+  );
   /**
    * Another course, filter or view (whose page size differs) starts again from the first page in
    * the same request, so it never asks for a page past the end of the new result.
@@ -508,7 +502,7 @@ export class CourseGoalsManagePageComponent {
 
   setPageSize(size: number): void {
     // The page goes back to the first one by itself: the page size is part of its source.
-    this.sizing.pick(size);
+    this.pageSize.set(size);
   }
 
   onPageChange(page: number): void {

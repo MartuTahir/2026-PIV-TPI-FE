@@ -20,7 +20,7 @@ import {
   isCoinsPrize,
 } from '../../data-access/chest.models';
 import { itemIconColorOf } from '../../data-access/item-icon';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestCardComponent } from '../chest-card/chest-card.component';
@@ -32,9 +32,6 @@ import {
   chestRarityTone,
 } from '../chest-rarity/chest-rarity';
 import { ChestRouletteComponent, ChestSpinRound } from '../chest-roulette/chest-roulette.component';
-
-/** Prizes listed per page next to the roulette, so the panel never needs the page to scroll. */
-export const CHESTS_VIEW_PRIZES_PER_PAGE = 6;
 
 import { ItemArtComponent } from '../item-art/item-art.component';
 
@@ -294,9 +291,10 @@ export class ChestsViewComponent {
   readonly prizeRetried = output<void>();
   readonly stopped = output<OrderChestReward | ChestStudentPrize>();
 
-  protected readonly prizePageSizeOptions = marketPageSizeOptions(CHESTS_VIEW_PRIZES_PER_PAGE);
+  /** The prizes are stacked rows: the shared list options. */
+  protected readonly prizePageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Prizes per page, as the student chose it; it stays while other chests are opened. */
-  protected readonly prizesPerPage = signal(CHESTS_VIEW_PRIZES_PER_PAGE);
+  protected readonly prizesPerPage = signal<number>(PAGE_SIZE.list);
 
   /** Page of the prize list; back to the first one whenever another chest is opened or the size changes. */
   protected readonly prizePage = linkedSignal<string, number>({

@@ -69,12 +69,8 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
-import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 8;
-/** The auctions grid: 20rem tracks; the columns that fit set the page size (4 until measured). */
-const AUCTIONS_GRID: MarketGridTrack = { minTrackRem: 20, gap: '--space-4', columns: 4 };
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Minutes between the time options of the schedule dialog. */
 const SCHEDULE_MINUTE_STEP = 5;
@@ -430,14 +426,13 @@ export class AuctionsManagePageComponent {
   readonly sort = signal<AuctionSort>('schedule');
   /** Cards by default; the choice is remembered for the next visit. */
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
-  /** The cards page whole rows of the grid, the list eight rows; the pick survives a resize. */
-  private readonly sizing = injectMarketPageSizing(
-    () => this.view(),
-    LIST_PAGE_SIZE,
-    AUCTIONS_GRID,
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
   );
-  readonly pageSizeOptions = this.sizing.options;
-  readonly pageSize = this.sizing.size;
+  readonly pageSize = linkedSignal<number>(() =>
+    this.view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
+  );
   /** One skeleton per auction of a page, shaped like the view. */
   protected readonly placeholders = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
@@ -636,7 +631,7 @@ export class AuctionsManagePageComponent {
 
   setPageSize(size: number): void {
     // The page goes back to the first one by itself: the page size is part of its source.
-    this.sizing.pick(size);
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {

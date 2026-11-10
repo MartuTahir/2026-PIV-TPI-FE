@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { valueOr } from '../../../../core/http';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import {
   CohortStatus,
   CourseCohortPageResponse,
@@ -35,19 +36,12 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
-import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
 export type CohortCardMode = 'manage' | 'enter';
-
-/** Cohorts per page, in both views. */
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 10;
-/** The cohorts grid: 20rem tracks and 1.5rem gaps; the columns that fit set the page size (5 until measured). */
-const COHORTS_GRID: MarketGridTrack = { minTrackRem: 20, gap: 1.5, columns: 5 };
 
 /** Dictionary keys of the headings; the routes pass them as data and the page translates them. */
 export const DEFAULT_HEADING = 'marketplace.misc.list.defaultHeading';
@@ -305,10 +299,13 @@ export class CatalogManageListPageComponent {
 
   readonly view = signal<ViewMode>('cards');
 
-  /** The cards page whole rows of the grid, the list ten rows; the pick survives a resize. */
-  private readonly sizing = injectMarketPageSizing(() => this.view(), LIST_PAGE_SIZE, COHORTS_GRID);
-  readonly pageSizeOptions = this.sizing.options;
-  readonly pageSize = this.sizing.size;
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  readonly pageSize = linkedSignal<number>(() =>
+    this.view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards,
+  );
 
   readonly cohortStatus = computed<CohortStatus | 'ALL'>(() => {
     if (this.pickerMode() === 'enter') {
@@ -430,7 +427,7 @@ export class CatalogManageListPageComponent {
   }
 
   setPageSize(size: number): void {
-    this.sizing.pick(size);
+    this.pageSize.set(size);
   }
 
   reload(): void {

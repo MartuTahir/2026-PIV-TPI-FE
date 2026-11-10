@@ -277,17 +277,17 @@ describe('CourseChestsStudentPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const cards = (): number => root.querySelectorAll('app-chest-card').length;
     chestsSignal.set(
-      Array.from({ length: 14 }, (_, i) => ({ ...mockChests[0], chestId: 100 + i })),
+      Array.from({ length: 30 }, (_, i) => ({ ...mockChests[0], chestId: 100 + i })),
     );
     fixture.detectChanges();
-    expect(cards()).toBe(6);
+    expect(cards()).toBe(12);
     component.onPageChange(2);
 
-    component.setPageSize(12);
+    component.setPageSize(24);
     fixture.detectChanges();
 
     expect((component as unknown as { page(): number }).page()).toBe(0);
-    expect(cards()).toBe(12);
+    expect(cards()).toBe(24);
   });
 
   it('disables purchase and warns if balance is insufficient', () => {

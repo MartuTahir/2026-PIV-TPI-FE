@@ -35,15 +35,12 @@ import { ChestStudentService } from '../../data-access/chest-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { chestErrorMessage, marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { marketPageSizeOptions } from '../../data-access/market-page-size';
 import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
 import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
-
-/** Chests per page of the picker; the student can choose more. */
-const PAGE_SIZE = 6;
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 
 /**
  * When the account is read again after a coins prize, counted from the roulette stop: Accounting
@@ -179,9 +176,10 @@ export class CourseChestsStudentPageComponent {
   private readonly wallet = computed(() => this.headerData.walletOf(this.courseId()));
   protected readonly balance = computed(() => this.wallet()?.available ?? 0);
 
-  protected readonly pageSizeOptions = marketPageSizeOptions(PAGE_SIZE);
+  /** The picker is a cards grid: the shared cards options. */
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.cards;
   /** Chests per page, as the student chose it. */
-  protected readonly pageSize = signal(PAGE_SIZE);
+  protected readonly pageSize = signal<number>(PAGE_SIZE.cards);
   protected readonly page = signal(0);
 
   protected readonly totalChests = computed(() => this.chestsResource.value()?.length ?? 0);
