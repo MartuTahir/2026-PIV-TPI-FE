@@ -188,7 +188,7 @@ describe('TheoryItemFormComponent row identity (#1528)', () => {
       const after = rows('.row-list > .sub-card');
       expect(after).toHaveLength(2);
       expect(after[0]).toBe(second);
-      expect(inputValues(after[0])).toContain('40');
+      expect(after[0].textContent).toContain('40');
     });
 
     it('keeps the second option on its own row after deleting the first', () => {

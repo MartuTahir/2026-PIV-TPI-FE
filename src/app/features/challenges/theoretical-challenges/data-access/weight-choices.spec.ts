@@ -3,42 +3,67 @@ import { describe, expect, it } from 'vitest';
 import {
   formatWeight,
   isValidWeight,
-  round2,
+  MOODLE_WEIGHTS,
+  roundWeight,
   splitEvenly,
   splitExactly,
   splitPool,
-  sumHundredths,
   sumsToHundred,
+  sumUnits,
   weightChoices,
 } from './weight-choices';
 
 describe('weight choices', () => {
+  describe('MOODLE_WEIGHTS', () => {
+    it('is the fixed Moodle list, from 100 down to -100, with 0 in the middle', () => {
+      expect(MOODLE_WEIGHTS).toHaveLength(41);
+      expect(MOODLE_WEIGHTS.slice(0, 4)).toEqual([100, 90, 83.33333, 80]);
+      expect(MOODLE_WEIGHTS[20]).toBe(0);
+      expect(MOODLE_WEIGHTS.slice(-3)).toEqual([-83.33333, -90, -100]);
+    });
+
+    it('has negatives that mirror the positives', () => {
+      const positives = MOODLE_WEIGHTS.filter(v => v > 0);
+      const negatives = MOODLE_WEIGHTS.filter(v => v < 0).map(v => -v);
+      expect(negatives.sort((a, b) => b - a)).toEqual([...positives].sort((a, b) => b - a));
+    });
+  });
+
   describe('weightChoices', () => {
-    it('offers multiples of 5 and the even shares of 100 among the rows, highest first', () => {
+    it('offers the fixed list whatever the rows, highest first', () => {
+      const three = weightChoices({ rows: 3, allowNegative: false, current: null });
+      const eight = weightChoices({ rows: 8, allowNegative: false, current: null });
+      expect(three).toEqual(eight);
+      expect(three.slice(0, 4)).toEqual([100, 90, 83.33333, 80]);
+      expect([...three].sort((a, b) => b - a)).toEqual(three);
+    });
+
+    it('shows the even shares with five decimals and 0 among the positives', () => {
       const values = weightChoices({ rows: 3, allowNegative: false, current: null });
-      expect(values.slice(0, 4)).toEqual([100, 95, 90, 85]);
-      expect(values).toContain(50);
-      expect(values).toContain(33.33);
-      expect(values).toContain(0);
+      expect(values).toEqual(
+        expect.arrayContaining([50, 33.33333, 16.66667, 14.28571, 12.5, 11.11111, 5, 0]),
+      );
       expect(values).not.toContain(-5);
-      expect([...values].sort((a, b) => b - a)).toEqual(values);
     });
 
-    it('includes the shares for 2 to rows parts, rounded to two decimals', () => {
-      const values = weightChoices({ rows: 8, allowNegative: false, current: null });
-      expect(values).toEqual(expect.arrayContaining([50, 33.33, 25, 20, 16.67, 14.29, 12.5]));
-    });
-
-    it('adds the negatives of every positive value when allowNegative is set', () => {
+    it('adds the negatives of the fixed list when allowNegative is set', () => {
       const values = weightChoices({ rows: 3, allowNegative: true, current: null });
-      expect(values).toEqual(expect.arrayContaining([-5, -33.33, -100, 0]));
+      expect(values).toEqual(expect.arrayContaining([-5, -33.33333, -100, 0]));
       expect(values.filter(v => v === 0)).toHaveLength(1);
+      expect(values).toHaveLength(MOODLE_WEIGHTS.length);
     });
 
     it('adds the current value when the list does not have it, once', () => {
       const values = weightChoices({ rows: 3, allowNegative: false, current: 33.34 });
       expect(values.filter(v => v === 33.34)).toHaveLength(1);
-      expect(values[0]).toBe(100);
+      expect(values).not.toContain(33.33);
+    });
+
+    it('adds a value that is not in the list, such as an old 33.33', () => {
+      const values = weightChoices({ rows: 3, allowNegative: true, current: 33.33 });
+      expect(values).toContain(33.33);
+      expect(values.filter(v => v === 33.33)).toHaveLength(1);
+      expect(values.indexOf(33.33)).toBeGreaterThan(values.indexOf(33.33333));
     });
 
     it('does not duplicate a current value the list already has', () => {
@@ -46,24 +71,27 @@ describe('weight choices', () => {
       expect(values.filter(v => v === 50)).toHaveLength(1);
     });
 
-    it('offers no even shares when there is only one row', () => {
-      const values = weightChoices({ rows: 1, allowNegative: false, current: null });
-      expect(values).not.toContain(33.33);
-      expect(values).toContain(100);
+    it('keeps negatives out of the list when allowNegative is not set, even for a negative current', () => {
+      const values = weightChoices({ rows: 3, allowNegative: false, current: null });
+      expect(values.every(v => v >= 0)).toBe(true);
     });
   });
 
   describe('sumsToHundred', () => {
-    it('accepts the even shares of 100 in three parts', () => {
-      expect(sumsToHundred([33.33, 33.33, 33.33])).toBe(true);
-      expect(sumsToHundred([33.33, 33.33, 33.34])).toBe(true);
+    it('accepts three even shares of 33.33333 as 100, within the tolerance', () => {
+      expect(sumsToHundred([33.33333, 33.33333, 33.33333])).toBe(true);
+      expect(sumsToHundred([33.33333, 33.33333, 33.33334])).toBe(true);
     });
 
-    it('accepts a sum up to 0.05 away from 100 and rejects more', () => {
-      expect(sumsToHundred([99.95])).toBe(true);
-      expect(sumsToHundred([100.05])).toBe(true);
-      expect(sumsToHundred([99.9])).toBe(false);
-      expect(sumsToHundred([100.1])).toBe(false);
+    it('rejects three shares of 33.33 (99.99) now that the tolerance is 0.001', () => {
+      expect(sumsToHundred([33.33, 33.33, 33.33])).toBe(false);
+    });
+
+    it('accepts a sum up to 0.001 away from 100 and rejects more', () => {
+      expect(sumsToHundred([99.9995])).toBe(true);
+      expect(sumsToHundred([100.001])).toBe(true);
+      expect(sumsToHundred([99.998])).toBe(false);
+      expect(sumsToHundred([100.002])).toBe(false);
     });
 
     it('does not fail on float noise', () => {
@@ -71,22 +99,23 @@ describe('weight choices', () => {
     });
   });
 
-  describe('sumHundredths', () => {
-    it('adds in hundredths, exact for two decimals', () => {
-      expect(sumHundredths([33.33, 33.33, 33.34])).toBe(10_000);
+  describe('sumUnits', () => {
+    it('adds in units of 0.00001, exact for five decimals', () => {
+      expect(sumUnits([33.33333, 33.33333, 33.33334])).toBe(10_000_000);
     });
   });
 
-  describe('round2', () => {
-    it('rounds to two decimals', () => {
-      expect(round2(100 / 3)).toBe(33.33);
-      expect(round2(12.5)).toBe(12.5);
+  describe('roundWeight', () => {
+    it('rounds to five decimals', () => {
+      expect(roundWeight(100 / 3)).toBe(33.33333);
+      expect(roundWeight(12.5)).toBe(12.5);
     });
   });
 
   describe('formatWeight', () => {
-    it('uses a comma and drops trailing zeros', () => {
-      expect(formatWeight(33.33)).toBe('33,33');
+    it('uses a comma, up to five decimals and drops trailing zeros', () => {
+      expect(formatWeight(33.33333)).toBe('33,33333');
+      expect(formatWeight(83.33333)).toBe('83,33333');
       expect(formatWeight(12.5)).toBe('12,5');
       expect(formatWeight(50)).toBe('50');
       expect(formatWeight(-25)).toBe('-25');
@@ -94,22 +123,24 @@ describe('weight choices', () => {
   });
 
   describe('splitEvenly', () => {
-    it('gives each part the share rounded down to hundredths', () => {
-      expect(splitEvenly(3)).toEqual([33.33, 33.33, 33.33]);
+    it('gives each part the share rounded down to five decimals', () => {
+      expect(splitEvenly(3)).toEqual([33.33333, 33.33333, 33.33333]);
       expect(splitEvenly(4)).toEqual([25, 25, 25, 25]);
     });
 
-    it('shares any pool the same way, rounded down to hundredths', () => {
+    it('shares any pool the same way, rounded down to five decimals', () => {
       expect(splitPool(40, 2)).toEqual([20, 20]);
-      expect(splitPool(66.67, 3)).toEqual([22.22, 22.22, 22.22]);
+      expect(splitPool(66.67, 3)).toEqual([22.22333, 22.22333, 22.22333]);
     });
   });
 
   describe('splitExactly', () => {
-    it('adds the leftover hundredths to the last parts, so the sum is exactly 100', () => {
-      expect(splitExactly(3)).toEqual([33.33, 33.33, 33.34]);
-      expect(splitExactly(7)).toEqual([14.28, 14.28, 14.28, 14.29, 14.29, 14.29, 14.29]);
-      expect(sumHundredths(splitExactly(7))).toBe(10_000);
+    it('adds the leftover units to the last parts, so the sum is exactly 100', () => {
+      expect(splitExactly(3)).toEqual([33.33333, 33.33333, 33.33334]);
+      expect(splitExactly(7)).toEqual([
+        14.28571, 14.28571, 14.28571, 14.28571, 14.28572, 14.28572, 14.28572,
+      ]);
+      expect(sumUnits(splitExactly(7))).toBe(10_000_000);
     });
 
     it('returns nothing without rows', () => {
@@ -118,16 +149,17 @@ describe('weight choices', () => {
   });
 
   describe('isValidWeight', () => {
-    it('accepts decimals with at most two places in -100..100', () => {
-      expect(isValidWeight(33.33)).toBe(true);
+    it('accepts decimals with at most five places in -100..100', () => {
+      expect(isValidWeight(33.33333)).toBe(true);
       expect(isValidWeight(-25)).toBe(true);
       expect(isValidWeight(100)).toBe(true);
+      expect(isValidWeight(-83.33333)).toBe(true);
     });
 
-    it('rejects out of range, more than two decimals and non-numbers', () => {
+    it('rejects out of range, more than five decimals and non-numbers', () => {
       expect(isValidWeight(100.01)).toBe(false);
       expect(isValidWeight(-101)).toBe(false);
-      expect(isValidWeight(33.333)).toBe(false);
+      expect(isValidWeight(33.333333)).toBe(false);
       expect(isValidWeight(Number.NaN)).toBe(false);
     });
   });

@@ -13,7 +13,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { CLOZE_BLANK, CLOZE_BLANK_TYPES } from '../../data-access/theory-bank.models';
-import { formatWeight, round2, weightChoices } from '../../data-access/weight-choices';
+import { formatWeight, roundWeight, weightChoices } from '../../data-access/weight-choices';
 import type { ClozeBlankDraft } from './theory-item-form.component';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 
@@ -92,7 +92,7 @@ export class TheoryClozeEditorComponent {
     if (blank.points.trim() === '' || !Number.isFinite(current) || current <= 0) {
       return this.pointBaseOptions();
     }
-    if (this.pointValues().includes(round2(current))) return this.pointBaseOptions();
+    if (this.pointValues().includes(roundWeight(current))) return this.pointBaseOptions();
     return weightChoices({ rows: this.blanks().length, allowNegative: false, current })
       .filter(value => value > 0)
       .map(pointOption);

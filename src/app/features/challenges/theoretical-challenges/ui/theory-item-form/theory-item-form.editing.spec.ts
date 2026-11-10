@@ -342,16 +342,22 @@ describe('TheoryItemFormComponent authoring operations', () => {
     const form = render('CLOZE');
     form.setClozeText('___ then ___ then ___');
     form.splitClozePointsEvenly();
-    expect(form.clozeBlanks().map(blank => blank.points)).toEqual(['33.33', '33.33', '33.34']);
+    expect(form.clozeBlanks().map(blank => blank.points)).toEqual([
+      '33.33333',
+      '33.33333',
+      '33.33334',
+    ]);
     expect(form.clozePointsSum()).toBe(100);
     expect(form.clozeBlanks()).toHaveLength(3);
     expect(form.clozeProblems().some(problem => problem.includes('suman'))).toBe(false);
   });
 
-  it('validates CLOZE points in hundredths: 33,33 three times is 99,99, not 100', () => {
+  it('validates CLOZE points in five decimals: 33,33 three times is 99,99, not 100', () => {
     const form = render('CLOZE');
     form.setClozeText('___ then ___ then ___');
     form.splitClozePointsEvenly();
+    form.updateClozeBlank(0, { points: '33.33' });
+    form.updateClozeBlank(1, { points: '33.33' });
     form.updateClozeBlank(2, { points: '33.33' });
 
     expect(form.clozePointsSum()).toBe(99.99);

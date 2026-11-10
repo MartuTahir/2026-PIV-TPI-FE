@@ -24,13 +24,14 @@ import {
 } from '../../data-access/open-answer-criteria.rules';
 import {
   formatWeight as formatChoiceWeight,
-  fromHundredths,
+  fromUnits,
   isValidWeight,
   splitEvenly,
   splitExactly,
   splitPool,
-  sumHundredths,
+  sumUnits,
   sumsToHundred,
+  weightFitsPrecision,
 } from '../../data-access/weight-choices';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
@@ -401,7 +402,7 @@ const blankMessages = (i18n: I18nPort, values: string[], entity: BlankEntity): s
 const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): string[] => {
   const found: string[] = [];
   const points = parseNumber(blank.points);
-  if (points === null || !weightFitsHundredths(points) || points <= 0) {
+  if (points === null || !weightFitsPrecision(points) || points <= 0) {
     found.push(i18n.t('theoryForm.problem.blankPoints', { n }));
   }
   switch (blank.type) {
@@ -892,12 +893,12 @@ export class TheoryItemFormComponent {
 
   /** Sum of the weights of the correct options, which has to be 100 (within 0.05). */
   readonly mcPositiveWeightsSum = computed(() =>
-    fromHundredths(sumHundredths(this.mcWeights().filter(w => w > 0))),
+    fromUnits(sumUnits(this.mcWeights().filter(w => w > 0))),
   );
 
   /** Sum of the weights of the wrong options: what marking all of them takes away. */
   readonly mcNegativeWeightsSum = computed(() =>
-    fromHundredths(sumHundredths(this.mcWeights().filter(w => w < 0))),
+    fromUnits(sumUnits(this.mcWeights().filter(w => w < 0))),
   );
 
   /** Whether a weight is not what the service stores: a number from -100 to 100, two decimals at most. */
@@ -1134,7 +1135,7 @@ export class TheoryItemFormComponent {
   /** The points of all the blanks; one with no valid number adds nothing. */
   /** Points of the blanks added in hundredths, so 33.33 + 33.33 + 33.34 is exactly 100. */
   readonly clozePointsSum = computed(() =>
-    fromHundredths(sumHundredths(this.clozeBlanks().map(blank => parseNumber(blank.points) ?? 0))),
+    fromUnits(sumUnits(this.clozeBlanks().map(blank => parseNumber(blank.points) ?? 0))),
   );
   readonly clozeBlankErrors = computed(() =>
     this.clozeBlanks().map((_, index) => this.getClozeBlankError(index)),

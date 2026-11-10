@@ -26,19 +26,13 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 import { MultipleChoiceScoringMode } from '../../data-access/theory-bank.models';
-import { formatWeight, round2, weightChoices } from '../../data-access/weight-choices';
+import { formatWeight, roundWeight, weightChoices } from '../../data-access/weight-choices';
 import type { McKind } from './theory-item-form.component';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 /** What the right options of a weighted question add up to. */
 const FULL_WEIGHT = 100;
-
-/** A weight as a select option: the stored number is the value, the number with its unit the label. */
-const weightOption = (value: number): GenericSelectOption => ({
-  value: String(value),
-  label: `${formatWeight(value)} %`,
-});
 
 let nextLegendId = 0;
 
@@ -104,12 +98,16 @@ export class TheoryChoiceEditorComponent {
 
   protected readonly formatWeight = formatWeight;
 
-  /** The values every weight select offers: one share per option, the same for each row. */
+  /** The values every weight select offers: the fixed Moodle list, the same for each row. */
   private readonly weightValues = computed(() =>
     weightChoices({ rows: this.options().length, allowNegative: true, current: null }),
   );
-  private readonly weightBaseOptions = computed(() => this.weightValues().map(weightOption));
+  private readonly weightBaseOptions = computed(() => {
+    this.i18n.lang();
+    return this.weightValues().map(value => this.weightSelectOption(value));
+  });
 
+  private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly optionsList = viewChild<ElementRef<HTMLElement>>('optionsList');
   private readonly addOption = viewChild<ElementRef<HTMLElement>>('addOption');
@@ -177,11 +175,24 @@ export class TheoryChoiceEditorComponent {
    */
   weightOptions(index: number): GenericSelectOption[] {
     const current = this.weights()[index] ?? 0;
-    if (this.weightValues().includes(round2(current))) return this.weightBaseOptions();
+    if (this.weightValues().includes(roundWeight(current))) return this.weightBaseOptions();
     return weightChoices({
       rows: this.options().length,
       allowNegative: true,
       current,
-    }).map(weightOption);
+    }).map(value => this.weightSelectOption(value));
+  }
+
+  /**
+   * A weight as a select option: the stored number is the value, the number with its unit the
+   * label; zero reads "Ninguno" instead of "0 %".
+   * @param value the weight in percent
+   * @returns the option
+   */
+  private weightSelectOption(value: number): GenericSelectOption {
+    return {
+      value: String(value),
+      label: value === 0 ? this.i18n.t('theoryForm.weightNone') : `${formatWeight(value)} %`,
+    };
   }
 }

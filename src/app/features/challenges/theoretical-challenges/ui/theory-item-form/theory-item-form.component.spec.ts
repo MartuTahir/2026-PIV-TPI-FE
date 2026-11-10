@@ -535,7 +535,7 @@ describe('TheoryItemFormComponent', () => {
 
     it('splits what the fixed correct options leave among the automatic ones', () => {
       expect(rebalanceWeights([0, 0, 0, -20], [])).toEqual([0, 0, 0, -20]);
-      expect(rebalanceWeights([1, 1, 1, -20], [])).toEqual([33.33, 33.33, 33.33, -20]);
+      expect(rebalanceWeights([1, 1, 1, -20], [])).toEqual([33.33333, 33.33333, 33.33333, -20]);
       expect(rebalanceWeights([50, 1, 1, 0], [0])).toEqual([50, 25, 25, 0]);
       expect(rebalanceWeights([60, 1, 1, 0], [0])).toEqual([60, 20, 20, 0]);
       expect(rebalanceWeights([70, 30, 1, 0], [0, 1])).toEqual([70, 30, 1, 0]);
@@ -550,7 +550,7 @@ describe('TheoryItemFormComponent', () => {
       component.setMcKind('WEIGHTED');
       component.toggleMcCorrectOption(1);
       component.toggleMcCorrectOption(2);
-      expect(component.mcWeights().slice(0, 3)).toEqual([33.33, 33.33, 33.33]);
+      expect(component.mcWeights().slice(0, 3)).toEqual([33.33333, 33.33333, 33.33333]);
 
       component.updateMcWeight(0, 50);
 
@@ -598,18 +598,27 @@ describe('TheoryItemFormComponent', () => {
       expect(component.mcWeightLocks()).toEqual([]);
       component.toggleMcCorrectOption(2);
 
-      expect(component.mcWeights()).toEqual([33.33, 33.33, 33.33, 0]);
+      expect(component.mcWeights()).toEqual([33.33333, 33.33333, 33.33333, 0]);
     });
 
-    it('accepts three even shares of 33,33 and sends them as they are', () => {
-      const { component } = render('MULTIPLE_CHOICE', weightedItem([33.33, 33.33, 33.33, 0]));
+    it('accepts three even shares of 33,33333 as 100 and sends them as they are', () => {
+      const { component } = render(
+        'MULTIPLE_CHOICE',
+        weightedItem([33.33333, 33.33333, 33.33333, 0]),
+      );
 
-      expect(component.mcPositiveWeightsSum()).toBe(99.99);
+      expect(component.mcPositiveWeightsSum()).toBe(99.99999);
       expect(component.mcWeightsValid()).toBe(true);
       expect(component.validationError() ?? '').not.toContain('suman');
       expect(component.buildRequest().criterion).toMatchObject({
-        weights: [33.33, 33.33, 33.33, 0],
+        weights: [33.33333, 33.33333, 33.33333, 0],
       });
+    });
+
+    it('rejects three shares of 33,33 (99,99), which the 0,001 tolerance no longer accepts', () => {
+      const { component } = render('MULTIPLE_CHOICE', weightedItem([33.33, 33.33, 33.33, 0]));
+
+      expect(component.mcWeightsValid()).toBe(false);
     });
 
     it('rejects correct weights that add up to 99,9', () => {
