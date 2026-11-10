@@ -32,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -89,6 +90,7 @@ export const ATTEMPTS_PAGE_SIZE = 5;
 export class ChallengeStudentAttemptsPageComponent {
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
+  private readonly permissions = inject(PermissionsService);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -261,6 +263,14 @@ export class ChallengeStudentAttemptsPageComponent {
     return versions?.[0]?.versionNumber ?? null;
   });
 
+  /**
+   * The tracking link opens the author-only submissions tracking (route `authorChallenges`, scoped
+   * to the caller's own cohorts), while this page also admits ADMIN. Same rule as the catalog.
+   */
+  readonly canViewTracking = computed(
+    () => this.permissions.can('authorChallenges') && this.permissions.can('listOwnCohorts'),
+  );
+
   readonly courseOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     const unnamed = this.i18n.t('studentAttempts.unnamedCourse');
@@ -403,6 +413,13 @@ export class ChallengeStudentAttemptsPageComponent {
     () => new Map(this.enrichedAttempts().map(item => [item.attemptId, item])),
   );
 
+  /** Course explicitly requested by the URL (path param first, then `?courseId=`). */
+  private requestedCourseId(): string {
+    const paramCourse = this.params().get('courseId');
+    const queryCourse = this.queryParams().get('courseId');
+    return (paramCourse ?? queryCourse ?? '').trim();
+  }
+
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(onCleanup => {
@@ -419,16 +436,14 @@ export class ChallengeStudentAttemptsPageComponent {
       this.assignmentError.set(null);
       const subscription = this.attemptsService.getChallengeAssignedCourses(chId).subscribe({
         next: assigned => {
-          const paramCourse = this.params().get('courseId');
-          const queryCourse = this.queryParams().get('courseId');
-          const requested = (paramCourse ?? queryCourse ?? '').trim();
+          const requested = this.requestedCourseId();
 
           // The assignment list only holds the courses the caller owns, so a teacher who reaches
           // the page from a course tab (explicit course in the URL) would see "no courses". The
           // attempts endpoint authorizes the course itself, so the requested one is always kept.
           const courses =
             requested && !assigned.some(c => c.courseId === requested)
-              ? [...assigned, { courseId: requested }]
+              ? [...assigned, { courseId: requested, courseName: requested.slice(0, 8) }]
               : assigned;
           this.assignedCourses.set(courses);
           this.isLoadingAssignedCourses.set(false);
@@ -442,9 +457,13 @@ export class ChallengeStudentAttemptsPageComponent {
           }
         },
         error: (error: unknown) => {
-          this.assignedCourses.set([]);
+          // The course in the URL stays selected even when the assignment lookup fails.
+          const requested = this.requestedCourseId();
+          this.assignedCourses.set(
+            requested ? [{ courseId: requested, courseName: requested.slice(0, 8) }] : [],
+          );
           this.isLoadingAssignedCourses.set(false);
-          this.selectedCourseId.set('');
+          this.selectedCourseId.set(requested);
           this.assignmentError.set(error);
         },
       });

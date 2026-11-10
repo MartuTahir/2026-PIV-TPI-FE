@@ -45,7 +45,7 @@
             <span class="no-courses-label">{{ 'studentAttempts.noCoursesAssigned' | t }}</span>
           }
         </span>
-        @if (selectedCourseId()) {
+        @if (selectedCourseId() && canViewTracking()) {
           <!-- Annulling or freeing a stuck attempt lives in the submissions tracking of the same course. -->
           <a
             genericButton
