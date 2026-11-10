@@ -48,7 +48,7 @@ import {
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
 import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
-import { ChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import { isKeyAuthoredType } from '../../../challenges/practical-challenges/data-access/inline-attempt.models';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -147,8 +147,9 @@ export class ChallengeIntroPageComponent {
 
   /**
    * The introduction does not say which kind of practical challenge it is, so it reads the
-   * challenge detail (the same read the attempt screens use) to know whether it is an SQL query,
-   * whose native workspace has no tutor or assistant. Idle for any other challenge kind.
+   * challenge detail (the same read the attempt screens use) to know whether it is solved where
+   * there is no AI: an SQL query in the desktop app's native SQL workspace, or bug hunting and code
+   * completion in the browser's inline workbench. Idle for any other challenge kind.
    */
   private readonly practicalKindSource = inject(
     PracticalChallengesService,
@@ -156,11 +157,14 @@ export class ChallengeIntroPageComponent {
     this.data()?.type === 'PRACTICAL' ? this.challengeId() : undefined,
   );
 
-  /** Whether the challenge is an SQL query, which offers no AI inside the attempt. */
-  private readonly isSqlQuery = computed(
+  /**
+   * Whether the challenge is solved against an answer key (SQL query, bug hunting, code
+   * completion): none of their attempt screens offers a tutor or an assistant.
+   */
+  private readonly offersNoAi = computed(
     () =>
       this.practicalKindSource.hasValue() &&
-      this.practicalKindSource.value()?.type === ChallengeType.SqlQuery,
+      isKeyAuthoredType(this.practicalKindSource.value()?.type),
   );
 
   readonly state = computed<'loading' | 'error' | 'ready'>(() => {
@@ -377,12 +381,13 @@ export class ChallengeIntroPageComponent {
   /**
    * Dictionary key of the AI line the intro shows, or null when the attempt offers no AI. It names
    * the level the node sets (tutor, assistant or agent) and falls back to the generic line when
-   * the node sets none. An SQL query has no tutor or assistant in its workspace, and the line also
-   * waits for the kind of challenge, so it never promises an AI that then disappears.
+   * the node sets none. An SQL query, bug hunting and code completion have no tutor or assistant in
+   * their attempt, and the line also waits for the kind of challenge, so it never promises an AI
+   * that then disappears.
    */
   readonly llmHelperKey = computed<string | null>(() => {
     if (!this.llmAllowed()) return null;
-    if (this.practicalKindSource.isLoading() || this.isSqlQuery()) return null;
+    if (this.practicalKindSource.isLoading() || this.offersNoAi()) return null;
     if (triState(this.nodeUsesAi()) !== true) return 'courses.challengeIntro.llmAllowed';
     const prefix = 'courses.challengeIntro.llm';
     if (this.nodeAiMode() !== 'AGENT') return prefix + 'Tutor';

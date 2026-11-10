@@ -416,14 +416,17 @@ describe('ChallengeIntroPageComponent', () => {
         expect(helper()).toBeNull();
       });
 
-      it('does not promise AI on an SQL query, which has no tutor or assistant', () => {
-        fixture.componentRef.setInput('nodeUsesAi', 'true');
-        fixture.componentRef.setInput('nodeAiMode', 'AGENT');
-        fixture.componentRef.setInput('nodeAgentLevel', 'ASSISTED');
-        fixture.detectChanges();
-        setKind(ChallengeType.SqlQuery);
-        expect(helper()).toBeNull();
-      });
+      it.each([ChallengeType.SqlQuery, ChallengeType.CodeCompletion, ChallengeType.BugHunting])(
+        'does not promise AI on a %s challenge, whose attempt has no tutor or assistant',
+        type => {
+          fixture.componentRef.setInput('nodeUsesAi', 'true');
+          fixture.componentRef.setInput('nodeAiMode', 'AGENT');
+          fixture.componentRef.setInput('nodeAgentLevel', 'ASSISTED');
+          fixture.detectChanges();
+          setKind(type);
+          expect(helper()).toBeNull();
+        },
+      );
 
       it('keeps the AI line for another practical challenge kind', () => {
         fixture.componentRef.setInput('nodeUsesAi', 'true');
