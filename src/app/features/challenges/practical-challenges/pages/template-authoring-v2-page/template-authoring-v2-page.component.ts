@@ -1608,7 +1608,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
-  /** Evaluator intention carried from the creation flow (`aiEvaluator=LLM`). */
+  /** Evaluator intention carried from the creation flow (`aiEvaluator=LLM`); only `LLM` preselects the evaluator. */
   readonly evaluatorIntention = computed<string | undefined>(() => {
     const value = this.queryParams()?.get('aiEvaluator')?.trim();
     return value ? value.toUpperCase() : undefined;
@@ -2291,8 +2291,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * field or a stored `false` keep the institutional editor exactly as before.
    */
   readonly rubricAiEnabled = computed<boolean | undefined>(() => {
-    // The Evaluator was left unchecked when the challenge was created: no AI criterion to write.
-    if (!this.nodeAllowsAi() || this.evaluatorIntention() === 'INTERNAL') return false;
+    // `aiEvaluator=INTERNAL` is only a hint of the creation flow and is never persisted: it must not
+    // hide the evaluator control, or a challenge made without the AI evaluator could never get it.
+    // The persisted evaluator (read by the rubric tab) and the node/course AI setting decide.
+    if (!this.nodeAllowsAi()) return false;
     const courseId = this.calibrationCourseId();
     if (!courseId) {
       // The course comes with the challenge: until it answers there is no way to know.

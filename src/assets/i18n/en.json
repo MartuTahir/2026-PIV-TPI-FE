@@ -27,7 +27,8 @@
         "title": "Node name",
         "step1": "The node name is what your students see on the course map.",
         "step2": "Changing it affects only this node; it does not rename the challenge in the catalog.",
-        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later."
+        "step3": "For a challenge node, the name starts with the title of the challenge you link; you can change it later.",
+        "staff": "What your students see on the course map. Changing it only affects this node, not the challenge in the catalog; a challenge node starts with its title."
       }
     },
     "sectionNodes": {
@@ -544,6 +545,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
+      "COURSE_IMPORT_COURSE_GIT_MISSING": "The practical challenge could not be created because the course has no linked GitHub organization. Link it from the course settings and retry the import.",
+      "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
       "COURSE_IMPORT_INVALID": "The document is not valid to create the course. Check the data and try again.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "The file includes data that cannot be sent, such as a credential. Remove it and import the file again.",
       "COURSE_IMPORT_LIMIT_EXCEEDED": "The document goes over one of the allowed limits (units, sections, materials, challenges or questions). Reduce it and try again.",
@@ -563,7 +566,8 @@
       "COMMUNITY_EDIT_WINDOW_EXPIRED": "The {{ minutes }} minutes you have to edit what you posted are over, so it can no longer be changed. To clarify something, add a comment.",
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
-      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections."
+      "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -866,13 +870,15 @@
         "title": "How to interpret your grade",
         "step1": "The attempt grade shows the result after the retry penalty when available; if only the original grade is known, it is labeled accordingly.",
         "step2": "The grade that counts toward the challenge appears under “More details” and may differ from the selected attempt’s grade.",
-        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution."
+        "step3": "Technical quality is a separate indicator from 0 to 100, with a breakdown showing each evaluated dimension’s score, weight and contribution.",
+        "staff": "Attempt grade, after the retry penalty. The one that counts is under “More details” and may differ. Technical quality is a separate 0–100 indicator."
       },
       "review": {
         "title": "What this review shows",
         "step1": "This review belongs to the selected attempt and shows its grade, verdict and feedback when available.",
         "step2": "Under “Your submission” you can inspect the available code; “More details” contains the reported technical breakdown, tests and evaluation criteria.",
-        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade."
+        "step3": "If the attempt is still pending or its result has not been published, that status is shown without a grade.",
+        "staff": "Review of the selected attempt: grade, verdict and feedback. “Your submission” has the code; “More details” has the technical breakdown, tests and criteria."
       },
       "technicalRubric": {
         "title": "Technical rubric",
@@ -883,7 +889,8 @@
         "title": "AI-use evaluation",
         "step1": "This is the assessment of how the AI tutor was used during this attempt.",
         "step2": "It shows the original score and explanations for each criterion; if a teacher reviewed it, that score appears separately.",
-        "step3": "It is not the technical quality of the code."
+        "step3": "It is not the technical quality of the code.",
+        "staff": "Assessment of the AI tutor use in this attempt (score and per-criterion explanations; teacher review shown apart). Not the code's technical quality."
       }
     },
     "title": "Attempt review",
@@ -1564,7 +1571,7 @@
       },
       "gateFlag": "{{ name }} below the minimum",
       "barTotal": "Total {{ value }} of 100",
-      "xpBoostMarketLink": "Get more in the marketplace"
+      "xpBoostMarketLink": "Get more in the shop"
     },
     "inline": {
       "title": "Student answer",
@@ -1863,7 +1870,8 @@
     "help": {
       "reviewMarks": {
         "step1": "A mark documents a teacher’s review with a reason, severity and rationale.",
-        "step2": "Once confirmed, the student can read the rationale; it does not change their grade."
+        "step2": "Once confirmed, the student can read the rationale; it does not change their grade.",
+        "staff": "A mark documents a teacher's review with a reason, severity and rationale. Once confirmed, the student can read the rationale; it does not change their grade."
       },
       "reviewFields": {
         "motive": "The situation you want to document with the mark; you choose it, not the system.",
@@ -1874,7 +1882,8 @@
         "title": "What evidence records",
         "step1": "Evidence brings together the available activity records for this attempt.",
         "step2": "Depending on the source, it may include file changes, editor and terminal activity, runs, submissions and tutor interactions reported by the agent, editor and platform services.",
-        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct."
+        "step3": "An interruption, a paste action or a loss of focus does not, by itself, demonstrate misconduct.",
+        "staff": "Activity records during the attempt: files, editor, terminal, runs, submissions and tutor. A paste or a loss of focus does not, by itself, prove misconduct."
       }
     },
     "telemetry": {
@@ -4089,7 +4098,8 @@
         "purpose": {
           "title": "What badges are for",
           "step1": "Badges recognise what students achieve in the course: making progress, playing well or completing certain nodes.",
-          "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives."
+          "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives.",
+          "staff": "Badges recognise what students achieve: progress, good play or completed nodes. They break ranking ties: with equal XP, whoever has more ranks higher."
         }
       },
       "categoryExplanation": {
@@ -4366,7 +4376,7 @@
       "courses": "My courses",
       "challenges": "Challenges",
       "accounting": "Inventory",
-      "marketplace": "Marketplace",
+      "marketplace": "Shop",
       "roadmap": "Roadmap",
       "ranking": "Ranking",
       "chat": "Chat",
@@ -4376,7 +4386,7 @@
       "profile": "Profile",
       "economy": "Economy",
       "wallet": "Inventory",
-      "resources": "Resources",
+      "resources": "Wallet",
       "progress": "My progress",
       "community": "Community",
       "grades": "Grades",
@@ -4431,7 +4441,7 @@
       "theme": "Theme",
       "dark": "Dark",
       "light": "Light",
-      "equipment": "Equipment",
+      "equipment": "Backpack",
       "gitCredentials": "My Git credentials"
     },
     "roles": {
@@ -5485,25 +5495,29 @@
         "title": "Password",
         "step1": "Manage the password of your institutional account.",
         "step2": "It is the key you use to sign in to the platform with your institutional email.",
-        "step3": "Change it if you suspect someone else knows it."
+        "step3": "Change it if you suspect someone else knows it.",
+        "staff": "The password of your institutional account, which you use to sign in. Change it if you suspect someone else knows it."
       },
       "google": {
         "title": "Google account",
         "step1": "Link your Google account to sign in without a password.",
         "step2": "When you link it we send a code to your institutional email: enter it on the card and confirm to finish.",
-        "step3": "Once linked you can sign in with Continue with Google. That email also becomes your secondary email."
+        "step3": "Once linked you can sign in with Continue with Google. That email also becomes your secondary email.",
+        "staff": "Link your Google account to sign in without a password; confirm with a code sent to your institutional email. The Google email becomes your secondary."
       },
       "secondaryEmail": {
         "title": "Secondary email",
         "step1": "Add a backup email.",
         "step2": "It is an alternative email where you can also receive platform notices. If you link Google, its email becomes your secondary email.",
-        "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox."
+        "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
+        "staff": "An alternative email to receive platform notices. It is verified with a link or code (Pending until then) and helps you recover access."
       },
       "totp": {
         "title": "Two-step verification",
         "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
         "step2": "It asks for a code from your authenticator app besides the password when you sign in, instead of mailing it.",
-        "step3": "Keep the recovery codes: they work if you lose access to the app. If you are running low, generate new ones before you run out."
+        "step3": "Keep the recovery codes: they work if you lose access to the app. If you are running low, generate new ones before you run out.",
+        "staff": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail. Keep the recovery codes in case you lose the app."
       },
       "sessions": {
         "title": "Active sessions",
@@ -5526,7 +5540,8 @@
       "signOut": {
         "title": "Sign out",
         "step1": "Sign out on this device when you use public or shared computers.",
-        "step2": "Your progress and coins stay saved in your account."
+        "step2": "Your progress and coins stay saved in your account.",
+        "staff": "Sign out on this device when you use public or shared computers."
       },
       "trustedDevices": {
         "title": "Trusted devices",
@@ -6426,30 +6441,35 @@
         "title": "Quiz builder",
         "step1": "This is the theoretical assessment linked to this node's challenge.",
         "step2": "You can add existing questions from the bank, write new ones, or generate them with AI.",
-        "step3": "Each question has a point value and the total must equal 100 points to save."
+        "step3": "Each question has a point value and the total must equal 100 points to save.",
+        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. Each has points and the total must be 100."
       },
       "quizBankPicker": {
         "title": "Question bank",
         "step1": "This is the repository of reusable theoretical questions for the course.",
         "step2": "You can filter by question type (multiple choice, T/F, open) and topic category.",
-        "step3": "Tick the checkboxes of multiple questions to add them together to your quiz."
+        "step3": "Tick the checkboxes of multiple questions to add them together to your quiz.",
+        "staff": "The reusable theoretical questions of the course. Filter by type (multiple choice, T/F, open) and category, and tick several to add them together."
       },
       "quizNavigationMode": {
         "title": "Question navigation",
         "step1": "Defines how the student moves through questions during their attempt.",
         "step2": "In Free mode, they can advance, go back, and change answers before submitting.",
-        "step3": "In Sequential mode, each answer is fixed upon moving forward and they cannot return."
+        "step3": "In Sequential mode, each answer is fixed upon moving forward and they cannot return.",
+        "staff": "How the student moves through questions. Free mode: advance, go back and change answers. Sequential: each answer is fixed on moving forward."
       },
       "quizRandomOrder": {
         "title": "Random order",
         "step1": "Determines whether the question order varies for each student.",
         "step2": "When enabled, each attempt generates and saves its own randomized sequence.",
-        "step3": "When disabled, all students see the questions in the exact order you arranged."
+        "step3": "When disabled, all students see the questions in the exact order you arranged.",
+        "staff": "Sets whether question order changes for each student. When on, each attempt gets its own random order; when off, everyone sees the order you arranged."
       },
       "quizSplitPoints": {
         "title": "Distribute points",
         "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
-        "step2": "Releases any manually locked scores and rounds decimals to complete the total."
+        "step2": "Releases any manually locked scores and rounds decimals to complete the total.",
+        "staff": "Splits the 100 points equally among the questions, releasing manually set scores and adjusting decimals to complete the total."
       }
     }
   },
@@ -6594,7 +6614,8 @@
       "discountPercent": "{{ percent }}% OFF",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
-      "sold": "{{ n }} sold",
+      "soldOne": "{{ n }} sold",
+      "soldMany": "{{ n }} sold",
       "status": {
         "ACTIVE": "Active",
         "INACTIVE": "Paused",
@@ -6813,7 +6834,7 @@
         "label": "Icon",
         "changeAria": "Change icon (current: shape {{ shape }}, {{ color }})",
         "panelTitle": "Choose the icon",
-        "panelNote": "It is saved with the offer and looks the same across the Market.",
+        "panelNote": "It is saved with the offer and looks the same across the shop.",
         "shapeTitle": "Shape",
         "colorTitle": "Colour",
         "shapeOption": "Shape {{ n }}",
@@ -6853,7 +6874,7 @@
         "GENERIC": "Could not cancel the purchase. Please try again."
       },
       "purchase": {
-        "CONNECTION": "We could not reach the market. Try again in a few seconds.",
+        "CONNECTION": "We could not reach the shop. Try again in a few seconds.",
         "GENERIC": "We could not process the purchase.",
         "ROLE_NOT_ALLOWED": "Your role cannot buy in the student storefront.",
         "OFFER_GONE": "This offer is no longer available.",
@@ -6868,14 +6889,14 @@
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
-        "NOT_ENROLLED_DESCRIPTION": "The market is reserved exclusively for students enrolled in this course. You cannot buy or browse offers without taking the subject.",
-        "NOT_ENROLLED_COURSE": "You are not taking the subject \"{{ course }}\". The market of this course is reserved only for its enrolled students.",
+        "NOT_ENROLLED_DESCRIPTION": "The shop is reserved exclusively for students enrolled in this course. You cannot buy or browse offers without taking the subject.",
+        "NOT_ENROLLED_COURSE": "You are not taking the subject \"{{ course }}\". The shop of this course is reserved only for its enrolled students.",
         "UNAVAILABLE_TITLE": "Your enrollment could not be verified",
         "UNAVAILABLE_DESCRIPTION": "The Courses service did not respond in time. No charge or reservation was made. Please try again in a few moments.",
         "RETRY": "Retry verification"
       },
       "market": {
-        "connect": "We could not reach the Market. Try again in a few moments.",
+        "connect": "We could not reach the shop. Try again in a few moments.",
         "status": "The request failed (status {{ status }})."
       },
       "closedNotice": {
@@ -6886,8 +6907,8 @@
       "forbidden": {
         "title": "You do not have permission to manage this storefront",
         "description": "Only course teachers, managers and administrators can manage its catalog.",
-        "back": "Back to the Market",
-        "heading": "Market management"
+        "back": "Back to the shop",
+        "heading": "Shop management"
       }
     },
     "catalog": {
@@ -6900,12 +6921,12 @@
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
-        "serviceUnavailable": "The Market is not available right now. Try again later.",
+        "serviceUnavailable": "The shop is not available right now. Try again later.",
         "generic": "We could not open the storefront. Please try again."
       },
       "thisCourse": "this course",
       "chooseCourseTitle": "Choose a course to open its storefront",
-      "chooseCourseBody": "Each course has its own market. Choose one to see its storefront.",
+      "chooseCourseBody": "Each course has its own shop. Choose one to see its storefront.",
       "chooseCourse": "Choose course",
       "heroTitle": "Gear up for your next mission",
       "heroBody": "Explore the rewards, compare their effects and choose how to power up your journey.",
@@ -6930,7 +6951,7 @@
         "typeLabel": "Type",
         "priceLabel": "Price",
         "affordable": "I can afford it",
-        "searchLabel": "Search the store",
+        "searchLabel": "Search the catalog",
         "clearSearch": "Clear search",
         "results": "{{ n }} items",
         "viewCards": "Cards",
@@ -7034,7 +7055,7 @@
         "defaultSubtitle": "What each cohort can buy with its coins. Choose one to publish or edit offers.",
         "studentHeading": "Economy",
         "studentSubtitle": "Each course has its own storefront and its own coins. Choose where you want to spend.",
-        "market": "Market",
+        "market": "Shop",
         "scopeActive": "Active",
         "scopeAll": "All",
         "scopeLabel": "Which cohorts to show",
@@ -7047,7 +7068,7 @@
         "loadFailedDescription": "Check your connection and try again.",
         "retry": "Retry",
         "noCoursesTitle": "You have no active courses",
-        "noCoursesDescription": "When you are enrolled in a course, you will be able to enter its market from here.",
+        "noCoursesDescription": "When you are enrolled in a course, you will be able to enter its shop from here.",
         "toMyClasses": "Go to my classes",
         "noActiveTitle": "You have no active cohorts",
         "noActiveDescription": "Draft or archived cohorts are still available in the full list.",
@@ -7055,7 +7076,7 @@
         "noCohortsTitle": "You have no associated cohorts",
         "noCohortsDescription": "You do not have any cohort to manage yet.",
         "toMyCourses": "Go to my courses",
-        "regionEnter": "Courses to enter the market",
+        "regionEnter": "Courses to enter the shop",
         "regionManage": "Cohorts available to manage",
         "paginationNav": "Pagination of",
         "pageLabel": "Page",
@@ -7119,8 +7140,8 @@
           "empty": "No rewards published",
           "unavailable": "Rewards not available",
           "balanceUnavailable": "Balance not available",
-          "enter": "Enter the market",
-          "see": "See the market",
+          "enter": "Enter the shop",
+          "see": "See the shop",
           "ofCourse": "of {{ name }}",
           "reserved": "reserved",
           "coinOne": "coin",
@@ -7128,11 +7149,11 @@
         }
       },
       "header": {
-        "market": "Market",
+        "market": "Shop",
         "subtitle": "What you buy here is only used in this course.",
         "walletTitle": "See movements in the Bank",
         "zonesAria": "Unit zones",
-        "sectionsAria": "Sections of the course market",
+        "sectionsAria": "Sections of the course shop",
         "backToWorld": "Back to the unit",
         "course": "Course",
         "coinOne": "coin",
@@ -7150,7 +7171,7 @@
         "goalsTitle": "There are no collaborative goals yet.",
         "goalsDescription": "They are goals the whole cohort completes as a team, pooling coins together.",
         "defaultTitle": "Coming soon to this course",
-        "defaultDescription": "This section of the market is not available yet."
+        "defaultDescription": "This section of the shop is not available yet."
       },
       "inventory": {
         "unavailableTitle": "Inventory not available",
@@ -7208,14 +7229,14 @@
       }
     },
     "resources": {
-      "summary": "Resource summary",
+      "summary": "Wallet summary",
       "lives": "Lives",
       "shields": "Shields",
       "items": "Items"
     },
     "header": {
       "tabs": {
-        "store": "Store",
+        "store": "Catalog",
         "chests": "Chests"
       },
       "wallet": {
@@ -7227,7 +7248,7 @@
       "coins": "{{ n }} coins"
     },
     "dashboard": {
-      "featured": "Market highlights",
+      "featured": "Shop highlights",
       "carouselRole": "carousel",
       "pageTitle": "Your effort opens new possibilities.",
       "pageSubtitle": "Trade your coins, join a goal, or find your next reward.",
@@ -7244,7 +7265,7 @@
       "next": "Next highlight",
       "noFeaturedTitle": "No highlights yet",
       "noFeaturedDescription": "Feature a shop item to show it here.",
-      "viewStore": "View the full shop",
+      "viewStore": "View the full catalog",
       "goalMiniEyebrow": "Together we get there",
       "chestMiniEyebrow": "A little surprise",
       "chestMiniTitle": "What’s in your next chest?",
@@ -7432,8 +7453,15 @@
         "raiseTo": "Raise my bid to {{ n }} coins",
         "raiseOne": "Raise my bid to {{ n }} coin",
         "sending": "Bid sent",
-        "outbid": "You were outbid. Bid again to get back to first place."
-      }
+        "outbid": "You were outbid. Bid again to get back to first place.",
+        "excludedNotice": "You withdrew your bid and can no longer bid in this auction"
+      },
+      "withdrawConfirm": {
+        "title": "Withdraw your bid?",
+        "message": "If you withdraw your bid, you will not be able to bid in this auction again. The refund of your coins may take a moment.",
+        "confirm": "Withdraw bid"
+      },
+      "withdrawSuccessRefundPendingDetail": "Your bid was withdrawn. The refund of your coins is processing and may take a moment."
     },
     "orders": {
       "statusLabel": "Status",
@@ -8054,9 +8082,9 @@
     },
     "professor": {
       "nav": {
-        "eyebrow": "Course market",
-        "aria": "Course market sections",
-        "store": "Store",
+        "eyebrow": "Course shop",
+        "aria": "Course shop sections",
+        "store": "Catalog",
         "goals": "Collective goals",
         "auctions": "Auctions",
         "movements": "Movements",
@@ -8072,7 +8100,7 @@
         "sortLabel": "Sort offers",
         "publish": "Publish item",
         "noMatchHint": "Try another type or status, or clear the filters.",
-        "backToSection": "Back to Store",
+        "backToSection": "Back to catalog",
         "type": {
           "all": "All",
           "SHIELD": "Shields",
@@ -8198,6 +8226,7 @@
           "hidden": "Hidden until the end",
           "hiddenShort": "Hidden",
           "none": "No bids yet",
+          "closedNoAmount": "See the result in the detail",
           "deserted": "Nobody bid"
         },
         "base": "Base: {{ amount }}",
@@ -8451,7 +8480,7 @@
       }
     },
     "chests": {
-      "iconNote": "It is saved with the chest and is what students see in the Market.",
+      "iconNote": "It is saved with the chest and is what students see in the shop.",
       "iconChangeAria": "Change icon (current: {{ shape }}, {{ color }})",
       "iconShapes": {
         "classic": "Classic Chest",
@@ -8527,7 +8556,7 @@
           "discardingAction": "Discarding…",
           "editAction": "Edit chest",
           "publishConfirmTitle": "Publish chest?",
-          "publishConfirmMessage": "The chest will be available for students to purchase in the market.",
+          "publishConfirmMessage": "The chest will be available for students to purchase in the shop.",
           "deactivateConfirmTitle": "Deactivate chest?",
           "deactivateConfirmMessage": "Students will no longer be able to purchase this chest. You can reactivate it later.",
           "deleteConfirmTitle": "Discard the draft?",
@@ -8629,7 +8658,7 @@
           },
           "modals": {
             "publishTitle": "Publish the chest?",
-            "publishBody": "“{{ name }}” will be on sale in the course market. After that, its prizes and weights are fixed.",
+            "publishBody": "“{{ name }}” will be on sale in the course shop. After that, its prizes and weights are fixed.",
             "publishConfirm": "Publish",
             "publishKeep": "Not yet",
             "discardTitle": "Discard the draft?",
@@ -8907,8 +8936,8 @@
           "versionConflict": "Someone saved changes to this chest while you were editing it. Reload it to see the current version: what you changed here was not saved.",
           "stateConflict": "Someone published, deactivated or reactivated the chest while you had it open. Reload it to see how it is now: if you had changed something here, it was not saved.",
           "savedNote": "The changes were saved, though.",
-          "fieldsRejected": "The Market did not accept some of the data. We marked it on its step: fix it and try again.",
-          "fieldRejected": "The Market did not accept this value. Check it and try again.",
+          "fieldsRejected": "The shop did not accept some of the data. We marked it on its step: fix it and try again.",
+          "fieldRejected": "The shop did not accept this value. Check it and try again.",
           "refusedPrizes": "Prizes that cannot be given: {{ names }}.",
           "reloadedTitle": "We loaded the saved version of the chest",
           "reloadedMessage": "What you had changed was not saved. Check the chest and save it again.",
@@ -8930,7 +8959,8 @@
         "title": "Course auctions",
         "step1": "Bid coins for exclusive items before the time runs out.",
         "step2": "Each bid temporarily holds your coins until the auction ends or someone outbids you.",
-        "step3": "Whoever holds the highest bid when the clock runs out wins the item."
+        "step3": "Whoever holds the highest bid when the clock runs out wins the item.",
+        "staff": "Students bid coins for exclusive items before closing. Each bid holds their coins until it ends or they are outbid; the highest bid wins."
       },
       "communityGoals": {
         "title": "Course goals",
@@ -8948,19 +8978,22 @@
         "title": "Publish store offers",
         "step1": "Set the coin price and available stock for enrolled students of the course.",
         "step2": "You can configure purchase limits per student and automatic replenishment intervals.",
-        "step3": "Once published, the offer becomes immediately available in the course shop."
+        "step3": "Once published, the offer becomes immediately available in the course shop.",
+        "staff": "Set the coin price and stock, with optional per-student purchase limits and automatic replenishment. Once published, it is available in the shop right away."
       },
       "manageAuctions": {
         "title": "Create course auctions",
         "step1": "Choose an item from the catalog to auction and set the starting reserve price.",
         "step2": "Set the closing deadline; each bid temporarily holds the bidding student coins.",
-        "step3": "When the timer expires, the highest bidder automatically receives the won item."
+        "step3": "When the timer expires, the highest bidder automatically receives the won item.",
+        "staff": "Choose the item to auction, the starting price and the closing date and time. Each bid holds the student's coins; at closing, the highest bidder receives the item."
       },
       "manageGoals": {
         "title": "Create community goals",
         "step1": "Set the total coin target and the collective reward unlocked for the entire cohort.",
         "step2": "Choose between free contributions or fixed increments per student until the deadline.",
-        "step3": "If the goal is reached on time, the reward is granted to all students in the course."
+        "step3": "If the goal is reached on time, the reward is granted to all students in the course.",
+        "staff": "Set the total coin target and the collective reward. Contributions can be free or fixed until the deadline; if the goal is reached on time, everyone gets the reward."
       },
       "offerPick": {
         "title": "Choose what to sell",
@@ -11081,7 +11114,8 @@
           "title": "Alerts and monitoring thresholds",
           "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
           "step2": "By default, enabled thresholds are measured every 15 minutes. With no duration, the alert is triggered on the first measurement outside the range. With a duration, it is triggered only when a later measurement is still outside the range and that time has passed since the first one. If the value comes back into the range, or you save, disable or delete the threshold, the count starts over.",
-          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
+          "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course.",
+          "staff": "A threshold sets the acceptable range of an indicator (every 15 min by default). The alert is Active while the value is outside and turns Inactive by itself."
         }
       },
       "thresholdTable": {
@@ -11439,13 +11473,15 @@
           "title": "Dynamic reports",
           "step1": "You pick the period, the metrics (the columns) and the course; an administrator can leave it on every course.",
           "step2": "By default, the period goes from 7 to 180 days counting the first and the last, with no future dates, and starts with the last 30. Days are counted in Córdoba time.",
-          "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it."
+          "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it.",
+          "staff": "You pick period, metrics (columns) and course. The period goes from 7 to 180 days (30 by default), in Córdoba time. Only its creator sees a template."
         },
         "surveyMetrics": {
           "title": "Survey metrics",
           "step1": "A course shows its values only once its survey is closed and at least the minimum number of people answered it (PAR-18 rule). Otherwise the cell stays \"—\".",
           "step2": "The report period does not apply: each course uses its closed survey.",
-          "step3": "When ungrouped, the total adds up only the courses that show their values, not every course."
+          "step3": "When ungrouped, the total adds up only the courses that show their values, not every course.",
+          "staff": "A course shows its values only if its survey is closed and the minimum of people answered it; otherwise “—”. The report period does not apply."
         }
       },
       "validation": {
@@ -11752,12 +11788,14 @@
           "title": "Satisfaction KPIs",
           "step1": "Satisfaction is the percentage of answers with 4 or 5 stars; Detractors, with 1 or 2. 3-star answers only count in the total.",
           "step2": "Abstentions are counted apart and do not enter the percentages; the whole platform adds up only the courses that show their values.",
-          "step3": "Answers are anonymous and who answered is never shown: a course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
+          "step3": "Answers are anonymous and who answered is never shown: a course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes.",
+          "staff": "Satisfaction: 4 or 5-star answers; Detractors: 1 or 2. Abstentions do not enter the percentages. Anonymous answers, with a minimum (5 by default)."
         },
         "starDistribution": {
           "title": "Distribution by stars",
           "step1": "It shows how many answers each score received, from 1 to 5 stars.",
-          "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden."
+          "step2": "It counts only answers given, without abstentions, and appears when the percentages are not hidden.",
+          "staff": "How many answers each score received, from 1 to 5 stars, without abstentions. It appears when the percentages are not hidden."
         }
       }
     },
@@ -12155,53 +12193,62 @@
           "title": "Month summary",
           "step1": "How much the AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. You can pick the current month or any of the eleven before it. Months are measured in UTC.",
           "step2": "The current month is partial: it counts from day 1 up to today. A closed month counts all its days.",
-          "step3": "Courses with AI turned off are not counted. Amounts are estimated from tokens and a price table, so they may differ from the provider's invoice."
+          "step3": "Courses with AI turned off are not counted. Amounts are estimated from tokens and a price table, so they may differ from the provider's invoice.",
+          "staff": "How much AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. The current month is partial; amounts are estimated."
         },
         "monthMetrics": {
           "title": "Month data",
           "step1": "Cost of the month is the estimated AI spending and Calls, the number of times it was used.",
           "step2": "Input tokens are what is sent to the model; output tokens, what it answers.",
-          "step3": "The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month."
+          "step3": "The projected month-end cost is linear (cost ÷ days elapsed × days in the month) and only appears in the current month.",
+          "staff": "Cost of the month: estimated AI spending. Calls: how many times it was used. The month-end projection is linear and only appears in the current month."
         },
         "ceilingUsage": {
           "title": "Monthly ceiling usage",
           "step1": "The monthly ceiling is the amount AI spending is measured against; reaching it does not cut off use. The percentage can exceed 100%.",
           "step2": "Normal usage, below 70%; Warning, from 70%; Critical, from 90%; Ceiling reached or exceeded, from 100%.",
-          "step3": "The bar fills up to 100% at most, even if usage is higher."
+          "step3": "The bar fills up to 100% at most, even if usage is higher.",
+          "staff": "Amount AI spending is measured against; reaching it does not cut off use. Warning from 70%, Critical from 90%, Ceiling reached from 100%."
         },
         "providersBalance": {
           "title": "Total balance of the providers",
           "step1": "It adds up the providers that had usage. Funded is what was declared; Consumed, the estimated spend; Remaining, the difference.",
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
-          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\". Providers with usage and no declared funds do not add to Funded and are reported apart."
+          "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\". Providers with usage and no declared funds do not add to Funded and are reported apart.",
+          "staff": "Providers with usage, cumulative (not the chosen month). Funded is what was declared; Consumed, the estimated spend; Remaining, the difference."
         },
         "systems": {
           "title": "Systems",
           "step1": "Systems gathers the technical metrics of the AI in the period: tokens by provider and by model, and the latency of each domain. It shows no students, teachers or courses.",
           "step2": "Tokens add up the input and output tokens of each model across every domain. From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
-          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown."
+          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown.",
+          "staff": "Technical AI metrics for the period: tokens by provider and model, and latency per domain. From and To are whole UTC days (7 days by default)."
         },
         "balanceByProvider": {
           "title": "Balance by provider",
           "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
           "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
-          "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
+          "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out.",
+          "staff": "Balance per key: what was loaded minus the cost of the tokens used. “Add funds” adds an amount; “Correct balance” sets the current one. Amounts are estimated."
         },
         "courseUsage": {
           "title": "Usage by course",
           "step1": "How much each course and each professor consumes in the period.",
-          "step2": "Costs are calculated from the tokens and the price table, so they may differ from the provider's invoice."
+          "step2": "Costs are calculated from the tokens and the price table, so they may differ from the provider's invoice.",
+          "staff": "How much each course and professor consumes in the period. Costs are calculated from tokens and the price table; they may differ from the invoice."
         },
         "domainUsage": {
           "title": "Usage by feature",
           "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
-          "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
+          "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges.",
+          "staff": "Feature: the part of the platform that used AI; Platform is use with no course. Error rate is Errors ÷ Calls. Costs are estimated."
         },
         "creditsCommitments": {
           "title": "Adjustments and pending commitments",
           "step1": "These amounts already affect the student assistance pool but do not appear as individual allocations.",
-          "step2": "For example, reservations or consumption differences recorded later."
+          "step2": "For example, reservations or consumption differences recorded later.",
+          "staff": "Amounts that already affect the student assistance pool but do not appear as individual allocations, such as reservations or consumption differences."
         },
         "estimated": {
           "title": "Estimated amounts",
@@ -12212,18 +12259,21 @@
           "title": "What each amount means",
           "step1": "Available: what the accounts still have to use. Allocated: what they received.",
           "step2": "Consumed: what was already charged for AI usage. Reserved: what is set aside while a request is resolved; it is not a spend yet.",
-          "step3": "Debt: what was spent beyond the allocation."
+          "step3": "Debt: what was spent beyond the allocation.",
+          "staff": "Available: what is left. Allocated: what was received. Consumed: already charged. Reserved: set aside, not a spend yet. Debt: spend beyond the allocation."
         },
         "creditsCourse": {
           "title": "Student budget",
           "step1": "ADMIN authorizes the AI assistance budget for students in each course.",
-          "step2": "Teachers distribute that budget as Credits among the students in the course."
+          "step2": "Teachers distribute that budget as Credits among the students in the course.",
+          "staff": "ADMIN authorizes the AI assistance budget of each course; teachers distribute it as Credits among the students."
         },
         "creditsUsage": {
           "title": "AI usage",
           "step1": "Tokens are what the models processed and generated; physical cost is what the provider recorded. Neither is a charge in credits.",
           "step2": "An incomplete total shows only the known part: what is missing is not zero.",
-          "step3": "Each attempt is one call to a model; if it fails, there may be a fallback attempt."
+          "step3": "Each attempt is one call to a model; if it fails, there may be a fallback attempt.",
+          "staff": "Tokens: what models processed and generated; physical cost: what the provider recorded. Neither is a credit charge. An incomplete total is not zero."
         }
       },
       "state": {
@@ -13166,13 +13216,15 @@
             "title": "Data monitor",
             "step1": "It shows the events the other systems of the platform send to the Backoffice. The figures are of the chosen period, except the ones marked as total.",
             "step2": "An error is an event that could not be stored. It stays unresolved until the same event arrives fine, then it is resolved. Repeated events are discarded and are not errors.",
-            "step3": "The error rate is the share of the events of the period that could not be stored; without events it shows \"No data\". The screen refreshes on its own every 10 seconds."
+            "step3": "The error rate is the share of the events of the period that could not be stored; without events it shows \"No data\". The screen refreshes on its own every 10 seconds.",
+            "staff": "Events the other systems send to the Backoffice, for the chosen period. An error is an event that could not be stored; it stays unresolved until it arrives fine."
           },
           "sourceStates": {
             "title": "State of each source",
             "step1": "Turned off: the Backoffice does not receive events from that source. Disconnected: it should receive them, but they are not arriving.",
             "step2": "Failing: it has unresolved errors in the period. Working: events arrived and no error is pending.",
-            "step3": "No events: it is connected and without errors, but sent nothing in the period. Not a problem by itself."
+            "step3": "No events: it is connected and without errors, but sent nothing in the period. Not a problem by itself.",
+            "staff": "Turned off: receives no events. Disconnected: should receive them, none arrive. Failing: unresolved errors. Working: none pending. No events: sent nothing."
           }
         },
         "health": {
@@ -13546,7 +13598,8 @@
               "title": "Version history",
               "step1": "Each version is a value saved for the parameter; the top one, “Current”, is the one in use today.",
               "step2": "Each version shows when and who loaded it and the reason. When its value can be compared, it also shows what changed from the previous one.",
-              "step3": "The first version shows the “Initial value”; versions are never edited or deleted."
+              "step3": "The first version shows the “Initial value”; versions are never edited or deleted.",
+              "staff": "Each version is a value saved for the parameter; “Current” is today's. It shows when, who and why. Versions are never edited or deleted."
             }
           }
         },
@@ -13633,7 +13686,7 @@
             "t05": "Practicals",
             "t07": "AI Evaluation and Feedback",
             "t08": "Bank and Lives",
-            "t09": "Marketplace and Store",
+            "t09": "Shop",
             "t10": "Roadmap and Modules",
             "t12": "Backoffice and Governance"
           },
@@ -13746,23 +13799,27 @@
             "title": "Global parameters",
             "step1": "They are the configurable rules of the platform, such as XP, lives or attempts; each one has its key (for example, PAR-01).",
             "step2": "The Backoffice manages them and the other modules of the platform use the current value.",
-            "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded."
+            "step3": "Every change creates a new version and applies from the moment it is saved: it does not recalculate what was already recorded.",
+            "staff": "The platform's configurable rules (XP, lives, attempts), each with its own key. Every change creates a new version; it does not recalculate past data."
           },
           "validationRules": {
             "title": "Validation constraints",
             "step1": "They are optional limits the value must meet before it can be saved.",
-            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions."
+            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions.",
+            "staff": "Optional limits the value must meet to be saved: minimum and maximum for numbers; length and pattern for texts; item count for lists; JSON for objects."
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
             "step1": "In PAR-01 and PAR-02 you can add new difficulties besides the base ones. The base ones (Easy, Medium and Hard) cannot be deleted because challenges use them to work out the XP; the ones you added can, and all of them sort themselves by the XP they grant.",
             "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
-            "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it."
+            "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it.",
+            "staff": "You can add difficulties besides the base ones (Easy, Medium, Hard), which cannot be deleted. Levels go from 1 to 10; level 1 starts at 0 XP and cannot be changed."
           },
           "systemCatalog": {
             "title": "System parameters",
             "step1": "Internal settings of the platform and other services, which no cohort can modify.",
-            "step2": "They are created only from the platform. Each organization can have its own value, except those marked as platform scope."
+            "step2": "They are created only from the platform. Each organization can have its own value, except those marked as platform scope.",
+            "staff": "Internal settings of the platform and other services, which no cohort can change. Organizations can have their own value, except platform-scope ones."
           }
         },
         "restore": {
@@ -13807,31 +13864,36 @@
             "title": "Academic risk",
             "step1": "Evaluation of student performance and engagement for the selected course.",
             "step2": "Students are grouped into high, medium, or low risk based on inactivity and failed challenges.",
-            "step3": "The button opens the teacher panel to follow up with individual students."
+            "step3": "The button opens the teacher panel to follow up with individual students.",
+            "staff": "Performance and activity of the chosen course's students, grouped into high, medium or low risk by inactivity and failed challenges."
           },
           "attentionQueue": {
             "title": "Action items",
             "step1": "Priority incidents and events that require immediate administrator intervention.",
             "step2": "Each row describes the triggered indicator, affected course, and severity level.",
-            "step3": "The action button beside the badge navigates directly to the screen to resolve it."
+            "step3": "The action button beside the badge navigates directly to the screen to resolve it.",
+            "staff": "Priority incidents needing immediate attention: each card shows the indicator, the affected course and the urgency, with a button to resolve it."
           },
           "recentChanges": {
             "title": "Recent changes",
             "step1": "Short log of the most recent changes to the parameters of your organization.",
             "step2": "Displays the timestamp and type of action or parameter modified.",
-            "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
+            "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs.",
+            "staff": "Most recent changes to your organization's parameters, with date, time and type of action. “View audit” opens the full log."
           },
           "courseSatisfaction": {
             "title": "Course satisfaction",
             "step1": "Measures the share of positive responses (4 and 5 stars) from student feedback surveys.",
             "step2": "Helps track student perception regarding classes and learning materials.",
-            "step3": "The 'View surveys' button links to the complete CSAT and detractor reports."
+            "step3": "The 'View surveys' button links to the complete CSAT and detractor reports.",
+            "staff": "Share of positive responses (4 and 5 stars) in each course's satisfaction surveys. “View surveys” opens the CSAT and detractors dashboard."
           },
           "dataFreshness": {
             "title": "Data freshness",
             "step1": "Shows the state of each source in the same words as the data monitor: Working, No events, Failing, Disconnected or Turned off, and when its last event arrived.",
             "step2": "«Data up to date» counts the sources with no unresolved errors that are not disconnected. A source without events is not a problem by itself, and a turned-off one is not counted.",
-            "step3": "Failing or disconnected sources also show in «Needs attention» and lead to the data monitor."
+            "step3": "Failing or disconnected sources also show in «Needs attention» and lead to the data monitor.",
+            "staff": "State of each source, in the same words as the data monitor, and when its last event arrived. “Data up to date” counts the sources with no unresolved errors that are connected."
           }
         },
         "title": "Overview",
@@ -14066,13 +14128,15 @@
             "title": "Audit",
             "step1": "For now it only records the parameters of your organization: every value saved in it.",
             "step2": "“Parameter update” is every value saved in your organization.",
-            "step3": "What the system writes itself, rather than a person, shows as “System”."
+            "step3": "What the system writes itself, rather than a person, shows as “System”.",
+            "staff": "For now it only records your organization's parameters: every value saved. What the system writes rather than a person shows as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
             "step1": "“Before” is the previous value and “After”, the one that stayed.",
             "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
-            "step3": "When there is no previous value, as in a new parameter or the first value loaded, the table has no “Before” column and shows only the “Initial value”; in an update, a field with no previous value says “No previous value”."
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, the table has no “Before” column and shows only the “Initial value”; in an update, a field with no previous value says “No previous value”.",
+            "staff": "“Before” is the previous value and “After”, the one that stayed. An object goes field by field (“Changed”). With no previous value, only “Initial value” shows."
           }
         },
         "page": {
@@ -14560,6 +14624,7 @@
         "courseTitle": "Course keys",
         "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
         "courseBudget": "Usage with these keys also counts against the course's AI budget.",
+        "courseStaff": "API keys of this course: the provider bills the course's account, and usage also counts against the course's AI budget.",
         "add": "Add provider",
         "insideService": "inside llm-service",
         "notConfigured": "not configured",
@@ -14587,12 +14652,14 @@
           "global": {
             "step1": "A provider is the company that offers the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
             "step2": "To connect it, you add the key that company gives you. Then, in LLM models, you choose which model each function uses (for example, the Tutor or the Evaluator).",
-            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings."
+            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings.",
+            "staff": "Company that offers the AI models (OpenAI, Anthropic, Groq). It connects with its key and applies to the whole platform; each course can have its own."
           },
           "vault": {
             "step1": "Provider keys are kept in a secure store of the platform, separate from the rest of the data.",
             "step2": "They are entered only once. After that nobody can see them in full again, not even you: only a part is shown, for example gsk_…a91f.",
-            "step3": "If the store does not respond, you can still see the providers, but you cannot add or change keys until it is back."
+            "step3": "If the store does not respond, you can still see the providers, but you cannot add or change keys until it is back.",
+            "staff": "Keys are kept in a secure store and are never shown in full again, not even to you. If the store does not respond, you cannot add or change keys."
           }
         },
         "view": {
@@ -14748,6 +14815,7 @@
         "mineTitle": "My keys",
         "mineLede": "Your personal API keys. Only you see and manage them, and they are used only in the courses where you turn them on.",
         "mineNote": "Rotating a key changes it in every course where it is on. What you spend with your keys does not count against the course AI budget.",
+        "mineStaff": "Your personal API keys: only you see them and they are used in the courses where you turn them on. Their spending does not count against the course AI budget.",
         "emptyMineTitle": "You have not added keys yet",
         "emptyMine": "Add a key of yours if you want the provider to bill your account in the courses where you use it."
       },
@@ -15194,7 +15262,8 @@
           "title": "Teacher panel",
           "step1": "The panel lists the students of the course with their academic risk level, to know who to support first.",
           "step2": "Risk rises with days without activity (from 5, medium; over 10, high) and failed challenges (from 40%, medium; over 60%, high).",
-          "step3": "Trend compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\"."
+          "step3": "Trend compares the current risk with the one of the previous measurement; if there is none, it says \"First measurement\".",
+          "staff": "Course students with their academic risk (rises with days without activity and failed challenges). Trend compares it with the previous measurement."
         }
       },
       "actions": {
@@ -15614,17 +15683,20 @@
         "overview": {
           "title": "System settings",
           "step1": "These are the settings for the whole platform: language, time zone, formats and report period.",
-          "step2": "Only an administrator can change them, and changes apply as soon as they are saved."
+          "step2": "Only an administrator can change them, and changes apply as soon as they are saved.",
+          "staff": "Settings for the whole platform: language, time zone, formats and report period. Only an administrator can change them, and they apply once saved."
         },
         "organization": {
           "title": "Organization",
           "step1": "The logo identifies the organization in the sidebar and the top bar; SVG, PNG or WebP files up to 512 KB are accepted.",
-          "step2": "Institutional domains are the emails the platform accepts at sign-up; they must be valid domains (for example, institucion.edu)."
+          "step2": "Institutional domains are the emails the platform accepts at sign-up; they must be valid domains (for example, institucion.edu).",
+          "staff": "Logo: shown in the sidebar and top bar (SVG, PNG or WebP, up to 512 KB). Institutional domains: the emails accepted at sign-up; they must be valid."
         },
         "region": {
           "title": "Language and region",
           "step1": "The default language is the language the platform opens in; each person can change it and their choice is saved in their browser.",
-          "step2": "The official time zone is the zone in which the platform shows dates and times."
+          "step2": "The official time zone is the zone in which the platform shows dates and times.",
+          "staff": "Default language: the one the platform opens in (each person can change it). Official time zone: the one it uses to show dates and times."
         },
         "formats": {
           "title": "Formats",
@@ -15634,13 +15706,15 @@
         "reportPeriod": {
           "title": "Report period",
           "step1": "A report's period is the number of days its data covers.",
-          "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days."
+          "step2": "The minimum cannot exceed the default period, nor the default the maximum; each one goes from 1 to 366 days.",
+          "staff": "Number of days a report's data covers. The minimum cannot exceed the default, nor the default the maximum; each goes from 1 to 366 days."
         },
         "gitLink": {
           "title": "Repository linking",
           "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
           "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
-          "step3": "It is on by default, and while no provider is configured nobody has to link."
+          "step3": "It is on by default, and while no provider is configured nobody has to link.",
+          "staff": "Sets whether every student must link their GitHub or Bitbucket to finish onboarding. If you turn it off, they can link it later from their profile."
         },
         "trustedDevices": {
           "title": "Trusted devices",
@@ -15657,7 +15731,8 @@
           "title": "GitHub integration",
           "step1": "The GitHub integration connects this organization's GitHub App installation to Backoffice.",
           "step2": "Backoffice uses that installation to resolve the institution's challenge templates.",
-          "step3": "Each organization has its own installation; it is not shared with others."
+          "step3": "Each organization has its own installation; it is not shared with others.",
+          "staff": "Connects this organization with GitHub to resolve the institution's challenge templates. The connection is its own: it is not shared with others."
         }
       },
       "gitLink": {
@@ -15734,7 +15809,7 @@
         "courses": "Courses",
         "users": "Users",
         "accounting": "Economy",
-        "market": "Market"
+        "market": "Shop"
       },
       "courses": {
         "title": "Course Metrics",
@@ -15839,40 +15914,45 @@
           "title": "General dashboards",
           "step1": "Dashboards consolidate platform indicators regarding courses, users, and institutional economy.",
           "step2": "You can narrow the metrics using the date filter to analyze a specific time period.",
-          "step3": "Data updates reactively integrating catalog, identity, and balance services."
+          "step3": "Data updates reactively integrating catalog, identity, and balance services.",
+          "staff": "Consolidates platform indicators on courses, users and institutional economy. The date filter narrows the metrics to a period."
         },
         "coursesOverview": {
           "title": "Course metrics",
           "step1": "Reflects the status of platform courses and cohorts (active, planned, and finished).",
           "step2": "Allows evaluating academic distribution to plan teaching capacity and spots.",
-          "step3": "Data is provided by the administrative course catalog and updates automatically."
+          "step3": "Data is provided by the administrative course catalog and updates automatically.",
+          "staff": "Status of the platform's courses and cohorts (active, planned and finished), to plan teaching capacity and spots."
         },
         "usersOverview": {
           "title": "User metrics",
           "step1": "Shows the total and active volume of accounts across the institutional platform.",
           "step2": "Breaks down participation by roles (students, professors, managers) and account statuses.",
-          "step3": "Data is provided by the central identity and users service."
+          "step3": "Data is provided by the central identity and users service.",
+          "staff": "Total and active volume of platform accounts, broken down by roles (students, professors, managers) and account statuses."
         },
         "accountingOverview": {
           "title": "Economy metrics",
           "step1": "Consolidates the total circulation of coins and assigned lives across the platform.",
           "step2": "Compares balances across courses to monitor the health of the reward model.",
-          "step3": "Integrates transactions from the general ledger and administrative wallets."
+          "step3": "Integrates transactions from the general ledger and administrative wallets.",
+          "staff": "Total circulation of coins and balance of assigned lives across the platform. Compares balances by course to monitor the reward model."
         },
         "marketOverview": {
-          "title": "Market metrics",
+          "title": "Shop metrics",
           "step1": "Shows the coins spent on confirmed purchases, how many orders were confirmed or failed and how many courses sold something in the period.",
           "step2": "Tracks success rates between confirmed and failed orders to detect operational anomalies.",
-          "step3": "Data is retrieved from the centralized market service and filtered by the selected date range."
+          "step3": "Data is retrieved from the centralized shop service and filtered by the selected date range.",
+          "staff": "Coins spent on confirmed purchases, confirmed or failed orders and courses that sold something in the period. Lets you watch the order success rate."
         }
       },
       "market": {
-        "title": "Market Metrics",
-        "caption": "Summary of sales and orders in institutional market",
+        "title": "Shop Metrics",
+        "caption": "Summary of sales and orders in institutional shop",
         "coursesWithSales": "Courses with sales",
         "coinsSpent": "Coins spent",
         "orderStatusChart": "Order distribution by status",
-        "error": "Failed to load market metrics.",
+        "error": "Failed to load shop metrics.",
         "confirmedOrders": "Confirmed orders",
         "failedOrders": "Failed orders",
         "orderSuccessRate": "Order success rate",
@@ -15985,7 +16065,8 @@
           "title": "Academic summary",
           "step1": "Provides a consolidated, real-time view of key academic performance metrics for each course during the selected period.",
           "step2": "Allows comparing approval, failure, promotion, dropout, and late submission rates without exposing individual student data.",
-          "step3": "Data synchronizes periodically through automatic polling every 5 seconds."
+          "step3": "Data synchronizes periodically through automatic polling every 5 seconds.",
+          "staff": "Academic performance indicators per course in the period: approval, failure, promotion, dropout and late submissions, with no individual data."
         }
       }
     }
@@ -16014,7 +16095,7 @@
         "highlights": {
           "challenges": "Solve challenges to put what you learn into practice.",
           "roadmap": "Follow your path and progress on the roadmap.",
-          "explore": "Check the ranking, marketplace, and your notifications."
+          "explore": "Check the ranking, shop, and your notifications."
         },
         "staffHighlights": {
           "professor": {
@@ -16098,10 +16179,10 @@
   },
   "market": {
     "pressAction": "Press",
-    "enterShop": "or tap to enter the Market",
-    "openMarket": "or tap to open the Market",
+    "enterShop": "or tap to enter the shop",
+    "openMarket": "or tap to open the shop",
     "enterCta": "Enter the shop",
-    "openCta": "Go to the Market"
+    "openCta": "Go to the shop"
   },
   "ranking": {
     "settings": {
@@ -16479,7 +16560,8 @@
         "title": "Promotion requirements",
         "step1": "Be in the top XP decile of the course (P90 zone). With the same XP, the place goes by more badges, fewer lost lives, more passed exercises and who reached that XP first, in that order.",
         "step2": "Have 100% of the assigned mandatory activities completed.",
-        "step3": "Have 0 lost lives in challenges with attempt limits."
+        "step3": "Have 0 lost lives in challenges with attempt limits.",
+        "staff": "Be in the top XP decile of the course, complete 100% of the mandatory activities and have lost no lives in challenges with attempt limits."
       }
     },
     "cinematic": {
@@ -16761,13 +16843,13 @@
       "label": "Economy sections",
       "home": "Home",
       "breadcrumb": "Economy breadcrumb",
-      "wallet": "Resources",
-      "inventory": "Equipment"
+      "wallet": "Wallet",
+      "inventory": "Backpack"
     },
     "page": {
       "title": "Economy",
-      "wallet": "Resources",
-      "inventory": "Equipment",
+      "wallet": "Wallet",
+      "inventory": "Backpack",
       "loadingCourses": "Loading your courses...",
       "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
       "loadingEconomy": "Loading your economy...",
@@ -16775,7 +16857,7 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "backToWallet": "Back to resources",
+      "backToWallet": "Back to wallet",
       "backToChallenge": "Back to the challenge"
     },
     "recent": {
@@ -16907,11 +16989,11 @@
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
-      "saving": "Saving your equipment...",
-      "saveFailed": "We could not save your equipment. We reloaded the one you have.",
+      "saving": "Saving your backpack...",
+      "saveFailed": "We could not save your backpack. We reloaded the one you have.",
       "saveRejected": "Some items could not be equipped.",
       "saveBusy": "Your account is busy with another operation. Try saving again in a few seconds.",
-      "saveInactive": "Your account in this course is closed: you cannot change your equipment.",
+      "saveInactive": "Your account in this course is closed: you cannot change your backpack.",
       "rejected": {
         "ACCOUNTING_ITEM_NOT_AVAILABLE": "Some items could not be equipped because they are reserved for a challenge or already used.",
         "ACCOUNTING_ITEM_NOT_OWNED": "Some items are not from your account and were not equipped.",
@@ -16974,7 +17056,7 @@
       "label": "Course backpack"
     },
     "panel": {
-      "title": "Equipment",
+      "title": "Backpack",
       "items": "{{ count }} items",
       "equipped": "Equipped",
       "nothingEquipped": "You have not equipped any item yet.",
@@ -16985,8 +17067,8 @@
       "legend": "Legend",
       "detailHint": "Tap an item to see what it does and which challenges it applies to.",
       "owned": "You own {{ count }}",
-      "market": "Market",
-      "viewInventory": "View equipment"
+      "market": "Shop",
+      "viewInventory": "View backpack"
     },
     "movements": {
       "title": "Movements",
@@ -17001,7 +17083,7 @@
         "status": "Status",
         "reversed": "Reverted",
         "item": "Item bought",
-        "itemFallback": "Mercado item",
+        "itemFallback": "Shop item",
         "itemLoading": "Loading the item bought",
         "itemFailed": "We could not read the item",
         "movedItem": "Item",
@@ -17085,18 +17167,20 @@
         }
       },
       "kinds": {
-        "chest": "Mercado chest",
+        "chest": "Shop chest",
         "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
         "coins": {
           "CHALLENGE_CREDIT": "Challenge completed",
-          "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
-          "AUCTION_WIN_DEBIT": "Auction won in Market",
+          "DIRECT_PURCHASE_DEBIT": "Purchase in the shop",
+          "AUCTION_WIN_DEBIT": "Auction won in the shop",
+          "AUCTION_LOSING_BID_DEBIT": "Losing bid charged in an auction",
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
           "COINS_REVERSAL": "Reversal of a movement",
-          "CHEST_REWARD_CREDIT": "Chest reward",
+          "CHEST_REWARD_CREDIT": "Map chest reward",
+          "CHEST_COIN_PRIZE_CREDIT": "Coins prize of a chest",
           "MANUAL_GRANT_CREDIT": "Manual credit",
           "MANUAL_GRANT_DEBIT": "Manual debit"
         },
@@ -17104,7 +17188,7 @@
           "INITIAL_CREDIT": "Starting lives",
           "CHALLENGE_DEDUCT": "Life lost in a challenge",
           "CHALLENGE_RECOVERY_CREDIT": "Life recovered in a challenge",
-          "LIFE_PURCHASE_CREDIT": "Life bought in Market",
+          "LIFE_PURCHASE_CREDIT": "Life bought in the shop",
           "LIFE_REVERSAL": "Reversal of a movement"
         },
         "xp": {
@@ -17123,7 +17207,7 @@
       "coins": {
         "title": "Coins",
         "step1": "Coins are what you earn on the platform and use to buy. The number you see is what you can spend right now.",
-        "step2": "You earn coins by passing challenges and spend them on Market purchases.",
+        "step2": "You earn coins by passing challenges and spend them on Shop purchases.",
         "step3": "If you have a purchase in progress, those coins are reserved: you cannot spend them and they are not counted in the number you see."
       },
       "auctionCoins": {
@@ -17140,7 +17224,7 @@
       "movements": {
         "title": "Movements",
         "step1": "Movements are the history of your coins, lives, XP and items. Each row is a change, and it stays recorded: it cannot be edited or deleted.",
-        "step2": "“Challenge” is what a challenge moved: the coins and the XP you earned by passing, or the life you lost. When a teacher corrects a grade, the XP difference shows up as a correction and it can subtract. “Market” is what a purchase moved: the coins you spent or the lives you bought.",
+        "step2": "“Challenge” is what a challenge moved: the coins and the XP you earned by passing, or the life you lost. When a teacher corrects a grade, the XP difference shows up as a correction and it can subtract. “Shop” is what a purchase moved: the coins you spent or the lives you bought.",
         "step3": "If a movement has an error, it is fixed with a reversal. Only an administrator can request it."
       },
       "items": {
@@ -17226,7 +17310,7 @@
       "loadErrorTitle": "We could not load the movements",
       "unknownStudent": "Student",
       "purchaseTitle": "{{ item }} ×{{ units }}",
-      "truncated": "Only the {{ count }} most recent movements of the period are shown. Pick a shorter period to see the rest.",
+      "truncated": "Only the {{ count }} most recent transactions of the period are shown. Pick a shorter period to see the rest.",
       "history": {
         "open": "See every movement of {{ student }}",
         "subtitle": "Every movement in the course",
@@ -17236,7 +17320,7 @@
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },
-      "salesFailed": "We could not read the Mercado sales: some chests may show up as purchases.",
+      "salesFailed": "We could not read the shop sales: some chests may show up as purchases.",
       "salesCut": "The period has more sales than can be read: some chests may show up as purchases. Pick a shorter period.",
       "revertedMark": "reversed",
       "tableCaption": "Course movements",
@@ -17325,14 +17409,15 @@
         "seeCoins": "See coin movements",
         "seeLives": "See life movements",
         "seeItems": "See item movements",
-        "seeMarket": "See market purchases"
+        "seeMarket": "See shop purchases"
       },
       "help": {
         "spent": {
           "title": "Spent",
           "step1": "These are the coins students spent in the selected period.",
           "step2": "They add up store purchases, won auctions and what was put into group goals.",
-          "step3": "If a purchase is reversed, it is taken off this total."
+          "step3": "If a purchase is reversed, it is taken off this total.",
+          "staff": "Coins students spent in the period: store purchases, won auctions and contributions to group goals. Reversed purchases are taken off."
         },
         "reserved": {
           "title": "Reserved",
@@ -17373,6 +17458,9 @@
       "export": {
         "button": "Export",
         "filenamePrefix": "economy-movements",
+        "busy": "Exporting…",
+        "cut": "Only the {{ count }} most recent transactions were exported: the period has more. Pick a shorter period to export the rest.",
+        "failed": "The movements could not be exported. Try again in a few seconds.",
         "col": {
           "date": "Date and time",
           "student": "Student",
@@ -17778,8 +17866,10 @@
           "practicals": "Practicals",
           "practicalsHint": "Each practical needs its tests and its starter. Write them in the template editor.",
           "practicalRepoMissing": "the repository could not be generated",
+          "practicalWaitingGit": "created once GitHub is linked",
           "github": "GitHub repositories",
-          "roadmap": "Challenges not placed in the roadmap"
+          "roadmap": "Challenges not placed in the roadmap",
+          "git": "GitHub not linked"
         },
         "groups": {
           "course": "Course",
@@ -17820,7 +17910,13 @@
           "roadmap": "Place the challenge in the roadmap from the course editor.",
           "blocked": "Resolved when the element it depends on is created.",
           "retry": "Retry the import to complete this step.",
+          "courseGit": "Link the GitHub organization in the course settings and press Retry.",
+          "professorGit": "Link your GitHub account from your profile and press Retry.",
           "practicalInvalid": "Fix the language, frontend or stack of the practical in the JSON and import it again."
+        },
+        "links": {
+          "courseGit": "Link the course's GitHub",
+          "professorGit": "Link my GitHub account"
         },
         "goToCourse": "Go to the course",
         "leaveTitle": "Close the import?",
@@ -17838,6 +17934,7 @@
       },
       "ui": {
         "drawer": {
+          "practicalGitNote": "Practical challenges are created when the course has a linked GitHub organization and your GitHub account is linked too. If either is missing, they stay pending: link them and retry the import.",
           "title": "Import course from JSON",
           "subtitle": "Fills the form with the file content. Nothing is created until you confirm the course."
         },
@@ -18081,30 +18178,35 @@
         "title": "Access restrictions",
         "step1": "Access restrictions are conditions a student must meet to enter this section; teachers can always enter.",
         "step2": "You choose whether they must meet all of them or just one, and whether the section is shown locked or hidden while they do not meet them.",
-        "step3": "If you add no conditions, the section is available according to its visibility."
+        "step3": "If you add no conditions, the section is available according to its visibility.",
+        "staff": "Conditions a student must meet to enter the section; teachers always enter. With no conditions, it follows the section's visibility."
       },
       "conditions": {
         "title": "Conditions",
         "step1": "Each condition is a date, a group or a previous section, and you can add up to 10.",
         "step2": "With a date, the section opens within that range; with a group, only the students in that group can enter.",
-        "step3": "With a previous section, the student must have completed that other section first."
+        "step3": "With a previous section, the student must have completed that other section first.",
+        "staff": "Each condition is a date, a group or a previous section (up to 10). A date opens it within that range; a group lets only its students in."
       },
       "importMetrics": {
         "title": "Metrics",
         "step1": "Processed are the rows of the file that had content, not counting the header or empty rows.",
-        "step2": "Added are the emails that joined the roster; duplicated and rejected rows are not loaded."
+        "step2": "Added are the emails that joined the roster; duplicated and rejected rows are not loaded.",
+        "staff": "Processed: rows with content, not counting header or empty rows. Added: emails that joined the roster; duplicates and rejected rows are not loaded."
       },
       "skippedRows": {
         "title": "Skipped rows",
         "step1": "Skipped rows are the ones that were not added to the roster, each with its row number in the file.",
         "step2": "A row is a duplicate if the email was already in the roster or repeats in the file, and rejected if the email is empty or not valid.",
-        "step3": "Fix the rejected rows and upload only those again."
+        "step3": "Fix the rejected rows and upload only those again.",
+        "staff": "Rows not added to the roster, with their number. Duplicate: repeated email; rejected: empty or invalid email. Fix the rejected ones and upload them again."
       },
       "cohortStatus": {
         "title": "Course status",
         "step1": "The course status tells which stage it is in: Draft, Active or Archived.",
         "step2": "A Draft course is prepared before it starts; activating it creates its invitation code and students can enroll.",
-        "step3": "An Archived course is read-only: it can be consulted but no longer changed."
+        "step3": "An Archived course is read-only: it can be consulted but no longer changed.",
+        "staff": "Course stage: Draft, Active or Archived. Activating it creates the invitation code; archived is read-only."
       },
       "studentCohortStatus": {
         "title": "Your course status",
@@ -18115,7 +18217,8 @@
         "title": "Section visibility",
         "step1": "Each section is Visible or Hidden: students only see the visible ones and the teaching team sees all of them.",
         "step2": "A new section is created hidden, unless you turn on “Visible to students” when you create it.",
-        "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone."
+        "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone.",
+        "staff": "Visible or Hidden: students only see visible ones, the teaching team sees all. A new section is created hidden unless you turn on “Visible to students”."
       },
       "studentCourseContent": {
         "title": "Course content",
@@ -18133,54 +18236,63 @@
         "title": "Participants",
         "step1": "Participants are the people of the course, each with a role: Manager, Professor, Read-only professor or Student.",
         "step2": "The Manager and the Professor can change the course; the Read-only professor and the Student can only consult it.",
-        "step3": "A Pending student enrolled with the code but is not on the roster, and an Inactive one was withdrawn and their record is kept."
+        "step3": "A Pending student enrolled with the code but is not on the roster, and an Inactive one was withdrawn and their record is kept.",
+        "staff": "The people of the course, each with a role: Manager, Professor, Read-only professor or Student. Manager and Professor can change the course."
       },
       "invitationCode": {
         "title": "Invitation code",
         "step1": "The invitation code is what a student enters, together with their student ID, to enroll in the course.",
         "step2": "If they are on the roster they are enrolled; otherwise their enrollment stays Pending.",
-        "step3": "If you regenerate or customize it, the previous code stops working; students already enrolled are not affected."
+        "step3": "If you regenerate or customize it, the previous code stops working; students already enrolled are not affected.",
+        "staff": "The student enters it, with their student ID, to enroll. On the roster: enrolled; otherwise Pending. Regenerating it voids the previous code."
       },
       "groups": {
         "title": "Groups",
         "step1": "A group brings together students of this course, and a student can be in several groups.",
         "step2": "It is used to restrict sections: you can make a section open only for the students of a group.",
-        "step3": "Groups can only be created while the course is active, and a group used by a restriction cannot be deleted."
+        "step3": "Groups can only be created while the course is active, and a group used by a restriction cannot be deleted.",
+        "staff": "Brings together students of this course (one can be in several) and restricts sections. A group used by a restriction cannot be deleted."
       },
       "enrollment": {
         "title": "Enrollment",
         "step1": "The enrollment period is the dates when a student can enroll with the invitation code.",
         "step2": "The maximum number of students limits how many take a place: enrolled and pending students count.",
-        "step3": "If you leave a field empty, that limit does not apply; the maximum cannot go below the students the course already has."
+        "step3": "If you leave a field empty, that limit does not apply; the maximum cannot go below the students the course already has.",
+        "staff": "Period: dates when students can enroll with the code. Maximum: enrolled and pending students count. An empty field applies no limit."
       },
       "invitations": {
         "title": "Invitations",
         "step1": "The link lifetime is how many hours the invitation link that roster students receive by email works; the default is 72.",
-        "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet."
+        "step2": "The days to notify the professor are how long to wait before emailing them the invited students who have not finished enrolling yet.",
+        "staff": "Lifetime: hours the emailed invitation link works (72 by default). Days to notify: wait before emailing the professor the invitees who have not finished."
       },
       "archiveCohort": {
         "title": "Archive course",
         "step1": "Archiving closes the course: it becomes read-only and it cannot be undone.",
         "step2": "An archived course can be consulted, but nobody can change it or enroll with a code.",
-        "step3": "A blocking quiz is one that every student has to submit before the course can be archived."
+        "step3": "A blocking quiz is one that every student has to submit before the course can be archived.",
+        "staff": "Closes the course: it becomes read-only and it cannot be undone. Nobody can change it or enroll with a code."
       },
       "attendancePercent": {
         "title": "Attendance percentage",
         "step1": "It is calculated by dividing the classes where you were marked present by the total number of closed classes in the course.",
         "step2": "Each closed class where you are not marked present counts as one absence.",
-        "step3": "QR code classes only start counting toward your percentage once the instructor closes attendance for that session."
+        "step3": "QR code classes only start counting toward your percentage once the instructor closes attendance for that session.",
+        "staff": "Classes marked present over all closed classes. Each closed class without a present mark adds an absence. QR classes count once attendance is closed."
       },
       "attendanceStatuses": {
         "title": "Attendance statuses",
         "step1": "In each class the student is Present or Absent; if nobody marked them, it counts as Absent.",
         "step2": "The other statuses, such as “Arrived late”, are tags that go with the mark and do not change the absences or the percentage.",
-        "step3": "You can have up to 6 statuses counting Present and Absent, which cannot be removed."
+        "step3": "You can have up to 6 statuses counting Present and Absent, which cannot be removed.",
+        "staff": "Each student is Present or Absent (unmarked counts as Absent). Other statuses, like “Arrived late”, are tags that do not change absences or percentage."
       },
       "absenceAlert": {
         "title": "Absence alert",
         "step1": "A student is on alert when their absences reach the course limit, measured as a number of absences or a percentage of classes.",
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
-        "step3": "The note you write on each alert is shown to the student."
+        "step3": "The note you write on each alert is shown to the student.",
+        "staff": "Triggers when absences reach the course limit (number or percentage); it starts at 3 and is changed in settings. The student sees your note."
       },
       "studentAttendanceHistory": {
         "title": "Attendance statuses and absence alert",
@@ -18192,19 +18304,22 @@
         "title": "Attendance ranking",
         "step1": "Orders enrolled students from highest to lowest by attendance percentage.",
         "step2": "If you tie on percentage with a classmate, you share the position; anyone without a percentage yet goes last.",
-        "step3": "Only closed classes are included in the calculation."
+        "step3": "Only closed classes are included in the calculation.",
+        "staff": "Orders enrolled students by attendance percentage, highest first. Ties share the position; only closed classes count."
       },
       "qrAttendance": {
         "title": "QR attendance",
         "step1": "With the QR, each student scans the projected code and confirms from their phone with their account; only then are they Present.",
         "step2": "The code changes every few seconds and each scan works for a single student.",
-        "step3": "If the teacher already gave them another mark, confirming does not change it."
+        "step3": "If the teacher already gave them another mark, confirming does not change it.",
+        "staff": "The student scans the projected code and confirms from their phone; only then are they Present. It changes every few seconds and works for one student."
       },
       "suspicionAlerts": {
         "title": "Suspicion alerts",
         "step1": "Suspicion alerts warn when a student confirmed the QR from another network or from an unusual device; they never stop the student from registering.",
         "step2": "Each type has a level and you can hide it; hidden alerts are still recorded.",
-        "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark."
+        "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark.",
+        "staff": "Warn when the QR was confirmed from another network or unusual device; they do not block. “Confirm present” reviews it; “Set absent” changes the mark."
       },
       "studentCourses": {
         "title": "Your courses and view modes",
@@ -18216,7 +18331,8 @@
         "title": "Available credits",
         "step1": "Credits the student can use now.",
         "step2": "Consumed and reserved credits are already deducted.",
-        "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used."
+        "step3": "Seeing 0 does not always mean AI is blocked: it is checked each time it is used.",
+        "staff": "Credits the student can use now, consumed and reserved ones already deducted. Seeing 0 does not always mean AI is blocked."
       },
       "aiReservedCredits": {
         "title": "Reserved credits",
@@ -18227,13 +18343,15 @@
         "title": "Student progress",
         "step1": "Here you see how this student is doing in the course: their progress on the map, level, coins and lives, grade, attendance and ranking.",
         "step2": "Each section opens with the arrow and shows a line with the essentials; you also get attendance class by class and their practical deliveries.",
-        "step3": "Only the professor of the course can open the delivery and the evidence of each attempt."
+        "step3": "Only the professor of the course can open the delivery and the evidence of each attempt.",
+        "staff": "How this student is doing in the course: progress, level, coins and lives, grade, attendance and ranking. Only the course professor opens the delivery and evidence."
       },
       "aiStudentCreditColumns": {
         "title": "Student credit columns",
         "step1": "Allocated: the total credits the student received, top-ups included. Consumed: what they already spent using AI.",
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
-        "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them."
+        "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them.",
+        "staff": "Allocated: what it received, top-ups included. Consumed: what it spent. Available: what it can use. \"Blocked\": cannot use AI until solved."
       },
       "myAiCredits": {
         "title": "Your AI credits",
@@ -18245,31 +18363,36 @@
         "title": "Cohort summary",
         "step1": "The summary gathers the numbers of the whole cohort in eight blocks: enrollment, attendance, progress, weekly XP, community, academic risk, AI usage and surveys. With the filters you can see the XP and the attendance of one student in the period you choose; the AI usage follows that period too.",
         "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity; Backoffice reports the risk and the surveys, and the AI service the AI usage. Each block says the date of its data.",
-        "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
+        "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero.",
+        "staff": "Summarizes the cohort in eight blocks: enrollment, attendance, progress, XP, community, risk, AI usage and surveys. «Not available» does not mean zero."
       },
       "streakChanges": {
         "title": "How changes apply",
         "step1": "Changes apply to attempts graded after you save; rewards already paid do not change.",
         "step2": "If two teachers save at the same time, the last saved configuration stays.",
-        "step3": "The XP increases of both streaks add up: with 30% and 20%, one attempt can give up to 1.5 times the challenge XP."
+        "step3": "The XP increases of both streaks add up: with 30% and 20%, one attempt can give up to 1.5 times the challenge XP.",
+        "staff": "Changes apply to attempts graded after you save; rewards already paid do not change. The XP increases of both streaks add up."
       },
       "streakDailyGoal": {
         "title": "Daily goal",
         "step1": "Challenges passed per day: how many different challenges the student must pass on the same day to meet the goal.",
         "step2": "Meeting it pays the XP and coin bonus once that day; you can leave either one at 0.",
-        "step3": "For example, with 3 challenges per day, the student gets the bonus when passing the third different challenge of the day."
+        "step3": "For example, with 3 challenges per day, the student gets the bonus when passing the third different challenge of the day.",
+        "staff": "How many different challenges the student must pass on the same day to meet the goal. Meeting it pays the XP and coin bonus once that day."
       },
       "streakDailyStreak": {
         "title": "Day streak",
         "step1": "If you choose \"Meet the daily goal that day\" in \"When a day counts\", a day counts only when the student passes the \"Challenges passed per day\" of the goal, even if the daily goal is turned off.",
         "step2": "Once the number of days in \"Minimum days for the bonus\" is reached, each later day that counts gives the bonus; the XP increase runs apart and does not wait for that minimum: it is worked out with all the days of the streak.",
-        "step3": "For example, if the increase rises every 10 days in a row, by 5% each time and with a 30% cap, the student gets +5% XP on reaching 10 days, +10% at 20, and so on up to +30% at 60 days, where it stays."
+        "step3": "For example, if the increase rises every 10 days in a row, by 5% each time and with a 30% cap, the student gets +5% XP on reaching 10 days, +10% at 20, and so on up to +30% at 60 days, where it stays.",
+        "staff": "Once \"Minimum days for the bonus\" is reached, each day that counts gives the bonus. The XP increase runs apart: it is worked out with all the days of the streak."
       },
       "streakChallengeStreak": {
         "title": "Challenge streak",
         "step1": "It adds one for each different challenge the student passes and resets as soon as an attempt fails; it does not depend on days, so a day without challenges does not break it.",
         "step2": "Once the number of challenges in \"Minimum consecutive challenges for the bonus\" is reached, each challenge passed afterwards gives the bonus; the XP increase runs apart and does not wait for that minimum: it is worked out with all the challenges of the streak.",
-        "step3": "For example, if the increase rises every 5 challenges passed in a row, by 1% each time and with a 20% cap, the student gets +1% XP on the fifth challenge, +2% on the tenth, and so on up to +20% on the hundredth, where it stays."
+        "step3": "For example, if the increase rises every 5 challenges passed in a row, by 1% each time and with a 20% cap, the student gets +1% XP on the fifth challenge, +2% on the tenth, and so on up to +20% on the hundredth, where it stays.",
+        "staff": "It adds one for each different challenge passed and resets when an attempt fails; it does not depend on days. Past the minimum, it gives the bonus."
       }
     },
     "common": {
@@ -18429,6 +18552,11 @@
         "all": "Every subject registered in your plan."
       },
       "tabsAria": "Filter by course cycle",
+      "card": {
+        "level": "Level",
+        "progress": "{{ percent }}% · {{ xp }} XP to go",
+        "progressAria": "Level progress in {{ course }}"
+      },
       "tabs": {
         "active": "In progress",
         "history": "History / Previous",
@@ -18825,7 +18953,7 @@
       "groups": "Groups",
       "settings": "Settings",
       "aiConsumption": "AI",
-      "market": "Market",
+      "market": "Shop",
       "inventory": "Inventory",
       "parameters": "Parameters",
       "community": "Community"
@@ -24134,7 +24262,8 @@
     "help": {
       "title": "Open answer grading",
       "step1": "Open answers are grouped by quiz. Open a quiz to grade one answer at a time, with its question and the available grading criteria.",
-      "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
+      "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write.",
+      "staff": "Open answers grouped by quiz; open one to grade a single answer at a time, with its question and criteria. Only you see the AI suggestions."
     },
     "title": "Open answer grading",
     "expiredTitle": "The grading deadline passed",
@@ -25504,7 +25633,7 @@
     "difficulty": "Difficulty",
     "difficultyXp": "Awards {{ xp }} base XP; the total may vary with performance.",
     "allowedItems": "Items allowed in the challenge",
-    "allowedItemsHint": "Pick the market items the student may use in this challenge.",
+    "allowedItemsHint": "Pick the shop items the student may use in this challenge.",
     "allowedItemsSelectAll": "Select all",
     "itemList": {
       "search": "Search by name",
@@ -25740,7 +25869,7 @@
       "difficulty": "Difficulty of the challenge and the XP it grants.",
       "lives": "Consumes a life per attempt, or recovers them.",
       "ai": "Whether the node uses the course AI, and which assistants it may ask for.",
-      "items": "Market items the student may use in this challenge.",
+      "items": "Shop items the student may use in this challenge.",
       "window": "The window when the node is open. Outside it the student sees the node but cannot open it."
     },
     "editResourceAria": "Edit {{ name }}",
@@ -26688,98 +26817,17 @@
         "title": "Unlock prerequisites",
         "step1": "Prerequisites are previous nodes or units that students must complete before accessing this content.",
         "step2": "You can select map elements and require all of them or set alternative branches.",
-        "step3": "If you do not assign any prerequisites, the content is unlocked right away upon entering."
+        "step3": "If you do not assign any prerequisites, the content is unlocked right away upon entering.",
+        "staff": "Nodes or units a student must complete before accessing this content, all of them or via alternative paths. With none, it is unlocked."
       },
       "combine": {
         "title": "Combine conditions",
         "step1": "Allows you to build advanced logic by grouping prerequisites with «AND» or «OR» operators.",
         "step2": "Helpful for branch requirements, like requiring Unit 1 AND (Unit 2 OR Unit 3).",
-        "step3": "Each created group can include its own minimum experience (XP) requirement."
+        "step3": "Each created group can include its own minimum experience (XP) requirement.",
+        "staff": "Groups prerequisites with «AND» or «OR», for example: Unit 1 AND (Unit 2 OR Unit 3). Each group can have its own minimum experience (XP) requirement."
       }
     }
-  },
-  "inventoryRm": {
-    "effect": {
-      "ABSORB_FAILURE": "Shield: absorbs one failure",
-      "XP_MULTIPLIER": "XP multiplier",
-      "COIN_MULTIPLIER": "Coin multiplier"
-    },
-    "itemType": {
-      "SHIELD": "Shield",
-      "BOOST_XP": "XP booster",
-      "BOOST_COINS": "Coin booster",
-      "LIFE": "Extra life",
-      "LOOT_CHEST": "Chest"
-    },
-    "scope": {
-      "ALL": "All challenges",
-      "THEORETICAL_ONLY": "Theoretical only",
-      "PRACTICAL_ONLY": "Practical only",
-      "NO_EXAMS": "No exams"
-    },
-    "error": {
-      "notEnrolledTitle": "You are not enrolled in this course",
-      "notEnrolledBody": "That is why there is no inventory to show. If you think this is a mistake, tell the course teacher.",
-      "unavailableTitle": "Inventory not available",
-      "unavailableBody": "The inventory service is not answering right now. Try again in a few minutes.",
-      "unknownTitle": "The inventory could not be loaded",
-      "unknownBody": "Try again. If the problem continues, reload the page."
-    },
-    "title": "MY INVENTORY",
-    "lives": "{{ current }} of {{ max }} lives",
-    "tally": "{{ free }} available · {{ reserved }} reserved · {{ coins }} coins",
-    "staleTitle": "Outdated data",
-    "staleDefault": "Accounting did not answer; the last known information is shown.",
-    "lastRead": "Last read: {{ at }}",
-    "retry": "try again",
-    "emptyTitle": "You have no items yet",
-    "emptyBody": "Items are earned by completing challenges.",
-    "page": "INVENTORY",
-    "back": "◀ Back",
-    "loading": "Loading inventory...",
-    "pageRetry": "Retry",
-    "blocked": {
-      "noCourseTitle": "Choose a course to see your inventory",
-      "noCourseBody": "Open the inventory from one of your courses: each course has its own.",
-      "chooseCourse": "Go to my courses",
-      "notStudentTitle": "The inventory is for students",
-      "notStudentBody": "Sign in with a student account to see your inventory."
-    },
-    "livesCurrent": "{{ current }} lives",
-    "livesOver": "{{ current }} lives (the course maximum is now {{ max }})",
-    "board": {
-      "title": "My backpack",
-      "hint": "Tap an item to add it to your team. Hover it or focus it to see what it does.",
-      "appliesTo": "Works in: {{ scope }}",
-      "owned": "You have {{ count }}",
-      "inTeam": "In your team: {{ count }}",
-      "total": "{{ items }} different items · {{ units }} units",
-      "tipPress": "Tap to add it to your team or take it out.",
-      "tipMore": "Tap to add another unit.",
-      "tipFull": "Your team is full. Take an item out to add this one.",
-      "tipRemove": "Tap to take it out of your team.",
-      "tipLocked": "Your data is out of date. Use “try again” above to refresh it.",
-      "type": "Challenge type",
-      "typeAny": "All"
-    },
-    "dock": {
-      "lives": "Lives",
-      "team": "Your team · {{ count }}",
-      "teamHint": "Tap an item of the team to take a unit out.",
-      "teamEmpty": "You have not picked any items yet.",
-      "full": "Your team is full. Take an item out to add another.",
-      "stale": "Your data is out of date. Use “try again” to refresh it before equipping.",
-      "equip": "Equip ({{ count }})",
-      "saveTeam": "Save team",
-      "saving": "Saving..."
-    },
-    "equipErrorTitle": "Could not equip",
-    "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
-    "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
-    "noneToEquipTitle": "You have no items to equip right now",
-    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
-    "reservedIn": "Held by: {{ titles }}",
-    "reservedUnknown": "Held by open attempts"
   },
   "desktopGate": {
     "title": "This section requires a computer",
@@ -26789,9 +26837,7 @@
   "roadmapShell": {
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
-    "streakLost": "No streak yet",
-    "lives": "{{ filled }} of {{ max }} lives",
-    "livesReserved": "reserved: {{ reserved }}"
+    "streakLost": "No streak yet"
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
@@ -27336,13 +27382,15 @@
         "title": "Categories",
         "step1": "Categories group your questions by topic. Each question can have up to 20.",
         "step2": "Before you type, we show the 4 you use most. Type to search all of them, ignoring accents and capitals.",
-        "step3": "If you change only the categories, the question does not get a new version."
+        "step3": "If you change only the categories, the question does not get a new version.",
+        "staff": "They group your questions by topic (up to 20 per question). Type to search them all; changing only the categories does not create a new version."
       },
       "draftVersion": {
         "title": "Version",
         "step1": "A version is the set of questions the AI generated for this request.",
         "step2": "To approve it, none can be pending and at least one has to be approved.",
-        "step3": "An approved version no longer changes: to fix it, open a new version."
+        "step3": "An approved version no longer changes: to fix it, open a new version.",
+        "staff": "The set of questions the AI generated for this request. To approve it, none can be pending and one must be approved; once approved it does not change."
       },
       "draftImport": {
         "title": "Add to the bank",
@@ -30265,7 +30313,7 @@
       "CHALLENGES": "Challenges",
       "COURSES": "Courses",
       "CHAT": "Messages",
-      "MARKET": "Market",
+      "MARKET": "Shop",
       "COMMUNITY": "Community",
       "ACCOUNT": "Account",
       "SYSTEM": "System",
@@ -30283,7 +30331,7 @@
         "ALERTS": "Alerts",
         "BIENESTAR": "Wellbeing",
         "CHAT": "Messages",
-        "MARKET": "Market",
+        "MARKET": "Shop",
         "COMMUNITY": "Community",
         "SYSTEM": "System"
       },
@@ -30506,7 +30554,7 @@
           "ALERTS": "Alerts",
           "BIENESTAR": "Wellbeing",
           "CHAT": "Messages",
-          "MARKET": "Market",
+          "MARKET": "Shop",
           "COMMUNITY": "Community",
           "SYSTEM": "System"
         },
@@ -30686,7 +30734,7 @@
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
         "step3Title": "3. Choose what you want to receive",
-        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Shop, Community or System on each channel. The web always gets them: messages on the chat button and the rest in the bell."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",
@@ -30776,25 +30824,29 @@
         "title": "Challenge title",
         "step1": "The challenge title is its name in the challenge catalog.",
         "step2": "The same challenge can be used in several nodes and courses, and each node has its own name.",
-        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name."
+        "step3": "If you come from a node, the title starts with the node name. Creating the challenge gives the node this title; editing an already linked one preserves the node name.",
+        "staff": "Name of the challenge in the catalog; each node has its own. On creation the node takes this title; editing a linked one keeps the node name."
       },
       "catalog": {
         "title": "Challenge catalog",
         "step1": "The challenge catalog gathers the theoretical and practical challenges you manage, along with their rules, rewards, and status.",
         "step2": "A challenge starts as a draft, needs confirmed content to be published, and moves to archived if removed after publication.",
-        "step3": "From each row's actions you can edit it, check its version history, view attempts by cohort, or share it in the shared catalog depending on its type and status."
+        "step3": "From each row's actions you can edit it, check its version history, view attempts by cohort, or share it in the shared catalog depending on its type and status.",
+        "staff": "The theoretical and practical challenges you manage. They start as drafts, need confirmed content to be published and, if removed, move to archived."
       },
       "challengeForm": {
         "title": "Challenge creation form",
         "step1": "This form defines the general rules, dates, and grading parameters of a theoretical or practical challenge.",
         "step2": "When created it is saved as a draft, and if you later edit an existing challenge, each confirmed change creates a new version.",
-        "step3": "When a challenge is archived or opened in view mode, the form remains read-only."
+        "step3": "When a challenge is archived or opened in view mode, the form remains read-only.",
+        "staff": "Defines the general rules, dates and grading parameters of the challenge. It is saved as a draft; each confirmed change to an existing one creates a version."
       },
       "advancedSettings": {
         "title": "Advanced settings",
         "step1": "Advanced settings let you customize the time per attempt, grading, rewards, item usage, AI assistance, and results visibility.",
         "step2": "All of these sections are optional: as long as you do not change them, the challenge uses the platform's standard values.",
-        "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard."
+        "step3": "You can reset any section to its standard values individually or turn off advanced mode to restore everything to standard.",
+        "staff": "Customizes time per attempt, grading, rewards, items, AI assistance and visibility. It is optional: without changes, the platform standard applies."
       },
       "myAttempts": {
         "title": "My attempts",
@@ -30806,19 +30858,22 @@
         "title": "Shared catalog",
         "step1": "The shared catalog gathers the challenges that other professors published for reuse on the platform, identifying their type and difficulty.",
         "step2": "Each publication shows the version frozen when it was shared and lets you preview its settings and content as applicable.",
-        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original."
+        "step3": "Copying a challenge creates an independent draft in your own catalog so you can edit it without affecting the original.",
+        "staff": "Challenges other professors published for reuse, in the version frozen when shared. Copying one creates an independent draft in your own catalog."
       },
       "marketplacePreviewQuestions": {
         "title": "Questions",
         "step1": "These are the student-visible questions in the shared version of the challenge, with their type, points, and options.",
         "step2": "The preview shows only the statement and answer options, without exposing the correct answers.",
-        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished."
+        "step3": "If the author modified the content after sharing it, the questions stay hidden until the challenge is republished.",
+        "staff": "Questions students see in the shared version, with type, points and options, no correct answers. If the author changes the content, they stay hidden until republished."
       },
       "studentAttempts": {
         "title": "Student attempts",
         "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
         "step2": "Details the score obtained, time spent, attempt number, and opened and submitted dates.",
-        "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result."
+        "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result.",
+        "staff": "Record of the attempts started and submitted by students: score, time, attempt number and dates. Filter by name or student ID and by status."
       }
     }
   },
@@ -30852,46 +30907,54 @@
       "profile": {
         "title": "Execution profile",
         "step1": "A profile is the environment where your challenge's tests run.",
-        "step2": "It sets the image, the time and memory limits and the test types you can add."
+        "step2": "It sets the image, the time and memory limits and the test types you can add.",
+        "staff": "The environment where your challenge's tests run: it sets the time and memory limits and the test types you can add."
       },
       "tests": {
         "title": "Tests",
         "step1": "A test groups challenge tests that are graded together and are worth a part of the 100 points.",
         "step2": "On each submission, the Sandbox runs the tests on the student's code and adds up the score earned in each one.",
-        "step3": "The scores of all the tests must add up to exactly 100."
+        "step3": "Weights are relative: the Sandbox normalizes them so the total is 100, so they do not need to add up to 100.",
+        "staff": "A test groups challenge tests graded together, worth part of the 100 points. On each submission the Sandbox runs them and normalizes the score to 100."
       },
       "scoring": {
         "title": "Scoring mode",
         "step1": "Proportional: the student earns points according to how many methods of the test pass. If 3 of 4 pass, they get 75 %.",
-        "step2": "All or nothing: the test only adds its points if all its methods pass."
+        "step2": "All or nothing: the test only adds its points if all its methods pass.",
+        "staff": "Proportional: earns points by how many of the test's methods pass (3 of 4 = 75%). All or nothing: only earns its points if all methods pass."
       },
       "visibility": {
         "title": "What the student sees",
         "step1": "All the detail: they see each method and whether it passed or failed.",
         "step2": "Only whether it passed or failed: they see the result of the test, without the detail of each method.",
-        "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess."
+        "step3": "Only the score: they see how many points they got. Useful for tests you do not want them to be able to guess.",
+        "staff": "What the student sees: the detail of each method, only whether the test passed or failed, or only the score (useful for tests you do not want guessed)."
       },
       "id": {
         "title": "ID",
         "step1": "The ID identifies the test in the grading.yml and in the result of each submission.",
-        "step2": "It must be unique among the tests and use only letters, numbers, dots, hyphens or underscores."
+        "step2": "It must be unique among the tests and use only letters, numbers, dots, hyphens or underscores.",
+        "staff": "Identifies the test in the grading.yml and in each result. It must be unique and use only letters, numbers, dots, hyphens or underscores."
       },
       "classMethods": {
         "title": "Test class and methods",
         "step1": "The test class is a class of the private tests of the challenge template.",
         "step2": "In \"Methods\" you choose which of that class count for this test.",
-        "step3": "If the class is not in the list, you can type its name by hand."
+        "step3": "If the class is not in the list, you can type its name by hand.",
+        "staff": "The test class is one of the private tests of the challenge template. In “Methods” you choose which ones count; if it is not listed, type its name."
       },
       "limits": {
         "title": "Execution limits",
         "step1": "They are the maximum time and memory each run of the tests gets.",
-        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows."
+        "step2": "Pick one of the preset values or type your own, up to the maximum the profile allows.",
+        "staff": "The maximum time and memory of each test run. Pick a preset value or type your own, up to the maximum the profile allows."
       },
       "target": {
         "title": "Execution target",
         "step1": "It is the CI where the tests of this challenge run: Jenkins or GitHub Actions.",
         "step2": "If you do not choose one, the default target is used.",
-        "step3": "It can change until real student submissions exist; after that it is fixed."
+        "step3": "It can change until real student submissions exist; after that it is fixed.",
+        "staff": "Where the challenge tests run: Jenkins or GitHub Actions. If you do not choose, the default is used; it can change until there are real submissions."
       }
     },
     "timeout": "Time limit",
@@ -30930,6 +30993,7 @@
       "methodsMany": "{{ n }} methods",
       "sandboxValidating": "Sandbox: validating…",
       "sandboxOk": "Sandbox: no errors",
+      "sandboxLocalErrors": "Fix the marked tests: some weights or fields are invalid",
       "sandboxOne": "Sandbox: 1 test with errors",
       "sandboxMany": "Sandbox: {{ n }} tests with errors",
       "sandboxOverlaps": " · tests repeated across tests: {{ n }}"
@@ -31123,7 +31187,7 @@
       },
       "emptyInitial": {
         "title": "There are no tests yet.",
-        "subtitle": "Each test groups suite tests and is worth a share of the 100 points.",
+        "subtitle": "Each test groups suite tests and is worth a share of the grade according to its weight.",
         "byClass": "Create one test for each {{ what }} in the repo",
         "add": "Add a test",
         "import": "Import from file"
@@ -31767,18 +31831,20 @@
       "community": {
         "title": "Community",
         "step1": "The cohort community is a space for discussion and questions between students and teachers.",
-        "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines."
+        "step2": "You can participate in official forums, ask questions, and share solutions following community guidelines.",
+        "staff": "The space for discussion and questions between students and teachers of the course: official forums, questions and shared solutions."
       },
       "moderators": {
         "title": "Moderators",
         "step1": "A moderator is a student of the cohort to whom the teaching team gives permissions to help look after the community.",
         "step2": "They can hide and restore content, resolve reports, close questions, mark them as duplicates and fix titles and tags.",
-        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history."
+        "step3": "They cannot assign other moderators or give the official seal; their assignment can expire or be revoked and stays in the history.",
+        "staff": "A cohort student the teaching team gives permissions to look after the community: hides content, resolves reports and closes questions."
       },
       "answers": {
         "title": "Community answers",
         "step1": "All answers are listed here sorted by score and relevance.",
-        "step2": "The question author or a teacher can mark the answer that solves the issue."
+        "step2": "Only the question author can mark the answer that solves the issue; teachers endorse answers through teacher validation."
       },
       "yourAnswer": {
         "title": "How to answer",
@@ -31793,13 +31859,26 @@
         "title": "Reports",
         "step1": "Each report points at a question, answer or comment someone in the cohort finds inappropriate, with its reason.",
         "step2": "The arrow on the left of each row expands the detail: the whole content, the description of the report, its status, the author and, once decided, who reviewed it, when and why.",
-        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit."
+        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit.",
+        "staff": "Each report flags inappropriate content, with its reason. From the ⋮ menu you can open the thread, hide or restore the content, or reject the report."
       },
       "audit": {
         "title": "Audit",
         "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
         "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
-        "step3": "Teachers, managers and administrators see it; student moderators do not."
+        "step3": "Teachers, managers and administrators see it; student moderators do not.",
+        "staff": "Every moderation action is recorded and cannot be deleted: who did it, with which role and why. Teachers, managers and administrators see it."
+      },
+      "forums": {
+        "title": "Forums management",
+        "step1": "Forums organize course posts into thematic spaces.",
+        "step2": "Use «+ New forum» to create a space and «Reorder forums» to organize the list.",
+        "step3": "An archived forum becomes read-only; only forums without posts can be deleted."
+      },
+      "validation": {
+        "title": "Teacher validation",
+        "step1": "«Validate» certifies with staff endorsement that an answer or resolution is technically correct.",
+        "step2": "The answer receives the «Validated by teacher» badge and is highlighted in the course feed."
       }
     },
     "moderation": {
@@ -34021,7 +34100,7 @@
       },
       "globalEconomy": {
         "title": "Global Economic Balance",
-        "caption": "Marketplace transaction volume and circulating coin supply",
+        "caption": "Shop transaction volume and circulating coin supply",
         "indicatorCol": "Economic Indicator",
         "totalCol": "Platform Total"
       }
@@ -35463,7 +35542,7 @@
         "course": "Courses",
         "organization": "Organization",
         "platform": "Platform",
-        "market": "Market",
+        "market": "Shop",
         "backoffice": "Backoffice"
       },
       "effect": {
@@ -36881,7 +36960,7 @@
     "ranking": "Ranking",
     "profile": "Profile",
     "inventory": "Inventory",
-    "equipment": "Equipment",
+    "equipment": "Backpack",
     "loading": "Loading…",
     "noCourse": "No course selected.",
     "notEnrolled": "You are not enrolled in this course.",
@@ -37094,13 +37173,17 @@
       "empty": "This challenge has no submitted attempts yet.",
       "loadFailed": "We could not load the attempts.",
       "retry": "Retry",
+      "loading": "Loading the attempts…",
       "selectOutdated": "Select the outdated ones",
       "clearSelection": "Clear the selection",
       "selectedCount": "{{ count }} selected",
+      "selectedCountOne": "1 selected",
+      "selectAll": "Select all visible attempts",
       "noneSelected": "If you select none, every outdated attempt is graded again.",
       "column": {
         "select": "Select",
         "student": "Student",
+        "attempt": "Attempt",
         "grade": "Current grade",
         "tests": "Tests",
         "rubric": "Rubric",
@@ -37111,7 +37194,9 @@
       "eligible": "Can be graded again",
       "noGrade": "No grade",
       "selectRow": "Select the attempt of {{ student }}",
-      "unknownStudent": "Unidentified student"
+      "selectRowAttempt": "Select the attempt of {{ student }}, {{ attempt }}",
+      "unknownStudent": "Unidentified student",
+      "studentNumber": "Student number {{ number }}"
     },
     "options": {
       "reasonLabel": "Reason for the retest",
@@ -37147,8 +37232,11 @@
     "batch": {
       "heading": "Result of the retest",
       "running": "Grading the attempts… This screen updates by itself.",
+      "ready": "The batch finished. You can confirm the grades now.",
       "loadFailed": "We could not read the batch.",
       "retry": "Run again",
+      "retryOne": "Run the attempt of {{ student }} again",
+      "retryOneAttempt": "Run the attempt of {{ student }} again, {{ attempt }}",
       "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
       "summary": {
@@ -37164,7 +37252,8 @@
         "awaitingAi": "Waiting for the AI"
       },
       "column": {
-        "student": "Attempt",
+        "student": "Student",
+        "attempt": "Attempt",
         "previous": "Previous grade",
         "proposed": "New grade",
         "change": "Change",
@@ -37202,20 +37291,38 @@
     },
     "ai": {
       "title": "Your authorization to use the AI is needed",
-      "body": "The test results changed, so {{ attempts }} attempts need the AI to score their criteria again. That is {{ calls }} calls in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
-      "authorize": "Authorize {{ calls }} calls",
+      "body": "The test results changed, so the AI criteria of {{ attempts }} must be scored again. It takes {{ calls }} in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
+      "attempts": "{{ count }} attempts",
+      "attemptsOne": "1 attempt",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call",
+      "authorize": "Authorize {{ count }} calls",
+      "authorizeOne": "Authorize 1 call",
       "authorizing": "Authorizing…",
+      "awaiting": "The AI waits for your authorization to score again.",
       "failed": "We could not authorize the spend. Try again.",
       "running": "The AI is scoring the authorized attempts. This screen updates by itself."
     },
     "confirm": {
       "button": "Confirm and apply the grades",
       "title": "Confirm the batch",
-      "message": "{{ ready }} new grades will be applied: {{ rising }} go up, {{ falling }} go down and {{ unchanged }} stay the same. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "message": "New grades: {{ ready }}. Going up: {{ rising }}. Going down: {{ falling }}. Staying the same: {{ unchanged }}. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "result": {
+        "applied": "{{ count }} new grades were applied.",
+        "appliedOne": "1 new grade was applied.",
+        "unchanged": "{{ count }} attempts keep their grade.",
+        "unchangedOne": "1 attempt keeps its grade.",
+        "excluded": "You left out {{ count }} attempts.",
+        "excludedOne": "You left out 1 attempt.",
+        "superseded": "{{ count }} attempts changed meanwhile and were not applied.",
+        "supersededOne": "1 attempt changed meanwhile and was not applied.",
+        "conflict": "{{ count }} attempts could not be applied.",
+        "conflictOne": "1 attempt could not be applied.",
+        "revised": "Students already see that their grades were revised."
+      },
       "cancel": "Not yet",
       "submit": "Apply the grades",
       "submitting": "Applying…",
-      "done": "The grades were applied. Students already see that they were revised.",
       "failed": "We could not confirm the batch. Check its state and try again.",
       "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
       "nothing": "There are no new grades to apply."
@@ -37227,10 +37334,34 @@
       "times": "Your grade was revised {{ count }} times. The latest one is the one that counts.",
       "keepsHistory": "Your submission did not change: it is the same one you sent. The previous grade is kept in the history."
     },
+    "attempt": {
+      "ordinal": "Attempt {{ ordinal }}",
+      "ordinalOf": "Attempt {{ ordinal }} of {{ total }}",
+      "submitted": "submitted on {{ date }}",
+      "countsForGrade": "Counts for the grade"
+    },
+    "batches": {
+      "heading": "Retest batches",
+      "caption": "Batches requested for this challenge, newest first",
+      "column": {
+        "status": "Status",
+        "requestedAt": "Requested",
+        "reason": "Reason",
+        "open": "Open"
+      },
+      "status": {
+        "open": "Open",
+        "confirmed": "Confirmed"
+      },
+      "openOne": "Open the batch of {{ date }}",
+      "current": "You are seeing it",
+      "back": "Back to the attempts"
+    },
     "back": "Back to the challenge",
     "notice": {
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
+      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can grade it again; nothing changes until you confirm.",
       "action": "Retest attempts",
       "open": "Retest attempts"
     }
@@ -38165,6 +38296,7 @@
     },
     "actions": {
       "addToCourse": "Add to the course",
+      "nextBlocked": "Fill in the required fields of this step to continue.",
       "back": "Back",
       "save": "Save"
     },
@@ -38442,7 +38574,7 @@
     "expirationHours": "Availability window (hours)",
     "expirationHoursHint": "Hours the chest remains available to be opened before expiring.",
     "infoCalloutTitle": "Spawn and automatic desynchronization",
-    "infoCalloutBody": "The chest will be available in the market of all course islands. Opening it on any island consumes the student's attempt. To prevent students from sharing the same unlock schedule, the system applies a continuous deterministic jitter (±25%) per student.",
+    "infoCalloutBody": "The chest will be available in the shop of all course islands. Opening it on any island consumes the student's attempt. To prevent students from sharing the same unlock schedule, the system applies a continuous deterministic jitter (±25%) per student.",
     "savedToast": "Chest configuration saved successfully.",
     "saveError": "Could not save chest configuration. Check your connection and try again.",
     "loadErrorTitle": "Error loading configuration",
@@ -38520,6 +38652,9 @@
       },
       "ai-usage": {
         "title": "AI usage"
+      },
+      "community": {
+        "title": "Community"
       }
     },
     "guides": {
@@ -39098,9 +39233,9 @@
       },
       "dashboards": {
         "title": "Dashboards",
-        "goal": "see the general indicators of the platform about users, courses, economy and market.",
+        "goal": "see the general indicators of the platform about users, courses, economy and shop.",
         "location": "Backoffice › Reports and audit › Dashboards",
-        "tip": "The period cannot include future dates. The data comes from the Users, Courses, Accounting and Market services.",
+        "tip": "The period cannot include future dates. The data comes from the Users, Courses, Accounting and Shop services.",
         "areas": {
           "0": {
             "title": "Users",
@@ -39115,7 +39250,7 @@
             "body": "The coins in circulation, issued and spent, and the lives of the students, compared by course."
           },
           "3": {
-            "title": "Market",
+            "title": "Shop",
             "body": "The coins spent on purchases, the confirmed and failed orders, and the courses with sales."
           }
         },
@@ -39543,6 +39678,106 @@
           "2": {
             "title": "Check the latency",
             "body": "A high p95 means that some calls take a long time. Domains without calls do not appear."
+          }
+        }
+      },
+      "community-search-feed": {
+        "title": "How to search and browse posts",
+        "goal": "find questions from your cohort and locate those that already have answers.",
+        "tip": "«Resolved» means the author accepted an answer. The «Validated by teacher» badge indicates the course staff endorsed it.",
+        "steps": {
+          "0": {
+            "title": "Go to your course community",
+            "body": "Open your course and go to the «Community» section."
+          },
+          "1": {
+            "title": "Search questions",
+            "body": "Type in «Search questions». It searches for complete words in titles and content."
+          },
+          "2": {
+            "title": "Filter",
+            "body": "Under «Filters» choose «Forum», «Tag», and «Status» (All, Featured, Answered, Unanswered, Resolutions). Applied filters appear as chips; «Clear filters» removes them all."
+          },
+          "3": {
+            "title": "Change view",
+            "body": "Under «Explore» choose, for example, Popular, Recent, or Unanswered."
+          },
+          "4": {
+            "title": "Open a post",
+            "body": "Click its title to view the full thread."
+          }
+        }
+      },
+      "community-ask-question": {
+        "title": "How to ask a question and attach files",
+        "goal": "share a question with your cohort, with supporting code or screenshots.",
+        "tip": "Before asking, search to see if someone already asked the same question. If a question duplicates another, moderation can mark it as duplicate.",
+        "steps": {
+          "0": {
+            "title": "Start your question",
+            "body": "Click «Ask»."
+          },
+          "1": {
+            "title": "Choose the forum",
+            "body": "Select the «Destination forum»."
+          },
+          "2": {
+            "title": "Write title and content",
+            "body": "The title must be between 10 and 255 characters. The content supports Markdown and has a «Preview» tab."
+          },
+          "3": {
+            "title": "Add tags and attachments",
+            "body": "Up to 5 optional tags, separated by commas or Enter. You can attach up to 10 files of up to 5 MB each (.java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg)."
+          },
+          "4": {
+            "title": "Publish your question",
+            "body": "Click «Publish question». You can also choose «Challenge resolution» if you want to share a solution to a completed challenge."
+          }
+        }
+      },
+      "community-interact-thread": {
+        "title": "How to reply, comment, vote, and accept an answer",
+        "goal": "help your peers and highlight useful answers.",
+        "tip": "You cannot vote on your own content. In a closed post, new answers are not accepted, and in a locked post, votes are not accepted either.",
+        "steps": {
+          "0": {
+            "title": "Reply",
+            "body": "Under «Join the conversation», write your answer and click «Publish answer»."
+          },
+          "1": {
+            "title": "Comment",
+            "body": "Use «Comment» to ask for a brief clarification about the question or an answer."
+          },
+          "2": {
+            "title": "Vote",
+            "body": "Use «Upvote» or «Downvote». Clicking again removes your vote."
+          },
+          "3": {
+            "title": "Accept solution",
+            "body": "If the question is yours, click «Accept answer» on the one that resolved your query."
+          }
+        }
+      },
+      "community-report-content": {
+        "title": "How to report inappropriate content",
+        "goal": "notify moderation when content violates community guidelines.",
+        "tip": "The author and the rest of the cohort do not see who reported, but moderation does. You cannot report the same content twice.",
+        "steps": {
+          "0": {
+            "title": "Click «Report»",
+            "body": "Click «Report» on the question, answer, or comment."
+          },
+          "1": {
+            "title": "Choose the reason",
+            "body": "Choose between Spam, Offensive, Duplicate, Inappropriate, or Other."
+          },
+          "2": {
+            "title": "Describe what happened",
+            "body": "The description is required if you select «Other»."
+          },
+          "3": {
+            "title": "Send report",
+            "body": "Click «Send». You will see the message «Thank you, we will review it»."
           }
         }
       }

@@ -22,7 +22,6 @@
     "cor": "#1E88E5",
     "etiquetas": ["web", "angular", "spring-boot"],
     "visibilidade": "PRIVADA",
-    "organizacaoGit": "tpi-programacion-iv",
     "iaHabilitada": true,
     "professores": ["docente@example.edu"]
   },

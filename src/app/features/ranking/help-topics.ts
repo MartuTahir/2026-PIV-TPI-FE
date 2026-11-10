@@ -9,5 +9,6 @@ export const RANKING_HELP_TOPICS: Readonly<Record<'promo', HelpTopic>> = {
     id: 'promo',
     titleKey: 'ranking.help.promo.title',
     stepKeys: ['ranking.help.promo.step1', 'ranking.help.promo.step2', 'ranking.help.promo.step3'],
+    staffKey: 'ranking.help.promo.staff',
   },
 };
