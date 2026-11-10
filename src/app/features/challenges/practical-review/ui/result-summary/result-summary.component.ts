@@ -14,6 +14,7 @@ import { GenericButtonStyle, GenericItemIcon, GenericStatusIcon } from '@2026-p4
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
+import { MAX_STREAK_LENGTH } from '../../../courses/data-access/course-streaks.view';
 
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import {
@@ -474,22 +475,24 @@ export class ResultSummaryComponent {
   });
 
   private streakUnit(streak: StreakBoostModifier): string {
+    const streakLength = Math.min(streak.streakLength, MAX_STREAK_LENGTH);
     return this.t(
       streak.type === 'DAILY_STREAK_BOOST'
-        ? streak.streakLength === 1
+        ? streakLength === 1
           ? 'streakDayOne'
           : 'streakDayOther'
-        : streak.streakLength === 1
+        : streakLength === 1
           ? 'streakChallengeOne'
           : 'streakChallengeOther',
     );
   }
 
   private streakLabel(streak: StreakBoostModifier): string {
+    const streakLength = Math.min(streak.streakLength, MAX_STREAK_LENGTH);
     return this.t(
       streak.type === 'DAILY_STREAK_BOOST' ? 'streakDailyBoost' : 'streakChallengeBoost',
       {
-        count: this.regional.number(streak.streakLength, '1.0-0'),
+        count: this.regional.number(streakLength, '1.0-0'),
         percent: this.regional.number(streak.boostPercent, '1.0-2'),
         unit: this.streakUnit(streak),
       },

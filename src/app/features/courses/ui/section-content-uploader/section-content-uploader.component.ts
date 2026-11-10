@@ -103,6 +103,7 @@ export class SectionContentUploaderComponent {
   onTypeChange(value: string): void {
     this.selectedType.set(value as AllowedContentType);
     this.validationError.set('');
+    this.titleError.set('');
   }
 
   selectFiles(files: File[]): void {
@@ -191,7 +192,7 @@ export class SectionContentUploaderComponent {
       this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
     } else if (title.length > this.titleMaxLength) {
       this.titleError.set(
-        this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength }),
+        this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength }),
       );
     } else {
       this.titleError.set('');

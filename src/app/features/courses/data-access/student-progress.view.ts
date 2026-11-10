@@ -1,4 +1,5 @@
 import { BlockState, RequestLike, blockStateOf } from '../../../core/utils/block-state';
+import { MAX_STREAK_LENGTH } from './course-streaks.view';
 
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { CourseBalance } from '../../accounting/data-access/accounting.models';
@@ -156,8 +157,8 @@ export function roadmapProgress(progress: Progress | null | undefined): RoadmapP
   const lockedNodes = progress.nodes.filter(node => node.status === 'locked').length;
   return {
     xpTotal: progress.xpTotal,
-    currentStreak: progress.currentStreak,
-    maxStreak: progress.maxStreak,
+    currentStreak: Math.min(progress.currentStreak, MAX_STREAK_LENGTH),
+    maxStreak: Math.min(progress.maxStreak, MAX_STREAK_LENGTH),
     totalNodes,
     completedNodes,
     lockedNodes,

@@ -19901,6 +19901,7 @@
       "title": "Section resources",
       "subtitle": "Publish files, links or external videos for students.",
       "errorTitle": "Couldn't complete the operation",
+      "titleTooLong": "The name has reached the limit of {{ max }} characters.",
       "publishing": "Publishing resource",
       "uploadingHint": "We're uploading and confirming the resource. Don't close this page.",
       "addTitle": "Add a resource",
@@ -23220,6 +23221,7 @@
         "dayRule": "Choose how a day is completed.",
         "positive": "Enter a whole number greater than zero.",
         "nonNegative": "Enter a whole number greater than or equal to zero.",
+        "maximum": "The maximum streak length is 100.",
         "server": "Check this field and save again."
       },
       "errors": {
@@ -25449,6 +25451,7 @@
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
     "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes",
     "deleteDependentsLead": "These nodes need it to open:",
+    "deleteNoDependents": "No nodes depend on this anymore. Close this notice and try deleting it again.",
     "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a rule group, it is not removed from there.",
     "deleteAnyway": "Remove anyway",
     "editDependents": "Edit dependents",

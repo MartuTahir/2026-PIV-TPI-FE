@@ -181,7 +181,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                   [label]="'courses.settingsForm.displayName' | t"
                   [placeholder]="'courses.settingsForm.displayNamePlaceholder' | t"
                   [maxlength]="displayNameMaxLength"
-                  [error]="displayNameError()"
+                  [error]="displayNameError() || limitReachedMessage(displayName(), displayNameMaxLength)"
                   [disabled]="locked()"
                   [(value)]="displayName"
                 />
@@ -227,6 +227,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [label]="'courses.settingsForm.shortDescription' | t"
                 [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
                 [maxLength]="shortDescriptionMaxLength"
+                [error]="shortDescriptionError() || limitReachedMessage(shortDescription(), shortDescriptionMaxLength)"
                 [showCount]="true"
                 [rows]="2"
                 [disabled]="locked()"
@@ -237,6 +238,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [label]="'courses.settingsForm.longDescription' | t"
                 [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
                 [maxLength]="longDescriptionMaxLength"
+                [error]="longDescriptionError() || limitReachedMessage(longDescription(), longDescriptionMaxLength)"
                 [showCount]="true"
                 [rows]="3"
                 [disabled]="locked()"
@@ -250,7 +252,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
                 [maxlength]="tagsMaxLength"
                 [hint]="tagsHint()"
-                [error]="tagsError()"
+                [error]="tagsError() || limitReachedMessage(tags(), tagsMaxLength)"
                 [disabled]="locked()"
                 [(value)]="tags"
               />
@@ -718,6 +720,24 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  readonly shortDescriptionError = computed(() => {
+    this.i18n.lang();
+    return this.shortDescription().length >= SHORT_DESCRIPTION_MAX_LENGTH
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', {
+          max: SHORT_DESCRIPTION_MAX_LENGTH,
+        })
+      : '';
+  });
+
+  readonly longDescriptionError = computed(() => {
+    this.i18n.lang();
+    return this.longDescription().length >= LONG_DESCRIPTION_MAX_LENGTH
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', {
+          max: LONG_DESCRIPTION_MAX_LENGTH,
+        })
+      : '';
+  });
+
   readonly datesError = computed(() => {
     this.i18n.lang();
     const start = this.startDate();
@@ -750,6 +770,13 @@ export class CohortSettingsFormComponent {
     this.i18n.lang();
     return validateCohortTags(this.tags(), (k, p) => this.i18n.t(k, p));
   });
+
+  /** Warns at the visible maximum while keeping each field's native character limit. */
+  limitReachedMessage(value: string, max: number): string {
+    if (value.length < max) return '';
+    this.i18n.lang();
+    return this.i18n.t('courses.settingsForm.errors.maxLength', { max });
+  }
 
   readonly enrollmentDatesError = computed(() => {
     this.i18n.lang();
@@ -851,7 +878,14 @@ export class CohortSettingsFormComponent {
   /** Sections that hold at least one field with an error. */
   readonly invalidSections = computed<ReadonlySet<CohortSettingsSection>>(() => {
     const invalid = new Set<CohortSettingsSection>();
-    if (this.displayNameError() || this.tagsError()) invalid.add('general');
+    if (
+      this.displayNameError() ||
+      this.shortDescriptionError() ||
+      this.longDescriptionError() ||
+      this.tagsError()
+    ) {
+      invalid.add('general');
+    }
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
     if (
       this.enrollmentDatesError() ||

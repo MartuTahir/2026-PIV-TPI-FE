@@ -1,5 +1,6 @@
 import { I18nParams, I18nPort } from '../../../core/i18n';
 import { RegionalFormatService } from '../../../core/format';
+import { MAX_STREAK_LENGTH } from '../../courses/data-access/course-streaks.view';
 import {
   ExperienceModifier,
   MotorExperienceBreakdown,
@@ -66,7 +67,8 @@ export function experienceBreakdownLines(
   const { baseLabelKey = `${KEY}.baseExperience`, rowLabel } = options;
   if (!breakdown) return [];
   const t = (key: string, params?: I18nParams): string => i18n.t(`${KEY}.${key}`, params);
-  const count = (value: number): string => regional.number(value, '1.0-0');
+  const count = (value: number): string =>
+    regional.number(Math.min(value, MAX_STREAK_LENGTH), '1.0-0');
   const signed = (value: number): string => {
     const formatted = regional.number(value, '1.0-0');
     return value > 0 ? `+${formatted}` : formatted;
@@ -135,11 +137,12 @@ export function experienceBreakdownLines(
       case 'CHALLENGE_STREAK_BOOST': {
         if (modifier.bonusXp === 0) break;
         const daily = modifier.type === 'DAILY_STREAK_BOOST';
+        const streakLength = Math.min(modifier.streakLength, MAX_STREAK_LENGTH);
         const unit = daily
-          ? modifier.streakLength === 1
+          ? streakLength === 1
             ? 'streakDayOne'
             : 'streakDayOther'
-          : modifier.streakLength === 1
+          : streakLength === 1
             ? 'streakChallengeOne'
             : 'streakChallengeOther';
         lines.push({

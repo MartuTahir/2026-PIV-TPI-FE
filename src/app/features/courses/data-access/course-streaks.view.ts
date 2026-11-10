@@ -1,6 +1,7 @@
 import { CohortStreakSettings, CourseStreakProgress, StreakReward } from './course-streaks.models';
 
 export const STREAK_GROUPS = ['dailyGoal', 'dailyStreak', 'challengeStreak'] as const;
+export const MAX_STREAK_LENGTH = 100;
 export type StreakSettingsGroup = (typeof STREAK_GROUPS)[number];
 export type StreakNumericField =
   | 'targetChallenges'
@@ -43,6 +44,12 @@ const POSITIVE_FIELDS: readonly StreakNumericField[] = [
 
 export function streakFieldMinimum(field: StreakNumericField): number {
   return POSITIVE_FIELDS.includes(field) ? 1 : 0;
+}
+
+export function streakFieldMaximum(field: StreakNumericField): number | undefined {
+  return ['minDays', 'minChallenges', 'boostEveryDays', 'boostEveryChallenges'].includes(field)
+    ? MAX_STREAK_LENGTH
+    : undefined;
 }
 
 /** Keep empty numeric inputs empty until validation, rather than silently converting them to zero. */
@@ -98,11 +105,19 @@ export function streakSettingsErrors(draft: StreakSettingsDraft): Record<string,
       const normalized = raw.trim();
       const number = Number(normalized);
       const minimum = streakFieldMinimum(field);
-      if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(number) || number < minimum) {
+      const maximum = streakFieldMaximum(field);
+      if (
+        !/^\d+$/.test(normalized) ||
+        !Number.isSafeInteger(number) ||
+        number < minimum ||
+        (maximum !== undefined && number > maximum)
+      ) {
         errors[`${group}.${field}`] =
-          minimum === 1
-            ? 'courses.streaks.validation.positive'
-            : 'courses.streaks.validation.nonNegative';
+          maximum !== undefined && number > maximum
+            ? 'courses.streaks.validation.maximum'
+            : minimum === 1
+              ? 'courses.streaks.validation.positive'
+              : 'courses.streaks.validation.nonNegative';
       }
     }
   }
@@ -176,12 +191,13 @@ export function courseStreakBlocks(
     const daily = progress.daily;
     blocks.push({
       kind: 'daily',
-      count: daily.days,
-      target: daily.minDays,
+      count: Math.min(daily.days, MAX_STREAK_LENGTH),
+      target: Math.min(daily.minDays, MAX_STREAK_LENGTH),
       claimedToday: daily.claimedToday,
       dayRule: daily.dayRule,
       boostPercent: daily.boostPercent,
-      nextBoostAt: daily.nextBoostAtDays > 0 ? daily.nextBoostAtDays : null,
+      nextBoostAt:
+        daily.nextBoostAtDays > 0 ? Math.min(daily.nextBoostAtDays, MAX_STREAK_LENGTH) : null,
       bonusXp: daily.bonusXp,
       bonusCoins: daily.bonusCoins,
     });
@@ -190,12 +206,15 @@ export function courseStreakBlocks(
     const challenges = progress.challenges;
     blocks.push({
       kind: 'challenges',
-      count: challenges.count,
-      target: challenges.minChallenges,
+      count: Math.min(challenges.count, MAX_STREAK_LENGTH),
+      target: Math.min(challenges.minChallenges, MAX_STREAK_LENGTH),
       claimedToday: null,
       dayRule: null,
       boostPercent: challenges.boostPercent,
-      nextBoostAt: challenges.nextBoostAtCount > 0 ? challenges.nextBoostAtCount : null,
+      nextBoostAt:
+        challenges.nextBoostAtCount > 0
+          ? Math.min(challenges.nextBoostAtCount, MAX_STREAK_LENGTH)
+          : null,
       bonusXp: challenges.bonusXp,
       bonusCoins: challenges.bonusCoins,
     });

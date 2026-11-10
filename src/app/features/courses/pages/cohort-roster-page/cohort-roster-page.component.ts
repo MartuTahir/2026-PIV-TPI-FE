@@ -148,23 +148,24 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
           <app-roster-table [students]="students()" />
 
           @if (totalPages() > 1) {
-            <generic-pagination
-              appAnnouncePagination
-              class="pagination"
-              [page]="page()"
-              (pageChange)="goToPage($event)"
-              [pageSize]="pageSize()"
-              [pageSizeOptions]="[]"
-              [total]="totalElements()"
-              [noun]="'courses.roster.paginationNoun' | t"
-              [showingLabel]="'common.pagination.showing' | t"
-              [ofLabel]="'common.pagination.of' | t"
-              [pageSizeLabel]="'common.pagination.pageSize' | t"
-              [navLabel]="'common.pagination.nav' | t"
-              [previousLabel]="'common.pagination.previous' | t"
-              [nextLabel]="'common.pagination.next' | t"
-              [pageLabel]="'common.pagination.page' | t"
-            />
+            <div class="pagination">
+              <generic-pagination
+                appAnnouncePagination
+                [page]="page()"
+                (pageChange)="goToPage($event)"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="[]"
+                [total]="totalElements()"
+                [noun]="'courses.roster.paginationNoun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+              />
+            </div>
           }
         }
       </main>
@@ -278,8 +279,9 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
     }
 
     .pagination {
-      display: block;
-      margin-top: 1.5rem;
+      display: flex;
+      justify-content: center;
+      padding-block: var(--space-4);
     }
 
     @media (max-width: 40rem) {

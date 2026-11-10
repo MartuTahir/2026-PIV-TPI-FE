@@ -164,7 +164,8 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
               [value]="title()"
               [maxlength]="titleMaxLength"
               [hint]="titleHint()"
-              (valueChange)="title.set($event)"
+              [error]="titleError()"
+              (valueChange)="updateTitle($event)"
             />
             <generic-input
               label="URL"
@@ -402,11 +403,21 @@ export class SectionResourcesEditorComponent {
   readonly title = signal('');
   readonly titleMaxLength = CONTENT_TITLE_MAX_LENGTH;
   readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
+  readonly titleError = signal('');
   readonly externalUrl = signal('');
   readonly youtubeNotice = signal<YouTubeLinkNotice | null>(null);
   readonly youtubeNoticeTitle = youTubeNoticeTitleKey;
   readonly youtubeNoticeBody = youTubeNoticeBodyKey;
   private autoSwitched = false;
+
+  updateTitle(value: string): void {
+    this.title.set(value);
+    this.titleError.set(
+      value.length >= this.titleMaxLength
+        ? this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength })
+        : '',
+    );
+  }
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     const kinds: readonly Exclude<ResourceKind, 'HTML_PAGE'>[] = this.allowRepository()
@@ -520,6 +531,18 @@ export class SectionResourcesEditorComponent {
   submitExternal(): void {
     const type = this.selectedType();
     if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') return;
+    const title = this.title().trim();
+    if (!title) {
+      this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
+      return;
+    }
+    if (title.length > this.titleMaxLength) {
+      this.titleError.set(
+        this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength }),
+      );
+      return;
+    }
+    this.titleError.set('');
     const resolution = resolveExternalContent(type, this.externalUrl());
     if (resolution.kind === 'blocked') {
       this.youtubeNotice.set({ kind: 'not-a-video' });
@@ -529,7 +552,7 @@ export class SectionResourcesEditorComponent {
     this.externalUrl.set(resolution.url);
     this.externalSubmitted.emit({
       type: resolution.type,
-      title: this.title().trim(),
+      title,
       externalUrl: resolution.url,
     });
   }

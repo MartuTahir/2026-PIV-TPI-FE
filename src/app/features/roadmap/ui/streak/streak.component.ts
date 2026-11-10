@@ -1,6 +1,7 @@
 import { Component, inject, input } from '@angular/core';
 import { GenericStreakFlame } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { MAX_STREAK_LENGTH } from '../../../courses/data-access/course-streaks.view';
 
 /**
  * Streak HUD: current streak via the institutional `generic-streak-flame`
@@ -34,8 +35,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   `,
 })
 export class StreakComponent {
-  readonly current = input(0);
-  readonly max = input(0);
+  private readonly currentInput = input(0, { alias: 'current' });
+  private readonly maxInput = input(0, { alias: 'max' });
+  readonly current = () => Math.min(this.currentInput(), MAX_STREAK_LENGTH);
+  readonly max = () => Math.min(this.maxInput(), MAX_STREAK_LENGTH);
 
   private readonly i18n = inject(I18nPort);
 

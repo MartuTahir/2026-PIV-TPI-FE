@@ -18,6 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { MAX_STREAK_LENGTH } from '../../data-access/course-streaks.view';
 
 /** One number of a summary line: its name and its value, already formatted. */
 export interface ProgressFact {
@@ -128,12 +129,12 @@ export class StudentProgressViewComponent {
         {
           key: 'streak',
           label: this.i18n.t(`${KEYS}.roadmap.streak`),
-          value: days(roadmap.currentStreak),
+          value: days(Math.min(roadmap.currentStreak, MAX_STREAK_LENGTH)),
         },
         {
           key: 'bestStreak',
           label: this.i18n.t(`${KEYS}.activity.bestStreak`),
-          value: days(roadmap.maxStreak),
+          value: days(Math.min(roadmap.maxStreak, MAX_STREAK_LENGTH)),
         },
       );
     }

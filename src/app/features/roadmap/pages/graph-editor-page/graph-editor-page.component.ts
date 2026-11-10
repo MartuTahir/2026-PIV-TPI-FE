@@ -126,6 +126,7 @@ import { nodeMoveViolations } from '../../domain/semantic-move';
 import { roadmapErrorMessage } from '../../data-access/roadmap/roadmap-error-message';
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
 import { isRuleGroup, ruleLeavesTyped, validateRule } from '../../domain/rule-tree';
+import { requirersOf } from '../../domain/node-requirers';
 import {
   CatalogManageService,
   mapOffer,
@@ -1058,20 +1059,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly nodesByIdForDeletion = computed(() => this.nodesById().get(this.deletingNodeId() ?? ''));
   readonly nodeDependents = computed(() => {
     const id = this.deletingNodeId();
-    const ids = new Set(
-      this.relations()
-        .filter(
-          relation =>
-            relation.kind === 'requires' &&
-            relation.sourceKind !== 'section' &&
-            relation.targetKind !== 'section' &&
-            relation.sourceId === id &&
-            relation.targetId !== id,
-        )
-        .map(relation => relation.targetId),
-    );
-    return [...ids]
-      .map(dependentId => this.nodesById().get(dependentId))
+    return requirersOf(this.store.sections(), this.store.connections(), id ?? '')
+      .map(activity => this.nodesById().get(activity.id))
       .filter((node): node is EditorNode => !!node);
   });
   /** Units whose rule requires the node being deleted: they also lose a requirement. */
@@ -1194,7 +1183,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   editNodeDependents(): void {
     const id = this.deletingNodeId();
     const dependents = this.deleteDependents();
-    if (!id || !dependents.length || this.editingNodeSaving()) return;
+    if (!id || this.editingNodeSaving()) return;
+    if (!dependents.length) {
+      this.nodeDeleteError.set(this.i18n.t('courseMap.deleteNoDependents'));
+      return;
+    }
     const back = this.router.createUrlTree([], {
       relativeTo: this.route,
       queryParams: { select: id, roadmap: this.store.roadmapId() },

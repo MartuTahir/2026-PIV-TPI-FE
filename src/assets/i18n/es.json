@@ -19901,6 +19901,7 @@
       "title": "Recursos de la sección",
       "subtitle": "Publicá archivos, enlaces o videos externos para los estudiantes.",
       "errorTitle": "No se pudo completar la operación",
+      "titleTooLong": "El nombre alcanzó el límite de {{ max }} caracteres.",
       "publishing": "Publicando recurso",
       "uploadingHint": "Estamos subiendo y confirmando el recurso. No cierres esta página.",
       "addTitle": "Agregar un recurso",
@@ -23220,6 +23221,7 @@
         "dayRule": "Elegí cómo se completa un día.",
         "positive": "Ingresá un número entero mayor que cero.",
         "nonNegative": "Ingresá un número entero igual o mayor que cero.",
+        "maximum": "El máximo permitido para una racha es 100.",
         "server": "Revisá este campo y volvé a guardar."
       },
       "errors": {
@@ -25449,6 +25451,7 @@
     "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
     "deleteDependentsTitle": "«{{ name }}» es prerrequisito de otros nodos",
     "deleteDependentsLead": "Estos nodos lo piden para abrirse:",
+    "deleteNoDependents": "Ya no hay nodos que dependan de este. Cerrá este aviso e intentá eliminarlo de nuevo.",
     "deleteDependentsAnywayNote": "Podés editar sus reglas primero: te llevamos a cada una y después volvés acá. O borrarlo igual: se quita de los prerrequisitos simples de esos nodos; si alguno lo usa dentro de un grupo de reglas, ahí no se quita.",
     "deleteAnyway": "Borrar igual",
     "editDependents": "Editar dependientes",

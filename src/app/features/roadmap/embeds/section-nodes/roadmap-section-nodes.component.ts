@@ -26,6 +26,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
@@ -102,6 +103,7 @@ import {
   type RuleCandidate,
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
+import { requirersOf } from '../../domain/node-requirers';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
@@ -256,6 +258,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
@@ -470,6 +473,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
+  readonly removalNotice = signal('');
 
   /** Material getting a new version (a file, a link or a video), or null while none is. */
   readonly replacingResource = signal<SectionResource | null>(null);
@@ -1359,6 +1363,7 @@ export class RoadmapSectionNodesComponent {
    * names them, to edit their rules first or remove it anyway.
    */
   removeRow(row: NodeRow): void {
+    this.removalNotice.set('');
     if (row.kind === 'node') {
       const unit = this.unit();
       if (!unit) return;
@@ -1372,14 +1377,10 @@ export class RoadmapSectionNodesComponent {
 
   /** Nodes whose rule requires `nodeId`, in course order: what blocks a clean removal. */
   dependentsOf(nodeId: string): { id: string; name: string }[] {
-    const dependents = new Set(
-      connectionsWithoutBoundary(this.store.sections(), this.store.connections())
-        .filter(connection => connection.nodeOriginId === nodeId)
-        .map(connection => connection.nodeDestinationId),
-    );
-    return activitiesOf(this.store.sections())
-      .filter(activity => dependents.has(activity.id))
-      .map(activity => ({ id: activity.id, name: activity.name }));
+    return requirersOf(this.store.sections(), this.store.connections(), nodeId).map(activity => ({
+      id: activity.id,
+      name: activity.name,
+    }));
   }
 
   /**
@@ -1390,8 +1391,12 @@ export class RoadmapSectionNodesComponent {
     if (row.kind !== 'node') return;
     const dependents = this.dependentsOf(row.node.id);
     const course = this.store.courseCohortId();
+    if (!course) return;
+    if (dependents.length === 0) {
+      this.removalNotice.set(this.i18n.t('courseMap.deleteNoDependents'));
+      return;
+    }
     this.pendingRemoval.set(null);
-    if (!course || dependents.length === 0) return;
     const first = dependents.reduceRight<string>(
       (next, dependent) =>
         this.router.serializeUrl(
@@ -1435,6 +1440,7 @@ export class RoadmapSectionNodesComponent {
   /** Closes the removal confirmation without touching anything. */
   cancelRemoval(): void {
     this.pendingRemoval.set(null);
+    this.removalNotice.set('');
   }
 
   /** Removes the node or deletes the material the confirmation was about. */
