@@ -76,6 +76,8 @@ export class PersonPickerComponent {
   private readonly found = signal<readonly Person[]>([]);
   private readonly chosen = signal<Person | null>(null);
   private readonly searched = signal(false);
+  /** The search itself failed: the list says so instead of "nobody found". */
+  private readonly failed = signal(false);
   /** A new round builds a fresh combobox: the next person starts from an empty search. */
   protected readonly round = signal(0);
 
@@ -101,6 +103,7 @@ export class PersonPickerComponent {
 
   protected readonly emptyText = computed(() => {
     this.i18n.lang();
+    if (this.failed()) return this.i18n.t('privacy.people.failed');
     return this.i18n.t(this.searched() ? 'privacy.people.none' : 'privacy.people.typeMore');
   });
 
@@ -118,10 +121,12 @@ export class PersonPickerComponent {
         this.search.search(this.scope(), query).subscribe({
           next: people => {
             this.found.set(people);
+            this.failed.set(false);
             this.searched.set(true);
           },
           error: () => {
             this.found.set([]);
+            this.failed.set(true);
             this.searched.set(true);
           },
         });

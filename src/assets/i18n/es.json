@@ -40663,7 +40663,8 @@
         "PROFESSOR": "Docente",
         "GESTOR": "Gestor",
         "ADMIN": "Administrador"
-      }
+      },
+      "failed": "No pudimos buscar en este momento. Probá de nuevo."
     }
   }
 }
