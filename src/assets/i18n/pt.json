@@ -28872,7 +28872,6 @@
     "verifyFailedTitle": "Não foi possível verificar o repositório",
     "verifyFailedBody": "Não conseguimos comparar seu template com o repositório recém-criado. Tente de novo para poder salvar.",
     "baselineUpdated": "O repositório tinha alterações em relação ao template inicial. Atualizamos a base e mantivemos suas edições.",
-    "baselineUpdatedTitle": "Atualizamos a base do repositório",
     "conflictTitle": "Verifique esses arquivos",
     "conflictBody": "O repositório e seu rascunho modificaram esses arquivos de forma diferente. Mantivemos a sua versão. Se preferir a do repositório, escolha-a aqui abaixo.",
     "conflictFiles": "Arquivos conflitantes",
