@@ -416,13 +416,13 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Vencida');
     });
 
-    it('asks the server for the newest first page of ten, with no filter', async () => {
+    it('asks the server for the newest first page of twelve cards, with no filter', async () => {
       await renderOffers();
 
       expect(Object.fromEntries(lastListQuery())).toEqual({
         sort: 'recent',
         page: '0',
-        size: '10',
+        size: '12',
       });
     });
 
@@ -700,6 +700,7 @@ describe('CatalogManagePageComponent', () => {
 
       buttonNamed('Lista')?.click();
       fixture.detectChanges();
+      await settle();
 
       expect(element().querySelectorAll('.row').length).toBe(3);
       expect(localStorage.getItem(VIEW_KEY)).toBe('list');
@@ -731,11 +732,13 @@ describe('CatalogManagePageComponent', () => {
 
       fixture.componentInstance.view.set('list');
       fixture.detectChanges();
+      await settle();
       expect(element().querySelectorAll('.row').length).toBe(3);
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
 
       fixture.componentInstance.view.set('cards');
       fixture.detectChanges();
+      await settle();
       expect(element().querySelector('.row')).toBeNull();
     });
   });

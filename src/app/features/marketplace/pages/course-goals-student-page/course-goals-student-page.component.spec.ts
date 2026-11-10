@@ -81,11 +81,19 @@ describe('CourseGoalsStudentPageComponent', () => {
         provideMarketHeaderTesting(signal(undefined), vi.fn()),
         {
           provide: CourseGoalsStudentService,
-          useValue: { list, get: () => ({ hasValue: () => false }) },
+          useValue: {
+            list,
+            get: (): { hasValue: () => boolean } => ({ hasValue: (): boolean => false }),
+          },
         },
         {
           provide: MarketplaceService,
-          useValue: { allOffers: () => ({ value: () => [], error: () => undefined }) },
+          useValue: {
+            allOffers: (): { value: () => never[]; error: () => undefined } => ({
+              value: (): never[] => [],
+              error: (): undefined => undefined,
+            }),
+          },
         },
         {
           provide: CourseMarketContextService,
@@ -206,21 +214,21 @@ describe('CourseGoalsStudentPageComponent', () => {
   });
 
   it('uses server totals to navigate beyond one hundred goals without slicing the returned page', () => {
-    value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 107));
+    value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 507));
     fixture.detectChanges();
-    expect(native().textContent).toContain('107 metas');
+    expect(native().textContent).toContain('507 metas');
     expect(native().querySelector('generic-pagination')).not.toBeNull();
     fixture.componentInstance.onPageChange(35);
     loading.set(true);
     fixture.detectChanges();
     expect(fixture.componentInstance.page()).toBe(35);
     expect(fixture.componentInstance.query().page).toBe(35);
-    value.set(page([goal(106, 'OPEN'), goal(107, 'SETTLING')], 107, 35));
+    value.set(page([goal(106, 'OPEN'), goal(107, 'SETTLING')], 507, 35));
     loading.set(false);
     fixture.detectChanges();
     expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(2);
     expect(native().textContent).toContain('Meta 107');
-    expect(fixture.componentInstance.pageAnnouncement()).toContain('106');
+    expect(fixture.componentInstance.pageAnnouncement()).toContain('421');
     expect(document.activeElement).toBe(native().querySelector('.results[tabindex="-1"]'));
   });
 
