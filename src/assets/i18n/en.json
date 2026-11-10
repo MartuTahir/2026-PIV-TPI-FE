@@ -567,7 +567,19 @@
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
-      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction."
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
+      "LLM_FUNCTION_OFF": "This AI feature is turned off for now. Try again later.",
+      "LLM_FUNCTION_REQUIRES_TEACHER_KEY": "This AI feature is not available in your course yet. Try again later.",
+      "LLM_TEACHER_KEY_UNAVAILABLE": "The AI is not available right now. Try again in a few minutes.",
+      "LLM_TEACHER_KEY_STUDENT_CAP_REACHED": "You reached the AI usage limit for this period. Try again later.",
+      "LLM_FALLBACK_CAP_REACHED": "The AI of this course reached its usage limit for this period. Try again later.",
+      "LLM_FUNCTION_DEPENDENCY_UNAVAILABLE": "The AI is not available right now. Try again later.",
+      "LLM_PERSONAL_KEY_TERMS_REQUIRED": "To activate your key you must accept the current data-use terms.",
+      "LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED": "Another teacher already has a key active for this function. Confirm the replacement to continue.",
+      "LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN": "Only the person who activated the key or the course manager can deactivate it.",
+      "LLM_FUNCTION_POLICY_INVALID": "The configuration of this function is not valid. Check the data and try again.",
+      "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Other functions depend on this one. Confirm you know it to save the change.",
+      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "That key or model belongs to another organization and cannot be used here."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -14996,6 +15008,146 @@
         "noBackups": "No backups",
         "backupCountOne": "1 backup",
         "backupCountMany": "{{ count }} backups"
+      },
+      "policy": {
+        "title": "Function mode",
+        "lede": "Decide how this function is covered in your organization. The change to \"Organization\" is immediate; the others have an effective date and a notice.",
+        "mode": {
+          "label": "Mode",
+          "ORGANIZATION": {
+            "name": "Organization",
+            "description": "The organization's key answers. If a teacher activated theirs, it has priority."
+          },
+          "TEACHER_KEY_ONLY": {
+            "name": "Teacher key only",
+            "description": "It works only in courses where a teacher activated their key. The organization does not pay, except for the backup if you enable it."
+          },
+          "OFF": {
+            "name": "Off",
+            "description": "Nobody uses it, not even with a personal key."
+          },
+          "inherited": "Inherits from the tutor",
+          "inheritedBody": "The agent follows the tutor's mode. To change it, change the tutor's.",
+          "current": "Current mode: {{ mode }}"
+        },
+        "effectiveAt": {
+          "label": "Effective date",
+          "now": "Now",
+          "default": "In 7 days ({{ date }})",
+          "scheduled": "Schedule for…",
+          "help": "If you pick no date, the change applies after 7 days. Teachers see it in their panel and get a notice.",
+          "immediateOrganization": "Going back to \"Organization\" applies immediately.",
+          "past": "The date must be in the future."
+        },
+        "pending": {
+          "title": "Scheduled change",
+          "body": "Changes to \"{{ mode }}\" on {{ date }}.",
+          "requestedBy": "Scheduled by {{ user }} on {{ date }}",
+          "cancel": "Cancel the change",
+          "cancelling": "Cancelling…",
+          "cancelConfirmTitle": "Cancel the scheduled change?",
+          "cancelConfirmBody": "The function stays as it is. The change stays in the history as cancelled.",
+          "cancelled": "The scheduled change was cancelled",
+          "none": "There is no scheduled change to cancel."
+        },
+        "fallback": {
+          "title": "Backup with the organization key",
+          "yes": "Yes, use the organization's key as a backup",
+          "no": "No, stop the function if the teacher's key fails",
+          "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops."
+        },
+        "cap": {
+          "title": "Backup cap",
+          "amount": "Cap in USD per course",
+          "period": "Cap period",
+          "none": "No cap",
+          "help": "Optional. When the cap is reached, the backup stops until the next period.",
+          "invalid": "Enter an amount greater than zero or leave the cap empty."
+        },
+        "period": {
+          "MONTH": "Month",
+          "WEEK": "Week",
+          "COURSE": "Whole course"
+        },
+        "hold": {
+          "label": "Hold hours",
+          "help": "How long asynchronous jobs (gradings) wait when there is no key or backup. After that they go to manual grading. 72 by default.",
+          "invalid": "Enter a whole number of hours, greater than zero."
+        },
+        "reason": {
+          "label": "Reason for the change",
+          "help": "It is kept in the history.",
+          "required": "Write the reason for the change."
+        },
+        "save": "Save policy",
+        "saving": "Saving…",
+        "saved": "The function policy was saved",
+        "savedScheduled": "The change was scheduled for {{ date }}",
+        "review": "See the impact and save",
+        "loadError": "The function policies could not be loaded.",
+        "saveError": "The function policy could not be saved.",
+        "version": "Version {{ version }} · updated on {{ date }}",
+        "updatedBy": "Last changed by {{ user }}",
+        "notes": {
+          "embedding": "A model's vectors do not work with another. If a teacher uses their key for this function, the index is tied to their model and changing it reindexes the documents with their key. If that key goes down, the tutor searches by text and keeps answering.",
+          "evaluator": "In \"Teacher key only\", the course calibration runs with the teacher's key and changing the model requires calibrating again. If it falls back to the organization, it does so only with the same model.",
+          "generator": "Each teacher needs their own key: there is not one per course.",
+          "socialModeration": "Chat moderation is platform-wide and always uses the organization."
+        },
+        "dependents": {
+          "title": "Other functions depend on the classifier",
+          "body": "Without an available classifier, the tutor and the agent are blocked: they do not answer until it returns.",
+          "list": "These depend on this function: {{ functions }}",
+          "acknowledge": "I understand the tutor and the agent are blocked wherever there is no classifier",
+          "confirm": "Confirm and save",
+          "cancel": "Go back"
+        },
+        "impact": {
+          "title": "Impact of the change",
+          "body": "This is what happens if {{ function }} changes to \"{{ mode }}\".",
+          "loading": "Calculating the impact…",
+          "loadError": "The impact could not be calculated. You can retry before saving.",
+          "coursesAffected": "Courses affected: {{ count }}",
+          "coursesWithoutTutor": "Courses that would be left without a tutor or agent: {{ count }}",
+          "teacherKeysAffected": "Teachers' keys affected: {{ count }}",
+          "dependentFunction": "{{ function }}: {{ count }} courses",
+          "none": "No courses or keys are affected.",
+          "warnNoTutor": "These courses will have no tutor or agent until a classifier is available.",
+          "confirm": "Save the change",
+          "cancel": "Go back"
+        },
+        "history": {
+          "title": "Change history",
+          "empty": "No changes have been recorded yet.",
+          "loadError": "The history could not be loaded.",
+          "action": {
+            "CHANGED": "Changed",
+            "SCHEDULED": "Scheduled",
+            "APPLIED": "Applied",
+            "CANCELLED": "Cancelled"
+          },
+          "by": "By {{ user }} on {{ date }}",
+          "effective": "Effective from {{ date }}",
+          "reason": "Reason: {{ reason }}"
+        },
+        "fallbackUsage": {
+          "title": "Organization backup usage",
+          "lede": "How much the organization answered as a backup when a teacher's key could not, per course and function.",
+          "filterFunction": "Function",
+          "filterFrom": "From",
+          "filterTo": "To",
+          "allFunctions": "All functions",
+          "columnFunction": "Function",
+          "columnCourse": "Course",
+          "columnPeriod": "Period",
+          "columnCalls": "Backup calls",
+          "columnSpent": "Spent (USD)",
+          "columnCap": "Cap (USD)",
+          "noCap": "No cap",
+          "empty": "There was no backup usage in the chosen range.",
+          "loadError": "The backup usage report could not be loaded.",
+          "capReached": "Cap reached"
+        }
       }
     },
     "calibration": {
@@ -21276,6 +21428,10 @@
           "tutor": {
             "title": "Tutor",
             "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails before answering, your students go on with the platform tutor."
+          },
+          "embedding": {
+            "title": "Document indexing",
+            "body": "Vectorizes the course documents so the tutor can find them. There is one per course and the index is tied to the model that created it: changing the model reindexes the documents with your key. If your key goes down, the tutor searches by text and keeps answering."
           }
         },
         "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
@@ -21295,7 +21451,66 @@
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
         "stopped": "Back to the platform AI",
-        "modelsLoading": "Loading the models of your keys…"
+        "modelsLoading": "Loading the models of your keys…",
+        "embeddingDimensions": "The model must give 768-dimension vectors.",
+        "embeddingReindex": "Activating it reindexes the course documents with your key, which uses your provider balance.",
+        "embeddingLexical": "While it reindexes, the tutor searches by text.",
+        "terms": {
+          "title": "Data-use terms",
+          "intro": "Read and accept these terms before you activate your key.",
+          "version": "Version {{ version }}",
+          "publishedAt": "Published on {{ date }}",
+          "accept": "I accept the terms (version {{ version }})",
+          "acceptedOn": "You accepted version {{ version }} on {{ date }}",
+          "required": "You must accept the terms to activate your key.",
+          "loadError": "The terms could not be loaded. Retry to be able to activate your key.",
+          "read": "Read the terms",
+          "newerVersion": "There is a new version of the terms. Your activation continues with the version you accepted."
+        },
+        "studentCap": {
+          "title": "Cap per student",
+          "help": "How much each student can spend with your key in each period. When reached, the organization answers if the backup is enabled; otherwise it stops for that student.",
+          "amount": "Cap in USD",
+          "period": "Cap period",
+          "none": "No cap of its own",
+          "current": "Current cap: USD {{ amount }} {{ period }}",
+          "save": "Save cap",
+          "saving": "Saving…",
+          "saved": "The cap per student was updated",
+          "invalid": "Enter an amount greater than zero.",
+          "ownerOnly": "Only the person who activated the key can change the cap.",
+          "period_MONTH": "per month",
+          "period_WEEK": "per week",
+          "period_COURSE": "for the whole course"
+        },
+        "replace": {
+          "title": "Replace the course's key",
+          "body": "Another teacher already has a key active for this function in the course. If you continue, their activation is deactivated and yours replaces it. They are notified.",
+          "confirm": "Replace",
+          "cancel": "Cancel",
+          "done": "Your key replaced the previous one"
+        },
+        "deactivate": {
+          "title": "Deactivate the key",
+          "body": "The function goes back to the mode set by the administration. Your activation is recorded as deactivated and you can activate it again.",
+          "confirm": "Deactivate",
+          "reason": "Reason",
+          "done": "The key was deactivated",
+          "ownerOrManagerOnly": "Only the teacher who activated it or the course manager can deactivate it.",
+          "ownGeneratorOnly": "In the generator each teacher deactivates only their own key.",
+          "adminReason": "Reason for the deactivation (it is recorded)",
+          "byAdminDone": "The teacher's key was deactivated and they were notified"
+        },
+        "calibrate": {
+          "action": "Calibrate with my key",
+          "running": "Calibrating with your key…",
+          "help": "The calibration run is paid with your key. If it passes, your model becomes the course evaluator and your key is activated for that function.",
+          "pickKey": "Key that pays for the run",
+          "needsRecalibration": "Changing the model requires calibrating again.",
+          "passed": "The calibration passed: your model is the course evaluator",
+          "failed": "The calibration did not pass with your model",
+          "noKeys": "To calibrate with your key, first add one in the Providers tab."
+        }
       },
       "functions": {
         "title": "Course models",
@@ -23223,6 +23438,70 @@
       "previewError": "The file could not be shown here. You can still replace it.",
       "previewVideoCurrent": "Current video",
       "previewVideoNew": "Preview of the new video"
+    },
+    "aiPolicy": {
+      "student": {
+        "off": "This AI feature is turned off for now.",
+        "requiresTeacherKey": "This AI feature is not available in your course yet.",
+        "unavailable": "The AI is not available right now. Try again in a few minutes.",
+        "unavailableRetry": "The AI is not available. You can try again {{ when }}.",
+        "studentCapReached": "You reached the AI usage limit for this period. Try again later.",
+        "fallbackCapReached": "The AI of this course reached its usage limit for this period. Try again later.",
+        "dependencyUnavailable": "The AI is not available right now. Try again later.",
+        "waitingForAi": "Your submission is waiting for the AI to be available. If it is not graded in time, your teacher reviews it.",
+        "movedToManual": "Your submission moved to manual grading by your teacher."
+      },
+      "teacher": {
+        "generator": {
+          "off": "The administration turned the AI off for the generator. Nothing can be generated until it turns it back on; ask whoever administers the organization.",
+          "requiresTeacherKey": "To use the generator in this course you must activate your personal key. Activate it from \"Course models\".",
+          "teacherKeyUnavailable": "Your key is not available: it is suspended, out of balance or no longer exists. Check it in \"Course models\" and test it again.",
+          "fallbackCapReached": "The organization backup limit for this period was reached. Wait for the next period or ask the administration to raise the limit.",
+          "dependencyUnavailable": "A function this one depends on (the tutor classifier) is missing. Ask the administration.",
+          "termsRequired": "Accept the data-use terms when you activate your key."
+        },
+        "authoring": {
+          "off": "The administration turned the AI off for authoring. Nothing can be generated until it turns it back on; ask whoever administers the organization.",
+          "requiresTeacherKey": "To use authoring in this course you must activate your personal key. Activate it from \"Course models\".",
+          "teacherKeyUnavailable": "Your key is not available: it is suspended, out of balance or no longer exists. Check it in \"Course models\" and test it again.",
+          "fallbackCapReached": "The organization backup limit for this period was reached. Wait for the next period or ask the administration to raise the limit.",
+          "dependencyUnavailable": "A function this one depends on (the tutor classifier) is missing. Ask the administration.",
+          "termsRequired": "Accept the data-use terms when you activate your key."
+        }
+      },
+      "title": "Course AI status",
+      "status": {
+        "orgCovers": "The org covers it",
+        "requiresKey": "Requires your key",
+        "off": "Off",
+        "changesOn": "Changes on {{ date }}",
+        "available": "Available",
+        "degraded": "Works with limits",
+        "unavailable": "Unavailable",
+        "inheritsTutor": "Follows the tutor",
+        "pendingTo": "Changes to {{ mode }} on {{ date }}",
+        "keyActive": "Your key is active",
+        "keySuspended": "Your key is suspended",
+        "keyOther": "It uses another teacher's key",
+        "noKey": "No key activated"
+      },
+      "fallback": {
+        "title": "Organization backup",
+        "enabled": "If your key fails, the organization answers",
+        "disabled": "No backup: if your key fails, the function stops",
+        "balance": "Backup balance: USD {{ remaining }} of {{ cap }} {{ period }}",
+        "noCap": "Backup without a limit",
+        "exhausted": "The backup used up its limit for this period"
+      },
+      "period": {
+        "MONTH": "this month",
+        "WEEK": "this week",
+        "COURSE": "in this course"
+      },
+      "ragIndexModel": "Document index model: {{ model }}",
+      "calibratedModel": "Calibrated model: {{ model }}",
+      "loadError": "The course AI status could not be loaded.",
+      "pendingNotice": "The administration scheduled a change for {{ date }}: {{ mode }}."
     }
   },
   "attemptLaunch": {

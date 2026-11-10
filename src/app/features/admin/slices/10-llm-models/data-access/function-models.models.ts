@@ -387,7 +387,8 @@ export type PersonalKeyUse =
   | 'practical_grader'
   | 'open_answer_grader'
   | 'agent'
-  | 'evaluator';
+  | 'evaluator'
+  | 'embedding';
 
 /**
  * A personal key activated in a course (`GET /llm/courses/{id}/personal-keys`). The generator is
@@ -499,4 +500,117 @@ export interface CourseAgentSetting {
   readonly enabled: boolean;
   readonly updatedAt?: string | null;
   readonly updatedBy?: string | null;
+}
+
+/** How an organization covers an AI function (llm-service `FunctionAvailabilityPolicy`, ADR-032). */
+export type FunctionMode = 'ORGANIZATION' | 'TEACHER_KEY_ONLY' | 'OFF';
+
+/** The modes an admin picks from, in the order the selector shows them. */
+export const FUNCTION_MODES: readonly FunctionMode[] = ['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF'];
+
+/** The modes that take effect on a date and warn the teachers; `ORGANIZATION` is immediate. */
+export const SCHEDULED_MODES: readonly FunctionMode[] = ['TEACHER_KEY_ONLY', 'OFF'];
+
+/** Days until a change to `TEACHER_KEY_ONLY` or `OFF` takes effect when the admin picks no date. */
+export const DEFAULT_MODE_DELAY_DAYS = 7;
+
+/** Hours a job without a key nor backup waits before it goes to manual grading. */
+export const DEFAULT_AI_HOLD_HOURS = 72;
+
+/** Period a fallback cap is counted over. */
+export type FallbackCapPeriod = 'MONTH' | 'WEEK' | 'COURSE';
+
+export const FALLBACK_CAP_PERIODS: readonly FallbackCapPeriod[] = ['MONTH', 'WEEK', 'COURSE'];
+
+/**
+ * `GET /llm/function-policies` item. `mode` is null only for the Agent, which inherits the Tutor's.
+ * Social moderation has no policy: it is platform-wide and always `ORGANIZATION`.
+ */
+export interface FunctionPolicy {
+  readonly function: LlmFunction;
+  readonly mode: FunctionMode | null;
+  readonly fallbackToOrganization: boolean;
+  readonly fallbackCapUsd?: number | null;
+  readonly fallbackCapPeriod?: FallbackCapPeriod | null;
+  readonly aiHoldHours: number;
+  /** Mode scheduled to apply at `pendingEffectiveAt`, if any. */
+  readonly pendingMode?: FunctionMode | null;
+  /** ISO-8601. */
+  readonly pendingEffectiveAt?: string | null;
+  readonly pendingRequestedBy?: string | null;
+  /** ISO-8601. */
+  readonly pendingRequestedAt?: string | null;
+  readonly version: number;
+  readonly updatedBy?: string | null;
+  /** ISO-8601. */
+  readonly updatedAt: string;
+}
+
+/** Body of `PUT /llm/function-policies/{function}`. */
+export interface FunctionPolicyChange {
+  readonly mode: FunctionMode;
+  /** ISO-8601. Omitted: now for `ORGANIZATION`, +7 days for the others. */
+  readonly effectiveAt?: string | null;
+  readonly fallbackToOrganization: boolean;
+  readonly fallbackCapUsd?: number | null;
+  readonly fallbackCapPeriod?: FallbackCapPeriod | null;
+  readonly aiHoldHours?: number | null;
+  /** Confirms the functions that depend on this one (the Moderator dialog). */
+  readonly acknowledgeDependents?: boolean;
+  readonly reason: string;
+}
+
+/** A function that depends on the one being changed, with the courses it reaches. */
+export interface DependentFunction {
+  readonly function: LlmFunction;
+  readonly courses: number;
+}
+
+/** `GET /llm/function-policies/{function}/impact?mode=`: what changing the mode would do. */
+export interface FunctionPolicyImpact {
+  readonly function: LlmFunction;
+  readonly mode: FunctionMode;
+  readonly coursesAffected: number;
+  /** Courses left without tutor or agent because of the Moderator dependency. */
+  readonly coursesWithoutTutor?: number | null;
+  readonly dependentFunctions?: readonly DependentFunction[] | null;
+  readonly teacherKeysAffected?: number | null;
+}
+
+/** What a history entry records; `CANCELLED` is the one the plan fixes. */
+export type FunctionPolicyAction = 'CHANGED' | 'SCHEDULED' | 'APPLIED' | 'CANCELLED';
+
+/** `GET /llm/function-policies/{function}/history` item (insert-only). */
+export interface FunctionPolicyHistoryEntry {
+  readonly action: FunctionPolicyAction;
+  readonly mode: FunctionMode;
+  /** ISO-8601. */
+  readonly effectiveAt?: string | null;
+  readonly fallbackToOrganization: boolean;
+  readonly fallbackCapUsd?: number | null;
+  readonly fallbackCapPeriod?: FallbackCapPeriod | null;
+  readonly aiHoldHours: number;
+  readonly reason: string;
+  readonly changedBy: string;
+  /** ISO-8601. */
+  readonly changedAt: string;
+}
+
+/** `GET /llm/function-policies/fallback-usage` item: what the organization answered as a backup. */
+export interface FallbackUsageEntry {
+  readonly function: LlmFunction;
+  readonly courseId: string;
+  readonly period: string;
+  readonly callsFallback: number;
+  readonly spentUsd: number;
+  readonly capUsd?: number | null;
+}
+
+/** Query of the fallback usage report; every field is optional. */
+export interface FallbackUsageQuery {
+  readonly function?: LlmFunction;
+  /** ISO-8601 date. */
+  readonly from?: string;
+  /** ISO-8601 date. */
+  readonly to?: string;
 }

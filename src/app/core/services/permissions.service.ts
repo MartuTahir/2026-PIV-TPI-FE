@@ -230,8 +230,8 @@ const RULES = {
   /**
    * Writing the global AI providers, the evaluator models and the global key funds. llm-service
    * asks the human ADMIN role AND `llm.provider.write` / `llm.catalog.write` /
-   * `llm.consumption.write`, which only the platform pack holds today: an organization ADMIN reads
-   * those screens but every write answers 403, so the actions stay hidden without the code.
+   * `llm.consumption.write`. The ADMIN pack holds `llm.catalog.write` (tpi-users V202), so the
+   * organization ADMIN also writes the function policies; the actions stay hidden without the code.
    */
   manageAiProviders: ['ADMIN'],
   manageAiModels: ['ADMIN'],

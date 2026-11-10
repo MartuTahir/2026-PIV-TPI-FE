@@ -25,6 +25,7 @@ import {
   LongChatMessageError,
   MAX_CHAT_MESSAGE_LENGTH,
 } from './chat-stream';
+import { FunctionPolicy } from './function-models.models';
 import { FunctionModelsService } from './function-models.service';
 
 describe('FunctionModelsService', () => {
@@ -569,5 +570,264 @@ describe('FunctionModelsService', () => {
     expect(put.request.method).toBe('PUT');
     expect(put.request.body).toEqual({ enabled: false });
     put.flush({ enabled: false });
+  });
+  it('policies_readTheOrganizationPoliciesQuietly_andNotWhenItIsNotAsked', async () => {
+    const policies = TestBed.runInInjectionContext(() => service.policiesResource(() => true));
+    const off = TestBed.runInInjectionContext(() => service.policiesResource(() => false));
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/function-policies');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      items: [
+        {
+          function: 'TUTOR',
+          mode: 'TEACHER_KEY_ONLY',
+          fallback_to_organization: true,
+          fallback_cap_usd: 12.5,
+          fallback_cap_period: 'MONTH',
+          ai_hold_hours: 72,
+          pending_mode: 'OFF',
+          pending_effective_at: '2026-11-20T00:00:00Z',
+          version: 3,
+          updated_at: '2026-11-09T12:00:00Z',
+        },
+        {
+          function: 'AGENT',
+          mode: null,
+          fallback_to_organization: false,
+          ai_hold_hours: 72,
+          version: 1,
+          updated_at: '2026-11-09T12:00:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(policies.value().length).toBe(2);
+    const tutor = policies.value()[0];
+    expect([
+      tutor.function,
+      tutor.mode,
+      tutor.fallbackToOrganization,
+      tutor.fallbackCapUsd,
+      tutor.fallbackCapPeriod,
+      tutor.aiHoldHours,
+      tutor.pendingMode,
+      tutor.pendingEffectiveAt,
+    ]).toEqual([
+      'TUTOR',
+      'TEACHER_KEY_ONLY',
+      true,
+      12.5,
+      'MONTH',
+      72,
+      'OFF',
+      '2026-11-20T00:00:00Z',
+    ]);
+    expect(policies.value()[1].mode).toBeNull();
+    expect(off.value()).toEqual([]);
+  });
+
+  it('savePolicy_putsTheModeOnTheFunctionPathWithItsIdempotencyKey', () => {
+    let saved: unknown;
+    service
+      .savePolicy(
+        'EVALUATOR',
+        {
+          mode: 'TEACHER_KEY_ONLY',
+          effectiveAt: '2026-11-20T00:00:00Z',
+          fallbackToOrganization: true,
+          fallbackCapUsd: 10,
+          fallbackCapPeriod: 'COURSE',
+          aiHoldHours: 48,
+          acknowledgeDependents: true,
+          reason: 'Pilot',
+        },
+        'key-1',
+      )
+      .subscribe(policy => (saved = policy));
+
+    const put = http.expectOne('/api/llm/function-policies/evaluator');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.headers.get('Idempotency-Key')).toBe('key-1');
+    expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(put.request.body).toEqual({
+      mode: 'TEACHER_KEY_ONLY',
+      effective_at: '2026-11-20T00:00:00Z',
+      fallback_to_organization: true,
+      fallback_cap_usd: 10,
+      fallback_cap_period: 'COURSE',
+      ai_hold_hours: 48,
+      acknowledge_dependents: true,
+      reason: 'Pilot',
+    });
+    put.flush({
+      function: 'EVALUATOR',
+      mode: 'ORGANIZATION',
+      fallback_to_organization: true,
+      ai_hold_hours: 48,
+      pending_mode: 'TEACHER_KEY_ONLY',
+      version: 4,
+      updated_at: '2026-11-09T12:00:00Z',
+    });
+    const result = saved as FunctionPolicy;
+    expect([result.function, result.pendingMode, result.version]).toEqual([
+      'EVALUATOR',
+      'TEACHER_KEY_ONLY',
+      4,
+    ]);
+  });
+
+  it('savePolicy_failuresAreShownByTheScreen_notToasted', () => {
+    const secret = 'SECRET: policy stack trace';
+    let failure: unknown;
+    service
+      .savePolicy('MODERATOR', { mode: 'OFF', fallbackToOrganization: false, reason: 'x' }, 'key-2')
+      .subscribe({ error: (error: unknown) => (failure = error) });
+    http.expectOne('/api/llm/function-policies/moderator').flush(
+      {
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED',
+        detail: secret,
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('policyImpact_asksTheImpactOfTheModeOnTheFunctionPath', () => {
+    let impact: unknown;
+    service.policyImpact('MODERATOR', 'TEACHER_KEY_ONLY').subscribe(value => (impact = value));
+
+    const get = http.expectOne(
+      request =>
+        request.url === '/api/llm/function-policies/moderator/impact' &&
+        request.params.get('mode') === 'TEACHER_KEY_ONLY',
+    );
+    expect(get.request.method).toBe('GET');
+    expect(get.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    get.flush({
+      function: 'MODERATOR',
+      mode: 'TEACHER_KEY_ONLY',
+      courses_affected: 14,
+      courses_without_tutor: 3,
+      dependent_functions: [{ function: 'TUTOR', courses: 3 }],
+      teacher_keys_affected: 5,
+    });
+    expect(impact).toEqual({
+      function: 'MODERATOR',
+      mode: 'TEACHER_KEY_ONLY',
+      coursesAffected: 14,
+      coursesWithoutTutor: 3,
+      dependentFunctions: [{ function: 'TUTOR', courses: 3 }],
+      teacherKeysAffected: 5,
+    });
+  });
+
+  it('cancelPendingPolicy_deletesOnlyThePendingChange', () => {
+    let policy: unknown;
+    service.cancelPendingPolicy('TUTOR').subscribe(value => (policy = value));
+
+    const deleted = http.expectOne('/api/llm/function-policies/tutor/pending');
+    expect(deleted.request.method).toBe('DELETE');
+    expect(deleted.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    deleted.flush({
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallback_to_organization: true,
+      ai_hold_hours: 72,
+      version: 5,
+      updated_at: '2026-11-09T12:00:00Z',
+    });
+    expect([(policy as FunctionPolicy).function, (policy as FunctionPolicy).version]).toEqual([
+      'TUTOR',
+      5,
+    ]);
+    expect((policy as { pendingMode?: string }).pendingMode).toBeUndefined();
+  });
+
+  it('policyHistory_readsTheInsertOnlyHistoryOfTheFunction', async () => {
+    const history = TestBed.runInInjectionContext(() =>
+      service.policyHistoryResource(() => 'OPEN_ANSWER_GRADER'),
+    );
+    const none = TestBed.runInInjectionContext(() =>
+      service.policyHistoryResource(() => undefined),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/function-policies/open_answer_grader/history');
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      items: [
+        {
+          action: 'CANCELLED',
+          mode: 'OFF',
+          effective_at: '2026-11-20T00:00:00Z',
+          fallback_to_organization: false,
+          ai_hold_hours: 72,
+          reason: 'Mistake',
+          changed_by: 'u1',
+          changed_at: '2026-11-10T12:00:00Z',
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(history.value()).toEqual([
+      {
+        action: 'CANCELLED',
+        mode: 'OFF',
+        effectiveAt: '2026-11-20T00:00:00Z',
+        fallbackToOrganization: false,
+        aiHoldHours: 72,
+        reason: 'Mistake',
+        changedBy: 'u1',
+        changedAt: '2026-11-10T12:00:00Z',
+      },
+    ]);
+    expect(none.value()).toEqual([]);
+  });
+
+  it('fallbackUsage_readsTheReportWithOnlyTheFiltersThatAreSet', async () => {
+    const usage = TestBed.runInInjectionContext(() =>
+      service.fallbackUsageResource(() => ({ function: 'TUTOR', from: '2026-11-01' })),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne(
+      r =>
+        r.url === '/api/llm/function-policies/fallback-usage' &&
+        r.params.get('function') === 'TUTOR' &&
+        r.params.get('from') === '2026-11-01' &&
+        !r.params.has('to'),
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      items: [
+        {
+          function: 'TUTOR',
+          course_id: 'c1',
+          period: '2026-11',
+          calls_fallback: 7,
+          spent_usd: 1.25,
+          cap_usd: 10,
+        },
+      ],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(usage.value()).toEqual([
+      {
+        function: 'TUTOR',
+        courseId: 'c1',
+        period: '2026-11',
+        callsFallback: 7,
+        spentUsd: 1.25,
+        capUsd: 10,
+      },
+    ]);
   });
 });

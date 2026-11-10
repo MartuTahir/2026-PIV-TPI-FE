@@ -16,10 +16,19 @@ export const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   open_answer_grader: 'OPEN_ANSWER_GRADER',
   agent: 'AGENT',
   evaluator: 'EVALUATOR',
+  embedding: 'EMBEDDING',
 };
 
-/** Every use of a personal key, in the order the cards show them. */
-export const PERSONAL_KEY_USES = Object.keys(FUNCTION_OF_USE) as readonly PersonalKeyUse[];
+/**
+ * Uses the course panel does not render yet: `embedding` takes an embedding model, not a chat one,
+ * and its row arrives with the embedding activation screen.
+ */
+const UNRENDERED_USES: readonly PersonalKeyUse[] = ['embedding'];
+
+/** Every use of a personal key the panel shows, in the order the cards show them. */
+export const PERSONAL_KEY_USES = (Object.keys(FUNCTION_OF_USE) as PersonalKeyUse[]).filter(
+  use => !UNRENDERED_USES.includes(use),
+) as readonly PersonalKeyUse[];
 
 /**
  * Functions llm-service recommends a model for: a personal key only turns on those models there

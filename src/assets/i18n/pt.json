@@ -567,7 +567,19 @@
       "ROADMAP_RULE_SELF_REFERENCE": "A regra exige um elemento desta mesma seção. Remova-o e salve novamente.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "A regra exige um nó opcional, que o aluno pode ignorar. Remova-o e salve novamente.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
-      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta."
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta.",
+      "LLM_FUNCTION_OFF": "Esta função de IA está desligada por enquanto. Tente novamente mais tarde.",
+      "LLM_FUNCTION_REQUIRES_TEACHER_KEY": "Esta função de IA ainda não está disponível no seu curso. Tente novamente mais tarde.",
+      "LLM_TEACHER_KEY_UNAVAILABLE": "A IA não está disponível neste momento. Tente novamente em alguns minutos.",
+      "LLM_TEACHER_KEY_STUDENT_CAP_REACHED": "Você atingiu o limite de uso da IA neste período. Tente novamente mais tarde.",
+      "LLM_FALLBACK_CAP_REACHED": "A IA deste curso atingiu o limite de uso neste período. Tente novamente mais tarde.",
+      "LLM_FUNCTION_DEPENDENCY_UNAVAILABLE": "A IA não está disponível neste momento. Tente novamente mais tarde.",
+      "LLM_PERSONAL_KEY_TERMS_REQUIRED": "Para ativar sua key você precisa aceitar os termos de uso de dados vigentes.",
+      "LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED": "Outro docente já tem uma key ativa nesta função. Confirme a substituição para continuar.",
+      "LLM_PERSONAL_KEY_DEACTIVATION_FORBIDDEN": "Somente quem ativou a key ou quem gerencia o curso pode desativá-la.",
+      "LLM_FUNCTION_POLICY_INVALID": "A configuração desta função não é válida. Revise os dados e tente novamente.",
+      "LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED": "Outras funções dependem desta. Confirme que você sabe para salvar a alteração.",
+      "LLM_DEPLOYMENT_FOREIGN_SCOPE": "Essa key ou esse modelo pertence a outra organização e não pode ser usado aqui."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -14996,6 +15008,146 @@
         "noBackups": "Sem backups",
         "backupCountOne": "1 backup",
         "backupCountMany": "{{ count }} backups"
+      },
+      "policy": {
+        "title": "Modo da função",
+        "lede": "Decida como esta função é coberta na sua organização. A mudança para «A organização» é imediata; as demais têm data efetiva e aviso.",
+        "mode": {
+          "label": "Modo",
+          "ORGANIZATION": {
+            "name": "A organização",
+            "description": "A key da organização responde. Se um docente ativou a sua, ela tem prioridade."
+          },
+          "TEACHER_KEY_ONLY": {
+            "name": "Somente com key do docente",
+            "description": "Funciona somente nos cursos em que um docente ativou sua key. A organização não paga, exceto a reserva se você a habilitar."
+          },
+          "OFF": {
+            "name": "Desligada",
+            "description": "Ninguém a usa, nem mesmo com uma key pessoal."
+          },
+          "inherited": "Herda do tutor",
+          "inheritedBody": "O agente segue o modo do tutor. Para alterá-lo, altere o do tutor.",
+          "current": "Modo atual: {{ mode }}"
+        },
+        "effectiveAt": {
+          "label": "Data efetiva",
+          "now": "Agora",
+          "default": "Em 7 dias ({{ date }})",
+          "scheduled": "Programar para…",
+          "help": "Se você não escolher data, a mudança vale após 7 dias. Os docentes a veem em seu painel e recebem um aviso.",
+          "immediateOrganization": "Voltar para «A organização» vale imediatamente.",
+          "past": "A data precisa ser futura."
+        },
+        "pending": {
+          "title": "Mudança programada",
+          "body": "Passa para «{{ mode }}» em {{ date }}.",
+          "requestedBy": "Programado por {{ user }} em {{ date }}",
+          "cancel": "Cancelar a mudança",
+          "cancelling": "Cancelando…",
+          "cancelConfirmTitle": "Cancelar a mudança programada?",
+          "cancelConfirmBody": "A função continua como está. A mudança fica no histórico como cancelada.",
+          "cancelled": "A mudança programada foi cancelada",
+          "none": "Não há mudança programada para cancelar."
+        },
+        "fallback": {
+          "title": "Reserva com a key da organização",
+          "yes": "Sim, usar a key da organização como reserva",
+          "no": "Não, interromper a função se a key do docente falhar",
+          "help": "Vale em «A organização» e em «Somente com key do docente». Sem reserva, se a key do docente falhar a função é interrompida."
+        },
+        "cap": {
+          "title": "Limite da reserva",
+          "amount": "Limite em USD por curso",
+          "period": "Período do limite",
+          "none": "Sem limite",
+          "help": "Opcional. Ao atingir o limite, a reserva é interrompida até o próximo período.",
+          "invalid": "Informe um valor maior que zero ou deixe o limite vazio."
+        },
+        "period": {
+          "MONTH": "Mês",
+          "WEEK": "Semana",
+          "COURSE": "Todo o curso"
+        },
+        "hold": {
+          "label": "Horas de retenção",
+          "help": "Quanto os trabalhos assíncronos (correções) esperam quando não há key nem reserva. Passado esse prazo, vão para correção manual. Padrão: 72.",
+          "invalid": "Informe um número inteiro de horas, maior que zero."
+        },
+        "reason": {
+          "label": "Motivo da mudança",
+          "help": "Fica no histórico.",
+          "required": "Escreva o motivo da mudança."
+        },
+        "save": "Salvar política",
+        "saving": "Salvando…",
+        "saved": "A política da função foi salva",
+        "savedScheduled": "A mudança foi programada para {{ date }}",
+        "review": "Ver o impacto e salvar",
+        "loadError": "Não foi possível carregar as políticas das funções.",
+        "saveError": "Não foi possível salvar a política da função.",
+        "version": "Versão {{ version }} · atualizada em {{ date }}",
+        "updatedBy": "Última alteração por {{ user }}",
+        "notes": {
+          "embedding": "Os vetores de um modelo não servem para outro. Se um docente usa sua key para esta função, o índice fica atrelado ao modelo dele e trocá-lo reindexa os documentos com a key dele. Se essa key cair, o tutor busca por texto e continua respondendo.",
+          "evaluator": "Em «Somente com key do docente», a calibração do curso roda com a key do docente e trocar de modelo exige calibrar novamente. Se cair para a organização, só o faz com o mesmo modelo.",
+          "generator": "Cada docente precisa da sua própria key: não há uma por curso.",
+          "socialModeration": "A moderação do chat é de toda a plataforma e sempre usa a organização."
+        },
+        "dependents": {
+          "title": "Outras funções dependem do classificador",
+          "body": "Sem classificador disponível, o tutor e o agente ficam bloqueados: não respondem até que ele volte.",
+          "list": "Dependem desta função: {{ functions }}",
+          "acknowledge": "Entendo que o tutor e o agente ficam bloqueados onde não houver classificador",
+          "confirm": "Confirmar e salvar",
+          "cancel": "Voltar"
+        },
+        "impact": {
+          "title": "Impacto da mudança",
+          "body": "Isto acontece se {{ function }} passar para «{{ mode }}».",
+          "loading": "Calculando o impacto…",
+          "loadError": "Não foi possível calcular o impacto. Você pode tentar novamente antes de salvar.",
+          "coursesAffected": "Cursos afetados: {{ count }}",
+          "coursesWithoutTutor": "Cursos que ficariam sem tutor nem agente: {{ count }}",
+          "teacherKeysAffected": "Keys de docentes afetadas: {{ count }}",
+          "dependentFunction": "{{ function }}: {{ count }} cursos",
+          "none": "Nenhum curso nem key é afetado.",
+          "warnNoTutor": "Estes cursos não terão tutor nem agente até que haja um classificador disponível.",
+          "confirm": "Salvar a mudança",
+          "cancel": "Voltar"
+        },
+        "history": {
+          "title": "Histórico de mudanças",
+          "empty": "Ainda não há mudanças registradas.",
+          "loadError": "Não foi possível carregar o histórico.",
+          "action": {
+            "CHANGED": "Alterado",
+            "SCHEDULED": "Programado",
+            "APPLIED": "Aplicado",
+            "CANCELLED": "Cancelado"
+          },
+          "by": "Por {{ user }} em {{ date }}",
+          "effective": "Vale a partir de {{ date }}",
+          "reason": "Motivo: {{ reason }}"
+        },
+        "fallbackUsage": {
+          "title": "Uso da reserva da organização",
+          "lede": "Quanto a organização respondeu como reserva quando a key de um docente não pôde, por curso e função.",
+          "filterFunction": "Função",
+          "filterFrom": "De",
+          "filterTo": "Até",
+          "allFunctions": "Todas as funções",
+          "columnFunction": "Função",
+          "columnCourse": "Curso",
+          "columnPeriod": "Período",
+          "columnCalls": "Chamadas de reserva",
+          "columnSpent": "Gasto (USD)",
+          "columnCap": "Limite (USD)",
+          "noCap": "Sem limite",
+          "empty": "Não houve uso de reserva no intervalo escolhido.",
+          "loadError": "Não foi possível carregar o relatório de uso da reserva.",
+          "capReached": "Limite atingido"
+        }
       }
     },
     "calibration": {
@@ -21276,6 +21428,10 @@
           "tutor": {
             "title": "Tutor",
             "body": "Todos os alunos do curso o usam. Há um só por curso: se outro docente ativar a key dele, substitui a sua. Se a sua key falhar sem chegar a responder, seus alunos continuam com o tutor da plataforma."
+          },
+          "embedding": {
+            "title": "Indexação de documentos",
+            "body": "Vetoriza os documentos do curso para que o tutor os encontre. Há apenas um por curso e o índice fica atrelado ao modelo que o criou: trocar de modelo reindexa os documentos com sua key. Se sua key cair, o tutor busca por texto e continua respondendo."
           }
         },
         "failedGenerator": "Sua key falhou em {{ date }}: revise-a ou deixe de usá-la neste curso.",
@@ -21295,7 +21451,66 @@
         "keysLoadErrorBody": "Não conseguimos verificar as keys salvas na sua conta. Tente de novo para usá-las neste curso.",
         "activated": "Sua key foi ativada",
         "stopped": "Voltou à IA da plataforma",
-        "modelsLoading": "Carregando os modelos das suas keys…"
+        "modelsLoading": "Carregando os modelos das suas keys…",
+        "embeddingDimensions": "O modelo precisa gerar vetores de 768 dimensões.",
+        "embeddingReindex": "Ao ativá-la, os documentos do curso são reindexados com sua key, o que consome saldo do seu provedor.",
+        "embeddingLexical": "Enquanto reindexa, o tutor busca por texto.",
+        "terms": {
+          "title": "Termos de uso de dados",
+          "intro": "Leia e aceite estes termos antes de ativar sua key.",
+          "version": "Versão {{ version }}",
+          "publishedAt": "Publicados em {{ date }}",
+          "accept": "Aceito os termos (versão {{ version }})",
+          "acceptedOn": "Você aceitou a versão {{ version }} em {{ date }}",
+          "required": "Você precisa aceitar os termos para ativar sua key.",
+          "loadError": "Não foi possível carregar os termos. Tente novamente para poder ativar sua key.",
+          "read": "Ler os termos",
+          "newerVersion": "Há uma nova versão dos termos. Sua ativação continua com a versão que você aceitou."
+        },
+        "studentCap": {
+          "title": "Limite por aluno",
+          "help": "Quanto cada aluno pode gastar com sua key em cada período. Ao atingir, a organização responde se a reserva estiver habilitada; caso contrário, é interrompido para esse aluno.",
+          "amount": "Limite em USD",
+          "period": "Período do limite",
+          "none": "Sem limite próprio",
+          "current": "Limite atual: USD {{ amount }} {{ period }}",
+          "save": "Salvar limite",
+          "saving": "Salvando…",
+          "saved": "O limite por aluno foi atualizado",
+          "invalid": "Informe um valor maior que zero.",
+          "ownerOnly": "Somente quem ativou a key pode alterar o limite.",
+          "period_MONTH": "por mês",
+          "period_WEEK": "por semana",
+          "period_COURSE": "em todo o curso"
+        },
+        "replace": {
+          "title": "Substituir a key do curso",
+          "body": "Outro docente já tem uma key ativa para esta função no curso. Se continuar, a ativação dele é desativada e a sua a substitui. Ele será avisado.",
+          "confirm": "Substituir",
+          "cancel": "Cancelar",
+          "done": "Sua key substituiu a anterior"
+        },
+        "deactivate": {
+          "title": "Desativar a key",
+          "body": "A função volta ao modo definido pela administração. Sua ativação fica registrada como desativada e você pode ativá-la novamente.",
+          "confirm": "Desativar",
+          "reason": "Motivo",
+          "done": "A key foi desativada",
+          "ownerOrManagerOnly": "Somente o docente que a ativou ou quem gerencia o curso pode desativá-la.",
+          "ownGeneratorOnly": "No gerador cada docente desativa somente a sua própria key.",
+          "adminReason": "Motivo da desativação (fica registrado)",
+          "byAdminDone": "A key do docente foi desativada e ele foi avisado"
+        },
+        "calibrate": {
+          "action": "Calibrar com minha key",
+          "running": "Calibrando com sua key…",
+          "help": "A execução da calibração é paga com sua key. Se passar, seu modelo passa a ser o avaliador do curso e sua key é ativada para essa função.",
+          "pickKey": "Key que paga a execução",
+          "needsRecalibration": "Trocar de modelo exige calibrar novamente.",
+          "passed": "A calibração passou: seu modelo é o avaliador do curso",
+          "failed": "A calibração não passou com seu modelo",
+          "noKeys": "Para calibrar com sua key, primeiro carregue uma na aba Provedores."
+        }
       },
       "functions": {
         "title": "Modelos do curso",
@@ -23223,6 +23438,70 @@
       "previewError": "Não foi possível mostrar o arquivo aqui. Você ainda pode substituí-lo.",
       "previewVideoCurrent": "Vídeo atual",
       "previewVideoNew": "Pré-visualização do novo vídeo"
+    },
+    "aiPolicy": {
+      "student": {
+        "off": "Esta função de IA está desligada por enquanto.",
+        "requiresTeacherKey": "Esta função de IA ainda não está disponível no seu curso.",
+        "unavailable": "A IA não está disponível neste momento. Tente novamente em alguns minutos.",
+        "unavailableRetry": "A IA não está disponível. Você pode tentar novamente {{ when }}.",
+        "studentCapReached": "Você atingiu o limite de uso da IA neste período. Tente novamente mais tarde.",
+        "fallbackCapReached": "A IA deste curso atingiu o limite de uso neste período. Tente novamente mais tarde.",
+        "dependencyUnavailable": "A IA não está disponível neste momento. Tente novamente mais tarde.",
+        "waitingForAi": "Sua entrega aguarda a IA ficar disponível. Se não for corrigida a tempo, seu docente a revisa.",
+        "movedToManual": "Sua entrega passou para correção manual do seu docente."
+      },
+      "teacher": {
+        "generator": {
+          "off": "A administração desligou a IA para o gerador. Não é possível gerar até que ela volte a ligá-la; consulte quem administra a organização.",
+          "requiresTeacherKey": "Para usar o gerador neste curso você precisa ativar sua key pessoal. Ative-a em «Modelos do curso».",
+          "teacherKeyUnavailable": "Sua key não está disponível: está suspensa, sem saldo ou não existe mais. Verifique-a em «Modelos do curso» e teste-a novamente.",
+          "fallbackCapReached": "O limite de reserva da organização foi atingido neste período. Aguarde o próximo período ou peça à administração para aumentar o limite.",
+          "dependencyUnavailable": "Falta uma função da qual esta depende (o classificador do tutor). Consulte a administração.",
+          "termsRequired": "Aceite os termos de uso de dados ao ativar sua key."
+        },
+        "authoring": {
+          "off": "A administração desligou a IA para a autoria. Não é possível gerar até que ela volte a ligá-la; consulte quem administra a organização.",
+          "requiresTeacherKey": "Para usar a autoria neste curso você precisa ativar sua key pessoal. Ative-a em «Modelos do curso».",
+          "teacherKeyUnavailable": "Sua key não está disponível: está suspensa, sem saldo ou não existe mais. Verifique-a em «Modelos do curso» e teste-a novamente.",
+          "fallbackCapReached": "O limite de reserva da organização foi atingido neste período. Aguarde o próximo período ou peça à administração para aumentar o limite.",
+          "dependencyUnavailable": "Falta uma função da qual esta depende (o classificador do tutor). Consulte a administração.",
+          "termsRequired": "Aceite os termos de uso de dados ao ativar sua key."
+        }
+      },
+      "title": "Estado da IA do curso",
+      "status": {
+        "orgCovers": "A org cobre",
+        "requiresKey": "Requer sua key",
+        "off": "Desligada",
+        "changesOn": "Muda em {{ date }}",
+        "available": "Disponível",
+        "degraded": "Funciona com limitações",
+        "unavailable": "Indisponível",
+        "inheritsTutor": "Segue o tutor",
+        "pendingTo": "Passa para {{ mode }} em {{ date }}",
+        "keyActive": "Sua key está ativa",
+        "keySuspended": "Sua key está suspensa",
+        "keyOther": "Usa a key de outro docente",
+        "noKey": "Sem key ativada"
+      },
+      "fallback": {
+        "title": "Reserva da organização",
+        "enabled": "Se sua key falhar, a organização responde",
+        "disabled": "Sem reserva: se sua key falhar, a função é interrompida",
+        "balance": "Saldo da reserva: USD {{ remaining }} de {{ cap }} {{ period }}",
+        "noCap": "Reserva sem limite",
+        "exhausted": "A reserva esgotou o limite deste período"
+      },
+      "period": {
+        "MONTH": "este mês",
+        "WEEK": "esta semana",
+        "COURSE": "neste curso"
+      },
+      "ragIndexModel": "Modelo do índice de documentos: {{ model }}",
+      "calibratedModel": "Modelo calibrado: {{ model }}",
+      "loadError": "Não foi possível carregar o estado da IA do curso.",
+      "pendingNotice": "A administração programou uma mudança para {{ date }}: {{ mode }}."
     }
   },
   "attemptLaunch": {

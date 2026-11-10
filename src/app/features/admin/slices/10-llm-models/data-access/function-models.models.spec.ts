@@ -8,6 +8,11 @@ import {
   freeEvaluatorSlot,
   fitsKind,
   FUNCTIONS,
+  DEFAULT_AI_HOLD_HOURS,
+  DEFAULT_MODE_DELAY_DAYS,
+  FALLBACK_CAP_PERIODS,
+  FUNCTION_MODES,
+  SCHEDULED_MODES,
   holds,
   ModelChoice,
   recommendedFunctions,
@@ -284,6 +289,23 @@ describe('function models', () => {
 
     it('isNullWhenTheThreeSlotsAreTaken', () => {
       expect(freeEvaluatorSlot([held('a', 1), held('b', 2)], held('active', 3))).toBeNull();
+    });
+  });
+
+  describe('function policy modes', () => {
+    it('offersTheThreeModesOrganizationFirst', () => {
+      expect(FUNCTION_MODES).toEqual(['ORGANIZATION', 'TEACHER_KEY_ONLY', 'OFF']);
+    });
+
+    it('schedulesEveryModeButOrganization_whichIsImmediate', () => {
+      expect(SCHEDULED_MODES).toEqual(['TEACHER_KEY_ONLY', 'OFF']);
+      expect(SCHEDULED_MODES).not.toContain('ORGANIZATION');
+    });
+
+    it('keepsTheDefaultsOfTheAddendum', () => {
+      expect(DEFAULT_MODE_DELAY_DAYS).toBe(7);
+      expect(DEFAULT_AI_HOLD_HOURS).toBe(72);
+      expect(FALLBACK_CAP_PERIODS).toEqual(['MONTH', 'WEEK', 'COURSE']);
     });
   });
 });

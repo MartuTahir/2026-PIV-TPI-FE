@@ -19,6 +19,13 @@ import {
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
+  FallbackUsageEntry,
+  FallbackUsageQuery,
+  FunctionMode,
+  FunctionPolicy,
+  FunctionPolicyChange,
+  FunctionPolicyHistoryEntry,
+  FunctionPolicyImpact,
   LlmFunction,
   PersonalKeyActivation,
   PersonalKeyUse,
@@ -31,6 +38,9 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 
 /** Evaluator candidates and calibration target. */
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
+
+/** Per-function availability policies of the organization (ADR-032), through the Gateway. */
+export const FUNCTION_POLICIES_BASE = '/llm/function-policies';
 
 /** Functions with a single platform model, without backups or calibration. */
 type SingleFunction =
@@ -59,6 +69,8 @@ const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext }
 
 /** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
 const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
+
+const policyPath = (fn: LlmFunction): string => `${FUNCTION_POLICIES_BASE}/${fn.toLowerCase()}`;
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
@@ -478,6 +490,115 @@ export class FunctionModelsService {
       },
       { defaultValue: [], parse: itemsOf<PersonalKeyActivation> },
     ) as HttpResourceRef<readonly PersonalKeyActivation[]>;
+  }
+
+  /**
+   * The card shows a load failure itself, so it raises no toast.
+   *
+   * @param when whether to fetch (only an ADMIN with `manageAiModels` reads the policies)
+   * @returns the policy of every function of the organization; a function without a row is not listed
+   */
+  policiesResource(when: () => boolean): HttpResourceRef<readonly FunctionPolicy[]> {
+    return this.http.resource<readonly FunctionPolicy[]>(
+      () => (when() ? { url: FUNCTION_POLICIES_BASE, context: quiet() } : undefined),
+      { defaultValue: [], parse: itemsOf<FunctionPolicy> },
+    ) as HttpResourceRef<readonly FunctionPolicy[]>;
+  }
+
+  /**
+   * Changes the mode and the fallback of a function. `ORGANIZATION` applies at once; the other
+   * modes take the effective date of the body (+7 days when omitted). The screen explains a
+   * failure (`LLM_FUNCTION_POLICY_INVALID`, `LLM_FUNCTION_POLICY_DEPENDENTS_UNACKNOWLEDGED`), so it
+   * raises no toast.
+   *
+   * @param fn the function
+   * @param change the new mode, fallback and reason
+   * @param idempotencyKey key of this submission
+   * @returns the resulting policy
+   */
+  savePolicy(
+    fn: LlmFunction,
+    change: FunctionPolicyChange,
+    idempotencyKey: string,
+  ): Observable<FunctionPolicy> {
+    return this.http.put<FunctionPolicy>(policyPath(fn), change, idempotent(idempotencyKey));
+  }
+
+  /**
+   * What changing a function to `mode` would do, before saving. A failure only leaves the dialog
+   * without numbers, so it raises no toast.
+   *
+   * @param fn the function
+   * @param mode the mode to simulate
+   * @returns courses, dependent functions and teacher keys the change reaches
+   */
+  policyImpact(fn: LlmFunction, mode: FunctionMode): Observable<FunctionPolicyImpact> {
+    return this.http.get<FunctionPolicyImpact>(`${policyPath(fn)}/impact`, {
+      params: { mode },
+      context: quiet(),
+    });
+  }
+
+  /**
+   * Cancels the scheduled change of a function. The policy row stays: the back clears the pending
+   * fields and records `CANCELLED` in the history.
+   *
+   * @param fn the function
+   * @returns the policy without a pending change
+   */
+  cancelPendingPolicy(fn: LlmFunction): Observable<FunctionPolicy> {
+    return this.http.delete<FunctionPolicy>(`${policyPath(fn)}/pending`, { context: quiet() });
+  }
+
+  /**
+   * @param fn the function, or `undefined` to skip the read
+   * @param when whether to fetch
+   * @returns the insert-only history of the function's policy
+   */
+  policyHistoryResource(
+    fn: () => LlmFunction | undefined,
+    when: () => boolean = () => true,
+  ): HttpResourceRef<readonly FunctionPolicyHistoryEntry[]> {
+    return this.http.resource<readonly FunctionPolicyHistoryEntry[]>(
+      () => {
+        const target = fn();
+        return target && when()
+          ? { url: `${policyPath(target)}/history`, context: quiet() }
+          : undefined;
+      },
+      { defaultValue: [], parse: itemsOf<FunctionPolicyHistoryEntry> },
+    ) as HttpResourceRef<readonly FunctionPolicyHistoryEntry[]>;
+  }
+
+  /**
+   * What the organization answered as a backup when a teacher key could not (phase 5 report).
+   *
+   * @param query optional function and date range
+   * @param when whether to fetch
+   * @returns one entry per function, course and period
+   */
+  fallbackUsageResource(
+    query: () => FallbackUsageQuery,
+    when: () => boolean = () => true,
+  ): HttpResourceRef<readonly FallbackUsageEntry[]> {
+    return this.http.resource<readonly FallbackUsageEntry[]>(
+      () => {
+        if (!when()) {
+          return undefined;
+        }
+        const { function: fn, from, to } = query();
+        return {
+          url: `${FUNCTION_POLICIES_BASE}/fallback-usage`,
+          params: {
+            ...(fn && { function: fn }),
+            ...(from && { from }),
+            ...(to && { to }),
+          },
+          context: quiet(),
+        };
+      },
+      { defaultValue: [], parse: itemsOf<FallbackUsageEntry> },
+    ) as HttpResourceRef<readonly FallbackUsageEntry[]>;
   }
 
   /**

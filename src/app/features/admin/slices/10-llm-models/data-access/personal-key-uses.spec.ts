@@ -21,9 +21,17 @@ const choice = (patch: Partial<ModelChoice> = {}): ModelChoice => ({
 });
 
 describe('personal key uses', () => {
-  it('listsEveryUseOnce', () => {
-    expect(new Set<string>(PERSONAL_KEY_USES)).toEqual(new Set(Object.keys(FUNCTION_OF_USE)));
+  it('listsEveryRenderedUseOnce', () => {
+    expect(new Set<string>(PERSONAL_KEY_USES)).toEqual(
+      new Set(Object.keys(FUNCTION_OF_USE).filter(use => use !== 'embedding')),
+    );
     expect(PERSONAL_KEY_USES.length).toBe(8);
+  });
+
+  it('mapsTheEmbeddingUseToItsFunctionWithoutShowingItInThePanelYet', () => {
+    expect(FUNCTION_OF_USE.embedding).toBe('EMBEDDING');
+    expect(Object.keys(FUNCTION_OF_USE).length).toBe(9);
+    expect(PERSONAL_KEY_USES).not.toContain('embedding');
   });
 
   it('admitsOnlyTheRecommendedModelsWhereThereIsARecommendation', () => {
