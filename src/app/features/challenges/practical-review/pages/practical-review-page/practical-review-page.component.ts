@@ -146,6 +146,7 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { VpcrTeacherSubmissionComponent } from '../../../practical-challenges/ui/vpcr-teacher-submission/vpcr-teacher-submission.component';
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
@@ -290,6 +291,7 @@ type SqlFailure = 'retry' | 'forbidden' | 'conflict';
     InlineCompletionReviewComponent,
     GradeAdjustActionComponent,
     GradingFeedbackComponent,
+    VpcrTeacherSubmissionComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -1350,6 +1352,13 @@ export class PracticalReviewPageComponent {
   // The teacher's Motor history has no challenge title, so the teacher route always reads the
   // challenge, which also names the page.
   readonly codeChallenge = this.service.challenge(() => this.challengeId() ?? undefined);
+  /** Teacher review of a VPCR attempt reads the submitted review instead of a correction. */
+  readonly teacherVpcr = computed(
+    () =>
+      this.isTeacher &&
+      this.codeChallenge.hasValue() &&
+      this.codeChallenge.value()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
   /** Student-only: the inline read is owner-authorized, never a teacher fallback. */
   readonly isSqlReview = computed(() => {
     const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
