@@ -58,16 +58,16 @@
 ---
 
 ## Phase 4: Marketplace & Accounting (`features/marketplace`, `features/accounting`)
-- [ ] 4.1 **Marketplace Catalogs & Auctions**:
+- [x] 4.1 **Marketplace Catalogs & Auctions**:
   - Adoptar en `catalog-page.component.ts`, `catalog-manage-list-page.component.ts` y `auctions-manage-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 4.2 **Chests & Course Goals**:
+- [x] 4.2 **Chests & Course Goals**:
   - Adoptar en `chests-manage-page.component.ts`, `chest-step-prizes.component.ts` y `course-goals-manage-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 4.3 **Accounting & Inventory**:
+- [x] 4.3 **Accounting & Inventory**:
   - Adoptar `readPersistedPageSize` y `buildPageSizeOptions` en `staff-economy-page.component.ts`, `economy-inventory.component.ts` y `wallet-movements.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 4.4 **Phase 4 Verification**:
+- [x] 4.4 **Phase 4 Verification**:
   - Ejecutar `npm run check:fast` y tests de `marketplace` y `accounting`.
 
 ---

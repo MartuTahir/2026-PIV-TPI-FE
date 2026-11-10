@@ -57,6 +57,10 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { ResourceAmountComponent } from '../resource-amount/resource-amount.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import {
+  buildPageSizeOptions,
+  readConfiguredDefaultPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives', 'xp', 'items'] as const;
@@ -149,8 +153,8 @@ export class WalletMovementsComponent {
   private readonly formatService = inject(RegionalFormatService);
 
   protected readonly query = signal('');
-  protected readonly pageSize = signal(MOVEMENTS_PER_PAGE);
-  protected readonly pageSizes = PAGE_SIZES;
+  protected readonly pageSize = signal(readConfiguredDefaultPageSize() ?? MOVEMENTS_PER_PAGE);
+  protected readonly pageSizes = buildPageSizeOptions(PAGE_SIZES, this.pageSize());
   protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
     RESOURCES.map(value => ({
       value,

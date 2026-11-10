@@ -36,6 +36,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { readConfiguredDefaultPageSize } from '../../../../core/utils/persisted-page-size.util';
 import { formatInstant } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -240,7 +241,7 @@ export class StaffEconomyPageComponent {
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = readConfiguredDefaultPageSize() ?? PAGE_SIZE;
 
   private readonly canView = computed(() => this.permissions.can('viewCohortEconomy'));
   private readonly course = computed(() => (this.canView() ? this.courseId() : undefined));
