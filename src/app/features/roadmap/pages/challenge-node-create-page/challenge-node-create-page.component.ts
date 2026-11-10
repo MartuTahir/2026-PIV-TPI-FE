@@ -3192,16 +3192,27 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             this.markPublishedAndLeave(challengeId);
             return;
           }
-          this.requestPublication(challengeId);
+          this.requestPublication(challengeId, current.type);
         },
         // The read only avoids a redundant request: without it the publication is attempted anyway.
         error: () => this.requestPublication(challengeId),
       });
   }
 
-  private requestPublication(challengeId: string): void {
+  /**
+   * Asks the engine to publish the challenge. Its type, read with its state or kept from its
+   * creation, spares a theoretical challenge the publication freeze the engine refuses for it
+   * (#2431); without a type the freeze is asked and its «nothing to freeze» answer is tolerated.
+   */
+  private requestPublication(challengeId: string, type?: ChallengeType): void {
     this.challenges
-      .updateChallengeStatus(challengeId, 'PUBLISHED')
+      .updateChallengeStatus(
+        challengeId,
+        'PUBLISHED',
+        undefined,
+        undefined,
+        type ?? this.progress().challenge?.type,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: published => {
