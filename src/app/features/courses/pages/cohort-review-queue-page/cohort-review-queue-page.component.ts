@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import {
   CourseIntegrityRow,
   similarityPercent,
@@ -46,10 +47,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 
 /** Attempts read per request: the first page paints quickly and the rest fills in behind it. */
-const PAGE_SIZE = 25;
-
-/** Rows the table shows per page. */
-const TABLE_PAGE_SIZE = 25;
+const BATCH_SIZE = 25;
 
 /** What the level filter can hold: a level, the two that need a look, or everything. */
 export type LevelFilter = Exclude<ReviewLevel, 'normal'> | 'review';
@@ -153,7 +151,8 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
               [columns]="columns()"
               [rows]="tableRows()"
               rowKey="id"
-              [pageSize]="tablePageSize"
+              [(pageSize)]="tablePageSize"
+              [pageSizeOptions]="pageSizeOptions"
               [searchable]="true"
               [searchPlaceholder]="'courses.reviewQueue.search' | t"
               [emptyMessage]="'courses.reviewQueue.nothingToReview.title' | t"
@@ -249,7 +248,8 @@ export class CohortReviewQueuePageComponent {
       new Map((this.gradebook.value()?.students ?? []).map(s => [s.userId, s.fullName] as const)),
   );
 
-  readonly tablePageSize = TABLE_PAGE_SIZE;
+  readonly tablePageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   private readonly attempts = signal<readonly CourseIntegrityRow[]>([]);
   readonly loading = signal(false);
   readonly failed = signal(false);
@@ -349,7 +349,7 @@ export class CohortReviewQueuePageComponent {
     this.failed.set(false);
     this.truncated.set(false);
     let more = false;
-    this.reading = this.board.pages(cohort, challenge, PAGE_SIZE).subscribe({
+    this.reading = this.board.pages(cohort, challenge, BATCH_SIZE).subscribe({
       next: page => {
         more = page.nextCursor !== null;
         if (this.selected() === challenge) {

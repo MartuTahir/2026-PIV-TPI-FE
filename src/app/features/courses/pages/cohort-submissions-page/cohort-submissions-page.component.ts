@@ -21,6 +21,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { foldText } from '../../../../core/utils/fold-text';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -34,9 +35,6 @@ import {
   PendingScope,
   pendingReviewCommands,
 } from '../../data-access/pending-corrections.service';
-
-/** Rows the table shows per page: the list standard. */
-const TABLE_PAGE_SIZE = 10;
 
 /**
  * "Entregas" of a course: one row per challenge with how many students submitted, passed and wait for
@@ -70,7 +68,7 @@ const TABLE_PAGE_SIZE = 10;
       <div class="submissions">
         @switch (state()) {
           @case ('loading') {
-            <generic-skeleton variant="text" [lines]="tablePageSize" />
+            <generic-skeleton variant="text" [lines]="skeletonLines" />
           }
           @case ('error') {
             <app-error-state
@@ -113,7 +111,7 @@ const TABLE_PAGE_SIZE = 10;
               </div>
               @if (showPending()) {
                 @if (pendingList.isLoading() && !pendingResult()) {
-                  <generic-skeleton variant="text" [lines]="tablePageSize" />
+                  <generic-skeleton variant="text" [lines]="skeletonLines" />
                 } @else if (pendingList.error() && !pendingResult()) {
                   <!-- ui-review: [title] is an input of app-error-state, not a native title attribute -->
                   <app-error-state
@@ -129,7 +127,8 @@ const TABLE_PAGE_SIZE = 10;
                     [columns]="pendingColumns()"
                     [rows]="pendingRows()"
                     rowKey="id"
-                    [pageSize]="tablePageSize"
+                    [(pageSize)]="tablePageSize"
+                    [pageSizeOptions]="pageSizeOptions"
                     [paginationLabels]="pendingPaginationLabels()"
                     [rangeLabel]="pendingRangeLabel"
                     [emptyMessage]="'courses.submissions.queue.empty' | t"
@@ -152,7 +151,8 @@ const TABLE_PAGE_SIZE = 10;
                   [columns]="columns()"
                   [rows]="tableRows()"
                   rowKey="id"
-                  [pageSize]="tablePageSize"
+                  [(pageSize)]="tablePageSize"
+                  [pageSizeOptions]="pageSizeOptions"
                   [paginationLabels]="paginationLabels()"
                   [rangeLabel]="rangeLabel"
                   [emptyMessage]="'courses.submissions.noMatch' | t"
@@ -226,7 +226,9 @@ export class CohortSubmissionsPageComponent {
     return cohortId ? { cohortId } : undefined;
   });
 
-  readonly tablePageSize = TABLE_PAGE_SIZE;
+  readonly tablePageSize = signal<number>(PAGE_SIZE.dense);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  protected readonly skeletonLines = PAGE_SIZE.list;
 
   /** The paginator texts in the current language: the kit defaults are Spanish. */
   readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {

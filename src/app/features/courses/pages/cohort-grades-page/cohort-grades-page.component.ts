@@ -37,6 +37,7 @@ import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -48,7 +49,6 @@ import {
   CourseGradeBreakdown,
   CourseGradeStatus,
   GRADEBOOK_CSV_BATCH_SIZE,
-  GRADEBOOK_PAGE_SIZE,
   GradeBreakdownContext,
   GradeCellState,
   GradebookPage,
@@ -192,7 +192,8 @@ export class CohortGradesPageComponent {
   });
 
   readonly viewMode = signal<ViewMode>(readGradesView());
-  readonly pageSize = GRADEBOOK_PAGE_SIZE;
+  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly search = signal('');
   readonly debouncedSearch = signal('');
@@ -225,7 +226,7 @@ export class CohortGradesPageComponent {
     return {
       cohortId,
       page: this.page(),
-      size: this.pageSize,
+      size: this.pageSize(),
       search: search || undefined,
       groupId: groupId || undefined,
       focusUserId: focusUserId ?? undefined,
@@ -443,7 +444,7 @@ export class CohortGradesPageComponent {
     const index = this.selectedStudentIndex();
     if (index < 0) return -1;
     const displayedPage = this.response()?.pagination.page ?? this.page();
-    return displayedPage * this.pageSize + index;
+    return displayedPage * this.pageSize() + index;
   });
 
   readonly hasPreviousStudent = computed(
@@ -529,6 +530,12 @@ export class CohortGradesPageComponent {
     this.gradesService.resetGradebookCaches();
     this.destroyRef.onDestroy(() => {
       this.gradesService.resetGradebookCaches();
+    });
+
+    // A new page size always goes back to the first page.
+    effect(() => {
+      this.pageSize();
+      untracked(() => this.page.set(0));
     });
 
     // Reset page, close drawer and clear cache when groupId changes
@@ -650,7 +657,7 @@ export class CohortGradesPageComponent {
           .prefetchGradebookPage({
             cohortId: cId,
             page: p + 1,
-            size: this.pageSize,
+            size: this.pageSize(),
             search: untracked(this.debouncedSearch).trim() || undefined,
             groupId: untracked(this.groupId).trim() || undefined,
           })

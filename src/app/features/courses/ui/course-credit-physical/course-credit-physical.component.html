@@ -34,7 +34,8 @@
     [columns]="columns()"
     [rows]="breakdown() === 'domains' ? domains() : periods()"
     [searchable]="false"
-    [pageSize]="20"
+    [(pageSize)]="pageSize"
+    [pageSizeOptions]="pageSizeOptions"
     [caption]="
       (breakdown() === 'domains'
         ? 'courseAiCredits.physical.domains'

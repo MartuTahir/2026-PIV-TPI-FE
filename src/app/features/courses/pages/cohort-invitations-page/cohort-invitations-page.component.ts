@@ -37,6 +37,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -123,7 +124,8 @@ export class CohortInvitationsPageComponent {
   private readonly appliedSearch = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   readonly page = signal(0);
-  readonly pageSize = signal(20);
+  readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly statusFilter = signal<InvitationStatus | 'ALL'>('ALL');
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {

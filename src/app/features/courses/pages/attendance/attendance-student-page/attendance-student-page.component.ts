@@ -6,6 +6,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
 } from '@angular/core';
 
 import {
@@ -24,6 +25,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
@@ -36,9 +38,6 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
-
-/** Classes per page of the table. */
-const PAGE_SIZE = 10;
 
 /** Attendance of the signed-in student: one row per class with its date, type and mark, read only. */
 @Component({
@@ -153,7 +152,7 @@ const PAGE_SIZE = 10;
             [rows]="pageRows()"
             [caption]="'courses.attendance.mine.title' | t"
             [searchable]="false"
-            [pageSize]="pageSize"
+            [pageSize]="pageSize()"
           >
             <ng-template genericTableCell="status" let-row>
               @if (classOf(row.id); as item) {
@@ -175,8 +174,9 @@ const PAGE_SIZE = 10;
             <generic-pagination
               appAnnouncePagination
               [(page)]="page"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              [(pageSize)]="pageSize"
+              (pageSizeChange)="page.set(0)"
+              [pageSizeOptions]="pageSizeOptions"
               [total]="rows().length"
               [noun]="'courses.attendance.mine.noun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -338,7 +338,8 @@ export class AttendanceStudentPageComponent {
     this.formatNumber(this.history.value()?.absences ?? 0),
   );
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly columns = computed<GenericTableColumn[]>(() => [
     {
@@ -380,8 +381,8 @@ export class AttendanceStudentPageComponent {
   protected readonly page = linkedSignal({ source: this.rows, computation: () => 0 });
 
   protected readonly pageRows = computed(() => {
-    const start = this.page() * this.pageSize;
-    return this.rows().slice(start, start + this.pageSize);
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
   });
 
   protected classOf(id: unknown): AttendanceClass | undefined {

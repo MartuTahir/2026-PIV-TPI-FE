@@ -125,13 +125,14 @@
       </ng-template>
     </generic-table>
 
-    @if (totalPages() > 1) {
+    @if (total() > pageSizeOptions[0]) {
       <div class="table-pagination">
         <generic-pagination
           appAnnouncePagination
           [page]="page()"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
+          (pageSizeChange)="onPageSizeChange($event)"
+          [pageSizeOptions]="pageSizeOptions"
           [total]="total()"
           (pageChange)="onPageChange($event)"
           [noun]="'courses.participantsTable.paginationNoun' | t"

@@ -176,7 +176,7 @@
         </ng-template>
       </generic-table>
 
-      @if (totalPages() > 1) {
+      @if (totalElements() > pageSizeOptions[0]) {
         <generic-pagination
           class="pager"
           [noun]="'cohort.invitations.pagination.noun' | t"
@@ -187,9 +187,11 @@
           [nextLabel]="'cohort.invitations.pagination.next' | t"
           [pageLabel]="'cohort.invitations.pagination.page' | t"
           [page]="page()"
-          [pageSize]="pageSize()"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
           [total]="totalElements()"
           (pageChange)="page.set($event)"
+          (pageSizeChange)="page.set(0)"
           [pageSizeLabel]="'common.pagination.pageSize' | t"
         />
       }

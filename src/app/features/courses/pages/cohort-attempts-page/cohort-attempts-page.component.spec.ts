@@ -160,7 +160,7 @@ describe('CohortAttemptsPageComponent', () => {
                   return matchesSearch && matchesState && matchesType;
                 });
 
-                const pageSize = q.pageSize || 8;
+                const pageSize = q.pageSize || 10;
                 let page = q.page;
                 let focus: AttemptHistoryFocus | undefined;
 
@@ -372,14 +372,14 @@ describe('CohortAttemptsPageComponent', () => {
   });
 
   describe('server-side pagination and hardening (Contract & Acceptance Criteria)', () => {
-    it('a) sends first request with page=0, page_size=8 (table) / 6 (cards after setMode), no search/state/type/challenge_id', () => {
+    it('a) sends first request with page=0, page_size=10 (table) / 12 (cards after setMode), no search/state/type/challenge_id', () => {
       const page = fixture.componentInstance;
       expect(recordedQueries.length).toBeGreaterThan(0);
       const first = recordedQueries[0];
       expect(first).toEqual({
         courseId: 'course-1',
         page: 0,
-        pageSize: 8,
+        pageSize: 10,
         search: undefined,
         state: undefined,
         type: undefined,
@@ -393,7 +393,7 @@ describe('CohortAttemptsPageComponent', () => {
       expect(recordedQueries[0]).toEqual({
         courseId: 'course-1',
         page: 0,
-        pageSize: 6,
+        pageSize: 12,
         search: undefined,
         state: undefined,
         type: undefined,
@@ -486,14 +486,14 @@ describe('CohortAttemptsPageComponent', () => {
       page.setMode('cards');
       fixture.detectChanges();
       expect(page.page()).toBe(0);
-      expect(recordedQueries[0]?.pageSize).toBe(6);
+      expect(recordedQueries[0]?.pageSize).toBe(12);
     });
 
     it('d) derives pager and filtered count from response.pagination (totalItems/totalPages), not data.length', () => {
       const page = fixture.componentInstance;
       responseOverride.set({
         data: Array.from({ length: 8 }, (_, i) => challenge(`c-${i}`)),
-        pagination: { page: 0, pageSize: 8, totalItems: 23, totalPages: 3 },
+        pagination: { page: 0, pageSize: 10, totalItems: 23, totalPages: 3 },
         summary: summary(),
         success: true,
         timestamp: new Date().toISOString(),
@@ -531,7 +531,7 @@ describe('CohortAttemptsPageComponent', () => {
 
       responseOverride.set({
         data: Array.from({ length: 8 }, (_, i) => challenge(`c-${i}`)),
-        pagination: { page: 0, pageSize: 8, totalItems: 12, totalPages: 2 },
+        pagination: { page: 0, pageSize: 10, totalItems: 12, totalPages: 2 },
         summary: customSummary,
         success: true,
         timestamp: new Date().toISOString(),
@@ -547,7 +547,7 @@ describe('CohortAttemptsPageComponent', () => {
       // Second response on page 1 with different data keeps the same summary totals
       responseOverride.set({
         data: [challenge('c-99')],
-        pagination: { page: 1, pageSize: 8, totalItems: 12, totalPages: 2 },
+        pagination: { page: 1, pageSize: 10, totalItems: 12, totalPages: 2 },
         summary: customSummary,
         success: true,
         timestamp: new Date().toISOString(),
@@ -653,7 +653,7 @@ describe('CohortAttemptsPageComponent', () => {
       // Response with empty data, totalItems 9, totalPages 2
       responseOverride.set({
         data: [],
-        pagination: { page: 2, pageSize: 8, totalItems: 9, totalPages: 2 },
+        pagination: { page: 2, pageSize: 10, totalItems: 9, totalPages: 2 },
         summary: summary(),
         success: true,
         timestamp: new Date().toISOString(),
@@ -666,7 +666,7 @@ describe('CohortAttemptsPageComponent', () => {
       // Response with totalItems 0 does not request another page
       responseOverride.set({
         data: [],
-        pagination: { page: 1, pageSize: 8, totalItems: 0, totalPages: 0 },
+        pagination: { page: 1, pageSize: 10, totalItems: 0, totalPages: 0 },
         summary: summary(),
         success: true,
         timestamp: new Date().toISOString(),
@@ -771,14 +771,14 @@ describe('CohortAttemptsPageComponent', () => {
       page.setMode('cards');
       fixture.detectChanges();
 
-      expect(page.pageSize()).toBe(6);
+      expect(page.pageSize()).toBe(12);
       expect(page.page()).toBe(0);
 
       vi.advanceTimersByTime(300);
       fixture.detectChanges();
 
       const lastQuery = recordedQueries[recordedQueries.length - 1];
-      expect(lastQuery?.pageSize).toBe(6);
+      expect(lastQuery?.pageSize).toBe(12);
       expect(lastQuery?.search).toBe('Challenge');
       expect(lastQuery?.page).toBe(0);
     });
