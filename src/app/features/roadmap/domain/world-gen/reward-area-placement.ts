@@ -7,7 +7,6 @@ export function placeRewardChestArea(input: {
   occupied: readonly TileRef[];
   spawn: TileRef;
   marketDoor: TileRef;
-  surface: RewardChestArea['surface'];
 }): RewardChestArea {
   const walk = new Set(input.walkable.map(t => key(t.q, t.r)));
   const occupied = new Set(input.occupied.map(t => key(t.q, t.r)));
@@ -37,7 +36,7 @@ export function placeRewardChestArea(input: {
       const chest = { q: entry.q + dq * 5, r: entry.r + dr * 5 };
       const tiles = [chest, ...NB.map(([q, r]) => ({ q: chest.q + q, r: chest.r + r }))];
       if ([...tiles, ...connection].some(t => blocked.has(key(t.q, t.r)))) continue;
-      return { entry, chest, tiles, connection, surface: input.surface };
+      return { entry, chest, tiles, connection };
     }
   }
   throw new Error('No accessible boundary for the reward chest area');

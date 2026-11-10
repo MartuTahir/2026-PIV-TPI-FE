@@ -87,6 +87,8 @@ export interface ScaffoldPreviewWire {
   readonly proposedFiles?: readonly { readonly path: string; readonly content: string }[];
   readonly proposedDeletedPaths?: readonly string[];
   readonly diagnostics?: readonly ScaffoldDiagnosticWire[];
+  /** What the author should know about a proposal; never blocks it. */
+  readonly warnings?: readonly CompositionWarningWire[] | null;
 }
 
 /** Body of the scaffold preview, in the shape the interceptor serializes to the wire. */
@@ -291,7 +293,12 @@ const FIELD_OF: Readonly<Record<string, ComponentAddField>> = {
 
 /** What the screen does with a scaffold answer. */
 export type ScaffoldOutcome =
-  | { readonly kind: 'proposed'; readonly files: readonly { path: string; content: string }[] }
+  | {
+      readonly kind: 'proposed';
+      readonly files: readonly { path: string; content: string }[];
+      /** Warnings of the proposal by code and component; the backend message is not kept. */
+      readonly warnings: readonly { readonly code: string; readonly componentId: string | null }[];
+    }
   | {
       readonly kind: 'rejected';
       /** Field-level rejections the dialog can show next to its inputs. */
@@ -332,7 +339,14 @@ export function toCompositionWarnings(
 export function toScaffoldOutcome(wire: ScaffoldPreviewWire): ScaffoldOutcome {
   const files = wire.proposedFiles ?? [];
   if (wire.status === 'PROPOSED' && files.length > 0 && !(wire.proposedDeletedPaths ?? []).length) {
-    return { kind: 'proposed', files: files.map(file => ({ ...file })) };
+    return {
+      kind: 'proposed',
+      files: files.map(file => ({ ...file })),
+      warnings: (wire.warnings ?? []).map(warning => ({
+        code: warning.code,
+        componentId: warning.componentId ?? null,
+      })),
+    };
   }
   const diagnostics = wire.diagnostics ?? [];
   const fieldLevel = diagnostics.flatMap((item): ComponentAddDiagnostic[] => {

@@ -871,6 +871,72 @@ describe('TechnologySelectionStore', () => {
         http.match(URL);
       });
 
+      describe('the final check before creation', () => {
+        const check = async (answer: object): Promise<boolean | undefined> => {
+          let outcome: boolean | undefined;
+          store.revalidate().subscribe(value => (outcome = value));
+          const request = http.expectOne(URL);
+          pending = request.request.body as Record<string, unknown>;
+          request.flush(answer);
+          await settle();
+          return outcome;
+        };
+        let pending: Record<string, unknown> = {};
+
+        it('asks the resolver again with the chosen stack and accepts a resolved answer', async () => {
+          store.challengeType.set('ALGORITHMS');
+          await readStacks(BOTH);
+          store.toggle('java', true);
+          store.chooseStack('spring-boot');
+          await settle();
+          http.match(URL);
+
+          expect(await check(resolved(['java']))).toBe(true);
+          expect(pending).toEqual({
+            technologies: ['java'],
+            challenge_type: 'ALGORITHMS',
+            stack_id: 'spring-boot',
+          });
+        });
+
+        it('sends no stack when none was chosen', async () => {
+          store.toggle('java', true);
+          await settle();
+          http.match(URL);
+
+          expect(await check(resolved(['java']))).toBe(true);
+          expect('stack_id' in pending).toBe(false);
+        });
+
+        it('refuses what the resolver does not resolve', async () => {
+          store.toggle('java', true);
+          await settle();
+          http.match(URL);
+
+          expect(
+            await check({
+              catalog_version: 1,
+              selection: ['java'],
+              status: 'UNSUPPORTED',
+              unsupported_reason: 'stack_mismatch',
+              message: 'No',
+            }),
+          ).toBe(false);
+        });
+
+        it('refuses when the check itself fails', async () => {
+          store.toggle('java', true);
+          await settle();
+          http.match(URL);
+          let outcome: boolean | undefined;
+          store.revalidate().subscribe(value => (outcome = value));
+          http.expectOne(URL).flush('boom', { status: 500, statusText: 'Server error' });
+          await settle();
+
+          expect(outcome).toBe(false);
+        });
+      });
+
       it('keeps the stack that is chosen, so it can be changed', async () => {
         store.challengeType.set('ALGORITHMS');
         await readStacks(BOTH);
