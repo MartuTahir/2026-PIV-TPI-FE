@@ -38372,15 +38372,9 @@
       "effectsRequired": "Escolha pelo menos um item ou desative o uso de itens."
     },
     "content": {
-      "timingLabel": "Quando o conteúdo é montado",
-      "now": "Montar agora",
-      "later": "Mais tarde",
       "practicalHint": "Escolha a modalidade e as tecnologias e gere o desafio no editor.",
-      "laterHint": "O desafio fica em rascunho e seu nó indisponível: você pode publicá-lo e habilitar o nó depois.",
       "publishRequiredTitle": "Conteúdo obrigatório",
-      "publishRequiredBody": "O desafio é publicado ao adicioná-lo, então você precisa do quiz configurado (ou do prático gerado). Desmarque «Visível para os alunos» para montar o conteúdo depois.",
-      "laterTitle": "O conteúdo fica para mais tarde",
-      "laterDescription": "Monte depois pelo conteúdo do curso, editando o desafio deste nó.",
+      "publishRequiredBody": "O desafio é publicado ao adicioná-lo, então você precisa do quiz configurado (ou do prático gerado).",
       "practical": {
         "setupTitle": "Como é montado",
         "generateTitle": "Gerar o desafio",
