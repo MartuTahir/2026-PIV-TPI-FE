@@ -1800,7 +1800,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly pendingLeave = signal<{ url: string } | null>(null);
   /** The dialog a landed commit shows, asking whether to keep editing or leave. */
   readonly postCommitOpen = signal(false);
-  /** Set when the commit was requested from the header, so only that save asks afterwards. */
+  /** Set when a header commit opened from Contenido, so only that save asks afterwards. */
   private askExitAfterCommit = false;
   /** What the header exit is about to discard while its confirmation is open. */
   readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
@@ -4816,7 +4816,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.clearPendingSave();
     this.commitMessageError.set(null);
     this.savePromptOpen.set(false);
-    this.askExitAfterCommit = true;
+    // Only the Contenido step lost its exit button to this dialog; every other entry keeps the
+    // header exit, so asking there would interrupt the save and name a destination it is not.
+    this.askExitAfterCommit = this.opensFromContent();
     this.saveWithMessage(message, onSettled);
   }
 
@@ -6447,8 +6449,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const asked = this.askExitAfterCommit;
     this.askExitAfterCommit = false;
     onSettled?.(saved);
-    // Only a landed commit asks; a failure keeps its own error and never shows the dialog.
-    if (saved && asked) this.postCommitOpen.set(true);
+    // Only a landed commit opened from Contenido asks; a failure keeps its own error and never
+    // shows the dialog.
+    if (saved && asked && this.opensFromContent()) this.postCommitOpen.set(true);
   }
 
   /** Whether the failure is the stable Git-authoring refusal the professor can fix from the profile. */

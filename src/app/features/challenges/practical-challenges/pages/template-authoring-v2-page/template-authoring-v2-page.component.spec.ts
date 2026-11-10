@@ -2130,6 +2130,36 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(button('after-commit-leave')).toBeNull();
       expect(fixture.componentInstance.saveError()).toBeTruthy();
     });
+
+    const otherEntries: readonly (readonly [string, Record<string, string>])[] = [
+      [
+        'the course',
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          sectionId: SECTION_ID,
+          returnUrl: RETURN_URL,
+        },
+      ],
+      ['the catalog', {}],
+    ];
+    for (const [entry, query] of otherEntries) {
+      it(`shows no dialog after a commit when the editor opened from ${entry}`, () => {
+        params.next(convertToParamMap(query));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+        saveWithPrompt();
+        fixture.detectChanges();
+
+        // The header exit is still there, so the commit lands without asking where to go.
+        expect(fixture.componentInstance.opensFromContent()).toBe(false);
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+        expect(button('after-commit-leave')).toBeNull();
+      });
+    }
   });
 
   describe('commit message before a file save', () => {
