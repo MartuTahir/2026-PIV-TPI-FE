@@ -14,6 +14,9 @@ import { compareText } from '../../../core/format';
 /** Cycle tabs of the student courses screen. */
 export type StudentCourseTab = 'active' | 'history' | 'all';
 
+/** Pending filter of the toolbar. */
+export type StudentCourseStatus = 'all' | 'pending';
+
 /** Ordering of the toolbar. `recent` keeps the source order. */
 export type StudentCourseSort = 'recent' | 'name';
 
@@ -120,6 +123,8 @@ export interface StudentCourse {
   readonly tags?: readonly string[];
   /** Gamification stats (lives, XP, coins, level). */
   readonly stats?: StudentCourseStats;
+  /** Pending mandatory items / challenges; 0 or undefined renders no pending pill. */
+  readonly pendingCount?: number;
   /** The account of the course could not be read, so there are no stats to show. */
   readonly balanceUnavailable?: boolean;
   /** Teaching staff / professors. */
@@ -244,7 +249,7 @@ export function toStudentCourse(
 }
 
 /**
- * Applies the toolbar state (tab and sort) to the server-filtered student
+ * Applies the toolbar state (tab, sort, and status) to the server-filtered student
  * courses. Pure function so it stays unit-testable without a component fixture.
  */
 export function filterStudentCourses(
@@ -253,10 +258,12 @@ export function filterStudentCourses(
   sort: StudentCourseSort,
   accessTimestamps?: Record<string, number>,
   locale?: string,
+  status: StudentCourseStatus = 'all',
 ): StudentCourse[] {
   const visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
     if (tab === 'history' && course.active) return false;
+    if (status === 'pending' && (!course.pendingCount || course.pendingCount <= 0)) return false;
     return true;
   });
 

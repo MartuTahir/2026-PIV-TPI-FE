@@ -18618,6 +18618,9 @@
         "all": "Todas as disciplinas registradas no seu plano da Tecnicatura Universitária em Programação."
       },
       "tabsAria": "Filtrar por ciclo de curso",
+      "statusAria": "Filtrar por status de entrega",
+      "filterAll": "Todas as disciplinas",
+      "filterPending": "Com desafios pendentes",
       "card": {
         "level": "Nível",
         "progress": "{{ percent }}% · Faltam {{ xp }} XP",

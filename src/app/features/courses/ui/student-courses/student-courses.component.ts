@@ -36,6 +36,7 @@ import {
 import {
   StudentCourse,
   StudentCourseSort,
+  StudentCourseStatus,
   StudentCourseTab,
   courseCategoryOf,
   filterStudentCourses,
@@ -92,6 +93,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           [placeholder]="'courses.student.searchPlaceholder' | t"
           [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
+        />
+        <generic-segmented
+          size="sm"
+          [label]="'courses.student.statusAria' | t"
+          [options]="statusOptions()"
+          [value]="status()"
+          (valueChange)="onStatusChange($event)"
         />
         <generic-segmented
           size="sm"
@@ -255,6 +263,7 @@ export class StudentCoursesComponent {
   readonly openRoadmap = output<string>();
 
   readonly tab = model<StudentCourseTab>('active');
+  readonly status = model<StudentCourseStatus>('all');
   readonly sort = model<StudentCourseSort>('recent');
   readonly search = model('');
   readonly view = model<ViewMode>('cards');
@@ -278,6 +287,20 @@ export class StudentCoursesComponent {
       { value: 'name', label: this.i18n.t('courses.list.sortName') },
     ];
   });
+
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'all', label: this.i18n.t('courses.student.filterAll') },
+      { value: 'pending', label: this.i18n.t('courses.student.filterPending') },
+    ];
+  });
+
+  onStatusChange(value: string): void {
+    if (value === 'all' || value === 'pending') {
+      this.status.set(value);
+    }
+  }
 
   onSortChange(value: string): void {
     if (value === 'recent' || value === 'name') {
@@ -310,6 +333,7 @@ export class StudentCoursesComponent {
       this.sort(),
       getCourseAccessTimestamps(),
       this.i18n.locale(),
+      this.status(),
     ),
   );
 

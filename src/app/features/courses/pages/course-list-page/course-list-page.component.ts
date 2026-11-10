@@ -23,6 +23,8 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -130,6 +132,7 @@ const COHORTS_PAGE_SIZE = 8;
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
+    GenericSegmented,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -196,13 +199,14 @@ const COHORTS_PAGE_SIZE = 8;
             (opened)="openStudentCourse($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
           />
-          @if (totalPages() > 1) {
+          @if (totalPages() > 1 || totalElements() > pageSizeOptions[0]) {
             <div class="student-pagination" aria-live="polite">
               <generic-pagination
                 [page]="page()"
                 (pageChange)="goToStudentPage($event)"
                 [pageSize]="pageSize()"
-                [pageSizeOptions]="[]"
+                [pageSizeOptions]="pageSizeOptions"
+                (pageSizeChange)="onStudentPageSizeChange($event)"
                 [total]="totalElements()"
                 [noun]="'courses.list.paginationNoun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -274,6 +278,13 @@ const COHORTS_PAGE_SIZE = 8;
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
+            <generic-segmented
+              size="sm"
+              [label]="'courses.list.sortAria' | t"
+              [options]="sortOptions()"
+              [value]="sort()"
+              (valueChange)="onSortChange($event)"
+            />
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -342,13 +353,16 @@ const COHORTS_PAGE_SIZE = 8;
             </div>
           }
 
-          @if (!isLoading() && !error() && totalPages() > 1) {
+          @if (
+            !isLoading() && !error() && (totalPages() > 1 || totalElements() > pageSizeOptions[0])
+          ) {
             <generic-pagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[]"
+              [pageSizeOptions]="pageSizeOptions"
+              (pageSizeChange)="onPageSizeChange($event)"
               [total]="totalElements()"
               [noun]="'courses.list.paginationNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -755,6 +769,12 @@ export class CourseListPageComponent implements LeaveConfirmable {
     this.studentList()?.nativeElement.focus();
   }
 
+  onStudentPageSizeChange(newSize: number): void {
+    this.facade.pageSize.set(newSize);
+    this.facade.page.set(0);
+    this.studentList()?.nativeElement.focus();
+  }
+
   checkPendingSurveys(): void {
     this.surveyLoadError.set(false);
     this.surveysService.refreshPendingSurveys().subscribe({
@@ -836,6 +856,27 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
+
+  readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
+
+  onSortChange(value: string): void {
+    if (value === 'recent' || value === 'name') {
+      this.sort.set(value);
+    }
+  }
+
+  readonly pageSizeOptions = [8, 16, 24, 32];
+
+  onPageSizeChange(newSize: number): void {
+    this.facade.pageSize.set(newSize);
+    this.facade.page.set(0);
+  }
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();

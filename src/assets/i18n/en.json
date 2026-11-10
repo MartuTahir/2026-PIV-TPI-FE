@@ -18618,6 +18618,9 @@
         "all": "Every subject registered in your plan."
       },
       "tabsAria": "Filter by course cycle",
+      "statusAria": "Filter by delivery status",
+      "filterAll": "All subjects",
+      "filterPending": "With pending challenges",
       "card": {
         "level": "Level",
         "progress": "{{ percent }}% · {{ xp }} XP to go",

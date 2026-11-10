@@ -18618,6 +18618,9 @@
         "all": "Todas las asignaturas registradas en tu plan."
       },
       "tabsAria": "Filtrar por ciclo de cursada",
+      "statusAria": "Filtrar por estado de entrega",
+      "filterAll": "Todas las materias",
+      "filterPending": "Con desafíos pendientes",
       "card": {
         "level": "Nivel",
         "progress": "{{ percent }}% · Faltan {{ xp }} XP",

@@ -1790,16 +1790,20 @@ function cohortYear(startDate: string): number {
       gap: 0.2rem;
       margin-bottom: 0.25rem;
     }
-    /* The new subject action goes under the picker, at any width: beside it, it had to guess the
-       height of the picker's label to line up with its control, and an error moved it. */
+    /* The new subject action sits beside the picker's control, under its label. */
     .subject-input-row {
       display: flex;
-      flex-direction: column;
       align-items: flex-start;
       gap: var(--space-2);
     }
+    .subject-input-row generic-button {
+      margin-top: 1.5rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
     .subject-picker {
-      align-self: stretch;
+      flex: 1;
+      min-width: 0;
     }
     /* A field never widens the step past the drawer. */
     .step-content > * {
@@ -1952,6 +1956,13 @@ function cohortYear(startDate: string): number {
       .modality-pills,
       .clone-section-content-grid {
         grid-template-columns: 1fr;
+      }
+      .subject-input-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .subject-input-row generic-button {
+        margin-top: 0;
       }
     }
 

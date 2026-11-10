@@ -238,6 +238,22 @@ describe('filterStudentCourses', () => {
       'b',
     ]);
   });
+
+  it('filters by pending status', () => {
+    const list = [
+      course({ id: 'c1', pendingCount: 2 }),
+      course({ id: 'c2', pendingCount: 0 }),
+      course({ id: 'c3' }),
+    ];
+    expect(
+      ids(filterStudentCourses(list, 'all', 'recent', undefined, undefined, 'pending')),
+    ).toEqual(['c1']);
+    expect(ids(filterStudentCourses(list, 'all', 'recent', undefined, undefined, 'all'))).toEqual([
+      'c1',
+      'c2',
+      'c3',
+    ]);
+  });
 });
 
 describe('courseCategoryOf', () => {

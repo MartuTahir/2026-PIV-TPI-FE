@@ -215,6 +215,26 @@ describe('StudentCoursesComponent', () => {
     expect(roadmap).toEqual(['c-1']);
   });
 
+  it('filters by status (pending challenges)', () => {
+    fixture.componentRef.setInput('courses', [
+      { ...COURSES[0], pendingCount: 2 },
+      { ...COURSES[1], pendingCount: 0 },
+    ]);
+    fixture.detectChanges();
+
+    expect(visibleCount()).toBe(2);
+
+    fixture.componentInstance.onStatusChange('pending');
+    fixture.detectChanges();
+
+    expect(visibleCount()).toBe(1);
+
+    fixture.componentInstance.onStatusChange('all');
+    fixture.detectChanges();
+
+    expect(visibleCount()).toBe(2);
+  });
+
   it('ignores unknown toolbar values', () => {
     fixture.componentInstance.onTabChange('unknown');
     fixture.detectChanges();
