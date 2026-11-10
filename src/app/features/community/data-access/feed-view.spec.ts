@@ -22,7 +22,7 @@ const params = (
   getAll: (name: string): string[] => [values[name] ?? []].flat(),
 });
 
-const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 12 };
+const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 10 };
 
 const post = (overrides: Partial<FeedPost> = {}): FeedPost => ({
   id: 'p1',
@@ -46,9 +46,9 @@ describe('parseFeedQuery', () => {
   it('reads every filter from the URL, with the page one based for people', () => {
     expect(
       parseFeedQuery(
-        params({ tab: 'popular', q: 'spring boot', tag: 'java', page: '3', size: '12' }),
+        params({ tab: 'popular', q: 'spring boot', tag: 'java', page: '3', size: '20' }),
       ),
-    ).toEqual({ tab: 'popular', q: 'spring boot', tags: ['java'], page: 2, size: 12 });
+    ).toEqual({ tab: 'popular', q: 'spring boot', tags: ['java'], page: 2, size: 20 });
   });
 
   it('falls back to the defaults when the URL has nothing', () => {
@@ -60,7 +60,7 @@ describe('parseFeedQuery', () => {
     ['a page that is not a number', { page: 'dos' }],
     ['page zero', { page: '0' }],
     ['a negative page', { page: '-1' }],
-    ['a size the screen does not offer', { size: '50' }],
+    ['a size the screen does not offer', { size: '12' }],
   ])('ignores %s', (_name, values) => {
     expect(parseFeedQuery(params(values))).toEqual(DEFAULTS);
   });
@@ -108,13 +108,13 @@ describe('toFeedQueryParams', () => {
 
   it('writes the page one based', () => {
     expect(
-      toFeedQueryParams({ tab: 'unanswered', q: 'jpa', tags: ['spring'], page: 1, size: 10 }),
+      toFeedQueryParams({ tab: 'unanswered', q: 'jpa', tags: ['spring'], page: 1, size: 20 }),
     ).toEqual({
       tab: 'unanswered',
       q: 'jpa',
       tag: ['spring'],
       page: 2,
-      size: 10,
+      size: 20,
     });
   });
 });

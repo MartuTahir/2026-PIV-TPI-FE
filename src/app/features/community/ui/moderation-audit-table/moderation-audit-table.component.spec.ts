@@ -1,6 +1,8 @@
 import { type Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { GenericPagination } from '@2026-p4-fe/ui';
 import { NEVER, Observable, of } from 'rxjs';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -276,6 +278,21 @@ describe('ModerationAuditTableComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('offers the dense page sizes and passes the picked one on', () => {
+    const sizes: number[] = [];
+    component.pageSizeChange.subscribe(size => sizes.push(size));
+    fixture.componentRef.setInput('items', [item()]);
+    fixture.componentRef.setInput('total', 25);
+    fixture.detectChanges();
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+
+    expect(pager.pageSizeOptions()).toEqual([20, 50, 100]);
+    pager.pageSize.set(50);
+
+    expect(sizes).toEqual([50]);
   });
 
   it('computes correct target link for posts', () => {

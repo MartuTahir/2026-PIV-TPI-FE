@@ -141,7 +141,7 @@ export function parseFeedQuery(params: ParamReader): FeedQuery {
     q: (params.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH),
     tags: normalizeTagList(params.getAll('tag')),
     page: Number.isInteger(page) && page >= 1 ? page - 1 : 0,
-    size: (FEED_PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_FEED_PAGE_SIZE,
+    size: FEED_PAGE_SIZES.includes(size) ? size : DEFAULT_FEED_PAGE_SIZE,
   };
 }
 

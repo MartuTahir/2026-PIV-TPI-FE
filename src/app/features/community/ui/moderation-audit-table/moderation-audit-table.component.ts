@@ -18,6 +18,7 @@ import {
 
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 import { ModerationFiltersComponent } from '../moderation-filters/moderation-filters.component';
@@ -73,7 +74,7 @@ export class ModerationAuditTableComponent {
   readonly loading = input(false);
   readonly total = input(0);
   readonly page = input(0);
-  readonly pageSize = input(10);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
   readonly actionFilter = input<string | null>(null);
   readonly moderatorFilter = input<string | null>(null);
   readonly knownModerators = input<readonly { readonly id: string; readonly name: string }[]>([]);
@@ -88,6 +89,8 @@ export class ModerationAuditTableComponent {
   readonly searchFeedback = input('');
 
   readonly pageChange = output<number>();
+  /** Another rows-per-page choice was picked in the pager. */
+  readonly pageSizeChange = output<number>();
   readonly actionFilterChange = output<string | null>();
   readonly moderatorFilterChange = output<string | null>();
   /** Every keystroke of the search field; the container debounces it. */
@@ -104,6 +107,8 @@ export class ModerationAuditTableComponent {
 
   /** Always under the table, even with one page, so the total of entries is in sight. */
   protected readonly showPagination = computed(() => this.total() > 0);
+
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Same order as the other tabs: date, person, content, action, role, delegated, reason. */
   protected readonly columns = computed<GenericTableColumn[]>(() => {

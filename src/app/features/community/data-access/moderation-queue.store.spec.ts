@@ -202,8 +202,8 @@ describe('ModerationQueueStore', () => {
       communityStore.setMe(me());
       store.selectPage(2);
 
-      // The last report of page 3 was resolved: 20 remain, which fill pages 1 and 2.
-      pageResource.set(page([], 20));
+      // The last report of page 3 was resolved: 40 remain, which fill pages 1 and 2.
+      pageResource.set(page([], 40));
       TestBed.tick();
 
       expect(store.page()).toBe(1);
@@ -351,6 +351,22 @@ describe('ModerationQueueStore', () => {
       communityStore.setMe(me());
 
       expect(pageQuery()).toBeUndefined();
+    });
+  });
+
+  describe('setPageSize', () => {
+    it('asks for the new size from the first page', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(50);
+
+      expect(store.pageSize()).toBe(50);
+      expect(store.page()).toBe(0);
+      expect(pageQuery()?.page).toBe(0);
+      expect(pageQuery()?.size).toBe(50);
     });
   });
 

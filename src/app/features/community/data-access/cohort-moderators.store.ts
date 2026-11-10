@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PAGE_SIZE } from '../../../core/pagination';
 import {
   isParticipantActive,
   type CohortParticipant,
@@ -34,7 +35,7 @@ export type ModeratorField = 'student' | 'expiresAt' | 'reason' | 'revocationRea
 export type ModeratorFieldErrors = Partial<Record<ModeratorField, string>>;
 
 /** Assignments per page of the history, like the reports and the audit. */
-export const MODERATORS_PAGE_SIZE = 10;
+export const MODERATORS_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /** Students per request: only the first page is read, the rest is reached by searching. */
 const STUDENTS_PAGE_SIZE = 20;
@@ -246,6 +247,12 @@ export class CohortModeratorsStore {
   selectPage(page: number): void {
     if (page === untracked(this.query).page) return;
     this.requery({ page });
+  }
+
+  /** Changes the assignments per page and returns to the first page. */
+  setPageSize(size: number): void {
+    if (size === untracked(this.query).size) return;
+    this.requery({ size, page: 0 });
   }
 
   private requery(change: Partial<ModeratorQuery>): void {

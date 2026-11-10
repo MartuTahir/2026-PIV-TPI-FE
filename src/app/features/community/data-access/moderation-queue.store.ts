@@ -122,6 +122,16 @@ export class ModerationQueueStore {
     this.page.set(Math.max(0, page));
   }
 
+  /**
+   * Changes how many reports a page holds and returns to the first page.
+   *
+   * @param size Reports per page.
+   */
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   /** Re-reads the tray: the moderator list and the reports. */
   reload(): void {
     this.pageQuery.reload();

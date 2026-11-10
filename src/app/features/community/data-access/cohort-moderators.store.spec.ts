@@ -6,6 +6,7 @@ import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ApiError, type ProblemDetails } from '../../../core/models/problem-details.model';
+import { PAGE_SIZE } from '../../../core/pagination';
 import type {
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -121,7 +122,7 @@ function historyOf(items: CohortModerator[]): ModeratorPage {
   return {
     items,
     page: 0,
-    size: 10,
+    size: PAGE_SIZE.dense,
     total: items.length,
     activeStudentIds: items.filter(m => m.active && !m.revokedAt).map(m => m.studentUserId),
   };
@@ -225,7 +226,7 @@ describe('CohortModeratorsStore', () => {
 
     expect(moderators.list).toHaveBeenCalledWith(
       'cohort-1',
-      expect.objectContaining({ page: 0, size: 10 }),
+      expect.objectContaining({ page: 0, size: PAGE_SIZE.dense }),
     );
     const rows = store.rows();
     expect(rows.map(r => r.status)).toEqual([
@@ -516,15 +517,33 @@ describe('CohortModeratorsStore', () => {
   });
 
   it('keeps a full first page at its size when it adds the new moderator on top', async () => {
-    const full = Array.from({ length: 10 }, (_, i) => moderator(String(i)));
+    const full = Array.from({ length: PAGE_SIZE.dense }, (_, i) => moderator(String(i)));
     moderators.list.mockReturnValue(of({ ...historyOf(full), total: 25 }));
     const store = setup();
     store.load();
 
     await store.assign({ studentUserId: 'student-new' });
 
-    expect(store.rows().map(r => r.id)).toEqual(['new', ...full.slice(0, 9).map(m => m.id)]);
+    expect(store.rows().map(r => r.id)).toEqual([
+      'new',
+      ...full.slice(0, PAGE_SIZE.dense - 1).map(m => m.id),
+    ]);
     expect(store.total()).toBe(26);
+  });
+
+  it('lists the first page again with the new size when the page size changes', () => {
+    const store = setup();
+    store.selectPage(2);
+    moderators.list.mockClear();
+
+    store.setPageSize(50);
+
+    expect(store.pageSize()).toBe(50);
+    expect(store.page()).toBe(0);
+    expect(moderators.list).toHaveBeenCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 0, size: 50 }),
+    );
   });
 
   it('lists the page again after assigning when only the backend knows where the row lands', async () => {

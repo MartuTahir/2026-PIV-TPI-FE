@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { GenericNavTabs, GenericPagination, GenericSegmented } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
 import { CommunityFeedComponent } from './community-feed.component';
@@ -34,7 +35,7 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   ...overrides,
 });
 
-const QUERY: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 12 };
+const QUERY: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 10 };
 
 describe('CommunityFeedComponent', () => {
   let fixture: ComponentFixture<CommunityFeedComponent>;
@@ -215,7 +216,7 @@ describe('CommunityFeedComponent', () => {
         const host = render({
           cards: [],
           total: 25,
-          query: { ...QUERY, ...filters, page: 98, size: 12 },
+          query: { ...QUERY, ...filters, page: 98, size: 10 },
         });
         const retries = emitted<void>(next => feed.retry.subscribe(next));
         const pages = emitted<number>(next => feed.pageChange.subscribe(next));
@@ -349,30 +350,30 @@ describe('CommunityFeedComponent', () => {
       const host = render({
         cards: [card('p1')],
         total: 25,
-        query: { ...QUERY, page: 2, size: 12 },
+        query: { ...QUERY, page: 2, size: 10 },
       });
-      expect(host.querySelector('.results-summary')?.textContent).toContain('25–25 of 25');
-      expect(host.querySelector('generic-pagination')?.textContent).toContain('25–25 of 25');
+      expect(host.querySelector('.results-summary')?.textContent).toContain('21–21 of 25');
+      expect(host.querySelector('generic-pagination')?.textContent).toContain('21–21 of 25');
     });
 
     it('announces the range shown', () => {
       const host = render({ total: 57, query: { ...QUERY, page: 1 } });
 
       expect(host.querySelector('.results-summary')?.getAttribute('aria-live')).toBe('polite');
-      expect(host.querySelector('.results-summary')?.textContent).toContain('13–14 of 57');
-      expect(host.querySelector('generic-pagination')?.textContent).toContain('13–14 of 57');
+      expect(host.querySelector('.results-summary')?.textContent).toContain('11–12 of 57');
+      expect(host.querySelector('generic-pagination')?.textContent).toContain('11–12 of 57');
     });
   });
 
   describe('pagination', () => {
-    it('pages with the kit pagination with 12 items and no page size selector', () => {
-      render({ total: 57, query: { ...QUERY, page: 1, size: 12 } });
+    it('pages with the kit pagination and the list page size options', () => {
+      render({ total: 57, query: { ...QUERY, page: 1, size: 10 } });
       const pagination = kit(GenericPagination);
 
       expect(pagination.total()).toBe(57);
       expect(pagination.page()).toBe(1);
-      expect(pagination.pageSize()).toBe(12);
-      expect(pagination.pageSizeOptions()).toEqual([]);
+      expect(pagination.pageSize()).toBe(10);
+      expect(pagination.pageSizeOptions()).toEqual(PAGE_SIZE_OPTIONS.list);
       expect(pagination.navLabel()).toBe('common.pagination.nav');
     });
 
@@ -383,10 +384,10 @@ describe('CommunityFeedComponent', () => {
       const pagination = kit(GenericPagination);
 
       pagination.page.set(2);
-      pagination.pageSize.set(10);
+      pagination.pageSize.set(20);
 
       expect(pages).toEqual([2]);
-      expect(sizes).toEqual([10]);
+      expect(sizes).toEqual([20]);
     });
 
     it('is not there without posts', () => {

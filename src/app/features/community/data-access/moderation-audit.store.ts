@@ -98,6 +98,16 @@ export class ModerationAuditStore {
   }
 
   /**
+   * Changes the records per page and returns to the first page.
+   *
+   * @param size Records per page.
+   */
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
+  /**
    * Applies a filter by moderation action and resets pagination to page 0.
    *
    * @param action Moderation action string or null to clear.

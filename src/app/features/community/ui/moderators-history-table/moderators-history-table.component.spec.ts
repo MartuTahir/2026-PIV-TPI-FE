@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NEVER, of } from 'rxjs';
+import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE } from '../../../../core/pagination';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import type { ModeratorRow } from '../../data-access/cohort-moderators.store';
 import { ModeratorsHistoryTableComponent } from './moderators-history-table.component';
@@ -257,6 +260,20 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(pages).toEqual([1]);
   });
 
+  it('offers the dense page sizes and passes the picked one on', () => {
+    const sizes: number[] = [];
+    fixture.componentInstance.pageSizeChange.subscribe(size => sizes.push(size));
+    fixture.componentRef.setInput('total', 23);
+    render([row()]);
+    const pager = fixture.debugElement.query(By.directive(GenericPagination))
+      .componentInstance as GenericPagination;
+
+    expect(pager.pageSizeOptions()).toEqual([20, 50, 100]);
+    pager.pageSize.set(50);
+
+    expect(sizes).toEqual([50]);
+  });
+
   it('shows a busy skeleton while loading and no table', () => {
     render([], true, true);
 
@@ -289,10 +306,14 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(text()).toContain('community.moderators.table.emptyTitle');
   });
 
-  it('paginates 10 rows per page', () => {
-    render(Array.from({ length: 12 }, (_, i) => row({ id: `m-${i}`, studentName: `S${i}` })));
+  it('paginates 20 rows per page', () => {
+    render(
+      Array.from({ length: PAGE_SIZE.dense + 2 }, (_, i) =>
+        row({ id: `m-${i}`, studentName: `S${i}` }),
+      ),
+    );
 
-    expect(host.querySelectorAll('tbody tr').length).toBe(10);
+    expect(host.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE.dense);
     expect(host.querySelector('generic-pagination')).not.toBeNull();
   });
 });

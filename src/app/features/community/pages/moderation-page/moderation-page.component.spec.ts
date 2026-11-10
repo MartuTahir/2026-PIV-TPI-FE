@@ -277,13 +277,13 @@ describe('ModerationPageComponent', () => {
 
   it('keeps the status, page and search of the reports in the link to the thread', () => {
     grant();
-    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 50 });
     fixture.detectChanges();
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     pickStatus('RESOLVED');
     search('spam');
     // The pager moves to the third page (zero-based 2), as the moderator would.
-    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 50 });
     fixture.detectChanges();
     Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
       .find(button => button.textContent?.trim() === '3')
@@ -864,7 +864,7 @@ describe('ModerationPageComponent', () => {
       cohortId: 'cohort-1',
       status: 'DISMISSED',
       page: 0,
-      size: 10,
+      size: 20,
     });
   });
 
