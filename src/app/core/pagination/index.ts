@@ -4,6 +4,7 @@ export {
   PAGE_SIZE_OPTIONS,
   fromUrlPage,
   lastPageIndex,
+  parsePageSize,
   pageState,
   toSpringPage,
   toUrlPage,

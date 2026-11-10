@@ -23,7 +23,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -468,8 +468,7 @@ export class ConsumptionProvidersPageComponent {
 
   readonly keyPage = computed(() => this.nonNegativeQueryInt('keys_page', 0));
   readonly keyPageSize = computed(() => {
-    const size = this.nonNegativeQueryInt('keys_size', PAGE_SIZE.dense);
-    return PAGE_SIZE_OPTIONS.dense.includes(size) ? size : PAGE_SIZE.dense;
+    return parsePageSize(this.queryParamMap().get('keys_size'), PAGE_SIZE.dense);
   });
   readonly keySort = computed(() => {
     const sort = this.queryParamMap().get('keys_sort') ?? 'key-asc';

@@ -31,6 +31,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { parsePageSize } from '../../../../../../core/pagination';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
@@ -605,7 +606,7 @@ export class AdminAuditPageComponent {
 
   /** Changes the rows per page and goes back to the first page: the old offset has no meaning. */
   setPageSize(size: number): void {
-    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+    if (parsePageSize(size, 0) === 0 || size === this.pageSize()) {
       return;
     }
     this.closeChange();

@@ -25,7 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
 import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
@@ -444,7 +444,7 @@ export class ReportExportPanelComponent {
   }
 
   protected onJobPageSizeChange(size: number): void {
-    if (this.jobPageSizeOptions.includes(size)) {
+    if (parsePageSize(size, 0) > 0) {
       this.jobPageSize.set(size);
       this.requestedJobPage.set(0);
     }

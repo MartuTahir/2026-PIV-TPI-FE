@@ -36,7 +36,7 @@ import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
@@ -130,7 +130,7 @@ export class MyAttemptsPageComponent {
     const size = Number(params.get('size') ?? PAGE_SIZE.list);
     return {
       page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
-      size: this.pageSizeOptions.includes(size) ? size : PAGE_SIZE.list,
+      size: parsePageSize(size, PAGE_SIZE.list),
       search: this.appliedSearchQuery(),
       status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',

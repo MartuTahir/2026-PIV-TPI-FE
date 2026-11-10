@@ -15,7 +15,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
@@ -311,7 +311,7 @@ export class ReportResultsComponent {
   }
 
   protected onPageSizeChange(size: number): void {
-    if (this.pageSizeOptions.includes(size)) {
+    if (parsePageSize(size, 0) > 0) {
       this.pageSize.set(size);
       this.requestedPage.set(0);
     }

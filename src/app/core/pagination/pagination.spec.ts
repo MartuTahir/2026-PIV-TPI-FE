@@ -7,6 +7,7 @@ import {
   fromUrlPage,
   lastPageIndex,
   pageState,
+  parsePageSize,
   toSpringPage,
   toUrlPage,
   type PageSizeKind,
@@ -146,4 +147,17 @@ describe('pageState', () => {
     state.clampTo(0);
     expect(state.page()).toBe(0);
   });
+});
+
+describe('parsePageSize', () => {
+  it.each([[35], ['35'], [1], [MAX_PAGE_SIZE], [' 7 ']])('accepts %s', raw => {
+    expect(parsePageSize(raw, 10)).toBe(Number(raw));
+  });
+
+  it.each([[0], [MAX_PAGE_SIZE + 1], [-5], [2.5], ['abc'], [''], [null], [undefined], [NaN]])(
+    'falls back for %s',
+    raw => {
+      expect(parsePageSize(raw, 10)).toBe(10);
+    },
+  );
 });

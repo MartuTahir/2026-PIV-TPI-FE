@@ -51,6 +51,10 @@ describe('parseFeedQuery', () => {
     ).toEqual({ tab: 'popular', q: 'spring boot', tags: ['java'], page: 2, size: 20 });
   });
 
+  it('accepts a typed size like 35', () => {
+    expect(parseFeedQuery(params({ size: '35' })).size).toBe(35);
+  });
+
   it('falls back to the defaults when the URL has nothing', () => {
     expect(parseFeedQuery(params({}))).toEqual(DEFAULTS);
   });
@@ -60,7 +64,9 @@ describe('parseFeedQuery', () => {
     ['a page that is not a number', { page: 'dos' }],
     ['page zero', { page: '0' }],
     ['a negative page', { page: '-1' }],
-    ['a size the screen does not offer', { size: '12' }],
+    ['a size of zero', { size: '0' }],
+    ['a size above the maximum', { size: '101' }],
+    ['a size that is not an integer', { size: '2.5' }],
   ])('ignores %s', (_name, values) => {
     expect(parseFeedQuery(params(values))).toEqual(DEFAULTS);
   });

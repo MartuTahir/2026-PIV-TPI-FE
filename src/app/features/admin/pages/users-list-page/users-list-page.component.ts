@@ -39,7 +39,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import {
@@ -237,7 +237,7 @@ export class UsersListPageComponent {
   /** Rows per page from the URL (`?size=`), so a deep link or back/forward keeps the same slice; an unknown value falls back to the default. */
   protected readonly pageSize = computed(() => {
     const requested = Number(this.size());
-    return PAGE_SIZE_OPTIONS.list.includes(requested) ? requested : PAGE_SIZE.list;
+    return parsePageSize(requested, PAGE_SIZE.list);
   });
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** One placeholder per row of the page, so the loading state has the height of the real one. */

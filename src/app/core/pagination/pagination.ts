@@ -26,6 +26,22 @@ export const PAGE_SIZE_OPTIONS: Readonly<Record<PageSizeKind, number[]>> = {
 export const MAX_PAGE_SIZE = 100;
 
 /**
+ * Reads a page size typed by the user or found in a URL.
+ * @param raw a number or a numeric string
+ * @param fallback size returned when `raw` is not an integer in `1..MAX_PAGE_SIZE`
+ * @returns the integer size, or `fallback`
+ */
+export function parsePageSize(raw: unknown, fallback: number): number {
+  const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_PAGE_SIZE
+    ? value
+    : fallback;
+}
+
+/**
  * Raw Spring Data page as the services of this backend return it: `content` plus flat counters.
  * It is NOT the `data`/`pagination.totalItems` envelope of `PaginatedResponse`. `page` is zero-based.
  */
