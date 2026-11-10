@@ -8,6 +8,9 @@ export interface AgentChatSourceGroup {
 
 const UNSELECTED_KEY = 'agent-chat-sources-unselected';
 
+/** How long a question waits for the sources: past it, it asks with all the material and says so. */
+export const SOURCES_WAIT_MS = 8000;
+
 /**
  * Groups the sources by unit, in the order each unit first shows up (the server sends them by
  * unit in course order, then by name). A unit that comes back later joins its group, so no unit

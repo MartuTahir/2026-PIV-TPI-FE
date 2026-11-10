@@ -20,7 +20,8 @@ import {
 import { dragTransform } from './agent-chat-bubble-motion';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatService } from '../../data-access/agent-chat.service';
-import { CourseAgentChatComponent, SOURCES_WAIT_MS } from './course-agent-chat.component';
+import { SOURCES_WAIT_MS } from './agent-chat-sources';
+import { CourseAgentChatComponent } from './course-agent-chat.component';
 
 const message = (
   id: string,
