@@ -209,7 +209,8 @@ export class CourseAgentChatComponent {
       untracked(() => {
         const cohortId = this.cohortId();
         this.state.loadSources(
-          sources.items,
+          // A body without `items` is no list at all, not a reason to break the effect.
+          sources.items ?? [],
           this.sourcesSeeded ? undefined : this.storedUnselected(),
         );
         this.sourcesSeeded = true;

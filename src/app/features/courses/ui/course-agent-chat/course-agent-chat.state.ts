@@ -140,7 +140,8 @@ export class AgentChatState {
 
   /**
    * Takes the sources from the server, with the ones the student had unticked. A source that is
-   * no longer there is forgotten; a new one comes in ticked.
+   * no longer there is forgotten; a new one comes in ticked. An empty list forgets nothing: it can
+   * be a passing answer, and the remembered choice must outlive it.
    */
   loadSources(
     items: readonly AgentChatSource[],
@@ -148,7 +149,8 @@ export class AgentChatState {
   ): void {
     const known = new Set(items.map(source => source.id));
     this.sources.set(items);
-    this.unselected.set(new Set([...unselected].filter(id => known.has(id))));
+    const kept = [...unselected];
+    this.unselected.set(new Set(items.length > 0 ? kept.filter(id => known.has(id)) : kept));
     // After a 422 the list comes again: once a source is ticked (or none is left to pick), the
     // "pick at least one" notice has nothing to ask for.
     if (this.failure() === 'noSources' && !this.noSourceSelected()) this.failure.set(null);

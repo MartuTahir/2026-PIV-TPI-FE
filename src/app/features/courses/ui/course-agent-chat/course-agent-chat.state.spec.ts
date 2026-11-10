@@ -231,6 +231,17 @@ describe('agentChatFailure', () => {
       expect(chat.unselected().size).toBe(0);
     });
 
+    it('forgets nothing when the list comes back empty', () => {
+      const chat = state();
+      chat.loadSources(sources, ['d2']);
+      chat.loadSources([]);
+      expect([...chat.unselected()]).toEqual(['d2']);
+      expect(chat.noSourceSelected()).toBe(false);
+
+      chat.loadSources(sources);
+      expect([...chat.unselected()]).toEqual(['d2']);
+    });
+
     it('makes other sources another question, with another key', () => {
       const chat = state();
       chat.loadSources(sources);
