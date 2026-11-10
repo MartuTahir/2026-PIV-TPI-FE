@@ -401,7 +401,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       const toggle = element().querySelector('generic-view-toggle')!;
       expect(toggle.textContent).toContain('Tarjetas');
       expect(toggle.textContent).toContain('Lista');
-      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Destacados');
+      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Más vendidas');
 
       component.sort.set('priceDesc');
       fixture.detectChanges();
@@ -886,7 +886,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(sortOf('priceAsc')).toBe('price_asc');
       expect(sortOf('priceDesc')).toBe('price_desc');
       expect(sortOf('name')).toBe('name');
-      expect(sortOf('featured')).toBe('featured');
+      // "Más vendidas" is sent as the server's `featured` order.
+      expect(sortOf('sold')).toBe('featured');
+      expect(sortOf('recent')).toBe('recent');
     });
 
     it('sends no ceiling while the balance is unknown, and a ceiling of zero coins', () => {
