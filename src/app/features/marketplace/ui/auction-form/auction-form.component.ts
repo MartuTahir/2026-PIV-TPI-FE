@@ -36,7 +36,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { ItemType } from '../../data-access/catalog-manage.models';
+import { ApplicableChallenges, ItemType } from '../../data-access/catalog-manage.models';
 import {
   LOT_ICON_CHOICE_AVAILABLE,
   MAX_ICON_SHAPE,
@@ -74,7 +74,9 @@ export interface AuctionTemplateOption {
   readonly itemType: ItemType;
   readonly name: string;
   readonly description?: string;
-  /** Exam eligibility the template starts a shield from; absent or null falls back to allowed. */
+  /** Where the template's shield or boost applies; absent or null falls back to all challenges. */
+  readonly defaultApplicableChallenges?: ApplicableChallenges | null;
+  /** Exam eligibility the template starts a shield or boost from; absent or null: allowed. */
   readonly defaultUsableInExams?: boolean | null;
 }
 
@@ -219,18 +221,6 @@ let nextLegendGroup = 0;
                         [value]="value().charges"
                         (valueChange)="patch({ charges: $event })"
                       />
-                      <generic-select
-                        [label]="t('applies')"
-                        [options]="appliesOptions()"
-                        [value]="value().applies"
-                        (valueChange)="patchApplies($event)"
-                      />
-                      <generic-switch
-                        [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
-                        [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
-                        [checked]="value().usableInExams"
-                        (checkedChange)="patch({ usableInExams: $event })"
-                      />
                     } @else {
                       <generic-input
                         inputmode="decimal"
@@ -289,6 +279,19 @@ let nextLegendGroup = 0;
                         />
                       }
                     }
+                    <!-- Shields and boosts both choose where they apply and whether in exams. -->
+                    <generic-select
+                      [label]="t('applies')"
+                      [options]="appliesOptions()"
+                      [value]="value().applies"
+                      (valueChange)="patchApplies($event)"
+                    />
+                    <generic-switch
+                      [label]="i18n.t('marketplace.offerForm.usableInExamsTerm')"
+                      [hint]="i18n.t('marketplace.offerForm.usableInExamsHint')"
+                      [checked]="value().usableInExams"
+                      (checkedChange)="patch({ usableInExams: $event })"
+                    />
                   </div>
                 </fieldset>
               </fieldset>
@@ -697,6 +700,7 @@ export class AuctionFormComponent {
         itemType: template.itemType,
         iconShape: 1,
         iconVariant: 'default',
+        applies: template.defaultApplicableChallenges ?? 'ALL',
         usableInExams: template.defaultUsableInExams ?? true,
       });
     }

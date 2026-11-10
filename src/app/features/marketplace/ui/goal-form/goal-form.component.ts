@@ -355,19 +355,6 @@ function parseAmount(raw: string): number | undefined {
                         [(value)]="rewardChargesStr"
                       />
                     </div>
-                    <div class="tip-field">
-                      <app-field-tip
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [tip]="'marketplace.offerForm.tips.where' | t"
-                      />
-                      <generic-select
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [labelHidden]="true"
-                        [options]="appliesOptions()"
-                        [disabled]="submitting() || hasContributions()"
-                        [(value)]="rewardApplies"
-                      />
-                    </div>
                   } @else if (
                     selectedTemplateItemType() === 'BOOST_XP' ||
                     selectedTemplateItemType() === 'BOOST_COINS'
@@ -431,6 +418,22 @@ function parseAmount(raw: string): number | undefined {
                         [options]="consumptionOptions()"
                         [disabled]="submitting() || hasContributions()"
                         [(value)]="rewardConsumption"
+                      />
+                    </div>
+                  }
+                  @if (rewardHasChallengeScope()) {
+                    <!-- Shields and boosts both choose where they apply. -->
+                    <div class="tip-field">
+                      <app-field-tip
+                        [label]="'marketplace.offerForm.whereTerm' | t"
+                        [tip]="'marketplace.offerForm.tips.where' | t"
+                      />
+                      <generic-select
+                        [label]="'marketplace.offerForm.whereTerm' | t"
+                        [labelHidden]="true"
+                        [options]="appliesOptions()"
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardApplies"
                       />
                     </div>
                   }
@@ -1381,6 +1384,12 @@ export class GoalFormComponent {
   readonly selectedTemplateItemType = computed((): ItemType | undefined => {
     const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
     return tpl?.itemType;
+  });
+
+  /** Shields and XP/coin boosts choose the challenges they apply to; lives do not. */
+  readonly rewardHasChallengeScope = computed(() => {
+    const type = this.selectedTemplateItemType();
+    return type === 'SHIELD' || type === 'BOOST_XP' || type === 'BOOST_COINS';
   });
 
   /** An empty custom description is saved as the template's, so the field shows it as a hint. */

@@ -480,6 +480,26 @@ describe('GoalFormComponent', () => {
       expect(emitted!.rewardItem).toMatchObject({ customDescription: templateDescription });
     });
 
+    it('lets a boost reward choose where it applies, like a shield, and sends it', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con potenciador');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-boost-exam');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Dónde aplica');
+
+      component.rewardApplies.set('PRACTICAL_ONLY');
+      component.submitCreate(false);
+
+      expect(emitted!.rewardItem).toMatchObject({
+        configuration: { applicableChallenges: 'PRACTICAL_ONLY', usableInExams: true },
+      });
+    });
+
     it('sends no icon for a template item until tpi-market stores it, and resets it with the template', () => {
       let emitted: GoalCreateRequest | null = null;
       component.saveDraft.subscribe(request => (emitted = request));

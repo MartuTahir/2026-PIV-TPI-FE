@@ -138,15 +138,7 @@ export function auctionLotSummary(
     if (config.charges != null) {
       parts.push(i18n.t('marketplace.professor.auctions.lot.charges', { n: config.charges }));
     }
-    if (config.applicableChallenges) {
-      parts.push(
-        i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`),
-      );
-    }
-    // A missing flag is never shown as "allowed": tpi-market treats it as not usable.
-    if (config.usableInExams != null) {
-      parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
-    }
+    parts.push(...scopeParts(i18n, config));
     return parts.join(' · ');
   }
   if (lot?.itemType === 'LIFE') {
@@ -175,7 +167,24 @@ export function auctionLotSummary(
       parts.push(i18n.t('marketplace.professor.auctions.lot.onPassOnly'));
     }
   }
+  parts.push(...scopeParts(i18n, config));
   return parts.join(' · ');
+}
+
+/** Where a shield or boost lot applies and whether it works in exams, as stored. */
+function scopeParts(
+  i18n: I18nPort,
+  config: Pick<NonNullable<AuctionLot['configuration']>, 'applicableChallenges' | 'usableInExams'>,
+): string[] {
+  const parts: string[] = [];
+  if (config.applicableChallenges) {
+    parts.push(i18n.t(`marketplace.professor.auctions.lot.applies.${config.applicableChallenges}`));
+  }
+  // A missing flag is shown as nothing, never guessed: it depends on the item and its template.
+  if (config.usableInExams != null) {
+    parts.push(i18n.t(`marketplace.effect.usableInExams.${config.usableInExams ? 'yes' : 'no'}`));
+  }
+  return parts;
 }
 
 /**
