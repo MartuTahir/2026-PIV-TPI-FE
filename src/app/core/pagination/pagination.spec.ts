@@ -1,14 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_PAGE_SIZE,
   PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
   fromUrlPage,
   lastPageIndex,
   pageState,
   toSpringPage,
   toUrlPage,
+  type PageSizeKind,
   type SpringPagedModel,
 } from './pagination';
+
+describe('PAGE_SIZE_OPTIONS', () => {
+  const kinds = Object.keys(PAGE_SIZE) as PageSizeKind[];
+
+  it('has one option set per layout', () => {
+    expect(Object.keys(PAGE_SIZE_OPTIONS).sort()).toEqual([...kinds].sort());
+  });
+
+  it.each(kinds)('starts the %s options with its default size', kind => {
+    expect(PAGE_SIZE_OPTIONS[kind][0]).toBe(PAGE_SIZE[kind]);
+  });
+
+  it.each(kinds)('never lets %s go above MAX_PAGE_SIZE', kind => {
+    expect(Math.max(...PAGE_SIZE_OPTIONS[kind])).toBeLessThanOrEqual(MAX_PAGE_SIZE);
+  });
+
+  it.each(kinds)('lists the %s options in ascending order', kind => {
+    const options = PAGE_SIZE_OPTIONS[kind];
+    expect([...options].sort((a, b) => a - b)).toEqual(options);
+  });
+});
 
 describe('lastPageIndex', () => {
   it('is the zero-based index of the last page', () => {

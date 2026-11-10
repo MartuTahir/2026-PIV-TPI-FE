@@ -5,10 +5,25 @@ import { signal, type WritableSignal } from '@angular/core';
  * take a bigger page than a list.
  * Values confirmed by the UI standardization audit (docs/audits/ui-standardization, 03-pagination).
  */
-export const PAGE_SIZE = { cards: 12, list: 10 } as const;
+export const PAGE_SIZE = { cards: 12, dense: 20, list: 10 } as const;
 
-/** Which of the two layouts a page size is for. */
+/** Which layout a page size is for: `list`, `dense` (data-heavy tables) or `cards`. */
 export type PageSizeKind = keyof typeof PAGE_SIZE;
+
+/**
+ * Rows-per-page choices the user can pick in the pager, one shared set per layout. The first
+ * option is always the default size of that layout. Narrow pagers (drawers, modals, pickers) keep
+ * `[pageSizeOptions]="[]"`. Typed as mutable `number[]` because that is what the kit inputs take;
+ * never mutate these arrays.
+ */
+export const PAGE_SIZE_OPTIONS: Readonly<Record<PageSizeKind, number[]>> = {
+  cards: [12, 24, 48],
+  dense: [20, 50, 100],
+  list: [10, 20, 50],
+};
+
+/** Biggest page size a user can pick or type; the backend caps its pages at this value. */
+export const MAX_PAGE_SIZE = 100;
 
 /**
  * Raw Spring Data page as the services of this backend return it: `content` plus flat counters.

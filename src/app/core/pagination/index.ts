@@ -1,5 +1,7 @@
 export {
+  MAX_PAGE_SIZE,
   PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
   fromUrlPage,
   lastPageIndex,
   pageState,
