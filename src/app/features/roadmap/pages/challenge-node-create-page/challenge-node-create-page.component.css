@@ -529,12 +529,14 @@ app-challenge-node-create-page .cn-summary-label {
 
 app-challenge-node-create-page .cn-summary-tech {
   display: grid;
+
+  /* ui-review: UI-003; the 1px gap is the hairline between rows, drawn by the list's border colour. */
   gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
   border: 1px solid var(--tpi-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--tpi-border);
   overflow: hidden;
 }
@@ -546,7 +548,7 @@ app-challenge-node-create-page .cn-summary-tech li {
   gap: var(--space-3);
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  background: var(--tpi-surface-2);
+  background: var(--tpi-surface-2, var(--tpi-surface));
 }
 
 app-challenge-node-create-page .cn-summary-name {
@@ -577,13 +579,6 @@ app-challenge-node-create-page .cn-generate-error {
   gap: var(--space-2);
   margin: 0;
   color: var(--tpi-danger);
-}
-
-/* The card's action at its end, on the right as every action of the page. */
-app-challenge-node-create-page .cn-generate-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
 }
 
 /* Review: the badge, then the challenge's settings (wider: its four figures) and the node's,

@@ -3275,16 +3275,26 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
     );
   });
 
-  it('is disabled when Contenido cannot generate yet, as the removed action was', () => {
+  it('binds Siguiente disabled and generates nothing when Contenido cannot generate yet', async () => {
     reachPracticalContent();
     (page.form.selection as unknown as FakeTechnologySelectionStore).state.set('loading');
     fixture.detectChanges();
 
     expect(page.canGenerate()).toBe(false);
+    // The kit button is not mounted here (NO_ERRORS_SCHEMA), so this reads the value bound to its
+    // `disabled` input, not the kit's own rendering of it.
     const next = host().querySelector<HTMLElement & { disabled?: boolean }>(
       '[data-testid="next-step"]',
     );
     expect(next?.disabled).toBe(true);
+
+    // Even if the click reached the page, the guard behind the action creates nothing.
+    next?.dispatchEvent(new MouseEvent('click'));
+    await settle();
+
+    expect(page.generating()).toBe(false);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('reopens the editor without creating another challenge when the content was not saved', async () => {
