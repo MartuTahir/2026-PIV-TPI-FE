@@ -3,6 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
+import { vi } from 'vitest';
+
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { FunctionModelsService } from '../../data-access/function-models.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ANTHROPIC_CARD,
@@ -745,6 +749,85 @@ describe('LlmFunctionCardComponent', () => {
 
       expect(text(host)).toContain('Pendiente de calibración del curso');
       expect(text(host)).not.toContain('Ir a Calibración');
+    });
+  });
+
+  describe('mode policy', () => {
+    const POLICY = {
+      function: 'TUTOR',
+      mode: 'ORGANIZATION',
+      fallbackToOrganization: true,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-01T12:00:00Z',
+      isDefault: false,
+    } as const;
+
+    function renderPolicy(extra: Record<string, unknown>, allowed = true): HTMLElement {
+      TestBed.configureTestingModule({
+        imports: [LlmFunctionCardComponent],
+        providers: [
+          provideSpanishI18n(),
+          {
+            provide: FunctionModelsService,
+            useValue: {
+              policyHistoryResource: vi.fn(() => ({
+                value: (): never[] => [],
+                error: (): undefined => undefined,
+                isLoading: (): boolean => false,
+                reload: vi.fn(),
+              })),
+            },
+          },
+          { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
+        ],
+      });
+      fixture = TestBed.createComponent(LlmFunctionCardComponent);
+      card = fixture.componentInstance;
+      fixture.componentRef.setInput('spec', spec('TUTOR'));
+      fixture.componentRef.setInput('choices', CHOICES);
+      for (const [name, value] of Object.entries(extra)) {
+        fixture.componentRef.setInput(name, value);
+      }
+      card.openDrawer();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const body = (): string => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('showsThePolicySectionInTheDrawerWhenThePanelHandsOverThePolicy', () => {
+      renderPolicy({ policy: POLICY });
+
+      expect(body()).toContain('Modo de la función');
+      expect(document.querySelector('app-llm-function-policy')).not.toBeNull();
+    });
+
+    it('hasNoPolicySectionWithoutAPolicy', () => {
+      renderPolicy({});
+
+      expect(document.querySelector('app-llm-function-policy')).toBeNull();
+    });
+
+    it('hasNoPolicySectionInACourse', () => {
+      renderPolicy({ policy: POLICY, scopeKind: 'course' });
+
+      expect(document.querySelector('app-llm-function-policy')).toBeNull();
+    });
+
+    it('hidesThePolicyWithoutManageAiModels', () => {
+      renderPolicy({ policy: POLICY }, false);
+
+      expect(body()).not.toContain('Modo de la función');
+    });
+
+    it('confirmsTheChangeUntilTheImpactDialogExists', () => {
+      renderPolicy({ policy: POLICY });
+      let decision: unknown;
+
+      card.confirmChange('TUTOR', 'OFF').subscribe(value => (decision = value));
+
+      expect(decision).toEqual({ confirmed: true, acknowledgeDependents: false });
     });
   });
 });

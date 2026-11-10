@@ -1,0 +1,234 @@
+@if (canManage()) {
+  <section class="policy" [attr.aria-labelledby]="'policy-title-' + fn()">
+    <h3 class="policy-title" [id]="'policy-title-' + fn()">{{ 'admin.llm.policy.title' | t }}</h3>
+
+    @if (isAgent()) {
+      <generic-callout tone="info" density="compact">
+        <strong>{{ 'admin.llm.policy.mode.inherited' | t }}.</strong>
+        {{ 'admin.llm.policy.mode.inheritedBody' | t }}
+      </generic-callout>
+    } @else {
+      <p class="policy-lede">{{ 'admin.llm.policy.lede' | t }}</p>
+
+      @if (current(); as policy) {
+        <p class="policy-meta">
+          {{
+            'admin.llm.policy.mode.current' | t: { mode: modeName(policy.mode ?? 'ORGANIZATION') }
+          }}
+          @if (!policy.isDefault && policy.updatedAt) {
+            ·
+            {{
+              'admin.llm.policy.version'
+                | t: { version: policy.version, date: formatDate(policy.updatedAt) }
+            }}
+          }
+        </p>
+      }
+
+      @if (pendingMode(); as pending) {
+        <generic-callout tone="warning" [title]="'admin.llm.policy.pending.title' | t">
+          <p class="pending-body">
+            {{
+              'admin.llm.policy.pending.body'
+                | t: { mode: modeName(pending), date: formatDate(current()?.pendingEffectiveAt) }
+            }}
+          </p>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="cancelling() || saving()"
+            (click)="askCancelPending()"
+          >
+            {{
+              (cancelling()
+                ? 'admin.llm.policy.pending.cancelling'
+                : 'admin.llm.policy.pending.cancel'
+              ) | t
+            }}
+          </generic-button>
+        </generic-callout>
+      }
+
+      <generic-radio-group
+        [name]="'policy-mode-' + fn()"
+        [label]="'admin.llm.policy.mode.label' | t"
+        [options]="modeOptions()"
+        [value]="mode()"
+        (valueChange)="onMode($event)"
+      />
+
+      @if (scheduledMode()) {
+        <div class="policy-block">
+          <generic-radio-group
+            [name]="'policy-effective-' + fn()"
+            [label]="'admin.llm.policy.effectiveAt.label' | t"
+            [options]="effectiveOptions()"
+            [value]="effectiveChoice()"
+            (valueChange)="onEffective($event)"
+          />
+          @if (effectiveChoice() === 'scheduled') {
+            <generic-date-time-field
+              [label]="'admin.llm.policy.effectiveAt.scheduled' | t"
+              [min]="minDateTime()"
+              [error]="submitted() ? errors().effectiveAt : ''"
+              [(value)]="scheduledAt"
+            />
+          }
+          <p class="policy-help">{{ 'admin.llm.policy.effectiveAt.help' | t }}</p>
+        </div>
+      } @else {
+        <p class="policy-help">{{ 'admin.llm.policy.effectiveAt.immediateOrganization' | t }}</p>
+      }
+
+      @if (fallbackApplies()) {
+        <div class="policy-block">
+          <generic-radio-group
+            [name]="'policy-fallback-' + fn()"
+            [label]="'admin.llm.policy.fallback.title' | t"
+            [options]="fallbackOptions()"
+            [(value)]="fallback"
+          />
+          <p class="policy-help">{{ 'admin.llm.policy.fallback.help' | t }}</p>
+          @if (fallbackYes()) {
+            <div class="policy-row">
+              <generic-input
+                type="number"
+                inputmode="decimal"
+                min="0"
+                unit="USD"
+                [label]="'admin.llm.policy.cap.amount' | t"
+                [placeholder]="'admin.llm.policy.cap.none' | t"
+                [hint]="'admin.llm.policy.cap.help' | t"
+                [error]="submitted() ? errors().cap : ''"
+                [(value)]="capAmount"
+              />
+              <generic-select
+                [label]="'admin.llm.policy.cap.period' | t"
+                [options]="periodOptions()"
+                [(value)]="capPeriod"
+              />
+            </div>
+          }
+        </div>
+      }
+
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        min="1"
+        [max]="maxHold"
+        [label]="'admin.llm.policy.hold.label' | t"
+        [hint]="'admin.llm.policy.hold.help' | t"
+        [error]="submitted() ? errors().hold : ''"
+        [(value)]="holdHours"
+      />
+
+      @if (isEmbedding()) {
+        <generic-callout tone="info" density="compact">
+          {{ 'admin.llm.policy.notes.embedding' | t }}
+        </generic-callout>
+      }
+      @if (isEvaluator()) {
+        <generic-callout tone="info" density="compact">
+          {{ 'admin.llm.policy.notes.evaluator' | t }}
+        </generic-callout>
+      }
+      @if (isGenerator()) {
+        <generic-callout tone="info" density="compact">
+          {{ 'admin.llm.policy.notes.generator' | t }}
+        </generic-callout>
+      }
+
+      <generic-textarea
+        [required]="true"
+        [rows]="3"
+        [maxLength]="maxReason"
+        [label]="'admin.llm.policy.reason.label' | t"
+        [hint]="'admin.llm.policy.reason.help' | t"
+        [error]="submitted() ? errors().reason : ''"
+        [(value)]="reason"
+      />
+
+      @if (failure(); as message) {
+        <generic-callout tone="danger" density="compact" role="alert">
+          {{ message }}
+        </generic-callout>
+      }
+
+      <div class="policy-actions">
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="saving() || cancelling()"
+          (click)="save()"
+        >
+          {{ (saving() ? 'admin.llm.policy.saving' : 'admin.llm.policy.save') | t }}
+        </generic-button>
+      </div>
+
+      <p class="policy-status" role="status">{{ notice() }}</p>
+
+      <div class="policy-history">
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [ariaExpanded]="historyOpen()"
+          [ariaControls]="'policy-history-' + fn()"
+          (click)="toggleHistory()"
+        >
+          {{ 'admin.llm.policy.history.title' | t }}
+        </generic-button>
+        <div [id]="'policy-history-' + fn()" [hidden]="!historyOpen()">
+          @if (historyOpen()) {
+            @if (history.error()) {
+              <generic-callout tone="danger" density="compact" role="alert">
+                {{ 'admin.llm.policy.history.loadError' | t }}
+              </generic-callout>
+            } @else if (history.value().length === 0 && !history.isLoading()) {
+              <p class="policy-help">{{ 'admin.llm.policy.history.empty' | t }}</p>
+            } @else {
+              <ul class="history-list">
+                @for (entry of history.value(); track entry.changedAt + entry.action) {
+                  <li class="history-item">
+                    <div class="history-head">
+                      <generic-badge tone="neutral">
+                        {{ 'admin.llm.policy.history.action.' + entry.action | t }}
+                      </generic-badge>
+                      @if (entry.mode) {
+                        <strong>{{ modeName(entry.mode) }}</strong>
+                      }
+                      <time [attr.datetime]="entry.changedAt">
+                        {{ formatDate(entry.changedAt) }}
+                      </time>
+                    </div>
+                    @if (entry.effectiveAt) {
+                      <p class="history-line">
+                        {{
+                          'admin.llm.policy.history.effective'
+                            | t: { date: formatDate(entry.effectiveAt) }
+                        }}
+                      </p>
+                    }
+                    <p class="history-line">
+                      {{ 'admin.llm.policy.history.reason' | t: { reason: entry.reason } }}
+                    </p>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </div>
+      </div>
+    }
+  </section>
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="confirmingCancel"
+    [title]="'admin.llm.policy.pending.cancelConfirmTitle' | t"
+    [message]="'admin.llm.policy.pending.cancelConfirmBody' | t"
+    [confirmLabel]="'admin.llm.policy.pending.cancel' | t"
+    [cancelLabel]="'admin.llm.policy.dependents.cancel' | t"
+    (confirmed)="cancelPending()"
+  />
+}

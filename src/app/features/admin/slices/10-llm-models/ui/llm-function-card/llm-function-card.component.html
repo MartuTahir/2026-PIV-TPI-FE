@@ -325,6 +325,15 @@
       }
     }
 
+    @if (showPolicy()) {
+      <app-llm-function-policy
+        [fn]="key()"
+        [policy]="policy()"
+        [confirmChange]="confirmChange"
+        (policyChanged)="policyChanged.emit($event)"
+      />
+    }
+
     @if (readOnly()) {
       @if (!drawerExtra()) {
         <generic-callout tone="info" density="compact">

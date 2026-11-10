@@ -20,6 +20,7 @@ import {
   TemplateRef,
   viewChildren,
 } from '@angular/core';
+import { Observable, of } from 'rxjs';
 
 import {
   type ButtonVariant,
@@ -43,6 +44,8 @@ import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-car
 import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import {
   FunctionDraft,
+  FunctionMode,
+  FunctionPolicy,
   FunctionSpec,
   fitsKind,
   LlmFunction,
@@ -55,6 +58,7 @@ import {
   FunctionChatState,
   LlmChatProbeComponent,
 } from '../llm-chat-probe/llm-chat-probe.component';
+import { LlmFunctionPolicyComponent, PolicyChangeDecision } from './llm-function-policy.component';
 
 const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
   TUTOR: 'tutor',
@@ -116,6 +120,7 @@ export interface EvaluatorState {
     NgTemplateOutlet,
     OverlayFocusDirective,
     LlmChatProbeComponent,
+    LlmFunctionPolicyComponent,
     TPipe,
   ],
   templateUrl: './llm-function-card.component.html',
@@ -158,6 +163,11 @@ export class LlmFunctionCardComponent {
   readonly canInherit = input(false);
   /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
   readonly inheritedLabel = input('');
+  /**
+   * The mode policy of this function (ADR-032), read by the panel. The policy section is shown
+   * only on the platform variant, to whoever has `manageAiModels`, and once this is set.
+   */
+  readonly policy = input<FunctionPolicy | null>(null);
   /** The open administrator chat of this function, or null when it is closed. */
   readonly chat = input<FunctionChatState | null>(null);
 
@@ -167,6 +177,9 @@ export class LlmFunctionCardComponent {
   readonly sortable = input(false);
   /** The handle was used with the keyboard: the panel moves the card one place. */
   readonly moveRequested = output<-1 | 1>();
+
+  /** A policy was saved or its scheduled change cancelled: the panel keeps the new one. */
+  readonly policyChanged = output<FunctionPolicy>();
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
@@ -193,11 +206,28 @@ export class LlmFunctionCardComponent {
   readonly pipelineHelpOpen = signal(false);
   readonly saving = signal(false);
 
+  /**
+   * The only point the impact dialog plugs into: asked before a policy is saved. Until the dialog
+   * exists it confirms at once.
+   *
+   * @param fn the function being changed
+   * @param mode the mode it moves to
+   * @returns whether to save, and whether the admin acknowledged the dependent functions
+   */
+  readonly confirmChange = (
+    _fn: LlmFunction,
+    _mode: FunctionMode,
+  ): Observable<PolicyChangeDecision> => of({ confirmed: true, acknowledgeDependents: false });
+
   readonly key = computed(() => this.spec().key);
   readonly isTutor = computed(() => this.key() === 'TUTOR');
   readonly isEvaluator = computed(() => this.key() === 'EVALUATOR');
   readonly isEmbedding = computed(() => this.key() === 'EMBEDDING');
   readonly isCourse = computed(() => this.scopeKind() === 'course');
+  /** Platform variant with a policy to show; the section hides itself without `manageAiModels`. */
+  readonly showPolicy = computed(
+    () => !this.isCourse() && !this.readOnly() && this.policy() !== null,
+  );
   readonly name = computed(() => this.i18n.t(`admin.llm.functions.${this.key()}.name`));
   readonly description = computed(() =>
     this.i18n.t(`admin.llm.functions.${this.key()}.description`),
