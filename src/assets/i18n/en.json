@@ -833,6 +833,12 @@
       "failedBody": "The query could not be retrieved. Retry to load it again.",
       "filename": "Submitted query.sql",
       "absent": "No submitted query",
+      "forbidden": "You cannot see this attempt's query",
+      "forbiddenBody": "The attempt does not exist or you do not have access to its submission.",
+      "conflict": "The query is not available in this view",
+      "conflictBody": "The attempt stored the submission another way. Reload the page; if it persists, tell your teacher.",
+      "modeFailed": "We could not read how the attempt was solved",
+      "modeFailedBody": "Retry to load the submission again.",
       "absentBody": "This attempt has no SQL query saved at submission."
     },
     "tabs": {
@@ -14357,6 +14363,7 @@
           "subtitle": "The changes to the settings of your organization: what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
+          "sortUnavailable": "Sorting by name is not available for a large history. Narrow the date range or apply filters and try again.",
           "exportErrorTitle": "The audit could not be exported",
           "noun": "records",
           "navLabel": "Audit pagination"
@@ -31750,7 +31757,18 @@
         "blocked": "I can't answer that question. Try writing it another way.",
         "failed": "I couldn't answer right now. Try again.",
         "you": "You",
-        "agent": "Agent"
+        "agent": "Agent",
+        "sources": {
+          "toggle": "Sources ({{ selected }} of {{ total }})",
+          "title": "Agent sources",
+          "all": "All",
+          "none": "None",
+          "noUnit": "Other sources",
+          "required": "Pick at least one source to ask the agent.",
+          "loading": "Loading your sources…",
+          "tooMany": "Pick up to {{ max }} sources to ask the agent, or tick them all.",
+          "unavailable": "We could not load your sources: the agent answers from all the course material."
+        }
       }
     }
   },

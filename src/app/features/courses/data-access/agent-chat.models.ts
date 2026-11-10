@@ -8,6 +8,9 @@ import { AgentCitation } from '../../../shared/agent/agent.models';
  */
 export const AGENT_CHAT_MAX_LENGTH = 600;
 
+/** The most `documentIds` a question takes: the backend answers 400 over it (`CHAT_MAX_SOURCES`). */
+export const AGENT_CHAT_MAX_SOURCES = 1000;
+
 /** What the agent answered with: the course material, a course topic, small talk or off topic. */
 export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic';
 
@@ -31,6 +34,20 @@ export interface AgentChat {
   readonly remainingQuestions: number;
   /** Last 50 messages, oldest first. */
   readonly messages: readonly AgentChatMessage[];
+}
+
+/** One source the student can pick for the agent to answer from. */
+export interface AgentChatSource {
+  /** The document id `documentIds` takes. */
+  readonly id: string;
+  readonly name: string;
+  /** Title of its unit; `null` when the source has none. */
+  readonly unit: string | null;
+}
+
+/** `GET /llm/courses/{cohortId}/agent/chat/materials`: by unit in course order, then by name. */
+export interface AgentChatSources {
+  readonly items: readonly AgentChatSource[];
 }
 
 /** `POST /llm/courses/{cohortId}/agent/chat/messages` answer. */

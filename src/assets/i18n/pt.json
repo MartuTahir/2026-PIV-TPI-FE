@@ -833,6 +833,12 @@
       "failedBody": "Não foi possível recuperar a consulta. Tente novamente para carregá-la.",
       "filename": "Consulta enviada.sql",
       "absent": "Nenhuma consulta enviada",
+      "forbidden": "Você não pode ver a consulta desta tentativa",
+      "forbiddenBody": "A tentativa não existe ou você não tem acesso ao envio.",
+      "conflict": "A consulta não está disponível nesta visualização",
+      "conflictBody": "A tentativa salvou o envio de outra forma. Recarregue a página; se o problema continuar, avise seu professor.",
+      "modeFailed": "Não foi possível ler como a tentativa foi resolvida",
+      "modeFailedBody": "Tente novamente para recarregar o envio.",
       "absentBody": "Esta tentativa não tem uma consulta SQL salva no momento do envio."
     },
     "tabs": {
@@ -14357,6 +14363,7 @@
           "subtitle": "As mudanças na configuração da sua organização: o que mudou, quem e quando.",
           "loadErrorTitle": "Não foi possível carregar a auditoria",
           "exportPartialTitle": "Exportação parcial",
+          "sortUnavailable": "A ordenação por nome não está disponível para um histórico grande. Reduza o período ou aplique filtros e tente novamente.",
           "exportErrorTitle": "Não foi possível exportar a auditoria",
           "noun": "registros",
           "navLabel": "Paginação de auditoria"
@@ -31887,7 +31894,18 @@
         "blocked": "Não posso responder essa pergunta. Tente escrevê-la de outra forma.",
         "failed": "Não consegui responder agora. Tente de novo.",
         "you": "Você",
-        "agent": "Agente"
+        "agent": "Agente",
+        "sources": {
+          "toggle": "Fontes ({{ selected }} de {{ total }})",
+          "title": "Fontes do agente",
+          "all": "Todas",
+          "none": "Nenhuma",
+          "noUnit": "Outras fontes",
+          "required": "Escolha pelo menos uma fonte para perguntar ao agente.",
+          "loading": "Carregando suas fontes…",
+          "tooMany": "Escolha até {{ max }} fontes para perguntar ao agente, ou marque todas.",
+          "unavailable": "Não conseguimos carregar suas fontes: o agente responde com todo o material do curso."
+        }
       }
     }
   },
