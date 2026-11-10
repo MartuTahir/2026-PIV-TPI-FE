@@ -31,7 +31,8 @@
             "polyfills": [],
             "tsConfig": "tsconfig.app.json",
             "loader": {
-              ".ttf": "file"
+              ".ttf": "file",
+              ".md": "text"
             },
             "assets": [
               {

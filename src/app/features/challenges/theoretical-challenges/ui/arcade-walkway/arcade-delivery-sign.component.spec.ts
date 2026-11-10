@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe } from 'vitest';
+import { describe, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
@@ -46,6 +46,16 @@ describe.each([false, true])('ArcadeDeliverySignComponent desert=%s', desert => 
     expect(host.querySelector('.plane')).not.toBeNull();
     expect(host.querySelector('button')).toBeNull();
   });
+
+  it.each(['confirm', 'sending', 'sent'] as const)(
+    'titles the %s phase in words, never with a key',
+    phase => {
+      const title = render(phase).querySelector('.sign-title')?.textContent?.trim() ?? '';
+
+      expect(title).not.toBe('');
+      expect(title).not.toMatch(/^[a-z]+(\.[A-Za-z]+)+$/);
+    },
+  );
 
   it('shows the tick and offers the result once it was sent', () => {
     const host = render('sent');

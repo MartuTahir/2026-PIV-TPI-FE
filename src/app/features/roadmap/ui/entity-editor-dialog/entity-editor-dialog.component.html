@@ -1129,6 +1129,36 @@
                     [(checked)]="usesAi"
                     (checkedChange)="markOwn('ai')"
                   />
+                  @if (asksAiMode()) {
+                    <generic-option-cards
+                      name="node-ai-mode"
+                      density="compact"
+                      [label]="'entityEditor.ai.modeLabel' | t"
+                      [options]="aiModeOptions()"
+                      [value]="aiModeChoice()"
+                      (valueChange)="pickAiMode($event)"
+                    />
+                    @if (aiMode() === 'AGENT') {
+                      <generic-option-cards
+                        name="node-agent-level"
+                        density="compact"
+                        [label]="'entityEditor.ai.levelLabel' | t"
+                        [options]="agentLevelOptions()"
+                        [value]="agentLevelChoice()"
+                        (valueChange)="pickAgentLevel($event)"
+                      />
+                    }
+                    @if (aiChoiceIncomplete()) {
+                      <p class="ai-choice-required" role="status">
+                        {{
+                          (aiMode() === null
+                            ? 'entityEditor.ai.modeRequired'
+                            : 'entityEditor.ai.levelRequired'
+                          ) | t
+                        }}
+                      </p>
+                    }
+                  }
                   @if (usesAi() || aiRolesOrigin() === 'own') {
                     <div
                       class="ai-roles"

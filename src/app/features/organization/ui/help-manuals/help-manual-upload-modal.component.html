@@ -1,0 +1,98 @@
+<generic-modal
+  size="md"
+  [(open)]="open"
+  [title]="'organization.helpManuals.upload.title' | t"
+  [closeLabel]="'common.actions.close' | t"
+  [dismissable]="!uploading()"
+  (openChange)="open.set($event)"
+>
+  <div class="upload">
+    <div class="field">
+      <generic-select
+        [label]="'organization.helpManuals.upload.audience.label' | t"
+        [options]="audienceOptions()"
+        [(value)]="selectedAudience"
+      />
+    </div>
+
+    <div
+      class="drop-zone"
+      [class.dragging]="dragging()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave()"
+      (drop)="onDrop($event)"
+    >
+      @if (!chosenFile()) {
+        <generic-import-button
+          class="import-button"
+          accept=".pdf"
+          [label]="chooseLabel()"
+          [disabled]="uploading()"
+          (filesSelected)="pickFiles($event)"
+        />
+      }
+      @if (chosenFile(); as file) {
+        <div class="chosen">
+          <span class="chosen-name">{{ file.name }}</span>
+          <span class="chosen-size">{{ file.size }}</span>
+          <span class="chosen-ready">{{ 'organization.helpManuals.upload.file.ready' | t }}</span>
+          <div class="chosen-actions">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="uploading()"
+              (click)="chooseAnother()"
+            >
+              {{ 'organization.helpManuals.upload.file.chooseAnother' | t }}
+            </generic-button>
+          </div>
+        </div>
+        <p class="limits">
+          {{ 'organization.helpManuals.upload.file.format' | t }} ·
+          {{ 'organization.helpManuals.upload.file.limit' | t }}
+        </p>
+      } @else {
+        <p class="limits">
+          {{ 'organization.helpManuals.upload.file.format' | t }} ·
+          {{ 'organization.helpManuals.upload.file.limit' | t }}
+        </p>
+      }
+      @if (fileError()) {
+        <generic-callout tone="danger" role="alert">{{ fileError() }}</generic-callout>
+      }
+    </div>
+
+    <div class="info">
+      <p class="info-line">{{ currentKeepsWorking() }}</p>
+    </div>
+    @if (uploadError()) {
+      <generic-callout tone="danger" role="alert" class="upload-error">
+        {{ uploadError() }}
+      </generic-callout>
+    }
+  </div>
+
+  <div footer class="actions">
+    <generic-button variant="ghost" [disabled]="uploading()" (click)="open.set(false)">
+      {{ 'organization.helpManuals.upload.buttons.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="secondary"
+      [disabled]="uploading() || !selectedFile() || fileError()"
+      (click)="previewSelected()"
+    >
+      {{ 'organization.helpManuals.actions.preview' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="uploading() || !selectedFile() || fileError()"
+      (click)="upload()"
+    >
+      {{
+        uploading()
+          ? ('organization.helpManuals.upload.buttons.uploading' | t)
+          : ('organization.helpManuals.upload.buttons.upload' | t)
+      }}
+    </generic-button>
+  </div>
+</generic-modal>

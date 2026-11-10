@@ -20,7 +20,7 @@ import { TokenStoreService } from '../../../../../../core/services/token-store.s
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { By } from '@angular/platform-browser';
-import { GenericCombobox } from '@2026-p4-fe/ui';
+import { GenericCombobox, GenericTable } from '@2026-p4-fe/ui';
 
 import { AUDIT_REFRESH_MS } from '../../data-access/audit-live-refresh';
 import { PEOPLE_SEARCH_DEBOUNCE_MS, UsersAuditPanelComponent } from './users-audit-panel.component';
@@ -160,6 +160,29 @@ describe('UsersAuditPanelComponent', () => {
     // THEN
     expect(params.get('size')).toBe('25');
     expect(params.get('page')).toBe('0');
+  });
+
+  it('sortHeader_resetsThePageAndKeepsTheHeaderForDescendingAndExports', async () => {
+    await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+    fixture.componentInstance.goToPage(1);
+    await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+    const column = table.columns().find(column => column.key === 'action')!;
+    table.sort(column);
+    let params = await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+    expect(params.get('page')).toBe('0');
+    expect(params.getAll('sort')).toEqual(['action,asc']);
+    expect(fixture.debugElement.query(By.directive(GenericTable)).componentInstance).toBe(table);
+    table.sort(column);
+    params = await answer();
+    expect(params.getAll('sort')).toEqual(['action,desc']);
+    fixture.componentInstance.exportHistory('json');
+    TestBed.tick();
+    const request = http.expectOne(candidate => candidate.params.get('size') === '100');
+    expect(request.request.params.getAll('sort')).toEqual(['action,desc']);
+    request.flush({ items: [], total: 0 });
+    await TestBed.inject(ApplicationRef).whenStable();
   });
 
   it('pager_fewEntries_stillShowsTheRowsPerPageSelect', async () => {
