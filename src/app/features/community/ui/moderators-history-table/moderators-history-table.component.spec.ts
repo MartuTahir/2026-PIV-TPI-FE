@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, type Observable } from 'rxjs';
 import { GenericPagination } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -44,7 +44,7 @@ describe('ModeratorsHistoryTableComponent', () => {
         {
           provide: MiniProfileService,
           useValue: {
-            get: (id: string) =>
+            get: (id: string): Observable<unknown> =>
               id === 't-1'
                 ? of({ id, firstNames: 'Laura', lastNames: 'Gomez' })
                 : id === 't-2'

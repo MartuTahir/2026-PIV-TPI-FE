@@ -150,10 +150,13 @@ describe('GitCredentialsPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: GitCredentialsService, useValue: service },
-        { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (code: string): boolean => granted.has(code) },
+        },
         {
           provide: TokenStoreService,
-          useValue: { organizationId: org, organizationSlug: () => 'tup' },
+          useValue: { organizationId: org, organizationSlug: (): string => 'tup' },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'user-1' }) } },
       ],

@@ -273,7 +273,13 @@ export class GitCredentialsPageComponent {
     HttpResourceRef<PaginatedResponse<GitCredentialActivity> | undefined> | undefined
   >(undefined);
 
-  private resourceView<T>(ref: () => HttpResourceRef<T | undefined> | undefined) {
+  private resourceView<T>(ref: () => HttpResourceRef<T | undefined> | undefined): {
+    isLoading: () => boolean;
+    error: () => unknown;
+    reload: () => void;
+    value: () => T | undefined;
+    hasValue: () => boolean;
+  } {
     return {
       isLoading: (): boolean => ref()?.isLoading() ?? true,
       error: (): unknown => ref()?.error(),

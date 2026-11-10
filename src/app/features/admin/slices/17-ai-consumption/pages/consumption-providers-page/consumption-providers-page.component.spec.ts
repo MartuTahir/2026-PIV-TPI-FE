@@ -142,7 +142,7 @@ describe('ConsumptionProvidersPageComponent', () => {
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         { provide: AiConsumptionService, useValue: mockService },
-        { provide: PermissionsService, useValue: { can: () => canEditFunds } },
+        { provide: PermissionsService, useValue: { can: (): boolean => canEditFunds } },
       ],
     });
 

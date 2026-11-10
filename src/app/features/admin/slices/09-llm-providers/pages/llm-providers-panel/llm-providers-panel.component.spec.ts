@@ -87,7 +87,10 @@ describe('LlmProvidersPanelComponent', () => {
         { provide: Router, useValue: { events: navigation } },
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
-        { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
+        {
+          provide: PermissionsService,
+          useValue: { can: (code: string): boolean => granted.has(code) },
+        },
         { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
       ],
     });
