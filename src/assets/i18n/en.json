@@ -28872,7 +28872,6 @@
     "verifyFailedTitle": "We could not verify the repository",
     "verifyFailedBody": "We could not compare your template with the newly created repository. Retry to be able to save.",
     "baselineUpdated": "The repository had changes compared with the initial template. We updated the base and kept your edits.",
-    "baselineUpdatedTitle": "We updated the repository baseline",
     "conflictTitle": "Review these files",
     "conflictBody": "The repository and your draft changed these files differently. We kept your version. If you prefer the repository one, choose it below.",
     "conflictFiles": "Files in conflict",
