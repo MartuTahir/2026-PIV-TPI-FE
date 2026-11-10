@@ -2924,6 +2924,65 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     expect(draw().querySelectorAll('.cn-tech-row generic-segmented').length).toBe(0);
   });
 
+  describe('function control of a lone JavaScript pick while the backend judges the answer', () => {
+    const pickedControl = (): Element | null =>
+      draw().querySelector('.cn-tech-row.is-picked generic-segmented');
+
+    /** The backend asks the lone JavaScript pick which function it runs as, and the control is drawn. */
+    function drawAskedControl(): Element {
+      publishCatalog([JAVA, JAVASCRIPT]);
+      selection().selection.set(['javascript']);
+      selection().result.set(
+        resolvedSelection(['javascript'], {
+          status: 'NEEDS_CLARIFICATION',
+          language: null,
+          questions: [
+            {
+              id: 'execution_function',
+              technologies: ['javascript'],
+              options: ['BACKEND', 'FRONTEND'],
+              reason: '',
+            },
+          ],
+        }),
+      );
+      const control = pickedControl();
+      expect(control).not.toBeNull();
+      return control!;
+    }
+
+    it('keeps the very same control while the answer is in flight, so it keeps its focus', () => {
+      const asked = drawAskedControl();
+
+      // Choosing a function changes the request: the store drops the previous resolution until the reply.
+      selection().chosenFunction.set('BACKEND');
+      selection().result.set(undefined);
+      selection().state.set('loading');
+
+      expect(pickedControl()).toBe(asked);
+    });
+
+    it('keeps the control when the request for the chosen function fails, so it can be answered again', () => {
+      const asked = drawAskedControl();
+
+      selection().chosenFunction.set('FRONTEND');
+      selection().result.set(undefined);
+      selection().state.set('error');
+
+      expect(pickedControl()).toBe(asked);
+    });
+
+    it('does not draw it before the backend asks while the first request is in flight', () => {
+      publishCatalog([JAVA, JAVASCRIPT]);
+      selection().selection.set(['javascript']);
+      selection().result.set(undefined);
+      selection().state.set('loading');
+
+      expect(pickedControl()).toBeNull();
+      expect(draw().querySelectorAll('.cn-tech-row.is-picked generic-badge').length).toBe(1);
+    });
+  });
+
   beforeEach(async () => {
     await createPage({ realTemplate: true });
     publishCatalog();
