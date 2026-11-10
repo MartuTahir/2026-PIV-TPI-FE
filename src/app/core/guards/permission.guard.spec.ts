@@ -21,18 +21,18 @@ describe('permissionGuard para manageHelpManuals', () => {
         {
           provide: TokenStoreService,
           useValue: {
-            isAuthenticated: () => authenticated,
-            organizationId: () => organizationId,
+            isAuthenticated: (): boolean => authenticated,
+            organizationId: (): typeof organizationId => organizationId,
           },
         },
         {
           provide: UserCapabilitiesService,
-          useValue: { state: () => 'ready', has: () => can },
+          useValue: { state: (): string => 'ready', has: (): boolean => can },
         },
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: string) =>
+            can: (capability: string): boolean =>
               // Una capacidad de plataforma solo se concede fuera de una organización.
               capability === GUARDED_CAPABILITY ? can && organizationId === null : false,
           },

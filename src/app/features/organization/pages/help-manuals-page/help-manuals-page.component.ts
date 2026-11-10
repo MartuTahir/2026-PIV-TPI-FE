@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -67,6 +68,7 @@ const POLL_MAX_ATTEMPTS = 40;
   standalone: true,
   imports: [
     ErrorStateComponent,
+    NgTemplateOutlet,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -280,7 +282,7 @@ export class HelpManualsPageComponent {
   /** Opens the preview of the saved PDF of a row, requesting it from the backend as a blob. */
   openPreview(row: GenericTableRow): void {
     this.previewUploadRequest.set(null);
-    this.previewRow.set(row);
+    this.previewRowAudience.set(row['audience'] as HelpManualAudience);
     const id = row['fileManualId'] as string | null;
     this.previewFileName.set(row['fileName'] as string);
     this.previewAudience.set(row['audienceName'] as string);
@@ -426,7 +428,7 @@ export class HelpManualsPageComponent {
   protected onPreviewFile(request: { file: File; audience: HelpManualAudience }): void {
     const file = request.file;
     this.previewUploadRequest.set(request);
-    this.previewRow.set(null);
+    this.previewRowAudience.set(null);
     this.previewAudience.set(this.audienceName(request.audience));
     this.previewRequest++;
     this.previewLoading.set(false);
@@ -446,7 +448,12 @@ export class HelpManualsPageComponent {
     audience: HelpManualAudience;
   } | null>(null);
   /** Row of the saved manual being previewed; null while previewing a chosen file. */
-  protected readonly previewRow = signal<GenericTableRow | null>(null);
+  protected readonly previewRowAudience = signal<HelpManualAudience | null>(null);
+  /** The live row of that audience, so polling keeps its flags (indexing, failed) current. */
+  protected readonly previewRow = computed<GenericTableRow | null>(() => {
+    const audience = this.previewRowAudience();
+    return audience ? (this.rows().find(row => row['audience'] === audience) ?? null) : null;
+  });
   protected readonly previewCanUpdate = computed(() => {
     const row = this.previewRow();
     return !!row && !!this.manualForRow(row);

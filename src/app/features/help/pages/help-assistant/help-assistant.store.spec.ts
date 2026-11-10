@@ -18,7 +18,7 @@ function setup(): {
     providers: [
       provideSpanishI18n(),
       { provide: AuthService, useValue: { currentUser, roles: signal('STUDENT') } },
-      { provide: PermissionsService, useValue: { can: () => true } },
+      { provide: PermissionsService, useValue: { can: (): boolean => true } },
       { provide: HelpChatService, useValue: { ask: vi.fn(), close: vi.fn(close) } },
     ],
   });

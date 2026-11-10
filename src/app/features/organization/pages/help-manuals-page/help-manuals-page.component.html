@@ -72,26 +72,12 @@
             }
           </div>
         </ng-template>
-        <!-- ui-review: las acciones dependen de cada fila (sin manual no hay ninguna; Borrar solo con un intento fallido) y el `actions` de la tabla es igual para todas las filas (UI-044) -->
+        <!-- ui-review: las acciones dependen de cada fila (sin manual no hay ninguna; Borrar solo con un intento fallido) y el `actions` de la tabla es igual para todas las filas (UI-044); se renderizan con la plantilla compartida #rowActions -->
         <ng-template genericTableCell="actions" let-row>
-          <div class="actions-cell">
-            @if (row['hasFile']) {
-              <generic-button variant="secondary" (click)="openPreview(row)">
-                {{ 'organization.helpManuals.actions.preview' | t }}
-              </generic-button>
-            }
-            @if (menuItems(row).length) {
-              <generic-dropdown
-                [iconOnly]="true"
-                [label]="menuLabel(row)"
-                [menuLabel]="menuLabel(row)"
-                [items]="menuItems(row)"
-                align="right"
-                [disabled]="row['indexing']"
-                (itemSelect)="runMenu(row, $event)"
-              />
-            }
-          </div>
+          <ng-container
+            [ngTemplateOutlet]="rowActions"
+            [ngTemplateOutletContext]="{ $implicit: row }"
+          />
         </ng-template>
       </generic-table>
     } @else {
@@ -124,24 +110,10 @@
                     </dd>
                   </div>
                 </dl>
-                <div class="actions-cell">
-                  @if (row['hasFile']) {
-                    <generic-button variant="secondary" (click)="openPreview(row)">
-                      {{ 'organization.helpManuals.actions.preview' | t }}
-                    </generic-button>
-                  }
-                  @if (menuItems(row).length) {
-                    <generic-dropdown
-                      [iconOnly]="true"
-                      [label]="menuLabel(row)"
-                      [menuLabel]="menuLabel(row)"
-                      [items]="menuItems(row)"
-                      align="right"
-                      [disabled]="row['indexing']"
-                      (itemSelect)="runMenu(row, $event)"
-                    />
-                  }
-                </div>
+                <ng-container
+                  [ngTemplateOutlet]="rowActions"
+                  [ngTemplateOutletContext]="{ $implicit: row }"
+                />
               </div>
             </generic-card>
           </li>
@@ -150,6 +122,28 @@
     }
   }
 </app-page>
+
+<!-- Actions of one row, shared by the table cell and the cards so both views stay equal. -->
+<ng-template #rowActions let-row>
+  <div class="actions-cell">
+    @if (row['hasFile']) {
+      <generic-button variant="secondary" (click)="openPreview(row)">
+        {{ 'organization.helpManuals.actions.preview' | t }}
+      </generic-button>
+    }
+    @if (menuItems(row).length) {
+      <generic-dropdown
+        [iconOnly]="true"
+        [label]="menuLabel(row)"
+        [menuLabel]="menuLabel(row)"
+        [items]="menuItems(row)"
+        align="right"
+        [disabled]="row['indexing']"
+        (itemSelect)="runMenu(row, $event)"
+      />
+    }
+  </div>
+</ng-template>
 
 @if (previewOpen()) {
   <app-help-manual-preview-modal

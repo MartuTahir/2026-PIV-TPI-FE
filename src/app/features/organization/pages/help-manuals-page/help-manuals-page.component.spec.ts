@@ -60,6 +60,7 @@ interface Internals {
   discardOpen: WritableSignal<boolean>;
   discardTarget: WritableSignal<HelpManual | null>;
   previewOpen: WritableSignal<boolean>;
+  previewActionsDisabled: () => boolean;
   previewSource: WritableSignal<string | null>;
   previewLoading: WritableSignal<boolean>;
   previewError: WritableSignal<string>;
@@ -162,6 +163,16 @@ describe('HelpManualsPageComponent', () => {
       b.textContent?.includes('Resubir'),
     );
     expect(reupload).toBeUndefined();
+  });
+
+  it('la vista previa abierta sigue el estado vivo de la fila (indexando)', () => {
+    manualsValue([sampleManual('STUDENT')]);
+    internals().openPreview({ audience: 'STUDENT', fileName: 'x.pdf', fileManualId: null });
+    expect(internals().previewActionsDisabled()).toBe(false);
+    manualsValue([sampleManual('STUDENT'), indexingManual('STUDENT')]);
+    expect(internals().previewActionsDisabled()).toBe(true);
+    manualsValue([sampleManual('STUDENT')]);
+    expect(internals().previewActionsDisabled()).toBe(false);
   });
 
   it('muestra Indexando cuando hay una carga en curso', () => {
