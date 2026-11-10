@@ -158,8 +158,8 @@ describe('EconomyInventoryComponent', () => {
 
   it('has the mascot peek up in the item popup, happy with the pick and startled by an error', () => {
     const mood = (): string | null =>
-      popup()?.querySelector('.peek app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
-    expect(host.querySelector('app-mascot')).toBeNull();
+      popup()?.querySelector('.peek generic-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    expect(host.querySelector('generic-mascot')).toBeNull();
 
     click(poolTile('Libro de Signals'));
     expect(mood()).toBe('happy');
@@ -188,7 +188,7 @@ describe('EconomyInventoryComponent', () => {
   });
 
   it('shows the backpack in 3D with no robot, under the "Ítems equipados" title, named after the course', () => {
-    expect(host.querySelector('.suitcase app-mascot')).toBeNull();
+    expect(host.querySelector('.suitcase generic-mascot')).toBeNull();
     expect(host.querySelector('.suitcase h2')?.textContent?.trim()).toBe('Ítems equipados');
     expect(host.querySelector('.suitcase app-item-viewer-3d')).not.toBeNull();
     expect(host.querySelector('.suitcase')?.getAttribute('aria-label')).toBe(

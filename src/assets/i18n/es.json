@@ -7,18 +7,27 @@
       "places": "Dónde se muestra",
       "onSignIn": "Inicio de sesión y registro",
       "forStudents": "Estudiantes",
-      "forStaff": "Otros roles",
-      "hint": "La mascota acompaña a las personas de tu organización. Elegí cuál y dónde aparece: en el inicio de sesión y el registro, para los estudiantes, o para el resto de los roles (profesores y administradores).",
+      "forStaff": "Profesores, administradores y gestores",
+      "hint": "La mascota acompaña a las personas de tu organización. Elegí cuál y dónde aparece: en el inicio de sesión y el registro, para los estudiantes, o para profesores, administradores y gestores.",
       "summary": {
         "off": "Sin mascota",
         "noPlaces": "sin lugares",
         "onSignIn": "inicio de sesión",
         "forStudents": "estudiantes",
-        "forStaff": "otros roles"
+        "forStaff": "profesores, administradores y gestores"
       }
     },
     "kinds": {
-      "robot": "Robot"
+      "robot": "Robot",
+      "dev": "Desarrollador",
+      "book": "Libro",
+      "grad": "Birrete",
+      "laptop": "Laptop",
+      "terminal": "Terminal",
+      "pencil": "Lápiz",
+      "mug": "Taza de café",
+      "docker": "Docker",
+      "database": "Base de datos"
     }
   },
   "roadmap": {

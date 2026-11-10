@@ -1396,7 +1396,9 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(places().every(box => box.checked && !box.disabled)).toBe(true);
       expect(element.textContent).toContain('Sin guardar: Mascota.');
-      expect(closedSummary()).toBe('Robot · inicio de sesión, estudiantes, otros roles');
+      expect(closedSummary()).toBe(
+        'Robot · inicio de sesión, estudiantes, profesores, administradores y gestores',
+      );
       expect(mascotUpdate).not.toHaveBeenCalled();
 
       await submit();
@@ -1418,6 +1420,24 @@ describe('SystemSettingsPageComponent', () => {
       await submit();
 
       expect(patchClaims).toHaveBeenCalledWith({ mascot: 'ROBOT' });
+    });
+
+    it('saves a mascot that only the UI kit draws, named in the closed summary', async () => {
+      show();
+
+      choose(mascotSelect(), 'DATABASE');
+
+      expect(closedSummary()).toContain('Base de datos');
+
+      await submit();
+
+      expect(mascotUpdate).toHaveBeenCalledWith({
+        mascot: 'DATABASE',
+        onSignIn: true,
+        forStudents: true,
+        forStaff: true,
+      });
+      expect(patchClaims).toHaveBeenCalledWith({ mascot: 'DATABASE' });
     });
 
     it('reads the public context of the organization again so the sign-in screen is not stale', async () => {

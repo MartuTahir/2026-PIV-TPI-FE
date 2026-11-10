@@ -37,7 +37,7 @@ describe('AuthStage', () => {
   let controller: AuthStageController;
 
   const mood = (): string | null =>
-    host.querySelector('app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    host.querySelector('generic-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
   const field = (id: string): HTMLInputElement =>
     id === 'password'
       ? host.querySelector<HTMLInputElement>('generic-input input')!
@@ -94,7 +94,7 @@ describe('AuthStage', () => {
     await create();
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
-    expect(host.querySelector('app-mascot')).not.toBeNull();
+    expect(host.querySelector('generic-mascot')).not.toBeNull();
   });
 
   it('asks for the organization colour while it is on screen and stops when it goes away', async () => {
@@ -117,7 +117,7 @@ describe('AuthStage', () => {
   it('draws no mascot and keeps the card at the top when the organization has none', async () => {
     await create('NONE');
 
-    expect(host.querySelector('app-mascot')).toBeNull();
+    expect(host.querySelector('generic-mascot')).toBeNull();
     expect(host.querySelector('app-platform-mascot')).toBeNull();
     expect(host.querySelector('.rig')?.classList).not.toContain('has-mascot');
     expect(host.querySelector('section.card #email')).not.toBeNull();
@@ -126,7 +126,7 @@ describe('AuthStage', () => {
   it('draws no mascot on the platform sign-in, where there is no organization', async () => {
     await create(null);
 
-    expect(host.querySelector('app-mascot')).toBeNull();
+    expect(host.querySelector('generic-mascot')).toBeNull();
     expect(host.querySelector('.rig')?.classList).not.toContain('has-mascot');
   });
 
@@ -279,7 +279,9 @@ describe('AuthStage', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('.rig')?.classList).toContain('spin');
-    expect(host.querySelector('app-mascot [data-pose]')?.getAttribute('data-pose')).toBe('hang');
+    expect(host.querySelector('generic-mascot [data-pose]')?.getAttribute('data-pose')).toBe(
+      'hang',
+    );
   });
 
   it('focuses the first field of the new step once the spin ends', async () => {

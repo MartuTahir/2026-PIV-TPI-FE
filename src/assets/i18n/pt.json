@@ -7,18 +7,27 @@
       "places": "Onde é exibido",
       "onSignIn": "Login e cadastro",
       "forStudents": "Alunos",
-      "forStaff": "Outros perfis",
-      "hint": "O mascote acompanha as pessoas da sua organização. Escolha qual e onde aparece: no login e no cadastro, para os alunos ou para os outros perfis (professores e administradores).",
+      "forStaff": "Professores, administradores e gestores",
+      "hint": "O mascote acompanha as pessoas da sua organização. Escolha qual e onde aparece: no login e no cadastro, para os alunos ou para professores, administradores e gestores.",
       "summary": {
         "off": "Sem mascote",
         "noPlaces": "sem lugares",
         "onSignIn": "login",
         "forStudents": "alunos",
-        "forStaff": "outros perfis"
+        "forStaff": "professores, administradores e gestores"
       }
     },
     "kinds": {
-      "robot": "Robô"
+      "robot": "Robô",
+      "dev": "Desenvolvedor",
+      "book": "Livro",
+      "grad": "Capelo",
+      "laptop": "Laptop",
+      "terminal": "Terminal",
+      "pencil": "Lápis",
+      "mug": "Caneca de café",
+      "docker": "Docker",
+      "database": "Banco de dados"
     }
   },
   "roadmap": {

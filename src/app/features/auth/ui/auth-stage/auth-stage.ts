@@ -20,7 +20,7 @@ import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibili
 import { OrganizationBrandAccentDirective } from '../../../../core/organization/organization-brand-accent';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { organizationBrandName } from '../../../../core/organization/organization.models';
-import { MascotMood } from '../../../../core/ui/mascot/mascot.component';
+import { MascotMood } from '../../../../core/mascot/mascot.models';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { AuthPrefs } from '../auth-prefs/auth-prefs';
 import { AuthStageController } from './auth-stage.controller';

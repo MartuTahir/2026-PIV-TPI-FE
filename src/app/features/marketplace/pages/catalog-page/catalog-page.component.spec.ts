@@ -1790,7 +1790,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       clickCardPurchase('Escudo Rúnico');
       confirm();
 
-      expect(dialog()?.querySelector('app-mascot')).not.toBeNull();
+      expect(dialog()?.querySelector('generic-mascot')).not.toBeNull();
       expect(dialog()?.textContent).toContain('Procesando la compra');
       expect(fixture.componentInstance.isConfirmOpen()).toBe(true);
 
