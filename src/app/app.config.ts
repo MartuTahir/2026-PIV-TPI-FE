@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ApplicationConfig,
   ErrorHandler,
@@ -33,7 +34,10 @@ import { caseConverterInterceptor } from './core/interceptors/case-converter.int
 import { acceptLanguageInterceptor } from './core/interceptors/accept-language.interceptor';
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
-import { recoverFromChunkLoadError } from './core/routing/chunk-load-recovery';
+import {
+  consumeChunkReloadMarker,
+  recoverFromChunkLoadError,
+} from './core/routing/chunk-load-recovery';
 import { ShellPreloadStrategy } from './core/routing/shell-preload.strategy';
 import { LocalizedTitleStrategy } from './core/i18n/localized-title.strategy';
 import { provideI18n } from './core/i18n';
@@ -81,6 +85,8 @@ export const appConfig: ApplicationConfig = {
     provideSystemLanguage(),
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
+    // Removes the reload marker a chunk-load recovery left in the address, before the first navigation.
+    provideAppInitializer(() => consumeChunkReloadMarker(inject(DOCUMENT).defaultView)),
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),
     // Forces the ui-kit's ThemeService and AppearanceService to instantiate (and
     // apply their default theme/appearance to <html>) on every route. Without this
