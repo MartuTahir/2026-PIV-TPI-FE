@@ -3173,7 +3173,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const renderRefactoring = (
       files = [
         { path: 'Main.java', content: 'class Main {}' },
-        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/PrivateTest.java',
+          content: 'class PrivateTest {}',
+        },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
       ],
     ): void => {
@@ -3258,6 +3261,44 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isRefactoring()).toBe(true);
       expect(page().querySelector('[data-testid="refactoring-baseline"]')).not.toBeNull();
       expect(page().querySelector('[data-testid="action-group-tests"]')).toBeNull();
+    });
+
+    it('uses the backend component root of a stack challenge', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        type: 'REFACTORING',
+        stackId: 'spring-boot',
+        componentsLayout: true,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.backendRoot()).toBe('components/api');
+    });
+
+    it('detects a legacy stack tree under the backend component root', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        type: 'REFACTORING',
+        stackId: 'spring-boot',
+        componentsLayout: false,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.backendRoot()).toBe('components/api');
     });
 
     it('tells the mandatory panel what the starter run is and the thresholds of the draft', () => {
@@ -3785,7 +3826,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
       expect(previewFiles).toEqual([
         { path: 'Main.java', content: 'class Main {}' },
-        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/PrivateTest.java',
+          content: 'class PrivateTest {}',
+        },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
       ]);
       expect(typeof previewSignature).toBe('string');
@@ -3809,6 +3853,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'README.md', content: '# Starter' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+          content: 'class MainTest {}',
+        },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
@@ -3817,9 +3865,19 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewFiles).toEqual([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'README.md', content: '# Starter' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+          content: 'class MainTest {}',
+        },
       ]);
       expect(previewSignature).toBe(
-        draftFilesSignature([{ path: 'Main.java', content: 'class Main {}' }]),
+        draftFilesSignature([
+          { path: 'Main.java', content: 'class Main {}' },
+          {
+            path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+            content: 'class MainTest {}',
+          },
+        ]),
       );
     });
 

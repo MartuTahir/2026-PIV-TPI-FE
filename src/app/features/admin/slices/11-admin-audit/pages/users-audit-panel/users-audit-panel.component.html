@@ -140,7 +140,7 @@
         />
         <generic-view-toggle
           [mode]="view()"
-          (modeChange)="view.set($event)"
+          (modeChange)="setView($event)"
           [groupLabel]="'admin.backoffice.audit.users.table.viewMode' | t"
           [cardsLabel]="'admin.backoffice.audit.users.table.viewCardsLabel' | t"
           [cardsTitle]="'admin.backoffice.audit.users.table.viewCards' | t"
@@ -154,6 +154,7 @@
         [names]="names()"
         [resolving]="userLookup.pending()"
         (detailRequested)="showDetail($event)"
+        (sortRequested)="setSort($event)"
       />
       <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       <!-- Always with entries, so the rows-per-page select stays in reach on the right. -->

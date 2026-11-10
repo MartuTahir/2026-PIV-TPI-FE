@@ -350,8 +350,10 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
     // With a future opening date the author chooses: open now (default) or keep the date.
     const mode = this.scheduledOpening() ? (opening ?? 'NOW') : undefined;
+    // The type lets a theoretical challenge skip the freeze the engine refuses for it (#2431).
+    const type = this.catalogResource.error() ? undefined : this.catalogResource.value()?.type;
     this.service
-      .updateChallengeStatus(id, 'PUBLISHED', mode, { context: inlineErrors() })
+      .updateChallengeStatus(id, 'PUBLISHED', mode, { context: inlineErrors() }, type)
       .subscribe({
         next: published => {
           if (mode === 'NOW') {

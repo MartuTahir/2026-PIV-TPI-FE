@@ -38,6 +38,12 @@ describe('CommentThreadComponent', () => {
     'community.thread.comments.submitting': 'Publicando...',
     'community.thread.comments.cancel': 'Cancelar',
     'community.thread.comments.errors.required': 'Escribí un comentario antes de enviarlo.',
+    'community.thread.comments.errors.tooLong':
+      'El comentario no puede superar los 1000 caracteres.',
+    'community.richEditor.tabs.write': 'Escribir',
+    'community.richEditor.tabs.preview': 'Vista previa',
+    'community.richEditor.toolbar.label': 'Formato del texto',
+    'community.richEditor.toolbar.bold': 'Negrita (Ctrl+B)',
     'community.thread.comments.errors.submitFailed': 'No se pudo publicar el comentario.',
   };
 
@@ -134,6 +140,58 @@ describe('CommentThreadComponent', () => {
   });
 
   describe('list', () => {
+    it('shows a TEXT comment as typed, so a * or # keeps its look', () => {
+      fixture.componentRef.setInput('comments', [
+        { ...baseComment, contentText: '# no título *ni cursiva*', contentFormat: 'TEXT' },
+      ]);
+      fixture.detectChanges();
+
+      const body = root().querySelector('li.comment .comment-text')!;
+      expect(body.querySelector('h2, h3, h4, em')).toBeNull();
+      expect(body.textContent?.trim()).toBe('# no título *ni cursiva*');
+    });
+
+    it('reads a comment with no format as TEXT (older backends and comments)', () => {
+      fixture.componentRef.setInput('comments', [
+        { ...baseComment, contentText: '**no negrita**', contentFormat: null },
+      ]);
+      fixture.detectChanges();
+
+      const body = root().querySelector('li.comment .comment-text')!;
+      expect(body.querySelector('strong')).toBeNull();
+      expect(body.textContent?.trim()).toBe('**no negrita**');
+    });
+
+    it('renders a MARKDOWN comment with formatting, code and links', () => {
+      fixture.componentRef.setInput('comments', [
+        {
+          ...baseComment,
+          contentText: 'Probá **esto** con `run()` y [la guía](/community)',
+          contentFormat: 'MARKDOWN',
+        },
+      ]);
+      fixture.detectChanges();
+
+      const body = root().querySelector('li.comment .comment-text')!;
+      expect(body.querySelector('strong')?.textContent).toBe('esto');
+      expect(body.querySelector('code')?.textContent).toBe('run()');
+      expect(body.querySelector('a')?.getAttribute('href')).toBe('/community');
+    });
+
+    it('shows the HTML a MARKDOWN comment contains as text, never as markup', () => {
+      fixture.componentRef.setInput('comments', [
+        {
+          ...baseComment,
+          contentText: '<b>x</b><script>alert(1)</script>',
+          contentFormat: 'MARKDOWN',
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(root().querySelector('li.comment b, li.comment script')).toBeNull();
+      expect(root().querySelector('li.comment .comment-text')?.textContent).toContain('<b>x</b>');
+    });
+
     it('renders every comment as plain text with its author, in order', () => {
       const items = root().querySelectorAll('li.comment');
       expect(items.length).toBe(2);
@@ -370,10 +428,60 @@ describe('CommentThreadComponent', () => {
       fixture.detectChanges();
     });
 
-    it('opens a labelled plain-text field with a counter', () => {
+    it('opens a labelled Markdown field with a counter', () => {
       expect(textarea()).not.toBeNull();
       expect(root().textContent).toContain('Tu comentario');
       expect(root().textContent).toContain('0/1000');
+      expect(textarea()?.getAttribute('maxlength')).toBe('1000');
+    });
+
+    it('offers write and preview tabs, the formatting bar and no HTML selector', () => {
+      const tabs = Array.from(root().querySelectorAll('[role="tab"]')).map(t =>
+        t.textContent?.trim(),
+      );
+      expect(tabs).toEqual(['Escribir', 'Vista previa']);
+      expect(root().querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe(
+        'Formato del texto',
+      );
+      expect(root().querySelector('generic-segmented')).toBeNull();
+    });
+
+    it('formats the selection with the bar and keeps the text in the draft', () => {
+      const field = textarea()!;
+      field.value = 'palabra';
+      field.setSelectionRange(0, 7);
+      root().querySelector<HTMLButtonElement>('[role="toolbar"] button[data-cmd="bold"]')!.click();
+      fixture.detectChanges();
+
+      expect(field.value).toBe('**palabra**');
+      const submitted = vi.fn();
+      component.submitted.subscribe(submitted);
+      buttonByText('Comentar')?.click();
+      expect(submitted).toHaveBeenCalledWith('**palabra**');
+    });
+
+    it('previews the draft as Markdown, as the thread will show it', () => {
+      type('Mirá **esto**');
+      Array.from(root().querySelectorAll<HTMLElement>('[role="tab"]'))
+        .find(t => t.textContent?.trim() === 'Vista previa')!
+        .click();
+      fixture.detectChanges();
+
+      const preview = root().querySelector('.comment-composer .preview')!;
+      expect(preview.querySelector('strong')?.textContent).toBe('esto');
+      expect(root().querySelector('.comment-composer [role="toolbar"]')).toBeNull();
+    });
+
+    it('rejects a comment longer than 1000 characters', () => {
+      const submitted = vi.fn();
+      component.submitted.subscribe(submitted);
+
+      type('x'.repeat(1001));
+      buttonByText('Comentar')?.click();
+      fixture.detectChanges();
+
+      expect(submitted).not.toHaveBeenCalled();
+      expect(root().textContent).toContain('El comentario no puede superar los 1000 caracteres.');
     });
 
     it('does not show errors before the first submit', () => {

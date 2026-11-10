@@ -141,6 +141,10 @@ export interface AuctionBoostTtlConfiguration {
   readonly multiplier?: number;
   readonly boostMode?: 'TTL';
   readonly durationMinutes?: number;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostPerExamConfiguration`. */
@@ -149,6 +153,10 @@ export interface AuctionBoostPerExamConfiguration {
   readonly attempts?: number;
   readonly boostMode?: 'PER_EXAM';
   readonly consumptionRule?: ConsumptionRule;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchLot`: base template plus a strict override for this auction only. */

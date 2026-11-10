@@ -28,6 +28,10 @@ import { AnnouncePaginationDirective } from '../../../../../../core/a11y/paginat
 import { formatRelativeTime, RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
+import {
   connectionKey,
   disabledReasonKey,
   errorRatePercent,
@@ -46,6 +50,8 @@ import {
 
 /** Sources per page when the admin chose none: every source the catalog knows fits in it. */
 const SOURCES_PAGE_SIZE = 10;
+
+export const INGESTION_SOURCES_VIEW_KEY = 'tpi.ingestionMonitor.sources.viewMode';
 
 /** Action of a source: open the failures or the received events filtered by it. */
 export type SourceAction = 'failures' | 'history';
@@ -114,7 +120,7 @@ export class IngestionSourcesTableComponent {
 
   readonly sourceAction = output<{ sourceTeam: string; action: SourceAction }>();
 
-  readonly view = signal<SourcesView>('list');
+  readonly view = signal<SourcesView>(readPersistedViewMode(INGESTION_SOURCES_VIEW_KEY, 'list'));
   /** Rows per page chosen in the pager. */
   readonly pageSize = signal(SOURCES_PAGE_SIZE);
   readonly pageSizes = [...INGESTION_PAGE_SIZES];
@@ -255,6 +261,7 @@ export class IngestionSourcesTableComponent {
 
   protected setView(mode: SourcesView): void {
     this.view.set(mode);
+    persistViewMode(INGESTION_SOURCES_VIEW_KEY, mode);
   }
 
   protected run(sourceTeam: string, action: string): void {

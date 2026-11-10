@@ -139,12 +139,14 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(over).toContain('se pasan de 4000 caracteres');
   });
 
-  it('splits 100 into whole parts, the first rows taking the rounding one point each', () => {
+  it('splits 100 into even shares in hundredths, the last rows taking the leftover ones', () => {
     const fixture = render([row('a', 10), row('b', 20), row('c', 30)]);
     element(fixture).querySelector<HTMLButtonElement>('.split-evenly')?.click();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([34, 33, 33]);
+    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([
+      33.33, 33.33, 33.34,
+    ]);
     expect(text(fixture)).toContain('Suma: 100 / 100');
 
     const four = render([row('a', 1), row('b', 1), row('c', 1), row('d', 1)]);
@@ -154,7 +156,7 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     const seven = render(Array.from({ length: 7 }, (_, i) => row(String(i), 1)));
     seven.componentInstance.splitEvenly();
     expect(seven.componentInstance.criteria().map(each => each.weight)).toEqual([
-      15, 15, 14, 14, 14, 14, 14,
+      14.28, 14.28, 14.28, 14.29, 14.29, 14.29, 14.29,
     ]);
   });
 
@@ -298,6 +300,24 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(element(fixture).querySelector('.criterion-weight')?.textContent).toContain(
       'El peso admite hasta 2 decimales',
     );
+  });
+
+  it('chooses the weight of a row from a select with the even shares, and keeps it', () => {
+    const fixture = render([row('a', 33.33), row('b', 33.33), row('c', 33.34)]);
+    const select = fixture.debugElement.query(By.css('generic-select.criterion-weight'));
+    const options = fixture.componentInstance.weightOptions(33.33);
+
+    expect(select).not.toBeNull();
+    expect(options).toEqual(
+      expect.arrayContaining([expect.objectContaining({ value: '33.33', label: '33,33 %' })]),
+    );
+    expect(options.find(option => option.value === '0')).toBeUndefined();
+
+    select.triggerEventHandler('valueChange', '25');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.criteria()[0].weight).toBe(25);
+    expect(fixture.componentInstance.criteria()[1].weight).toBe(33.33);
   });
 
   describe('course library (T-R4)', () => {

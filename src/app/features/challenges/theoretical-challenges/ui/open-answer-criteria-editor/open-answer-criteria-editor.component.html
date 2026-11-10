@@ -96,18 +96,12 @@
             [error]="rowError(i, 'name')"
             (valueChange)="rename(i, $event)"
           />
-          <generic-input
+          <generic-select
             class="criterion-weight"
-            type="number"
-            inputmode="decimal"
-            unit="%"
-            min="0.01"
-            max="100"
-            step="0.01"
             [label]="'theoretical.rubric.criteria.weightLabel' | t: { position: i + 1 }"
             [labelHidden]="true"
             [required]="true"
-            [ariaDescribedBy]="sumId"
+            [options]="weightOptions(criterion.weight)"
             [value]="weightText(criterion.weight)"
             [error]="rowError(i, 'weight')"
             (valueChange)="weigh(i, $event)"

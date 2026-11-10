@@ -6765,8 +6765,8 @@
       "whenApplies": "When it applies",
       "duringOne": "For {{ n }} minute from when you activate it",
       "duringMany": "For {{ n }} minutes from when you activate it",
-      "nextExam": "On your next exam attempt",
-      "nextExams": "On your next {{ n }} exam attempts",
+      "nextExam": "On your next attempt",
+      "nextExams": "On your next {{ n }} attempts",
       "consumptionLabel": "Usage",
       "lives": "Lives",
       "livesOne": "Gives you {{ n }} extra life",
@@ -6862,7 +6862,7 @@
       },
       "boostMode": {
         "TTL": "By time (duration)",
-        "PER_EXAM": "By exam attempt"
+        "PER_EXAM": "By attempts"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Used up on every attempt",
@@ -6955,7 +6955,7 @@
       "allChallenges": "All challenges",
       "byTime": "By time",
       "byTimeMinutes": "By time ({{ minutes }} min)",
-      "perExam": "By exam",
+      "perExam": "By attempts",
       "unspecified": "Not specified",
       "summaryShield": "Absorbs up to {{ n }} test failure(s)",
       "summaryBoost": "{{ target }} multiplier x{{ factor }}{{ mode }}",
@@ -7001,8 +7001,8 @@
         "aiCreditsInvalid": "Credits must be a multiple of {{ step }}, up to {{ max }}.",
         "multiplierMax": "The multiplier can be up to x{{ max }}, with up to 2 decimals."
       },
-      "perExamAttemptsOne": "By exam ({{ n }} attempt)",
-      "perExamAttemptsMany": "By exam ({{ n }} attempts)",
+      "perExamAttemptsOne": "By attempts ({{ n }} attempt)",
+      "perExamAttemptsMany": "By attempts ({{ n }} attempts)",
       "duration": {
         "title": "Publication duration",
         "days": "Days",
@@ -7076,9 +7076,9 @@
       "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10.",
       "pricePlaceholder": "E.g. {{ n }}",
       "tips": {
-        "where": "Which challenges the shield works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. No exams: any challenge that is not an exam.",
-        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By exam attempt: it multiplies in the next exams the student takes, as many as the attempts you set.",
-        "rule": "Used up on every attempt: each exam taken uses one attempt, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
+        "where": "Which challenges the item works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. Exams are chosen separately.",
+        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By attempts: it multiplies in the student's next attempts, in the challenges where it applies, as many as you set.",
+        "rule": "Used up on every attempt: each finished attempt uses one, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
       }
     },
     "errors": {
@@ -7840,7 +7840,7 @@
           "goalAlreadyPublished": "Collective goal is already published.",
           "goalAlreadyFunded": "The collective goal has already reached its funding target.",
           "goalDurationExceeded": "The goal deadline exceeds the maximum permitted duration (2 months).",
-          "rewardItemTypeNotAllowed": "Only shield and per-exam boost items are allowed for collective goals.",
+          "rewardItemTypeNotAllowed": "Only shield and attempt-based boost items are allowed for collective goals.",
           "contributionInProgress": "A contribution is currently in progress for this student.",
           "contributionAboveStudentMax": "The contribution exceeds the maximum allowed per student.",
           "fixedContributionAlreadyMade": "The student has already made their fixed quota contribution.",
@@ -7906,7 +7906,7 @@
           "rewardItemSource": "Reward item source",
           "fromOffer": "From existing offer",
           "fromTemplate": "From base template",
-          "noEligibleOffers": "No shield or per-exam boost offers available in the showcase.",
+          "noEligibleOffers": "No shield or attempt-based boost offers available in the showcase.",
           "selectOffer": "Select showcase offer",
           "offerStatus": {
             "INACTIVE": "paused",
@@ -8000,7 +8000,7 @@
             "selectTemplate": "The kind of item you start from. Below you set its mechanics, name and description; it is not published in the shop.",
             "charges": "How many failures the shield absorbs before it is used up. Each covered failure does not cost the student a life.",
             "multiplier": "How much what the student earns is multiplied by. For example, 2 doubles the XP or coins of that exam.",
-            "attempts": "How many exam attempts the booster works for before it runs out.",
+            "attempts": "How many attempts the booster works for before it runs out.",
             "customName": "The name the student sees the item by in their inventory. Empty: the template name.",
             "customDescription": "What the item does, in your own words. Empty: the template description.",
             "fromOffer": "Copies an item you already sell in the shop, with its setup.",
@@ -8043,7 +8043,7 @@
         "rewardItemRequired": "You must configure a reward item.",
         "rewardItemSourceRequired": "Choose an existing offer or a base template.",
         "rewardItemMutualExclusive": "Choose an offer or a template, but not both.",
-        "rewardItemTypeNotAllowed": "Only shield or per-exam boost items are allowed.",
+        "rewardItemTypeNotAllowed": "Only shield or attempt-based boost items are allowed.",
         "rewardCustomNameRequired": "Item name is required.",
         "rewardCustomNameTooLong": "Item name cannot exceed 150 characters.",
         "rewardCustomDescriptionTooLong": "Item description cannot exceed 500 characters.",
@@ -8573,7 +8573,7 @@
           "multiplierHint": "From x1.10 to x10.",
           "boostMode": "How it is delivered",
           "boostTtl": "By time",
-          "boostPerExam": "Per exam attempt",
+          "boostPerExam": "By attempts",
           "boostDuration": "Booster duration (minutes)",
           "attempts": "Attempts",
           "consumption": "Consumption",
@@ -8719,7 +8719,7 @@
           "TTL_BOOST": "boost by duration",
           "INCOMPLETE": "incomplete configuration"
         },
-        "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
+        "noEligible": "No course offer can be a prize: chests give shields, lives and attempt-based boosts, not boosts by duration.",
         "createOffer": "Create an offer",
         "loadFailedTitle": "The course offers could not be loaded"
       },
@@ -10084,6 +10084,12 @@
         "next": "Next",
         "submit": "Submit"
       },
+      "forwardSkip": {
+        "title": "Move on without answering?",
+        "note": "If you move on you won't be able to go back to this question.",
+        "confirm": "Move on anyway",
+        "keep": "Keep answering"
+      },
       "confirm": {
         "title": "Are you sure you want to submit?",
         "note": "This cannot be undone: you will not be able to change your answers afterwards.",
@@ -10095,6 +10101,7 @@
       },
       "sent": {
         "sending": "Submitting your attempt…",
+        "sendingTitle": "Submitting…",
         "waitingItems": "Checking what happened to your items…",
         "seeResult": "See the result without waiting",
         "title": "Submitted!",
@@ -10128,6 +10135,7 @@
         "blank": "Blank {{ number }}",
         "pendingNote": "A professor grades this question; you will see the score when they do.",
         "noKeyNote": "The correct answer is not shown for now.",
+        "correctionHidden": "Your professor did not enable the correction of this challenge.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
         "feedback": "Your teacher's feedback",
         "outcome": {
@@ -10953,7 +10961,8 @@
     },
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requires {{ technology }}: the challenge is already built with another technology.",
-      "PERSISTENCE_CONFLICT": "This stack does not include the database you already chose."
+      "PERSISTENCE_CONFLICT": "This stack does not include the database you already chose.",
+      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING does not support a stack with in-memory H2."
     }
   },
   "teachingDestination": {
@@ -11659,6 +11668,7 @@
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
         "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
+        "courseRequiredHint": "With your role, reports are generated one course at a time: viewing all courses together is for administrators only.",
         "assignmentMetricsHint": "Late submissions are calculated per course from what Practicals reports and refreshed every few minutes. The report period does not apply to them.",
         "cohortGroupByHint": "With survey, promotion, dropout or late submissions metrics you can only group by course: each one is calculated on the cohort of a course.",
         "cohortRiskHint": "Survey, promotion, dropout and late submissions metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
@@ -11844,6 +11854,17 @@
       },
       "error": {
         "title": "The export could not be completed"
+      },
+      "noData": {
+        "noneComputable": "The file was not generated: none of the chosen metrics can be calculated yet ({{ metrics }}).",
+        "intro": "The file was not generated: the report has no data to show.",
+        "unavailable": "These metrics cannot be calculated yet: {{ metrics }}.",
+        "survey": "Survey metrics only show courses whose survey is closed and that at least {{ minimum }} people answered.",
+        "outcome": "Promotion and dropout rates only exist for archived courses with at least {{ minimum }} validated enrollments.",
+        "assignments": "Late submissions come from Practicals: a course with no attempts, or not refreshed yet, stays empty.",
+        "activity": "There is no recorded student activity in the chosen period.",
+        "advice": "Try another course or period, or remove those metrics from the report.",
+        "adviceUnavailable": "Remove them from the report or wait until they are available."
       },
       "errors": {
         "forbiddenCourse": "You do not have access to the reports of that course.",
@@ -15715,6 +15736,7 @@
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
         "mascot": "Mascot",
+        "viewMode": "Display mode",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
@@ -15723,7 +15745,8 @@
           "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
-          "reports": "Set the range of days shown by default in reports."
+          "reports": "Set the range of days shown by default in reports.",
+          "viewMode": "Configure the default view mode for lists and panels across the platform."
         }
       },
       "fields": {
@@ -15798,7 +15821,15 @@
         "trustedDevices": {
           "label": "Maximum devices per user",
           "hint": "How many trusted devices each user can have, from 0 to {{ max }}. At 0 the feature is turned off."
+        },
+        "viewMode": {
+          "label": "Default view mode",
+          "hint": "Sets whether platform lists and catalogs initially display as cards or as a table."
         }
+      },
+      "viewMode": {
+        "cards": "Cards",
+        "list": "Table"
       },
       "languages": {
         "es": "Español",
@@ -15830,6 +15861,7 @@
         "institutionalDomain": "Institutional domains",
         "language": "Default language",
         "timeZone": "Official time zone",
+        "viewMode": "Default view mode",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
@@ -15954,6 +15986,12 @@
           "step1": "A trusted device is a browser where someone chose «Remember this device» when signing in: for 10 days we do not ask them for the verification code. The password is always asked.",
           "step2": "Here you set how many each user can have, from 0 to 10. At 0 the feature is turned off. Until your organization sets its own value, the platform value applies.",
           "step3": "If you lower the maximum, each user loses their oldest devices. Everyone reviews and revokes their own from their profile."
+        },
+        "viewMode": {
+          "title": "Display mode",
+          "step1": "Choose whether lists and panels initially open as cards or as a table.",
+          "step2": "Users can toggle the view on any screen and their preference is remembered in their browser.",
+          "staff": "Default view mode: defines whether screens open in cards or table. Each user can toggle it freely."
         },
         "globalGit": {
           "step1": "This connection links a GitHub organization for global challenge templates.",
@@ -17544,7 +17582,6 @@
         "days7": "Last 7 days",
         "days30": "Last 30 days"
       },
-      "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
       "filter": {
@@ -17567,7 +17604,8 @@
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Only the {{ count }} most recent transactions of the period are shown. Pick a shorter period to see the rest.",
       "history": {
-        "open": "See every movement of {{ student }}",
+        "open": "See history",
+        "openLabel": "See the history of {{ student }}",
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Movements: {{ count }}",
@@ -17581,6 +17619,10 @@
       "tableCaption": "Course movements",
       "legajo": "ID {{ number }}",
       "balanceNone": "No coins balance",
+      "amountNone": {
+        "in": "Nothing came in",
+        "out": "Nothing went out"
+      },
       "totals": {
         "balance": "Balance",
         "movements": "Movements",
@@ -17595,6 +17637,8 @@
         "type": "Type",
         "detail": "Detail",
         "amount": "Amount",
+        "in": "In",
+        "out": "Out",
         "movement": "Movement",
         "balance": "Balance"
       },
@@ -17633,8 +17677,10 @@
           "ADMIN": "Administrator",
           "GESTOR": "Manager"
         },
-        "balanceAfter": "Balance after",
         "livesAfter": "Lives after",
+        "chest": "Chest",
+        "obtained": "Item obtained",
+        "unchanged": "No change",
         "active": "In effect",
         "madeBy": "Made by"
       },
@@ -17744,6 +17790,7 @@
         "loading": "Loading the students of the course…",
         "loadFailed": "We could not load the students of the course.",
         "empty": "The course has no students with an active account.",
+        "lockedEmpty": "This student has no active account in the course, so an adjustment cannot be made for them.",
         "noMatch": "No student matches the search.",
         "required": "Check the chosen students: they must be students of the course.",
         "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
@@ -17771,10 +17818,11 @@
         }
       },
       "missing": {
-        "concept": "Pick a reason to continue.",
-        "description": "Write the description of the reason to continue.",
-        "amount": "Write a valid amount to continue.",
-        "students": "Pick at least one student to continue."
+        "title": "To turn on “{{ action }}” you still need to:",
+        "concept": "Pick a reason.",
+        "description": "Write the description of the reason.",
+        "amount": "Write a valid amount.",
+        "students": "Pick at least one student."
       },
       "summary": {
         "selected": "{{ count }} students selected",
@@ -23139,6 +23187,9 @@
       "loading": "Loading the challenge...",
       "statement": "Statement",
       "noStatement": "The professor did not write a statement for this challenge.",
+      "statementLoading": "Loading the statement...",
+      "statementErrorTitle": "The statement could not be loaded",
+      "statementErrorBody": "The challenge statement could not be read. You can retry; the rest of the introduction is still available.",
       "rules": "How the attempt works",
       "itemsAllowed": "You can use items from your backpack.",
       "llmAllowed": "You can use the AI assistant.",
@@ -24141,7 +24192,7 @@
       "varMinMax": "Variable {{ n }} must have a minimum lower than its maximum.",
       "varIntegerBounds": "Variable {{ n }} is an integer: its bounds must be integers.",
       "varDecimalBounds": "Variable {{ n }} is a decimal: its bounds allow up to 2 decimals.",
-      "blankPoints": "Blank {{ n }} must be worth a whole number of points, greater than 0.",
+      "blankPoints": "Blank {{ n }} must be worth a number of points greater than 0, with up to 2 decimals.",
       "blankMinOptions": "Blank {{ n }} needs at least 2 options.",
       "blankPrefix": "Blank {{ n }}: {{ message }}",
       "blankNeedsAnswer": "Blank {{ n }} needs at least one accepted answer.",
@@ -24175,8 +24226,8 @@
       "clozeCountMismatch": "Blanks in the text: {{ count }}; configured blanks: {{ rows }}. Check the text.",
       "clozeSum": "The blanks add up to {{ sum }} points and must add up to {{ total }}.",
       "scoringCorrectRequired": "Tick at least one correct option.",
-      "weightOne": "The weight of option {{ n }} must be a whole number between -100 and 100 %.",
-      "weightMany": "The weights of options {{ positions }} must be whole numbers between -100 and 100 %.",
+      "weightOne": "The weight of option {{ n }} must be a number between -100 and 100 %, with up to 2 decimals.",
+      "weightMany": "The weights of options {{ positions }} must be numbers between -100 and 100 %, with up to 2 decimals.",
       "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
       "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
       "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
@@ -24434,7 +24485,8 @@
     "rewardCalculating": "Calculating your coins…",
     "rewardHeading": "Rewards",
     "rewardCoins": "coins",
-    "rewardLives": "lives"
+    "rewardLives": "lives",
+    "rewardXp": "XP"
   },
   "arcadeAssets": {
     "scene": {
@@ -29423,6 +29475,8 @@
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
       "previewRejected": "The draft was rejected. Check that it has code, the private test, tests/grading.yml and tests/refactoring.yml, and the file paths and limits. Nothing was saved.",
+      "previewMissingDescriptor": "The draft needs the project descriptor at {{ path }} to be tested.",
+      "previewMissingPrivateTest": "The draft needs at least one private test under {{ path }} to be tested.",
       "previewUnsafePath": "The file {{ path }} does not have a safe path for the draft preview. Check its name and location.",
       "previewTestPath": "The file {{ path }} is inside a tests folder, which the backend reserves for tests. Move it outside tests/ before testing the draft.",
       "previewBaselineNotReady": "Save the challenge content, including the private tests, before testing the draft.",
@@ -31610,6 +31664,7 @@
     "limitOtherMemory": "Other memory limit"
   },
   "studentAttempts": {
+    "manageInTracking": "Manage attempts (annul)",
     "title": "Student Attempts",
     "noun": "attempts",
     "loadingAttempts": "Loading student attempts...",
@@ -31937,7 +31992,9 @@
       }
     },
     "markdown": {
-      "opensInNewTab": "(opens in a new tab)"
+      "opensInNewTab": "(opens in a new tab)",
+      "table": "Table",
+      "footnotes": "Footnotes"
     },
     "title": "Community",
     "composer": {
@@ -32942,6 +32999,7 @@
         "success": "Comment posted.",
         "errors": {
           "required": "Write a comment before sending it.",
+          "tooLong": "The comment cannot be longer than 1000 characters.",
           "submitFailed": "The comment could not be posted. Try again in a few minutes.",
           "locked": "This post is closed and does not accept comments.",
           "readOnly": "The community is in read-only mode.",
@@ -33189,25 +33247,31 @@
       }
     },
     "richEditor": {
-      "toolbar": {
-        "label": "Text formatting",
-        "bold": "Bold",
-        "italic": "Italic",
-        "code": "Inline code",
-        "link": "Link",
-        "list": "Bulleted list",
-        "heading": "Heading",
-        "quote": "Quote",
-        "codeBlock": "Code block",
-        "linkUrl": "Link address",
-        "linkApply": "Apply",
-        "linkCancel": "Cancel",
-        "linkInvalid": "Enter a valid address that starts with http://, https:// or mailto:"
+      "tabs": {
+        "write": "Write",
+        "preview": "Preview",
+        "emptyPreview": "Nothing to preview"
       },
       "counter": {
         "count": "{used} of {max} characters",
         "limit": "Character limit reached",
         "nearLimit": "You are close to the character limit"
+      },
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold (Ctrl+B)",
+        "italic": "Italic (Ctrl+I)",
+        "code": "Code",
+        "link": "Link (Ctrl+K)",
+        "list": "List",
+        "heading": "Heading",
+        "quote": "Quote"
+      },
+      "format": {
+        "label": "Content format",
+        "markdown": "Markdown",
+        "html": "HTML",
+        "htmlHint": "Only a safe subset of HTML is shown: no styles, images become links and scripts do not run."
       }
     }
   },

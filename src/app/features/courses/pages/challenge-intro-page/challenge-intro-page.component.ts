@@ -14,6 +14,7 @@ import { catchError, of } from 'rxjs';
 import {
   GenericBadge,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericIcon,
   GenericSkeleton,
@@ -26,6 +27,10 @@ import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { descriptionToPlain } from '../../../challenges/utils/challenge-html.util';
+import { rendersStatementAsMarkdown } from '../../../challenges/practical-challenges/data-access/statement-preview';
+import { withoutInternalSections } from '../../../challenges/practical-challenges/data-access/statement-internal-sections';
+import { MarkdownViewerComponent } from '../../../challenges/practical-challenges/ui/markdown-viewer/markdown-viewer.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
 import {
   AttemptKind,
@@ -47,6 +52,7 @@ import {
   correctionBlocksNewAttempt,
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
+import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -71,6 +77,8 @@ interface IntroFact {
   imports: [
     PageComponent,
     ChallengeDescriptionComponent,
+    GenericCallout,
+    MarkdownViewerComponent,
     ChallengeEntryConfirmComponent,
     ErrorStateComponent,
     GenericBadge,
@@ -139,6 +147,52 @@ export class ChallengeIntroPageComponent {
   private readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
 
   readonly data = computed(() => (this.intro.hasValue() ? (this.intro.value() ?? null) : null));
+
+  /** The Motor's description exactly as stored, or null when it is empty (`<p></p>` counts as empty). */
+  readonly motorStatement = computed<string | null>(() => {
+    const description = this.data()?.description ?? '';
+    return descriptionToPlain(description).trim().length > 0 ? description : null;
+  });
+
+  /**
+   * A practical challenge keeps its statement (the template README) in Practical, not in the
+   * Motor's `description`, which stays empty. The attempt screens read it from there, so the
+   * introduction asks for it too, and only when the Motor has no description to show.
+   */
+  private readonly practicalStatementSource = inject(
+    PracticalChallengesService,
+  ).challengeContextResource(() => {
+    const data = this.data();
+    return data?.type === 'PRACTICAL' && !this.motorStatement() ? this.challengeId() : undefined;
+  });
+
+  /**
+   * The statement Practical keeps, without the sections written for the template maintainers, and
+   * whether it is rendered as Markdown (the same decision as the attempt launch brief). Null when
+   * the Motor has a description, or when there is nothing left to show.
+   */
+  readonly practicalStatement = computed<{ text: string; markdown: boolean } | null>(() => {
+    if (this.motorStatement() || !this.practicalStatementSource.hasValue()) return null;
+    const detail = this.practicalStatementSource.value();
+    const text = withoutInternalSections(detail?.statement ?? '').trim();
+    return text.length > 0 ? { text, markdown: rendersStatementAsMarkdown(detail?.type) } : null;
+  });
+
+  /** Whether the practical statement is still being read, so the empty copy is not shown early. */
+  readonly statementLoading = computed(
+    () =>
+      !this.motorStatement() &&
+      !this.practicalStatement() &&
+      this.practicalStatementSource.isLoading(),
+  );
+
+  /** The practical statement could not be read: it may exist, so the page does not deny it. */
+  readonly statementFailed = computed(
+    () =>
+      !this.motorStatement() &&
+      !this.practicalStatementSource.isLoading() &&
+      !!this.practicalStatementSource.error(),
+  );
 
   readonly state = computed<'loading' | 'error' | 'ready'>(() => {
     if (this.intro.error()) return 'error';
@@ -505,6 +559,11 @@ export class ChallengeIntroPageComponent {
 
   retry(): void {
     this.intro.reload();
+  }
+
+  /** Reads the practical statement again after it failed. */
+  retryStatement(): void {
+    this.practicalStatementSource.reload();
   }
 
   private formatDate(value: string): string {

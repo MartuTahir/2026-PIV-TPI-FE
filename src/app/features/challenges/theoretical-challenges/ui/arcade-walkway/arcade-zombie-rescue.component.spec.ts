@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { PET_KINDS } from '../../data-access/student-pet';
+import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
 import { ArcadeWalkwayComponent } from './arcade-walkway.component';
 import { ArcadeZombieRescueComponent } from './arcade-zombie-rescue.component';
 import {
@@ -41,7 +41,7 @@ describe('Zombie rescue timeline', () => {
   });
 
   it('gives every existing pet a configurable attachment without requesting humanoid sprites', () => {
-    for (const kind of PET_KINDS) {
+    for (const kind of STUDENT_PET_IDS) {
       const attachment = rescueAttachment({ kind });
       expect(attachment.y).toBeGreaterThan(0);
       expect(attachment.y).toBeLessThanOrEqual(1);

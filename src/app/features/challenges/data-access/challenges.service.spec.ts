@@ -21,6 +21,7 @@ import {
   ChallengeLookup,
   ChallengeQueryFilters,
   ChallengeResponse,
+  ChallengeType,
   ChallengeVersion,
   CreateChallengeRequest,
   StartAttemptRequest,
@@ -28,7 +29,7 @@ import {
   UpdateChallengeRequest,
 } from '../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
-import { ChallengesService } from './challenges.service';
+import { ChallengesService, publicationNeedsFreeze } from './challenges.service';
 
 describe('ChallengesService · wire format through caseConverterInterceptor', () => {
   let service: ChallengesService;
@@ -171,6 +172,44 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
 
       httpTesting.expectNone(FREEZE);
       httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'ARCHIVED' });
+    });
+
+    // #2431: the engine freezes only practical challenges and answers NOT_PRACTICAL for the rest.
+    describe('by the type of the challenge (#2431)', () => {
+      it('publishes a theoretical challenge without asking for a freeze', () => {
+        let published = false;
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED', undefined, undefined, 'THEORETICAL')
+          .subscribe(() => (published = true));
+
+        httpTesting.expectNone(FREEZE);
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+        expect(published).toBe(true);
+      });
+
+      it('still freezes a practical challenge before publishing it', () => {
+        service
+          .updateChallengeStatus('c1', 'PUBLISHED', undefined, undefined, 'PRACTICAL')
+          .subscribe();
+
+        httpTesting.expectNone(STATUS);
+        httpTesting.expectOne(FREEZE).flush({ status: 'CONFIRMED', publication_id: 'p1' });
+        httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
+      });
+
+      it('skips the freeze only for a theoretical challenge', () => {
+        expect(publicationNeedsFreeze('PRACTICAL')).toBe(true);
+        expect(publicationNeedsFreeze(undefined)).toBe(true);
+        expect(publicationNeedsFreeze('THEORETICAL')).toBe(false);
+      });
+
+      it('still asks for the freeze when the back sends a type it does not know', () => {
+        // The type is not checked on the way in: a practical one under another spelling, or a new
+        // type, must not publish without its freeze.
+        for (const unexpected of ['practical', 'PRACTICAL_V2', '']) {
+          expect(publicationNeedsFreeze(unexpected as ChallengeType)).toBe(true);
+        }
+      });
     });
   });
 
