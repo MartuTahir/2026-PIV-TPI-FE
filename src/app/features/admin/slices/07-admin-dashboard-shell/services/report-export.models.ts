@@ -72,7 +72,7 @@ export interface ReportExportAuditFilters {
 
 /**
  * One course of an ORGANIZATION_SUMMARY export, as the session read it from the courses service.
- * The backend does not verify this list against the courses service yet.
+ * The Backoffice checks that they belong to the organization of the session.
  */
 export interface OrganizationSummaryCourse {
   id: string;
@@ -100,7 +100,7 @@ export interface OrganizationSummaryRequest {
 export interface ReportExportRequest {
   exportType: ReportExportType;
   courseId?: string;
-  /** Organization the export is about; only for ORGANIZATION_SUMMARY, requested by a platform admin. */
+  /** Only for ORGANIZATION_SUMMARY: left out, the organization is the session's; another one is refused (403). */
   organizationId?: string;
   /** Period and courses; only for ORGANIZATION_SUMMARY. */
   organizationSummary?: OrganizationSummaryRequest;

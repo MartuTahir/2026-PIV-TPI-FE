@@ -113,6 +113,7 @@ describe('SystemSettingsPageComponent', () => {
   let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
   let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
   let canManageParameters: ReturnType<typeof signal<boolean>>;
+  let canExportOrganizationSummary: ReturnType<typeof signal<boolean>>;
   let organizationScope: ReturnType<typeof signal<string>>;
 
   /** The organization Git installation and its flow. */
@@ -173,6 +174,7 @@ describe('SystemSettingsPageComponent', () => {
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
     canManageParameters = signal(true);
+    canExportOrganizationSummary = signal(false);
     organizationScope = signal('tpi:o:org-a:u:ana:');
     organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
     organizationGitError = signal<unknown>(null);
@@ -221,6 +223,7 @@ describe('SystemSettingsPageComponent', () => {
               if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
               if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
+              if (capability === 'exportOrganizationSummary') return canExportOrganizationSummary();
               return true;
             },
           },
@@ -2686,6 +2689,32 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.draft().language).toBe('en');
+    });
+  });
+
+  describe('period report of the organization', () => {
+    const section = (): HTMLElement | null =>
+      element.querySelector('app-organization-period-report-section');
+
+    it('does not offer the report without the organization report capability', () => {
+      expect(section()).toBeNull();
+    });
+
+    it('offers the report with the organization report capability', () => {
+      canExportOrganizationSummary.set(true);
+      fixture.detectChanges();
+
+      expect(section()).not.toBeNull();
+      expect(section()?.textContent).toContain('Informe del período de la organización');
+    });
+
+    it('takes the report away when the capability is lost', () => {
+      canExportOrganizationSummary.set(true);
+      fixture.detectChanges();
+      canExportOrganizationSummary.set(false);
+      fixture.detectChanges();
+
+      expect(section()).toBeNull();
     });
   });
 });

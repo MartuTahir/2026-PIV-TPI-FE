@@ -93,8 +93,8 @@ export function summaryCourseOf(cohort: MyCohortSummary): OrganizationSummaryCou
 }
 
 /**
- * Reads the courses the signed-in admin can list, every page of them. The list is the session's
- * and is not filtered by organization here: that is the caveat the PDF states.
+ * Reads the courses the signed-in admin can list, every page of them. In an organization session
+ * the list is the organization's; the Backoffice verifies it against the courses service again.
  */
 @Injectable({ providedIn: 'root' })
 export class OrganizationSummaryCoursesService {

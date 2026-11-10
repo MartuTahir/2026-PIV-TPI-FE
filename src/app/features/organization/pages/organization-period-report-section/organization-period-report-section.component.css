@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  max-width: 56rem;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: var(--fs-h3);
+}
+
+.description {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

@@ -254,6 +254,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewTeacherPanel',
     'followSourcesFreshness',
     'viewPlatformTeacherPanel',
+    'exportOrganizationSummary',
     'openTeacherPanel',
     'readCohortCommunityStats',
     'readCohortRiskSummary',
@@ -1086,6 +1087,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editGlobalConfig', 'backoffice.org-reports.read'],
     // The panel of every course of the organization rides on the same organization-wide scope.
     ['viewPlatformTeacherPanel', 'backoffice.org-reports.read'],
+    // The period report of the organization is the same organization-wide scope.
+    ['exportOrganizationSummary', 'backoffice.org-reports.read'],
   ];
 
   it('keeps the panel of every course closed to a GESTOR that holds backoffice.org-reports.read', () => {

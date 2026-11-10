@@ -254,6 +254,14 @@ export class ReportExportTracker {
     if (needsDefinition(request.exportType) && (status === 400 || status === 422)) {
       return backofficeErrorText(error, this.i18n).message;
     }
+    // The period report names why it was refused: another organization's courses (403
+    // ORGANIZATION_MISMATCH), a period it cannot cover (400, 422) or the courses service down (503).
+    if (
+      request.exportType === 'ORGANIZATION_SUMMARY' &&
+      (status === 400 || status === 403 || status === 422 || status === 503)
+    ) {
+      return backofficeErrorText(error, this.i18n).message;
+    }
     return this.messageOf(error, hasCourse);
   }
 

@@ -1,0 +1,18 @@
+<generic-card [fill]="true">
+  <section class="body" aria-labelledby="period-report-title">
+    <div class="head">
+      <h2 id="period-report-title">{{ 'admin.settings.periodReport.title' | t }}</h2>
+      <p class="description">{{ 'admin.settings.periodReport.description' | t }}</p>
+    </div>
+    <app-organization-period-report-form
+      [period]="period()"
+      [problemKey]="problemKey()"
+      [courseErrorKey]="courseErrorKey()"
+      [requestError]="tracker.error() ?? ''"
+      [busy]="busy()"
+      (fromChange)="setFrom($event)"
+      (toChange)="setTo($event)"
+      (generate)="generate()"
+    />
+  </section>
+</generic-card>

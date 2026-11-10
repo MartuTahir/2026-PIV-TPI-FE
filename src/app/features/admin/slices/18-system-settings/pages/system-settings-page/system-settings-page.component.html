@@ -147,6 +147,10 @@
     </generic-confirm-modal>
   }
 
+  @if (canExportOrganizationSummary()) {
+    <app-organization-period-report-section />
+  }
+
   @if (canCreateParameters()) {
     <app-parameter-create-drawer
       [open]="isCreateDrawerOpen()"
