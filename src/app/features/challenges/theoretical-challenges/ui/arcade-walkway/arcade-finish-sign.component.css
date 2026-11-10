@@ -746,6 +746,6 @@
 
 .items-status,
 .items-hint {
-  font-size: 0.85em;
+  font-size: 0.85em; /* ui-kit#322 */
   opacity: 0.85;
 }
