@@ -52,7 +52,7 @@ describe('NewCasesModalComponent', () => {
       .componentInstance as GenericRadioGroup;
     expect(who.options().map(option => option.label)).toEqual([
       'Yo, a mano',
-      'IA de la plataforma',
+      'IA de la organización',
       'Con IA externa',
     ]);
   });

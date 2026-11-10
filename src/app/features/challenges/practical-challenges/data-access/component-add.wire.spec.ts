@@ -222,6 +222,26 @@ describe('component add wire', () => {
     expect(outcome).toEqual({
       kind: 'proposed',
       files: [{ path: COMPOSITION_PATH, content: '{"a":1}' }],
+      warnings: [],
+    });
+  });
+
+  it('keeps the warnings of a proposal with the component each one is about, never the message', () => {
+    const outcome = toScaffoldOutcome({
+      status: 'PROPOSED',
+      proposedFiles: [{ path: 'web/package.json', content: '{}' }],
+      warnings: [
+        { code: 'COMPONENT_NOT_SELECTED', componentId: 'web', message: 'raw backend text' },
+        { code: 'SOMETHING_NEW' },
+      ],
+    });
+    expect(outcome).toEqual({
+      kind: 'proposed',
+      files: [{ path: 'web/package.json', content: '{}' }],
+      warnings: [
+        { code: 'COMPONENT_NOT_SELECTED', componentId: 'web' },
+        { code: 'SOMETHING_NEW', componentId: null },
+      ],
     });
   });
 

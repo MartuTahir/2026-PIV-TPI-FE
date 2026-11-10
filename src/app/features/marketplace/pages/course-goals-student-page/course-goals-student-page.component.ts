@@ -50,6 +50,10 @@ import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.direc
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
@@ -537,20 +541,10 @@ export class CourseGoalsStudentPageComponent {
 
   onViewModeChange(mode: ViewMode): void {
     this.viewMode.set(mode);
-    try {
-      localStorage.setItem(VIEW_STORAGE_KEY, mode);
-    } catch {
-      // Storage may be unavailable (private mode, sandbox): the choice just is not remembered.
-    }
+    persistViewMode(VIEW_STORAGE_KEY, mode);
   }
 
   private readInitialView(): ViewMode {
-    try {
-      const stored = localStorage.getItem(VIEW_STORAGE_KEY);
-      if (stored === 'cards' || stored === 'list') return stored;
-    } catch {
-      // Storage may be unavailable: fall back to cards.
-    }
-    return 'cards';
+    return readPersistedViewMode(VIEW_STORAGE_KEY, 'cards');
   }
 }

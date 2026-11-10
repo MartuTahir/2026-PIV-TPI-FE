@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -38,6 +39,12 @@ import { CatalogSummaryService } from '../../data-access/catalog-summary.service
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.marketplace.cohorts';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
@@ -297,7 +304,13 @@ export class CatalogManageListPageComponent {
   /** Which cohorts a professor sees: the route's status decides where it starts. */
   readonly scope = linkedSignal<string>(() => (this.status() === 'ACTIVE' ? 'active' : 'all'));
 
-  readonly view = signal<ViewMode>('cards');
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
+
+  constructor() {
+    effect(() => {
+      persistViewMode(VIEW_KEY, this.view());
+    });
+  }
 
   /** The shared options of the active view; the size goes back to its default when the view changes. */
   readonly pageSizeOptions = computed(() =>

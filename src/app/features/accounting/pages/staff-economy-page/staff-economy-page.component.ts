@@ -808,6 +808,11 @@ export class StaffEconomyPageComponent {
   protected readonly adjustMode = signal<CoinAdjustmentMode>('credit');
   /** Students the panel opens with: the one of a history, or nobody. */
   protected readonly adjustPreselected = signal<readonly string[]>([]);
+  /**
+   * The adjustment came from the history of one student: it is for that student only, and the
+   * panel offers nobody else.
+   */
+  protected readonly adjustLocked = signal(false);
 
   /** Accounts of the course read while the panel is open: an adjustment only reaches active ones. */
   private readonly adjustAccountsCourse = computed(() =>
@@ -816,10 +821,17 @@ export class StaffEconomyPageComponent {
   protected readonly adjustAccounts = this.economy.activeAccountsResource(
     this.adjustAccountsCourse,
   );
-  /** The students the panel offers: participants of the course with an active account in it. */
+  /**
+   * The students the panel offers: participants of the course with an active account in it, and
+   * only the student of the history when the adjustment came from there.
+   */
   protected readonly adjustStudents = computed(() => {
     const active = valueOr(this.adjustAccounts, undefined);
-    return active ? this.students().filter(student => active.has(student.userId)) : [];
+    if (!active) return [];
+    const only = this.adjustLocked() ? new Set(this.adjustPreselected()) : null;
+    return this.students().filter(
+      student => active.has(student.userId) && (!only || only.has(student.userId)),
+    );
   });
   protected readonly adjustListLoading = computed(
     () => this.roster.isLoading() || this.adjustAccounts.isLoading(),
@@ -1067,30 +1079,24 @@ export class StaffEconomyPageComponent {
     this.exporter.exportToCsv(data, `${filePrefix}-${argentinaDay(new Date())}`, columns);
   }
 
-  protected reload(): void {
-    this.movements.reload();
-    this.summary.reload();
-    this.catalog.reload();
-    this.storeSales.reload();
-  }
-
-  protected openAdjust(preselected: readonly string[] = []): void {
+  protected openAdjust(preselected: readonly string[] = [], locked = false): void {
     // Every opening is a new adjustment: it starts empty and never reuses a past grant id.
     this.flow.reset();
     this.adjustMode.set('credit');
     this.adjustPreselected.set(preselected);
+    this.adjustLocked.set(locked);
     this.adjustOpen.set(true);
   }
 
   /**
-   * From the history of one student to the adjustment, with that student already picked. The
-   * history closes: one side panel at a time.
+   * From the history of one student to the adjustment, for that student only: nobody else can be
+   * picked. The history closes: one side panel at a time.
    */
   protected adjustHistoryStudent(): void {
     const student = this.historyStudent();
     if (!student) return;
     this.closeHistory();
-    this.openAdjust([student.id]);
+    this.openAdjust([student.id], true);
   }
 
   protected closeAdjust(): void {

@@ -220,6 +220,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   }
 
   beforeEach(async () => {
+    localStorage.clear();
     courseClosed.set(false);
     mockValue.set(undefined);
     mockIsLoading.set(false);
@@ -1575,6 +1576,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
   let toasts: Record<'success' | 'warning' | 'error', MockInstance<ToastService['success']>>;
 
   beforeEach(async () => {
+    localStorage.clear();
     orders = new OrdersServiceStub();
     logger = new LoggerServiceStub();
     generatedKeys = 0;

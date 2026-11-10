@@ -54,6 +54,7 @@ import {
 } from '../../ui/key-funds-table/key-funds-table.component';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { readConfiguredDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** A provider as the table and the cards show it: every amount already formatted once. */
@@ -484,10 +485,14 @@ export class ConsumptionProvidersPageComponent {
     sort: this.keySort(),
   }));
 
-  /** Table by default; `view=cards` in the URL shows the cards. */
-  readonly viewMode = computed<ViewMode>(() =>
-    this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
-  );
+  /** Table by default; `view=cards` in the URL or user default preference when omitted. */
+  readonly viewMode = computed<ViewMode>(() => {
+    const fromUrl = this.queryParamMap().get('view');
+    if (fromUrl === 'cards' || fromUrl === 'list') {
+      return fromUrl;
+    }
+    return readConfiguredDefaultViewMode() ?? 'list';
+  });
 
   readonly query = this.service.providersResource(this.filters);
 

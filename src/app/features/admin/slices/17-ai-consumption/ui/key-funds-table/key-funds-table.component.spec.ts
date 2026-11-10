@@ -92,7 +92,7 @@ describe('KeyFundsTableComponent', () => {
     const text = host.textContent?.replace(/\s+/g, ' ') ?? '';
 
     expect(text).toContain('Groq B');
-    expect(text).toContain('Global');
+    expect(text).toContain('De la organización');
     expect(text).toMatch(/US\$\s?7,50/);
     expect(text).toContain('25');
     expect(text).toMatch(/Recarga de US\$\s?10,00/);

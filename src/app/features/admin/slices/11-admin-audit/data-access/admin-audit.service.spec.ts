@@ -579,6 +579,7 @@ describe('AdminAuditService wire contract', () => {
       ],
       total: 1,
       nextOffset: null,
+      sortApplied: true,
     });
   });
 

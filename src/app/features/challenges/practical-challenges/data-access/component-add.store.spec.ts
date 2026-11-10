@@ -62,6 +62,29 @@ describe('ComponentAddStore', () => {
     expect(store.needsInitial()).toBe(false);
   });
 
+  it('reads the composition status again when asked, so a saved composition stops asking for a first one', async () => {
+    await open('ABSENT', 1);
+    expect(store.needsInitial()).toBe(true);
+
+    store.refreshStatus();
+    await settle();
+    http.expectOne(`${CHALLENGE}/composition`).flush({ status: 'PRESENT' });
+    await settle();
+
+    expect(store.needsInitial()).toBe(false);
+  });
+
+  it('asks nothing more when the status is refreshed before the first read answered', async () => {
+    store.open(ID, 1);
+    store.refreshStatus();
+    await settle();
+
+    http.expectOne(CAPABILITIES).flush({ max_components: 4, capabilities: [] });
+    http.expectOne(`${CHALLENGE}/composition`).flush({ status: 'ABSENT' });
+    await settle();
+    expect(store.needsInitial()).toBe(true);
+  });
+
   it('posts the initial preview to its own endpoint with snake_case refs and no intent', async () => {
     await open('ABSENT', 1);
     let answer: unknown;

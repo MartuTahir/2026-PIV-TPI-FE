@@ -888,7 +888,13 @@ export class ChallengeListPageComponent {
     this.publishingChallengeId.set(challenge.id);
     this.publishFeedback.set(null);
     this.service
-      .updateChallengeStatus(challenge.id, 'PUBLISHED', undefined, { context: inlineErrors() })
+      .updateChallengeStatus(
+        challenge.id,
+        'PUBLISHED',
+        undefined,
+        { context: inlineErrors() },
+        challenge.type,
+      )
       .subscribe({
         next: published => {
           const selectionLeavesResults =

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { PET_KINDS } from '../../data-access/student-pet';
+import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
 import { ArcadeWalkwayComponent, REVIEW_LEFT_REACH } from './arcade-walkway.component';
 import { ArcadeCemeteryFinaleComponent } from './arcade-cemetery-finale.component';
 import { FERRYMAN_DURATION_MS, ferrymanFrame } from './cemetery-ferryman';
@@ -106,7 +106,7 @@ describe('Cemetery ferryman', () => {
     expect(walkway.answers()).toEqual({ 1: { value: 0 } });
   });
   it('preserves every nonhuman pet sprite and scale', () => {
-    for (const kind of PET_KINDS) {
+    for (const kind of STUDENT_PET_IDS) {
       fixture.componentRef.setInput('pet', { kind });
       fixture.detectChanges();
       expect(visual().sprite()).toEqual(walkway.spriteStyle(walkway.player().idle));

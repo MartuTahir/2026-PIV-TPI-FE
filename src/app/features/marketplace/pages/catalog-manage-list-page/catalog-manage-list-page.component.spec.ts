@@ -64,6 +64,7 @@ describe('CatalogManageListPageComponent', () => {
   }
 
   beforeEach(async () => {
+    localStorage.clear();
     mockValue.set(undefined);
     mockIsLoading.set(false);
     mockError.set(undefined);

@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { PET_KINDS } from '../../data-access/student-pet';
+import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
 import { ArcadeWalkwayComponent } from './arcade-walkway.component';
 import { ArcadeDesertFinaleComponent } from './arcade-desert-finale.component';
 import { SPHINX_DURATION_MS, mummyProgress, sphinxFrame } from './desert-sphinx';
@@ -188,7 +188,7 @@ describe('Desert sphinx submission integration', () => {
   });
 
   it('uses existing idle and walking sprites for every selectable pet, including non-human ones', () => {
-    for (const kind of PET_KINDS) {
+    for (const kind of STUDENT_PET_IDS) {
       fixture.componentRef.setInput('pet', { kind });
       fixture.detectChanges();
       expect(visual().idleSprite()).toEqual(walkway.spriteStyle(walkway.player().idle));

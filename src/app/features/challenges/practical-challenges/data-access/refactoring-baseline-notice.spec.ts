@@ -551,14 +551,93 @@ describe('refactoringDraftPreviewProblem', () => {
     expect(
       refactoringDraftPreviewProblem(
         [
+          file('pom.xml'),
           file('src/main/java/A.java'),
           file('src/test/java/ATest.java'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
           file('tests/grading.yml', 'x'),
           file('tests/refactoring.yml', 'x'),
         ],
         java,
       ),
     ).toBeNull();
+  });
+
+  it('checks the descriptor under the backend component root', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('components/api/src/main/java/A.java'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      ),
+    ).toBeNull();
+    expect(
+      refactoringDraftPreviewProblem(
+        [file('pom.xml'), file('components/api/src/main/java/A.java')],
+        java,
+        'components/api',
+      )?.params,
+    ).toEqual({ path: 'components/api/pom.xml' });
+  });
+
+  it('accepts a private test under the backend component', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('components/api/src/main/java/A.java'),
+          file('tests/components/api/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      ),
+    ).toBeNull();
+  });
+
+  it('reports a missing private test', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [file('pom.xml'), file('src/main/java/A.java'), file('tests/grading.yml', 'x')],
+        java,
+      )?.params,
+    ).toEqual({ path: 'tests/src/test/java/ar/edu/utn/hidden/' });
+  });
+
+  it('does not count a private test as the production source', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('pom.xml'),
+          file('tests/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+      )?.key,
+    ).toContain('previewLimits.source');
+  });
+
+  it('requires the production source under the backend component', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('components/api/pom.xml'),
+          file('tests/components/api/src/test/java/ar/edu/utn/hidden/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+        'components/api',
+      )?.key,
+    ).toContain('previewLimits.source');
   });
 
   it('still rejects unsafe paths, oversized drafts and drafts without sources', () => {
@@ -568,8 +647,8 @@ describe('refactoringDraftPreviewProblem', () => {
     expect(
       refactoringDraftPreviewProblem([file('src/A.java', 'x'.repeat(600 * 1024))], java)?.key,
     ).toContain('previewLimits.size');
-    expect(refactoringDraftPreviewProblem([file('README.md')], java)?.key).toContain(
-      'previewLimits.source',
-    );
+    expect(
+      refactoringDraftPreviewProblem([file('pom.xml'), file('README.md')], java)?.key,
+    ).toContain('previewLimits.source');
   });
 });

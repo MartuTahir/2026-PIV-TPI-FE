@@ -26,6 +26,10 @@ import {
 import { RegionalFormatService } from '../../../../../../core/format';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { TPipe } from '../../../../../../core/i18n';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
@@ -44,6 +48,8 @@ import { AcademicKpiSummaryComponent } from '../../ui/academic-kpi-summary/acade
 
 /** Polling interval for whole-organization academic summary data (30 seconds). */
 export const ACADEMIC_SUMMARY_POLL_INTERVAL_MS = 30_000;
+
+export const ACADEMIC_SUMMARY_VIEW_KEY = 'tpi.academicSummary.viewMode';
 
 @Component({
   selector: 'app-academic-summary-page',
@@ -85,7 +91,12 @@ export class AcademicSummaryPageComponent implements OnInit {
   readonly fromDate = signal(defaultPeriodStartIsoDate());
   readonly toDate = signal(todayIsoDate());
   readonly searchQuery = signal('');
-  readonly viewMode = signal<ViewMode>('cards');
+  readonly viewMode = signal<ViewMode>(readPersistedViewMode(ACADEMIC_SUMMARY_VIEW_KEY));
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    persistViewMode(ACADEMIC_SUMMARY_VIEW_KEY, mode);
+  }
   readonly page = signal(0);
   readonly pageSize = signal<number>(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;

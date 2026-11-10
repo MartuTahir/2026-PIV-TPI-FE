@@ -29,6 +29,10 @@ import { formatRelativeTime, RegionalFormatService } from '../../../../../../cor
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
+import {
   connectionKey,
   disabledReasonKey,
   errorRatePercent,
@@ -43,6 +47,8 @@ import {
   IngestionSourceOverview,
   IngestionSourceStatus,
 } from '../../data-access/ingestion-monitor.model';
+
+export const INGESTION_SOURCES_VIEW_KEY = 'tpi.ingestionMonitor.sources.viewMode';
 
 /** Action of a source: open the failures or the received events filtered by it. */
 export type SourceAction = 'failures' | 'history';
@@ -111,7 +117,7 @@ export class IngestionSourcesTableComponent {
 
   readonly sourceAction = output<{ sourceTeam: string; action: SourceAction }>();
 
-  readonly view = signal<SourcesView>('list');
+  readonly view = signal<SourcesView>(readPersistedViewMode(INGESTION_SOURCES_VIEW_KEY, 'list'));
   /** Rows per page chosen in the pager. */
   readonly pageSize = signal<number>(PAGE_SIZE.dense);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
@@ -252,6 +258,7 @@ export class IngestionSourcesTableComponent {
 
   protected setView(mode: SourcesView): void {
     this.view.set(mode);
+    persistViewMode(INGESTION_SOURCES_VIEW_KEY, mode);
   }
 
   protected run(sourceTeam: string, action: string): void {

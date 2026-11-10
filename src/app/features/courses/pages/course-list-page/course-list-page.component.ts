@@ -33,6 +33,12 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.courses.list';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -727,6 +733,9 @@ export class CourseListPageComponent implements LeaveConfirmable {
       untracked(() => this.facade.page.set(0));
     });
     effect(() => {
+      persistViewMode(VIEW_KEY, this.view());
+    });
+    effect(() => {
       const isStudent = this.isStudentView();
       untracked(() => {
         if (isStudent) {
@@ -834,7 +843,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   // Toolbar state
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
-  readonly view = signal<ViewMode>('cards');
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();

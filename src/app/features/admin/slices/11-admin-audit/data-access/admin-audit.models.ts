@@ -50,6 +50,8 @@ export interface AuditPage {
   total: number | null;
   /** Offset of the next page; `null` on the last page. */
   nextOffset: number | null;
+  /** False when a large history prevents sorting by name; missing means no reported fallback. */
+  sortApplied?: boolean;
 }
 
 /**
@@ -79,6 +81,7 @@ export interface AuditPageWire {
   items?: AuditEntryWire[] | null;
   total?: number | null;
   next_offset?: number | null;
+  sort_applied?: boolean | null;
 }
 
 /**
@@ -123,6 +126,9 @@ export const AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {
   occurredAt: 'occurred_at',
   resourceKey: 'entity_key',
   resource: 'entity_name',
+  actor: 'actor_name',
+  action: 'event_type',
+  kind: 'entity_type',
 };
 
 /**

@@ -21,7 +21,7 @@
       <generic-skeleton variant="text" [lines]="3" />
       <generic-skeleton variant="card" />
     </div>
-  } @else if (detail.error() && !detail.value()) {
+  } @else if (detail.error() && !detail.value() && !notFound()) {
     <generic-empty-state
       role="status"
       [title]="'courses.calibration.caseEditor.loadError' | t"

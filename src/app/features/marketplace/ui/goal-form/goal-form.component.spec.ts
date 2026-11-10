@@ -480,6 +480,112 @@ describe('GoalFormComponent', () => {
       expect(emitted!.rewardItem).toMatchObject({ customDescription: templateDescription });
     });
 
+    it('lets a boost reward choose where it applies and its exam use, like a shield, and sends them', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      component.title.set('Meta con potenciador');
+      component.targetAmountStr.set('500');
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-boost-exam');
+      component.closesAt.set('2026-11-20T12:00');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('Dónde aplica');
+      expect(host.textContent).toContain('¿Se puede usar en exámenes?');
+      const toggle = host.querySelector<HTMLInputElement>('generic-switch input[type="checkbox"]');
+      expect(toggle?.checked).toBe(true);
+
+      component.rewardApplies.set('PRACTICAL_ONLY');
+      toggle?.click();
+      fixture.detectChanges();
+      component.submitCreate(false);
+
+      expect(emitted!.rewardItem).toMatchObject({
+        configuration: { applicableChallenges: 'PRACTICAL_ONLY', usableInExams: false },
+      });
+    });
+
+    it('starts the exam switch from the template and resets it when the template changes', () => {
+      fixture.componentRef.setInput(
+        'templates',
+        mockTemplates.map(t =>
+          t.templateId === 'tpl-shield'
+            ? { ...t, defaultConfiguration: { usableInExams: false } }
+            : t,
+        ),
+      );
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-shield');
+      expect(component.rewardUsableInExams()).toBe(false);
+
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.rewardUsableInExams()).toBe(true);
+    });
+
+    it('starts where the reward applies from the template and resets it when the template changes', () => {
+      fixture.componentRef.setInput(
+        'templates',
+        mockTemplates.map(t =>
+          t.templateId === 'tpl-boost-exam'
+            ? {
+                ...t,
+                defaultConfiguration: {
+                  ...t.defaultConfiguration,
+                  applicableChallenges: 'THEORETICAL_ONLY' as const,
+                },
+              }
+            : t,
+        ),
+      );
+      component.rewardItemSource.set('template');
+      component.selectedTemplateId.set('tpl-boost-exam');
+      expect(component.rewardApplies()).toBe('THEORETICAL_ONLY');
+
+      component.rewardApplies.set('PRACTICAL_ONLY');
+      component.selectedTemplateId.set('tpl-shield');
+      expect(component.rewardApplies()).toBe('ALL');
+    });
+
+    it('loads the exam use of a saved template reward and counts a change as a change', () => {
+      fixture.componentRef.setInput('templates', mockTemplates);
+      fixture.componentRef.setInput('initialGoal', {
+        goalId: 11,
+        title: 'Meta con potenciador',
+        status: 'DRAFT',
+        benefitType: 'ITEM',
+        rewardItem: {
+          templateId: 'tpl-boost-exam',
+          itemType: 'BOOST_XP',
+          customName: 'Boost Examen',
+          configuration: {
+            multiplier: 2,
+            boostMode: 'PER_EXAM',
+            attempts: 1,
+            applicableChallenges: 'ALL',
+            usableInExams: false,
+          },
+        },
+        contributionMode: 'FREE',
+        onFailure: 'REFUND',
+        targetAmount: 500,
+        confirmedAmount: 0,
+        committedAmount: 0,
+        progressPercent: 0,
+        contributorsCount: 0,
+        closesAt: '2026-12-01T23:59:59',
+        remainingSeconds: 3600,
+        hasContributions: false,
+      });
+      fixture.detectChanges();
+
+      expect(component.rewardUsableInExams()).toBe(false);
+      expect(component.isDirty()).toBe(false);
+
+      component.rewardUsableInExams.set(true);
+      expect(component.isDirty()).toBe(true);
+    });
+
     it('sends no icon for a template item until tpi-market stores it, and resets it with the template', () => {
       let emitted: GoalCreateRequest | null = null;
       component.saveDraft.subscribe(request => (emitted = request));
