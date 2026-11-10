@@ -35,7 +35,11 @@ import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
-import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent-chat.models';
+import {
+  AGENT_CHAT_MAX_LENGTH,
+  AGENT_CHAT_MAX_SOURCES,
+  AgentChatMessage,
+} from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import {
   BUBBLE_MARGIN,
@@ -105,6 +109,7 @@ export class CourseAgentChatComponent {
   private readonly regional = inject(RegionalFormatService);
 
   readonly maxLength = AGENT_CHAT_MAX_LENGTH;
+  readonly maxSources = AGENT_CHAT_MAX_SOURCES;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
   private readonly scale = signal(rootScale());
   protected readonly bubbleSize = computed(() => BUBBLE_SIZE * this.scale());

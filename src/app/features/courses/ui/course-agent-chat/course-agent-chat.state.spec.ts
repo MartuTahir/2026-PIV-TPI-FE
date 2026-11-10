@@ -285,6 +285,28 @@ describe('agentChatFailure', () => {
       expect(chat.canSend()).toBe(true);
     });
 
+    it('holds the question back with more ticked sources than a question takes', () => {
+      const chat = state();
+      const many = Array.from({ length: 202 }, (_, i) => ({
+        id: `d${i}`,
+        name: `${i}.pdf`,
+        unit: null,
+      }));
+      chat.loadSources(many, ['d0']);
+      chat.setDraft('Hola');
+      expect(chat.tooManySources()).toBe(true);
+      expect(chat.canSend()).toBe(false);
+      expect(chat.begin()).toBeNull();
+
+      // All ticked goes without the field: nothing to limit.
+      chat.setAllSources(true);
+      expect(chat.tooManySources()).toBe(false);
+      chat.setSource('d1', false);
+      chat.setSource('d2', false);
+      expect(chat.documentIds()).toHaveLength(200);
+      expect(chat.canSend()).toBe(true);
+    });
+
     it('forgets the sources on a change of course', () => {
       const chat = state();
       chat.loadSources(sources, ['d1']);

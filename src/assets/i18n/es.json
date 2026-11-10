@@ -31491,6 +31491,7 @@
           "none": "Ninguna",
           "noUnit": "Otras fuentes",
           "required": "Elegí al menos una fuente para preguntarle al agente.",
+          "tooMany": "Elegí hasta {{ max }} fuentes para preguntarle al agente, o tildalas todas.",
           "unavailable": "No pudimos cargar tus fuentes: el agente responde con todo el material del curso."
         }
       }

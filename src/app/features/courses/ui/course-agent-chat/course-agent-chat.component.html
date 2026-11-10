@@ -214,6 +214,10 @@
               <generic-callout tone="warning" density="compact">
                 {{ 'agent.chat.widget.sources.required' | t }}
               </generic-callout>
+            } @else if (state.tooManySources()) {
+              <generic-callout tone="warning" density="compact">
+                {{ 'agent.chat.widget.sources.tooMany' | t: { max: maxSources } }}
+              </generic-callout>
             } @else if (state.sourcesStatus() === 'unavailable' && state.sources().length === 0) {
               <generic-callout tone="warning" density="compact">
                 {{ 'agent.chat.widget.sources.unavailable' | t }}

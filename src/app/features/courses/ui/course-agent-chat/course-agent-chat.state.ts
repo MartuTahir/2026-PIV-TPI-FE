@@ -2,6 +2,7 @@ import { computed, signal } from '@angular/core';
 
 import { errorCode, errorStatus } from '../../../../core/http/user-error-message';
 import {
+  AGENT_CHAT_MAX_SOURCES,
   AgentChat,
   AgentChatMessage,
   AgentChatSource,
@@ -90,6 +91,11 @@ export class AgentChatState {
     return sources.filter(source => !unselected.has(source.id)).map(source => source.id);
   });
 
+  /** More sources ticked than a question takes: the student narrows them before asking. */
+  readonly tooManySources = computed(
+    () => (this.documentIds()?.length ?? 0) > AGENT_CHAT_MAX_SOURCES,
+  );
+
   /** Whether the composer takes a new question. */
   readonly outOfQuestions = computed(() => this.remaining() <= 0);
   readonly canSend = computed(
@@ -97,6 +103,7 @@ export class AgentChatState {
       !this.sending() &&
       !this.outOfQuestions() &&
       !this.noSourceSelected() &&
+      !this.tooManySources() &&
       this.sourcesStatus() !== 'loading' &&
       this.draft().trim().length > 0,
   );
@@ -186,7 +193,7 @@ export class AgentChatState {
   begin(): AgentChatPending | null {
     const text = this.draft().trim();
     if (this.sending() || this.outOfQuestions() || this.noSourceSelected() || !text) return null;
-    if (this.sourcesStatus() === 'loading') return null;
+    if (this.sourcesStatus() === 'loading' || this.tooManySources()) return null;
     const documentIds = this.documentIds();
     const previous = this.pending();
     const pending =
