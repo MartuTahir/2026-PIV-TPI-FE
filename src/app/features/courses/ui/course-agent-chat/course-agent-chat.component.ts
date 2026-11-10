@@ -28,11 +28,11 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { valueOr } from '../../../../core/http/safe-resource';
-import { httpStatusOf } from '../../../../core/models/problem-details.model';
-import { errorCode, errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { RegionalFormatService } from '../../../../core/format';
+import { valueOr } from '../../../../core/http/safe-resource';
+import { errorCode, errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import {
