@@ -1536,7 +1536,9 @@ describe('LlmFunctionsPanelComponent', () => {
 
     panel.reset('TUTOR');
     expect(models['resetForCourse']).toHaveBeenCalledWith('c1', 'TUTOR');
-    expect(toast.success).toHaveBeenCalledWith('Tutor vuelve a la configuración global');
+    expect(toast.success).toHaveBeenCalledWith(
+      'Tutor vuelve a la configuración de la organización',
+    );
 
     panel.test('platform|d1');
     expect(panel.tests()['platform|d1']).toEqual({
