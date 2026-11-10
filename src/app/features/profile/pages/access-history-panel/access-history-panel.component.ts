@@ -28,6 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
@@ -35,9 +36,6 @@ import { AccessHistoryService } from '../../data-access/access-history.service';
 import { pickPageSize } from '../../data-access/page-size-menu';
 import { formatDevice } from '../../data-access/user-agent.parser';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-
-const PAGE_SIZE_OPTIONS = [5, 10, 50] as const;
-const DEFAULT_PAGE_SIZE = 10;
 
 /**
  * "Access history" of the security tab: the caller's own successful logins, newest first,
@@ -131,8 +129,8 @@ export class AccessHistoryPanelComponent {
     read: ElementRef,
   });
 
-  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
-  protected readonly pageSizeOptions = [...PAGE_SIZE_OPTIONS];
+  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /**
    * Collapsed by default: the list is secondary to the account actions around it. A model so
    * the page can expand it, e.g. when "View history" is pressed on the details card.
@@ -228,7 +226,7 @@ export class AccessHistoryPanelComponent {
 
   /** A different size changes where every page starts, so it goes back to the first one. */
   protected setPageSize(requested: number): void {
-    const size = pickPageSize(PAGE_SIZE_OPTIONS, this.pageSize(), String(requested));
+    const size = pickPageSize(PAGE_SIZE_OPTIONS.dense, this.pageSize(), String(requested));
     if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);

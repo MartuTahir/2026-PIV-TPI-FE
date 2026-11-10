@@ -54,6 +54,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
@@ -118,8 +119,6 @@ import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 
-const PAGE_SIZE = 10;
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
 const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
@@ -695,8 +694,8 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly pageSize = signal(PAGE_SIZE);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   private readonly configuredStudentView = computed(() => {
     const view = this.view();
     return view?.role === 'STUDENT' && view.visibility ? view : null;

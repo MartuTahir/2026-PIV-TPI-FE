@@ -615,6 +615,7 @@
                 [(page)]="page"
                 [total]="filteredLines().length"
                 [(pageSize)]="pageSize"
+                (pageSizeChange)="page.set(0)"
                 [pageSizeOptions]="pageSizeOptions"
                 [noun]="'ranking.page.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"

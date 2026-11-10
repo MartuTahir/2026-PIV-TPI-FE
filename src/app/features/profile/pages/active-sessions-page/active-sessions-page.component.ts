@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -91,7 +92,8 @@ export class ActiveSessionsPageComponent {
       .sort((a, b) => Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt)),
   );
 
-  protected readonly pageSize = 20;
+  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** The security tab of the profile, where the sessions are listed from. */
   protected readonly backTree = computed(() => this.router.parseUrl(PROFILE_RETURN_URL));
   private readonly headers = {

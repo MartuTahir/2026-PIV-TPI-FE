@@ -30,7 +30,7 @@
     } @else if (historyPage(); as retired) {
       @if (retired.content.length === 0 && !currentTerms.value()) {
         <generic-empty-state [description]="'termsHistory.empty' | t" />
-      } @else if (retired.totalElements > pageSize) {
+      } @else if (retired.totalElements > pageSizeOptions[0]) {
         <generic-pagination
           [navLabel]="'kit.pagination.nav' | t"
           [previousLabel]="'kit.pagination.previous' | t"
@@ -41,9 +41,10 @@
           appAnnouncePagination
           [page]="page()"
           (pageChange)="page.set($event)"
+          (pageSizeChange)="setPageSize($event)"
           [total]="retired.totalElements"
-          [pageSize]="pageSize"
-          [pageSizeOptions]="[]"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
           [noun]="'termsHistory.noun' | t"
           [summaryText]="
             'termsHistory.showingRange'

@@ -31,6 +31,7 @@ import type {
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -48,8 +49,6 @@ import { AccessAdminService } from '../../data-access/access-admin.service';
 import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 
-/** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
-const PAGE_SIZE = 10;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same limit as `PlatformAccountInviteRequest` in Users. */
 const EMAIL_MAX_LENGTH = 255;
@@ -137,7 +136,8 @@ export class PlatformAccountsPageComponent {
   private readonly capabilities = inject(UserCapabilitiesService);
   private readonly toast = inject(ToastService);
 
-  readonly pageSize = PAGE_SIZE;
+  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly inviteOpen = signal(false);
   readonly email = signal('');
   /** What the operator chose; until then the read-only pack is the one in force. */

@@ -42,6 +42,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDateTimePipe, endOfTodayDateTimeValue } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -75,8 +76,6 @@ import {
   GROUP_PICKER_NONE,
 } from '../../ui/git-credentials/git-group-picker.component';
 
-const LIST_PAGE_SIZE = 8;
-const GROUPS_PAGE_SIZE = 8;
 const PICKER_PAGE_SIZE = 8;
 const HISTORY_PAGE_SIZE = 10;
 const DETAIL_HISTORY_PAGE_SIZE = 5;
@@ -171,9 +170,11 @@ export class GitCredentialsPageComponent {
   readonly canWrite = computed(() => this.permissions.can('manageChallengeGitAuthorizations'));
   private readonly hasOrganization = computed(() => this.tokenStore.organizationId() != null);
 
-  readonly skeletons = Array.from({ length: LIST_PAGE_SIZE }, (_, index) => index);
+  readonly skeletons = Array.from({ length: PAGE_SIZE.list }, (_, index) => index);
   readonly tab = signal<string>('credentials');
-  readonly pageSize = signal(LIST_PAGE_SIZE);
+  readonly pageSize = signal<number>(PAGE_SIZE.list);
+  readonly groupsPageSize = signal<number>(PAGE_SIZE.list);
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly searchDraft = signal('');
   private readonly search = signal('');
@@ -370,7 +371,7 @@ export class GitCredentialsPageComponent {
             ? {
                 q: this.groupsTabQuery().trim() || undefined,
                 page: this.groupsTabPage(),
-                pageSize: GROUPS_PAGE_SIZE,
+                pageSize: this.groupsPageSize(),
               }
             : undefined,
         ),
@@ -719,6 +720,16 @@ export class GitCredentialsPageComponent {
 
   setPage(page: number): void {
     this.page.set(Math.max(0, page));
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
+  setGroupsPageSize(size: number): void {
+    this.groupsPageSize.set(size);
+    this.groupsTabPage.set(0);
   }
 
   setGroupsTabQuery(value: string): void {
@@ -1120,7 +1131,7 @@ export class GitCredentialsPageComponent {
         this.runMutation(this.service.deleteGroup(state.group.groupId), result => {
           const lastValidPage = Math.max(
             0,
-            Math.ceil((this.groupsTotal() - 1) / GROUPS_PAGE_SIZE) - 1,
+            Math.ceil((this.groupsTotal() - 1) / this.groupsPageSize()) - 1,
           );
           this.groupsTabPage.set(Math.min(this.groupsTabPage(), lastValidPage));
           this.mutationNotice.set(

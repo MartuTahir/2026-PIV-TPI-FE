@@ -81,7 +81,8 @@
           [searchPlaceholder]="'profile.sessions.searchPlaceholder' | t"
           [columns]="columns()"
           [rows]="rows()"
-          [pageSize]="pageSize"
+          [(pageSize)]="pageSize"
+          [pageSizeOptions]="pageSizeOptions"
           rowKey="id"
         >
           <ng-template genericTableCell="lastUsed" let-row>
