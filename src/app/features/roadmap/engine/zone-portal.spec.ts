@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { WORLD_BIOMES, type Biome } from '../domain/world-gen/world-gen';
 import { buildPortal, portalLabel, type PortalState } from './zone-portal';
@@ -75,6 +76,32 @@ describe('zone portal (HU-58)', () => {
     expect(asteroid.position.equals(asteroidBefore)).toBe(false);
     expect(sparks.geometry.attributes['position'].getY(0)).not.toBe(sparkBefore);
     expect((portal.core.material as THREE.ShaderMaterial).uniforms['uTime'].value).toBe(1.5);
+  });
+
+  it('releases its geometries, materials and textures, name tag included, when disposed', () => {
+    const portal = buildPortal('open', 'lava');
+    const label = portalLabel('Volcán');
+    portal.group.add(label);
+    const parent = new Group();
+    parent.add(portal.group);
+    const owned = new Set<{ addEventListener: (type: 'dispose', fn: () => void) => void }>();
+    portal.group.traverse(object => {
+      const drawable = object as THREE.Mesh | THREE.Sprite;
+      if (!drawable.geometry) return;
+      if (!(drawable as THREE.Sprite).isSprite) owned.add(drawable.geometry);
+      const material = drawable.material as THREE.Material & { map?: THREE.Texture | null };
+      owned.add(material);
+      if (material.map) owned.add(material.map);
+    });
+    const released = new Set<unknown>();
+    for (const resource of owned)
+      resource.addEventListener('dispose', () => released.add(resource));
+
+    portal.dispose();
+
+    expect(owned.size).toBeGreaterThan(8);
+    expect(released.size).toBe(owned.size);
+    expect(parent.children).not.toContain(portal.group);
   });
 
   it('floats a name tag over the portal', () => {

@@ -44,6 +44,30 @@ export interface ZonePortal {
    * @param dt seconds since the last frame
    */
   readonly update: (time: number, dt: number) => void;
+  /**
+   * Takes the portal out of the scene and releases what it owns on the GPU: its geometries,
+   * materials and their textures, including the name tag hung on it. Call it before replacing or
+   * removing the portal.
+   */
+  readonly dispose: () => void;
+}
+
+/**
+ * Releases everything a portal's group owns. Sprites share one geometry across three.js, so only
+ * their material and texture are released.
+ */
+function disposePortalGroup(group: THREE.Group): void {
+  group.removeFromParent();
+  group.traverse(object => {
+    const drawable = object as THREE.Mesh | THREE.Points | THREE.Sprite;
+    if (!drawable.geometry) return;
+    if (!(drawable as THREE.Sprite).isSprite) drawable.geometry.dispose();
+    const materials = Array.isArray(drawable.material) ? drawable.material : [drawable.material];
+    for (const material of materials) {
+      (material as THREE.Material & { map?: THREE.Texture | null }).map?.dispose();
+      material.dispose();
+    }
+  });
 }
 
 /** The stone arch: three blocks on each pillar and the curve on top, all slightly irregular. */
@@ -345,7 +369,7 @@ export function buildPortal(state: PortalState, biome: Biome = 'meadow'): ZonePo
       glowColor.setScalar(0.85 + 0.1 * Math.sin(time * 9) + 0.05 * Math.sin(time * 23));
     }
   };
-  return { group, core, update };
+  return { group, core, update, dispose: () => disposePortalGroup(group) };
 }
 
 /**
