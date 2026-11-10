@@ -149,7 +149,7 @@ export interface CourseImportDocument {
 }
 
 export const COURSE_IMPORT_LIMITS = {
-  maxBytes: 512 * 1024,
+  maxBytes: 1024 * 1024,
   maxDepth: 8,
   /** Options of one question (the backend OPTIONS_MAX). */
   maxOptions: 10,

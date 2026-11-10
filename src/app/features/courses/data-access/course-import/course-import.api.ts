@@ -1,5 +1,17 @@
 import { Injectable, inject } from '@angular/core';
-import { type Observable, catchError, map, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  type Observable,
+  catchError,
+  last,
+  map,
+  of,
+  switchMap,
+  take,
+  takeWhile,
+  throwError,
+  timer,
+} from 'rxjs';
 
 import { HttpGenericService, errorBody, errorStatus, skipErrorToast } from '../../../../core/http';
 
@@ -13,6 +25,14 @@ import type {
 } from './course-import.api.models';
 
 const COURSE_IMPORTS_PATH = '/course/course-imports';
+
+/** Polling of the asynchronous course creation: one second, up to two minutes. */
+const IMPORT_POLL_MS = 1000;
+const IMPORT_MAX_POLLS = 120;
+
+function isCreating(status: CourseImportResponse['status']): boolean {
+  return status === 'QUEUED' || status === 'CREATING';
+}
 
 /**
  * Violations a problem carries in its `params` (the `COURSE_IMPORT_*` rejection of a document), or
@@ -84,9 +104,57 @@ export class CourseImportApi {
           }),
         );
     }
-    return this.httpService.post<CourseImportResponse>(COURSE_IMPORTS_PATH, request, {
-      context: skipErrorToast(),
-    });
+    return this.httpService
+      .post<CourseImportResponse>(COURSE_IMPORTS_PATH, request, {
+        context: skipErrorToast(),
+      })
+      .pipe(switchMap(response => this.awaitCreated(response)));
+  }
+
+  /**
+   * Waits for the asynchronous creation: the POST answers `QUEUED` and a worker creates the course.
+   * A failed import becomes a 400 with its violations, so the modal explains it like a validation.
+   */
+  private awaitCreated(response: CourseImportResponse): Observable<CourseImportResponse> {
+    if (response.status === 'FAILED') return this.failedImport(response);
+    if (!isCreating(response.status)) return of(response);
+    return timer(IMPORT_POLL_MS, IMPORT_POLL_MS).pipe(
+      switchMap(() =>
+        this.httpService.get<CourseImportResponse>(this.pathOf(response.importId), {
+          context: skipErrorToast(),
+        }),
+      ),
+      takeWhile(current => isCreating(current.status), true),
+      take(IMPORT_MAX_POLLS),
+      last(),
+      switchMap(current => {
+        if (current.status === 'FAILED') return this.failedImport(current);
+        if (isCreating(current.status)) {
+          return throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 504,
+                error: { code: 'COURSE_IMPORT_CREATION_TIMEOUT' },
+              }),
+          );
+        }
+        return of(current);
+      }),
+    );
+  }
+
+  /** A failed creation as the same error shape a rejected request uses. */
+  private failedImport(response: CourseImportResponse): Observable<never> {
+    return throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 400,
+          error: {
+            code: response.lastErrorCode ?? 'COURSE_IMPORT_INVALID',
+            params: { violations: response.violations ?? [] },
+          },
+        }),
+    );
   }
 
   /**
@@ -94,9 +162,11 @@ export class CourseImportApi {
    * @param importId the import UUID
    */
   get(importId: string): Observable<CourseImportResponse> {
-    return this.httpService.get<CourseImportResponse>(this.pathOf(importId), {
-      context: skipErrorToast(),
-    });
+    return this.httpService
+      .get<CourseImportResponse>(this.pathOf(importId), {
+        context: skipErrorToast(),
+      })
+      .pipe(switchMap(response => this.awaitCreated(response)));
   }
 
   /**
