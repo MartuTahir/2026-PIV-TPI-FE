@@ -11,6 +11,7 @@ export const TYPE_TONES: Record<ItemType, Tone> = {
   BOOST_XP: 'secondary',
   BOOST_COINS: 'gold',
   LIFE: 'danger',
+  AI_CREDITS: 'success',
 };
 
 export const TYPE_KINDS: Record<ItemType, ItemKind> = {
@@ -18,6 +19,7 @@ export const TYPE_KINDS: Record<ItemType, ItemKind> = {
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
   LIFE: 'heart',
+  AI_CREDITS: 'ai-token',
 };
 
 /** Everything a catalog offer needs to draw itself, resolved from the manage offer. */
@@ -59,8 +61,23 @@ export function lackWords(i18n: I18nPort, lack: number): { verb: string; unit: s
 
 function stockOf(
   i18n: I18nPort,
-  offer: Pick<CourseCatalogManageOffer, 'totalStock' | 'availableStock' | 'unitsSold'>,
+  offer: Pick<
+    CourseCatalogManageOffer,
+    'itemType' | 'totalStock' | 'availableStock' | 'unitsSold' | 'packagesAvailable'
+  >,
 ): { text: string; urgent: boolean } {
+  // An AI credits offer can only sell what LLM still has in its pool: when the pool is the tighter
+  // limit, it is the one the card tells.
+  const pool = offer.itemType === 'AI_CREDITS' ? offer.packagesAvailable : undefined;
+  const ownStock =
+    offer.totalStock === undefined
+      ? Infinity
+      : (offer.availableStock ?? Math.max(0, offer.totalStock - offer.unitsSold));
+  if (pool !== undefined && pool < ownStock) {
+    return pool <= 0
+      ? { text: i18n.t('marketplace.shop.aiCreditsSoldOut'), urgent: true }
+      : { text: i18n.t('marketplace.shop.aiCreditsPackagesLeft', { n: pool }), urgent: false };
+  }
   if (offer.totalStock === undefined) {
     return { text: i18n.t('marketplace.shop.stockUnlimited'), urgent: false };
   }
