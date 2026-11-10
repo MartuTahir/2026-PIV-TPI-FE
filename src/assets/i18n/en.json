@@ -9921,7 +9921,7 @@
       "result": {
         "title": "Result",
         "pendingTitle": "Under review",
-        "pendingText": "This challenge has questions a professor corrects, so there is no grade yet. You will see it when the correction is done.",
+        "pendingText": "This challenge has questions a professor corrects, so there is no grade yet. You will see it when the correction is done. If this attempt put a life at stake, it stays reserved until then.",
         "noAnswersTitle": "Submitted without answers",
         "noAnswersText": "The attempt closed with no answers, so there is nothing to correct.",
         "expiredTitle": "The correction period ended",
@@ -17242,7 +17242,7 @@
       "lives": {
         "title": "Lives",
         "step1": "Lives are the chances you have left to play challenges in this course. The maximum depends on the platform settings.",
-        "step2": "When you start a challenge with a life at stake, that life is reserved until it ends.",
+        "step2": "When you start a challenge with a life at stake, that life is reserved until the attempt is resolved, also while it waits for a professor's correction.",
         "step3": "If you pass, you get the life back. If you fail, you lose it, unless a shield protects it."
       },
       "movements": {
@@ -18604,6 +18604,7 @@
       "archived": "Archived",
       "statsAria": "Course progress and stats",
       "livesTitle": "Lives available to attempt course challenges",
+      "livesTitleReserved": "Course lives. Reserved lives are at stake in attempts that are not resolved yet (in progress or waiting for the professor's correction): you cannot use them until they are resolved.",
       "lives": "Lives",
       "coinsTitle": "Coins earned in the course to spend in the shop",
       "coins": "Coins",
@@ -18616,7 +18617,7 @@
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
       "xp": "XP",
-      "reservedLives": "reserved: {{ count }}"
+      "freeAndReservedLives": "Free: {{ free }} · Reserved: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -27786,7 +27787,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Being graded by the teacher",
-        "message": "This challenge has questions a teacher grades. You will see your grade when they do."
+        "message": "This challenge has questions a teacher grades. You will see your grade and the result of your lives when they do. If this attempt put a life at stake, it stays reserved until then."
       },
       "NO_ANSWERS": {
         "title": "Submitted without answers",

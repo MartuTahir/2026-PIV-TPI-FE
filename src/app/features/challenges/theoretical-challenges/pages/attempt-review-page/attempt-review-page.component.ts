@@ -47,7 +47,10 @@ import {
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
-import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
+import {
+  awaitsManualCorrection,
+  canRetryLifeOutcome,
+} from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
 
@@ -232,6 +235,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
           >
             <p>{{ 'theoretical.attempt.review.notSubmittedText' | t }}</p>
           </generic-callout>
+        } @else if (awaitingCorrection()) {
+          <!-- #2433: only the state, without the review, until the professor grades it. -->
+          @if (notice(); as shown) {
+            <generic-callout tone="info" [title]="shown.title | t">
+              <p>{{ shown.text | t }}</p>
+            </generic-callout>
+          }
         } @else if (!feedbackConfirmed()) {
           <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
             {{
@@ -452,11 +462,24 @@ export class AttemptReviewPageComponent {
 
   /** Inside the result tabs of the attempt: no back link, no title and no breadcrumb of its own. */
   readonly embedded = input(false);
+  /**
+   * The attempt waits for a professor to grade its open answers (#2433). Motor answers the life
+   * outcome `PENDING` on purpose until then, which can take days, so the page does not ask it: it
+   * shows only the state notice of an attempt under review («En corrección»), which says the life,
+   * if one is at stake, stays reserved. The review itself stays hidden like any unconfirmed one:
+   * the back does not mask the points of a challenge whose results show after its close, so the
+   * page cannot open them before Motor confirms. Once graded, the wait for the lives comes back.
+   */
+  readonly awaitingCorrection = computed(() =>
+    awaitsManualCorrection(this.source()?.result, this.attemptId()),
+  );
+
   private readonly lifeOutcomeNonce = signal(0);
   readonly lifeOutcome = rxResource({
     params: () =>
       this.source()?.result.submitted &&
       this.source()?.result.attemptId === this.attemptId() &&
+      !this.awaitingCorrection() &&
       !isDevAttempt(this.attemptId())
         ? { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() }
         : undefined,

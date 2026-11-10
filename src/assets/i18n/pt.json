@@ -9921,7 +9921,7 @@
       "result": {
         "title": "Resultado",
         "pendingTitle": "Em correção",
-        "pendingText": "Este desafio tem perguntas corrigidas por um professor, então ainda não há nota. Você a verá quando a correção terminar.",
+        "pendingText": "Este desafio tem perguntas corrigidas por um professor, então ainda não há nota. Você a verá quando a correção terminar. Se esta tentativa colocou uma vida em jogo, ela fica reservada até lá.",
         "noAnswersTitle": "Entregue sem respostas",
         "noAnswersText": "A tentativa foi encerrada sem qualquer resposta, portanto não há nada para corrigir.",
         "expiredTitle": "O prazo de correção venceu",
@@ -17242,7 +17242,7 @@
       "lives": {
         "title": "Vidas",
         "step1": "As vidas são as oportunidades que restam para você jogar desafios neste curso. O máximo depende da configuração da plataforma.",
-        "step2": "Ao iniciar um desafio com uma vida em jogo, essa vida fica reservada até o fim.",
+        "step2": "Ao iniciar um desafio com uma vida em jogo, essa vida fica reservada até a tentativa ser resolvida, também enquanto aguarda a correção de um professor.",
         "step3": "Se você for aprovado, a vida volta. Se for reprovado, você a perde, a menos que um escudo a proteja."
       },
       "movements": {
@@ -18604,6 +18604,7 @@
       "archived": "Arquivado",
       "statsAria": "Progresso e estatísticas do curso",
       "livesTitle": "Vidas disponíveis para tentar os desafios do curso",
+      "livesTitleReserved": "Vidas do curso. As reservadas estão em jogo em tentativas que ainda não foram resolvidas (em andamento ou aguardando a correção do professor): você não pode usá-las até que sejam resolvidas.",
       "lives": "Vidas",
       "coinsTitle": "Moedas acumuladas no curso para usar na loja",
       "coins": "Moedas",
@@ -18616,7 +18617,7 @@
       "chatAria": "Chat do curso: {{ name }}",
       "chat": "Bate-papo",
       "xp": "XP",
-      "reservedLives": "reservadas: {{ count }}"
+      "freeAndReservedLives": "Livres: {{ free }} · Reservadas: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -27786,7 +27787,7 @@
       },
       "UNDER_REVIEW": {
         "title": "Em correção pelo professor",
-        "message": "Este desafio tem perguntas corrigidas por um professor. Você verá sua nota quando ele corrigir."
+        "message": "Este desafio tem perguntas corrigidas por um professor. Você verá sua nota e o resultado das suas vidas quando ele corrigir. Se esta tentativa colocou uma vida em jogo, ela fica reservada até lá."
       },
       "NO_ANSWERS": {
         "title": "Entregue sem respostas",
