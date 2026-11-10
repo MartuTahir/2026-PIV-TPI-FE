@@ -142,8 +142,9 @@ generic-disclosure .chevron {
   pointer-events: none;
 }
 
-/* Student section titles share the disclosure header with status content. Let the title column
-   shrink and break long words instead of forcing the row wider than the viewport. */
+/* TODO(ui-kit#401): Student section titles share the disclosure header with status content. Let
+   the title column shrink and break long words instead of forcing the row wider than the viewport
+   (drop once GenericDisclosure wraps its own title). */
 generic-disclosure.student-section-disclosure .title {
   min-width: 0;
 }

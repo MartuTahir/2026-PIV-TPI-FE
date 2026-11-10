@@ -28,6 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
@@ -70,6 +71,7 @@ export interface SectionCardAction {
     GenericIcon,
     GenericStatusLabel,
     NgTemplateOutlet,
+    HelpHintComponent,
     RichContentComponent,
     SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
