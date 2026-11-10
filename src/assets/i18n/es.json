@@ -549,7 +549,7 @@
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "El desafío práctico no se pudo crear porque tu cuenta de GitHub no está vinculada o le falta el usuario o el correo de autor. Vinculala desde tu perfil y reintentá la importación.",
       "COURSE_IMPORT_INVALID": "El documento no es válido para crear el curso. Revisá los datos y volvé a intentar.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "El archivo incluye un dato que no se puede enviar, como una credencial. Quitalo y volvé a importar el archivo.",
-      "COURSE_IMPORT_LIMIT_EXCEEDED": "El documento supera uno de los límites permitidos (unidades, secciones, materiales, desafíos o preguntas). Reducilo y volvé a intentar.",
+      "COURSE_IMPORT_LIMIT_EXCEEDED": "El documento es demasiado grande o está anidado demasiado profundo. Divídelo en partes y volvé a intentar.",
       "COURSE_IMPORT_INVALID_REF": "Una referencia (ref) tiene un formato no permitido. Usá solo letras, números, guion y guion bajo, hasta 32 caracteres.",
       "COURSE_IMPORT_DUPLICATE_REF": "Dos elementos del documento usan la misma referencia (ref). Hacé que cada una sea única.",
       "COURSE_IMPORT_INVALID_URL": "Una URL no es válida. Debe empezar con https:// o http:// y, en repositorios, apuntar a github.com.",

@@ -22,6 +22,7 @@ import {
   BackendSectionResponse,
   BackendStudentLevel,
   BackendStudentProgress,
+  BackendSyncJobResponse,
 } from './backend-roadmap.dto';
 import type { BackendTypedRelationResponse } from './backend-graph-view.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
@@ -64,6 +65,16 @@ const ROADMAP: BackendRoadmapResponse = {
 function envelope(): ApiResponse<BackendRoadmapResponse> {
   return { data: ROADMAP, success: true, timestamp: '2026-09-24T00:00:00Z' };
 }
+
+/** Job of the asynchronous sync, already finished. */
+const DONE_SYNC_JOB: BackendSyncJobResponse = {
+  id: 'job-1',
+  courseCohortId: 'c-1',
+  status: 'DONE',
+  requestedAt: '2026-09-24T00:00:00Z',
+  attempts: 1,
+  summary: { created: 1, renamed: 0, reordered: 0, removed: 0, remote: 1 },
+};
 
 /** Wraps a single entity the way the backend's ApiEnvelopeAdvice does for every controller. */
 function wrap<T>(data: T): ApiResponse<T> {
@@ -457,14 +468,61 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
   });
 
-  it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
-    httpService.postResult = ROADMAP;
+  it('queues the sync, polls the job and reads the reconciled roadmap (T-37.2)', () => {
+    httpService.postResult = DONE_SYNC_JOB;
     let names: string[] = [];
     adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
 
-    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections/sync');
     expect(httpService.lastBody).toEqual({});
+    expect(httpService.getEndpoints).toContain('/roadmap/courses/c-1');
     expect(names).toEqual(['Unit']);
+  });
+
+  it('polls a running job until it finishes', async () => {
+    vi.useFakeTimers();
+    const running: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'RUNNING' };
+    httpService.postResult = running;
+    let polls = 0;
+    httpService.getHandler = endpoint => {
+      if (endpoint.includes('/sections/sync/job-1')) {
+        polls += 1;
+        return of(wrap(polls < 2 ? running : DONE_SYNC_JOB));
+      }
+      return of(envelope());
+    };
+    let names: string[] = [];
+
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+    await vi.advanceTimersByTimeAsync(2000);
+    vi.useRealTimers();
+
+    expect(polls).toBe(2);
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('reports a failed job with its status and code, so the editor can explain it', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    httpService.getHandler = endpoint =>
+      endpoint.includes('/sections/sync/job-1')
+        ? of(
+            wrap({
+              ...DONE_SYNC_JOB,
+              status: 'FAILED',
+              lastErrorStatus: 400,
+              lastErrorCode: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
+            }),
+          )
+        : of(envelope());
+    let failure: RoadmapApiError | undefined;
+
+    adapter.syncSections('c-1').subscribe({ error: (err: RoadmapApiError) => (failure = err) });
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+
+    expect(failure?.status).toBe(400);
+    expect(failure?.code).toBe('ROADMAP_COURSES_SECTION_ORDER_INVALID');
   });
 
   it('keeps the status of a failed sync, so the editor knows whether to offer a retry', () => {

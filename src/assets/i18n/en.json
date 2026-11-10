@@ -549,7 +549,7 @@
       "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "The practical challenge could not be created because your GitHub account is not linked, or it is missing your author username or email. Link it from your profile and retry the import.",
       "COURSE_IMPORT_INVALID": "The document is not valid to create the course. Check the data and try again.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "The file includes data that cannot be sent, such as a credential. Remove it and import the file again.",
-      "COURSE_IMPORT_LIMIT_EXCEEDED": "The document goes over one of the allowed limits (units, sections, materials, challenges or questions). Reduce it and try again.",
+      "COURSE_IMPORT_LIMIT_EXCEEDED": "The document is too large or nested too deeply. Split it into parts and try again.",
       "COURSE_IMPORT_INVALID_REF": "A reference (ref) has a format that is not allowed. Use only letters, numbers, hyphens and underscores, up to 32 characters.",
       "COURSE_IMPORT_DUPLICATE_REF": "Two elements of the document use the same reference (ref). Make each one unique.",
       "COURSE_IMPORT_INVALID_URL": "A URL is not valid. It must start with https:// or http:// and, for repositories, point to github.com.",

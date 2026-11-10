@@ -112,7 +112,7 @@ type AddActivityAt = (
 ) => void;
 
 class RoadmapStoreStub {
-  readonly roadmapStatus = signal<'ready' | 'loading'>('ready');
+  readonly roadmapStatus = signal<'ready' | 'loading' | 'error'>('ready');
   readonly sections = signal<{ id: string; name: string; activities: Activity[] }[]>([
     { id: UNIT_ID, name: 'Unidad 1', activities: [] },
   ]);
@@ -1554,6 +1554,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     const [, dto, , , , rule] = store.addActivityAt.mock.calls[0];
     expect(dto).toMatchObject({ type: 'boss', timeLimitMinutes: 45 });
     expect(rule?.operands).toEqual([{ elementId: 'unit-b', elementType: 'SECTION' }]);
+  });
+
+  it('does not claim the unit is missing when the roadmap failed to load', () => {
+    store.roadmapStatus.set('error');
+
+    expect(page.unitMissing()).toBe(false);
   });
 
   it('holds an exam without time per attempt, and offers it only for a new challenge', () => {

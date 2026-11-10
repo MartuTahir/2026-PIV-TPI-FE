@@ -525,7 +525,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nodeMissing = computed(
     () => !!this.nodeId() && !this.loading() && (!this.node() || !isEditableActivity(this.node()!)),
   );
-  readonly unitMissing = computed(() => !this.loading() && !this.unit() && !this.nodeId());
+  readonly roadmapStatus = this.store.roadmapStatus;
+  readonly unitMissing = computed(
+    () => !this.loading() && this.roadmapStatus() === 'ready' && !this.unit() && !this.nodeId(),
+  );
   readonly canWrite = computed(
     () =>
       this.facade.canWrite() ||
