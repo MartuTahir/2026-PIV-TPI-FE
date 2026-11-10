@@ -31732,6 +31732,7 @@
     "limitOtherMemory": "Outro limite de memória"
   },
   "studentAttempts": {
+    "manageInTracking": "Gerenciar tentativas (anular)",
     "title": "Tentativas por aluno",
     "noun": "tentativas",
     "loadingAttempts": "Carregando tentativas de alunos...",

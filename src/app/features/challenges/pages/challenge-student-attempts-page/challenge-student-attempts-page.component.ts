@@ -11,10 +11,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
+  GenericButtonStyle,
   GenericCallout,
   GenericCellName,
   GenericEmptyState,
@@ -67,6 +68,7 @@ export const ATTEMPTS_PAGE_SIZE = 5;
     ErrorStateComponent,
     GenericTitle,
     GenericBadge,
+    GenericButtonStyle,
     GenericCallout,
     GenericCellName,
     GenericEmptyState,
@@ -77,6 +79,7 @@ export const ATTEMPTS_PAGE_SIZE = 5;
     GenericTable,
     GenericTableCell,
     HelpHintComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './challenge-student-attempts-page.component.html',
@@ -415,15 +418,22 @@ export class ChallengeStudentAttemptsPageComponent {
       this.isLoadingAssignedCourses.set(true);
       this.assignmentError.set(null);
       const subscription = this.attemptsService.getChallengeAssignedCourses(chId).subscribe({
-        next: courses => {
-          this.assignedCourses.set(courses);
-          this.isLoadingAssignedCourses.set(false);
-
+        next: assigned => {
           const paramCourse = this.params().get('courseId');
           const queryCourse = this.queryParams().get('courseId');
           const requested = (paramCourse ?? queryCourse ?? '').trim();
 
-          if (requested && courses.some(c => c.courseId === requested)) {
+          // The assignment list only holds the courses the caller owns, so a teacher who reaches
+          // the page from a course tab (explicit course in the URL) would see "no courses". The
+          // attempts endpoint authorizes the course itself, so the requested one is always kept.
+          const courses =
+            requested && !assigned.some(c => c.courseId === requested)
+              ? [...assigned, { courseId: requested }]
+              : assigned;
+          this.assignedCourses.set(courses);
+          this.isLoadingAssignedCourses.set(false);
+
+          if (requested) {
             this.selectedCourseId.set(requested);
           } else if (courses.length === 1) {
             this.selectedCourseId.set(courses[0].courseId);

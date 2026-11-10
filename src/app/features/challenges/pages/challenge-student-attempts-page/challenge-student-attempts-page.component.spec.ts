@@ -896,9 +896,30 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     });
   });
 
+  it('keeps the course of the URL when the assignment list does not contain it', () => {
+    assignedCourses$ = of([]);
+    const linkedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    linkedFixture.detectChanges();
+
+    expect(linkedFixture.componentInstance.selectedCourseId()).toBe('course-1');
+    expect(linkedFixture.componentInstance.assignedCourses()).toEqual([{ courseId: 'course-1' }]);
+    expect(
+      (linkedFixture.nativeElement as HTMLElement).querySelector('.no-courses-label'),
+    ).toBeNull();
+  });
+
+  it('links to the submissions tracking of the selected course to annul attempts', () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a.tracking-link',
+    );
+    expect(link?.getAttribute('href')).toBe('/challenges/challenge-1/tracking?cohortId=course-1');
+    expect(link?.textContent).toContain('Gestionar intentos');
+  });
+
   it('shows no courses assigned state when challenge has 0 assigned courses', () => {
     const cohortLookup = vi.spyOn(mockCoursesService, 'getMyCohorts');
     assignedCourses$ = of([]);
+    paramMap$.next(convertToParamMap({ challengeId: 'challenge-1' }));
     const zeroFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     zeroFixture.detectChanges();
 
