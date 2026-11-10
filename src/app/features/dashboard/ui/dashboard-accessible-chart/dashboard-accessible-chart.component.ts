@@ -87,6 +87,21 @@ export class DashboardAccessibleChartComponent {
   /** Optional table alternative with matching columns and rows. */
   readonly tableData = input<DashboardAccessibleChartTableData | null>(null);
 
+  /**
+   * Explicitly allowed views. When provided, only these views will be shown in the segmented control.
+   */
+  readonly allowedViews = input<readonly DashboardChartView[] | null>(null);
+
+  /**
+   * Whether to show values above the bars: true, false, or 'auto'.
+   */
+  readonly showValues = input<boolean | 'auto'>('auto');
+
+  /**
+   * Category labels mode: 'all', 'auto', or 'rotate'.
+   */
+  readonly labelMode = input<'all' | 'auto' | 'rotate'>('auto');
+
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService, { optional: true });
 
@@ -127,10 +142,16 @@ export class DashboardAccessibleChartComponent {
           { value: 'bar-horizontal', label: this.i18n.t('dashboards.common.views.barHorizontal') },
         ];
 
-    return [
+    const allOptions: GenericSegmentedOption[] = [
       ...chartOptions,
       { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
     ];
+
+    const allowed = this.allowedViews();
+    if (!allowed || allowed.length === 0) {
+      return allOptions;
+    }
+    return allOptions.filter(opt => allowed.includes(opt.value as DashboardChartView));
   });
 
   protected readonly currentKitChartType = computed<'bar' | 'line' | 'donut'>(() => {

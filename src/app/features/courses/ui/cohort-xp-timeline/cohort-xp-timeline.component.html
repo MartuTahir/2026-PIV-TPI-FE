@@ -20,17 +20,51 @@
     [summary]="summary()"
     [(open)]="open"
   >
+    @if (showFilters()) {
+      <div class="xp-timeline-actions" disclosureActions>
+        <generic-select
+          class="xp-filter-unit"
+          [label]="'dashboards.course.summary.xp.filters.unit' | t"
+          [labelHidden]="true"
+          [options]="unitOptions()"
+          [value]="periodUnit()"
+          (valueChange)="onUnitChange($event)"
+        />
+        <generic-select
+          class="xp-filter-target"
+          [label]="'dashboards.course.summary.xp.filters.date' | t"
+          [labelHidden]="true"
+          [options]="targetOptions()"
+          [value]="selectedTarget()"
+          (valueChange)="onTargetChange($event)"
+        />
+      </div>
+    }
     @if (periodParams(); as period) {
       <p class="note">{{ periodKey() | t: period }}</p>
       @if (hasBeenOpened()) {
-        <app-dashboard-accessible-chart
-          chartType="line"
-          [caption]="caption()"
-          [chartData]="chartData()"
-          [tableData]="tableData()"
-          [valueFormat]="valueFormat()"
-          [height]="chartHeight"
-        />
+        <div class="chart-wrapper">
+          <app-dashboard-accessible-chart
+            [chartType]="chartType()"
+            [allowedViews]="allowedViews()"
+            [showValues]="true"
+            [labelMode]="'rotate'"
+            [caption]="caption()"
+            [chartData]="chartData()"
+            [tableData]="tableData()"
+            [valueFormat]="valueFormat()"
+            [height]="chartHeight"
+          />
+          @if (activeTooltip(); as tooltip) {
+            <div
+              class="custom-chart-tooltip"
+              [style.left.px]="tooltip.x"
+              [style.top.px]="tooltip.y"
+            >
+              {{ tooltip.text }}
+            </div>
+          }
+        </div>
       }
     } @else if (emptyKey(); as reason) {
       <generic-empty-state

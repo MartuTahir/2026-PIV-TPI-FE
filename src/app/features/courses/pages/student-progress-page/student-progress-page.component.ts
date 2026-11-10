@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { forkJoin, map, of } from 'rxjs';
 
@@ -34,7 +34,9 @@ import { errorStatus } from '../../data-access/http-error.utils';
 import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
 import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
 import { studentXpAsSeries } from '../../data-access/cohort-student-period';
+import { XpPeriodUnit, getQueryRangeForSelection } from '../../data-access/cohort-xp-filter';
 import {
+  XpWeekRange,
   dayInStudentZone,
   lastIsoWeeksRange,
   parseIsoWeek,
@@ -67,7 +69,12 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
         [student]="studentName()"
         [own]="true"
         [startOpen]="true"
+        [showFilters]="true"
+        [cohortStartDate]="cohortStartDate()"
+        [chartType]="'bar-horizontal'"
+        [allowedViews]="['bar-horizontal']"
         [forbidden]="xpForbidden()"
+        (filterRangeChange)="onXpFilterChange($event)"
         (retry)="xpRead.reload()"
       />
       <app-course-streak-progress
@@ -229,8 +236,18 @@ export class StudentProgressPageComponent {
     stream: ({ params }) => this.rankingPort.getRanking(params),
   });
 
-  /** Weeks the personal XP series covers. */
-  private readonly xpRange = lastIsoWeeksRange(dayInStudentZone());
+  /** Cohort start date for antiquity bound in filters. */
+  readonly cohortStartDate = computed<string | undefined>(() => {
+    return this.facade.cohort()?.startDate;
+  });
+
+  /** Weeks the personal XP series covers, dynamically updated by the filters. */
+  private readonly dynamicXpRange = signal<XpWeekRange>(lastIsoWeeksRange(dayInStudentZone()));
+
+  protected onXpFilterChange(filter: { unit: XpPeriodUnit; target: string }): void {
+    const range = getQueryRangeForSelection(filter.unit, filter.target, dayInStudentZone());
+    this.dynamicXpRange.set(range);
+  }
 
   /** Weekly XP of the student (Roadmap). */
   readonly xpRead = inject(CohortDashboardStudentService).xpTimelineResource(
@@ -238,7 +255,7 @@ export class StudentProgressPageComponent {
       const ref = this.progressRef();
       return ref ? { cohortId: ref.courseId, studentId: ref.studentId } : undefined;
     },
-    () => this.xpRange,
+    () => this.dynamicXpRange(),
   );
 
   /** A 4xx other than 403 (a student without an active enrolment) is an empty series, not a failure. */
@@ -250,17 +267,20 @@ export class StudentProgressPageComponent {
   /** The series as the chart takes it; `NO_DATA` when Roadmap has nothing for the student. */
   readonly xpTimeline = computed<RoadmapXpTimeline | undefined>(() => {
     const courseId = this.progressRef()?.courseId ?? '';
+    const range = this.dynamicXpRange();
     if (this.xpEmpty()) {
       return {
         courseId,
         generatedAt: '',
         granularity: 'week',
-        ...this.xpRange,
+        from: range.from,
+        to: range.to,
         status: 'NO_DATA',
         points: [],
       };
     }
-    return this.xpRead.hasValue() ? studentXpAsSeries(this.xpRead.value(), courseId) : undefined;
+    const val = this.xpRead.value();
+    return this.xpRead.hasValue() && val ? studentXpAsSeries(val, courseId) : undefined;
   });
 
   /**
@@ -274,7 +294,7 @@ export class StudentProgressPageComponent {
     }
     const last = timeline.points.at(-1);
     const week = last ? parseIsoWeek(last.period) : null;
-    const today = this.xpRange.to;
+    const today = dayInStudentZone();
     const holdsToday = !!week && week.monday <= today && today <= week.sunday;
     return holdsToday && typeof last?.xpTotal === 'number' ? last.xpTotal : null;
   });

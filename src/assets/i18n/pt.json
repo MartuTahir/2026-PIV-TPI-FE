@@ -34233,7 +34233,36 @@
             "period": "Últimas {{ weeks }} semanas, até {{ to }}.",
             "noData": {
               "description": "Quando você somar XP no curso, vai vê-lo aqui semana a semana."
-            }
+            },
+            "titleWeek": "Seu XP por semana",
+            "titleMonth": "Seu XP por mês",
+            "titleYear": "Seu XP por ano",
+            "weekCaption": "Seu XP por semana em {{label}}",
+            "monthCaption": "Seu XP por mês em {{label}}",
+            "yearCaption": "Seu XP por ano em {{label}}"
+          },
+          "filters": {
+            "unit": "Período",
+            "date": "Data",
+            "unitWeek": "Semana",
+            "unitMonth": "Mês",
+            "unitYear": "Ano",
+            "weekFormat": "Semana {{num}} (de {{from}} até {{to}})",
+            "days": ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"],
+            "months": [
+              "Jan",
+              "Fev",
+              "Mar",
+              "Abr",
+              "Mai",
+              "Jun",
+              "Jul",
+              "Ago",
+              "Set",
+              "Out",
+              "Nov",
+              "Dez"
+            ]
           }
         },
         "error": {

@@ -104,6 +104,36 @@ describe('CohortXpTimelineComponent', () => {
     expect(figure?.outerHTML ?? '').toContain('XP generada por semana en las últimas 2 semanas');
   });
 
+  it('ready_available_usesBarChartTypeAndOnlyAllowsBarAndTableViewsByDefault', async () => {
+    // GIVEN
+    show({ state: 'ready', timeline: timeline() });
+
+    // WHEN
+    await openSection();
+
+    // THEN: by default only Barras and Tabla are available
+    const segmentedButtons = Array.from(
+      el().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).map(btn => btn.textContent?.trim() ?? '');
+    expect(segmentedButtons).toContain('Barras');
+    expect(segmentedButtons).toContain('Tabla accesible');
+    expect(segmentedButtons).not.toContain('Línea');
+    expect(segmentedButtons).not.toContain('Donut');
+  });
+
+  it('ready_available_whenRestrictedToBar_hidesSegmentedControlAndTable', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('allowedViews', ['bar']);
+    show({ state: 'ready', timeline: timeline() });
+
+    // WHEN
+    await openSection();
+
+    // THEN
+    expect(el().querySelector('generic-segmented')).toBeNull();
+    expect(el().querySelector('generic-table')).toBeNull();
+  });
+
   it('ready_available_givesTheTableTheWeekRangeTheXpAndTheActiveStudents', async () => {
     // GIVEN
     show({ state: 'ready', timeline: timeline() });

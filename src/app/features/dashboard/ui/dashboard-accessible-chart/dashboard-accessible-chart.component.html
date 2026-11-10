@@ -4,7 +4,7 @@
       <generic-title class="chart-title" [level]="headingLevel()">{{ heading() }}</generic-title>
     }
 
-    @if (hasData()) {
+    @if (hasData() && viewOptions().length > 1) {
       <generic-segmented
         size="sm"
         [label]="toggleLabel()"
@@ -38,7 +38,7 @@
                 size="md"
                 [value]="point.value"
                 [max]="scaleMax()"
-                [label]="point.label + ': ' + formattedValue()(point.value)"
+                [ariaLabel]="point.label + ': ' + formattedValue()(point.value)"
               />
             </div>
             <span class="horizontal-bar-value">{{ formattedValue()(point.value) }}</span>
@@ -58,6 +58,8 @@
       [height]="height()"
       [valueAxis]="valueAxis()"
       [valueFormat]="formattedValue()"
+      [showValues]="showValues()"
+      [labelMode]="labelMode()"
       [summaryText]="summaryText()"
     />
     <p class="tpi-sr-only">{{ 'dashboards.a11y.chartDescriptionNotice' | t }}</p>

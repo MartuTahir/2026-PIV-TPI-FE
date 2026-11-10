@@ -34096,7 +34096,36 @@
             "period": "Last {{ weeks }} weeks, up to {{ to }}.",
             "noData": {
               "description": "Once you earn XP in this course, you will see it here week by week."
-            }
+            },
+            "titleWeek": "Your XP by week",
+            "titleMonth": "Your XP by month",
+            "titleYear": "Your XP by year",
+            "weekCaption": "Your XP by week in {{label}}",
+            "monthCaption": "Your XP by month in {{label}}",
+            "yearCaption": "Your XP by year in {{label}}"
+          },
+          "filters": {
+            "unit": "Period",
+            "date": "Date",
+            "unitWeek": "Week",
+            "unitMonth": "Month",
+            "unitYear": "Year",
+            "weekFormat": "Week {{num}} (from {{from}} to {{to}})",
+            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+            "months": [
+              "Jan",
+              "Feb",
+              "Mar",
+              "Apr",
+              "May",
+              "Jun",
+              "Jul",
+              "Aug",
+              "Sep",
+              "Oct",
+              "Nov",
+              "Dec"
+            ]
           }
         },
         "error": {
