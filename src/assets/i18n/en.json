@@ -24457,7 +24457,8 @@
     "rewardCalculating": "Calculating your coins…",
     "rewardHeading": "Rewards",
     "rewardCoins": "coins",
-    "rewardLives": "lives"
+    "rewardLives": "lives",
+    "rewardXp": "XP"
   },
   "arcadeAssets": {
     "scene": {
