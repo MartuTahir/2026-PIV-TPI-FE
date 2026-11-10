@@ -108,6 +108,13 @@
           <ng-template genericDataValue="out">
             <ng-container *ngTemplateOutlet="amounts; context: { $implicit: m, side: 'out' }" />
           </ng-template>
+          <ng-template genericDataValue="still">
+            <span class="parts">
+              @for (part of stillParts(m); track part.id) {
+                <ng-container *ngTemplateOutlet="amount; context: { $implicit: part }" />
+              }
+            </span>
+          </ng-template>
           <ng-template genericDataValue="balance">
             <ng-container *ngTemplateOutlet="balance; context: { $implicit: m }" />
           </ng-template>
@@ -203,10 +210,10 @@
 
 <!-- Everything the transaction moved, in the detail: side by side, wrapping when it is long. -->
 <ng-template #amounts let-m let-side="side">
-  @if (sideParts(m, side); as sideParts) {
-    @if (sideParts.length) {
+  @if (sideParts(m, side); as shown) {
+    @if (shown.length) {
       <span class="parts">
-        @for (part of sideParts; track part.id) {
+        @for (part of shown; track part.id) {
           <ng-container *ngTemplateOutlet="amount; context: { $implicit: part }" />
         }
       </span>

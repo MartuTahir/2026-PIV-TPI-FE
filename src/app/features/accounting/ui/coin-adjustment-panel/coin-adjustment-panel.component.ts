@@ -230,7 +230,19 @@ export class CoinAdjustmentPanelComponent {
     );
   });
 
-  protected readonly selectedCount = computed(() => this.selected().size);
+  /**
+   * The selected students the adjustment can reach: once the list is read, only those in it. A
+   * preselected student with no active account in the course (their history still lists them) is
+   * never counted or sent, whatever the selection holds.
+   */
+  private readonly picked = computed<ReadonlySet<string>>(() => {
+    const selected = this.selected();
+    if (this.rosterLoading() || this.rosterFailed()) return selected;
+    const ids = new Set(this.students().map(student => student.userId));
+    return new Set([...selected].filter(id => ids.has(id)));
+  });
+
+  protected readonly selectedCount = computed(() => this.picked().size);
 
   protected readonly allSelected = computed(() => {
     const students = this.students();
@@ -323,7 +335,8 @@ export class CoinAdjustmentPanelComponent {
     if (!this.concept()) keys.push('concept');
     if (this.needsDescription() && !this.description().trim()) keys.push('description');
     if (this.amount() === null) keys.push('amount');
-    if (this.selectedCount() === 0) keys.push('students');
+    // Locked, nobody can be picked: the list says why its student cannot get the adjustment.
+    if (this.selectedCount() === 0 && !this.locked()) keys.push('students');
     return keys.map(key => `accounting.coinAdjustment.missing.${key}`);
   });
 
@@ -334,7 +347,14 @@ export class CoinAdjustmentPanelComponent {
   });
 
   protected readonly canSubmit = computed(
-    () => !this.busy() && !this.missingKeys().length && !this.recipientsProblem(),
+    () =>
+      !this.busy() &&
+      // Nobody is sent to until the list says who has an active account.
+      !this.rosterLoading() &&
+      !this.rosterFailed() &&
+      this.selectedCount() > 0 &&
+      !this.missingKeys().length &&
+      !this.recipientsProblem(),
   );
 
   constructor() {
@@ -373,7 +393,7 @@ export class CoinAdjustmentPanelComponent {
     if (!this.canSubmit() || amount === null || !concept) return;
     this.submitted.emit({
       mode: this.mode(),
-      recipients: coinGrantRecipients(this.selected()),
+      recipients: coinGrantRecipients(this.picked()),
       amount,
       concept,
       ...(concept.requiresReason ? { reason: this.description().trim() } : {}),

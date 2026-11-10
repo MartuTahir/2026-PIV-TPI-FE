@@ -17446,6 +17446,7 @@
         "livesAfter": "Vidas después",
         "chest": "Cofre",
         "obtained": "Ítem obtenido",
+        "unchanged": "Sin cambio",
         "active": "Vigente",
         "madeBy": "Hecho por"
       },
@@ -17555,6 +17556,7 @@
         "loading": "Cargando los alumnos del curso…",
         "loadFailed": "No pudimos cargar los alumnos del curso.",
         "empty": "El curso no tiene alumnos con la cuenta activa.",
+        "lockedEmpty": "Este alumno no tiene la cuenta activa en el curso, así que no se le puede hacer un ajuste.",
         "noMatch": "Ningún alumno coincide con la búsqueda.",
         "required": "Revisá los alumnos elegidos: tienen que ser alumnos del curso.",
         "singleNotAllowed": "Elegir un solo alumno no está habilitado: elegí al menos dos.",

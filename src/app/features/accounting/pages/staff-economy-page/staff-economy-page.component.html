@@ -286,7 +286,7 @@
     @if (historyStudent()) {
       <div class="history" [attr.aria-busy]="historyLoading()">
         @if (canAdjust()) {
-          <!-- Straight to the adjustment, with this student already picked. -->
+          <!-- Straight to the adjustment, for this student only. -->
           <div class="history-actions">
             <generic-button variant="secondary" size="sm" (click)="adjustHistoryStudent()">
               <generic-icon name="coin" [size]="16" aria-hidden="true" />

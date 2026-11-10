@@ -17446,6 +17446,7 @@
         "livesAfter": "Lives after",
         "chest": "Chest",
         "obtained": "Item obtained",
+        "unchanged": "No change",
         "active": "In effect",
         "madeBy": "Made by"
       },
@@ -17555,6 +17556,7 @@
         "loading": "Loading the students of the course…",
         "loadFailed": "We could not load the students of the course.",
         "empty": "The course has no students with an active account.",
+        "lockedEmpty": "This student has no active account in the course, so an adjustment cannot be made for them.",
         "noMatch": "No student matches the search.",
         "required": "Check the chosen students: they must be students of the course.",
         "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",

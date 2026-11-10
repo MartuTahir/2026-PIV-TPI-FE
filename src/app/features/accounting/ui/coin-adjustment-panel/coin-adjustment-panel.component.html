@@ -84,7 +84,16 @@
         <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else if (!students().length) {
-      <p class="muted">{{ 'accounting.coinAdjustment.students.empty' | t }}</p>
+      <!-- Locked to a student with no active account (their history still lists them): it says so,
+           and the adjustment cannot be sent. -->
+      <p class="muted" [attr.role]="locked() ? 'status' : null">
+        {{
+          (locked()
+            ? 'accounting.coinAdjustment.students.lockedEmpty'
+            : 'accounting.coinAdjustment.students.empty'
+          ) | t
+        }}
+      </p>
     } @else if (locked()) {
       <!-- From the history of one student: the adjustment is for them, and nobody else is offered. -->
       <ul class="list locked">
@@ -218,6 +227,7 @@
     <!-- Right above the send button, while it is off: everything still missing to turn it on. -->
     @if (missingKeys().length) {
       <generic-callout
+        id="coin-adjustment-missing"
         class="missing"
         tone="info"
         density="compact"
@@ -240,6 +250,7 @@
       <generic-button
         [variant]="mode() === 'debit' ? 'danger' : 'primary'"
         [disabled]="!canSubmit()"
+        [ariaDescribedBy]="missingKeys().length ? 'coin-adjustment-missing' : null"
         (click)="submit()"
       >
         {{

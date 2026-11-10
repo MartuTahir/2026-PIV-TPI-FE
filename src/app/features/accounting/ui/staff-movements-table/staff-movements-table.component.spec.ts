@@ -330,6 +330,42 @@ describe('StaffMovementsTableComponent', () => {
     expect(count(1, 'accounting.staffEconomy.detail.obtained')).toBe(1);
   });
 
+  it('shows an entry of 0 in the detail, which neither side of the row shows', async () => {
+    const zeroLife: BackendStaffMovement = {
+      resource: 'LIVES',
+      studentId: 's1',
+      coins: null,
+      requestedByRole: null,
+      item: null,
+      lives: {
+        id: 'l0',
+        quantity: 0,
+        livesAfter: 3,
+        movementType: 'CHALLENGE_LOSS_ADJUSTMENT_CREDIT',
+        sourceReferenceId: 'ATTEMPT-1',
+        description: null,
+        createdDatetime: '2026-10-08T21:47:00Z',
+        reversionOfId: null,
+        reversedByEntryId: null,
+      },
+    };
+    const host = await render(rows([zeroLife, coins('c1', {})]));
+    expect(host.querySelectorAll('tbody tr [data-side] .amount-line').length).toBe(1);
+
+    await open(host, 0);
+    const panel = moreButtons(host)[0].getAttribute('aria-controls') ?? '';
+    const text = host.querySelector(`[id="${panel}"]`)?.textContent ?? '';
+    expect(text).toContain('accounting.staffEconomy.detail.unchanged');
+    expect(text.replace(/\s+/g, ' ')).toContain('0 accounting.movements.units.lifeOther');
+
+    // A movement that moved something has nothing to add there.
+    await open(host, 1);
+    const other = moreButtons(host)[1].getAttribute('aria-controls') ?? '';
+    expect(host.querySelector(`[id="${other}"]`)?.textContent).not.toContain(
+      'accounting.staffEconomy.detail.unchanged',
+    );
+  });
+
   it('puts the reason of a manual adjustment last, so no datum is left alone in its row', async () => {
     const [manual] = rows([
       coins('m1', { movementType: 'MANUAL_GRANT_CREDIT', description: 'Participación' }),

@@ -17446,6 +17446,7 @@
         "livesAfter": "Vidas depois",
         "chest": "Baú",
         "obtained": "Item obtido",
+        "unchanged": "Sem alteração",
         "active": "Vigente",
         "madeBy": "Feito por"
       },
@@ -17555,6 +17556,7 @@
         "loading": "Carregando os alunos do curso…",
         "loadFailed": "Não conseguimos carregar os alunos do curso.",
         "empty": "O curso não tem alunos com a conta ativa.",
+        "lockedEmpty": "Este aluno não tem a conta ativa no curso, então não é possível fazer um ajuste para ele.",
         "noMatch": "Nenhum aluno corresponde à busca.",
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",

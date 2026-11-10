@@ -174,6 +174,16 @@ export class StaffMovementsTableComponent {
       { key: 'out', label: col('out'), value: sideText('out') },
       { key: 'balance', label: col('balance'), value: this.balanceOf(m) ?? '—' },
     );
+    // What the transaction recorded without moving anything: a life given back at the maximum
+    // is an entry of 0, and an unknown type has no amount. Neither side shows it, so it reads here.
+    const still = this.stillParts(m);
+    if (still.length) {
+      items.push({
+        key: 'still',
+        label: label('unchanged'),
+        value: still.map(part => `${part.amount ?? '—'} ${this.unit(part)}`).join(' · '),
+      });
+    }
     if (this.showStudent()) items.push({ label: col('student'), value: this.studentText(m) });
     const challenge = m.attemptId && this.challengeTitles().get(m.attemptId.toLowerCase());
     if (challenge) items.push({ label: label('challenge'), value: challenge });
@@ -349,6 +359,11 @@ export class StaffMovementsTableComponent {
     return this.parts(movement, inline).filter(part =>
       side === 'in' ? (part.amount ?? 0) > 0 : (part.amount ?? 0) < 0,
     );
+  }
+
+  /** The parts neither side shows: an amount of 0, or none at all (a type the front does not know). */
+  protected stillParts(movement: StaffMovementRow): readonly StaffMovement[] {
+    return this.parts(movement).filter(part => !part.amount);
   }
 
   /**
