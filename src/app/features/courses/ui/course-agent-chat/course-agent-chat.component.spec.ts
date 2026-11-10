@@ -1247,9 +1247,12 @@ describe('CourseAgentChatComponent', () => {
         expect(host.querySelector('generic-callout')?.textContent).toContain(
           'Cargando tus fuentes',
         );
+        // The composer does not take a question it would drop.
+        expect(host.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(true);
 
         vi.advanceTimersByTime(SOURCES_WAIT_MS);
         await render();
+        expect(host.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(false);
 
         expect(fixture.componentInstance.state.sourcesStatus()).toBe('unavailable');
         expect(host.querySelector('generic-callout')?.textContent).toContain(
