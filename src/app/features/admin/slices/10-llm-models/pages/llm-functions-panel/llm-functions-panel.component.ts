@@ -15,7 +15,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
@@ -47,10 +47,10 @@ import {
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { valueOr } from '../../../../../../core/http';
+import { errorCode } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
-import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -104,16 +104,6 @@ const VIEW_KEY = 'tpi.view.admin.llmModels';
 const CHAT_MODERATION_ID = 'CHAT_MODERATION';
 /** The code of the 409 for an evaluator another organization held (llm-service before 4.66.0). */
 const HELD_ELSEWHERE_CODE = 'CONFLICT';
-
-/** @param failure a failed call @returns the contract `code` of its problem, if it has one */
-function codeOf(failure: unknown): string | null {
-  if (failure instanceof ApiError) {
-    return failure.code;
-  }
-  const body: unknown = failure instanceof HttpErrorResponse ? failure.error : null;
-  const code = typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : null;
-  return typeof code === 'string' ? code : null;
-}
 
 /** A card of the screen: a function, or the chat moderator (no spec). */
 interface PanelItem {
@@ -998,7 +988,7 @@ export class LlmFunctionsPanelComponent {
   private evaluatorMoved(failure: unknown): boolean {
     const status = toProviderProblem(failure).status;
     const gone = status === 404;
-    if (!gone && (status !== 409 || codeOf(failure) !== HELD_ELSEWHERE_CODE)) {
+    if (!gone && (status !== 409 || errorCode(failure) !== HELD_ELSEWHERE_CODE)) {
       return false;
     }
     this.toast.error(
