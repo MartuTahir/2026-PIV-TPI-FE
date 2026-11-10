@@ -31,6 +31,9 @@ export type ReviewTranslate = (key: string, params?: Record<string, string | num
 
 const line = (text: string, label: string | null = null): ReviewAnswerLine => ({ label, text });
 
+/** The types whose whole question (options and key) the review can show, as the arcade does. */
+const KEY_VIEW_TYPES: ReadonlySet<string> = new Set(['MULTIPLE_CHOICE', 'TRUE_FALSE']);
+
 /**
  * Classifies what the student got in a question.
  * @param item the points of the question in the result, if the result lists it
@@ -317,8 +320,8 @@ const variablesOf = (question: StudentQuestion): ReviewQuestion['variables'] =>
 /**
  * Builds the review of a submitted attempt from what the backend gives the student: the
  * questions with the saved answers (`student-view`) and the points per question (`result`).
- * The backend does not send the correction key, so the review tells how each question went,
- * never what the right answer was.
+ * The correction key comes only in the feedback, and only once the answers are revealed; without
+ * it the review tells how each question went, never what the right answer was.
  * @param view   the student view of the attempt
  * @param result the result of the attempt
  * @param i18n   the translation port, read in the active language
@@ -367,6 +370,12 @@ export const buildAttemptReview = (
       pointsPossible: formatInScale(item?.pointsPossible ?? question.points, scale, i18n.locale()),
       teacherFeedback: teacherFeedback.length > 0 ? teacherFeedback : null,
       aiAssisted: written?.aiAssisted === true,
+      points: question.points,
+      // Only the types the page shows with their options; the rest never carries its payload here.
+      payload: KEY_VIEW_TYPES.has(question.type) ? question.payload : null,
+      response: answers.get(question.itemVersionId),
+      // The key only once the review reveals it; a null key counts as none.
+      answerKey: feedback?.answersRevealed ? (written?.correctAnswer ?? undefined) : undefined,
     };
   });
   return {
@@ -378,6 +387,7 @@ export const buildAttemptReview = (
     manuallyAdjusted: result.manuallyAdjusted,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
+    correctionVisible: feedback?.correctionVisible !== false,
     questions,
   };
 };

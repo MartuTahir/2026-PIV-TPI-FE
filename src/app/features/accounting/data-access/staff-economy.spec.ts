@@ -525,13 +525,16 @@ describe('joinStaffTransactions', () => {
         ]),
       );
 
-    it('shows under "Ítems" only the item of each order, not the coins it cost', () => {
+    it('shows under "Ítems" each order whole: the item and the coins it cost', () => {
       const shown = applyFilter(rows(), 'items', new Set());
       expect(
-        shown.map(({ movement, amounts }) => [movement.chip.label, amounts.map(a => a.resource)]),
+        shown.map(({ movement, amounts }) => [
+          movement.chip.label,
+          amounts.map(a => a.resource).sort(),
+        ]),
       ).toEqual([
-        ['purchase', ['items']],
-        ['auction', ['items']],
+        ['purchase', ['coins', 'items']],
+        ['auction', ['coins', 'items']],
       ]);
     });
 

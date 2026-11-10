@@ -13,12 +13,14 @@ import {
 import { HttpGenericService } from '../../../http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../interceptors/auth.interceptor';
 import { ApiResponse } from '../../../models/api-response.model';
+import {
+  STUDENT_PET_ENDPOINT,
+  normalizeStudentPetResponse,
+  type StudentPetResponse,
+} from '../../../roadmap/student-pet.contract';
 import { TokenStoreService } from '../../../services/token-store.service';
 import type { HelpMascot, HelpMascotSource } from '../help-hint.models';
-import { PetVariant, petSpec } from './help-mascot.catalog';
-
-/** Endpoint confirmed by Roadmap for the student's normalized global pet. */
-export const STUDENT_PET_ENDPOINT = '/roadmap/students/me/pet';
+import { petSpec, type PetVariant } from './help-mascot.catalog';
 
 /**
  * `localStorage` key where the Harbor dock keeps the equipped avatar (and its pet). It is the same
@@ -27,38 +29,18 @@ export const STUDENT_PET_ENDPOINT = '/roadmap/students/me/pet';
  */
 export const LOCAL_PET_STORAGE_KEY = 'modular_character_config';
 
-/** Payload returned inside `ApiResponse.data` by `GET /api/roadmap/students/me/pet`. */
-export interface StudentPetDto {
-  readonly pet: string | null;
-  readonly color: string | null;
-}
+/** Adapts the shared Roadmap pet contract to the mascot renderer's lowercase model. */
+export function helpMascotFromStudentPet(
+  dto: StudentPetResponse | null | undefined,
+): HelpMascot | null {
+  const pet = normalizeStudentPetResponse(dto);
+  if (!pet) return null;
 
-/** How the saucer was first called: it is Roadmap's `OVNI`. */
-const PET_ALIASES: Readonly<Record<string, string>> = { ufo: 'ovni' };
-
-/**
- * Normalizes the raw `{ pet, color }` payload from `GET /api/roadmap/students/me/pet` against the
- * closed 20-pet catalog.
- *
- * - `pet` arrives in uppercase (e.g. `'FOX'`, `'CHICKEN'`, `'ROBOT_V2'`); the old `'UFO'` is `'OVNI'`,
- *   like in the challenges, so a student has the same pet in both places.
- * - `color` (`'A' | 'B' | null`) only applies to `'CHICKEN'` and `'ROBOT'`.
- * - Any `null`, `'NONE'`, empty, or legacy value (`'DOG'`, `'FROG'`, `'DRAGONFLY'`, `'SALAMANDER'`)
- *   falls back to `null` ("no mascot").
- */
-export function normalizeStudentPet(dto: StudentPetDto | null | undefined): HelpMascot | null {
-  const sent = dto?.pet?.trim().toLowerCase();
-  if (!sent || sent === 'none') return null;
-  const rawPet = PET_ALIASES[sent] ?? sent;
-
-  const rawColor = dto?.color?.trim().toUpperCase();
-  const variant: PetVariant | undefined =
-    rawColor === 'B' ? 'B' : rawColor === 'A' ? 'A' : undefined;
-
-  const spec = petSpec(rawPet, variant);
+  const kind = pet.id.toLowerCase();
+  const spec = petSpec(kind, pet.color);
   if (!spec) return null;
 
-  return spec.variant ? { kind: rawPet, variant: spec.variant } : { kind: rawPet };
+  return spec.variant ? { kind, variant: spec.variant } : { kind };
 }
 
 /** What the dock left in storage: the raw text (to notice a change) and the pet it names. */
@@ -152,9 +134,9 @@ export class HelpMascotSourceService implements HelpMascotSource {
     : null;
 
   /** The question to Roadmap; `null` until a student's first help is drawn (or if it cannot be asked). */
-  private readonly answer = signal<HttpResourceRef<ApiResponse<StudentPetDto> | undefined> | null>(
-    null,
-  );
+  private readonly answer = signal<HttpResourceRef<
+    ApiResponse<StudentPetResponse> | undefined
+  > | null>(null);
   /** The pet a student picked in the dock after Roadmap answered, for that user. */
   private readonly dock = signal<{ userKey: string; pet: HelpMascot | null } | null>(null);
   /** The pet of the dock when there is nobody to ask. */
@@ -170,7 +152,7 @@ export class HelpMascotSourceService implements HelpMascotSource {
     if (!answer) return this.dockOnly();
     switch (answer.status()) {
       case 'resolved':
-        return normalizeStudentPet(answer.value()?.data);
+        return helpMascotFromStudentPet(answer.value()?.data);
       case 'error':
         // Roadmap cannot be reached: what the browser keeps may be another student's pet.
         return null;
@@ -204,11 +186,11 @@ export class HelpMascotSourceService implements HelpMascotSource {
     }
   }
 
-  private startAsking(): HttpResourceRef<ApiResponse<StudentPetDto> | undefined> | null {
+  private startAsking(): HttpResourceRef<ApiResponse<StudentPetResponse> | undefined> | null {
     const http = this.http;
     if (!http || typeof http.resource !== 'function') return null;
     const answer = runInInjectionContext(this.injector, () => {
-      const pet = http.resource<ApiResponse<StudentPetDto>>(() => {
+      const pet = http.resource<ApiResponse<StudentPetResponse>>(() => {
         if (!this.isStudent()) return undefined;
         // Another user is another question.
         this.currentUserKey();

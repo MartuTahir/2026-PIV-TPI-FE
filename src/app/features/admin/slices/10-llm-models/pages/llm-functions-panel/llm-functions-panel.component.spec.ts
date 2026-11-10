@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
@@ -43,9 +44,17 @@ import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
 
 /** What the interceptor throws for a ProblemDetail with that status. */
-const problem = (status: number): ApiError =>
+const problem = (status: number, code?: string): ApiError =>
   new ApiError(
-    { type: 'about:blank', title: 'x', status, detail: 'x', instance: '/x', requestId: 'r1' },
+    {
+      type: 'about:blank',
+      title: 'x',
+      status,
+      detail: 'x',
+      instance: '/x',
+      requestId: 'r1',
+      ...(code ? { code } : {}),
+    },
     null,
   );
 
@@ -146,6 +155,7 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [LlmFunctionsPanelComponent],
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
@@ -169,6 +179,47 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
   }
+
+  describe('anOrganizationWithoutProviders', () => {
+    it('saysItHasNoAiConfiguredAndLinksToTheProviders', () => {
+      const host = render(GLOBAL_SCOPE, []);
+      fixture.detectChanges();
+
+      expect(panel.organizationWithoutAi()).toBe(true);
+      const notice = host.querySelector('.no-ai');
+      expect(notice?.textContent).toContain('Tu organización no tiene IA configurada');
+      expect(notice?.querySelector('a')?.getAttribute('href')).toBe('/admin/llm/providers');
+    });
+
+    it('saysNothingWhileTheProvidersLoad', () => {
+      render(GLOBAL_SCOPE, []);
+      resources['cards'].value.set(undefined);
+      resources['cards'].isLoading.set(true);
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+    });
+
+    it('saysNothingWhenTheProvidersCannotBeRead', () => {
+      render(GLOBAL_SCOPE, []);
+      resources['cards'].error.set(problem(503));
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+    });
+
+    it('saysNothingWhenItHasAProvider', () => {
+      const host = render();
+      fixture.detectChanges();
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+      expect(host.querySelector('.no-ai')).toBeNull();
+    });
+
+    it('aCourseWithoutKeysOfItsOwnIsNotAnOrganizationWithoutAi', () => {
+      render(COURSE, []);
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+    });
+  });
 
   it('thePlatformEvaluatorIsReadOnlyWithoutTheCatalogWriteCode', () => {
     canWriteCatalog = false;
@@ -1290,6 +1341,51 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.busy().EVALUATOR).toBe(false);
     });
 
+    it('aCandidateTheServerNoLongerFinds_saysItIsGoneAndReadsTheEvaluatorAgain', () => {
+      render();
+      models['proposeEvaluator'].mockReturnValue(throwError(() => problem(404)));
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'Ese modelo ya no está disponible en tu organización. Actualizamos la pantalla: elegí otro.',
+      );
+      expect(resources['active'].reload).toHaveBeenCalled();
+      expect(resources['candidate'].reload).toHaveBeenCalled();
+      expect(panel.busy().EVALUATOR).toBe(false);
+    });
+
+    it('aConflictWhileProposing_saysTheEvaluatorChangedAndReadsItAgain', () => {
+      render();
+      // Before llm-service 4.66.0 another organization holding the evaluator answered this 409.
+      models['proposeEvaluator'].mockReturnValue(throwError(() => problem(409, 'CONFLICT')));
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'El evaluador cambió mientras elegías. Actualizamos la pantalla: revisá cuál está en uso y volvé a intentar.',
+      );
+      expect(resources['active'].reload).toHaveBeenCalled();
+      expect(resources['candidate'].reload).toHaveBeenCalled();
+    });
+
+    it('anInactiveKeyWhileProposing_isNotToldAsTheEvaluatorChanging', () => {
+      render();
+      models['createEvaluatorCandidate'].mockReturnValue(
+        throwError(() => problem(409, 'LLM_CREDENTIAL_NOT_ACTIVE')),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+      );
+      expect(resources['active'].reload).not.toHaveBeenCalled();
+    });
+
     it('theOtherFunctions_stillRegisterThroughModels', () => {
       render();
 
@@ -1393,6 +1489,21 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(resources['candidate'].reload).toHaveBeenCalled();
   });
 
+  it('droppingACandidateTheServerNoLongerFinds_saysItIsGoneAndReadsTheEvaluatorAgain', () => {
+    render();
+    models['dropEvaluatorCandidate'].mockReturnValue(throwError(() => problem(404)));
+
+    panel.dropCandidate('d9');
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Ese modelo ya no está disponible en tu organización. Actualizamos la pantalla: elegí otro.',
+    );
+    expect(resources['active'].reload).toHaveBeenCalled();
+    expect(resources['candidate'].reload).toHaveBeenCalled();
+    expect(panel.slotHolders()).toEqual([]);
+  });
+
   it('inACourse_mixesItsKeysWithThePlatformModelsAndSavesForTheCourse', () => {
     const courseCard = {
       ...ANTHROPIC_CARD,
@@ -1449,7 +1560,9 @@ describe('LlmFunctionsPanelComponent', () => {
 
     panel.reset('TUTOR');
     expect(models['resetForCourse']).toHaveBeenCalledWith('c1', 'TUTOR');
-    expect(toast.success).toHaveBeenCalledWith('Tutor vuelve a la configuración global');
+    expect(toast.success).toHaveBeenCalledWith(
+      'Tutor vuelve a la configuración de la organización',
+    );
 
     panel.test('platform|d1');
     expect(panel.tests()['platform|d1']).toEqual({

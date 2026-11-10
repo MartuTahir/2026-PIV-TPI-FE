@@ -202,7 +202,7 @@ describe('PurchaseConfirmModalComponent', () => {
     });
 
     expect(fact('Efecto')).toBe('Multiplica por 1,5 las monedas que ganás');
-    expect(fact('Cuándo aplica')).toBe('En tus próximos 3 intentos de examen');
+    expect(fact('Cuándo aplica')).toBe('En tus próximos 3 intentos');
     expect(fact('Consumo')).toBe('Solo se gasta si aprobás');
   });
 

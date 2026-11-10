@@ -78,7 +78,8 @@ export interface SettingFieldChange {
     | 'timeZone'
     | 'dateTimeFormat'
     | 'numberLocale'
-    | 'institutionalDomain';
+    | 'institutionalDomain'
+    | 'viewMode';
   value: string;
 }
 
@@ -100,6 +101,8 @@ export interface SettingsPreview {
   mascot: MascotSettings | null;
   /** Maximum of trusted devices per user (0 = off); null while it is not loaded or invalid. */
   trustedDevices: number | null;
+  /** Default view mode (cards vs list). */
+  viewMode: string;
 }
 
 /**
@@ -195,6 +198,7 @@ export class SystemSettingsFormComponent {
   readonly timeZoneOptions = input.required<GenericSelectOption[]>();
   readonly dateTimeFormatOptions = input.required<GenericSelectOption[]>();
   readonly numberLocaleOptions = input.required<GenericSelectOption[]>();
+  readonly viewModeOptions = input<GenericSelectOption[]>([]);
   /** How the drafted settings look; shown beside the form, with the actions. */
   readonly preview = input.required<SettingsPreview>();
   readonly dirty = input(false);
@@ -443,6 +447,7 @@ export class SystemSettingsFormComponent {
   protected readonly regionOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().language, this.errors().timeZone),
   );
+  protected readonly viewModeOpen = signal(false);
   protected readonly formatsOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().dateTimeFormat, this.errors().numberLocale),
   );
@@ -498,6 +503,7 @@ export class SystemSettingsFormComponent {
             : this.i18n.t('admin.settings.preview.trustedDevicesValue', { count: trustedDevices }),
       ]),
       region: describe('region', [preview.language, preview.timeZone]),
+      viewMode: describe('viewMode', [preview.viewMode]),
       formats: describe('formats', [preview.date, preview.number]),
       reports: describe('reports', [
         preview.period ? this.i18n.t('admin.settings.preview.periodValue', preview.period) : null,

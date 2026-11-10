@@ -7,7 +7,7 @@ import type { ItemIcon, ItemIconColor } from './item-icon';
  */
 export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
 
-/** Exam scope a Shield offer's charges apply to. */
+/** Challenge scope a Shield or Boost offer applies to. */
 export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
 
 /** Whether a Boost offer's multiplier is time-bound or attempt-bound. */
@@ -37,6 +37,10 @@ export interface BoostConfiguration {
   /** Only meaningful when boostMode is 'PER_EXAM'. */
   attempts?: number;
   consumptionRule?: ConsumptionRule;
+  /** Challenges the boost applies to. Optional on publish: tpi-market stores `ALL` when absent. */
+  applicableChallenges?: ApplicableChallenges;
+  /** Whether the boost also works in exams. Optional on publish: tpi-market stores `true`. */
+  usableInExams?: boolean;
 }
 
 /** Configuration shape for a LIFE offer. */
