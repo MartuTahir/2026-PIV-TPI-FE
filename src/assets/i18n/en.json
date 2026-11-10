@@ -10642,6 +10642,7 @@
     "role": {
       "BACKEND": "Runs as backend",
       "FRONTEND": "Runs as frontend",
+      "PERSISTENCE": "Stores the data in an in-memory database",
       "INLINE": "Solved in the browser"
     },
     "function": {
@@ -12701,6 +12702,7 @@
         "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed. Spent in period is what each key used between the chosen dates; each provider adds up its keys.",
         "tableCaption": "Approximate balance of each global and course key",
         "empty": "There are no active global or course keys.",
+        "noResults": "No keys match this search.",
         "notLoaded": "Not loaded",
         "topUp": "Add funds",
         "correct": "Correct balance",
@@ -19803,7 +19805,7 @@
       "presentationHint": "Look and behavior of the block inside the course.",
       "design": "Layout",
       "accentColor": "Section color",
-      "accentColorReset": "Remove the section color",
+      "accentColorReset": "Remove color",
       "collapsible": "Allow collapsing the section",
       "collapsedByDefault": "Start collapsed",
       "showDescription": "Show summary",
@@ -23153,10 +23155,6 @@
         "enabled": "Enabled",
         "disabled": "Disabled",
         "enable": "Enable {{ name }}",
-        "save": "Save goals and streaks",
-        "saving": "Saving goals and streaks…",
-        "saved": "Goal and streak settings saved.",
-        "discard": "Discard changes",
         "errorTitle": "Could not save or load streak settings"
       },
       "validation": {
@@ -38377,7 +38375,7 @@
           "csharp": ".NET server language; it can carry a frontend when the platform publishes one.",
           "angular": "Web interface in TypeScript; it needs a backend to serve it.",
           "h2": "In-memory database for a Java application.",
-          "sql-query": "A query challenge: it is the technology of the «SQL query» modality and is picked alone."
+          "sql-query": "A query challenge: it is the technology of the «SQL query» modality and is picked without other technologies."
         },
         "inlineTechnologies": {
           "default": "Language of the file the student reads; it is not run.",
