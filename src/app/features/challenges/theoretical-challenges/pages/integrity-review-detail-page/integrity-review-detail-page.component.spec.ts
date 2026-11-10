@@ -553,6 +553,57 @@ describe('IntegrityReviewDetailPageComponent', () => {
     http.verify();
   });
 
+  it('leaves out of the timeline the input that changed nothing and the tab switch of 0 s (H-37)', () => {
+    const question = detail()!.questions[0];
+    const at = '2026-10-01T10:00:00.000Z';
+    detail.update(value =>
+      value && {
+        ...value,
+        questions: [
+          {
+            ...value.questions[0],
+            events: [
+              ...value.questions[0].events,
+              { seq: 900, type: 'INPUT_DELTA', clientTs: at, data: { inserted: 0, deleted: 0, keystrokes: 0 } },
+              { seq: 901, type: 'VISIBILITY_HIDDEN', clientTs: at, data: {} },
+            ],
+          },
+          ...value.questions.slice(1),
+        ],
+      },
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(question).toBeDefined();
+    expect(text).not.toContain('Escribió 0 caracteres sin tipear');
+    expect(text).not.toContain('Salió de la pestaña durante 0 s');
+  });
+
+  it('explains that the attempt annulment waits for the open answers to be corrected (H-56)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    buttonWith(host, 'Anular intento')!.click();
+    fixture.detectChanges();
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    const reason = dialog.querySelector('textarea')!;
+    reason.value = 'Copió de un apunte del curso';
+    reason.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    buttonWith(dialog, 'Confirmar')!.click();
+    fixture.detectChanges();
+    http
+      .expectOne(req => req.method === 'PATCH')
+      .flush({ code: 'THEORY_INTEGRITY_ANNUL_NEEDS_CORRECTION' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain(
+      'Corregí primero las preguntas abiertas pendientes y volvé a anular el intento.',
+    );
+    expect(host.textContent).not.toContain('Actualizá la página');
+    http.verify();
+  });
+
   it('a 400 shows the invalid-reason message on that alert (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 

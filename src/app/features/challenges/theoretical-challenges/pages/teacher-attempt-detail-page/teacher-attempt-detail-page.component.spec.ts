@@ -192,6 +192,49 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(text()).not.toContain('Nota ajustada por el profesor');
   });
 
+  it('says where the points are saved, with a button that goes to "Corregir" (H-31)', async () => {
+    await open();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text()).toContain('Se guarda con “Corregir” al final de la página');
+    // jsdom has no layout, so the scroll is a stub the test can read.
+    const save = host.querySelector<HTMLElement>('.rectify .actions')!;
+    save.scrollIntoView = vi.fn();
+    const scroll = save.scrollIntoView;
+    host.querySelector<HTMLButtonElement>('.save-hint button')!.click();
+
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it('says which button applies the changes in the preview (H-62)', async () => {
+    await open();
+
+    ui().typePoints(1, '45');
+    fixture.detectChanges();
+
+    expect(text()).toContain('Se aplican con «Corregir», al final de la página.');
+  });
+
+  it('names the way back once, as the accessible name of its link (H-32)', async () => {
+    await open();
+
+    const back = (fixture.nativeElement as HTMLElement).querySelector('a.back');
+    expect(back?.getAttribute('aria-label')).toBe('Volver a las calificaciones');
+  });
+
+  it('shows an annulled question with its reason instead of its outcome, and the annulled attempt (H-57)', async () => {
+    const body = reviewBody({ annulled: true });
+    const questions = body['questions'] as Record<string, unknown>[];
+    questions[0]['annulled'] = true;
+    questions[0]['annulment_reason'] = 'Copió de un apunte';
+    await open(body);
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.status generic-badge')?.textContent).toContain('Anulada');
+    expect(text()).toContain('Motivo: Copió de un apunte');
+    expect(text()).toContain('Intento anulado');
+  });
+
   it('shows a generic label when the tracking page passed no student name', async () => {
     await open();
 
@@ -676,7 +719,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(() => fixture.detectChanges()).not.toThrow();
 
       expect(tabs()).toHaveLength(0);
-      expect(text()).toContain('Volver');
+      expect(text()).toContain('las calificaciones');
     });
 
     it('names the student by account when the navigation did not carry the name', async () => {
@@ -692,7 +735,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
       const back = (fixture.nativeElement as HTMLElement).querySelector('a[href*="/tracking"]');
       expect(back?.getAttribute('href')).toBe('/challenges/ch-1/tracking?cohortId=cohort-1');
-      expect(back?.textContent).toContain('Volver al seguimiento de entregas');
+      expect(back?.textContent).toContain('el seguimiento de entregas');
       expect(tabs()[1].getAttribute('href')).toContain('from=tracking');
     });
   });

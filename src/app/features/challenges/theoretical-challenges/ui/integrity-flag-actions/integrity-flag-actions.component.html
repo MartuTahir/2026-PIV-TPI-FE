@@ -58,6 +58,7 @@
     [maxLength]="maxReasonLength"
     [showCount]="true"
     [rows]="3"
-    [(value)]="reason"
+    [value]="reason()"
+    (valueChange)="onReasonChange($event)"
   />
 </generic-confirm-modal>

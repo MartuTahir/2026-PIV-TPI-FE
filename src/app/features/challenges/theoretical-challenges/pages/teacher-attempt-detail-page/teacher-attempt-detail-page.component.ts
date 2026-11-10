@@ -4,12 +4,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationError, Router, RouterLink } from '@angular/router';
@@ -278,6 +280,12 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
             }
           </section>
 
+          @if (data.annulled) {
+            <generic-callout tone="danger" [title]="'teacherAttempt.annulled.attemptTitle' | t">
+              <p>{{ 'teacherAttempt.annulled.attempt' | t }}</p>
+            </generic-callout>
+          }
+
           @if (savedNotice()) {
             <generic-callout tone="success" [title]="'teacherAttempt.savedTitle' | t">
               <p>{{ 'teacherAttempt.saved' | t }}</p>
@@ -311,9 +319,15 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                         </h3>
                         <app-statement-view class="statement" [statement]="question.statement" />
                         <div class="status">
-                          <generic-badge tone="neutral" appearance="outline" size="sm">
-                            {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
-                          </generic-badge>
+                          @if (question.annulled) {
+                            <generic-badge tone="danger" appearance="soft" size="sm">
+                              {{ 'teacherAttempt.annulled.badge' | t }}
+                            </generic-badge>
+                          } @else {
+                            <generic-badge tone="neutral" appearance="outline" size="sm">
+                              {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                            </generic-badge>
+                          }
                           <span class="points">
                             @if (question.pointsObtained !== null) {
                               {{
@@ -333,6 +347,13 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                           </span>
                         </div>
                       </header>
+
+                      @if (question.annulled) {
+                        <p class="annulled-reason">
+                          <strong>{{ 'teacherAttempt.annulled.reasonLabel' | t }}:</strong>
+                          {{ question.annulmentReason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                        </p>
+                      }
 
                       <div class="answer-box">
                         <h4 class="part-title">{{ 'teacherAttempt.studentAnswer' | t }}</h4>
@@ -378,6 +399,12 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                           (valueChange)="typePoints(question.itemVersionId, $event)"
                           [error]="pointsError(question)"
                         />
+                        <p class="save-hint">
+                          {{ 'teacherAttempt.saveHint' | t }}
+                          <generic-button variant="ghost" size="sm" (click)="goToCorrect()">
+                            {{ 'teacherAttempt.saveHintAction' | t }}
+                          </generic-button>
+                        </p>
                       } @else if (!question.correctionId) {
                         <p class="muted">{{ 'teacherAttempt.noCorrection' | t }}</p>
                       }
@@ -400,6 +427,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                 </h2>
                 @if (hasChanges()) {
                   <p class="pending" role="status">{{ 'teacherAttempt.preview.pending' | t }}</p>
+                  <p class="apply-hint">{{ 'teacherAttempt.preview.applyHint' | t }}</p>
                 }
                 @if (previewLine(); as line) {
                   <p class="preview-line" aria-live="polite">
@@ -461,7 +489,7 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                   [rows]="3"
                   [error]="reasonFieldError()"
                 />
-                <div class="actions">
+                <div class="actions" #correctActions>
                   <generic-button
                     variant="ghost"
                     [disabled]="!isDirty() || saving()"
@@ -710,6 +738,25 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
       .pending {
         color: var(--tpi-text);
         font-weight: 600;
+      }
+
+      .apply-hint,
+      .save-hint {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .save-hint {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+      }
+
+      .annulled-reason {
+        margin: 0;
+        font-size: var(--fs-small);
       }
 
       .actions {
@@ -1076,6 +1123,14 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
       effective === null || effective === undefined || centsOn100(value) !== centsOn100(effective)
     );
   });
+
+  /** The actions of the save, where the reminder of each points field sends the professor (H-31). */
+  private readonly correctActions = viewChild<ElementRef<HTMLElement>>('correctActions');
+
+  /** Scrolls to the "Corregir" button of the page, the one that saves the points typed above. */
+  protected goToCorrect(): void {
+    this.correctActions()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
   /** Whether the professor typed anything at all: the guard asks before leaving then. */
   protected readonly isDirty = computed(
