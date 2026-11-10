@@ -73,13 +73,13 @@
 ---
 
 ## Phase 5: Cross-Cutting & User Modules (`features/profile`, `features/ranking`, `features/notifications`, `features/organization`)
-- [ ] 5.1 **Profile & Git Activity**:
+- [x] 5.1 **Profile & Git Activity**:
   - Adoptar en `access-history-panel.component.ts`, `git-credentials-page.component.ts`, `git-activity-list.component.ts` y `git-group-picker.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 5.2 **Ranking, Notifications & Help Manuals**:
+- [x] 5.2 **Ranking, Notifications & Help Manuals**:
   - Adoptar en `ranking-page.component.ts`, `ranking-course-picker.component.ts`, `notifications-page.component.ts` y `help-manuals-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 5.3 **Final Platform-Wide Verification**:
+- [x] 5.3 **Final Platform-Wide Verification**:
   - Correr `npm run check:fast` en todo el repositorio.
   - Correr `npm run verify` completo (linters, design tokens, UI kit, commits).
   - Validar estado del contenedor local en hot reload.

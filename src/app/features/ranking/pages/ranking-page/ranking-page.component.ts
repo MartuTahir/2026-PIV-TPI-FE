@@ -112,6 +112,10 @@ import { RankingDetailComponent } from '../../ui/ranking-detail/ranking-detail.c
 import type { StreakInput } from '../../ui/ranking-detail/ranking-detail.component';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import {
+  buildPageSizeOptions,
+  readConfiguredDefaultPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
 import { compareText } from '../../../../core/format';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
@@ -695,8 +699,10 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly pageSize = signal(PAGE_SIZE);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  protected readonly pageSize = signal(readConfiguredDefaultPageSize() ?? PAGE_SIZE);
+  protected readonly pageSizeOptions = computed(() =>
+    buildPageSizeOptions(PAGE_SIZE_OPTIONS, this.pageSize()),
+  );
   private readonly configuredStudentView = computed(() => {
     const view = this.view();
     return view?.role === 'STUDENT' && view.visibility ? view : null;

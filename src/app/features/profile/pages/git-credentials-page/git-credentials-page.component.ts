@@ -38,6 +38,10 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import {
+  buildPageSizeOptions,
+  readConfiguredDefaultPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { LocalDateTimePipe, endOfTodayDateTimeValue } from '../../../../core/format';
@@ -173,7 +177,8 @@ export class GitCredentialsPageComponent {
 
   readonly skeletons = Array.from({ length: LIST_PAGE_SIZE }, (_, index) => index);
   readonly tab = signal<string>('credentials');
-  readonly pageSize = signal(LIST_PAGE_SIZE);
+  readonly pageSize = signal(readConfiguredDefaultPageSize() ?? LIST_PAGE_SIZE);
+  readonly pageSizeOptions = computed(() => buildPageSizeOptions([8, 16, 24, 32], this.pageSize()));
 
   readonly searchDraft = signal('');
   private readonly search = signal('');
@@ -272,7 +277,13 @@ export class GitCredentialsPageComponent {
     HttpResourceRef<PaginatedResponse<GitCredentialActivity> | undefined> | undefined
   >(undefined);
 
-  private resourceView<T>(ref: () => HttpResourceRef<T | undefined> | undefined) {
+  private resourceView<T>(ref: () => HttpResourceRef<T | undefined> | undefined): {
+    isLoading: () => boolean;
+    error: () => unknown;
+    reload: () => void;
+    value: () => T | undefined;
+    hasValue: () => boolean;
+  } {
     return {
       isLoading: (): boolean => ref()?.isLoading() ?? true,
       error: (): unknown => ref()?.error(),
@@ -719,6 +730,12 @@ export class GitCredentialsPageComponent {
 
   setPage(page: number): void {
     this.page.set(Math.max(0, page));
+  }
+
+  setPageSize(size: number): void {
+    if (!Number.isInteger(size) || size <= 0) return;
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   setGroupsTabQuery(value: string): void {

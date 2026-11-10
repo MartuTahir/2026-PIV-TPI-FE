@@ -69,6 +69,7 @@ import { InvitationListComponent } from '../../ui/invitation-list/invitation-lis
 import { InvitationManagerComponent } from '../../ui/invitation-manager/invitation-manager.component';
 import { NotificationGuideDrawerComponent } from '../../ui/notification-guide-drawer/notification-guide-drawer.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { readConfiguredDefaultPageSize } from '../../../../core/utils/persisted-page-size.util';
 
 /** Items per page, as agreed for this screen. */
 export const HISTORY_PAGE_SIZE = 10;
@@ -166,7 +167,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
 
   /** This page's own view of the history. */
   readonly feed = this.service.createFeed();
-  protected readonly pageSize = HISTORY_PAGE_SIZE;
+  protected readonly pageSize = readConfiguredDefaultPageSize() ?? HISTORY_PAGE_SIZE;
   protected readonly placeholders = [0, 1, 2, 3];
   /** Moment the relative times are counted from; refreshed with every page load. */
   protected readonly now = signal(new Date());
@@ -232,7 +233,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
       const { filters, page } = this.state();
       untracked(() => {
         this.now.set(new Date());
-        this.feed.showPage(filters, page, HISTORY_PAGE_SIZE);
+        this.feed.showPage(filters, page, this.pageSize);
       });
     });
     effect(() => {
@@ -282,7 +283,7 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   }
 
   reload(): void {
-    this.feed.showPage(this.filters(), this.page(), HISTORY_PAGE_SIZE);
+    this.feed.showPage(this.filters(), this.page(), this.pageSize);
   }
 
   /**
