@@ -15713,6 +15713,7 @@
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
         "mascot": "Mascot",
+        "viewMode": "Display mode",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
@@ -15721,7 +15722,8 @@
           "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
-          "reports": "Set the range of days shown by default in reports."
+          "reports": "Set the range of days shown by default in reports.",
+          "viewMode": "Configure the default view mode for lists and panels across the platform."
         }
       },
       "fields": {
@@ -15796,7 +15798,15 @@
         "trustedDevices": {
           "label": "Maximum devices per user",
           "hint": "How many trusted devices each user can have, from 0 to {{ max }}. At 0 the feature is turned off."
+        },
+        "viewMode": {
+          "label": "Default view mode",
+          "hint": "Sets whether platform lists and catalogs initially display as cards or as a table."
         }
+      },
+      "viewMode": {
+        "cards": "Cards",
+        "list": "Table"
       },
       "languages": {
         "es": "Español",
@@ -15828,6 +15838,7 @@
         "institutionalDomain": "Institutional domains",
         "language": "Default language",
         "timeZone": "Official time zone",
+        "viewMode": "Default view mode",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
@@ -15952,6 +15963,12 @@
           "step1": "A trusted device is a browser where someone chose «Remember this device» when signing in: for 10 days we do not ask them for the verification code. The password is always asked.",
           "step2": "Here you set how many each user can have, from 0 to 10. At 0 the feature is turned off. Until your organization sets its own value, the platform value applies.",
           "step3": "If you lower the maximum, each user loses their oldest devices. Everyone reviews and revokes their own from their profile."
+        },
+        "viewMode": {
+          "title": "Display mode",
+          "step1": "Choose whether lists and panels initially open as cards or as a table.",
+          "step2": "Users can toggle the view on any screen and their preference is remembered in their browser.",
+          "staff": "Default view mode: defines whether screens open in cards or table. Each user can toggle it freely."
         },
         "globalGit": {
           "step1": "This connection links a GitHub organization for global challenge templates.",

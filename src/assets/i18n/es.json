@@ -15713,6 +15713,7 @@
         "gitLink": "Vinculación de repositorios",
         "trustedDevices": "Dispositivos de confianza",
         "mascot": "Mascota",
+        "viewMode": "Visualización",
         "descriptions": {
           "organization": "Personalizá la identidad visual de tu institución y los dominios permitidos.",
           "organizationGit": "Conectá tu organización de GitHub para sincronizar repositorios.",
@@ -15721,7 +15722,8 @@
           "mascot": "Elegí la mascota de tu organización y dónde se muestra.",
           "region": "Configurá el idioma predeterminado y la zona horaria de la plataforma.",
           "formats": "Definí cómo se mostrarán las fechas, horas y números en los reportes, auditoría y paneles.",
-          "reports": "Configurá el rango de días que se muestra por defecto en los reportes."
+          "reports": "Configurá el rango de días que se muestra por defecto en los reportes.",
+          "viewMode": "Configurá el modo de visualización predeterminado para las listas y paneles de la plataforma."
         }
       },
       "fields": {
@@ -15796,7 +15798,15 @@
         "trustedDevices": {
           "label": "Máximo de dispositivos por usuario",
           "hint": "Cuántos dispositivos de confianza puede tener cada usuario, entre 0 y {{ max }}. Con 0 la función se desactiva."
+        },
+        "viewMode": {
+          "label": "Modo de visualización predeterminado",
+          "hint": "Define si las listas y catálogos de la plataforma se muestran inicialmente como tarjetas o como tabla."
         }
+      },
+      "viewMode": {
+        "cards": "Tarjetas",
+        "list": "Tabla"
       },
       "languages": {
         "es": "Español",
@@ -15828,6 +15838,7 @@
         "institutionalDomain": "Dominios institucionales",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
+        "viewMode": "Modo de visualización predeterminado",
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",
@@ -15952,6 +15963,12 @@
           "step1": "Un dispositivo de confianza es un navegador en el que alguien eligió «Recordar este dispositivo» al ingresar: durante 10 días no le pedimos el código de verificación. La contraseña se pide siempre.",
           "step2": "Acá definís cuántos puede tener cada usuario, de 0 a 10. Con 0 la función se apaga. Mientras tu organización no fije su valor, rige el de la plataforma.",
           "step3": "Si bajás el máximo, a cada usuario se le quitan sus dispositivos más antiguos. Cada uno revisa y revoca los suyos desde su perfil."
+        },
+        "viewMode": {
+          "title": "Modo de visualización",
+          "step1": "Elegí si las listas y los paneles se muestran inicialmente como tarjetas o como tabla.",
+          "step2": "Cada usuario puede alternar la vista en cualquier pantalla y su elección se recuerda en ese navegador.",
+          "staff": "Modo de visualización predeterminado: define si las pantallas abren en tarjetas o tabla. Cada usuario puede alternarlo según su preferencia."
         },
         "globalGit": {
           "step1": "Esta vinculación conecta una organización de GitHub para las plantillas globales de desafíos.",
