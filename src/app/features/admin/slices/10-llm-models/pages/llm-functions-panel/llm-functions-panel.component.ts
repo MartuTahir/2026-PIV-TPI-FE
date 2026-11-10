@@ -15,7 +15,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
@@ -50,6 +50,7 @@ import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -101,6 +102,18 @@ import {
 
 const VIEW_KEY = 'tpi.view.admin.llmModels';
 const CHAT_MODERATION_ID = 'CHAT_MODERATION';
+/** The code of the 409 for an evaluator another organization held (llm-service before 4.66.0). */
+const HELD_ELSEWHERE_CODE = 'CONFLICT';
+
+/** @param failure a failed call @returns the contract `code` of its problem, if it has one */
+function codeOf(failure: unknown): string | null {
+  if (failure instanceof ApiError) {
+    return failure.code;
+  }
+  const body: unknown = failure instanceof HttpErrorResponse ? failure.error : null;
+  const code = typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : null;
+  return typeof code === 'string' ? code : null;
+}
 
 /** A card of the screen: a function, or the chat moderator (no spec). */
 interface PanelItem {
@@ -884,7 +897,7 @@ export class LlmFunctionsPanelComponent {
           this.slotHolders.set(failure.droppable);
           return;
         }
-        if (proposesEvaluator && this.evaluatorMoved(toProviderProblem(failure))) {
+        if (proposesEvaluator && this.evaluatorMoved(failure)) {
           return;
         }
         this.toastProblem(
@@ -963,27 +976,29 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy('EVALUATOR', false);
-          const problem = toProviderProblem(failure);
-          if (this.evaluatorMoved(problem)) {
+          if (this.evaluatorMoved(failure)) {
             this.slotHolders.set([]);
             return;
           }
-          this.toastProblem(problem);
+          this.toastProblem(toProviderProblem(failure));
         },
       });
   }
 
   /**
    * The evaluator, its candidate or a slot changed under the screen: a 404 is a model that is gone
-   * or belongs to another organization (llm-service answers both alike), a 409 one the evaluator
-   * that changed while the admin chose. Both read the evaluator again instead of a generic failure.
+   * or belongs to another organization (llm-service answers both alike), and a 409 `CONFLICT` is
+   * the evaluator held by another organization while the admin chose (only before llm-service
+   * 4.66.0, where each organization got its own). Both read the evaluator again instead of a
+   * generic failure; any other 409 (an inactive key, the model limit) is not about the evaluator.
    *
-   * @param problem what an evaluator action failed with
+   * @param failure what an evaluator action failed with
    * @returns whether it was told here
    */
-  private evaluatorMoved(problem: ProviderProblem): boolean {
-    const gone = problem.status === 404;
-    if (!gone && (problem.status !== 409 || problem.error === 'model_limit')) {
+  private evaluatorMoved(failure: unknown): boolean {
+    const status = toProviderProblem(failure).status;
+    const gone = status === 404;
+    if (!gone && (status !== 409 || codeOf(failure) !== HELD_ELSEWHERE_CODE)) {
       return false;
     }
     this.toast.error(

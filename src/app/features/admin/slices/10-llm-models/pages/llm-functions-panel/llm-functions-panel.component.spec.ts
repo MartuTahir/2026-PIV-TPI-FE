@@ -44,9 +44,17 @@ import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
 
 /** What the interceptor throws for a ProblemDetail with that status. */
-const problem = (status: number): ApiError =>
+const problem = (status: number, code?: string): ApiError =>
   new ApiError(
-    { type: 'about:blank', title: 'x', status, detail: 'x', instance: '/x', requestId: 'r1' },
+    {
+      type: 'about:blank',
+      title: 'x',
+      status,
+      detail: 'x',
+      instance: '/x',
+      requestId: 'r1',
+      ...(code ? { code } : {}),
+    },
     null,
   );
 
@@ -1350,7 +1358,8 @@ describe('LlmFunctionsPanelComponent', () => {
 
     it('aConflictWhileProposing_saysTheEvaluatorChangedAndReadsItAgain', () => {
       render();
-      models['proposeEvaluator'].mockReturnValue(throwError(() => problem(409)));
+      // Before llm-service 4.66.0 another organization holding the evaluator answered this 409.
+      models['proposeEvaluator'].mockReturnValue(throwError(() => problem(409, 'CONFLICT')));
 
       panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
 
@@ -1360,6 +1369,21 @@ describe('LlmFunctionsPanelComponent', () => {
       );
       expect(resources['active'].reload).toHaveBeenCalled();
       expect(resources['candidate'].reload).toHaveBeenCalled();
+    });
+
+    it('anInactiveKeyWhileProposing_isNotToldAsTheEvaluatorChanging', () => {
+      render();
+      models['createEvaluatorCandidate'].mockReturnValue(
+        throwError(() => problem(409, 'LLM_CREDENTIAL_NOT_ACTIVE')),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+      );
+      expect(resources['active'].reload).not.toHaveBeenCalled();
     });
 
     it('theOtherFunctions_stillRegisterThroughModels', () => {
