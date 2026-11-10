@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CHALLENGE_RESULTS_VISIBILITY_OPTIONS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeSettings,
   resolveChallengeSettings,
@@ -204,5 +205,17 @@ describe('options that need a second attempt', () => {
     expect(result.countedAttempt).toBe('BEST');
     expect(result.maxScore).toBe(200);
     expect(edited.cooldownMinutes).toBe(30);
+  });
+});
+
+describe('results visibility options', () => {
+  it('offers only the value the engine accepts on write', () => {
+    expect([...CHALLENGE_RESULTS_VISIBILITY_OPTIONS]).toEqual(['ON_CORRECTION']);
+  });
+
+  it('defaults to an offered value', () => {
+    expect(CHALLENGE_RESULTS_VISIBILITY_OPTIONS).toContain(
+      CHALLENGE_SETTINGS_DEFAULTS.resultsVisibility,
+    );
   });
 });

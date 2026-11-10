@@ -4157,8 +4157,7 @@
         "FIRST_PASSED": "Primeiro aprovado"
       },
       "resultsVisibility": {
-        "ON_CORRECTION": "Ao corrigir",
-        "AFTER_CLOSE": "Após o prazo"
+        "ON_CORRECTION": "Ao corrigir"
       },
       "lifeAtStakePolicy": {
         "NEVER": "Nunca",
