@@ -8778,6 +8778,7 @@
         "emptyDescription": "El docente todavía no publicó cofres para este curso.",
         "errorTitle": "Error al cargar los cofres",
         "orderFailed": "No se pudo completar la apertura. Tus monedas han sido devueltas.",
+        "openFailedTitle": "No se pudo abrir el cofre",
         "orderCancelled": "La orden fue cancelada. No se debitaron monedas.",
         "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
         "confirmedTitle": "¡Compra confirmada!",

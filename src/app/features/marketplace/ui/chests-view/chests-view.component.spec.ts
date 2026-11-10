@@ -206,16 +206,19 @@ describe('ChestsViewComponent', () => {
       expect(root.querySelector('.error-text')?.textContent).toContain('límite de compras');
     });
 
-    it('emits closed from the back button, which waits while busy', () => {
-      render({ selected: CHEST, busy: true });
+    it('leaves the way back to the page header, with no back button of its own on top', () => {
+      render({ selected: CHEST });
+
+      expect(root.querySelector('.open-head')).toBeNull();
+      expect(buttonWith('Volver a los cofres')).toBeFalsy();
+    });
+
+    it('emits closed from the way back offered after a prize', () => {
+      render({ selected: CHEST, canOpen: true, wonPrize: WON });
       const closed = vi.fn();
       fixture.componentInstance.closed.subscribe(closed);
 
-      expect(root.querySelector<HTMLButtonElement>('.open-head button')!.disabled).toBe(true);
-
-      fixture.componentRef.setInput('busy', false);
-      fixture.detectChanges();
-      root.querySelector<HTMLButtonElement>('.open-head button')!.click();
+      buttonWith('Volver a los cofres')!.click();
 
       expect(closed).toHaveBeenCalledTimes(1);
     });

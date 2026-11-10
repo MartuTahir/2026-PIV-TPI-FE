@@ -8778,6 +8778,7 @@
         "emptyDescription": "The professor has not published any chests for this course yet.",
         "errorTitle": "Error loading chests",
         "orderFailed": "The opening could not be completed. Your coins have been refunded.",
+        "openFailedTitle": "Could not open the chest",
         "orderCancelled": "The order was cancelled. No coins were debited.",
         "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
         "confirmedTitle": "Purchase confirmed!",
