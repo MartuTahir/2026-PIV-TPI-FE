@@ -36,6 +36,11 @@ import { createLinkedDateRange, todayIsoDate } from '../../../../utils/date-rang
 import { RegionalFormatService } from '../../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import {
+  buildPageSizeOptions,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../../../core/utils/persisted-page-size.util';
+import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
@@ -98,6 +103,7 @@ export const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 const PEOPLE_SEARCH_MIN_CHARS = 2;
 
 export const USERS_AUDIT_VIEW_KEY = 'tpi.adminAudit.users.viewMode';
+export const USERS_AUDIT_PAGE_SIZE_KEY = 'tpi.adminAudit.users.pageSize';
 
 /**
  * Users and access tab of the audit screen: the history users-service keeps of accounts, the
@@ -183,8 +189,12 @@ export class UsersAuditPanelComponent {
   }
 
   /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
-  readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
-  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
+  readonly pageSize = signal(
+    readPersistedPageSize(USERS_AUDIT_PAGE_SIZE_KEY, USERS_AUDIT_PAGE_SIZE),
+  );
+  get pageSizeOptions(): number[] {
+    return buildPageSizeOptions(AUDIT_PAGE_SIZE_OPTIONS, this.pageSize());
+  }
   /** Modules chosen; none means every module. */
   readonly kinds = signal<string[]>([]);
   readonly period = signal(DEFAULT_PERIOD);
@@ -559,11 +569,12 @@ export class UsersAuditPanelComponent {
 
   /** Changes the rows per page and goes back to the first page: the old page number has no meaning. */
   setPageSize(size: number): void {
-    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+    if (!this.pageSizeOptions.includes(size) || size === this.pageSize()) {
       return;
     }
     this.openRowId.set(null);
     this.pageSize.set(size);
+    persistPageSize(USERS_AUDIT_PAGE_SIZE_KEY, size);
     this.page.set(0);
   }
 

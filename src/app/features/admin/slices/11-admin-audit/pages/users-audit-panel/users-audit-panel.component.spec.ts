@@ -90,6 +90,7 @@ describe('UsersAuditPanelComponent', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     lookup = { users: signal(new Map()), request: vi.fn() };
     exportService = { exportToCsv: vi.fn(), exportToJson: vi.fn() };
     TestBed.configureTestingModule({
@@ -117,6 +118,7 @@ describe('UsersAuditPanelComponent', () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     vi.useRealTimers();
     answerDirectory();
     http.verify();

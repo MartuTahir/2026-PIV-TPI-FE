@@ -135,6 +135,14 @@ describe('AdminAuditPageComponent', () => {
     request: ReturnType<typeof vi.fn>;
   };
 
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
   async function createFixture(
     state: FakeResourceState<AuditPage>,
     i18n: Provider = provideSpanishI18n(),
@@ -1232,6 +1240,30 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(fixture.componentInstance.pageSize()).toBe(AUDIT_PAGE_SIZE);
+  });
+
+  it('pageSize_usesConfiguredDefaultPageSizeWhenSet', async () => {
+    // GIVEN: default page size configured in settings
+    localStorage.setItem('tpi.pagination.defaultPageSize', '20');
+
+    // WHEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 20 } });
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(20);
+    expect(fixture.componentInstance.pageSizeOptions).toContain(20);
+  });
+
+  it('setPageSize_persistsToLocalStorage', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
+
+    // WHEN
+    fixture.componentInstance.setPageSize(25);
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(25);
+    expect(localStorage.getItem('tpi.adminAudit.pageSize')).toBe('25');
   });
 
   it('pager_fewRecords_stillShowsTheRowsPerPageSelect', async () => {

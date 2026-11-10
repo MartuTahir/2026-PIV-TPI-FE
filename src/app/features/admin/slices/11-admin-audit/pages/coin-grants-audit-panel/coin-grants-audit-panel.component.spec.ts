@@ -114,6 +114,7 @@ describe('CoinGrantsAuditPanelComponent', () => {
     Object.fromEntries(new URLSearchParams(request.request.params.toString()));
 
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [CoinGrantsAuditPanelComponent],
       providers: [
@@ -126,6 +127,10 @@ describe('CoinGrantsAuditPanelComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CoinGrantsAuditPanelComponent);
     await settle();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
   });
 
   it('asks the first page of the last seven days, with instants that carry their zone', () => {

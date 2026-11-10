@@ -39,6 +39,11 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import {
+  buildPageSizeOptions,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../../../core/utils/persisted-page-size.util';
+import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
@@ -97,6 +102,7 @@ const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 const PEOPLE_SEARCH_MIN_CHARS = 2;
 
 export const COIN_GRANTS_AUDIT_VIEW_KEY = 'tpi.adminAudit.coinGrants.viewMode';
+export const COIN_GRANTS_AUDIT_PAGE_SIZE_KEY = 'tpi.adminAudit.coinGrants.pageSize';
 
 /**
  * A course that takes an adjustment: active in Cursos and running today. One not started yet, or
@@ -189,8 +195,12 @@ export class CoinGrantsAuditPanelComponent {
     this.view.set(mode);
     persistViewMode(COIN_GRANTS_AUDIT_VIEW_KEY, mode);
   }
-  readonly pageSize = signal(COIN_GRANTS_AUDIT_PAGE_SIZE);
-  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
+  readonly pageSize = signal(
+    readPersistedPageSize(COIN_GRANTS_AUDIT_PAGE_SIZE_KEY, COIN_GRANTS_AUDIT_PAGE_SIZE),
+  );
+  get pageSizeOptions(): number[] {
+    return buildPageSizeOptions(AUDIT_PAGE_SIZE_OPTIONS, this.pageSize());
+  }
   readonly courseId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly responsibleId = linkedSignal({ source: this.scope, computation: () => '' });
   readonly studentId = linkedSignal({ source: this.scope, computation: () => '' });
@@ -478,7 +488,11 @@ export class CoinGrantsAuditPanelComponent {
   }
 
   setPageSize(size: number): void {
+    if (!this.pageSizeOptions.includes(size) || size === this.pageSize()) {
+      return;
+    }
     this.pageSize.set(size);
+    persistPageSize(COIN_GRANTS_AUDIT_PAGE_SIZE_KEY, size);
     this.page.set(0);
   }
 

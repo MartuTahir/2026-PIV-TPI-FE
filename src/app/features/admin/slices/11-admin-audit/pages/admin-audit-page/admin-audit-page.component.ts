@@ -36,6 +36,11 @@ import { TokenStoreService } from '../../../../../../core/services/token-store.s
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
+  buildPageSizeOptions,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../../../core/utils/persisted-page-size.util';
+import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
@@ -113,6 +118,7 @@ export class AuditPdfJobError extends Error {
 }
 
 export const AUDIT_VIEW_KEY = 'tpi.adminAudit.viewMode';
+export const AUDIT_PAGE_SIZE_KEY = 'tpi.adminAudit.pageSize';
 
 /**
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
@@ -287,8 +293,10 @@ export class AdminAuditPageComponent {
     persistViewMode(AUDIT_VIEW_KEY, mode);
   }
   /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
-  readonly pageSize = signal(AUDIT_PAGE_SIZE);
-  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
+  readonly pageSize = signal(readPersistedPageSize(AUDIT_PAGE_SIZE_KEY, AUDIT_PAGE_SIZE));
+  get pageSizeOptions(): number[] {
+    return buildPageSizeOptions(AUDIT_PAGE_SIZE_OPTIONS, this.pageSize());
+  }
 
   /** What the page asks for; nothing in a platform session or before the filters are known. */
   private readonly query = computed<AuditQuery | undefined>(() => {
@@ -618,11 +626,12 @@ export class AdminAuditPageComponent {
 
   /** Changes the rows per page and goes back to the first page: the old offset has no meaning. */
   setPageSize(size: number): void {
-    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+    if (!this.pageSizeOptions.includes(size) || size === this.pageSize()) {
       return;
     }
     this.closeChange();
     this.pageSize.set(size);
+    persistPageSize(AUDIT_PAGE_SIZE_KEY, size);
     this.offset.set(0);
   }
 
