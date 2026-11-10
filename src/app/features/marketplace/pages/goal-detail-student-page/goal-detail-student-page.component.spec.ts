@@ -151,7 +151,7 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('shows the benefit, the confirmed progress and the time left', () => {
-    expect(native().querySelector('app-page [role="heading"]')?.textContent).toContain(
+    expect(native().querySelector('h2.tpi-sr-only')?.textContent).toContain(
       'Escudo para el parcial',
     );
     expect(text()).toContain('Escudo dorado');
@@ -260,22 +260,31 @@ describe('GoalDetailStudentPageComponent', () => {
   it('keeps the goal title available as the detail page heading', () => {
     const longTitle = 'Escudo para el parcial integrador '.repeat(3).trim();
     show({ title: longTitle });
-    const title = native().querySelector('app-page [role="heading"]');
+    const title = native().querySelector('h2.tpi-sr-only');
     expect(title?.textContent.trim()).toBe(longTitle);
   });
 
-  it('titles the page with the goal, with the way back to the goals above it', () => {
+  it('links back to the goals saying so, with no visible title over the goal card', () => {
     show({});
 
-    // The page header of every detail screen: back link, then the title (docs/design/navigation.md).
-    const back = native().querySelector<HTMLAnchorElement>('app-page app-back-link a');
+    // The back link of the professor market screens: "Volver a …", the info card names the goal.
+    const back = native().querySelector<HTMLAnchorElement>('app-back-link a');
     expect(back?.getAttribute('href')).toContain('/goals');
-    expect(back?.textContent).toContain('Metas colaborativas');
-    expect(back?.getAttribute('aria-label')).toBe('Volver a Metas colaborativas');
-    expect(
-      native().querySelector('app-page [role="heading"]')?.classList.contains('tpi-sr-only'),
-    ).toBe(false);
-    expect(native().querySelectorAll('a.back')).toHaveLength(1);
+    expect(back?.textContent).toContain('Volver a metas');
+    expect(native().querySelector('app-page')).toBeNull();
+    expect(native().querySelector('h2.tpi-sr-only')).not.toBeNull();
+  });
+
+  it('stacks the goal and its contributors in one column and the clock and contributing in the other', () => {
+    show({});
+
+    // Each column stacks its own cards, so no card stretches to match the one beside it.
+    const classesOf = (column: string): string[] =>
+      Array.from(native().querySelectorAll(`.detail > .${column} > generic-card`)).map(
+        card => card.className.split(' ').find(c => c.endsWith('-card')) ?? '',
+      );
+    expect(classesOf('main-col')).toEqual(['info-card', 'people-card']);
+    expect(classesOf('side-col')).toEqual(['clock-card', 'contribute-card']);
   });
 
   it('tells a contributor of a failed refund goal that the coins came back', () => {
@@ -635,9 +644,7 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('keeps one heading per section under the page title', () => {
-    expect(native().querySelector('app-page [role="heading"]')?.getAttribute('aria-level')).toBe(
-      '2',
-    );
+    expect(native().querySelector('h2.tpi-sr-only')?.tagName).toBe('H2');
     const sections = Array.from(
       native().querySelectorAll('.people-card section, .contribute-card section'),
     );

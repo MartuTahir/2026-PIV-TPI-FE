@@ -182,25 +182,21 @@ describe('AuctionDetailStudentPageComponent', () => {
     );
   });
 
-  it('titles the page with the lot, with the way back to the auctions above it', async () => {
+  it('links back to the auctions saying so, with no visible title over the lot card', async () => {
     await open('auc-1');
 
-    // The page header of every detail screen: back link, then the title (docs/design/navigation.md).
-    const back = host().querySelector<HTMLAnchorElement>('app-page app-back-link a');
+    // The back link of the professor market screens: "Volver a …", the lot card names the lot.
+    const back = host().querySelector<HTMLAnchorElement>('app-back-link a');
     expect(back?.getAttribute('href')).toBe('/courses/course-prog4/market/auctions');
-    expect(back?.textContent).toContain('marketplace.misc.header.section.auctions');
-    expect(host().querySelector('app-page [role="heading"]')?.textContent).toContain(
-      'Escudo Dorado',
-    );
-    expect(host().querySelectorAll('a.back')).toHaveLength(1);
+    expect(back?.textContent).toContain('marketplace.studentAuctions.detail.back');
+    expect(host().querySelector('app-page')).toBeNull();
+    expect(host().querySelector('h2.tpi-sr-only')?.textContent).toContain('Escudo Dorado');
   });
 
   it('shows the rules, the clock, the ranking and the bid panel of the auction in the URL', async () => {
     await open('auc-1');
 
-    expect(host().querySelector('app-page [role="heading"]')?.textContent).toContain(
-      'Escudo Dorado',
-    );
+    expect(host().querySelector('h2')?.textContent).toContain('Escudo Dorado');
     expect(host().querySelector('.info-card app-auction-rules')).toBeTruthy();
     expect(host().querySelector('.clock-card app-countdown')).toBeTruthy();
     expect(host().querySelector('.clock-card .span')?.textContent).toContain(

@@ -28,7 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PageComponent } from '../../../../core/layout/page/page.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { auctionStage } from '../../data-access/auction-stage';
@@ -85,8 +85,8 @@ const STUDENT = 'marketplace.goals.student';
     GoalContributionStatusComponent,
     GoalContributorsComponent,
     MarketBenefitComponent,
+    BackLinkComponent,
     MarketHeaderComponent,
-    PageComponent,
     TPipe,
   ],
   template: `
@@ -96,58 +96,56 @@ const STUDENT = 'marketplace.goals.student';
       [showInventory]="showInventory()"
     />
 
-    <app-page
-      [title]="pageTitle()"
-      [titleLevel]="2"
-      [backLink]="listLink()"
-      [backLabel]="'marketplace.misc.header.section.goals' | t"
-    >
-      <div class="detail-page">
-        @if (goalResource.isLoading() && !goalResource.hasValue()) {
-          <div aria-busy="true">
-            <div class="loading" aria-hidden="true">
-              <generic-skeleton variant="card" />
-              <generic-skeleton variant="text" [lines]="6" />
-            </div>
+    <div class="detail-page">
+      <app-back-link [to]="listLink()" [label]="'marketplace.goals.student.detail.back' | t" />
+      @if (goalResource.isLoading() && !goalResource.hasValue()) {
+        <div aria-busy="true">
+          <div class="loading" aria-hidden="true">
+            <generic-skeleton variant="card" />
+            <generic-skeleton variant="text" [lines]="6" />
           </div>
-          <p class="tpi-sr-only" role="status">
-            {{ 'marketplace.goals.student.loadingDetail' | t }}
-          </p>
-        } @else if (notFound()) {
-          <generic-empty-state
-            [title]="'marketplace.goals.student.notFoundTitle' | t"
-            [description]="'marketplace.goals.student.notFoundDescription' | t"
-          />
-        } @else if (errorMessage(); as message) {
+        </div>
+        <p class="tpi-sr-only" role="status">
+          {{ 'marketplace.goals.student.loadingDetail' | t }}
+        </p>
+      } @else if (notFound()) {
+        <generic-empty-state
+          [title]="'marketplace.goals.student.notFoundTitle' | t"
+          [description]="'marketplace.goals.student.notFoundDescription' | t"
+        />
+      } @else if (errorMessage(); as message) {
+        <generic-callout
+          tone="danger"
+          [title]="'marketplace.goals.student.loadFailedDetailTitle' | t"
+        >
+          <p>{{ message }}</p>
+          <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
+            {{ 'marketplace.goals.student.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (goal(); as g) {
+        <h2 class="tpi-sr-only">{{ g.title }}</h2>
+
+        @if (reloadFailed()) {
           <generic-callout
-            tone="danger"
-            [title]="'marketplace.goals.student.loadFailedDetailTitle' | t"
+            tone="warning"
+            density="compact"
+            [title]="'marketplace.goals.student.reloadFailedTitle' | t"
           >
-            <p>{{ message }}</p>
+            <p>{{ 'marketplace.goals.student.reloadFailedDescription' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
               {{ 'marketplace.goals.student.retry' | t }}
             </generic-button>
           </generic-callout>
-        } @else if (goal(); as g) {
-          @if (reloadFailed()) {
-            <generic-callout
-              tone="warning"
-              density="compact"
-              [title]="'marketplace.goals.student.reloadFailedTitle' | t"
-            >
-              <p>{{ 'marketplace.goals.student.reloadFailedDescription' | t }}</p>
-              <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
-                {{ 'marketplace.goals.student.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          }
-          @if (outcome(); as o) {
-            <generic-callout [tone]="o.tone" [title]="o.titleKey | t">
-              <p>{{ o.descriptionKey | t: o.params }}</p>
-            </generic-callout>
-          }
+        }
+        @if (outcome(); as o) {
+          <generic-callout [tone]="o.tone" [title]="o.titleKey | t">
+            <p>{{ o.descriptionKey | t: o.params }}</p>
+          </generic-callout>
+        }
 
-          <div class="detail" [attr.data-stage]="stage()">
+        <div class="detail" [attr.data-stage]="stage()">
+          <div class="main-col">
             <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
               <div class="info-stack">
                 @if (benefit(); as b) {
@@ -177,13 +175,13 @@ const STUDENT = 'marketplace.goals.student';
               </div>
             </generic-card>
 
-            <generic-card
-              class="clock-card"
-              padding="md"
-              customTopAccentColor="var(--sem)"
-              fill
-              stack
-            >
+            <generic-card class="people-card" padding="md">
+              <app-goal-contributors [count]="g.contributorsCount" [mine]="g.myContribution" />
+            </generic-card>
+          </div>
+
+          <div class="side-col">
+            <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)" stack>
               <app-auction-time
                 variant="clock"
                 [showStage]="true"
@@ -194,10 +192,6 @@ const STUDENT = 'marketplace.goals.student';
               >
                 <p class="span">{{ closesLine() }}</p>
               </app-auction-time>
-            </generic-card>
-
-            <generic-card class="people-card" padding="md">
-              <app-goal-contributors [count]="g.contributorsCount" [mine]="g.myContribution" />
             </generic-card>
 
             <generic-card class="contribute-card" padding="md">
@@ -246,9 +240,9 @@ const STUDENT = 'marketplace.goals.student';
               </section>
             </generic-card>
           </div>
-        }
-      </div>
-    </app-page>
+        </div>
+      }
+    </div>
 
     @if (goal(); as g) {
       @if (pendingAmount(); as amount) {
@@ -297,12 +291,6 @@ export class GoalDetailStudentPageComponent {
   private readonly lastGoal = linkedSignal<readonly unknown[], GoalStudentView | undefined>({
     source: () => [this.courseId(), this.goalId()],
     computation: () => undefined,
-  });
-
-  /** The goal names the page; while it loads, the page is just «Meta». */
-  protected readonly pageTitle = computed(() => {
-    this.i18n.lang();
-    return this.goal()?.title ?? this.i18n.t('breadcrumb.goal');
   });
 
   readonly goal = computed<GoalStudentView | undefined>(() =>

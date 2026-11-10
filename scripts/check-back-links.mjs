@@ -49,8 +49,13 @@ const UNMIGRATED_APP_BACK_LINKS = new Set([
   'features/courses/pages/section-html-page-editor-page/section-html-page-editor-page.component.html',
   'features/harbor/pages/harbor-page/harbor-page.component.ts',
   'features/marketplace/pages/auction-detail-manage-page/auction-detail-manage-page.component.ts',
+  // The student details of the market match the professor ones: "Volver a …" and no title, since
+  // the card already names the auction, the goal or the chest.
+  'features/marketplace/pages/auction-detail-student-page/auction-detail-student-page.component.ts',
+  'features/marketplace/pages/course-chests-student-page/course-chests-student-page.component.ts',
   'features/marketplace/pages/edit-goal-page/edit-goal-page.component.ts',
   'features/marketplace/pages/goal-detail-manage-page/goal-detail-manage-page.component.ts',
+  'features/marketplace/pages/goal-detail-student-page/goal-detail-student-page.component.ts',
   'features/marketplace/pages/publish-goal-page/publish-goal-page.component.ts',
   'features/marketplace/ui/offer-editor-head/offer-editor-head.component.ts',
   'features/profile/pages/active-sessions-page/active-sessions-page.component.html',

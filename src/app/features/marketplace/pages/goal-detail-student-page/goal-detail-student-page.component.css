@@ -20,17 +20,24 @@
   gap: var(--space-4);
 }
 
-/* Progress and clock above, contributors and the contribution below; stacked on a narrow screen. */
+/* Two independent columns, as in the auction: the goal and its contributors on the left, the clock
+   and contributing on the right. Each column stacks its own cards, so no card stretches to the
+   height of the one beside it and the contributor list grows without moving the contribute panel. */
 .detail {
   --sem: var(--good);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(17.5rem, 22.5rem);
-  grid-template-areas:
-    'info clock'
-    'people contribute';
   align-items: start;
   gap: var(--space-4);
+}
+
+.main-col,
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .detail[data-stage='yellow'] {
@@ -49,29 +56,11 @@
   --sem: var(--text-muted);
 }
 
-.info-card {
-  grid-area: info;
-  align-self: stretch;
-}
-
-.clock-card {
-  grid-area: clock;
-  align-self: stretch;
-}
-
 .clock-card app-auction-time {
   display: flex;
   flex: 1;
   flex-direction: column;
   justify-content: center;
-}
-
-.people-card {
-  grid-area: people;
-}
-
-.contribute-card {
-  grid-area: contribute;
 }
 
 .info-card,
@@ -183,6 +172,8 @@
   line-height: 1.35;
 }
 
+/* One column on narrow screens: the columns dissolve and the cards go clock, goal, contribute,
+   contributors. */
 @media (width <= 900px) {
   .detail {
     grid-template-columns: minmax(0, 1fr);
@@ -191,5 +182,26 @@
       'info'
       'contribute'
       'people';
+  }
+
+  .main-col,
+  .side-col {
+    display: contents;
+  }
+
+  .info-card {
+    grid-area: info;
+  }
+
+  .clock-card {
+    grid-area: clock;
+  }
+
+  .people-card {
+    grid-area: people;
+  }
+
+  .contribute-card {
+    grid-area: contribute;
   }
 }

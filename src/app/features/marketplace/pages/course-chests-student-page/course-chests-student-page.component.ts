@@ -10,7 +10,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -24,7 +23,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PageComponent } from '../../../../core/layout/page/page.component';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
@@ -44,6 +42,7 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { chestErrorMessage, marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { marketPageSizeOptions } from '../../data-access/market-page-size';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
 import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component';
@@ -84,6 +83,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
   selector: 'app-course-chests-student-page',
   host: { 'data-market-viewport': '' },
   imports: [
+    BackLinkComponent,
     ChestsViewComponent,
     ErrorStateComponent,
     GenericEmptyState,
@@ -91,8 +91,6 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
     GenericSkeleton,
     MarketHeaderComponent,
     HelpHintComponent,
-    NgTemplateOutlet,
-    PageComponent,
     TPipe,
   ],
   template: `
@@ -104,16 +102,14 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
 
     <section class="chests-page" [attr.aria-label]="'marketplace.chests.student.title' | t">
       @if (selected(); as chest) {
-        <!-- An open chest is a detail screen: its name, with the way back to the chests above it. -->
-        <app-page
-          [title]="chest.name"
-          [titleLevel]="2"
-          [backLink]="chestsLink()"
-          [backLabel]="'marketplace.header.tabs.chests' | t"
-          [backHidden]="isBusy()"
-        >
-          <ng-container [ngTemplateOutlet]="body" />
-        </app-page>
+        <!-- While a chest opens the way back keeps its place but cannot be used. -->
+        <app-back-link
+          [class.waiting]="isBusy()"
+          [attr.inert]="isBusy() ? '' : null"
+          [to]="chestsLink()"
+          [label]="'marketplace.chests.student.back' | t"
+        />
+        <h2 class="tpi-sr-only">{{ chest.name }}</h2>
       } @else {
         <header class="page-head">
           <div class="head-text">
@@ -123,11 +119,8 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
             </div>
           </div>
         </header>
-        <ng-container [ngTemplateOutlet]="body" />
       }
-    </section>
 
-    <ng-template #body>
       @if (chestsResource.isLoading() && !chestsResource.hasValue()) {
         <div class="loading-grid">
           @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
@@ -189,7 +182,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
           }
         </app-chests-view>
       }
-    </ng-template>
+    </section>
   `,
   styleUrl: './course-chests-student-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -299,24 +299,22 @@ describe('CourseChestsStudentPageComponent', () => {
   describe('the open chest as a page of its own', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-    it('titles it with the chest, with the way back to the chests above it', () => {
+    it('links back to the chests saying so, with no visible title over the chest', () => {
       component.selectChest(mockChests[0]);
       fixture.detectChanges();
 
-      // The page header of every detail screen: back link, then the title (docs/design/navigation.md).
-      expect(root().querySelector('app-page [role="heading"]')?.textContent).toContain(
-        'Cofre Novato',
-      );
-      const back = root().querySelector<HTMLAnchorElement>('app-page app-back-link a');
-      expect(back?.textContent).toContain('Cofres');
-      expect(back?.getAttribute('aria-label')).toBe('Volver a Cofres');
+      // The back link of the professor market screens: "Volver a …", the chest names itself.
+      const back = root().querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(back?.textContent).toContain('Volver a los cofres');
       expect(back?.getAttribute('href')).toContain('/chests');
       expect(back?.getAttribute('href')).not.toContain('chest=');
+      expect(root().querySelector('.page-title')).toBeNull();
+      expect(root().querySelector('h2.tpi-sr-only')?.textContent).toContain('Cofre Novato');
       expect(root().querySelector('.open-view .open-head')).toBeNull();
     });
 
     it('keeps the list header while no chest is open', () => {
-      expect(root().querySelector('app-page')).toBeNull();
+      expect(root().querySelector('app-back-link')).toBeNull();
       expect(root().querySelector('.page-title')?.textContent).toContain('Cofres de recompensa');
     });
 
@@ -343,12 +341,19 @@ describe('CourseChestsStudentPageComponent', () => {
       expect(component.selected()?.chestId).toBe(mockChests[1].chestId);
     });
 
-    it('hides the way back while the chest is being opened', () => {
+    it('hides the way back while the chest is being opened, keeping its place', () => {
       component.selectChest(mockChests[0]);
       component.purchasing.set(true);
       fixture.detectChanges();
 
-      expect(root().querySelector('app-page app-back-link')).toBeNull();
+      const back = root().querySelector('app-back-link');
+      expect(back?.classList.contains('waiting')).toBe(true);
+      expect(back?.hasAttribute('inert')).toBe(true);
+
+      component.purchasing.set(false);
+      fixture.detectChanges();
+      expect(back?.classList.contains('waiting')).toBe(false);
+      expect(back?.hasAttribute('inert')).toBe(false);
     });
   });
 

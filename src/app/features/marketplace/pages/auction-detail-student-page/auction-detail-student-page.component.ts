@@ -23,7 +23,7 @@ import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { PageComponent } from '../../../../core/layout/page/page.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { auctionStage } from '../../data-access/auction-stage';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
@@ -86,6 +86,7 @@ export const BID_POLL_DELAYS: readonly number[] = [
     AuctionRankingComponent,
     AuctionRulesComponent,
     AuctionTimeComponent,
+    BackLinkComponent,
     ErrorStateComponent,
     GenericCallout,
     GenericCard,
@@ -94,7 +95,6 @@ export const BID_POLL_DELAYS: readonly number[] = [
     GenericSkeleton,
     MarketBenefitComponent,
     MarketHeaderComponent,
-    PageComponent,
     TPipe,
   ],
   template: `
@@ -104,105 +104,101 @@ export const BID_POLL_DELAYS: readonly number[] = [
       [showInventory]="showInventory()"
     />
 
-    <app-page
-      [title]="pageTitle()"
-      [titleLevel]="2"
-      [backLink]="listLink()"
-      [backLabel]="'marketplace.misc.header.section.auctions' | t"
-    >
-      <div class="detail-page" [attr.aria-busy]="auctionResource.isLoading()">
-        @if (auctionResource.isLoading() && !auctionResource.hasValue()) {
-          <div class="loading" aria-hidden="true">
-            <generic-skeleton variant="card" />
-            <generic-skeleton variant="card" />
-          </div>
-        } @else if (notFound()) {
-          <generic-empty-state
-            [title]="'marketplace.studentAuctions.detail.notFoundTitle' | t"
-            [description]="'marketplace.studentAuctions.detail.notFoundDescription' | t"
-          />
-        } @else if (auctionResource.error()) {
-          <app-error-state
-            [title]="'marketplace.studentAuctions.loadFailedTitle' | t"
-            [description]="'marketplace.studentAuctions.loadFailedDescription' | t"
-            [retryLabel]="'marketplace.studentAuctions.retry' | t"
-            (retry)="retry()"
-          />
-        } @else if (auction(); as a) {
-          @if (outcome(); as o) {
-            <generic-callout
-              [tone]="o.tone"
-              [live]="false"
-              [title]="'marketplace.studentAuctions.detail.result.title' | t"
-            >
-              {{ 'marketplace.studentAuctions.detail.result.' + o.key | t: { amount: o.amount } }}
-            </generic-callout>
-          }
+    <div class="detail-page" [attr.aria-busy]="auctionResource.isLoading()">
+      <app-back-link [to]="listLink()" [label]="'marketplace.studentAuctions.detail.back' | t" />
+      @if (auctionResource.isLoading() && !auctionResource.hasValue()) {
+        <div class="loading" aria-hidden="true">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+        </div>
+      } @else if (notFound()) {
+        <generic-empty-state
+          [title]="'marketplace.studentAuctions.detail.notFoundTitle' | t"
+          [description]="'marketplace.studentAuctions.detail.notFoundDescription' | t"
+        />
+      } @else if (auctionResource.error()) {
+        <app-error-state
+          [title]="'marketplace.studentAuctions.loadFailedTitle' | t"
+          [description]="'marketplace.studentAuctions.loadFailedDescription' | t"
+          [retryLabel]="'marketplace.studentAuctions.retry' | t"
+          (retry)="retry()"
+        />
+      } @else if (auction(); as a) {
+        <h2 class="tpi-sr-only">{{ lotName() }}</h2>
 
-          <div class="detail" [attr.data-stage]="stage().stage">
-            <div class="main-col">
-              <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
-                @if (benefit(); as b) {
-                  <div class="benefit-header">
-                    <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
-                  </div>
-                }
-                <app-auction-rules [auction]="a" />
-              </generic-card>
+        @if (outcome(); as o) {
+          <generic-callout
+            [tone]="o.tone"
+            [live]="false"
+            [title]="'marketplace.studentAuctions.detail.result.title' | t"
+          >
+            {{ 'marketplace.studentAuctions.detail.result.' + o.key | t: { amount: o.amount } }}
+          </generic-callout>
+        }
 
-              <generic-card class="ranking-card" padding="md">
-                <app-auction-ranking
-                  [auction]="a"
-                  [now]="now()"
-                  [myBid]="ownBidSummary()"
-                  [ranking]="ranking()"
-                />
-              </generic-card>
-            </div>
+        <div class="detail" [attr.data-stage]="stage().stage">
+          <div class="main-col">
+            <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
+              @if (benefit(); as b) {
+                <div class="benefit-header">
+                  <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
+                </div>
+              }
+              <app-auction-rules [auction]="a" />
+            </generic-card>
 
-            <div class="side-col">
-              <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)">
-                <app-auction-time variant="clock" [auction]="a" [now]="now()">
-                  <p class="span">{{ spanText() }}</p>
-                </app-auction-time>
-              </generic-card>
-
-              <generic-card class="bid-card" padding="md">
-                <app-auction-bid-panel
-                  [auction]="a"
-                  [now]="now()"
-                  [myBid]="myBidAmount()"
-                  [balance]="balance()"
-                  [isSubmitting]="submitting()"
-                  [isExcluded]="isExcluded()"
-                  (bid)="placeBid($event)"
-                  (withdraw)="requestWithdraw()"
-                />
-              </generic-card>
-            </div>
+            <generic-card class="ranking-card" padding="md">
+              <app-auction-ranking
+                [auction]="a"
+                [now]="now()"
+                [myBid]="ownBidSummary()"
+                [ranking]="ranking()"
+              />
+            </generic-card>
           </div>
 
-          @if (confirmWithdrawOpen()) {
-            <generic-confirm-modal
-              [open]="confirmWithdrawOpen()"
-              [title]="'marketplace.studentAuctions.withdrawConfirm.title' | t"
-              [message]="'marketplace.studentAuctions.withdrawConfirm.message' | t"
-              [confirmLabel]="'marketplace.studentAuctions.withdrawConfirm.confirm' | t"
-              [cancelLabel]="'common.actions.cancel' | t"
-              [destructive]="true"
-              [confirmDisabled]="submitting()"
-              (confirmed)="confirmWithdraw()"
-              (cancelled)="confirmWithdrawOpen.set(false)"
-            />
-          }
-        } @else {
-          <generic-empty-state
-            [title]="'marketplace.studentAuctions.detail.notFoundTitle' | t"
-            [description]="'marketplace.studentAuctions.detail.notFoundDescription' | t"
+          <div class="side-col">
+            <generic-card class="clock-card" padding="md" customTopAccentColor="var(--sem)">
+              <app-auction-time variant="clock" [auction]="a" [now]="now()">
+                <p class="span">{{ spanText() }}</p>
+              </app-auction-time>
+            </generic-card>
+
+            <generic-card class="bid-card" padding="md">
+              <app-auction-bid-panel
+                [auction]="a"
+                [now]="now()"
+                [myBid]="myBidAmount()"
+                [balance]="balance()"
+                [isSubmitting]="submitting()"
+                [isExcluded]="isExcluded()"
+                (bid)="placeBid($event)"
+                (withdraw)="requestWithdraw()"
+              />
+            </generic-card>
+          </div>
+        </div>
+
+        @if (confirmWithdrawOpen()) {
+          <generic-confirm-modal
+            [open]="confirmWithdrawOpen()"
+            [title]="'marketplace.studentAuctions.withdrawConfirm.title' | t"
+            [message]="'marketplace.studentAuctions.withdrawConfirm.message' | t"
+            [confirmLabel]="'marketplace.studentAuctions.withdrawConfirm.confirm' | t"
+            [cancelLabel]="'common.actions.cancel' | t"
+            [destructive]="true"
+            [confirmDisabled]="submitting()"
+            (confirmed)="confirmWithdraw()"
+            (cancelled)="confirmWithdrawOpen.set(false)"
           />
         }
-      </div>
-    </app-page>
+      } @else {
+        <generic-empty-state
+          [title]="'marketplace.studentAuctions.detail.notFoundTitle' | t"
+          [description]="'marketplace.studentAuctions.detail.notFoundDescription' | t"
+        />
+      }
+    </div>
   `,
   styleUrl: './auction-detail-student-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -258,12 +254,6 @@ export class AuctionDetailStudentPageComponent {
   protected readonly lotName = computed(() => {
     const lot = this.auction()?.lot;
     return lot?.name ?? lot?.templateId ?? '';
-  });
-
-  /** The lot names the page; while it loads, or if it has no name, the page is just «Subasta». */
-  protected readonly pageTitle = computed(() => {
-    this.i18n.lang();
-    return this.lotName() || this.i18n.t('breadcrumb.auction');
   });
 
   /** The single clock of the page: the countdown ticks from it, once a second. */
