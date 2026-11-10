@@ -5,6 +5,15 @@
     <app-field-help placement="right" field="rulesCard" />
     <span class="meta" id="based" hidden></span>
   </div>
+  @if (resultsVisibilityRetired()) {
+    <generic-callout
+      data-results-visibility-retired
+      tone="warning"
+      [title]="'challengeSettings.visibility.retiredAfterClose.title' | t"
+    >
+      {{ 'challengeSettings.visibility.retiredAfterClose.description' | t }}
+    </generic-callout>
+  }
   <div class="grid2">
     <div class="field field-grading">
       <div class="lbl">

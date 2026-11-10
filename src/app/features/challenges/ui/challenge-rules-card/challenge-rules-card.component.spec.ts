@@ -178,6 +178,24 @@ describe('ChallengeRulesCardComponent', () => {
     expect(root.querySelector('#itemsSwitch')?.textContent).not.toContain(message);
   });
 
+  describe('a stored AFTER_CLOSE', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-results-visibility-retired]');
+
+    it('warns that saving will show the results as soon as they are corrected', () => {
+      fixture.componentRef.setInput('settings', settings({ resultsVisibility: 'AFTER_CLOSE' }));
+      fixture.detectChanges();
+      expect(notice()?.textContent).toContain(
+        es.challengeSettings.visibility.retiredAfterClose.title,
+      );
+      expect(notice()?.textContent).toContain('«Al corregir»');
+    });
+
+    it('says nothing for a challenge that already shows them on correction', () => {
+      expect(notice()).toBeNull();
+    });
+  });
+
   it('preserves hidden settings while editing a visible field', () => {
     fixture.componentRef.setInput(
       'settings',

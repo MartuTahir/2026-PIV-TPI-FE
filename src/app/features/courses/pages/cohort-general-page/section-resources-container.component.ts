@@ -698,6 +698,8 @@ export class SectionResourcesContainerComponent {
           nodeTimeLimitMinutes: node.timeLimitMinutes ?? null,
           nodeUsesAi: node.usesAi ?? null,
           nodeAiRoles: node.aiRoles === undefined ? null : node.aiRoles.join(','),
+          nodeAiMode: node.aiMode ?? null,
+          nodeAgentLevel: node.agentLevel ?? null,
           nodeDifficulty: node.difficulty ?? null,
           // The node's item rules, so the intro's entry question marks what it leaves out.
           ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
