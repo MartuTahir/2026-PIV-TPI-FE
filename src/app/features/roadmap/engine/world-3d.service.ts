@@ -3,7 +3,6 @@ import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { RewardChestAura } from './reward-chest-aura';
-import { RewardChestDeck } from './reward-chest-deck';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -973,7 +972,6 @@ export class World3dService {
   private rewardChest: RewardChest | null = null;
   private rewardChestAura: RewardChestAura | null = null;
   private rewardChestAvailable = false;
-  private rewardDeck: RewardChestDeck | null = null;
   private rewardChestGeneration = 0;
   private motionPreference: MediaQueryList | null = null;
   private lastNearRewardChest = false;
@@ -1265,26 +1263,6 @@ export class World3dService {
     }
     this.rewardChest?.update(dt);
     this.rewardChestAura?.update(dt);
-  }
-
-  private disposeRewardDeck(): void {
-    this.rewardDeck?.dispose();
-    this.rewardDeck = null;
-  }
-
-  private buildRewardDeck(layout: WorldLayout): void {
-    this.disposeRewardDeck();
-    const area = layout.rewardChestArea;
-    if (!area || area.surface === 'clearing') return;
-    this.rewardDeck = new RewardChestDeck(
-      area,
-      (q, r) => this.ax(q, r),
-      this.sx,
-      this.sz,
-      this.tileTop,
-      BIOME_STYLE[this.biome].sand,
-    );
-    this.scene.add(this.rewardDeck.root);
   }
 
   /** Plays the victory opening animation of the reward chest. */
@@ -2480,7 +2458,6 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.disposeRewardChest();
-    this.disposeRewardDeck();
     this.layout = layout;
     this.nodeBarriers.dispose();
     this.barrierTargets.clear();
@@ -2742,13 +2719,7 @@ export class World3dService {
       tick();
     }
 
-    const rewardConnectionKeys = new Set(
-      layout.rewardChestArea && layout.rewardChestArea.surface !== 'clearing'
-        ? layout.rewardChestArea.connection.map(t => `${t.q},${t.r}`)
-        : [],
-    );
     for (const t of layout.roads) {
-      if (rewardConnectionKeys.has(`${t.q},${t.r}`)) continue;
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(t.model);
       m.position.set(x, tinted ? 0.02 : 0, z);
@@ -2932,7 +2903,6 @@ export class World3dService {
     this.nodeMarksSettleAt = performance.now() + 4000;
     void this.syncNodeMarks();
 
-    this.buildRewardDeck(layout);
     // One chest per world, loaded off the placement path so the GLB does not delay the modules.
     if (chestMarket) void this.addRewardChest(chestMarket);
 
@@ -7271,7 +7241,6 @@ export class World3dService {
     this.disposeRewardChest();
     this.motionPreference = null;
     this.rewardChestAvailable = false;
-    this.disposeRewardDeck();
     this.lastNearRewardChest = false;
     cancelAnimationFrame(this.raf);
 

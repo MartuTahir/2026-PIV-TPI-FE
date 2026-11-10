@@ -137,7 +137,7 @@ describe('world-gen v2 (world per section)', () => {
 
   it('continuous road network with trunk and branches from spawn to castle', () => {
     const w = genSectionWorld(section(), 'a1');
-    // The reward spur branches from accessible shore terrain, rather than the original trunk.
+    // The reward spur joins the main road at the market door.
     // The chest spur is part of the same continuous road network.
     const roadKeys = new Set(w.roads.map(r => `${r.q},${r.r}`));
     // the road starts exactly at the character's spawn
@@ -496,6 +496,7 @@ describe('world-gen v2 (world per section)', () => {
     const docks = wP.decor.filter(d => d.model.endsWith('/dock.glb'));
     expect(docks).toHaveLength(1);
     const dock = docks[0];
+    expect(wP.decor.filter(d => d.q === dock.q && d.r === dock.r)).toHaveLength(1);
     expect(dd(dock, market)).toBe(1);
     const step = NB.find(([dq, dr]) => waterKeys.has(`${dock.q + dq},${dock.r + dr}`));
     expect(step).toBeDefined();

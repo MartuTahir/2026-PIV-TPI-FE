@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { G, getRoadModelAndRot } from './auto-tiler';
 
-// Exit edges verified against the road surfaces in the unrotated KayKit meshes.
+// Base exits independently checked against shipped vertex buffers by scripts/tests/road-assets.spec.mjs.
 const modelExits: Record<string, number[]> = {
   A: [0, 3],
   B: [1, 3],

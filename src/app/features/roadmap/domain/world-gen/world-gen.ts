@@ -336,7 +336,6 @@ export interface RewardChestArea {
   chest: TileRef;
   tiles: TileRef[];
   connection: TileRef[];
-  surface: 'clearing' | 'terrace' | 'wood' | 'metal' | 'stone' | 'courtyard';
 }
 
 export function colorFor(color: string | undefined): BuildingColor {
@@ -398,15 +397,22 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   const roadEdges = new Map<string, Set<string>>();
   const roadGroups = new Map<string, string>();
-  const connect = (q1: number, r1: number, q2: number, r2: number, group: string): void => {
+  const connect = (
+    q1: number,
+    r1: number,
+    q2: number,
+    r2: number,
+    group: string,
+    preserveGroups = false,
+  ): void => {
     const k1 = key(q1, r1);
     const k2 = key(q2, r2);
     if (!roadEdges.has(k1)) roadEdges.set(k1, new Set());
     if (!roadEdges.has(k2)) roadEdges.set(k2, new Set());
     roadEdges.get(k1)!.add(k2);
     roadEdges.get(k2)!.add(k1);
-    if (!roadGroups.has(k1) || group === '__start') roadGroups.set(k1, group);
-    if (!roadGroups.has(k2) || group === '__start') roadGroups.set(k2, group);
+    if (!roadGroups.has(k1) || (!preserveGroups && group === '__start')) roadGroups.set(k1, group);
+    if (!roadGroups.has(k2) || (!preserveGroups && group === '__start')) roadGroups.set(k2, group);
   };
 
   const roads: Placed[] = [];
@@ -760,16 +766,14 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
   // Select an accessible boundary only after the original island and portals are complete.
   // The approach converts existing land to road without changing walkable connectivity.
+  const rewardOccupied = [...modules, ...attachments, ...portals, { q: endQ, r: endR }];
   const rewardChestArea = placeRewardChestArea({
     walkable: [...tiles.values(), ...roads],
-    occupied: [...modules, ...attachments, ...portals, { q: endQ, r: endR }],
+    occupied: rewardOccupied,
     spawn,
     marketDoor: mkDoor,
-    surface: 'clearing',
   });
-  const approachBlocked = new Set(
-    [...modules, ...attachments, ...portals, { q: endQ, r: endR }].map(t => key(t.q, t.r)),
-  );
+  const approachBlocked = new Set(rewardOccupied.map(t => key(t.q, t.r)));
   const shorePath = hexPath(mkDoor, rewardChestArea.entry, {
     walkable: new Set([...tiles.keys(), ...roadKeySet]),
     road: roadKeySet,
@@ -798,12 +802,12 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
   for (const k of rewardReserved) taken.add(k);
   for (const t of rewardChestArea.tiles) put(t.q, t.r);
-  const clearingKeys = new Set(rewardChestArea.tiles.map(t => key(t.q, t.r)));
   for (let i = 1; i < rewardApproach.length; i++) {
     const a = rewardApproach[i - 1];
     const b = rewardApproach[i];
-    connect(a.q, a.r, b.q, b.r, '__start');
+    connect(a.q, a.r, b.q, b.r, '__start', true);
   }
+  const roadIndices = new Map(roads.map((road, index) => [key(road.q, road.r), index]));
   for (const t of rewardApproach) {
     const k = key(t.q, t.r);
     const connections = [...(roadEdges.get(k) ?? [])].map(nk => {
@@ -812,20 +816,21 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     });
     const info = getRoadModelAndRot(connections);
     roadKeySet.add(k);
-    // Keep the clearing footprint for subsequent scenery generation; omit road underlays
+    // Keep the terrain footprint for subsequent scenery generation; omit road underlays
     // from the returned terrain instead so extending the path does not move other landmarks.
-    if (!clearingKeys.has(k)) tiles.delete(k);
     const road = {
       ...t,
       model: info.model,
       ox: 0,
       oz: 0,
       rotY: info.rotY,
-      group: '__start',
+      group: roadGroups.get(k) ?? '__start',
     };
-    const index = roads.findIndex(r => r.q === t.q && r.r === t.r);
-    if (index === -1) roads.push(road);
-    else roads[index] = road;
+    const index = roadIndices.get(k);
+    if (index === undefined) {
+      roadIndices.set(k, roads.length);
+      roads.push(road);
+    } else roads[index] = road;
   }
 
   // Reserve of outer islets
@@ -1384,13 +1389,17 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   // axis toward the water. Width matches one hex face (see PIRATE_SCALE).
   if (pirate) {
     const waterKeys = new Set(waters.map(w => key(w.q, w.r)));
-    const dockSpot = free.find(
+    const dockCandidates = free.filter(
       t =>
         dist(t.q - mkSpot.q, t.r - mkSpot.r) === 1 &&
-        !decor.some(d => d.q === t.q && d.r === t.r) &&
         NB.some(([dq, dr]) => waterKeys.has(key(t.q + dq, t.r + dr))),
     );
+    const dockSpot =
+      dockCandidates.find(t => !decor.some(d => d.q === t.q && d.r === t.r)) ?? dockCandidates[0];
     if (dockSpot) {
+      // The landmark takes priority over a generic coastal prop without reshuffling scenery.
+      const propIndex = decor.findIndex(d => d.q === dockSpot.q && d.r === dockSpot.r);
+      if (propIndex !== -1) decor.splice(propIndex, 1);
       const [dq, dr] = NB.find(([aq, ar]) => waterKeys.has(key(dockSpot.q + aq, dockSpot.r + ar)))!;
       const wq = dockSpot.q + dq;
       const wr = dockSpot.r + dr;
