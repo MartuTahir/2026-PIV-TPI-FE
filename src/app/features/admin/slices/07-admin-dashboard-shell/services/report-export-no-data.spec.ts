@@ -1,8 +1,6 @@
-import { TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { I18nPort } from '../../../../../core/i18n';
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import { ReportConfig, ReportMetric } from '../../../data-access/reports.models';
 import { exportNoComputableMetricsMessage, exportNoDataMessage } from './report-export-no-data';
@@ -55,14 +53,10 @@ function report(...metrics: ReportMetric[]): ReportConfig {
   };
 }
 
+// Plain functions: they need the Spanish dictionary, not an Angular injector.
+const i18n = spanishI18n();
+
 describe('exportNoDataMessage', () => {
-  let i18n: I18nPort;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
-    i18n = TestBed.inject(I18nPort);
-  });
-
   it('keeps the generic text for a refusal that carries nothing to explain', () => {
     expect(exportNoDataMessage(noData(), report('APPROVAL_RATE'), i18n)).toBe(GENERIC);
   });
@@ -153,16 +147,55 @@ describe('exportNoDataMessage', () => {
       ].join(' '),
     );
   });
+
+  it('ignores a metric code the catalog does not have instead of naming it', () => {
+    const message = exportNoDataMessage(
+      noData({ unavailableMetrics: ['LATE_SUBMISSIONS', 'SOME_NEW_METRIC'], minimumSample: 5 }),
+      report('LATE_SUBMISSIONS'),
+      i18n,
+    );
+
+    expect(message).toBe(
+      [
+        INTRO,
+        'Todavía no se pueden calcular estas métricas: Entregas tardías.',
+        'Quitalas del reporte o esperá a que estén disponibles.',
+      ].join(' '),
+    );
+  });
+
+  it('names a metric once when the backend repeats it', () => {
+    const message = exportNoDataMessage(
+      noData({ unavailableMetrics: ['LATE_SUBMISSIONS', 'LATE_SUBMISSIONS'], minimumSample: 5 }),
+      report('LATE_SUBMISSIONS'),
+      i18n,
+    );
+
+    expect(message).toBe(
+      [
+        INTRO,
+        'Todavía no se pueden calcular estas métricas: Entregas tardías.',
+        'Quitalas del reporte o esperá a que estén disponibles.',
+      ].join(' '),
+    );
+  });
+
+  it('keeps the generic text when the report has no metric to explain, even with a minimum sample', () => {
+    expect(exportNoDataMessage(noData({ minimumSample: 5 }), report(), i18n)).toBe(GENERIC);
+  });
+
+  it('keeps the generic text when the codes it was sent are all unknown and there is no minimum', () => {
+    expect(
+      exportNoDataMessage(
+        noData({ unavailableMetrics: ['SOME_NEW_METRIC'] }),
+        report('APPROVAL_RATE'),
+        i18n,
+      ),
+    ).toBe(GENERIC);
+  });
 });
 
 describe('exportNoComputableMetricsMessage', () => {
-  let i18n: I18nPort;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
-    i18n = TestBed.inject(I18nPort);
-  });
-
   it('names the metrics that cannot be computed instead of asking to choose one', () => {
     const message = exportNoComputableMetricsMessage(
       noMetrics({ field: 'metrics', unavailableMetrics: ['LATE_SUBMISSIONS', 'AI_TUTOR_USAGE'] }),
@@ -185,10 +218,24 @@ describe('exportNoComputableMetricsMessage', () => {
 
   it('keeps the text of the code when the list holds nothing it understands', () => {
     const message = exportNoComputableMetricsMessage(
-      noMetrics({ field: 'metrics', unavailableMetrics: [7, null] }),
+      noMetrics({ field: 'metrics', unavailableMetrics: [7, null, 'SOME_NEW_METRIC'] }),
       i18n,
     );
 
     expect(message).toBe('Elegí al menos una métrica para el reporte.');
+  });
+
+  it('names a metric once when the backend repeats it', () => {
+    const message = exportNoComputableMetricsMessage(
+      noMetrics({ field: 'metrics', unavailableMetrics: ['AI_TUTOR_USAGE', 'AI_TUTOR_USAGE'] }),
+      i18n,
+    );
+
+    expect(message).toBe(
+      [
+        'No se generó el archivo: ninguna de las métricas elegidas se puede calcular todavía (Uso del tutor IA).',
+        'Quitalas del reporte o esperá a que estén disponibles.',
+      ].join(' '),
+    );
   });
 });

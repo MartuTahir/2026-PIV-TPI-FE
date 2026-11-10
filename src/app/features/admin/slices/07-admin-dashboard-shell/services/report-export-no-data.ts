@@ -1,6 +1,6 @@
 import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
-import { metricLabel } from '../../../data-access/report-labels';
+import { METRIC_LABELS, metricLabel } from '../../../data-access/report-labels';
 import { ReportConfig, ReportMetric } from '../../../data-access/reports.models';
 import { backofficeErrorText } from '../../08-resilience-error-api/data-access/backoffice-error-text';
 import {
@@ -64,6 +64,10 @@ export function exportNoDataMessage(
   if (computable.some(isActivityMetric)) {
     reasons.push(i18n.t(`${KEYS}.activity`));
   }
+  if (reasons.length === 0) {
+    // Nothing specific to say (a report without metrics): the generic text says as much.
+    return generic;
+  }
   const advice = computable.length === 0 ? 'adviceUnavailable' : 'advice';
   return [i18n.t(`${KEYS}.intro`), ...reasons, i18n.t(`${KEYS}.${advice}`)].join(' ');
 }
@@ -98,11 +102,18 @@ function isActivityMetric(metric: ReportMetric): boolean {
   );
 }
 
-/** The metric codes of the param, in the order the backend sent them; anything else is ignored. */
+/**
+ * The metric codes of the param, each once and in the order the backend sent them. Anything that
+ * is not a code of the closed catalog is ignored, so the list can be typed as `ReportMetric`.
+ */
 function unavailableMetrics(value: unknown): ReportMetric[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is ReportMetric => typeof item === 'string')
-    : [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const known = value.filter(
+    (item): item is ReportMetric => typeof item === 'string' && Object.hasOwn(METRIC_LABELS, item),
+  );
+  return [...new Set(known)];
 }
 
 /** The minimum sample of the param: a positive whole number, or null when it did not come. */
