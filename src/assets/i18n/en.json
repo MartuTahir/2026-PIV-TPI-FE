@@ -38762,7 +38762,6 @@
         "configured": "Configured · {{ count }} questions · {{ total }} pts",
         "invalid": "Unfinished: check the points of the questions",
         "empty": "Not configured: it has no questions yet",
-        "later": "Not configured: written later",
         "generated": "Generated in the practical editor",
         "unsaved": "Generated, its content is not saved in the editor yet",
         "notGenerated": "Not generated yet"
