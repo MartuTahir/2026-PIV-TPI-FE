@@ -21,7 +21,7 @@ const KEYS = 'admin.alerts.thresholdTable';
 
 /**
  * Presentational component rendering the list/table of configurable alert thresholds.
- * Shows 10 rows per page with built-in horizontal pagination and resilient row tracking.
+ * Renders alert thresholds with configurable page sizes and resilient row tracking.
  */
 @Component({
   selector: 'app-alert-threshold-table',
@@ -35,7 +35,7 @@ export class AlertThresholdTableComponent {
   private readonly i18n = inject(I18nPort);
 
   /** Standard page size choices for the built-in pager. */
-  readonly pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS;
+  readonly pageSizeOptions = [...DEFAULT_PAGE_SIZE_OPTIONS];
 
   /** Configured alert thresholds list. */
   readonly thresholds = input<AlertThreshold[]>([]);

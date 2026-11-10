@@ -35,8 +35,6 @@ import {
 const KEYS = 'admin.alerts.manual.list';
 
 /** Rows per page, as the other admin lists. */
-export const MANUAL_ALERTS_PAGE_SIZE = DEFAULT_PAGE_SIZE;
-
 /**
  * Manual alerts already sent (#11865), newest first. A table only: the alerts are compared by
  * course, date and reach, not browsed as cards (ui-standardization §13, decision 8). Each row says
@@ -90,8 +88,8 @@ export class ManualAlertsListComponent {
   readonly sortChange = output<string>();
 
   /** Rows per page; the container owns it because it asks the backend for that many. */
-  readonly pageSize = model<number>(MANUAL_ALERTS_PAGE_SIZE);
-  protected readonly pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS;
+  readonly pageSize = model<number>(DEFAULT_PAGE_SIZE);
+  protected readonly pageSizeOptions = [...DEFAULT_PAGE_SIZE_OPTIONS];
 
   /** The container requests this zero-based window from the backend. */
   readonly page = model(0);
@@ -105,13 +103,14 @@ export class ManualAlertsListComponent {
     }
   }
 
-  /** Keep keyboard navigation at the start of the changed results. */
+  /** Applies the rows per page picked in the pager; the page starts over. */
   protected changePageSize(size: number): void {
     this.pageSize.set(size);
     this.page.set(0);
     this.focusResults();
   }
 
+  /** Keep keyboard navigation at the start of the changed results. */
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

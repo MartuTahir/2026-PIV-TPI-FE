@@ -230,10 +230,10 @@ export const MANUAL_ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
 };
 
 /** Default page size options for alerts and thresholds tables. */
-export const DEFAULT_PAGE_SIZE_OPTIONS: number[] = [10, 20, 50];
+export const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
 
 /** Default page size options for cards view. */
-export const CARDS_PAGE_SIZE_OPTIONS: number[] = [6, 12, 24];
+export const CARDS_PAGE_SIZE_OPTIONS: readonly number[] = [6, 12, 24];
 
 /** Standard default page size for alert tables and threshold tables. */
 export const DEFAULT_PAGE_SIZE = 10;

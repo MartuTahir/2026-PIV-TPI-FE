@@ -40,6 +40,7 @@ import {
   AlertThreshold,
   AlertThresholdRequest,
   CourseStudent,
+  CARDS_DEFAULT_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
   ManualAlert,
   ManualAlertRequest,
@@ -190,6 +191,8 @@ export class AlertsPageComponent {
         (a.courses?.length ?? 0) === (b.courses?.length ?? 0),
     },
   );
+  readonly activeCardsPageSize = signal<number>(CARDS_DEFAULT_PAGE_SIZE);
+  readonly activeListPageSize = signal<number>(DEFAULT_PAGE_SIZE);
   readonly manualPage = signal(0);
   readonly manualPageSize = signal<number>(DEFAULT_PAGE_SIZE);
   /**
@@ -225,8 +228,8 @@ export class AlertsPageComponent {
    */
   private readonly alertsScope = computed<string | undefined>(() => {
     if (this.activeTab() !== 'alerts') return undefined;
-    const { size, status, courseId, platform, q, indicator } = this.alertQuery();
-    return JSON.stringify([size, status, courseId, Boolean(platform), q ?? '', indicator]);
+    const { status, courseId, platform, q, indicator } = this.alertQuery();
+    return JSON.stringify([status, courseId, Boolean(platform), q ?? '', indicator]);
   });
 
   /**
