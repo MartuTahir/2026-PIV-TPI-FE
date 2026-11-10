@@ -59,6 +59,14 @@
       </generic-button>
     </generic-empty-state>
   } @else {
+    @if (organizationWithoutAi()) {
+      <generic-callout class="no-ai" tone="warning" [title]="'admin.llm.functions.noAi.title' | t">
+        <p>{{ 'admin.llm.functions.noAi.body' | t }}</p>
+        <a genericButton action variant="secondary" size="sm" routerLink="/admin/llm/providers">
+          {{ 'admin.llm.functions.noAi.action' | t }}
+        </a>
+      </generic-callout>
+    }
     <div
       class="grid"
       [class.is-list]="view() === 'list'"

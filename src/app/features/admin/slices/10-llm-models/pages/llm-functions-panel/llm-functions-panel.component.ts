@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import {
   concatMap,
   from,
@@ -31,6 +32,8 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
   GenericChatMessage,
   GenericEmptyState,
   GenericPopover,
@@ -44,9 +47,14 @@ import {
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { valueOr } from '../../../../../../core/http';
+import { errorCode } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -99,6 +107,8 @@ import {
 
 const VIEW_KEY = 'tpi.view.admin.llmModels';
 const CHAT_MODERATION_ID = 'CHAT_MODERATION';
+/** The code of the 409 for an evaluator another organization held (llm-service before 4.66.0). */
+const HELD_ELSEWHERE_CODE = 'CONFLICT';
 
 /** A card of the screen: a function, or the chat moderator (no spec). */
 interface PanelItem {
@@ -109,11 +119,7 @@ interface PanelItem {
 const orderKey = (scope: string): string => `tpi.order.admin.llmModels.${scope}`;
 
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_KEY, 'cards');
 }
 
 function savedOrder(scope: string): readonly string[] {
@@ -165,6 +171,8 @@ interface OpenFunctionChat {
     CdkDropList,
     ChatModerationCardComponent,
     GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
     GenericPopover,
@@ -172,6 +180,7 @@ interface OpenFunctionChat {
     GenericTitle,
     GenericViewToggle,
     LlmFunctionCardComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './llm-functions-panel.component.html',
@@ -408,6 +417,20 @@ export class LlmFunctionsPanelComponent {
           this.evaluatorCandidate.error(),
           ...this.singles().map(single => single.error()),
         ].some(error => !!error && !isUnassigned(error)),
+  );
+
+  /**
+   * The organization has no provider key: llm-service never lends it the key of another one, so
+   * none of its functions has AI until an admin adds one. Only once the keys were read, never
+   * while they load or when the read failed (that is the load error), and never for a course,
+   * which uses the keys of its organization when it has none of its own.
+   */
+  readonly organizationWithoutAi = computed(
+    () =>
+      this.isGlobal() &&
+      !this.cards.isLoading() &&
+      this.cards.hasValue() &&
+      this.cardList().length === 0,
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
@@ -882,6 +905,9 @@ export class LlmFunctionsPanelComponent {
           this.evaluatorPlaces.reload();
           return;
         }
+        if (proposesEvaluator && this.evaluatorMoved(failure)) {
+          return;
+        }
         this.toastProblem(
           toProviderProblem(failure),
           this.isCourse()
@@ -959,19 +985,49 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy('EVALUATOR', false);
+          if (this.evaluatorMoved(failure)) {
+            this.slotHolders.set([]);
+            return;
+          }
           this.toastProblem(toProviderProblem(failure));
         },
       });
   }
 
+  /**
+   * The evaluator, its candidate or a slot changed under the screen: a 404 is a model that is gone
+   * or belongs to another organization (llm-service answers both alike), and a 409 `CONFLICT` is
+   * the evaluator held by another organization while the admin chose (only before llm-service
+   * 4.66.0, where each organization got its own). Both read the evaluator again instead of a
+   * generic failure; any other 409 (an inactive key, the model limit) is not about the evaluator.
+   *
+   * @param failure what an evaluator action failed with
+   * @returns whether it was told here
+   */
+  private evaluatorMoved(failure: unknown): boolean {
+    const status = toProviderProblem(failure).status;
+    const gone = status === 404;
+    if (!gone && (status !== 409 || errorCode(failure) !== HELD_ELSEWHERE_CODE)) {
+      return false;
+    }
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.i18n.t(
+        gone
+          ? 'admin.llm.functions.errors.evaluatorGone'
+          : 'admin.llm.functions.errors.evaluatorChanged',
+      ),
+    );
+    this.activeEvaluator.reload();
+    this.evaluatorCandidate.reload();
+    this.cards.reload();
+    return true;
+  }
+
   /** @param mode cards or list */
   setView(mode: ViewMode): void {
     this.view.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // The view is only a convenience: without storage it lasts until the page is reloaded.
-    }
+    persistViewMode(VIEW_KEY, mode);
   }
 
   /** @param event a card dropped in its new place */

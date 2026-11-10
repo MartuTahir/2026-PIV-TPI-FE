@@ -89,6 +89,8 @@ import {
   zoneOffset,
 } from '../../data-access/system-settings-form';
 import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices-settings.service';
+import { ViewModeSettingsService } from '../../data-access/view-mode-settings.service';
+import { ViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,
@@ -109,7 +111,7 @@ type OrganizationGitView = OrganizationGitField & { detail: string };
  */
 interface SaveResult {
   change: SettingChange | null;
-  target: 'setting' | 'gitLink' | 'mascot' | 'trustedDevices';
+  target: 'setting' | 'gitLink' | 'mascot' | 'trustedDevices' | 'viewMode';
   error: unknown;
 }
 
@@ -154,6 +156,7 @@ const FIELD_LABEL_KEYS: Record<keyof SystemSettingsDraft, string> = {
   reportLimits: 'admin.settings.groups.reports',
   institutionalDomains: 'admin.settings.fields.institutionalDomain.label',
   institutionalDomain: 'admin.settings.fields.institutionalDomain.label',
+  viewMode: 'admin.settings.fields.viewMode.label',
 };
 
 /** Locale of the date previews: month and am/pm names follow the drafted language. */
@@ -225,6 +228,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly organizationScope = inject(OrganizationScopedStorageService).scope;
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
+  private readonly viewModeService = inject(ViewModeSettingsService);
   private readonly i18n = inject(I18nPort);
   /** Dictionary loads are serialized so an older selection cannot finish last. */
   private languageChange: Promise<void> = Promise.resolve();
@@ -420,6 +424,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     'region',
     'formats',
     'reports',
+    'viewMode',
   ]);
 
   /** Help of the screen, beside its heading; the groups' helps live in the form. */
@@ -442,7 +447,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     computation: (source, previous) =>
       previous?.source.scope === source.scope
         ? rebaseDraft(previous.value, previous.source.settings, source.settings)
-        : toDraft(source.settings),
+        : toDraft(source.settings, this.viewModeService.currentDefaultMode()),
   });
 
   /**
@@ -686,12 +691,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly pendingFields = computed(() => dirtyFields(this.draft(), this.settingsValues()));
 
+  private readonly viewModeDirty = computed(
+    () => this.draft().viewMode !== this.viewModeService.currentDefaultMode(),
+  );
+
   protected readonly dirty = computed(
     () =>
       this.pendingFields().length > 0 ||
       this.gitLinkDirty() ||
       this.mascotDirty() ||
-      this.trustedDevicesDirty(),
+      this.trustedDevicesDirty() ||
+      this.viewModeDirty(),
   );
 
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
@@ -700,6 +710,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     if (this.gitLinkDirty()) names.push(this.i18n.t(GIT_LINK_LABEL_KEY));
     if (this.mascotDirty()) names.push(this.i18n.t(MASCOT_LABEL_KEY));
     if (this.trustedDevicesDirty()) names.push(this.i18n.t(TRUSTED_DEVICES_LABEL_KEY));
+    if (this.viewModeDirty()) names.push(this.i18n.t(FIELD_LABEL_KEYS.viewMode));
     if (names.length === 0) return '';
     const list =
       names.length === 1
@@ -757,8 +768,14 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       mascot: this.canManageOrganizationMascot() ? this.mascotDraft() : null,
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
+      viewMode: this.i18n.t('admin.settings.viewMode.' + draft.viewMode),
     };
   });
+
+  protected readonly viewModeOptions = computed<GenericSelectOption[]>(() => [
+    { value: 'cards', label: this.i18n.t('admin.settings.viewMode.cards') },
+    { value: 'list', label: this.i18n.t('admin.settings.viewMode.list') },
+  ]);
 
   protected readonly languageOptions = computed<GenericSelectOption[]>(() =>
     withCurrent(SUPPORTED_LANGUAGES, this.draft().language).map(language => ({
@@ -1014,7 +1031,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onFieldChange({ field, value }: SettingFieldChange): void {
-    this.draft.update(draft => ({ ...draft, [field]: value }));
+    if (field === 'viewMode') {
+      this.draft.update(draft => ({ ...draft, viewMode: value as ViewMode }));
+    } else {
+      this.draft.update(draft => ({ ...draft, [field]: value }));
+    }
     if (field === 'language' && isSupportedLang(value)) {
       this.languageChange = this.languageChange
         .then(() => this.i18n.setLang(value))
@@ -1077,7 +1098,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected discard(): void {
-    this.draft.set(toDraft(this.settingsValues()));
+    this.draft.set(toDraft(this.settingsValues(), this.viewModeService.currentDefaultMode()));
     if (this.gitLinkSettings.hasValue()) {
       this.gitLinkDraft.set(this.gitLinkSettings.value().gitLinkRequired);
     }
@@ -1115,7 +1136,8 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       changedSettings(this.draft(), this.settingsValues()).length === 0 &&
       !this.gitLinkDirty() &&
       !this.mascotDirty() &&
-      !this.trustedDevicesDirty()
+      !this.trustedDevicesDirty() &&
+      !this.viewModeDirty()
     ) {
       return;
     }
@@ -1225,6 +1247,17 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           map((): SaveResult => ({ change: null, target: 'trustedDevices', error: null })),
           catchError((error: unknown) =>
             of<SaveResult>({ change: null, target: 'trustedDevices', error }),
+          ),
+        ),
+      );
+    }
+    if (this.viewModeDirty()) {
+      const mode = this.draft().viewMode;
+      requests.push(
+        this.viewModeService.update(mode).pipe(
+          map((): SaveResult => ({ change: null, target: 'viewMode', error: null })),
+          catchError((error: unknown) =>
+            of<SaveResult>({ change: null, target: 'viewMode', error }),
           ),
         ),
       );

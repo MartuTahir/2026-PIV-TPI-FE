@@ -36,6 +36,10 @@ import {
 import { EvaluatorSlot } from '../../../admin/slices/10-llm-models/data-access/evaluator-slots';
 import { FUNCTION_OF_USE } from '../../../admin/slices/10-llm-models/data-access/personal-key-uses';
 import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+import {
   CourseFunctionState,
   LlmFunctionCardComponent,
 } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
@@ -44,11 +48,7 @@ const VIEW_KEY = 'tpi.view.courses.aiModels';
 const ORDER_KEY = 'tpi.order.courses.aiModels';
 
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_KEY, 'cards');
 }
 
 function savedOrder(): readonly string[] {
@@ -143,11 +143,7 @@ export class CourseAiModelsComponent {
   /** @param mode cards or list */
   setView(mode: ViewMode): void {
     this.view.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // The view is only a convenience: without storage it lasts until the page is reloaded.
-    }
+    persistViewMode(VIEW_KEY, mode);
   }
 
   /** @param event a card dropped in its new place */

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { CHALLENGE_SETTINGS_DEFAULTS, ChallengeSettings } from '../../types/challenge-settings';
@@ -177,6 +178,24 @@ describe('ChallengeRulesCardComponent', () => {
     expect(root.querySelector('#itemsSwitch')?.textContent).not.toContain(message);
   });
 
+  describe('a stored AFTER_CLOSE', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-results-visibility-retired]');
+
+    it('warns that saving will show the results as soon as they are corrected', () => {
+      fixture.componentRef.setInput('settings', settings({ resultsVisibility: 'AFTER_CLOSE' }));
+      fixture.detectChanges();
+      expect(notice()?.textContent).toContain(
+        es.challengeSettings.visibility.retiredAfterClose.title,
+      );
+      expect(notice()?.textContent).toContain('«Al corregir»');
+    });
+
+    it('says nothing for a challenge that already shows them on correction', () => {
+      expect(notice()).toBeNull();
+    });
+  });
+
   it('preserves hidden settings while editing a visible field', () => {
     fixture.componentRef.setInput(
       'settings',
@@ -260,10 +279,65 @@ describe('ChallengeRulesCardComponent', () => {
   });
 
   it('allows empty settings without reporting an error', () => {
-    fixture.componentRef.setInput('settings', settings({ timeLimitMinutes: null }));
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ timeLimitMinutes: null, llmAllowed: false }),
+    );
 
     expect(component.errors()).toEqual({});
     expect(component.hasErrors()).toBe(false);
+  });
+
+  describe('exam AI ceiling', () => {
+    const cards = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
+
+    it('asks for the ceiling, with none chosen, once the challenge allows the AI', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.detectChanges();
+
+      expect(cards()).not.toBeNull();
+      expect(component.ceilingOptions().map(option => option.value)).toEqual([
+        'NONE',
+        'SOCRATIC_TUTOR',
+        'ASSISTED',
+        'AGENT',
+      ]);
+      expect(cards()?.querySelector('input:checked')).toBeNull();
+      expect(component.errors()['assessmentAiCeiling']).toBe(
+        es.challengeCreate.rules.aiCeilingRequired,
+      );
+      expect(component.hasErrors()).toBe(true);
+    });
+
+    it('is valid once a ceiling is chosen and writes it into the settings', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      fixture.detectChanges();
+
+      component.setCeiling('ASSISTED');
+
+      expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
+      expect(component.errors()['assessmentAiCeiling']).toBeUndefined();
+      expect(component.hasErrors()).toBe(false);
+    });
+
+    it('ignores a value that is not one of the four ceilings', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+
+      component.setCeiling('FULL');
+      component.setCeiling(undefined);
+
+      expect(component.settings().assessmentAiCeiling).toBeUndefined();
+    });
+
+    it('does not ask for it while the challenge does not allow the AI', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: false }));
+      fixture.detectChanges();
+
+      expect(cards()).toBeNull();
+      expect(component.errors()['assessmentAiCeiling']).toBeUndefined();
+    });
   });
 
   describe('AI usage block', () => {

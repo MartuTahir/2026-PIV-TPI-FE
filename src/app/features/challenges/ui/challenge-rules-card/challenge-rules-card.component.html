@@ -5,6 +5,15 @@
     <app-field-help placement="right" field="rulesCard" />
     <span class="meta" id="based" hidden></span>
   </div>
+  @if (resultsVisibilityRetired()) {
+    <generic-callout
+      data-results-visibility-retired
+      tone="warning"
+      [title]="'challengeSettings.visibility.retiredAfterClose.title' | t"
+    >
+      {{ 'challengeSettings.visibility.retiredAfterClose.description' | t }}
+    </generic-callout>
+  }
   <div class="grid2">
     <div class="field field-grading">
       <div class="lbl">
@@ -245,6 +254,22 @@
               [disabled]="fieldDisabled('ai') || aiLocked()"
               [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
             />
+          </div>
+        }
+        @if (asksCeiling()) {
+          <div class="ai-ceiling">
+            <generic-option-cards
+              name="assessment-ai-ceiling"
+              density="compact"
+              [label]="'challengeCreate.rules.aiCeilingLabel' | t"
+              [options]="ceilingOptions()"
+              [value]="settings().assessmentAiCeiling ?? undefined"
+              (valueChange)="setCeiling($event)"
+            />
+            <app-field-help placement="right" field="assessmentAiCeiling" />
+            @if (errors()['assessmentAiCeiling']; as ceilingError) {
+              <p class="err" id="aiCeilingError" role="status">{{ ceilingError }}</p>
+            }
           </div>
         }
         <!-- The live region stays in the page, so a notice that appears later is announced. -->

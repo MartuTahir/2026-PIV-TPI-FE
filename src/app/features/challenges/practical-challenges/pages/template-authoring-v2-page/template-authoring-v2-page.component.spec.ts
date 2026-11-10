@@ -2029,6 +2029,139 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
+  describe('a save opened from Contenido', () => {
+    const openFromContent = (): void => {
+      params.next(
+        convertToParamMap({
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          sectionId: SECTION_ID,
+          returnUrl: RETURN_URL,
+          nodeUnitId: 'unit-7',
+          returnTo: 'content',
+        }),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const button = (testId: string): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
+
+    it('hides the back-to-content button the dialog replaces', async () => {
+      openFromContent();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.opensFromContent()).toBe(true);
+      expect(button('exit-without-saving')).toBeNull();
+    });
+
+    it('asks whether to stay or leave once the commit lands', () => {
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      // The commit landed: nothing is dirty, so leaving needs no confirmation; the dialog asks.
+      expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+      expect(fixture.componentInstance.postCommitOpen()).toBe(true);
+      expect(button('after-commit-stay')).not.toBeNull();
+      expect(button('after-commit-leave')).not.toBeNull();
+    });
+
+    it('keeps editing, with the editor exactly as it was, when staying', () => {
+      const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      button('after-commit-stay')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.draftFiles()).toEqual([
+        { path: 'Main.java', content: 'class Main { int answer = 42; }' },
+      ]);
+    });
+
+    it('closes the dialog on Escape, as staying does', () => {
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+    });
+
+    it('leaves to Contenido, the destination the removed button had, when leaving', () => {
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      button('after-commit-leave')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(navigateByUrl.mock.calls[0][0].toString()).toBe(
+        `${RETURN_URL}?editedChallenge=challenge-1`,
+      );
+    });
+
+    it('shows no dialog when the commit fails, only the error as before', () => {
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('down')));
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+      expect(button('after-commit-leave')).toBeNull();
+      expect(fixture.componentInstance.saveError()).toBeTruthy();
+    });
+
+    const otherEntries: readonly (readonly [string, Record<string, string>])[] = [
+      [
+        'the course',
+        {
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          sectionId: SECTION_ID,
+          returnUrl: RETURN_URL,
+        },
+      ],
+      ['the catalog', {}],
+    ];
+    for (const [entry, query] of otherEntries) {
+      it(`shows no dialog after a commit when the editor opened from ${entry}`, () => {
+        params.next(convertToParamMap(query));
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: 'Main.java', content: 'class Main {}' }]);
+        fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+        saveWithPrompt();
+        fixture.detectChanges();
+
+        // The header exit is still there, so the commit lands without asking where to go.
+        expect(fixture.componentInstance.opensFromContent()).toBe(false);
+        expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+        expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+        expect(button('after-commit-leave')).toBeNull();
+      });
+    }
+  });
+
   describe('commit message before a file save', () => {
     const popoverPanel = (): HTMLElement | null =>
       document.body.querySelector<HTMLElement>('.tpi-popover-panel[role="dialog"]');
@@ -3040,7 +3173,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const renderRefactoring = (
       files = [
         { path: 'Main.java', content: 'class Main {}' },
-        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/PrivateTest.java',
+          content: 'class PrivateTest {}',
+        },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
       ],
     ): void => {
@@ -3125,6 +3261,44 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isRefactoring()).toBe(true);
       expect(page().querySelector('[data-testid="refactoring-baseline"]')).not.toBeNull();
       expect(page().querySelector('[data-testid="action-group-tests"]')).toBeNull();
+    });
+
+    it('uses the backend component root of a stack challenge', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        type: 'REFACTORING',
+        stackId: 'spring-boot',
+        componentsLayout: true,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.backendRoot()).toBe('components/api');
+    });
+
+    it('detects a legacy stack tree under the backend component root', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        type: 'REFACTORING',
+        stackId: 'spring-boot',
+        componentsLayout: false,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.backendRoot()).toBe('components/api');
     });
 
     it('tells the mandatory panel what the starter run is and the thresholds of the draft', () => {
@@ -3652,7 +3826,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
       expect(previewFiles).toEqual([
         { path: 'Main.java', content: 'class Main {}' },
-        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/PrivateTest.java',
+          content: 'class PrivateTest {}',
+        },
         { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
       ]);
       expect(typeof previewSignature).toBe('string');
@@ -3676,6 +3853,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'README.md', content: '# Starter' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+          content: 'class MainTest {}',
+        },
       ]);
 
       fixture.componentInstance.rerunRefactoringBaseline();
@@ -3684,9 +3865,19 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewFiles).toEqual([
         { path: 'Main.java', content: 'class Main {}' },
         { path: 'README.md', content: '# Starter' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+          content: 'class MainTest {}',
+        },
       ]);
       expect(previewSignature).toBe(
-        draftFilesSignature([{ path: 'Main.java', content: 'class Main {}' }]),
+        draftFilesSignature([
+          { path: 'Main.java', content: 'class Main {}' },
+          {
+            path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java',
+            content: 'class MainTest {}',
+          },
+        ]),
       );
     });
 

@@ -214,6 +214,39 @@ describe('AdminAuditPageComponent', () => {
     );
   }
 
+  it('sortNotApplied_showsAnInformationalNotice_andClearsItAfterASuccessfulSort', async () => {
+    await createFixture({
+      value: { items: [entry], total: 1, nextOffset: null, sortApplied: false },
+    });
+
+    const notice = element().querySelector('generic-callout[tone="info"]');
+    expect(notice?.textContent).toContain(
+      spanishI18n().t('admin.backoffice.audit.page.sortUnavailable'),
+    );
+    expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+
+    resource.setValue({ items: [entry], total: 1, nextOffset: null, sortApplied: true });
+    fixture.detectChanges();
+    expect(element().querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
+  it('sortAppliedMissing_doesNotShowAFallbackNotice', async () => {
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    expect(element().querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
+  it('sortNotApplied_englishActive_showsTheTranslatedNotice', async () => {
+    await createFixture(
+      { value: { items: [entry], total: 1, nextOffset: null, sortApplied: false } },
+      provideEnglishI18n(),
+    );
+
+    expect(element().querySelector('generic-callout[tone="info"]')?.textContent).toContain(
+      englishI18n().t('admin.backoffice.audit.page.sortUnavailable'),
+    );
+  });
+
   it('init_firstLoad_queriesTheFirstPageOfTheLast7DaysTheBarShows', async () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true });

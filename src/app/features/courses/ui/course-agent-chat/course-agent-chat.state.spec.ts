@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { AgentChatMessage } from '../../data-access/agent-chat.models';
+import { AGENT_CHAT_MAX_SOURCES, AgentChatMessage } from '../../data-access/agent-chat.models';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
 const message = (id: string, role: 'student' | 'agent'): AgentChatMessage => ({
@@ -27,7 +27,7 @@ describe('AgentChatState', () => {
   it('appends the turn and takes one question off', () => {
     const chat = state();
     chat.setDraft(' Hola ');
-    expect(chat.begin()).toEqual({ text: 'Hola', key: 'key-1' });
+    expect(chat.begin()).toEqual({ text: 'Hola', key: 'key-1', documentIds: undefined });
     expect(chat.canSend()).toBe(false);
 
     chat.succeed({ question: message('q', 'student'), reply: message('r', 'agent') });
@@ -181,5 +181,172 @@ describe('agentChatFailure', () => {
     [httpError(0), 'failed'],
   ])('maps %o to %s', (error, failure) => {
     expect(agentChatFailure(error)).toBe(failure);
+  });
+  describe('sources', () => {
+    const sources = [
+      { id: 'd1', name: 'pilas.pdf', unit: 'Unidad 1' },
+      { id: 'd2', name: 'colas.pdf', unit: null },
+    ];
+
+    it('ticks every source and asks with all the material while all are ticked', () => {
+      const chat = state();
+      chat.loadSources(sources);
+
+      expect(chat.selectedCount()).toBe(2);
+      expect(chat.documentIds()).toBeUndefined();
+      chat.setDraft('Hola');
+      expect(chat.begin()?.documentIds).toBeUndefined();
+    });
+
+    it('asks only from the ticked ones, and not at all with none ticked', () => {
+      const chat = state();
+      chat.loadSources(sources);
+      chat.setSource('d2', false);
+      expect(chat.documentIds()).toEqual(['d1']);
+
+      chat.setAllSources(false);
+      chat.setDraft('Hola');
+      expect(chat.noSourceSelected()).toBe(true);
+      expect(chat.canSend()).toBe(false);
+      expect(chat.begin()).toBeNull();
+
+      chat.setAllSources(true);
+      expect(chat.noSourceSelected()).toBe(false);
+      expect(chat.canSend()).toBe(true);
+    });
+
+    it('without sources to pick, nothing blocks the question', () => {
+      const chat = state();
+      chat.setDraft('Hola');
+      expect(chat.noSourceSelected()).toBe(false);
+      expect(chat.begin()?.documentIds).toBeUndefined();
+    });
+
+    it('keeps the unticked ones still there and forgets the rest', () => {
+      const chat = state();
+      chat.loadSources(sources, ['d2', 'gone']);
+      expect([...chat.unselected()]).toEqual(['d2']);
+
+      chat.loadSources([sources[0]]);
+      expect(chat.unselected().size).toBe(0);
+    });
+
+    it('forgets nothing when the list comes back empty', () => {
+      const chat = state();
+      chat.loadSources(sources, ['d2']);
+      chat.loadSources([]);
+      expect([...chat.unselected()]).toEqual(['d2']);
+      expect(chat.noSourceSelected()).toBe(false);
+
+      chat.loadSources(sources);
+      expect([...chat.unselected()]).toEqual(['d2']);
+    });
+
+    it('maps a rejected document_ids to its own failure, dismissed by picking', () => {
+      const rejected = new HttpErrorResponse({
+        status: 400,
+        error: { code: 'VALIDATION_ERROR', errors: [{ field: 'documentIds', code: 'X' }] },
+      });
+      expect(agentChatFailure(rejected)).toBe('tooManySources');
+      expect(agentChatFailure(httpError(400, 'VALIDATION_ERROR'))).toBe('blocked');
+
+      const chat = state();
+      chat.loadSources(sources);
+      chat.setDraft('Hola');
+      chat.begin();
+      chat.fail('tooManySources');
+      expect(chat.pending()).toBeNull();
+      chat.setSource('d1', false);
+      expect(chat.failure()).toBeNull();
+    });
+
+    it('makes other sources another question, with another key', () => {
+      const chat = state();
+      chat.loadSources(sources);
+      chat.setDraft('Hola');
+      chat.begin();
+      chat.fail('failed');
+
+      expect(chat.begin()?.key).toBe('key-1');
+      chat.fail('failed');
+      chat.setSource('d2', false);
+      expect(chat.begin()).toEqual({ text: 'Hola', key: 'key-2', documentIds: ['d1'] });
+    });
+
+    it('maps no available source to its own failure, without retry, dismissed by picking', () => {
+      const chat = state();
+      chat.loadSources(sources);
+      expect(agentChatFailure(httpError(422, 'LLM_AGENT_CHAT_NO_SOURCES'))).toBe('noSources');
+      chat.setDraft('Hola');
+      chat.begin();
+      chat.fail('noSources');
+
+      expect(chat.pending()).toBeNull();
+      expect(chat.canRetry()).toBe(false);
+      chat.setSource('d1', true);
+      expect(chat.failure()).toBeNull();
+    });
+
+    it('drops the "pick at least one" notice when the reloaded list leaves a source ticked', () => {
+      const chat = state();
+      chat.loadSources(sources, ['d2']);
+      chat.setDraft('Hola');
+      chat.begin();
+      chat.fail('noSources');
+
+      // d1 is gone: d2 is still unticked, so the notice stays.
+      chat.loadSources([sources[1]]);
+      expect(chat.failure()).toBe('noSources');
+
+      // A new source comes in ticked: there is one to ask from now.
+      chat.loadSources([sources[1], { id: 'd3', name: 'arboles.pdf', unit: null }]);
+      expect(chat.failure()).toBeNull();
+    });
+
+    it('holds the question back while the list of sources is on its way', () => {
+      const chat = state();
+      chat.sourcesStatus.set('loading');
+      chat.setDraft('Hola');
+      expect(chat.canSend()).toBe(false);
+      expect(chat.begin()).toBeNull();
+
+      chat.sourcesStatus.set('unavailable');
+      expect(chat.canSend()).toBe(true);
+
+      chat.begin();
+      chat.fail('failed');
+      chat.sourcesStatus.set('loading');
+      expect(chat.canRetry()).toBe(false);
+    });
+
+    it('holds the question back with more ticked sources than a question takes', () => {
+      const chat = state();
+      const many = Array.from({ length: AGENT_CHAT_MAX_SOURCES + 2 }, (_, i) => ({
+        id: `d${i}`,
+        name: `${i}.pdf`,
+        unit: null,
+      }));
+      chat.loadSources(many, ['d0']);
+      chat.setDraft('Hola');
+      expect(chat.tooManySources()).toBe(true);
+      expect(chat.canSend()).toBe(false);
+      expect(chat.begin()).toBeNull();
+
+      // All ticked goes without the field: nothing to limit.
+      chat.setAllSources(true);
+      expect(chat.tooManySources()).toBe(false);
+      chat.setSource('d1', false);
+      chat.setSource('d2', false);
+      expect(chat.documentIds()).toHaveLength(AGENT_CHAT_MAX_SOURCES);
+      expect(chat.canSend()).toBe(true);
+    });
+
+    it('forgets the sources on a change of course', () => {
+      const chat = state();
+      chat.loadSources(sources, ['d1']);
+      chat.reset();
+      expect(chat.sources()).toEqual([]);
+      expect(chat.unselected().size).toBe(0);
+    });
   });
 });

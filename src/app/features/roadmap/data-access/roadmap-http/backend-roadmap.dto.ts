@@ -104,6 +104,10 @@ export interface BackendNodeResponse {
    * override: the decision goes back to the challenge and the cohort.
    */
   usesAi?: boolean | null;
+  /** How the AI helps when the node uses it (`ai_mode`): `TUTOR` or `AGENT`. */
+  aiMode?: string | null;
+  /** How far the agent goes (`agent_level`): `ASSISTED` or `AGENTIC`; only with `AGENT`. */
+  agentLevel?: string | null;
   /**
    * Assistants the node asks for (`ai_roles`): `TUTOR`, `CORRECTOR` or both. `null` means no
    * override (the challenge's own); an empty list means none.
@@ -258,6 +262,10 @@ export interface BackendAvailabilityRequest {
  */
 export interface BackendAiUsageRequest {
   usesAi: boolean | null;
+  /** `TUTOR` or `AGENT`; required with `uses_ai: true`, `null` otherwise. */
+  aiMode: string | null;
+  /** `ASSISTED` or `AGENTIC`; required with `AGENT`, `null` otherwise. */
+  agentLevel: string | null;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */
