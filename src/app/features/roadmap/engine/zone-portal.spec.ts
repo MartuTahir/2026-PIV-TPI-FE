@@ -1,25 +1,80 @@
 import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { buildPortal, portalLabel } from './zone-portal';
+import { WORLD_BIOMES, type Biome } from '../domain/world-gen/world-gen';
+import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+
+/** Meshes and point clouds of a portal: what it costs to draw. */
+function drawables(group: THREE.Object3D): THREE.Object3D[] {
+  const found: THREE.Object3D[] = [];
+  group.traverse(object => {
+    if ((object as THREE.Mesh).isMesh || (object as THREE.Points).isPoints) found.push(object);
+  });
+  return found;
+}
 
 describe('zone portal (HU-58)', () => {
-  it('stands on two pillars with a ring and a swirling core', () => {
+  it('stands a structure around a surface with a glowing edge and a state gem', () => {
     const portal = buildPortal('open');
 
     expect(portal.group.name).toBe('zone-portal');
     expect(portal.group.children).toContain(portal.core);
+    for (const part of ['zone-portal-lit', 'zone-portal-rim', 'zone-portal-gem']) {
+      expect(portal.group.getObjectByName(part)).toBeTruthy();
+    }
     expect(portal.group.getObjectByName('zone-portal-bar')).toBeUndefined();
   });
 
-  it('bars a locked portal', () => {
-    expect(buildPortal('locked').group.getObjectByName('zone-portal-bar')).toBeTruthy();
+  it('bars a locked portal and draws no sparks into it', () => {
+    const locked = buildPortal('locked').group;
+
+    expect(locked.getObjectByName('zone-portal-bar')).toBeTruthy();
+    expect(locked.getObjectByName('zone-portal-inflow')).toBeUndefined();
+    expect(buildPortal('open').group.getObjectByName('zone-portal-inflow')).toBeTruthy();
   });
 
-  it('glows green when its zone is complete and violet while open', () => {
-    const color = (state: 'open' | 'complete'): number =>
-      (buildPortal(state).core.material as THREE.MeshBasicMaterial).color.getHex();
+  it('keeps the colors of each state: violet open, red edge locked, green complete', () => {
+    const ring = (state: PortalState): number => {
+      const rim = buildPortal(state).group.getObjectByName('zone-portal-rim') as THREE.Mesh;
+      return (rim.material as THREE.MeshBasicMaterial).color.getHex();
+    };
 
-    expect(color('complete')).not.toBe(color('open'));
+    expect(ring('open')).toBe(0xa78bfa);
+    expect(ring('locked')).toBe(0xdc2626);
+    expect(ring('complete')).toBe(0x4ade80);
+  });
+
+  it('builds every biome as a few meshes', () => {
+    for (const biome of WORLD_BIOMES) {
+      const portal = buildPortal('locked', biome);
+
+      expect(portal.group.getObjectByName('zone-portal-bar'), biome).toBeTruthy();
+      expect(drawables(portal.group).length, biome).toBeLessThanOrEqual(12);
+    }
+  });
+
+  it('gives each biome its own structure', () => {
+    const vertices = (biome: Biome): number => {
+      const stone = buildPortal('open', biome).group.getObjectByName('zone-portal-lit');
+      return (stone as THREE.Mesh).geometry.attributes['position'].count;
+    };
+
+    expect(new Set(WORLD_BIOMES.map(vertices)).size).toBe(WORLD_BIOMES.length);
+    expect(buildPortal('open', 'snow').group.getObjectByName('zone-portal-ice')).toBeTruthy();
+    expect(buildPortal('open', 'lava').group.getObjectByName('zone-portal-lavafall')).toBeTruthy();
+  });
+
+  it('moves the edge, the sparks and the biome animations on update', () => {
+    const portal = buildPortal('open', 'space');
+    const asteroid = portal.group.getObjectByName('zone-portal-asteroid')!;
+    const sparks = portal.group.getObjectByName('zone-portal-inflow') as THREE.Points;
+    const asteroidBefore = asteroid.position.clone();
+    const sparkBefore = sparks.geometry.attributes['position'].getY(0);
+
+    portal.update(1.5, 0.016);
+
+    expect(asteroid.position.equals(asteroidBefore)).toBe(false);
+    expect(sparks.geometry.attributes['position'].getY(0)).not.toBe(sparkBefore);
+    expect((portal.core.material as THREE.ShaderMaterial).uniforms['uTime'].value).toBe(1.5);
   });
 
   it('floats a name tag over the portal', () => {
