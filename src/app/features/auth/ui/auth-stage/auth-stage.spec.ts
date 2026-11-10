@@ -12,6 +12,7 @@ import type { MascotKind } from '../../../../core/mascot/mascot.models';
 import { OrganizationBrandAccentClaims } from '../../../../core/organization/organization-brand-accent';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { PublicOrganization } from '../../../../core/organization/organization.models';
+import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import { AuthStage } from './auth-stage';
 import { AuthStageController } from './auth-stage.controller';
 
@@ -193,6 +194,31 @@ describe('AuthStage', () => {
     focusIn(field('password'));
 
     expect(mood()).toBe('idle');
+  });
+
+  it('looks at a hidden password when it gets the focus and follows it while it is typed', async () => {
+    await create();
+    const lookAt = vi.spyOn(PlatformMascotComponent.prototype, 'lookAtField');
+
+    focusIn(field('password'));
+    expect(lookAt).toHaveBeenCalledTimes(1);
+
+    field('password').dispatchEvent(new Event('input', { bubbles: true }));
+    expect(lookAt).toHaveBeenCalledTimes(2);
+    expect(lookAt).toHaveBeenLastCalledWith(field('password'));
+  });
+
+  it('looks at the next field when the focus moves to it', async () => {
+    await create();
+    const lookAt = vi.spyOn(PlatformMascotComponent.prototype, 'lookAtField');
+
+    focusIn(field('email'));
+    focusIn(field('password'));
+
+    expect(lookAt.mock.calls.map(([target]) => target)).toEqual([
+      field('email'),
+      field('password'),
+    ]);
   });
 
   it('covers the eyes only while the password is revealed and has the focus', async () => {

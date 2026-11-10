@@ -102,7 +102,7 @@ export class AuthStage {
   protected onFocusIn(event: FocusEvent): void {
     const field = event.target;
     this.syncCover(field);
-    if (!(field instanceof HTMLInputElement) || isPasswordField(field)) return;
+    if (!(field instanceof HTMLInputElement)) return;
     this.mascot()?.lookAtField(field);
   }
 
@@ -112,7 +112,7 @@ export class AuthStage {
 
   protected onInput(event: Event): void {
     const field = event.target;
-    if (field instanceof HTMLInputElement && !isPasswordField(field)) {
+    if (field instanceof HTMLInputElement) {
       this.mascot()?.lookAtField(field);
     }
   }
