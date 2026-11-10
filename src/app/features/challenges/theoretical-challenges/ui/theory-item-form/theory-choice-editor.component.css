@@ -96,13 +96,18 @@
   min-width: 0;
 }
 
-/* The weight of an option, and its unit after it. */
+/* The weight of an option: a select whose options carry their unit. */
 .weight-input-wrapper {
   flex: 0 0 6.5rem;
   display: flex;
   align-items: center;
   gap: var(--space-1);
   color: var(--text-secondary);
+}
+
+.weight-select {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* With weights the foot reads: spread, and the bar. */

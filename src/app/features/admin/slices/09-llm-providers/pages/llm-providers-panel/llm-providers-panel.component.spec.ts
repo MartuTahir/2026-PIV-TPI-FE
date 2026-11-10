@@ -257,7 +257,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(helpSteps(host)).toContain(
       'El consumo con estas claves también descuenta del presupuesto de IA del curso.',
     );
-    expect(text).toContain('Este curso usa las claves de la plataforma');
+    expect(text).toContain('Este curso usa las claves de la organización');
   });
 
   it('myKeysExplainTheyAreUsedOnlyWhereITurnThemOn', () => {

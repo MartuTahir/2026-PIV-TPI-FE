@@ -41,6 +41,7 @@
         [label]="'admin.reportBuilder.form.course' | t"
         [allowAll]="!requiresCourse()"
         [required]="requiresCourse()"
+        [hint]="requiresCourse() ? ('admin.reportBuilder.form.courseRequiredHint' | t) : ''"
         [value]="courseId()"
         (valueChange)="courseId.set($event)"
       />

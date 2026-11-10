@@ -100,6 +100,50 @@ describe('mapOffer', () => {
     expect(offer.updatedAt).toBe('2026-10-04T10:00:00');
   });
 
+  it('keeps the scope and exam flag of a boost offer', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      itemType: 'BOOST_XP',
+      configuration: {
+        multiplier: 1.5,
+        boostMode: 'TTL',
+        durationMinutes: 60,
+        applicableChallenges: 'PRACTICAL_ONLY',
+        usableInExams: false,
+      },
+    });
+
+    expect(offer.configuration).toEqual({
+      itemType: 'BOOST_XP',
+      multiplier: 1.5,
+      boostMode: 'TTL',
+      durationMinutes: 60,
+      attempts: undefined,
+      consumptionRule: undefined,
+      applicableChallenges: 'PRACTICAL_ONLY',
+      usableInExams: false,
+    });
+  });
+
+  it('reads a boost without scope fields as all challenges and usable in exams', () => {
+    const offer = mapOffer({
+      ...rawBase,
+      itemType: 'BOOST_COINS',
+      configuration: { multiplier: 2, boostMode: 'PER_EXAM', attempts: 3 },
+    });
+
+    expect(offer.configuration).toEqual({
+      itemType: 'BOOST_COINS',
+      multiplier: 2,
+      boostMode: 'PER_EXAM',
+      durationMinutes: undefined,
+      attempts: 3,
+      consumptionRule: undefined,
+      applicableChallenges: 'ALL',
+      usableInExams: true,
+    });
+  });
+
   it('maps a null publication deadline to undefined for an inactive or legacy offer', () => {
     expect(
       mapOffer({ ...rawBase, publicationExpiresAt: null }).publicationExpiresAt,
