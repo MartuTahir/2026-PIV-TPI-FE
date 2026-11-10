@@ -283,6 +283,11 @@ describe('agentChatFailure', () => {
 
       chat.sourcesStatus.set('unavailable');
       expect(chat.canSend()).toBe(true);
+
+      chat.begin();
+      chat.fail('failed');
+      chat.sourcesStatus.set('loading');
+      expect(chat.canRetry()).toBe(false);
     });
 
     it('holds the question back with more ticked sources than a question takes', () => {

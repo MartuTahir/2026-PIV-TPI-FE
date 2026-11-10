@@ -109,7 +109,11 @@ export class AgentChatState {
   );
   /** Whether the last failure offers "Reintentar" with the same key. */
   readonly canRetry = computed(
-    () => this.failure() === 'failed' && this.pending() !== null && !this.sending(),
+    () =>
+      this.failure() === 'failed' &&
+      this.pending() !== null &&
+      !this.sending() &&
+      this.sourcesStatus() !== 'loading',
   );
 
   constructor(private readonly newKey: () => string = () => crypto.randomUUID()) {}

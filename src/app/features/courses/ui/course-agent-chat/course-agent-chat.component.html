@@ -214,6 +214,10 @@
               <generic-callout tone="warning" density="compact">
                 {{ 'agent.chat.widget.sources.required' | t }}
               </generic-callout>
+            } @else if (state.sourcesStatus() === 'loading') {
+              <generic-callout tone="info" density="compact">
+                {{ 'agent.chat.widget.sources.loading' | t }}
+              </generic-callout>
             } @else if (state.tooManySources()) {
               <generic-callout tone="warning" density="compact">
                 {{ 'agent.chat.widget.sources.tooMany' | t: { max: maxSources } }}

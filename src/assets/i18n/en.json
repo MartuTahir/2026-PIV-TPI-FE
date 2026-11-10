@@ -31491,6 +31491,7 @@
           "none": "None",
           "noUnit": "Other sources",
           "required": "Pick at least one source to ask the agent.",
+          "loading": "Loading your sources…",
           "tooMany": "Pick up to {{ max }} sources to ask the agent, or tick them all.",
           "unavailable": "We could not load your sources: the agent answers from all the course material."
         }

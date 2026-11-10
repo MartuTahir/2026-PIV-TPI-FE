@@ -71,6 +71,8 @@ let nextId = 0;
 
 /** How far one Alt + Up / Down key press moves the bubble, in px at the default font size. */
 const KEYBOARD_STEP = 48;
+/** How long a question waits for the sources: past it, it asks with all the material and says so. */
+export const SOURCES_WAIT_MS = 8000;
 
 /**
  * Private chat of the student with the course agent: a launcher at the bottom right and a
@@ -223,6 +225,12 @@ export class CourseAgentChatComponent {
       untracked(() =>
         this.state.sourcesStatus.set(failed ? 'unavailable' : loading ? 'loading' : 'ready'),
       );
+    });
+    // A list that never comes must not hold the chat back for good.
+    effect(onCleanup => {
+      if (this.state.sourcesStatus() !== 'loading') return;
+      const timer = setTimeout(() => this.state.sourcesStatus.set('unavailable'), SOURCES_WAIT_MS);
+      onCleanup(() => clearTimeout(timer));
     });
   }
 

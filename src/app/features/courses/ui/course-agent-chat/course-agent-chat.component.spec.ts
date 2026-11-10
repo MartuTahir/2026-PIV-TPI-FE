@@ -20,7 +20,7 @@ import {
 import { dragTransform } from './agent-chat-bubble-motion';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatService } from '../../data-access/agent-chat.service';
-import { CourseAgentChatComponent } from './course-agent-chat.component';
+import { CourseAgentChatComponent, SOURCES_WAIT_MS } from './course-agent-chat.component';
 
 const message = (
   id: string,
@@ -1235,6 +1235,27 @@ describe('CourseAgentChatComponent', () => {
 
       expect(fixture.componentInstance.state.sourcesStatus()).toBe('ready');
       expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
+    it('says the sources are loading, and stops waiting for them after a while', async () => {
+      vi.useFakeTimers();
+      try {
+        service.sourcesStatus.set('loading');
+        await open();
+        expect(host.querySelector('generic-callout')?.textContent).toContain(
+          'Cargando tus fuentes',
+        );
+
+        vi.advanceTimersByTime(SOURCES_WAIT_MS);
+        await render();
+
+        expect(fixture.componentInstance.state.sourcesStatus()).toBe('unavailable');
+        expect(host.querySelector('generic-callout')?.textContent).toContain(
+          'No pudimos cargar tus fuentes',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('does not carry the choice to another course', async () => {
