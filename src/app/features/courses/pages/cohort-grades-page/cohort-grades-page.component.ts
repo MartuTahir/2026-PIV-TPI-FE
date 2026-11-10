@@ -443,8 +443,9 @@ export class CohortGradesPageComponent {
   readonly globalIndex = computed<number>(() => {
     const index = this.selectedStudentIndex();
     if (index < 0) return -1;
-    const displayedPage = this.response()?.pagination.page ?? this.page();
-    return displayedPage * this.pageSize() + index;
+    // Use the size of the response being shown: right after a size change it can still be the old one.
+    const pagination = this.response()?.pagination;
+    return (pagination?.page ?? this.page()) * (pagination?.size ?? this.pageSize()) + index;
   });
 
   readonly hasPreviousStudent = computed(
