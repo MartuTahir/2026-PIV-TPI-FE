@@ -14080,6 +14080,7 @@
           "subtitle": "The changes to the settings of your organization: what changed, who and when.",
           "loadErrorTitle": "The audit could not be loaded",
           "exportPartialTitle": "Partial export",
+          "sortUnavailable": "Sorting by name is not available for a large history. Narrow the date range or apply filters and try again.",
           "exportErrorTitle": "The audit could not be exported",
           "noun": "records",
           "navLabel": "Audit pagination"
