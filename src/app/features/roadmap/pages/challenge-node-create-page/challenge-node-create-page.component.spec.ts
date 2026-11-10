@@ -66,7 +66,8 @@ import {
   type ItemEffect,
   type RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RoadmapStore, nodeAiModeOf } from '../../data-access/roadmap/roadmap.store';
+import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { ChallengeNodeCreatePageComponent } from './challenge-node-create-page.component';
 
 const COHORT_ID = '865d70ba-e2e5-44d0-9f13-95e1bc70c65a';
@@ -790,6 +791,177 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.confirmTurnOff();
     await settle();
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited node', () => {
+  const base: Activity = {
+    id: 'node-ai',
+    name: 'Original',
+    type: 'practical-challenge',
+    challengeId: CREATED.id,
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+    available: true,
+  };
+
+  /** What the page handed to the store as the changes of the node. */
+  const sentChanges = (): Record<string, unknown> =>
+    store.saveNodeEdit.mock.calls[0][3] as Record<string, unknown>;
+
+  /** Opens the page on a stored node. */
+  async function edit(node: Activity): Promise<void> {
+    await createPage();
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  }
+
+  it('sends AGENT and AGENTIC with the flag when the teacher picks the agentic agent', async () => {
+    await edit({ ...base, usesAi: true, aiMode: 'TUTOR' });
+    expect(page.asksAiMode()).toBe(true);
+
+    page.pickAiMode('AGENT');
+    page.pickAgentLevel('AGENTIC');
+    page.submit();
+    await settle();
+
+    expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+    // What the store turns it into for `PATCH /nodes/{id}/ai`.
+    expect(nodeAiModeOf(sentChanges())).toEqual({ aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+  });
+
+  it('preloads the mode and the level the node has', async () => {
+    await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' });
+
+    expect(page.aiMode()).toBe('AGENT');
+    expect(page.agentLevel()).toBe('ASSISTED');
+    expect(page.aiChoiceIncomplete()).toBe(false);
+  });
+
+  it('reads a node that uses the AI without a mode as the tutor', async () => {
+    await edit({ ...base, usesAi: true });
+
+    expect(page.aiMode()).toBe('TUTOR');
+    page.submit();
+    await settle();
+
+    expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
+  });
+
+  it('holds the save on «Reglas» while the AI is on and no mode is chosen', async () => {
+    await edit({ ...base, usesAi: false });
+    expect(page.asksAiMode()).toBe(false);
+
+    // Turned on by the teacher: nothing is assumed, even when the challenge allows the AI too.
+    page.setNodeRuleSettings({ ...page.nodeRuleSettings(), llmAllowed: true });
+    expect(page.asksAiMode()).toBe(true);
+    expect(page.aiMode()).toBeNull();
+    expect(page.aiChoiceIncomplete()).toBe(true);
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(page.step()).toBe('rules');
+
+    // An agent without its level is still half a choice.
+    page.pickAiMode('AGENT');
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+
+    page.pickAgentLevel('ASSISTED');
+    page.submit();
+    await settle();
+    expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' });
+  });
+
+  it('drops the level when the teacher goes back to the tutor', async () => {
+    await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+
+    page.pickAiMode('TUTOR');
+    page.submit();
+    await settle();
+
+    expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
+  });
+
+  it('sends no mode when the node has the AI off', async () => {
+    await edit({ ...base, usesAi: false });
+
+    page.submit();
+    await settle();
+
+    expect(sentChanges()['usesAi']).toBe(false);
+    expect('aiMode' in sentChanges()).toBe(false);
+    expect('agentLevel' in sentChanges()).toBe(false);
+  });
+
+  it('keeps a node that inherits the AI of its challenge inheriting, as the tutor', async () => {
+    await edit(base);
+    page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+
+    expect(page.asksAiMode()).toBe(true);
+    expect(page.aiMode()).toBe('TUTOR');
+    page.submit();
+    await settle();
+
+    expect(sentChanges()['usesAi']).toBeNull();
+    expect('aiMode' in sentChanges()).toBe(false);
+  });
+
+  it('makes the node own the AI when an inheriting node is given an agent', async () => {
+    await edit(base);
+    page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+
+    page.pickAiMode('AGENT');
+    page.pickAgentLevel('AGENTIC');
+    page.submit();
+    await settle();
+
+    expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+  });
+
+  it('forgets the choice when the node goes back to inheriting everything', async () => {
+    await edit({ ...base, usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+
+    page.inheritNodeRules();
+    page.submit();
+    await settle();
+
+    expect(sentChanges()['usesAi']).toBeNull();
+    expect('aiMode' in sentChanges()).toBe(false);
+  });
+
+  it('shows the mode cards of the node editor, and the level only for the agent', async () => {
+    await createPage({ realTemplate: true });
+    store.sections.set([
+      { id: UNIT_ID, name: 'Unidad 1', activities: [{ ...base, usesAi: true, aiMode: 'TUTOR' }] },
+    ]);
+    fixture.componentRef.setInput('nodeId', base.id);
+    fixture.detectChanges();
+    await settle();
+    page.step.set('rules');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = (): string[] =>
+      Array.from(root.querySelectorAll('generic-option-cards')).map(
+        card => card.getAttribute('name') ?? '',
+      );
+
+    expect(cards()).toEqual(['node-ai-mode']);
+    expect(page.aiModeOptions().map(option => option.value)).toEqual(['TUTOR', 'AGENT']);
+    expect(page.agentLevelOptions().map(option => option.value)).toEqual(['ASSISTED', 'AGENTIC']);
+
+    page.pickAiMode('AGENT');
+    fixture.detectChanges();
+
+    expect(cards()).toEqual(['node-ai-mode', 'node-agent-level']);
+    expect(root.querySelector('.cn-ai-choice-required')?.textContent).toContain(
+      TestBed.inject(I18nPort).t('entityEditor.ai.levelRequired'),
+    );
   });
 });
 
@@ -2150,18 +2322,105 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await answerCohort(true);
       fillTheoretical();
       page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      page.pickAiMode('TUTOR');
       reachReview();
 
       page.submit();
       await settle();
 
       expect(sentDto()['usesAi']).toBe(true);
+      expect(sentDto()['aiMode']).toBe('TUTOR');
+      expect('agentLevel' in sentDto()).toBe(false);
+    });
+
+    it('sends AGENT and AGENTIC for a new challenge when the teacher picks the agentic agent', async () => {
+      await answerCohort(true);
+      fillTheoretical();
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      page.pickAiMode('AGENT');
+      page.pickAgentLevel('AGENTIC');
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(sentDto()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+      // What the store turns it into for `PATCH /nodes/{id}/ai`.
+      expect(nodeAiModeOf(sentDto())).toEqual({ aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+    });
+
+    it('starts a new node with no mode and holds «Reglas» until one is chosen', async () => {
+      await answerCohort(true);
+      fillTheoretical();
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      page.next();
+      expect(page.step()).toBe('rules');
+      expect(page.aiMode()).toBeNull();
+      expect(page.aiChoiceIncomplete()).toBe(true);
+
+      page.next();
+      expect(page.step()).toBe('rules');
+      page.submit();
+      await settle();
+      expect(createChallenge).not.toHaveBeenCalled();
+
+      page.pickAiMode('AGENT');
+      page.next();
+      expect(page.step()).toBe('rules');
+
+      page.pickAgentLevel('ASSISTED');
+      page.next();
+      expect(page.step()).toBe('course');
+    });
+
+    it('asks for no mode, and sends none, while the AI is off', async () => {
+      await answerCohort(true);
+      fillTheoretical();
+      expect(page.asksAiMode()).toBe(false);
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect('aiMode' in sentDto()).toBe(false);
+      expect('agentLevel' in sentDto()).toBe(false);
+    });
+
+    it('preloads the mode a node draft was left with', async () => {
+      TestBed.inject(NodeDraftStorage).save({
+        unitId: UNIT_ID,
+        courseSectionId: SECTION_ID,
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          title: 'Parcial',
+          description: '',
+          url: '',
+          isMandatory: true,
+          heading: '',
+          nodeType: 'practical-challenge',
+          usesAi: true,
+          aiMode: 'AGENT',
+          agentLevel: 'AGENTIC',
+        },
+      });
+
+      fixture.componentRef.setInput('resumeNodeDraft', '1');
+      fixture.detectChanges();
+      await answerCohort(true);
+
+      expect(page.nodeAi()).toBe('on');
+      expect(page.aiMode()).toBe('AGENT');
+      expect(page.agentLevel()).toBe('AGENTIC');
+      expect(page.aiChoiceIncomplete()).toBe(false);
     });
 
     it('sends true for a new challenge with only the evaluator on', async () => {
       await answerCohort(true);
       fillTheoretical();
       page.form.aiEvaluator.set(true);
+      page.pickAiMode('TUTOR');
       reachReview();
 
       page.submit();
@@ -2235,6 +2494,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await answerCohort(true);
       reachPracticalContent();
       page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
+      page.pickAiMode('TUTOR');
       createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
 
       page.generatePractical();
