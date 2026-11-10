@@ -31,6 +31,7 @@ import { Capability, PermissionsService } from '../../../../../core/services/per
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
+import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 
 import {
   ALL_TYPES,
@@ -319,9 +320,19 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions()[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    // "Todos los tipos" plus the 15 question types of the bank.
-    expect(page.typeOptions().length).toBe(16);
+    // "Todos los tipos" plus the 12 types the editor can create.
+    expect(page.typeOptions().length).toBe(13);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
+  });
+
+  it('lists in the type filter only the types the editor can create, not the deferred ones', () => {
+    const page = render();
+    const values = page.typeOptions().map(option => option.value);
+
+    expect(values.slice(1)).toEqual([...EDITABLE_THEORY_ITEM_TYPES]);
+    expect(values).not.toContain('RANDOM_MATCHING');
+    expect(values).not.toContain('DRAG_AND_DROP_MARKERS');
+    expect(values).not.toContain('DRAG_AND_DROP_IMAGE');
   });
 
   it('filters by the chosen type and clears the filter with "every type"', () => {
@@ -373,7 +384,7 @@ describe('TheoryBankPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
   });
 
-  it('keeps pagination and the 8, 10 and 20 page sizes in list view for one page', () => {
+  it('keeps pagination and the 5, 8, 10 and 20 page sizes in list view for one page', () => {
     value.set(bankPage([question(2), question(1)]));
     const page = render();
     page.setViewMode('list');
@@ -382,7 +393,31 @@ describe('TheoryBankPageComponent', () => {
     const pagination = fixture.debugElement.query(By.css('generic-pagination'))
       .componentInstance as { pageSizeOptions: () => number[] };
     expect(pagination).toBeDefined();
-    expect(pagination.pageSizeOptions()).toEqual([8, 10, 20]);
+    expect(pagination.pageSizeOptions()).toEqual([5, 8, 10, 20]);
+  });
+
+  it('still offers 5 after the professor picks another page size, and does not change the options', () => {
+    value.set(bankPage([question(2), question(1)]));
+    serviceStub.setPageSize.mockImplementation((size: number) => serviceStub.pageSize.set(size));
+    const page = render();
+    page.setViewMode('list');
+    fixture.detectChanges();
+
+    page.onListPageSizeChange(10);
+    fixture.detectChanges();
+
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+      'select.tpi-pager-size',
+    );
+    expect([...(select?.options ?? [])].map(option => option.value)).toEqual([
+      '5',
+      '8',
+      '10',
+      '20',
+    ]);
+    expect(select?.value).toBe('10');
+    expect(page.listPageSizeOptions).toEqual([5, 8, 10, 20]);
+    serviceStub.setPageSize.mockReset();
   });
 
   it('moves to the last page when the current one is past the end', () => {

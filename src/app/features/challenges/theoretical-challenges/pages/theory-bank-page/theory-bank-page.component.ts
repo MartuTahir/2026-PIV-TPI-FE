@@ -58,7 +58,6 @@ import {
   BankPage,
   BankSort,
   theoryItemTypeLabel,
-  THEORY_ITEM_TYPES,
   TheoryItem,
   TheoryItemSummary,
   isTheoryItemType,
@@ -98,6 +97,7 @@ import {
 } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank-cards.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
+import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 import { arrowPaging } from '../../ui/arrow-paging';
 import { windowFitHeight } from '../../ui/window-fit';
 import { foldText } from '../../../../../core/utils/fold-text';
@@ -120,8 +120,12 @@ export const CAPACITY_DELAY_MS = 200;
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
 
-/** Page sizes offered in the table view; cards keep their viewport-based capacity. */
-export const LIST_PAGE_SIZE_OPTIONS = [8, 10, 20] as const;
+/**
+ * Page sizes offered in the table view; cards keep their viewport-based capacity. Fixed: the
+ * list does not change when the professor picks one, so the picker keeps every option (5 is
+ * the size a short window starts with).
+ */
+export const LIST_PAGE_SIZE_OPTIONS = [5, 8, 10, 20] as const;
 
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
@@ -469,7 +473,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                   (pageChange)="goToPage($event)"
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions : []"
                   (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
@@ -729,12 +733,8 @@ export class TheoryBankPageComponent implements OnInit {
   readonly listPageSize = signal(BANK_LIST_PAGE_SIZE);
   /** Once the professor picks a table size, viewport changes no longer override that choice. */
   readonly listPageSizeSelected = signal(false);
-  /** Keep the auto-fit size available until the professor chooses a stable table size. */
-  readonly listPageSizeOptions = computed(() =>
-    [...new Set([...LIST_PAGE_SIZE_OPTIONS, this.listPageSize()])].sort(
-      (left, right) => left - right,
-    ),
-  );
+  /** The table's page sizes, fixed: picking one never drops the others from the picker. */
+  readonly listPageSizeOptions: number[] = [...LIST_PAGE_SIZE_OPTIONS];
 
   /** The question the professor just created or saved, marked in the list. */
   readonly highlightedId = signal<number | null>(null);
@@ -928,7 +928,7 @@ export class TheoryBankPageComponent implements OnInit {
     this.i18n.lang();
     return [
       { value: ALL_TYPES, label: this.i18n.t('theoryBankUi.allTypes') },
-      ...THEORY_ITEM_TYPES.map(type => ({
+      ...EDITABLE_THEORY_ITEM_TYPES.map(type => ({
         value: type,
         label: theoryItemTypeLabel(this.i18n, type),
       })),
@@ -981,7 +981,7 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Changes the table page size and returns to its first page. */
   onListPageSizeChange(size: number): void {
-    if (!this.listPageSizeOptions().includes(size)) return;
+    if (!this.listPageSizeOptions.includes(size)) return;
     clearTimeout(this.capacityTimer);
     this.listPageSize.set(size);
     this.listPageSizeSelected.set(true);
