@@ -100,6 +100,18 @@ export class CohortXpTimelineComponent {
   readonly retry = output<void>();
   readonly filterRangeChange = output<{ unit: XpPeriodUnit; target: string }>();
 
+  /**
+   * The effective chart type: switches to 'line' when year is selected in dynamic filter view
+   * to show the annual monthly progression, while keeping the base chartType ('bar-horizontal')
+   * for weeks and months.
+   */
+  protected readonly activeChartType = computed<'bar' | 'line' | 'donut' | 'bar-horizontal'>(() => {
+    if (this.showFilters() && this.periodUnit() === 'year') {
+      return 'line';
+    }
+    return this.chartType();
+  });
+
   /** Dynamic filter period unit: week, month, year. */
   readonly periodUnit = signal<XpPeriodUnit>('week');
 

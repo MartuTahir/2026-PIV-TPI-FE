@@ -27,7 +27,7 @@ export function buildPeriodUnitOptions(i18n: I18nPort): GenericSelectOption[] {
  * Generates options for the second select:
  * - 'week': "Last N weeks" (e.g. 1, 2, 4, 6, 8, 12 weeks), capped by cohort antiquity.
  * - 'month': "Last N months" (e.g. 1, 2, 3, 6, 12 months), capped by cohort antiquity.
- * - 'year': "Last N years" (e.g. 1, 2, 3, 5 years), capped by cohort antiquity.
+ * - 'year': Specific years available (e.g. 2026, 2025), capped by cohort antiquity.
  */
 export function buildTargetOptions(
   unit: XpPeriodUnit,
@@ -85,8 +85,7 @@ export function buildTargetOptions(
     }));
   }
 
-  // Year unit
-  const candidateYears = [1, 2, 3, 5];
+  // Year unit: candidate years starting from currY backwards (up to 5 years or capped by cohort antiquity)
   let maxAllowedYears = 5;
 
   if (startLimit) {
@@ -95,14 +94,14 @@ export function buildTargetOptions(
     maxAllowedYears = Math.min(5, elapsedYears);
   }
 
-  const availableYears = candidateYears.filter((y, idx) => y <= maxAllowedYears || idx === 0);
+  const availableYears: number[] = [];
+  for (let i = 0; i < maxAllowedYears; i++) {
+    availableYears.push(currY - i);
+  }
 
-  return availableYears.map(y => ({
-    value: String(y),
-    label:
-      y === 1
-        ? i18n.t(`${KEYS}.filters.lastOneYear`)
-        : i18n.t(`${KEYS}.filters.lastYears`, { count: y }),
+  return availableYears.map(year => ({
+    value: String(year),
+    label: i18n.t(`${KEYS}.filters.yearOption`, { year }),
   }));
 }
 
@@ -117,9 +116,9 @@ export function getQueryRangeForSelection(
   const [currY, currM, currD] = todayStr.split('-').map(Number);
   const todayDate = new Date(Date.UTC(currY, currM - 1, currD));
   const DAY_MS = 24 * 60 * 60 * 1000;
-  const count = Number(target) || 1;
 
   if (unit === 'week') {
+    const count = Number(target) || 1;
     // Current Monday
     const dayOfWeek = (todayDate.getUTCDay() + 6) % 7;
     const currentMonday = new Date(todayDate.getTime() - dayOfWeek * DAY_MS);
@@ -131,6 +130,7 @@ export function getQueryRangeForSelection(
   }
 
   if (unit === 'month') {
+    const count = Number(target) || 1;
     // Go back count months from first of current month (count=1 -> current month; count=3 -> current and 2 previous)
     const startMonthDate = new Date(Date.UTC(currY, currM - count, 1));
     return {
@@ -139,12 +139,11 @@ export function getQueryRangeForSelection(
     };
   }
 
-  // Year unit
-  const startYear = currY - (count - 1);
-  return {
-    from: `${startYear}-01-01`,
-    to: todayStr,
-  };
+  // Year unit: target is the selected year (e.g. '2026')
+  const selectedYear = Number(target) || currY;
+  const from = `${selectedYear}-01-01`;
+  const to = selectedYear === currY ? todayStr : `${selectedYear}-12-31`;
+  return { from, to };
 }
 
 /**
@@ -216,20 +215,32 @@ export function transformTimelineForPeriod(
     });
   }
 
-  // Year unit: aggregates by year
-  const yearlyMap = new Map<number, number>();
+  // Year unit: aggregates by month within the selected year for an annual progression line chart
+  const monthlyMap = new Map<string, { date: Date; xp: number }>();
+
   for (const pt of timeline.points) {
     const parsed = parseIsoWeek(pt.period);
     if (parsed && typeof pt.xpTotal === 'number') {
       const thursday = thursdayOfIsoWeek(parsed.monday);
-      const year = thursday.getUTCFullYear();
-      yearlyMap.set(year, (yearlyMap.get(year) ?? 0) + pt.xpTotal);
+      const y = thursday.getUTCFullYear();
+      const m = thursday.getUTCMonth();
+      const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+
+      const existing = monthlyMap.get(key);
+      if (existing) {
+        existing.xp += pt.xpTotal;
+      } else {
+        monthlyMap.set(key, { date: thursday, xp: pt.xpTotal });
+      }
     }
   }
 
-  const sortedYears = Array.from(yearlyMap.keys()).sort((a, b) => a - b);
-  return sortedYears.map(year => ({
-    label: String(year),
-    xp: yearlyMap.get(year) ?? 0,
-  }));
+  const sortedEntries = Array.from(monthlyMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  return sortedEntries.map(([, data]) => {
+    const monthLabel = new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(data.date);
+    return { label: monthLabel, xp: data.xp };
+  });
 }

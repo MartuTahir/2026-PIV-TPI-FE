@@ -26,6 +26,11 @@ describe('cohort-xp-filter', () => {
       if (key.endsWith('lastMonths')) return `Últimos ${countVal} meses`;
       if (key.endsWith('lastOneYear')) return 'Último año';
       if (key.endsWith('lastYears')) return `Últimos ${countVal} años`;
+      const yearVal =
+        typeof params?.['year'] === 'number' || typeof params?.['year'] === 'string'
+          ? String(params['year'])
+          : '';
+      if (key.endsWith('yearOption')) return `Año ${yearVal}`;
       return key;
     },
     translate: (key: string) => () => key,
@@ -104,9 +109,23 @@ describe('cohort-xp-filter', () => {
       const options = buildTargetOptions('year', today, undefined, mockI18n);
 
       // THEN
-      expect(options.map(o => o.value)).toEqual(['1', '2', '3', '5']);
-      expect(options[0].label).toBe('Último año');
-      expect(options[3].label).toBe('Últimos 5 años');
+      expect(options.map(o => o.value)).toEqual(['2026', '2025', '2024', '2023', '2022']);
+      expect(options[0].label).toBe('Año 2026');
+      expect(options[4].label).toBe('Año 2022');
+    });
+
+    it('buildTargetOptions_yearWithRecentAntiquity_capsAvailableYears', () => {
+      // GIVEN: cohort started in 2025
+      const today = '2026-11-10';
+      const cohortStartDate = '2025-03-15';
+
+      // WHEN
+      const options = buildTargetOptions('year', today, cohortStartDate, mockI18n);
+
+      // THEN: only 2026 and 2025
+      expect(options.map(o => o.value)).toEqual(['2026', '2025']);
+      expect(options[0].label).toBe('Año 2026');
+      expect(options[1].label).toBe('Año 2025');
     });
   });
 
@@ -143,13 +162,22 @@ describe('cohort-xp-filter', () => {
       // GIVEN
       const today = '2026-11-10';
 
-      // WHEN: 2 years
-      const range = getQueryRangeForSelection('year', '2', today);
+      // WHEN: current year 2026
+      const rangeCurrent = getQueryRangeForSelection('year', '2026', today);
 
-      // THEN: from 2025-01-01 to 2026-11-10
-      expect(range).toEqual({
-        from: '2025-01-01',
+      // THEN: from 2026-01-01 to today (2026-11-10)
+      expect(rangeCurrent).toEqual({
+        from: '2026-01-01',
         to: '2026-11-10',
+      });
+
+      // WHEN: past year 2025
+      const rangePast = getQueryRangeForSelection('year', '2025', today);
+
+      // THEN: from 2025-01-01 to 2025-12-31
+      expect(rangePast).toEqual({
+        from: '2025-01-01',
+        to: '2025-12-31',
       });
     });
   });
@@ -239,29 +267,31 @@ describe('cohort-xp-filter', () => {
       expect(points[0].label.toLowerCase()).toContain('ene');
     });
 
-    it('aggregates points into years correctly', () => {
+    it('aggregates points into monthly progression when year is selected', () => {
       // GIVEN
       const timeline: RoadmapXpTimeline = {
         courseId: 'c1',
         generatedAt: '',
         granularity: 'week',
-        from: '2025-01-01',
+        from: '2026-01-01',
         to: '2026-11-10',
         status: 'AVAILABLE',
         points: [
-          { period: '2025-W40', xpTotal: 1000, activeStudents: null },
-          { period: '2026-W40', xpTotal: 2500, activeStudents: null },
+          { period: '2026-W02', xpTotal: 1000, activeStudents: null },
+          { period: '2026-W03', xpTotal: 500, activeStudents: null },
+          { period: '2026-W06', xpTotal: 2500, activeStudents: null },
         ],
       };
 
       // WHEN
       const points = transformTimelineForPeriod(timeline, 'year', 'es-AR');
 
-      // THEN
-      expect(points).toEqual([
-        { label: '2025', xp: 1000 },
-        { label: '2026', xp: 2500 },
-      ]);
+      // THEN: aggregated by month (Jan and Feb)
+      expect(points.length).toBe(2);
+      expect(points[0].xp).toBe(1500);
+      expect(points[0].label.toLowerCase()).toContain('ene');
+      expect(points[1].xp).toBe(2500);
+      expect(points[1].label.toLowerCase()).toContain('feb');
     });
   });
 });

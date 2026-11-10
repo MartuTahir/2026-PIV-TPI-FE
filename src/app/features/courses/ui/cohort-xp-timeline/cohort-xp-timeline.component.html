@@ -59,7 +59,7 @@
       <p class="note">{{ periodKey() | t: period }}</p>
       @if (hasBeenOpened()) {
         <app-dashboard-accessible-chart
-          [chartType]="chartType()"
+          [chartType]="activeChartType()"
           [caption]="caption()"
           [chartData]="chartData()"
           [tableData]="tableData()"

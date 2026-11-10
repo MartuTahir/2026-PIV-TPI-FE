@@ -34115,7 +34115,8 @@
             "lastOneMonth": "Last month",
             "lastMonths": "Last {{ count }} months",
             "lastOneYear": "Last year",
-            "lastYears": "Last {{ count }} years"
+            "lastYears": "Last {{ count }} years",
+            "yearOption": "Year {{ year }}"
           }
         },
         "error": {

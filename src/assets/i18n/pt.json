@@ -34252,7 +34252,8 @@
             "lastOneMonth": "Último mês",
             "lastMonths": "Últimos {{ count }} meses",
             "lastOneYear": "Último ano",
-            "lastYears": "Últimos {{ count }} anos"
+            "lastYears": "Últimos {{ count }} anos",
+            "yearOption": "Ano {{ year }}"
           }
         },
         "error": {

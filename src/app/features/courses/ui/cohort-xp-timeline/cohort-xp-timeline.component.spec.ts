@@ -340,6 +340,37 @@ describe('CohortXpTimelineComponent', () => {
     expect(caption).toContain('Últimos 3 meses');
   });
 
+  it('showFilters_whenYearSelected_switchesActiveChartTypeToLine', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    fixture.componentRef.setInput('chartType', 'bar-horizontal');
+    show({ state: 'ready', timeline: timeline() });
+    await openSection();
+
+    const instance = fixture.componentInstance as unknown as {
+      activeChartType: () => string;
+      onUnitChange: (u: string) => void;
+    };
+
+    // Default with week is bar-horizontal
+    expect(instance.activeChartType()).toBe('bar-horizontal');
+
+    // WHEN: changing unit to year
+    instance.onUnitChange('year');
+    fixture.detectChanges();
+
+    // THEN: activeChartType should switch to line
+    expect(instance.activeChartType()).toBe('line');
+
+    // WHEN: changing unit to month
+    instance.onUnitChange('month');
+    fixture.detectChanges();
+
+    // THEN: activeChartType switches back to bar-horizontal
+    expect(instance.activeChartType()).toBe('bar-horizontal');
+  });
+
   it('showFilters_whenError_keepsFiltersVisibleInDisclosure', async () => {
     // GIVEN: filters enabled, but request failed
     fixture.componentRef.setInput('showFilters', true);
