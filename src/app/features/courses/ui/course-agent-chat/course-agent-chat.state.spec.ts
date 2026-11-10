@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import { AgentChatMessage } from '../../data-access/agent-chat.models';
-import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
+import { AgentChatState, agentChatFailure, policyMessageKey } from './course-agent-chat.state';
 
 const message = (id: string, role: 'student' | 'agent'): AgentChatMessage => ({
   id,
@@ -181,5 +181,62 @@ describe('agentChatFailure', () => {
     [httpError(0), 'failed'],
   ])('maps %o to %s', (error, failure) => {
     expect(agentChatFailure(error)).toBe(failure);
+  });
+});
+
+describe('policy codes', () => {
+  const CODES: readonly [string, string][] = [
+    ['LLM_FUNCTION_OFF', 'courses.aiPolicy.student.off'],
+    ['LLM_FUNCTION_REQUIRES_TEACHER_KEY', 'courses.aiPolicy.student.requiresTeacherKey'],
+    ['LLM_FUNCTION_DEPENDENCY_UNAVAILABLE', 'courses.aiPolicy.student.dependencyUnavailable'],
+    ['LLM_TEACHER_KEY_UNAVAILABLE', 'courses.aiPolicy.student.unavailable'],
+    ['LLM_TEACHER_KEY_STUDENT_CAP_REACHED', 'courses.aiPolicy.student.studentCapReached'],
+    ['LLM_FALLBACK_CAP_REACHED', 'courses.aiPolicy.student.fallbackCapReached'],
+  ];
+
+  for (const [code, key] of CODES) {
+    for (const status of [409, 429, 503]) {
+      it(`${code} with ${status} is its own failure, neutral and never retried`, () => {
+        const error = httpError(status, code);
+        expect(agentChatFailure(error)).toBe('policy');
+        expect(policyMessageKey(error)).toBe(key);
+
+        const chat = state(3);
+        chat.setDraft('hola');
+        chat.begin();
+        chat.fail(agentChatFailure(error), null, policyMessageKey(error));
+        expect(chat.failure()).toBe('policy');
+        expect(chat.policyMessageKey()).toBe(key);
+        expect(chat.canRetry()).toBe(false);
+        expect(chat.pending()).toBeNull();
+        expect(chat.remaining()).toBe(3);
+        expect(chat.draft()).toBe('hola');
+      });
+    }
+  }
+
+  it('keeps the old rules for a 409 or a 429 without a policy code', () => {
+    expect(agentChatFailure(httpError(409))).toBe('failed');
+    expect(agentChatFailure(httpError(429))).toBe('quotaExceeded');
+    expect(policyMessageKey(httpError(409))).toBeNull();
+    expect(policyMessageKey(httpError(429, 'LLM_QUOTA_EXCEEDED'))).toBeNull();
+  });
+
+  it('still retries a plain 409 with the same key', () => {
+    const chat = state(3);
+    chat.setDraft('hola');
+    const first = chat.begin();
+    chat.fail(agentChatFailure(httpError(409)));
+    expect(chat.canRetry()).toBe(true);
+    expect(chat.begin()?.key).toBe(first?.key);
+  });
+
+  it('clears the policy message when a new question starts', () => {
+    const chat = state(3);
+    chat.setDraft('hola');
+    chat.begin();
+    chat.fail('policy', null, 'courses.aiPolicy.student.off');
+    chat.begin();
+    expect(chat.policyMessageKey()).toBeNull();
   });
 });

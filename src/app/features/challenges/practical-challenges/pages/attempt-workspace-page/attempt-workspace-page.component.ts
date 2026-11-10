@@ -101,6 +101,16 @@ const RESULT_POLL_MAX_ATTEMPTS = 90;
  * changes, persists a per-device draft and resolves the conflict between a
  * draft and the saved version before the student keeps working.
  */
+/** Neutral student messages of the per-function policy codes (ADR-032). */
+const TUTOR_POLICY_MESSAGE_KEYS: Readonly<Record<string, string>> = {
+  LLM_FUNCTION_OFF: 'courses.aiPolicy.student.off',
+  LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.student.requiresTeacherKey',
+  LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.student.dependencyUnavailable',
+  LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.student.unavailable',
+  LLM_TEACHER_KEY_STUDENT_CAP_REACHED: 'courses.aiPolicy.student.studentCapReached',
+  LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.student.fallbackCapReached',
+};
+
 @Component({
   selector: 'app-attempt-workspace-page',
   imports: [
@@ -1035,6 +1045,16 @@ export class AttemptWorkspacePageComponent {
         },
         error: (error: unknown) => {
           this.tutorSending.set(false);
+          // The policy codes go before the status rules: a 409 is not "session not ready" and a
+          // 429 is not "usage limit reached". The message is neutral, with no teacher or key data.
+          const policyKey =
+            error instanceof WorkspaceWriteError && error.code
+              ? TUTOR_POLICY_MESSAGE_KEYS[error.code]
+              : undefined;
+          if (policyKey) {
+            this.tutorError.set(this.i18n.t(policyKey));
+            return;
+          }
           if (error instanceof WorkspaceWriteError && error.status === 429) {
             this.tutorUsageLimitReached.set(true);
             this.tutorError.set(undefined);
