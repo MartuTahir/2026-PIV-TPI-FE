@@ -35,6 +35,7 @@ import {
   type UnlockRing,
 } from './unlock-ring';
 import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneApproach, zoneIslandSpots } from './zone-island';
+import type { ZonePortal } from './zone-portal';
 import {
   nearbyIsland,
   nearbyPassage,
@@ -123,8 +124,8 @@ export class Archipelago3dService {
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
   private selectedSectionId: string | null = null;
-  /** Swirling cores of the zones' portals (HU-58), turned every frame. */
-  private zonePortalCores: THREE.Mesh[] = [];
+  /** The zones' portals (HU-58), moved every frame. */
+  private zonePortals: ZonePortal[] = [];
 
   /** Seagulls, dolphins and the whale: their meshes and animation state live in their own class. */
   private wildlife: ArchipelagoWildlife | null = null;
@@ -627,7 +628,7 @@ export class Archipelago3dService {
     this.islandAnchors.clear();
     this.islands = [];
     this.islandColliders = [];
-    this.zonePortalCores = [];
+    this.zonePortals = [];
     this.windmills = [];
     this.volcanoLights = [];
     this.coastalFoamRings = [];
@@ -1358,7 +1359,7 @@ export class Archipelago3dService {
         built.group.userData = { sectionId: zone.id, index: this.islands.length };
         this.scene.add(built.group);
         this.islandGroups.push(built.group);
-        this.zonePortalCores.push(built.core);
+        this.zonePortals.push(built.portal);
         this.islandColliders.push({ x: spot.x, z: spot.z, r: ZONE_ISLAND_RADIUS * 0.9 });
         const approach = zoneApproach(spot);
         this.islands.push({
@@ -3377,8 +3378,8 @@ export class Archipelago3dService {
     const dt = Math.max(0, rawDt);
     const animDt = this.reducedMotion ? 0 : dt;
 
-    // The zones' portals swirl (HU-58); still with reduced motion
-    for (const core of this.zonePortalCores) core.rotation.z += animDt * 1.4;
+    // The zones' portals beat and draw sparks in (HU-58); still with reduced motion
+    if (!this.reducedMotion) for (const portal of this.zonePortals) portal.update(t, dt);
 
     // 1. Crystalline Sea Wave Dynamics (Fluid physical movement and sun glints on crests)
     const pos = this.oceanGeom.attributes['position'] as THREE.BufferAttribute;

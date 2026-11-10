@@ -159,7 +159,12 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
                 (valueChange)="chooseOption($event)"
               />
               @if (canClearChoice() && !toggleSelected()) {
-                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                <generic-button
+                  class="clear-answer"
+                  variant="ghost"
+                  size="sm"
+                  (click)="clearChoice()"
+                >
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
               }
@@ -189,7 +194,12 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
                 (valueChange)="chooseTrueFalse($event)"
               />
               @if (canClearChoice() && !toggleSelected()) {
-                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                <generic-button
+                  class="clear-answer"
+                  variant="ghost"
+                  size="sm"
+                  (click)="clearChoice()"
+                >
                   {{ 'theoryQuestion.clearAnswer' | t }}
                 </generic-button>
               }

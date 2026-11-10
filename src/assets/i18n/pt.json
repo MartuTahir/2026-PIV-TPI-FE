@@ -567,7 +567,8 @@
       "ROADMAP_RULE_SELF_REFERENCE": "A regra exige um elemento desta mesma seção. Remova-o e salve novamente.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "A regra exige um nó opcional, que o aluno pode ignorar. Remova-o e salve novamente.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "Uma seção não pode exigir a seção que a contém nem uma de suas subseções.",
-      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta."
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "Você retirou sua oferta e não pode mais dar lances nesta subasta.",
+      "LLM_MODEL_NOT_ASSIGNED": "Sua organização não tem IA configurada para esta função. Peça a um administrador que cadastre a chave de um provedor e escolha um modelo."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -6761,8 +6762,8 @@
       "whenApplies": "Quando se aplica",
       "duringOne": "Durante {{ n }} minuto desde que você o ativa",
       "duringMany": "Durante {{ n }} minutos desde que você o ativa",
-      "nextExam": "Na sua próxima tentativa de exame",
-      "nextExams": "Nas suas próximas {{ n }} tentativas de exame",
+      "nextExam": "Na sua próxima tentativa",
+      "nextExams": "Nas suas próximas {{ n }} tentativas",
       "consumptionLabel": "Consumo",
       "lives": "Vidas",
       "livesOne": "Dá {{ n }} vida extra",
@@ -6858,7 +6859,7 @@
       },
       "boostMode": {
         "TTL": "Por tempo (duração)",
-        "PER_EXAM": "Por tentativa de exame"
+        "PER_EXAM": "Por tentativas"
       },
       "consumption": {
         "ALWAYS_CONSUME": "É gasto em cada tentativa",
@@ -6951,7 +6952,7 @@
       "allChallenges": "Todos os desafios",
       "byTime": "Por tempo",
       "byTimeMinutes": "Por tempo ({{ minutes }} min)",
-      "perExam": "Por exame",
+      "perExam": "Por tentativas",
       "unspecified": "Não especificado",
       "summaryShield": "Absorve até {{ n }} falha(s) de teste",
       "summaryBoost": "Multiplicador de {{ target }} x{{ factor }}{{ mode }}",
@@ -6997,8 +6998,8 @@
         "aiCreditsInvalid": "Os créditos precisam ser um múltiplo de {{ step }}, até {{ max }}.",
         "multiplierMax": "O multiplicador pode ser até x{{ max }}, com até 2 casas decimais."
       },
-      "perExamAttemptsOne": "Por exame ({{ n }} tentativa)",
-      "perExamAttemptsMany": "Por exame ({{ n }} tentativas)",
+      "perExamAttemptsOne": "Por tentativas ({{ n }} tentativa)",
+      "perExamAttemptsMany": "Por tentativas ({{ n }} tentativas)",
       "duration": {
         "title": "Duração da postagem",
         "days": "Dias",
@@ -7072,9 +7073,9 @@
       "coinsMultiplierHint": "Por exemplo, 1.5 dá 50% mais de moedas. Até x10.",
       "pricePlaceholder": "Ex. {{ n }}",
       "tips": {
-        "where": "Em quais desafios o escudo funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Sem exames: em qualquer desafio que não seja um exame.",
-        "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o ativa. Por tentativa de exame: multiplica nos próximos exames que o aluno fizer, tantos quanto as tentativas configuradas.",
-        "rule": "É gasto em cada tentativa: cada exame feito desconta uma tentativa, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
+        "where": "Em quais desafios o item funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Os exames são escolhidos à parte.",
+        "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o ativa. Por tentativas: multiplica nas próximas tentativas do aluno, nos desafios em que se aplica, tantas quanto você configurar.",
+        "rule": "É gasto em cada tentativa: cada tentativa concluída desconta uma, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
       }
     },
     "errors": {
@@ -7836,7 +7837,7 @@
           "goalAlreadyPublished": "A meta coletiva já está publicada.",
           "goalAlreadyFunded": "A meta coletiva já atingiu seu objetivo de arrecadação.",
           "goalDurationExceeded": "O prazo ultrapassa a duração máxima permitida (2 meses).",
-          "rewardItemTypeNotAllowed": "Só são permitidos itens do tipo escudo ou potenciador por prova.",
+          "rewardItemTypeNotAllowed": "Só são permitidos itens do tipo escudo ou potenciador por tentativas.",
           "contributionInProgress": "Há uma contribuição em andamento para este aluno.",
           "contributionAboveStudentMax": "A contribuição ultrapassa o teto máximo acumulado por aluno.",
           "fixedContributionAlreadyMade": "O aluno já fez sua contribuição de cota fixa.",
@@ -7902,7 +7903,7 @@
           "rewardItemSource": "Origem do item de recompensa",
           "fromOffer": "Da oferta existente",
           "fromTemplate": "Do modelo base",
-          "noEligibleOffers": "Não há ofertas de escudos ou boosts por prova disponíveis na vitrine.",
+          "noEligibleOffers": "Não há ofertas de escudos ou boosts por tentativas disponíveis na vitrine.",
           "selectOffer": "Selecionar oferta da vitrine",
           "offerStatus": {
             "INACTIVE": "pausada",
@@ -7996,7 +7997,7 @@
             "selectTemplate": "O tipo de item do qual você parte. Abaixo você ajusta a mecânica, o nome e a descrição; ele não é publicado na loja.",
             "charges": "Quantas falhas o escudo absorve antes de se gastar. Cada falha coberta não desconta uma vida do aluno.",
             "multiplier": "Por quanto é multiplicado o que o aluno ganha. Por exemplo, 2 duplica o XP ou as moedas desse exame.",
-            "attempts": "Em quantas tentativas de exame o potenciador funciona antes de acabar.",
+            "attempts": "Em quantas tentativas o potenciador funciona antes de acabar.",
             "customName": "O nome com que o aluno vê o item no inventário. Vazio: usa o do modelo.",
             "customDescription": "O que o item faz, com suas palavras. Vazio: usa a descrição do modelo.",
             "fromOffer": "Copia um item que você já vende na vitrine, com a configuração dele.",
@@ -8039,7 +8040,7 @@
         "rewardItemRequired": "Você deve configurar um item de recompensa.",
         "rewardItemSourceRequired": "Escolha uma oferta existente ou um template base.",
         "rewardItemMutualExclusive": "Escolha uma oferta ou um template, mas não ambos.",
-        "rewardItemTypeNotAllowed": "Só são permitidos escudos ou potenciadores por prova.",
+        "rewardItemTypeNotAllowed": "Só são permitidos escudos ou potenciadores por tentativas.",
         "rewardCustomNameRequired": "O nome do item é obrigatório.",
         "rewardCustomNameTooLong": "O nome do item não pode exceder 150 caracteres.",
         "rewardCustomDescriptionTooLong": "A descrição do item não pode exceder 500 caracteres.",
@@ -8569,7 +8570,7 @@
           "multiplierHint": "De x1,10 a x10.",
           "boostMode": "Como entregar",
           "boostTtl": "Por tempo",
-          "boostPerExam": "Por tentativa de exame",
+          "boostPerExam": "Por tentativas",
           "boostDuration": "Duração do potenciador (minutos)",
           "attempts": "Tentativas",
           "consumption": "Consumo",
@@ -8715,7 +8716,7 @@
           "TTL_BOOST": "boost por tempo",
           "INCOMPLETE": "configuração incompleta"
         },
-        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por prova, não boosts por tempo.",
+        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por tentativas, não boosts por tempo.",
         "createOffer": "Criar uma oferta",
         "loadFailedTitle": "Não foi possível carregar as ofertas do curso"
       },
@@ -10080,6 +10081,12 @@
         "next": "Próximo",
         "submit": "Entregar"
       },
+      "forwardSkip": {
+        "title": "Avançar sem responder?",
+        "note": "Se você avançar, não vai poder voltar a esta pergunta.",
+        "confirm": "Avançar mesmo assim",
+        "keep": "Continuar respondendo"
+      },
       "confirm": {
         "title": "Tem certeza que deseja entregar?",
         "note": "Não pode ser revertido: depois você não poderá alterar as respostas.",
@@ -10091,6 +10098,7 @@
       },
       "sent": {
         "sending": "Entregando sua tentativa…",
+        "sendingTitle": "Entregando…",
         "waitingItems": "Verificando o que aconteceu com seus itens…",
         "seeResult": "Ver o resultado sem esperar",
         "title": "Entrega realizada com sucesso!",
@@ -10124,6 +10132,7 @@
         "blank": "Espaço {{ number }}",
         "pendingNote": "Esta pergunta é corrigida por um professor; você verá a pontuação quando ele corrigir.",
         "noKeyNote": "Por enquanto a resposta correta não é mostrada.",
+        "correctionHidden": "O professor não habilitou a correção deste desafio.",
         "aiAssisted": "Corrigida com ajuda de IA e confirmada pelo seu docente",
         "feedback": "Devolutiva do seu docente",
         "outcome": {
@@ -10949,7 +10958,8 @@
     },
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requer {{ technology }}: o desafio já está montado com outra tecnologia.",
-      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu."
+      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu.",
+      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING não aceita um stack com H2 em memória."
     }
   },
   "teachingDestination": {
@@ -11655,6 +11665,7 @@
         "riskHint": "Sem seleção, todos os níveis são incluídos.",
         "surveyMetricsHint": "As métricas de pesquisa são calculadas por curso, com a pesquisa já encerrada. O período do relatório não se aplica a elas.",
         "outcomeMetricsHint": "Promoção e abandono são calculados por curso, com a coorte já arquivada. O período do relatório não se aplica a eles.",
+        "courseRequiredHint": "Com o seu perfil, os relatórios são gerados um curso por vez: ver todos os cursos juntos é só para administradores.",
         "assignmentMetricsHint": "As entregas atrasadas são calculadas por curso com o que o Práticos informa e atualizadas a cada poucos minutos. O período do relatório não se aplica a elas.",
         "cohortGroupByHint": "Com métricas de pesquisa, promoção, abandono ou entregas atrasadas só é possível agrupar por curso: cada uma é calculada sobre a coorte de um curso.",
         "cohortRiskHint": "As métricas de pesquisa, promoção, abandono e entregas atrasadas não podem ser filtradas por nível de risco, para que não sejam cruzadas com subgrupos de alunos.",
@@ -11840,6 +11851,17 @@
       },
       "error": {
         "title": "Não foi possível concluir a exportação"
+      },
+      "noData": {
+        "noneComputable": "O arquivo não foi gerado: nenhuma das métricas escolhidas pode ser calculada ainda ({{ metrics }}).",
+        "intro": "O arquivo não foi gerado: o relatório não tem dados para mostrar.",
+        "unavailable": "Estas métricas ainda não podem ser calculadas: {{ metrics }}.",
+        "survey": "As métricas de pesquisa só mostram cursos com a pesquisa encerrada e respondida por pelo menos {{ minimum }} pessoas.",
+        "outcome": "A taxa de promoção e a de abandono só existem para cursos arquivados, com pelo menos {{ minimum }} matrículas validadas.",
+        "assignments": "As entregas atrasadas vêm do Práticos: um curso sem tentativas, ou ainda não atualizado, fica vazio.",
+        "activity": "Não há atividade registrada dos alunos no período escolhido.",
+        "advice": "Tente outro curso ou período, ou remova essas métricas do relatório.",
+        "adviceUnavailable": "Remova-as do relatório ou espere até que estejam disponíveis."
       },
       "errors": {
         "forbiddenCourse": "Você não tem acesso aos relatórios desse curso.",
@@ -12621,7 +12643,7 @@
         },
         "balanceByProvider": {
           "title": "Saldo por fornecedor",
-          "step1": "O saldo é mantido por key: o que foi carregado menos o custo dos tokens que ela usou. Cada provedor soma suas keys globais e de curso, e % Consumido é Consumido sobre Contribuído. O gasto do período é o que cada key gastou entre as datas escolhidas (por padrão, o mês atual), somado por provedor; não altera o saldo.",
+          "step1": "O saldo é mantido por key: o que foi carregado menos o custo dos tokens que ela usou. Cada provedor soma suas keys da organização e de curso, e % Consumido é Consumido sobre Contribuído. O gasto do período é o que cada key gastou entre as datas escolhidas (por padrão, o mês atual), somado por provedor; não altera o saldo.",
           "step2": "“Adicionar saldo” soma um valor à chave; “Corrigir saldo” fixa o que ela tem agora e o consumo é contado a partir daí. O consumo sem chave não tem saldo e é mostrado à parte.",
           "step3": "Os valores são estimados com os tokens e uma tabela de preços, então podem diferir do que o provedor cobra. Não incluem os cursos com a IA desativada.",
           "staff": "Saldo por key: o carregado menos o custo dos tokens usados. “Adicionar saldo” soma um valor; “Corrigir saldo” fixa o atual. Os valores são estimados."
@@ -13074,8 +13096,8 @@
         },
         "title": "Saldo por chave",
         "lede": "Cada key leva um saldo aproximado: o que foi carregado menos o custo dos tokens usados desde a última correção. É informativo e não corta nenhuma chamada. As keys pessoais de cada docente não são listadas. O gasto do período é o que cada key usou entre as datas escolhidas; cada provedor soma o das suas keys.",
-        "tableCaption": "Saldo aproximado de cada chave global e de curso",
-        "empty": "Não há keys globais ou de curso ativas.",
+        "tableCaption": "Saldo aproximado de cada chave da organização e de curso",
+        "empty": "Não há keys ativas da organização ou de curso.",
         "noResults": "Não há keys que coincidam com a busca.",
         "notLoaded": "Sem carregar",
         "topUp": "Adicionar saldo",
@@ -13091,7 +13113,7 @@
           "periodSpent": "Despesa do período"
         },
         "scope": {
-          "GLOBAL": "Global",
+          "GLOBAL": "Da organização",
           "COURSE": "Curso",
           "USER": "Pessoal"
         },
@@ -14854,9 +14876,9 @@
         "protocolsLoadFailedBody": "Você não pode adicionar um provedor até que a lista seja recuperada. Tente a consulta de novo.",
         "vaultStatusLoadFailedTitle": "Não foi possível verificar as chaves protegidas",
         "vaultStatusLoadFailedBody": "Você pode continuar vendo os provedores, mas não conseguimos confirmar se o serviço de chaves está disponível. Tente a consulta de novo.",
-        "emptyTitle": "Ainda não há provedores",
-        "empty": "Adicione um provedor com sua chave para que as funções de IA tenham modelos para escolher.",
-        "emptyCourseTitle": "Este curso usa as chaves da plataforma",
+        "emptyTitle": "Sua organização ainda não tem provedores",
+        "empty": "Adicione um provedor com sua chave para que as funções de IA tenham modelos para escolher. Sem um, sua organização não tem IA.",
+        "emptyCourseTitle": "Este curso usa as chaves da organização",
         "emptyCourse": "Carregue uma chave própria se quiser que o provedor cobre da conta do curso.",
         "vault": {
           "up": "Chaves ativas",
@@ -14870,10 +14892,10 @@
         },
         "help": {
           "global": {
-            "step1": "Um provedor é a empresa que oferece os modelos de IA que a plataforma usa, como OpenAI, Anthropic ou Groq.",
+            "step1": "Um provedor é a empresa que oferece os modelos de IA que sua organização usa, como OpenAI, Anthropic ou Groq.",
             "step2": "Para conectá-lo, você carrega a chave que essa empresa te dá. Depois, em Modelos LLM, escolhe qual modelo cada função usa (por exemplo, o Tutor ou o Avaliador).",
-            "step3": "O que você configura aqui vale para toda a plataforma. Cada curso pode carregar suas próprias chaves na sua configuração.",
-            "staff": "Empresa que oferece os modelos de IA (OpenAI, Anthropic, Groq). Conecta-se com sua chave e vale para toda a plataforma; cada curso pode ter as suas."
+            "step3": "O que você configura aqui vale para toda a sua organização, e nenhuma outra a vê ou usa. Cada curso pode carregar suas próprias chaves na sua configuração.",
+            "staff": "Empresa que oferece os modelos de IA (OpenAI, Anthropic, Groq). Conecta-se com sua chave e vale para toda a sua organização; cada curso pode ter as suas."
           },
           "vault": {
             "step1": "As chaves dos provedores ficam guardadas em um depósito seguro da plataforma, separado do resto dos dados.",
@@ -15060,11 +15082,11 @@
         "title": "Modelos por função",
         "lede": "Escolha qual modelo usa cada função de IA. Os modelos vêm dos fornecedores que você carregou.",
         "courseTitle": "Modelos do curso",
-        "courseLede": "Cada função usa as configurações globais, a menos que você as personalize para este curso.",
+        "courseLede": "Cada função usa as configurações da organização, a menos que você as personalize para este curso.",
         "globalScope": "Aplica-se a todos os cursos.",
         "globalScopeBody": "As alterações são utilizadas a partir da próxima resposta, sem reiniciar nada.",
         "courseScope": "Aplica-se apenas a este curso.",
-        "courseScopeBody": "Você pode escolher qualquer modelo habilitado na plataforma ou nas chaves do curso.",
+        "courseScopeBody": "Você pode escolher qualquer modelo habilitado na organização ou nas chaves do curso.",
         "loadError": "Não foi possível carregar os modelos",
         "TUTOR": {
           "name": "Tutor",
@@ -15084,7 +15106,7 @@
         },
         "GENERATOR": {
           "name": "Gerador teórico",
-          "description": "Gera rascunhos de perguntas teóricas com o material do curso. É configurado apenas para toda a plataforma."
+          "description": "Gera rascunhos de perguntas teóricas com o material do curso. É configurado apenas para toda a organização."
         },
         "AGENT": {
           "name": "Agente",
@@ -15139,7 +15161,7 @@
         "addBackup": "Adicionar backup",
         "maxBackups": "(máximo 2)",
         "fallbackHint": "Se o principal falhar ou não responder a tempo, usa-se o seguinte.",
-        "courseFallbackHint": "Se a chave do curso falhar, a da plataforma não é usada a menos que você a escolha como reserva.",
+        "courseFallbackHint": "Se a chave do curso falhar, a da organização não é usada a menos que você a escolha como reserva.",
         "cannotSave": "Não é possível salvar",
         "sameProvider": "O principal e as reservas devem ser de provedores diferentes.",
         "reindexTitle": "Você tem que reindexar",
@@ -15151,14 +15173,14 @@
         "candidateBody": "Este modelo substituirá o avaliador atual assim que passar na calibração. Enquanto isso, o avaliador ativo continua corrigindo os desafios.",
         "goToCalibration": "Ir para Calibração",
         "dropCandidate": "Descartar candidato",
-        "usesGlobal": "Usa a configuração global ·",
+        "usesGlobal": "Usa a configuração da organização ·",
         "customized": "Personalizado ·",
         "personalize": "Personalizar para este curso",
-        "reset": "Voltar para a configuração global",
-        "originPlatform": "Plataforma",
+        "reset": "Voltar para a configuração da organização",
+        "originPlatform": "Organização",
         "originCourse": "Este curso",
-        "readOnlyNote": "Este modelo é definido pela administração da plataforma. Por enquanto não pode ser alterado do curso.",
-        "readOnlyNoteWithKey": "O modelo da plataforma é definido pela administração. Se desejar, você pode usar sua própria chave neste curso.",
+        "readOnlyNote": "Este modelo é definido pela administração da sua organização. Por enquanto não pode ser alterado do curso.",
+        "readOnlyNoteWithKey": "O modelo da organização é definido pela administração. Se desejar, você pode usar sua própria chave neste curso.",
         "keyAction": "Usar minha chave",
         "byMyKey": "Sua chave",
         "byOtherKey": "Chave de outro docente",
@@ -15204,7 +15226,7 @@
           "coursePendingBody": "Fica pendente da calibração do curso.",
           "agentInherited": "O agente volta a usar o modelo do tutor.",
           "candidateDropped": "Candidato descartado",
-          "reset": "{{ name }} retorna às configurações globais",
+          "reset": "{{ name }} retorna às configurações da organização",
           "courseConfigurationFailed": "Não foi possível configurar o modelo neste curso. Verifique se as credenciais ainda são válidas.",
           "assignmentFailed": "Não foi possível atualizar o mapeamento do modelo para o recurso selecionado. Tente novamente a operação."
         },
@@ -15213,7 +15235,16 @@
         "primaryModel": "Modelo principal",
         "noBackups": "Sem backups",
         "backupCountOne": "1 backup",
-        "backupCountMany": "{{ count }} backups"
+        "backupCountMany": "{{ count }} backups",
+        "errors": {
+          "evaluatorGone": "Esse modelo não está mais disponível na sua organização. Atualizamos a tela: escolha outro.",
+          "evaluatorChanged": "O avaliador mudou enquanto você escolhia. Atualizamos a tela: confira qual está em uso e tente novamente."
+        },
+        "noAi": {
+          "title": "Sua organização não tem IA configurada",
+          "body": "Cada organização usa apenas suas próprias chaves. Até você cadastrar a chave de um provedor, o tutor, a avaliação e as demais funções da sua organização não usam IA.",
+          "action": "Cadastrar um provedor"
+        }
       }
     },
     "calibration": {
@@ -15227,7 +15258,7 @@
       "help": {
         "institutionalProfile": {
           "title": "Perfil de calibração institucional",
-          "step1": "É o golden set e a rubrica com os quais os modelos da plataforma são calibrados antes de serem usados como avaliador.",
+          "step1": "É o golden set e a rubrica com os quais os modelos da sua organização são calibrados antes de serem usados como avaliador.",
           "step2": "O Golden Set são casos com pontuações humanas de referência; a rubrica define o que é pontuado e quanto pesa cada dimensão.",
           "step3": "Cada linha mostra a versão em uso e quando foi configurada; uma versão publicada não muda, editá-la cria outra."
         }
@@ -15235,7 +15266,7 @@
       "profile": {
         "loading": "Carregando perfil de calibração…",
         "title": "Perfil de calibração institucional",
-        "subtitle": "Golden set e rubrica da calibração base: com eles os modelos da plataforma são calibrados antes de serem usados como avaliador.",
+        "subtitle": "Golden set e rubrica da calibração base: com eles os modelos da sua organização são calibrados antes de serem usados como avaliador.",
         "unavailableTitle": "Calibração não disponível",
         "loadErrorTitle": "Não foi possível carregar o perfil de calibração",
         "retry": "Tentar novamente",
@@ -15340,7 +15371,7 @@
         "notPassedTitle": "Por que não foi aprovado",
         "candidates": {
           "title": "Modelo para calibrar",
-          "intro": "A execução avalia os casos do golden set com o candidato escolhido. Se aprovar, esse modelo passa a ser o avaliador da plataforma.",
+          "intro": "A execução avalia os casos do golden set com o candidato escolhido. Se aprovar, esse modelo passa a ser o avaliador da sua organização.",
           "active": "Avaliador em uso",
           "target": "Candidato escolhido para calibrar",
           "none": "Nenhum",
@@ -15380,8 +15411,8 @@
         },
         "promotion": {
           "label": "Avaliador",
-          "PROMOTED": "Ficou ativo e designado como avaliador da plataforma",
-          "ACTIVATED": "Ficou ativo e verificado, sem reatribuir o avaliador da plataforma (a reatribuição está desativada)",
+          "PROMOTED": "Ficou ativo e designado como avaliador da sua organização",
+          "ACTIVATED": "Ficou ativo e verificado, sem reatribuir o avaliador da sua organização (a reatribuição está desativada)",
           "FAILED": "Não foi possível ativar ou atribuir ({{ reason }}): o avaliador não mudou",
           "NONE": "Aprovou sem deixar rastro da promoção (anterior a este registro)",
           "UNKNOWN": "Estado sem texto próprio: {{ state }}"
@@ -15702,6 +15733,7 @@
         "gitLink": "Vinculação de repositórios",
         "trustedDevices": "Dispositivos confiáveis",
         "mascot": "Mascote",
+        "viewMode": "Modo de exibição",
         "descriptions": {
           "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
           "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
@@ -15710,7 +15742,8 @@
           "mascot": "Escolha o mascote da sua organização e onde ele é exibido.",
           "region": "Configure o idioma padrão e o fuso horário da plataforma.",
           "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
-          "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."
+          "reports": "Configure o intervalo de dias exibido por padrão nos relatórios.",
+          "viewMode": "Configure o modo de exibição padrão para listas e painéis da plataforma."
         }
       },
       "fields": {
@@ -15785,7 +15818,15 @@
         "trustedDevices": {
           "label": "Máximo de dispositivos por usuário",
           "hint": "Quantos dispositivos confiáveis cada usuário pode ter, entre 0 e {{ max }}. Com 0 a função é desativada."
+        },
+        "viewMode": {
+          "label": "Modo de exibição padrão",
+          "hint": "Define se listas e catálogos da plataforma são exibidos inicialmente como cartões ou como tabela."
         }
+      },
+      "viewMode": {
+        "cards": "Cartões",
+        "list": "Tabela"
       },
       "languages": {
         "es": "Espanhol",
@@ -15817,6 +15858,7 @@
         "institutionalDomain": "Domínios institucionais",
         "language": "Idioma padrão",
         "timeZone": "Fuso horário oficial",
+        "viewMode": "Modo de visualização padrão",
         "date": "Data e hora",
         "number": "Números",
         "period": "Período padrão dos relatórios",
@@ -15941,6 +15983,12 @@
           "step1": "Um dispositivo confiável é um navegador em que alguém escolheu «Lembrar deste dispositivo» ao entrar: por 10 dias não pedimos o código de verificação. A senha é sempre pedida.",
           "step2": "Aqui você define quantos cada usuário pode ter, de 0 a 10. Com 0 a função é desativada. Enquanto a sua organização não definir o seu valor, vale o da plataforma.",
           "step3": "Se você reduzir o máximo, cada usuário perde os seus dispositivos mais antigos. Cada um revisa e revoga os seus pelo perfil."
+        },
+        "viewMode": {
+          "title": "Modo de exibição",
+          "step1": "Escolha se listas e painéis abrem inicialmente como cartões ou como tabela.",
+          "step2": "Cada usuário pode alternar a exibição em qualquer tela e sua escolha é lembrada no navegador.",
+          "staff": "Modo de exibição padrão: define se as telas abrem em cartões ou tabela. Cada usuário pode alternar livremente."
         },
         "globalGit": {
           "step1": "Esta vinculação conecta uma organização do GitHub aos modelos globais de desafios.",
@@ -16186,15 +16234,15 @@
     "institutionalCalibration": {
       "evaluator": "Avaliador em uso:",
       "noEvaluator": "nenhum ainda",
-      "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar a plataforma.",
+      "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar na sua organização.",
       "noRubrics": "Ainda não há modelos de rubrica publicados",
       "noCases": "Ainda não há casos de teste publicados",
       "promoted": "Ao ser aprovado, este modelo passou a ser o avaliador de todos os cursos sem calibração própria.",
       "promoteFailed": "Foi aprovado, mas o modelo não pôde ser ativado como avaliador. Verifique em Modelos LLM.",
       "needsWrite": "Você precisa de permissão para editar os modelos institucionais.",
-      "launchReadOnly": "Seu papel pode ver as calibrações da plataforma, mas não lançá-las.",
+      "launchReadOnly": "Seu papel pode ver as calibrações da sua organização, mas não lançá-las.",
       "relaunchTitle": "Lançar esta calibração de novo?",
-      "relaunchBody": "A plataforma volta a usar o modelo de rubrica, os casos e o modelo desta execução para todos os cursos."
+      "relaunchBody": "Sua organização volta a usar o modelo de rubrica, os casos e o modelo desta execução para todos os seus cursos."
     },
     "academicSummary": {
       "title": "Resumo acadêmico",
@@ -17531,7 +17579,6 @@
         "days7": "Últimos 7 dias",
         "days30": "Últimos 30 dias"
       },
-      "reload": "Atualizar",
       "filtersLabel": "Filtros dos movimentos",
       "searchPlaceholder": "Buscar aluno por nome…",
       "filter": {
@@ -17554,7 +17601,8 @@
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Mostramos apenas as {{ count }} transações mais recentes do período. Escolha um período mais curto para ver o resto.",
       "history": {
-        "open": "Ver todas as movimentações de {{ student }}",
+        "open": "Ver histórico",
+        "openLabel": "Ver o histórico de {{ student }}",
         "subtitle": "Todas as suas movimentações no curso",
         "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
         "count": "Movimentos: {{ count }}",
@@ -17568,6 +17616,10 @@
       "tableCaption": "Movimentos do curso",
       "legajo": "Matrícula {{ number }}",
       "balanceNone": "Sem saldo de coins",
+      "amountNone": {
+        "in": "Não entrou nada",
+        "out": "Não saiu nada"
+      },
       "totals": {
         "balance": "Saldo",
         "movements": "Movimentos",
@@ -17582,6 +17634,8 @@
         "type": "Tipo",
         "detail": "Detalhe",
         "amount": "Valor",
+        "in": "Entrada",
+        "out": "Saída",
         "movement": "Movimento",
         "balance": "Saldo"
       },
@@ -17620,8 +17674,10 @@
           "ADMIN": "Administrador",
           "GESTOR": "Gestor"
         },
-        "balanceAfter": "Saldo depois",
         "livesAfter": "Vidas depois",
+        "chest": "Baú",
+        "obtained": "Item obtido",
+        "unchanged": "Sem alteração",
         "active": "Vigente",
         "madeBy": "Feito por"
       },
@@ -17731,6 +17787,7 @@
         "loading": "Carregando os alunos do curso…",
         "loadFailed": "Não conseguimos carregar os alunos do curso.",
         "empty": "O curso não tem alunos com a conta ativa.",
+        "lockedEmpty": "Este aluno não tem a conta ativa no curso, então não é possível fazer um ajuste para ele.",
         "noMatch": "Nenhum aluno corresponde à busca.",
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
@@ -17758,10 +17815,11 @@
         }
       },
       "missing": {
-        "concept": "Escolha um motivo para continuar.",
-        "description": "Escreva a descrição do motivo para continuar.",
-        "amount": "Escreva um valor válido para continuar.",
-        "students": "Escolha pelo menos um aluno para continuar."
+        "title": "Para habilitar «{{ action }}» falta:",
+        "concept": "Escolher um motivo.",
+        "description": "Escrever a descrição do motivo.",
+        "amount": "Escrever um valor válido.",
+        "students": "Escolher pelo menos um aluno."
       },
       "summary": {
         "selected": "{{ count }} alunos selecionados",
@@ -21476,7 +21534,7 @@
       "personal": {
         "title": "Sua key neste curso",
         "fallbackTitle": "Se a sua chave falhar, são usados os modelos da administração",
-        "optPlatform": "IA da plataforma",
+        "optPlatform": "IA da organização",
         "optMine": "Minha chave",
         "inUse": "Em uso",
         "changeModel": "Alterar modelo",
@@ -21487,55 +21545,55 @@
         "use": "Usar minha chave",
         "using": "Ativando…",
         "stop": "Deixar de usar minha key",
-        "stopOther": "Voltar à IA da plataforma",
+        "stopOther": "Voltar à IA da organização",
         "stopping": "Salvando…",
-        "platform": "Usa a IA da plataforma.",
+        "platform": "Usa a IA da organização.",
         "mineActive": "Usa sua key: {{ key }} · {{ model }}",
         "otherActive": "Usa a key pessoal de outro docente do curso.",
-        "unavailable": "Sua key ou o modelo dela não estão mais disponíveis: usa-se a IA da plataforma.",
+        "unavailable": "Sua key ou o modelo dela não estão mais disponíveis: usa-se a IA da organização.",
         "uses": {
           "moderator": {
             "title": "Classificador de Tutor",
-            "body": "Decide que tipo de consulta o aluno faz antes de o tutor responder. É usado por todos os alunos do curso e há um único por curso. Se a sua key falhar sem chegar a responder, segue com o classificador da plataforma."
+            "body": "Decide que tipo de consulta o aluno faz antes de o tutor responder. É usado por todos os alunos do curso e há um único por curso. Se a sua key falhar sem chegar a responder, segue com o classificador da organização."
           },
           "authoring": {
             "title": "Gerador prático",
-            "body": "Os práticos que você pede para gerar neste curso. Há um só por curso. Se a sua key falhar sem chegar a gerar, usa-se o modelo da plataforma."
+            "body": "Os práticos que você pede para gerar neste curso. Há um só por curso. Se a sua key falhar sem chegar a gerar, usa-se o modelo da organização."
           },
           "practical_grader": {
             "title": "Avaliador Prático",
-            "body": "Corrige os práticos dos alunos do curso. Há apenas um por curso. Se a sua key falhar sem chegar a corrigir, corrige a plataforma."
+            "body": "Corrige os práticos dos alunos do curso. Há apenas um por curso. Se a sua key falhar sem chegar a corrigir, corrige a IA da organização."
           },
           "open_answer_grader": {
             "title": "Avaliador Teórico",
-            "body": "Corrige as respostas abertas dos alunos do curso. Há apenas um por curso. Se a sua key falhar sem chegar a corrigir, corrige a plataforma; se demorar demais, essa correção fica sem IA."
+            "body": "Corrige as respostas abertas dos alunos do curso. Há apenas um por curso. Se a sua key falhar sem chegar a corrigir, corrige a IA da organização; se demorar demais, essa correção fica sem IA."
           },
           "agent": {
             "title": "Agente",
-            "body": "Responde quando alguém escreve @agente no curso. É independente da key do tutor e há uma só por curso. Se a sua key falhar sem chegar a responder, responde a plataforma."
+            "body": "Responde quando alguém escreve @agente no curso. É independente da key do tutor e há uma só por curso. Se a sua key falhar sem chegar a responder, responde a IA da organização."
           },
           "evaluator": {
             "title": "Avaliador Tutor",
-            "body": "Corrige as tentativas com a sua key, mas apenas com o mesmo modelo que a administração já calibrou. Se a sua key falhar sem chegar a corrigir, segue com esse mesmo modelo com a key da plataforma."
+            "body": "Corrige as tentativas com a sua key, mas apenas com o mesmo modelo que a administração já calibrou. Se a sua key falhar sem chegar a corrigir, segue com esse mesmo modelo com a key da organização."
           },
           "generator": {
             "title": "Gerador teórico",
-            "body": "Perguntas e rascunhos que você pede neste curso. Se a sua key falhar, o pedido falha com o motivo e a IA da plataforma não é usada."
+            "body": "Perguntas e rascunhos que você pede neste curso. Se a sua key falhar, o pedido falha com o motivo e a IA da organização não é usada."
           },
           "tutor": {
             "title": "Tutor",
-            "body": "Todos os alunos do curso o usam. Há um só por curso: se outro docente ativar a key dele, substitui a sua. Se a sua key falhar sem chegar a responder, seus alunos continuam com o tutor da plataforma."
+            "body": "Todos os alunos do curso o usam. Há um só por curso: se outro docente ativar a key dele, substitui a sua. Se a sua key falhar sem chegar a responder, seus alunos continuam com o tutor da organização."
           }
         },
         "failedGenerator": "Sua key falhou em {{ date }}: revise-a ou deixe de usá-la neste curso.",
-        "failedTutor": "Sua key falhou em {{ date }}. Se não chegou a responder, seus alunos seguiram com o tutor da plataforma.",
-        "failedPlatform": "Sua key falhou em {{ date }}. Se não chegou a responder, o curso seguiu com a plataforma.",
+        "failedTutor": "Sua key falhou em {{ date }}. Se não chegou a responder, seus alunos seguiram com o tutor da organização.",
+        "failedPlatform": "Sua key falhou em {{ date }}. Se não chegou a responder, o curso seguiu com a IA da organização.",
         "noRecommendedModels": "Para esta função só servem os modelos recomendados, e suas keys ainda não oferecem nenhum.",
         "noSameModel": "Este avaliador só aceita o mesmo modelo que a administração calibrou, e suas chaves ainda não o oferecem.",
-        "otherSuspended": "A key pessoal de outro docente do curso está suspensa: usa-se a IA da plataforma.",
-        "suspendedQuota": "Sua key está suspensa{{ since }}: o saldo do provedor se esgotou. Enquanto isso, usa-se a IA da plataforma. Reabre-se ao trocar a key ou com Testar.",
-        "suspendedFailuresUntil": "Sua key está suspensa{{ since }} por falhas repetidas, até {{ until }}. Enquanto isso, usa-se a IA da plataforma. Você pode reabri-la antes com Testar.",
-        "suspendedFailures": "Sua key está suspensa{{ since }} por falhas repetidas. Enquanto isso, usa-se a IA da plataforma. Você pode reabri-la com Testar.",
+        "otherSuspended": "A key pessoal de outro docente do curso está suspensa: usa-se a IA da organização.",
+        "suspendedQuota": "Sua key está suspensa{{ since }}: o saldo do provedor se esgotou. Enquanto isso, usa-se a IA da organização. Reabre-se ao trocar a key ou com Testar.",
+        "suspendedFailuresUntil": "Sua key está suspensa{{ since }} por falhas repetidas, até {{ until }}. Enquanto isso, usa-se a IA da organização. Você pode reabri-la antes com Testar.",
+        "suspendedFailures": "Sua key está suspensa{{ since }} por falhas repetidas. Enquanto isso, usa-se a IA da organização. Você pode reabri-la com Testar.",
         "probe": "Testar",
         "probing": "Testando…",
         "sinceDate": "desde {{ date }}",
@@ -21543,7 +21601,7 @@
         "keysLoadError": "Não foi possível carregar suas chaves pessoais",
         "keysLoadErrorBody": "Não conseguimos verificar as keys salvas na sua conta. Tente de novo para usá-las neste curso.",
         "activated": "Sua key foi ativada",
-        "stopped": "Voltou à IA da plataforma",
+        "stopped": "Voltou à IA da organização",
         "modelsLoading": "Carregando os modelos das suas keys…"
       },
       "functions": {
@@ -21552,8 +21610,8 @@
         "setByAdmin": "Definido pela administração",
         "personalMine": "Com sua key pessoal",
         "personalOther": "Com a key pessoal de outro docente",
-        "personalTutor": "Key pessoal de um docente; se falhar, segue a plataforma",
-        "unknownModel": "Modelo da plataforma",
+        "personalTutor": "Key pessoal de um docente; se falhar, segue a IA da organização",
+        "unknownModel": "Modelo da organização",
         "deploymentsError": "Os modelos para cada função não puderam ser carregados. Eles são mostrados sem o nome do modelo.",
         "loadError": "Não foi possível carregar as funções do curso.",
         "loadErrorBody": "Sem a lista, você não pode escolher qual modelo cada função usa. Tente novamente em alguns segundos."
@@ -21926,7 +21984,7 @@
           "rebaseRequired": "A calibração do curso mudou desde que você criou o rascunho. Atualize-o antes de calibrar.",
           "challengeLocked": "Este desafio já tem tentativas avaliadas: mantém a calibração com a qual começaram.",
           "overlayChangeUnsupported": "Por enquanto, a calibração própria de um desafio só pode substituir o Golden Set.",
-          "modelNotSelected": "Ainda não há um modelo escolhido para o Avaliador. Peça a quem administra a plataforma que o configure.",
+          "modelNotSelected": "Ainda não há um modelo escolhido para o Avaliador. Peça a quem administra sua organização que o configure.",
           "runNotPassed": "Só é possível aplicar uma calibração aprovada.",
           "draftRequired": "Primeiro crie a calibração do próprio desafio.",
           "versionsNotPublished": "O Golden Set escolhido não é publicado no curso. Escolha um publicado."
@@ -22010,7 +22068,8 @@
           "generic": "Verifique os dados e tente novamente. Se ainda falhar, tente em alguns minutos.",
           "messages": "Escreva pelo menos uma mensagem da conversa.",
           "score": "Digite uma nota inteira entre 0 e 100.",
-          "title": "Não foi possível salvar"
+          "title": "Não foi possível salvar",
+          "gone": "O caso ou seu Golden Set não existe mais. Volte ao Golden Set para ver seus casos."
         },
         "externalChallengeId": "ID do desafio",
         "externalChallengeIdHint": "Opcional. O código com que você o reconhece.",
@@ -22212,7 +22271,7 @@
         "goldenSet": "Golden Set",
         "versionOption": "{{ name }} · versão {{ version }}",
         "goldenSetOption": "{{ name }} · versão {{ version }} · {{ count }} casos",
-        "model": "O modelo é escolhido pelo servidor: o Avaliador que o curso escolheu ou, se não houver, o da plataforma.",
+        "model": "O modelo é escolhido pelo servidor: o Avaliador que o curso escolheu ou, se não houver, o da sua organização.",
         "thresholds": "Rodam 3 vezes seguidas. Aprova se o erro médio (MAE) não passar de {{ mae }} e nenhum caso se desviar mais de {{ error }} pontos.",
         "submit": "Iniciar calibração",
         "submitAgain": "Iniciar nova calibração",
@@ -22324,7 +22383,7 @@
         "openAria": "Abrir {{ name }}, versão {{ version }}",
         "nextAria": "Nova versão de {{ name }} a partir da versão {{ version }}",
         "createTitle": "Crie uma rubrica",
-        "createIntro": "Parte de um template da plataforma; depois você o ajusta ao seu curso.",
+        "createIntro": "Parte de um template institucional; depois você o ajusta ao seu curso.",
         "template": "Modelo",
         "name": "Nome da rubrica",
         "create": "Criar rubrica",
@@ -22344,7 +22403,7 @@
         "intro": "O Golden Set são casos com a nota que um docente daria. Para publicá-lo são necessários entre {{ min }} e {{ max }} casos.",
         "caption": "Versões do Golden Set do curso",
         "empty": "Ainda não há Golden Sets",
-        "emptyBody": "Copie aquele da plataforma ou inicie um vazio.",
+        "emptyBody": "Copie o institucional ou inicie um vazio.",
         "columns": {
           "name": "Nome",
           "version": "Versão",
@@ -22364,12 +22423,12 @@
         "deleted": "O rascunho «{{ name }}» foi excluído.",
         "deleteInUse": "Não pode ser excluído: O Golden Set já foi publicado, calibrado ou está vinculado a um desafio.",
         "createTitle": "Criar um Golden Set",
-        "copyTitle": "Copiar o da plataforma",
-        "copyIntro": "Você começa com os casos e as notas da plataforma e os ajusta ao seu curso.",
-        "base": "Golden Set da plataforma",
+        "copyTitle": "Copiar o institucional",
+        "copyIntro": "Você começa com os casos e as notas do Golden Set institucional e os ajusta ao seu curso.",
+        "base": "Golden Set institucional",
         "baseOption": "{{ name }} · versão {{ version }} · {{ count }} casos",
         "copy": "Copiar",
-        "noBase": "A plataforma ainda não publicou um Golden Set.",
+        "noBase": "Sua organização ainda não publicou um Golden Set.",
         "baseLoadError": {
           "title": "Não conseguimos ler as versões base",
           "body": "Tente de novo em alguns segundos."
@@ -22464,7 +22523,8 @@
           "stay": "Ficar",
           "confirm": "Sair e descartar"
         },
-        "caseWithoutOrder": "Sem número"
+        "caseWithoutOrder": "Sem número",
+        "publishGone": "O Golden Set desta execução não existe mais. Confira na aba Golden Set: suas correções continuam aqui."
       },
       "review": {
         "title": "Caso {{ n }} · {{ dimension }}",
@@ -24126,7 +24186,7 @@
       "varMinMax": "A variável {{ n }} deve ter um mínimo menor que seu máximo.",
       "varIntegerBounds": "A variável {{ n }} é inteira: seus limites devem ser inteiros.",
       "varDecimalBounds": "A variável {{ n }} é decimal: seus limites permitem até 2 casas decimais.",
-      "blankPoints": "A lacuna {{ n }} deve valer um número inteiro de pontos, maior que 0.",
+      "blankPoints": "A lacuna {{ n }} deve valer uma quantidade de pontos maior que 0, com até 2 casas decimais.",
       "blankMinOptions": "A lacuna {{ n }} precisa de pelo menos 2 opções.",
       "blankPrefix": "Lacuna {{ n }}: {{ message }}",
       "blankNeedsAnswer": "A lacuna {{ n }} precisa de pelo menos uma resposta aceita.",
@@ -24160,8 +24220,8 @@
       "clozeCountMismatch": "Lacunas no texto: {{ count }}; lacunas configuradas: {{ rows }}. Revise o texto.",
       "clozeSum": "As lacunas somam {{ sum }} pontos e devem somar {{ total }}.",
       "scoringCorrectRequired": "Marque pelo menos uma opção correta.",
-      "weightOne": "O peso da opção {{ n }} deve ser um número inteiro entre -100 e 100%.",
-      "weightMany": "Os pesos das opções {{ positions }} precisam ser números inteiros entre -100 e 100%.",
+      "weightOne": "O peso da opção {{ n }} deve ser um número entre -100 e 100%, com até 2 casas decimais.",
+      "weightMany": "Os pesos das opções {{ positions }} precisam ser números entre -100 e 100%, com até 2 casas decimais.",
       "weightSum": "As opções corretas somam {{ sum }} % e precisam somar 100%.",
       "criteriaSum": "Os pesos dos critérios somam {{ sum }} e devem somar 100. Corrija-os para salvar a pergunta.",
       "criteriaIncomplete": "Falta o nome ou o que se espera no critério {{ n }}.",
@@ -24419,7 +24479,8 @@
     "rewardCalculating": "Calculando suas moedas…",
     "rewardHeading": "Recompensas",
     "rewardCoins": "moedas",
-    "rewardLives": "vidas"
+    "rewardLives": "vidas",
+    "rewardXp": "XP"
   },
   "arcadeAssets": {
     "scene": {
@@ -29545,6 +29606,8 @@
       "previewLoadFailed": "Não foi possível ler o resultado do teste do rascunho. Teste novamente.",
       "previewRequestFailed": "Não foi possível solicitar o teste do rascunho. Tente novamente.",
       "previewRejected": "O rascunho foi rejeitado. Verifique se ele tem código, o teste privado, tests/grading.yml e tests/refactoring.yml, e os caminhos e limites dos arquivos. Nada foi salvo.",
+      "previewMissingDescriptor": "O rascunho precisa do descritor do projeto em {{ path }} para ser testado.",
+      "previewMissingPrivateTest": "O rascunho precisa de pelo menos um teste privado em {{ path }} para ser testado.",
       "previewUnsafePath": "O arquivo {{ path }} não tem um caminho seguro para o teste do rascunho. Revise o nome e a localização.",
       "previewTestPath": "O arquivo {{ path }} está dentro de uma pasta tests, que o backend reserva para os testes. Mova-o para fora de tests/ antes de testar o rascunho.",
       "previewBaselineNotReady": "Primeiro salve o conteúdo do desafio, incluindo os testes privados, para poder testar o rascunho.",
@@ -37858,7 +37921,7 @@
       "readOnlyTitle": "Somente leitura",
       "readOnlyBody": "Você pode ver as calibrações e o histórico, mas não criar rubricas nem lançar calibrações neste curso.",
       "pendingTitle": "Você tem uma proposta em andamento",
-      "pendingBody": "A IA da plataforma está montando «{{ name }}». Você pode voltar a ela.",
+      "pendingBody": "A IA da organização está montando «{{ name }}». Você pode voltar a ela.",
       "resume": "Retomar",
       "howTitle": "Como você quer montar a rubrica?",
       "viewLabel": "Como ver as opções",
@@ -37873,10 +37936,10 @@
           "action": "Começar: montar à mão"
         },
         "ai": {
-          "title": "Com a IA da plataforma",
+          "title": "Com a IA da organização",
           "description": "A IA propõe os níveis e os casos; você os revisa.",
           "cta": "Começar",
-          "action": "Começar: com a IA da plataforma"
+          "action": "Começar: com a IA da organização"
         },
         "external": {
           "title": "Com IA externa",
@@ -37894,7 +37957,7 @@
     },
     "modes": {
       "ai": {
-        "title": "Com a IA da plataforma",
+        "title": "Com a IA da organização",
         "intro": "Você informa os critérios e a IA propõe níveis e casos de teste. Você os revisa."
       },
       "external": {
@@ -37957,7 +38020,7 @@
       "templateLoadedReusable": "Os critérios foram carregados. Você pode usá-los como estão ou alterá-los.",
       "templateChanged": "Você já a alterou: será salva como uma rubrica nova.",
       "blankTemplate": "Em branco",
-      "platformTemplate": "Modelo da plataforma · {{ name }} · {{ n }} critérios",
+      "platformTemplate": "Modelo institucional · {{ name }} · {{ n }} critérios",
       "courseTemplate": "{{ name }} · v{{ version }} (do curso)",
       "caseCount": "Casos de teste",
       "templateUnchanged": "Você carregou «{{ name }}» e ainda não a alterou. Modifique, adicione ou remova algum critério para que seja uma rubrica nova.",
@@ -38001,7 +38064,7 @@
     },
     "proposal": {
       "title": "Usar a calibração que a administração propõe?",
-      "message": "A plataforma propõe «{{ name }}», com {{ n }} critérios. Se você aceitar, começa com esses critérios e pode usá-los como estão ou alterá-los. Se não, começa em branco. Depois você pode trocá-la em «Modelo».",
+      "message": "Propomos «{{ name }}», com {{ n }} critérios. Se você aceitar, começa com esses critérios e pode usá-los como estão ou alterá-los. Se não, começa em branco. Depois você pode trocá-la em «Modelo».",
       "accept": "Usar a proposta",
       "decline": "Começar em branco",
       "stale": "A administração publicou outra calibração enquanto você decidia. Revise a nova proposta.",
@@ -38109,7 +38172,7 @@
     },
     "external": {
       "title": "Use uma IA externa",
-      "intro": "Copie o texto da esquerda, cole na sua IA e cole a resposta à direita. Não se gasta IA da plataforma.",
+      "intro": "Copie o texto da esquerda, cole na sua IA e cole a resposta à direita. Não se gasta IA da organização.",
       "copyTitle": "1. Copie isto na sua IA",
       "copyHint": "Cole tal como está no ChatGPT, Gemini ou na IA que você usa. Inclui as regras e o modelo que ela tem que preencher.",
       "copyFile": "Texto para copiar",
@@ -38275,7 +38338,7 @@
       "noCases": "Sem casos de teste",
       "noCasesError": "Esta rubrica ainda não tem casos de teste. Crie casos novos para poder calibrá-la.",
       "profileSaved": "O perfil institucional já ficou com esta rubrica e estes casos, mas a calibração não começou.",
-      "profileChange": "Lançar com esta rubrica e estes casos altera o perfil institucional da plataforma.",
+      "profileChange": "Lançar com esta rubrica e estes casos altera o perfil institucional da sua organização.",
       "profileUnknown": "Não foi possível ler o perfil institucional atual, então nada é lançado para não substituí-lo sem vê-lo. Tente novamente.",
       "casesHint": "Só aparecem os casos de teste preparados para a rubrica escolhida.",
       "newCases": "Casos de teste novos",
@@ -38318,7 +38381,7 @@
       "defaultMissing": "Não escolhemos outro por você: escolha um da lista.",
       "source": {
         "courseAssigned": "atribuído ao curso",
-        "platformActive": "em uso na plataforma",
+        "platformActive": "em uso na sua organização",
         "candidate": "candidato"
       }
     },
@@ -38334,7 +38397,7 @@
       "listEmpty": "Ainda não há rubricas publicadas.",
       "inUseTitle": "Não é possível dar baixa",
       "inUse": "A rubrica está em uso: está sendo calibrada, está ativa no curso ou está atribuída a um desafio.",
-      "inUsePlatform": "O modelo está em uso: está sendo calibrado ou é o do perfil de calibração da plataforma."
+      "inUsePlatform": "O modelo está em uso: está sendo calibrado ou é o do perfil de calibração da sua organização."
     },
     "newCases": {
       "title": "Casos de teste novos",
@@ -38344,8 +38407,8 @@
       "who": {
         "manual": "Eu, à mão",
         "manualHint": "Você escreve cada conversa e sua pontuação.",
-        "platform": "IA da plataforma",
-        "platformHint": "A IA da plataforma propõe as conversas. Você as revisa.",
+        "platform": "IA da organização",
+        "platformHint": "A IA da organização propõe as conversas. Você as revisa.",
         "external": "Com outra IA",
         "externalHint": "Você copia um texto na IA que usa e cola a resposta. Você a revisa."
       },
@@ -38483,13 +38546,13 @@
       },
       "prompt": {
         "title": "Pedido à IA",
-        "step1": "É o texto que a IA da plataforma recebe.",
+        "step1": "É o texto que a IA da organização recebe.",
         "step2": "Antes de montar qualquer coisa, confere se cada critério tem informação suficiente; se não, diz o que falta."
       },
       "external": {
         "title": "IA externa",
         "step1": "Serve se você prefere usar uma IA externa.",
-        "step2": "Nada é salvo até você iniciar a calibração e não se gasta IA da plataforma."
+        "step2": "Nada é salvo até você iniciar a calibração e não se gasta IA da organização."
       },
       "levels": {
         "title": "Níveis",
@@ -39809,7 +39872,7 @@
       },
       "llm-providers": {
         "title": "Fornecedores LLM",
-        "goal": "conectar as empresas que oferecem os modelos de IA que a plataforma usa, como OpenAI, Anthropic ou Groq.",
+        "goal": "conectar as empresas que oferecem os modelos de IA que a sua organização usa, como OpenAI, Anthropic ou Groq.",
         "location": "Backoffice › IA › Fornecedores LLM",
         "tip": "As chaves ficam num cofre seguro e são carregadas uma única vez: depois só aparece uma parte delas. Se o cofre não responde, você pode ver os fornecedores, mas não adicionar nem mudar chaves.",
         "areas": {
