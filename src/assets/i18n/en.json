@@ -6762,8 +6762,8 @@
       "whenApplies": "When it applies",
       "duringOne": "For {{ n }} minute from when you activate it",
       "duringMany": "For {{ n }} minutes from when you activate it",
-      "nextExam": "On your next exam attempt",
-      "nextExams": "On your next {{ n }} exam attempts",
+      "nextExam": "On your next attempt",
+      "nextExams": "On your next {{ n }} attempts",
       "consumptionLabel": "Usage",
       "lives": "Lives",
       "livesOne": "Gives you {{ n }} extra life",
@@ -6859,7 +6859,7 @@
       },
       "boostMode": {
         "TTL": "By time (duration)",
-        "PER_EXAM": "By exam attempt"
+        "PER_EXAM": "By attempts"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Used up on every attempt",
@@ -6952,7 +6952,7 @@
       "allChallenges": "All challenges",
       "byTime": "By time",
       "byTimeMinutes": "By time ({{ minutes }} min)",
-      "perExam": "By exam",
+      "perExam": "By attempts",
       "unspecified": "Not specified",
       "summaryShield": "Absorbs up to {{ n }} test failure(s)",
       "summaryBoost": "{{ target }} multiplier x{{ factor }}{{ mode }}",
@@ -6998,8 +6998,8 @@
         "aiCreditsInvalid": "Credits must be a multiple of {{ step }}, up to {{ max }}.",
         "multiplierMax": "The multiplier can be up to x{{ max }}, with up to 2 decimals."
       },
-      "perExamAttemptsOne": "By exam ({{ n }} attempt)",
-      "perExamAttemptsMany": "By exam ({{ n }} attempts)",
+      "perExamAttemptsOne": "By attempts ({{ n }} attempt)",
+      "perExamAttemptsMany": "By attempts ({{ n }} attempts)",
       "duration": {
         "title": "Publication duration",
         "days": "Days",
@@ -7073,9 +7073,9 @@
       "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10.",
       "pricePlaceholder": "E.g. {{ n }}",
       "tips": {
-        "where": "Which challenges the shield works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. No exams: any challenge that is not an exam.",
-        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By exam attempt: it multiplies in the next exams the student takes, as many as the attempts you set.",
-        "rule": "Used up on every attempt: each exam taken uses one attempt, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
+        "where": "Which challenges the item works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. Exams are chosen separately.",
+        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By attempts: it multiplies in the student's next attempts, in the challenges where it applies, as many as you set.",
+        "rule": "Used up on every attempt: each finished attempt uses one, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
       }
     },
     "errors": {
@@ -7837,7 +7837,7 @@
           "goalAlreadyPublished": "Collective goal is already published.",
           "goalAlreadyFunded": "The collective goal has already reached its funding target.",
           "goalDurationExceeded": "The goal deadline exceeds the maximum permitted duration (2 months).",
-          "rewardItemTypeNotAllowed": "Only shield and per-exam boost items are allowed for collective goals.",
+          "rewardItemTypeNotAllowed": "Only shield and attempt-based boost items are allowed for collective goals.",
           "contributionInProgress": "A contribution is currently in progress for this student.",
           "contributionAboveStudentMax": "The contribution exceeds the maximum allowed per student.",
           "fixedContributionAlreadyMade": "The student has already made their fixed quota contribution.",
@@ -7903,7 +7903,7 @@
           "rewardItemSource": "Reward item source",
           "fromOffer": "From existing offer",
           "fromTemplate": "From base template",
-          "noEligibleOffers": "No shield or per-exam boost offers available in the showcase.",
+          "noEligibleOffers": "No shield or attempt-based boost offers available in the showcase.",
           "selectOffer": "Select showcase offer",
           "offerStatus": {
             "INACTIVE": "paused",
@@ -7997,7 +7997,7 @@
             "selectTemplate": "The kind of item you start from. Below you set its mechanics, name and description; it is not published in the shop.",
             "charges": "How many failures the shield absorbs before it is used up. Each covered failure does not cost the student a life.",
             "multiplier": "How much what the student earns is multiplied by. For example, 2 doubles the XP or coins of that exam.",
-            "attempts": "How many exam attempts the booster works for before it runs out.",
+            "attempts": "How many attempts the booster works for before it runs out.",
             "customName": "The name the student sees the item by in their inventory. Empty: the template name.",
             "customDescription": "What the item does, in your own words. Empty: the template description.",
             "fromOffer": "Copies an item you already sell in the shop, with its setup.",
@@ -8040,7 +8040,7 @@
         "rewardItemRequired": "You must configure a reward item.",
         "rewardItemSourceRequired": "Choose an existing offer or a base template.",
         "rewardItemMutualExclusive": "Choose an offer or a template, but not both.",
-        "rewardItemTypeNotAllowed": "Only shield or per-exam boost items are allowed.",
+        "rewardItemTypeNotAllowed": "Only shield or attempt-based boost items are allowed.",
         "rewardCustomNameRequired": "Item name is required.",
         "rewardCustomNameTooLong": "Item name cannot exceed 150 characters.",
         "rewardCustomDescriptionTooLong": "Item description cannot exceed 500 characters.",
@@ -8570,7 +8570,7 @@
           "multiplierHint": "From x1.10 to x10.",
           "boostMode": "How it is delivered",
           "boostTtl": "By time",
-          "boostPerExam": "Per exam attempt",
+          "boostPerExam": "By attempts",
           "boostDuration": "Booster duration (minutes)",
           "attempts": "Attempts",
           "consumption": "Consumption",
@@ -8716,7 +8716,7 @@
           "TTL_BOOST": "boost by duration",
           "INCOMPLETE": "incomplete configuration"
         },
-        "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
+        "noEligible": "No course offer can be a prize: chests give shields, lives and attempt-based boosts, not boosts by duration.",
         "createOffer": "Create an offer",
         "loadFailedTitle": "The course offers could not be loaded"
       },
