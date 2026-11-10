@@ -31,7 +31,9 @@ describe('organization summary report', () => {
     });
 
     it('refuses a period that ends before it starts', () => {
-      expect(summaryPeriodProblem({ from: '2026-11-07', to: '2026-10-09' }, today)).toBe('inverted');
+      expect(summaryPeriodProblem({ from: '2026-11-07', to: '2026-10-09' }, today)).toBe(
+        'inverted',
+      );
     });
 
     it('refuses a period that ends in the future', () => {
@@ -43,7 +45,9 @@ describe('organization summary report', () => {
       expect(summaryPeriodProblem({ from: isoDay(from), to: '2026-11-07' }, today)).toBeNull();
 
       const tooLong = new Date(2026, 10, 7 - ORGANIZATION_SUMMARY_MAX_DAYS);
-      expect(summaryPeriodProblem({ from: isoDay(tooLong), to: '2026-11-07' }, today)).toBe('tooLong');
+      expect(summaryPeriodProblem({ from: isoDay(tooLong), to: '2026-11-07' }, today)).toBe(
+        'tooLong',
+      );
     });
   });
 

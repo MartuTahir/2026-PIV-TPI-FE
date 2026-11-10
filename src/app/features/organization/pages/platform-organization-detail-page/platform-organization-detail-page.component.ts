@@ -28,6 +28,7 @@ import {
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -100,6 +101,7 @@ const REPORT_PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> =
     LocalDateTimePipe,
     OrganizationBrandPreviewComponent,
     OrganizationLogoPickerComponent,
+    OverlayFocusDirective,
     PageComponent,
     TPipe,
   ],

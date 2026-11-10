@@ -102,7 +102,9 @@ export class ReportExportService {
         ...(filters ? { filters } : {}),
         ...(config ? { config } : {}),
         ...(request.organizationId ? { organizationId: request.organizationId } : {}),
-        ...(request.organizationSummary ? { organizationSummary: request.organizationSummary } : {}),
+        ...(request.organizationSummary
+          ? { organizationSummary: request.organizationSummary }
+          : {}),
       },
       quiet(),
     );
