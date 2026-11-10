@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { readPersistedViewMode } from '../../../../../core/utils/persisted-view-mode.util';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -57,11 +58,7 @@ export const LIST_FIT = {
 
 /** The view saved last; cards by default, since each attempt reads as a unit to open. */
 const savedViewMode = (): ViewMode => {
-  try {
-    return localStorage.getItem(INTEGRITY_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(INTEGRITY_VIEW_KEY, 'cards');
 };
 
 @Component({

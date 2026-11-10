@@ -52,6 +52,11 @@ import { errorCodeMessage } from '../../../../../core/http';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
+import { readPersistedViewMode } from '../../../../../core/utils/persisted-view-mode.util';
+import {
+  buildPageSizeOptions,
+  readConfiguredDefaultPageSize,
+} from '../../../../../core/utils/persisted-page-size.util';
 import {
   BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
@@ -151,11 +156,7 @@ export const CARDS_FIT = {
  * @returns `cards` when it was saved, otherwise the list
  */
 const savedViewMode = (): ViewMode => {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'list';
-  } catch {
-    return 'list';
-  }
+  return readPersistedViewMode(VIEW_KEY, 'list');
 };
 
 /** The actions of the menu of each row. */
@@ -726,14 +727,12 @@ export class TheoryBankPageComponent implements OnInit {
   readonly page = input<string | undefined>();
 
   /** Professor-selected table page size; cards use the measured viewport capacity instead. */
-  readonly listPageSize = signal(BANK_LIST_PAGE_SIZE);
+  readonly listPageSize = signal(readConfiguredDefaultPageSize() ?? BANK_LIST_PAGE_SIZE);
   /** Once the professor picks a table size, viewport changes no longer override that choice. */
   readonly listPageSizeSelected = signal(false);
   /** Keep the auto-fit size available until the professor chooses a stable table size. */
   readonly listPageSizeOptions = computed(() =>
-    [...new Set([...LIST_PAGE_SIZE_OPTIONS, this.listPageSize()])].sort(
-      (left, right) => left - right,
-    ),
+    buildPageSizeOptions(LIST_PAGE_SIZE_OPTIONS, this.listPageSize()),
   );
 
   /** The question the professor just created or saved, marked in the list. */

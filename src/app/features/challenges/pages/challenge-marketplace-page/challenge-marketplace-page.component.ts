@@ -68,12 +68,20 @@ import {
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import {
+  buildPageSizeOptions,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
+import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
+
+/** `localStorage` key of the page size preference of this screen. */
+export const MARKETPLACE_PAGE_SIZE_KEY = 'tpi.challenges.marketplace.pageSize';
 
 /** Page size of the marketplace catalog; the engine accepts up to 100. */
 export const MARKETPLACE_PAGE_SIZE = 12;
@@ -193,7 +201,10 @@ export class ChallengeMarketplacePageComponent {
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
   readonly copyState = signal<CopyFlowState | undefined>(undefined);
 
-  readonly pageSize = MARKETPLACE_PAGE_SIZE;
+  readonly pageSize = signal(
+    readPersistedPageSize(MARKETPLACE_PAGE_SIZE_KEY, MARKETPLACE_PAGE_SIZE),
+  );
+  readonly pageSizeOptions = computed(() => buildPageSizeOptions([12, 24, 48], this.pageSize()));
   /** Zero-based server page. */
   readonly page = signal(0);
   /** Text the professor is typing in the search field. */
@@ -206,7 +217,7 @@ export class ChallengeMarketplacePageComponent {
 
   readonly resource = this.service.getMarketplaceResource(() => ({
     page: this.page(),
-    size: this.pageSize,
+    size: this.pageSize(),
     title: this.appliedTitle(),
     difficulty: this.difficulty(),
   }));
@@ -377,6 +388,14 @@ export class ChallengeMarketplacePageComponent {
     }
     this.page.set(page);
     this.heading()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** Changes page size, remembers the choice, and restarts on the first page. */
+  changePageSize(size: number): void {
+    if (!Number.isInteger(size) || size <= 0) return;
+    this.pageSize.set(size);
+    persistPageSize(MARKETPLACE_PAGE_SIZE_KEY, size);
+    this.page.set(0);
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */

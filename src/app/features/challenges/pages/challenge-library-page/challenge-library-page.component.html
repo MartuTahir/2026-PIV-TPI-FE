@@ -154,8 +154,9 @@
             appAnnouncePagination
             [page]="response.page"
             (pageChange)="changePage($event)"
-            [pageSize]="response.size"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions()"
+            (pageSizeChange)="changePageSize($event)"
             [total]="response.totalElements"
             [noun]="'challengeLibrary.noun' | t"
             [showingLabel]="'challengeLibrary.showing' | t"

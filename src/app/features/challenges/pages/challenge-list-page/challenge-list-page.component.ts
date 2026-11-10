@@ -88,6 +88,7 @@ import {
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { foldText } from '../../../../core/utils/fold-text';
+import { readConfiguredDefaultPageSize } from '../../../../core/utils/persisted-page-size.util';
 
 /** Rows per catalog page by presentation: the platform standard is 10 in list, 12 in cards. */
 const CATALOG_PAGE_SIZES: Record<ViewMode, number> = { list: 10, cards: 12 };
@@ -194,7 +195,7 @@ export class ChallengeListPageComponent {
 
   readonly activeFilters = signal<ChallengeFilters>({
     ...DEFAULT_CHALLENGE_FILTERS,
-    size: CATALOG_PAGE_SIZES[this.viewMode()],
+    size: readConfiguredDefaultPageSize() ?? CATALOG_PAGE_SIZES[this.viewMode()],
   });
   readonly material = signal('ALL');
   /** Title query applied locally after typing pauses. */

@@ -208,7 +208,7 @@
         (pageChange)="setPage($event)"
         [pageSize]="query().size"
         (pageSizeChange)="setPageSize($event)"
-        [pageSizeOptions]="[10, 12, 20]"
+        [pageSizeOptions]="pageSizeOptions()"
         [total]="total()"
         [noun]="'myAttempts.noun' | t"
         [showingLabel]="'myAttempts.pagination.showing' | t"

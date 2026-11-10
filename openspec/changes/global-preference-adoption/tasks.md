@@ -43,16 +43,16 @@
 ---
 
 ## Phase 3: Challenges Module (`features/challenges`)
-- [ ] 3.1 **Challenge Catalog & Marketplace**:
+- [x] 3.1 **Challenge Catalog & Marketplace**:
   - Adoptar en `challenge-library-page.component.ts`, `challenge-list-page.component.ts` y `challenge-marketplace-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 3.2 **My Attempts & Theory Bank**:
+- [x] 3.2 **My Attempts & Theory Bank**:
   - Adoptar en `my-attempts-page.component.ts` y `theory-bank-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 3.3 **Quiz Compose, Question Generator & Review**:
+- [x] 3.3 **Quiz Compose, Question Generator & Review**:
   - Adoptar en `compose-quiz-page.component.ts`, `question-generator-page.component.ts`, `draft-review-page.component.ts` e `integrity-review-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 3.4 **Phase 3 Verification**:
+- [x] 3.4 **Phase 3 Verification**:
   - Ejecutar `npm run check:fast` y tests de `challenges`.
 
 ---

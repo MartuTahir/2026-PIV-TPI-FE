@@ -57,6 +57,10 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import {
+  buildPageSizeOptions,
+  readConfiguredDefaultPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
+import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
@@ -125,15 +129,17 @@ export class MyAttemptsPageComponent {
     const status = params.get('status') ?? '';
     const type = params.get('type');
     const page = Number(params.get('page') ?? 0);
-    const size = Number(params.get('size') ?? 12);
+    const defaultSize = readConfiguredDefaultPageSize() ?? 12;
+    const size = Number(params.get('size') ?? defaultSize);
     return {
       page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
-      size: [10, 12, 20].includes(size) ? size : 12,
+      size: [10, 12, 20].includes(size) || size === defaultSize ? size : defaultSize,
       search: this.appliedSearchQuery(),
       status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
     };
   });
+  readonly pageSizeOptions = computed(() => buildPageSizeOptions([10, 12, 20], this.query().size));
   // The page shows a failed read in its own error state.
   readonly resource = this.service.resource(this.query, () => skipErrorToast());
   readonly cohorts = inject(CoursesService).getMyCohortsResource(undefined, undefined, () => 100);

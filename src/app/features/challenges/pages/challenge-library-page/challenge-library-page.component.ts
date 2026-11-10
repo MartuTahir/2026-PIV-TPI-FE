@@ -40,6 +40,11 @@ import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
+  buildPageSizeOptions,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../core/utils/persisted-page-size.util';
+import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
@@ -49,6 +54,9 @@ import { ChallengeDescriptionComponent } from '../../ui/challenge-description/ch
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
+
+/** `localStorage` key of the page size preference of this screen. */
+export const LIBRARY_PAGE_SIZE_KEY = 'tpi.challenges.library.pageSize';
 
 /**
  * Read-only published library. Unsupported cloning deliberately has no handler.
@@ -89,7 +97,8 @@ export class ChallengeLibraryPageComponent {
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,
   });
-  readonly pageSize = 8;
+  readonly pageSize = signal(readPersistedPageSize(LIBRARY_PAGE_SIZE_KEY, 8));
+  readonly pageSizeOptions = computed(() => buildPageSizeOptions([8, 16, 24, 48], this.pageSize()));
   /** Text typed in the search field. */
   readonly query = signal('');
   /** Title search Motor applies, once typing pauses. */
@@ -103,7 +112,7 @@ export class ChallengeLibraryPageComponent {
     () => ({
       status: 'PUBLISHED',
       page: this.page(),
-      size: this.pageSize,
+      size: this.pageSize(),
       search: this.appliedQuery(),
     }),
     inlineErrors(),
@@ -179,5 +188,13 @@ export class ChallengeLibraryPageComponent {
       return;
     this.selected.set(null);
     this.page.set(page);
+  }
+
+  changePageSize(size: number): void {
+    if (!Number.isInteger(size) || size <= 0) return;
+    this.selected.set(null);
+    this.pageSize.set(size);
+    persistPageSize(LIBRARY_PAGE_SIZE_KEY, size);
+    this.page.set(0);
   }
 }
