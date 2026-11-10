@@ -286,7 +286,7 @@
   block-size: var(--agent-chat-control-size);
   min-inline-size: var(--agent-chat-control-size);
   padding: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
   justify-content: center;
 }
 
