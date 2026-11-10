@@ -200,6 +200,7 @@ const QUIET_READ: RoadmapReadOptions = { quiet: true };
 /** Polling of the asynchronous sync job: one second, up to five minutes. */
 const SYNC_POLL_MS = 1000;
 const SYNC_MAX_POLLS = 300;
+const SYNC_TIMEOUT_MS = 300_000;
 
 /** Groups of a `group.selection-required` body, in either case the interceptor left them. */
 function availableGroupsOf(body: Record<string, unknown> | undefined): GroupOption[] | undefined {
@@ -461,7 +462,12 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .pipe(map((response: ApiResponse<BackendSyncJobResponse>) => response.data)),
       (current: BackendSyncJobResponse) =>
         current.status === 'QUEUED' || current.status === 'RUNNING',
-      { intervalMs: SYNC_POLL_MS, maxPolls: SYNC_MAX_POLLS },
+      {
+        intervalMs: SYNC_POLL_MS,
+        maxPolls: SYNC_MAX_POLLS,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        timeoutValue: () => job,
+      },
     ).pipe(
       switchMap((current: BackendSyncJobResponse) =>
         current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),

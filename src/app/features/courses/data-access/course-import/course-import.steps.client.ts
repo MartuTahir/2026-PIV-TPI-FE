@@ -42,6 +42,7 @@ const ROADMAP_PATH = '/roadmap';
 /** Polling of the asynchronous sync job: one second, up to five minutes. */
 const SYNC_POLL_MS = 1000;
 const SYNC_MAX_POLLS = 300;
+const SYNC_TIMEOUT_MS = 300_000;
 
 /** Envelope of the Roadmap responses: the payload sits under `data`. */
 export interface CourseImportRoadmapEnvelope {
@@ -139,7 +140,12 @@ export class CourseImportStepsClient {
           )
           .pipe(map(envelope => envelope.data)),
       current => current.status === 'QUEUED' || current.status === 'RUNNING',
-      { intervalMs: SYNC_POLL_MS, maxPolls: SYNC_MAX_POLLS },
+      {
+        intervalMs: SYNC_POLL_MS,
+        maxPolls: SYNC_MAX_POLLS,
+        timeoutMs: SYNC_TIMEOUT_MS,
+        timeoutValue: () => job,
+      },
     ).pipe(
       switchMap(current =>
         current.status === 'DONE' ? of(current) : this.failedSyncJob(current, true),

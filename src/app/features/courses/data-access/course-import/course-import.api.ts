@@ -19,6 +19,7 @@ const COURSE_IMPORTS_PATH = '/course/course-imports';
 /** Polling of the asynchronous course creation: one second, up to fifteen minutes (10m lease). */
 const IMPORT_POLL_MS = 1000;
 const IMPORT_MAX_POLLS = 900;
+const IMPORT_TIMEOUT_MS = 900_000;
 
 function isCreating(status: CourseImportResponse['status']): boolean {
   return status === 'QUEUED' || status === 'CREATING';
@@ -114,7 +115,12 @@ export class CourseImportApi {
           context: skipErrorToast(),
         }),
       current => isCreating(current.status),
-      { intervalMs: IMPORT_POLL_MS, maxPolls: IMPORT_MAX_POLLS },
+      {
+        intervalMs: IMPORT_POLL_MS,
+        maxPolls: IMPORT_MAX_POLLS,
+        timeoutMs: IMPORT_TIMEOUT_MS,
+        timeoutValue: () => response,
+      },
     ).pipe(
       switchMap(current => {
         if (current.status === 'FAILED') return this.failedImport(current);
