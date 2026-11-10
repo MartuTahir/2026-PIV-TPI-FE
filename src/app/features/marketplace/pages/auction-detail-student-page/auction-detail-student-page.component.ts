@@ -15,6 +15,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericSkeleton,
@@ -29,8 +30,10 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { auctionStage } from '../../data-access/auction-stage';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { isStudentExcludedError } from '../../data-access/market-api-error';
 import {
   AuctionBidRequest,
+  AuctionBidWithdrawalResponse,
   AuctionOwnBidResponse,
   StudentAuctionDetail,
 } from '../../data-access/course-auctions-student.models';
@@ -87,6 +90,7 @@ export const BID_POLL_DELAYS: readonly number[] = [
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericSkeleton,
@@ -174,11 +178,26 @@ export const BID_POLL_DELAYS: readonly number[] = [
               [myBid]="myBidAmount()"
               [balance]="balance()"
               [isSubmitting]="submitting()"
+              [isExcluded]="isExcluded()"
               (bid)="placeBid($event)"
-              (withdraw)="withdrawBid()"
+              (withdraw)="requestWithdraw()"
             />
           </generic-card>
         </div>
+
+        @if (confirmWithdrawOpen()) {
+          <generic-confirm-modal
+            [open]="confirmWithdrawOpen()"
+            [title]="'marketplace.studentAuctions.withdrawConfirm.title' | t"
+            [message]="'marketplace.studentAuctions.withdrawConfirm.message' | t"
+            [confirmLabel]="'marketplace.studentAuctions.withdrawConfirm.confirm' | t"
+            [cancelLabel]="'common.actions.cancel' | t"
+            [destructive]="true"
+            [confirmDisabled]="submitting()"
+            (confirmed)="confirmWithdraw()"
+            (cancelled)="confirmWithdrawOpen.set(false)"
+          />
+        }
       } @else {
         <generic-empty-state
           [title]="'marketplace.studentAuctions.detail.notFoundTitle' | t"
@@ -292,6 +311,8 @@ export class AuctionDetailStudentPageComponent {
   });
 
   protected readonly submitting = signal(false);
+  protected readonly isExcluded = signal(false);
+  protected readonly confirmWithdrawOpen = signal(false);
   private idempotencyKey: string | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private pollSub: Subscription | null = null;
@@ -312,6 +333,8 @@ export class AuctionDetailStudentPageComponent {
       const cid = this.courseId();
       this.auctionId();
       this.ownBid.set(undefined);
+      this.isExcluded.set(false);
+      this.confirmWithdrawOpen.set(false);
       this.loadOwnBid(cid);
     });
   }
@@ -320,14 +343,22 @@ export class AuctionDetailStudentPageComponent {
     this.auctionResource.reload();
     this.rankingResource.reload();
     this.headerData.reloadAccount();
+    const cid = this.courseId();
+    if (cid) {
+      this.loadOwnBid(cid);
+    }
   }
 
   private loadOwnBid(cid: string): void {
     this.ownBidSub?.unsubscribe();
     this.ownBidSub = this.auctionService.getOwnBid(cid, this.auctionId()).subscribe({
       next: bid => this.ownBid.set(bid),
-      error: () => {
+      error: (err: unknown) => {
         this.ownBid.set(null);
+        if (isStudentExcludedError(err)) {
+          this.isExcluded.set(true);
+          return;
+        }
         this.toast.error(
           this.i18n.t(KEY + 'loadBidsFailedTitle'),
           this.i18n.t(KEY + 'loadBidsFailedDescription'),
@@ -369,7 +400,7 @@ export class AuctionDetailStudentPageComponent {
   protected placeBid(amount: number): void {
     const cid = this.courseId();
     const auctionId = this.auctionId();
-    if (!cid || this.submitting()) return;
+    if (!cid || this.submitting() || this.isExcluded()) return;
 
     this.submitting.set(true);
     const idempotencyKey = this.idempotencyKey ?? crypto.randomUUID();
@@ -401,10 +432,15 @@ export class AuctionDetailStudentPageComponent {
         );
         this.followPendingBid(cid, auctionId, amount);
       },
-      error: () => {
+      error: (err: unknown) => {
         if (this.isDestroyed) return;
-        this.bidFailed();
         this.submitting.set(false);
+        if (isStudentExcludedError(err)) {
+          this.isExcluded.set(true);
+          this.idempotencyKey = null;
+          return;
+        }
+        this.bidFailed();
       },
     });
   }
@@ -444,9 +480,14 @@ export class AuctionDetailStudentPageComponent {
             giveUp();
           }
         },
-        error: () => {
+        error: (err: unknown) => {
           this.pollSub = null;
           if (this.isDestroyed) return;
+          if (isStudentExcludedError(err)) {
+            this.isExcluded.set(true);
+            this.submitting.set(false);
+            return;
+          }
           giveUp();
         },
       });
@@ -455,18 +496,30 @@ export class AuctionDetailStudentPageComponent {
     this.pollTimer = setTimeout(poll, BID_INITIAL_POLL_DELAY_MS);
   }
 
+  protected requestWithdraw(): void {
+    if (this.submitting() || this.isExcluded()) return;
+    this.confirmWithdrawOpen.set(true);
+  }
+
+  protected confirmWithdraw(): void {
+    this.confirmWithdrawOpen.set(false);
+    this.withdrawBid();
+  }
+
   protected withdrawBid(): void {
     const cid = this.courseId();
     if (!cid || this.submitting()) return;
 
     this.submitting.set(true);
     this.auctionService.withdrawBid(cid, this.auctionId()).subscribe({
-      next: () => {
-        this.toast.success(
-          this.i18n.t(KEY + 'withdrawSuccessTitle'),
-          this.i18n.t(KEY + 'withdrawSuccessDetail'),
-        );
+      next: (res: AuctionBidWithdrawalResponse) => {
+        const detailKey = res?.refundPending
+          ? KEY + 'withdrawSuccessRefundPendingDetail'
+          : KEY + 'withdrawSuccessDetail';
+
+        this.toast.success(this.i18n.t(KEY + 'withdrawSuccessTitle'), this.i18n.t(detailKey));
         this.ownBid.set(null);
+        this.isExcluded.set(true);
         this.submitting.set(false);
         this.refresh();
       },

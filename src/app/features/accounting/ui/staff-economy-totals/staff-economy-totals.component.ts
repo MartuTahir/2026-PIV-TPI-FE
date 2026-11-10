@@ -5,9 +5,11 @@ import { GenericButton, GenericCallout, GenericStat } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
- * Totals of the period above the movements: how many transactions the table lists, and the coins
- * credited, used and their net. A missing figure reads as a dash, never as 0. The sign and the
- * label carry the meaning, so the color of a figure is never the only cue.
+ * Totals of a list of movements: how many transactions it has, and the coins credited, used and
+ * their net. The page shows those of the period above its table; the panel of a student shows
+ * those of the student, after the coins balance they have now. A missing figure reads as a dash,
+ * never as 0. The sign and the label carry the meaning, so the color of a figure is never the only
+ * cue.
  */
 @Component({
   selector: 'app-staff-economy-totals',
@@ -25,6 +27,11 @@ export class StaffEconomyTotalsComponent {
   readonly earned = input.required<number | null>();
   /** Coins used in the period, as a positive amount; null when the summary is not available. */
   readonly spent = input.required<number | null>();
+  /**
+   * Coins balance of a student, shown first and without a sign; null reads as a dash. Left out
+   * (undefined), the figure is not shown: a period has no balance of its own.
+   */
+  readonly balance = input<number | null | undefined>(undefined);
   /** The summary could not be read: no figure is shown, only the notice and its retry. */
   readonly failed = input(false);
 
