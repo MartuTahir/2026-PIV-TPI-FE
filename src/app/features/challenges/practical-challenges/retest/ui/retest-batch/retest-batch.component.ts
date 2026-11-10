@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -15,6 +23,7 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import {
   RetestBatch,
   RetestChange,
@@ -132,7 +141,8 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
       [columns]="columns()"
       [rows]="rows()"
       rowKey="id"
-      [pageSize]="10"
+      [(pageSize)]="pageSize"
+      [pageSizeOptions]="pageSizeOptions"
       [caption]="'challengeRetest.batch.heading' | t"
       [emptyMessage]="'challengeRetest.candidates.empty' | t"
     >
@@ -224,6 +234,9 @@ const CHANGE_TONES: Readonly<Record<RetestChange, 'success' | 'danger' | 'neutra
   `,
 })
 export class RetestBatchComponent {
+  protected readonly pageSize = signal<number>(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 

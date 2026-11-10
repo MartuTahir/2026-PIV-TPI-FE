@@ -25,6 +25,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import {
   SavedCriterion,
@@ -38,10 +39,8 @@ import {
 } from '../../data-access/saved-library.service';
 
 /** Results per page: enough to pick from without scrolling the dialog much. */
-const PAGE_SIZE = 10;
 /** How long the search waits after the last key, so it does not ask on every letter. */
 const SEARCH_DELAY_MS = 300;
-const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 type LibraryEntry = SavedCriterion | SavedRubric;
 
@@ -89,8 +88,8 @@ export class SavedLibraryPickerComponent {
   /** A rubric was picked. */
   readonly pickedRubric = output<SavedRubric>();
 
-  protected readonly pageSize = PAGE_SIZE;
-  protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** What the search box holds; the search follows it after a short pause. */
   protected readonly typed = signal('');
@@ -98,14 +97,26 @@ export class SavedLibraryPickerComponent {
   protected readonly page = signal(0);
   private timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** A new page size always restarts from the first page. */
+  protected onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   protected readonly results = rxResource({
     // Nothing is asked while the dialog is closed or outside a course.
     params: () =>
       this.open() && this.cohortId()
-        ? { kind: this.kind(), cohortId: this.cohortId(), q: this.query(), page: this.page() }
+        ? {
+            kind: this.kind(),
+            cohortId: this.cohortId(),
+            q: this.query(),
+            page: this.page(),
+            size: this.pageSize(),
+          }
         : undefined,
     stream: ({ params }): Observable<SavedLibraryPage<LibraryEntry>> => {
-      const search = { q: params.q, page: params.page, size: PAGE_SIZE };
+      const search = { q: params.q, page: params.page, size: params.size };
       return params.kind === 'rubric'
         ? this.library.searchRubrics(params.cohortId, search)
         : this.library.searchCriteria(params.cohortId, search);

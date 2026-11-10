@@ -1,9 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { ContentSummary } from '../../data-access/content-catalog.models';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 
@@ -76,6 +85,8 @@ export const toQuizRows = (
         [columns]="columns()"
         [rows]="rows()"
         [searchable]="false"
+        [(pageSize)]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
         [emptyMessage]="'quizList.empty' | t"
         (rowClick)="onRowClick($event)"
       />
@@ -86,6 +97,9 @@ export const toQuizRows = (
 export class QuizListTableComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
+
+  protected readonly pageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Contents to show. */
   readonly items = input.required<readonly ContentSummary[]>();

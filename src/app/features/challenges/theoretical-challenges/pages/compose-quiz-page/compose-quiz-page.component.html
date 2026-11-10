@@ -511,6 +511,7 @@
     (previewChange)="onPreviewChange($event.item, $event.open)"
     (fitChange)="onBankFit($event)"
     (pageChange)="goToBankPage($event)"
+    (pageSizeChange)="onBankPageSizeChange($event)"
     (retry)="bank.reload()"
     (clearFilters)="clearBankFilters()"
     (create)="createFromBank()"

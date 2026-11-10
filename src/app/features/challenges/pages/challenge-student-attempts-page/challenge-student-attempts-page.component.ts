@@ -32,6 +32,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -57,7 +58,7 @@ export type AttemptFilterOption =
   'ALL' | 'PASSED' | 'NOT_PASSED' | 'AWAITING_CORRECTION' | 'STARTED' | 'CLOSED';
 
 /** Attempts per page, the same as the challenge catalog table. */
-export const ATTEMPTS_PAGE_SIZE = 5;
+export const ATTEMPTS_PAGE_SIZE = PAGE_SIZE.list;
 
 @Component({
   selector: 'app-challenge-student-attempts-page',
@@ -145,7 +146,8 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly assignmentError = signal<unknown>(null);
 
   readonly page = signal(0);
-  readonly pageSize = signal(ATTEMPTS_PAGE_SIZE);
+  readonly pageSize = signal<number>(ATTEMPTS_PAGE_SIZE);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly attemptsResource = this.attemptsService.getAttemptsResource(
     this.courseId,
@@ -564,6 +566,12 @@ export class ChallengeStudentAttemptsPageComponent {
   onPageChange(newPage: number): void {
     this.page.set(newPage);
     this.tableRegion()?.nativeElement.focus();
+  }
+
+  /** A new page size always restarts from the first page. */
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   formatUnknownStudent(): string {

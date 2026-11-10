@@ -1064,13 +1064,22 @@ export class ComposeQuizPageComponent {
    * fits at its natural row height, so the first page is full and the pager has no empty room.
    */
   readonly bankPageSize = signal(BANK_PAGE_SIZE);
+  /** Once the professor picks a size, the measure of the list no longer overrides it. */
+  private readonly bankPageSizeChosen = signal(false);
+
+  /** A picked size overrides the fit and always restarts from the first page. */
+  onBankPageSizeChange(size: number): void {
+    this.bankPageSizeChosen.set(true);
+    this.bankPageSize.set(size);
+    this.bankPage.set(0);
+  }
 
   /**
    * The panel measured its list: ask the backend for as many questions as fit. The page moves so the
    * first question on screen stays on screen, clamped to the last page the bank has at the new size.
    */
   onBankFit(rows: number): void {
-    if (rows === this.bankPageSize()) return;
+    if (this.bankPageSizeChosen() || rows === this.bankPageSize()) return;
     const firstItem = this.bankPage() * this.bankPageSize();
     const lastPage = Math.max(0, Math.ceil(this.bankTotal() / rows) - 1);
     this.bankPageSize.set(rows);

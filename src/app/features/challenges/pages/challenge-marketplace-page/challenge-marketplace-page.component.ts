@@ -38,6 +38,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -76,7 +77,7 @@ import {
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
 
 /** Page size of the marketplace catalog; the engine accepts up to 100. */
-export const MARKETPLACE_PAGE_SIZE = 12;
+export const MARKETPLACE_PAGE_SIZE = PAGE_SIZE.list;
 
 /** Search debounce, so typing a title does not send one request per keystroke. */
 export const MARKETPLACE_SEARCH_DEBOUNCE_MS = 350;
@@ -193,7 +194,8 @@ export class ChallengeMarketplacePageComponent {
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
   readonly copyState = signal<CopyFlowState | undefined>(undefined);
 
-  readonly pageSize = MARKETPLACE_PAGE_SIZE;
+  readonly pageSize = signal<number>(MARKETPLACE_PAGE_SIZE);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Zero-based server page. */
   readonly page = signal(0);
   /** Text the professor is typing in the search field. */
@@ -206,7 +208,7 @@ export class ChallengeMarketplacePageComponent {
 
   readonly resource = this.service.getMarketplaceResource(() => ({
     page: this.page(),
-    size: this.pageSize,
+    size: this.pageSize(),
     title: this.appliedTitle(),
     difficulty: this.difficulty(),
   }));
@@ -366,6 +368,12 @@ export class ChallengeMarketplacePageComponent {
     this.query.set('');
     this.appliedTitle.set('');
     this.difficulty.set('ALL');
+    this.page.set(0);
+  }
+
+  /** A new page size always restarts from the first page. */
+  changePageSize(size: number): void {
+    this.pageSize.set(size);
     this.page.set(0);
   }
 

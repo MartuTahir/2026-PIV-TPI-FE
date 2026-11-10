@@ -75,6 +75,7 @@ import {
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   bankUrl,
@@ -119,9 +120,6 @@ export const CAPACITY_DELAY_MS = 200;
 
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
-
-/** Page sizes offered in the table view; cards keep their viewport-based capacity. */
-export const LIST_PAGE_SIZE_OPTIONS = [8, 10, 20] as const;
 
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
@@ -731,7 +729,7 @@ export class TheoryBankPageComponent implements OnInit {
   readonly listPageSizeSelected = signal(false);
   /** Keep the auto-fit size available until the professor chooses a stable table size. */
   readonly listPageSizeOptions = computed(() =>
-    [...new Set([...LIST_PAGE_SIZE_OPTIONS, this.listPageSize()])].sort(
+    [...new Set([...PAGE_SIZE_OPTIONS.list, this.listPageSize()])].sort(
       (left, right) => left - right,
     ),
   );

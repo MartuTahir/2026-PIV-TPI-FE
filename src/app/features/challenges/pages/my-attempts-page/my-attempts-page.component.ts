@@ -36,6 +36,7 @@ import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
@@ -119,16 +120,17 @@ export class MyAttemptsPageComponent {
     computation: source => source,
   });
 
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly query = computed<MyAttemptsQuery>(() => {
     const params = this.params();
     const status = params.get('status') ?? '';
     const type = params.get('type');
     const page = Number(params.get('page') ?? 0);
-    const size = Number(params.get('size') ?? 12);
+    const size = Number(params.get('size') ?? PAGE_SIZE.list);
     return {
       page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
-      size: [10, 12, 20].includes(size) ? size : 12,
+      size: this.pageSizeOptions.includes(size) ? size : PAGE_SIZE.list,
       search: this.appliedSearchQuery(),
       status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',

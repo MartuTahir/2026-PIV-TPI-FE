@@ -237,14 +237,15 @@
       </generic-table>
     </div>
 
-    @if (totalAttempts() > pageSize()) {
+    @if (totalAttempts() > pageSizeOptions[0]) {
       <div class="pagination">
         <generic-pagination
           appAnnouncePagination
           class="pager"
           [page]="page()"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
+          [pageSizeOptions]="pageSizeOptions"
+          (pageSizeChange)="onPageSizeChange($event)"
           [total]="totalAttempts()"
           [noun]="'studentAttempts.noun' | t"
           [showingLabel]="'common.pagination.showing' | t"

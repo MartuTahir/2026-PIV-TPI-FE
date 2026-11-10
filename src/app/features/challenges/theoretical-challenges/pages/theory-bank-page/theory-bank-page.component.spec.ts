@@ -373,7 +373,7 @@ describe('TheoryBankPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
   });
 
-  it('keeps pagination and the 8, 10 and 20 page sizes in list view for one page', () => {
+  it('keeps pagination and the 10, 20 and 50 page sizes in list view for one page', () => {
     value.set(bankPage([question(2), question(1)]));
     const page = render();
     page.setViewMode('list');
@@ -382,7 +382,7 @@ describe('TheoryBankPageComponent', () => {
     const pagination = fixture.debugElement.query(By.css('generic-pagination'))
       .componentInstance as { pageSizeOptions: () => number[] };
     expect(pagination).toBeDefined();
-    expect(pagination.pageSizeOptions()).toEqual([8, 10, 20]);
+    expect(pagination.pageSizeOptions()).toEqual([10, 20, 50]);
   });
 
   it('moves to the last page when the current one is past the end', () => {

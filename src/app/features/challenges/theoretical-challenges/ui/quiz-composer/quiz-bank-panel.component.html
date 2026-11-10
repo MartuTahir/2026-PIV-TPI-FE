@@ -186,13 +186,14 @@
         : ('myQuiz.composer.addChecked' | t: { count: checkedCount() })
     }}
   </generic-button>
-  @if (total() > pageSize()) {
+  @if (showPager()) {
     <generic-pagination
       appAnnouncePagination
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
       [pageSize]="pageSize()"
-      [pageSizeOptions]="[]"
+      [pageSizeOptions]="pageSizeOptions()"
+      (pageSizeChange)="pageSizeChange.emit($event)"
       [total]="total()"
       [noun]="'myQuiz.composer.questionsNoun' | t"
       [showingLabel]="'myQuiz.composer.pagination.showing' | t"
