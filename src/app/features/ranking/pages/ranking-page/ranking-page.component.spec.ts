@@ -664,7 +664,7 @@ describe('RankingPageComponent', () => {
         me,
         list,
         totalEnrolled: 100,
-        cutoffs: { p90: list[9] as RankingAnonRow, p10: list[90] as RankingAnonRow },
+        cutoffs: { p90: list[9], p10: list[90] },
       });
       const places = [...el.querySelectorAll(`${DATA_ROWS} td:first-child`)].map(td =>
         Number(cellText(td)),

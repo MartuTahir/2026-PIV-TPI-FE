@@ -186,7 +186,9 @@ export class RankingSettingsPageComponent {
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
   protected readonly details = ['level', 'metric', 'badges', 'percentile', 'standing'] as const;
-  protected readonly previewPosition = computed(() => this.displayedPreview()?.me?.position ?? null);
+  protected readonly previewPosition = computed(
+    () => this.displayedPreview()?.me?.position ?? null,
+  );
   protected readonly exampleName = computed(() => {
     const profile = this.displayedPreview()?.me?.profile;
     return [profile?.firstNames, profile?.lastNames].filter(Boolean).join(' ');
