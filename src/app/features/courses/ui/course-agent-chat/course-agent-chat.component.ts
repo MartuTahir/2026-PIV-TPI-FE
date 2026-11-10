@@ -30,7 +30,7 @@ import {
 
 import { valueOr } from '../../../../core/http/safe-resource';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
-import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
+import { errorCode, errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
@@ -213,7 +213,7 @@ export class CourseAgentChatComponent {
     effect(() => {
       const ref = this.sourcesRef;
       const status = ref.status();
-      const failed = status === 'error' && this.sourcesFailed(httpStatusOf(ref.error()));
+      const failed = status === 'error' && this.sourcesFailed(ref.error());
       const loading = status === 'loading' && !ref.hasValue();
       untracked(() =>
         this.state.sourcesStatus.set(failed ? 'unavailable' : loading ? 'loading' : 'ready'),
@@ -385,11 +385,14 @@ export class CourseAgentChatComponent {
 
   /**
    * Whether a failed list must be told. A 404 means the endpoint is not there yet: all the material
-   * is the expected case. A 401/403 has its own handling, unless the student had unticked sources:
-   * asking with all of them without a word would skip that choice.
+   * is the expected case. A 409 means the agent does not answer in the course: the chat tells that
+   * itself, so "it answers from all the material" would be wrong. A 401/403 has its own handling,
+   * unless the student had unticked sources: asking with all of them without a word would skip it.
    */
-  private sourcesFailed(status: number | null): boolean {
-    if (status === 404) return false;
+  private sourcesFailed(error: unknown): boolean {
+    const status = httpStatusOf(error);
+    if (status === 404 || status === 409) return false;
+    if (errorCode(error) === 'LLM_AGENT_CHAT_UNAVAILABLE') return false;
     if (status === 401 || status === 403) {
       return this.storedUnselected().length > 0;
     }

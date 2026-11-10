@@ -1225,6 +1225,18 @@ describe('CourseAgentChatComponent', () => {
       expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
     });
 
+    it('leaves a 409 (the agent does not answer in the course) to the chat itself', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      service.sourcesError.set(
+        new HttpErrorResponse({ status: 409, error: { code: 'LLM_AGENT_CHAT_UNAVAILABLE' } }),
+      );
+      service.sourcesStatus.set('error');
+      await open();
+
+      expect(fixture.componentInstance.state.sourcesStatus()).toBe('ready');
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
     it('does not carry the choice to another course', async () => {
       await withSources();
       toggle().click();
