@@ -60,7 +60,7 @@
     @if (request.overdue) {
       <generic-callout tone="warning">{{ 'privacy.requests.overdueNotice' | t }}</generic-callout>
     }
-    <h3 class="section">{{ 'privacy.requests.timeline' | t }}</h3>
+    <generic-title class="section" [level]="3">{{ 'privacy.requests.timeline' | t }}</generic-title>
     <app-request-timeline [entries]="request.timeline" />
     <div class="actions">
       @if (canDownload()) {

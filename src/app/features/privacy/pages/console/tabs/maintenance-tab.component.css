@@ -42,3 +42,7 @@
 :host h4 {
   margin: 0;
 }
+
+.section {
+  margin-top: var(--space-3, 0.75rem);
+}

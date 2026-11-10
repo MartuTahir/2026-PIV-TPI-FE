@@ -8,6 +8,7 @@ import {
   GenericInput,
   GenericSelect,
   GenericTextarea,
+  GenericTitle,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -40,20 +41,21 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   selector: 'app-privacy-staff-intake-page',
   standalone: true,
   imports: [
-    EvidenceUploadComponent,
     ConfirmFlowDialogComponent,
+    EvidenceUploadComponent,
     GenericButton,
     GenericCallout,
     GenericInput,
     GenericSelect,
     GenericTextarea,
+    GenericTitle,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
       <header>
-        <h1>{{ 'privacy.intake.title' | t }}</h1>
+        <generic-title [level]="1">{{ 'privacy.intake.title' | t }}</generic-title>
         <p class="lead">{{ 'privacy.intake.lead' | t }}</p>
       </header>
       <generic-callout tone="info">{{ 'privacy.intake.cannotResolve' | t }}</generic-callout>

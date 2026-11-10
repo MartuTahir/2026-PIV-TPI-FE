@@ -13,6 +13,7 @@ import {
   GenericButton,
   GenericInput,
   GenericSelect,
+  GenericTitle,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -40,6 +41,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
     GenericButton,
     GenericInput,
     GenericSelect,
+    GenericTitle,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -98,7 +100,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
           {{ 'privacy.profile.save' | t }}
         </generic-button>
       </div>
-      <h3>{{ 'privacy.profile.preview' | t }}</h3>
+      <generic-title [level]="3">{{ 'privacy.profile.preview' | t }}</generic-title>
       <app-aaip-legend [profile]="draft()" />
     }
     <app-confirm-flow-dialog [flow]="flow" />

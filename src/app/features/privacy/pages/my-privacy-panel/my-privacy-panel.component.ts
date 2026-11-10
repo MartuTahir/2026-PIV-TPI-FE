@@ -3,9 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericDisclosure,
-  GenericSpinner,
+  GenericPageLoading,
+  GenericSectionCard,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -28,15 +29,16 @@ import { RequestFormComponent } from '../request-form/request-form.component';
   selector: 'app-my-privacy-panel',
   standalone: true,
   imports: [
-    HelpHintComponent,
     AaipLegendComponent,
     AiConsentPanelComponent,
     AppliedTermsTableComponent,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericDisclosure,
-    GenericSpinner,
+    GenericPageLoading,
+    GenericSectionCard,
+    GenericTitle,
+    HelpHintComponent,
     MyRequestsComponent,
     ObjectionsPanelComponent,
     RequestFormComponent,

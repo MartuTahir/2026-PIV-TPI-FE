@@ -96,25 +96,29 @@
             </generic-button>
           }
           @if (proofs().length > 0) {
-            <h3>{{ 'privacy.evidence.title' | t }}</h3>
+            <generic-title [level]="3">{{ 'privacy.evidence.title' | t }}</generic-title>
             <p class="lead">{{ 'privacy.evidence.lead' | t }}</p>
-            <ul class="proofs">
+            <div role="list" class="proofs">
               @for (proof of proofs(); track proof.id; let n = $index) {
-                <li>
-                  <span>{{ proof.label }}</span>
-                  <generic-button variant="secondary" size="sm" (click)="downloadProof(proof, n)">
+                <generic-list-item [title]="proof.label">
+                  <generic-button
+                    trailing
+                    variant="secondary"
+                    size="sm"
+                    (click)="downloadProof(proof, n)"
+                  >
                     {{ (elevated() ? 'privacy.evidence.download' : 'privacy.evidence.unlock') | t }}
                   </generic-button>
-                </li>
+                </generic-list-item>
               }
-            </ul>
+            </div>
             @if (proofFailed()) {
               <generic-callout tone="danger" [live]="true">
                 {{ 'privacy.evidence.downloadFailed' | t }}
               </generic-callout>
             }
           }
-          <h3>{{ 'privacy.requests.timeline' | t }}</h3>
+          <generic-title [level]="3">{{ 'privacy.requests.timeline' | t }}</generic-title>
           <app-request-timeline [entries]="req.timeline" />
         }
         @case ('terms') {
@@ -171,7 +175,7 @@
               [caption]="'privacy.drawer.inventory.caption' | t"
               [emptyMessage]="'privacy.drawer.inventory.empty' | t"
             />
-            <h3>{{ 'privacy.drawer.preview.title' | t }}</h3>
+            <generic-title [level]="3">{{ 'privacy.drawer.preview.title' | t }}</generic-title>
             <p class="lead">{{ 'privacy.drawer.preview.lead' | t }}</p>
             <div class="actions">
               <generic-button variant="secondary" [disabled]="previewing()" (click)="runPreview()">
@@ -351,9 +355,9 @@
         />
         @if (justifying()) {
           <section class="justify" aria-labelledby="privacy-justify-title">
-            <h3 id="privacy-justify-title">
+            <generic-title id="privacy-justify-title" [level]="3">
               {{ 'privacy.drawer.execution.justification.title' | t }}
-            </h3>
+            </generic-title>
             <generic-select
               [label]="'privacy.drawer.execution.justification.code' | t"
               [placeholder]="'privacy.choose' | t"
@@ -387,7 +391,7 @@
         }
       }
 
-      <h3>{{ 'privacy.drawer.execution.steps.title' | t }}</h3>
+      <generic-title [level]="3">{{ 'privacy.drawer.execution.steps.title' | t }}</generic-title>
       <p class="lead">{{ 'privacy.drawer.execution.steps.lead' | t }}</p>
       <generic-textarea
         [label]="'privacy.drawer.execution.steps.note' | t"

@@ -7,6 +7,7 @@ import {
   GenericSelect,
   GenericTable,
   GenericTableCell,
+  GenericTitle,
   type GenericSelectOption,
   type GenericTableColumn,
   type GenericTableRow,
@@ -41,6 +42,7 @@ const MAX_HOURS = 720;
     GenericSelect,
     GenericTable,
     GenericTableCell,
+    GenericTitle,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -91,7 +93,7 @@ const MAX_HOURS = 720;
         </ng-template>
       </generic-table>
 
-      <h3>{{ 'privacy.servicesTab.timeoutTitle' | t }}</h3>
+      <generic-title [level]="3">{{ 'privacy.servicesTab.timeoutTitle' | t }}</generic-title>
       <div class="timeout">
         <generic-select
           [label]="'privacy.execution.service' | t"

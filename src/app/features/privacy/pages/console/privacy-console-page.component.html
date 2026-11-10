@@ -1,9 +1,9 @@
 <div class="console">
   <header class="head">
     <div>
-      <h1>
+      <generic-title [level]="1">
         {{ (scope === 'platform' ? 'privacy.console.platformTitle' : 'privacy.console.title') | t }}
-      </h1>
+      </generic-title>
       <p class="lead">
         {{ (scope === 'platform' ? 'privacy.console.platformLead' : 'privacy.console.lead') | t }}
       </p>

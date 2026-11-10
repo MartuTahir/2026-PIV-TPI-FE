@@ -8,7 +8,12 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericImportButton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericImportButton,
+  GenericListItem,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -32,7 +37,7 @@ export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
 @Component({
   selector: 'app-evidence-upload',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericImportButton, TPipe],
+  imports: [GenericButton, GenericCallout, GenericImportButton, GenericListItem, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="evidence">
@@ -46,14 +51,19 @@ export const EVIDENCE_MAX_BYTES = 5 * 1024 * 1024;
         <p class="hint">{{ hint() }}</p>
       }
       @if (value(); as file) {
-        <ul class="files" [attr.aria-label]="'privacy.evidence.chosen' | t">
-          <li>
-            <span class="name">{{ file.name }}</span>
-            <generic-button variant="quiet" size="sm" [disabled]="uploading()" (click)="remove()">
+        <div role="list" class="files" [attr.aria-label]="'privacy.evidence.chosen' | t">
+          <generic-list-item [title]="file.name">
+            <generic-button
+              trailing
+              variant="quiet"
+              size="sm"
+              [disabled]="uploading()"
+              (click)="remove()"
+            >
               {{ 'privacy.evidence.remove' | t }}
             </generic-button>
-          </li>
-        </ul>
+          </generic-list-item>
+        </div>
       }
       <generic-import-button
         accept="application/pdf,image/jpeg,image/png"

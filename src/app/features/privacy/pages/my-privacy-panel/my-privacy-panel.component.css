@@ -31,3 +31,13 @@ generic-disclosure {
   --font-display: var(--font-ui);
   --font-retro: var(--font-ui);
 }
+
+/* The section card puts its content right under the heading: give it room. */
+generic-section-card app-privacy-request-form,
+generic-section-card app-my-requests,
+generic-section-card app-objections-panel,
+generic-section-card app-ai-consent-panel,
+generic-section-card generic-disclosure {
+  display: block;
+  margin-top: var(--space-3, 0.75rem);
+}

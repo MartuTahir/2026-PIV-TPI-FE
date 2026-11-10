@@ -66,3 +66,11 @@ Captured with `PRIVACY_PLATFORM=1 npm run mock:auth` and `super@utn.edu.ar` / `s
 | 8   | Aesthetic and minimalist design | 1     | One lead per tab; dense lists collapse in the drawer.                                                  |
 | 9   | Recover from errors             | 1     | Wrong password at step 1, wrong code at step 2, authenticator notice with the way to turn it on.       |
 | 10  | Help and documentation          | 2     | Eight (i) topics; the texts are drafts that need the approval of the course staff.                     |
+
+## Kit components for titles, sections and loading
+
+- Every loose `<h1>`–`<h4>` of the privacy screens is a `generic-title` (levels 1–3; the former `h4` is level 3, the kit has no deeper one). `generic-title` takes no `id` on the heading itself, so the ids used by `aria-labelledby` sit on the `generic-title` host, which gives the section the same accessible name.
+- The hand-made card + `section` + title blocks (five in "Mis datos y privacidad", three in "Mantenimiento") are `generic-section-card` with a heading level 3 and the lead as its description; the (i) help sits in its `headerEnd` slot.
+- The first load of "Mis datos y privacidad" uses `generic-page-loading` (translated in es/en/pt) instead of a bare spinner.
+- Lists: the proofs of a request and the chosen proof use `generic-list-item` (title + trailing button). The other `ul` stay: the version list and the "what each action does" list hold badges and plain sentences (no title/meta row), the retention-entry list holds number inputs, and the staff lists of reasons are plain text; a `generic-list-item` would add a divider and a title line they do not have.
+- What changes visually comes from the kit: the page title of the person tab uses the kit's display font, and the cards have the kit's header.

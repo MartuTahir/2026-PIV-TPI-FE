@@ -16,8 +16,9 @@ import {
   GenericDataDiff,
   GenericInput,
   GenericSelect,
-  type GenericSelectOption,
   GenericTextarea,
+  GenericTitle,
+  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
@@ -48,6 +49,7 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
     GenericInput,
     GenericSelect,
     GenericTextarea,
+    GenericTitle,
     RetentionEntryEditorComponent,
     TPipe,
   ],
@@ -61,7 +63,7 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
       />
     } @else if (current(); as tpl) {
       <header class="head">
-        <h3>{{ 'privacy.templates.current' | t }}</h3>
+        <generic-title [level]="3">{{ 'privacy.templates.current' | t }}</generic-title>
         <generic-badge [tone]="tpl.status === 'PUBLISHED' ? 'success' : 'gold'">
           {{ 'privacy.templates.status.' + tpl.status | t }} · v{{ tpl.version }}
         </generic-badge>
@@ -81,7 +83,7 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
       />
 
       @if (dirty()) {
-        <h4>{{ 'privacy.templates.changes' | t }}</h4>
+        <generic-title [level]="3">{{ 'privacy.templates.changes' | t }}</generic-title>
         <generic-data-diff
           [before]="before()"
           [after]="after()"
@@ -122,7 +124,9 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
     }
 
     <section class="versions" aria-labelledby="privacy-versions-title">
-      <h3 id="privacy-versions-title">{{ 'privacy.templates.versions.title' | t }}</h3>
+      <generic-title id="privacy-versions-title" [level]="3">
+        {{ 'privacy.templates.versions.title' | t }}
+      </generic-title>
       @if (versions.error()) {
         <generic-callout tone="danger">{{ 'privacy.templates.loadError' | t }}</generic-callout>
       } @else if ((versions.value() ?? []).length < 2) {
@@ -175,7 +179,9 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
 
     @if (scope() === 'platform') {
       <section class="floors" aria-labelledby="privacy-floors-title">
-        <h3 id="privacy-floors-title">{{ 'privacy.templates.floors.title' | t }}</h3>
+        <generic-title id="privacy-floors-title" [level]="3">
+          {{ 'privacy.templates.floors.title' | t }}
+        </generic-title>
         <p class="lead">{{ 'privacy.templates.floors.lead' | t }}</p>
         @for (floor of floorDraft(); track floor.category) {
           <div class="floor">

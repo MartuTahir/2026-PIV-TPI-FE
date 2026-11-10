@@ -93,7 +93,9 @@
     @if (isErasure()) {
       <section class="terms" aria-labelledby="privacy-erasure-terms">
         <div class="title-row">
-          <h3 id="privacy-erasure-terms">{{ 'privacy.form.erasureTermsTitle' | t }}</h3>
+          <generic-title id="privacy-erasure-terms" [level]="3">
+            {{ 'privacy.form.erasureTermsTitle' | t }}
+          </generic-title>
           <app-help-hint [topic]="help.categories" />
         </div>
         <p class="note">{{ 'privacy.form.erasureTermsLead' | t }}</p>

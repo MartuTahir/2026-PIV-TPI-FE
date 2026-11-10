@@ -8,6 +8,7 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTextarea,
+  GenericTitle,
   type GenericStep,
   type GenericTableColumn,
   type GenericTableRow,
@@ -37,7 +38,6 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
   selector: 'app-privacy-batches-tab',
   standalone: true,
   imports: [
-    HelpHintComponent,
     ConfirmFlowDialogComponent,
     ErrorStateComponent,
     GenericBadge,
@@ -47,6 +47,8 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
     GenericTable,
     GenericTableCell,
     GenericTextarea,
+    GenericTitle,
+    HelpHintComponent,
     MaskedPersonListComponent,
     TPipe,
   ],
@@ -54,7 +56,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
   template: `
     <generic-callout tone="warning">{{ 'privacy.batches.warning' | t }}</generic-callout>
 
-    <h3>{{ 'privacy.batches.newTitle' | t }}</h3>
+    <generic-title [level]="3">{{ 'privacy.batches.newTitle' | t }}</generic-title>
     <p class="lead">{{ 'privacy.batches.newLead' | t }}</p>
     <generic-stepper [steps]="steps()" [currentIndex]="step()" [readonly]="true" />
 
@@ -126,7 +128,7 @@ const STEP_IDS = ['people', 'preview', 'reason', 'confirm', 'approval', 'quarant
     </div>
 
     <div class="title-row">
-      <h3>{{ 'privacy.batches.list' | t }}</h3>
+      <generic-title [level]="3">{{ 'privacy.batches.list' | t }}</generic-title>
       <app-help-hint [topic]="help.batches" />
     </div>
     @if (batches.error()) {

@@ -3,15 +3,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericDataList,
   GenericInput,
+  GenericSectionCard,
   GenericSelect,
   GenericTable,
-  type GenericTableColumn,
-  type GenericTableRow,
   type GenericDataItem,
   type GenericSelectOption,
+  type GenericTableColumn,
+  type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { tap } from 'rxjs';
@@ -38,27 +38,27 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
   selector: 'app-privacy-maintenance-tab',
   standalone: true,
   imports: [
-    HelpHintComponent,
     ConfirmFlowDialogComponent,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericDataList,
     GenericInput,
+    GenericSectionCard,
     GenericSelect,
     GenericTable,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stack">
-      <generic-card>
-        <section aria-labelledby="privacy-sweep-title" class="section">
-          <div class="title-row">
-            <h3 id="privacy-sweep-title">{{ 'privacy.maintenance.sweep.title' | t }}</h3>
-            <app-help-hint [topic]="help.sweep" />
-          </div>
-          <p class="lead">{{ 'privacy.maintenance.sweep.lead' | t }}</p>
+      <generic-section-card
+        [title]="'privacy.maintenance.sweep.title' | t"
+        [headingLevel]="3"
+        [description]="'privacy.maintenance.sweep.lead' | t"
+      >
+        <app-help-hint headerEnd [topic]="help.sweep" />
+        <div class="section">
           <div class="actions">
             <generic-button variant="secondary" [disabled]="!canWrite()" (click)="sweep(true)">
               {{ 'privacy.maintenance.sweep.dryRun' | t }}
@@ -78,12 +78,11 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
             </generic-callout>
             <generic-data-list [items]="sweepItems()" [columns]="2" [dense]="true" />
           }
-        </section>
-      </generic-card>
+        </div>
+      </generic-section-card>
 
-      <generic-card>
-        <section aria-labelledby="privacy-restore-title" class="section">
-          <h3 id="privacy-restore-title">{{ 'privacy.maintenance.restore.title' | t }}</h3>
+      <generic-section-card [title]="'privacy.maintenance.restore.title' | t" [headingLevel]="3">
+        <div class="section">
           <generic-callout tone="warning">
             {{ 'privacy.maintenance.restore.lead' | t }}
           </generic-callout>
@@ -110,13 +109,15 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
               }}
             </generic-callout>
           }
-        </section>
-      </generic-card>
+        </div>
+      </generic-section-card>
 
-      <generic-card>
-        <section aria-labelledby="privacy-truncate-title" class="section">
-          <h3 id="privacy-truncate-title">{{ 'privacy.maintenance.truncate.title' | t }}</h3>
-          <p class="lead">{{ 'privacy.maintenance.truncate.lead' | t }}</p>
+      <generic-section-card
+        [title]="'privacy.maintenance.truncate.title' | t"
+        [headingLevel]="3"
+        [description]="'privacy.maintenance.truncate.lead' | t"
+      >
+        <div class="section">
           <div class="grid">
             <generic-select
               [label]="'privacy.maintenance.truncate.table' | t"
@@ -154,8 +155,8 @@ const CHAIN_TABLES = ['audit', 'access_log', 'request_log', 'erasure_ledger'] as
               }}
             </generic-callout>
           }
-        </section>
-      </generic-card>
+        </div>
+      </generic-section-card>
     </div>
     <app-confirm-flow-dialog [flow]="flow" />
   `,

@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericBadge, GenericTabs, type GenericTabItem } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericTabs, GenericTitle, type GenericTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService, type Capability } from '../../../../core/services/permissions.service';
@@ -69,18 +69,19 @@ const TABS: readonly ConsoleTab[] = [
   selector: 'app-privacy-console-page',
   standalone: true,
   imports: [
-    PrivacyPaneHeadComponent,
     AuditTabComponent,
     BatchesTabComponent,
     CalendarTabComponent,
     GenericBadge,
     GenericTabs,
+    GenericTitle,
     InactivityTabComponent,
     InboxTabComponent,
+    MaintenanceTabComponent,
     PendingTabComponent,
+    PrivacyPaneHeadComponent,
     ProfileTabComponent,
     RetentionTabComponent,
-    MaintenanceTabComponent,
     ServicesTabComponent,
     TPipe,
     TemplatesTabComponent,

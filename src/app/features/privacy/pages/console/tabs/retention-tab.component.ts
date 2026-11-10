@@ -8,6 +8,7 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTextarea,
+  GenericTitle,
   type GenericSelectOption,
   type GenericTableColumn,
   type GenericTableRow,
@@ -35,7 +36,6 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
   selector: 'app-privacy-retention-tab',
   standalone: true,
   imports: [
-    HelpHintComponent,
     ConfirmFlowDialogComponent,
     ErrorStateComponent,
     GenericBadge,
@@ -45,12 +45,14 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
     GenericTable,
     GenericTableCell,
     GenericTextarea,
+    GenericTitle,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="title-row">
-      <h3>{{ 'privacy.retention.newTitle' | t }}</h3>
+      <generic-title [level]="3">{{ 'privacy.retention.newTitle' | t }}</generic-title>
       <app-help-hint [topic]="help.retention" />
     </div>
     <p class="lead">{{ 'privacy.retention.newLead' | t }}</p>
@@ -84,7 +86,7 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
       </generic-button>
     </div>
 
-    <h3>{{ 'privacy.retention.holds' | t }}</h3>
+    <generic-title [level]="3">{{ 'privacy.retention.holds' | t }}</generic-title>
     @if (holds.error()) {
       <app-error-state
         [description]="'privacy.retention.loadError' | t"
@@ -128,7 +130,7 @@ const REASONS = ['GRADE_REVIEW', 'DISCIPLINARY', 'CLAIM', 'COURT_ORDER'] as cons
       </generic-table>
     }
 
-    <h3>{{ 'privacy.retention.requests' | t }}</h3>
+    <generic-title [level]="3">{{ 'privacy.retention.requests' | t }}</generic-title>
     <p class="lead">{{ 'privacy.retention.requestsLead' | t }}</p>
     @if (requests.error()) {
       <app-error-state
