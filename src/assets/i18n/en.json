@@ -10081,6 +10081,12 @@
         "next": "Next",
         "submit": "Submit"
       },
+      "forwardSkip": {
+        "title": "Move on without answering?",
+        "note": "If you move on you won't be able to go back to this question.",
+        "confirm": "Move on anyway",
+        "keep": "Keep answering"
+      },
       "confirm": {
         "title": "Are you sure you want to submit?",
         "note": "This cannot be undone: you will not be able to change your answers afterwards.",
@@ -10092,6 +10098,7 @@
       },
       "sent": {
         "sending": "Submitting your attempt…",
+        "sendingTitle": "Submitting…",
         "waitingItems": "Checking what happened to your items…",
         "seeResult": "See the result without waiting",
         "title": "Submitted!",
@@ -10125,6 +10132,7 @@
         "blank": "Blank {{ number }}",
         "pendingNote": "A professor grades this question; you will see the score when they do.",
         "noKeyNote": "The correct answer is not shown for now.",
+        "correctionHidden": "Your professor did not enable the correction of this challenge.",
         "aiAssisted": "Graded with the help of AI and confirmed by your teacher",
         "feedback": "Your teacher's feedback",
         "outcome": {
@@ -11657,6 +11665,7 @@
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
         "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
+        "courseRequiredHint": "With your role, reports are generated one course at a time: viewing all courses together is for administrators only.",
         "assignmentMetricsHint": "Late submissions are calculated per course from what Practicals reports and refreshed every few minutes. The report period does not apply to them.",
         "cohortGroupByHint": "With survey, promotion, dropout or late submissions metrics you can only group by course: each one is calculated on the cohort of a course.",
         "cohortRiskHint": "Survey, promotion, dropout and late submissions metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
@@ -11842,6 +11851,17 @@
       },
       "error": {
         "title": "The export could not be completed"
+      },
+      "noData": {
+        "noneComputable": "The file was not generated: none of the chosen metrics can be calculated yet ({{ metrics }}).",
+        "intro": "The file was not generated: the report has no data to show.",
+        "unavailable": "These metrics cannot be calculated yet: {{ metrics }}.",
+        "survey": "Survey metrics only show courses whose survey is closed and that at least {{ minimum }} people answered.",
+        "outcome": "Promotion and dropout rates only exist for archived courses with at least {{ minimum }} validated enrollments.",
+        "assignments": "Late submissions come from Practicals: a course with no attempts, or not refreshed yet, stays empty.",
+        "activity": "There is no recorded student activity in the chosen period.",
+        "advice": "Try another course or period, or remove those metrics from the report.",
+        "adviceUnavailable": "Remove them from the report or wait until they are available."
       },
       "errors": {
         "forbiddenCourse": "You do not have access to the reports of that course.",
@@ -15713,6 +15733,7 @@
         "gitLink": "Repository linking",
         "trustedDevices": "Trusted devices",
         "mascot": "Mascot",
+        "viewMode": "Display mode",
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "organizationGit": "Connect your GitHub organization to sync repositories.",
@@ -15721,7 +15742,8 @@
           "mascot": "Choose your organization's mascot and where it is shown.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
-          "reports": "Set the range of days shown by default in reports."
+          "reports": "Set the range of days shown by default in reports.",
+          "viewMode": "Configure the default view mode for lists and panels across the platform."
         }
       },
       "fields": {
@@ -15796,7 +15818,15 @@
         "trustedDevices": {
           "label": "Maximum devices per user",
           "hint": "How many trusted devices each user can have, from 0 to {{ max }}. At 0 the feature is turned off."
+        },
+        "viewMode": {
+          "label": "Default view mode",
+          "hint": "Sets whether platform lists and catalogs initially display as cards or as a table."
         }
+      },
+      "viewMode": {
+        "cards": "Cards",
+        "list": "Table"
       },
       "languages": {
         "es": "Español",
@@ -15828,6 +15858,7 @@
         "institutionalDomain": "Institutional domains",
         "language": "Default language",
         "timeZone": "Official time zone",
+        "viewMode": "Default view mode",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",
@@ -15952,6 +15983,12 @@
           "step1": "A trusted device is a browser where someone chose «Remember this device» when signing in: for 10 days we do not ask them for the verification code. The password is always asked.",
           "step2": "Here you set how many each user can have, from 0 to 10. At 0 the feature is turned off. Until your organization sets its own value, the platform value applies.",
           "step3": "If you lower the maximum, each user loses their oldest devices. Everyone reviews and revokes their own from their profile."
+        },
+        "viewMode": {
+          "title": "Display mode",
+          "step1": "Choose whether lists and panels initially open as cards or as a table.",
+          "step2": "Users can toggle the view on any screen and their preference is remembered in their browser.",
+          "staff": "Default view mode: defines whether screens open in cards or table. Each user can toggle it freely."
         },
         "globalGit": {
           "step1": "This connection links a GitHub organization for global challenge templates.",
@@ -24139,7 +24176,7 @@
       "varMinMax": "Variable {{ n }} must have a minimum lower than its maximum.",
       "varIntegerBounds": "Variable {{ n }} is an integer: its bounds must be integers.",
       "varDecimalBounds": "Variable {{ n }} is a decimal: its bounds allow up to 2 decimals.",
-      "blankPoints": "Blank {{ n }} must be worth a whole number of points, greater than 0.",
+      "blankPoints": "Blank {{ n }} must be worth a number of points greater than 0, with up to 2 decimals.",
       "blankMinOptions": "Blank {{ n }} needs at least 2 options.",
       "blankPrefix": "Blank {{ n }}: {{ message }}",
       "blankNeedsAnswer": "Blank {{ n }} needs at least one accepted answer.",
@@ -24173,8 +24210,8 @@
       "clozeCountMismatch": "Blanks in the text: {{ count }}; configured blanks: {{ rows }}. Check the text.",
       "clozeSum": "The blanks add up to {{ sum }} points and must add up to {{ total }}.",
       "scoringCorrectRequired": "Tick at least one correct option.",
-      "weightOne": "The weight of option {{ n }} must be a whole number between -100 and 100 %.",
-      "weightMany": "The weights of options {{ positions }} must be whole numbers between -100 and 100 %.",
+      "weightOne": "The weight of option {{ n }} must be a number between -100 and 100 %, with up to 2 decimals.",
+      "weightMany": "The weights of options {{ positions }} must be numbers between -100 and 100 %, with up to 2 decimals.",
       "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
       "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
       "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
@@ -24432,7 +24469,8 @@
     "rewardCalculating": "Calculating your coins…",
     "rewardHeading": "Rewards",
     "rewardCoins": "coins",
-    "rewardLives": "lives"
+    "rewardLives": "lives",
+    "rewardXp": "XP"
   },
   "arcadeAssets": {
     "scene": {

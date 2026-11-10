@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import {
   GenericButton,
   GenericButtonStyle,
@@ -13,11 +13,18 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { CLOZE_BLANK, CLOZE_BLANK_TYPES } from '../../data-access/theory-bank.models';
+import { formatWeight, round2, weightChoices } from '../../data-access/weight-choices';
 import type { ClozeBlankDraft } from './theory-item-form.component';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 
 import { TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+/** A points value as a select option: the stored number is the value, the number is the label. */
+const pointOption = (value: number): GenericSelectOption => ({
+  value: String(value),
+  label: formatWeight(value),
+});
+
 /** Cloze editor view; draft mutations and request construction remain in the form. */
 @Component({
   selector: 'app-theory-cloze-editor',
@@ -64,6 +71,31 @@ export class TheoryClozeEditorComponent {
     const current = this.text();
     const spaced = current === '' || current.endsWith(' ');
     this.textChanged.emit(`${current}${spaced ? '' : ' '}${CLOZE_BLANK} `);
+  }
+
+  /** The values a blank's points select offers: even shares of the blanks, above 0, the same for each blank. */
+  private readonly pointValues = computed(() =>
+    weightChoices({ rows: this.blanks().length, allowNegative: false, current: null }).filter(
+      value => value > 0,
+    ),
+  );
+  private readonly pointBaseOptions = computed(() => this.pointValues().map(pointOption));
+
+  /**
+   * The choices of one blank's points select: the shared list, plus the blank's own points when
+   * the list does not have them (a share from an earlier split, or a typed value).
+   * @param blank the blank whose points the select shows
+   * @returns the options of the select
+   */
+  pointsOptions(blank: ClozeBlankDraft): GenericSelectOption[] {
+    const current = Number(blank.points);
+    if (blank.points.trim() === '' || !Number.isFinite(current) || current <= 0) {
+      return this.pointBaseOptions();
+    }
+    if (this.pointValues().includes(round2(current))) return this.pointBaseOptions();
+    return weightChoices({ rows: this.blanks().length, allowNegative: false, current })
+      .filter(value => value > 0)
+      .map(pointOption);
   }
 
   /** Green once the gaps add up to the total, red past it, gold while some are missing. */

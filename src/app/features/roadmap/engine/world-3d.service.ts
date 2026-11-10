@@ -81,7 +81,7 @@ import {
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
-import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import { buildPortal, portalLabel, type PortalState, type ZonePortal } from './zone-portal';
 import {
   TOWER_MARK_MODELS,
   TOWER_MARK_MODELS_BY_STATE,
@@ -182,6 +182,12 @@ interface ZombiePatrol {
   /** Distance already walked from the start point, and the way it is going (1 or -1). */
   t: number;
   dir: 1 | -1;
+}
+
+/** A zone's portal standing on the island (HU-58), with the spot it stands on and its state. */
+interface PlacedPortal extends ZonePortal {
+  readonly spot: PortalPlaced;
+  readonly state: PortalState;
 }
 
 /** Anything three.js can release from the GPU (geometries, materials, textures). */
@@ -976,10 +982,7 @@ export class World3dService {
   private motionPreference: MediaQueryList | null = null;
   private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
-  private readonly portals = new Map<
-    string,
-    { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState }
-  >();
+  private readonly portals = new Map<string, PlacedPortal>();
   private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
 
@@ -4741,12 +4744,12 @@ export class World3dService {
       }
       this.updateMarketProximity(bestMarket);
 
-      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
-      // for reduced motion
+      // Proximity to a zone's portal (HU-58); it beats and draws sparks in meanwhile, unless the
+      // student asked for reduced motion
       let bestPortal: PortalPlaced | null = null;
       let pd = 2.6;
       for (const portal of this.portals.values()) {
-        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
+        if (!this.reducedMotion) portal.update(t, dt);
         const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < pd) {
@@ -5257,8 +5260,7 @@ export class World3dService {
     for (const [zoneId, portal] of this.portals) {
       const state = states.get(zoneId);
       if (!state || state === portal.state) continue;
-      this.scene.remove(portal.group);
-      this.disposeGroup(portal.group);
+      portal.dispose();
       this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
     }
   }
@@ -5368,22 +5370,23 @@ export class World3dService {
 
   /** The portals of the layout, after dropping the ones of a previous island. */
   private placePortals(layout: WorldLayout): void {
-    for (const portal of this.portals.values()) {
-      this.scene.remove(portal.group);
-      this.disposeGroup(portal.group);
-    }
-    this.portals.clear();
-    this.lastNearPortalId = null;
+    this.disposePortals();
     for (const spot of layout.portals ?? []) {
       this.portals.set(spot.zoneId, this.buildPortalAt(spot, 'open'));
     }
   }
 
-  private buildPortalAt(
-    spot: PortalPlaced,
-    state: PortalState,
-  ): { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState } {
-    const { group, core } = buildPortal(state);
+  /** Takes every zone portal out of the scene and releases its GPU resources. */
+  private disposePortals(): void {
+    // Absent on a world torn down before it was built (specs build it without the constructor)
+    if (!this.portals) return;
+    for (const portal of this.portals.values()) portal.dispose();
+    this.portals.clear();
+    this.lastNearPortalId = null;
+  }
+
+  private buildPortalAt(spot: PortalPlaced, state: PortalState): PlacedPortal {
+    const { group, core, update, dispose } = buildPortal(state, this.biome);
     group.name = `zone-portal:${spot.zoneId}`;
     const [x, z] = this.ax(spot.q, spot.r);
     group.position.set(x, 0, z);
@@ -5395,7 +5398,7 @@ export class World3dService {
     label.position.set(0, 2.25, 0);
     group.add(label);
     this.scene.add(group);
-    return { spot, group, core, state };
+    return { spot, group, core, update, dispose, state };
   }
 
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
@@ -7254,6 +7257,7 @@ export class World3dService {
     this.camController = null;
 
     // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.disposePortals();
     this.nodeBarriers?.dispose();
     this.barrierTargets?.clear();
     this.disposeSnowScenery();

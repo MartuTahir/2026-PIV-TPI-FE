@@ -39,7 +39,7 @@
   }
   @if (calculating()) {
     <p class="finish-reward" aria-live="polite">{{ 'arcadeWalkway.rewardCalculating' | t }}</p>
-  } @else if (coinsWon() > 0 || livesChange() !== 0) {
+  } @else if (coinsWon() > 0 || xpWon() > 0 || livesChange() !== 0) {
     <p class="finish-reward">
       <span class="reward-heading">{{ 'arcadeWalkway.rewardHeading' | t }}:</span>
       @if (coinsWon() > 0) {
@@ -51,6 +51,13 @@
           {{ 'arcadeWalkway.rewardCoins' | t }}
         </span>
       }
+      @if (xpWon() > 0) {
+        <span class="reward-chip">
+          <generic-icon name="star" [size]="22" />
+          <strong>{{ signed(xpWon()) }}</strong>
+          {{ 'arcadeWalkway.rewardXp' | t }}
+        </span>
+      }
       @if (livesChange() !== 0) {
         <span class="reward-chip">
           <generic-icon name="heart" [size]="22" />
@@ -59,6 +66,46 @@
         </span>
       }
     </p>
+  }
+  @if (!calculating() && !emptySubmission()) {
+    <div class="finish-items" aria-live="polite">
+      <span class="reward-heading">{{ 'attemptResult.reward.items.heading' | t }}:</span>
+      @if (itemsLoading()) {
+        <span class="items-status">{{ 'attemptResult.reward.items.loading' | t }}</span>
+      } @else if (!items()) {
+        <span class="items-status">{{ 'attemptResult.reward.items.unavailable' | t }}</span>
+      } @else if (itemRows().length === 0) {
+        <span class="items-status">
+          {{
+            (items()?.pending
+              ? 'attemptResult.reward.items.pending'
+              : 'attemptResult.reward.items.none'
+            ) | t
+          }}
+        </span>
+      } @else {
+        @for (row of itemRows(); track row.item.id) {
+          <span class="reward-chip">
+            <generic-item-icon
+              [kind]="row.item.art.kind"
+              [tier]="row.item.art.tier"
+              [variant]="row.item.art.variant ?? 'default'"
+              [size]="22"
+            />
+            <strong>{{ row.item.name ?? (row.nameKey | t) }}</strong>
+            <span class="items-hint">
+              {{
+                row.hintKey
+                  | t: { left: row.item.remainingUses ?? 0, max: row.item.maxCharges ?? 0 }
+              }}
+            </span>
+          </span>
+        }
+        @if (items()?.pending) {
+          <span class="items-status">{{ 'attemptResult.reward.items.pending' | t }}</span>
+        }
+      }
+    </div>
   }
 </div>
 <div class="finish-actions">

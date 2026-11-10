@@ -4,6 +4,7 @@ import {
   ORGANIZATION_AUDIT_KINDS,
   PLATFORM_AUDIT_KINDS,
   USER_AUDIT_KINDS,
+  USERS_AUDIT_SORT_FIELDS,
 } from './users-audit.models';
 
 describe('users audit kinds', () => {
@@ -29,5 +30,17 @@ describe('users audit kinds', () => {
   it('allKinds_areTheOrganizationOnesFollowedByThePlatformOnes', () => {
     expect([...USER_AUDIT_KINDS]).toEqual([...ORGANIZATION_AUDIT_KINDS, ...PLATFORM_AUDIT_KINDS]);
     expect(new Set(USER_AUDIT_KINDS).size).toBe(8);
+  });
+});
+
+describe('USERS_AUDIT_SORT_FIELDS', () => {
+  it('mapsOnlyTheFiveServerSortableColumns', () => {
+    expect(USERS_AUDIT_SORT_FIELDS).toEqual({
+      changedAt: 'changed_at',
+      actor: 'actor',
+      action: 'action',
+      kind: 'entity',
+      subject: 'subject',
+    });
   });
 });

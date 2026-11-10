@@ -10081,6 +10081,12 @@
         "next": "Siguiente",
         "submit": "Entregar"
       },
+      "forwardSkip": {
+        "title": "¿Avanzar sin responder?",
+        "note": "Si avanzás no vas a poder volver a esta pregunta.",
+        "confirm": "Avanzar igual",
+        "keep": "Seguir respondiendo"
+      },
       "confirm": {
         "title": "¿Seguro que querés entregar?",
         "note": "No se puede revertir: después no vas a poder cambiar las respuestas.",
@@ -10092,6 +10098,7 @@
       },
       "sent": {
         "sending": "Entregando tu intento…",
+        "sendingTitle": "Entregando…",
         "waitingItems": "Revisando qué pasó con tus ítems…",
         "seeResult": "Ver resultado sin esperar",
         "title": "¡Entrega exitosa!",
@@ -10125,6 +10132,7 @@
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
+        "correctionHidden": "El profesor no habilitó la corrección de este desafío.",
         "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
         "feedback": "Devolución de tu docente",
         "outcome": {
@@ -11657,6 +11665,7 @@
         "riskHint": "Sin selección se incluyen todos los niveles.",
         "surveyMetricsHint": "Las métricas de encuesta se calculan por curso, con su encuesta ya cerrada. El período del reporte no se aplica a ellas.",
         "outcomeMetricsHint": "Promoción y abandono se calculan por curso, con su cohorte ya archivada. El período del reporte no se aplica a ellas.",
+        "courseRequiredHint": "Con tu rol los reportes se generan de a un curso: ver todos los cursos juntos es solo para administradores.",
         "assignmentMetricsHint": "Las entregas tardías se calculan por curso con lo que informa Prácticos y se actualizan cada pocos minutos. El período del reporte no se aplica a ellas.",
         "cohortGroupByHint": "Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.",
         "cohortRiskHint": "Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel de riesgo, para que no se crucen con subgrupos de alumnos.",
@@ -11842,6 +11851,17 @@
       },
       "error": {
         "title": "No se pudo completar el export"
+      },
+      "noData": {
+        "noneComputable": "No se generó el archivo: ninguna de las métricas elegidas se puede calcular todavía ({{ metrics }}).",
+        "intro": "No se generó el archivo: el reporte no tiene datos para mostrar.",
+        "unavailable": "Todavía no se pueden calcular estas métricas: {{ metrics }}.",
+        "survey": "Las métricas de encuesta solo muestran los cursos con la encuesta cerrada y al menos {{ minimum }} personas que la respondieron.",
+        "outcome": "La tasa de promoción y la de abandono solo existen para cursos archivados, con al menos {{ minimum }} matrículas validadas.",
+        "assignments": "Las entregas tardías vienen de Prácticos: un curso sin intentos, o que todavía no se actualizó, queda vacío.",
+        "activity": "No hay actividad registrada de los alumnos en el período elegido.",
+        "advice": "Probá con otro curso o período, o quitá esas métricas del reporte.",
+        "adviceUnavailable": "Quitalas del reporte o esperá a que estén disponibles."
       },
       "errors": {
         "forbiddenCourse": "No tenés acceso a los reportes de ese curso.",
@@ -15713,6 +15733,7 @@
         "gitLink": "Vinculación de repositorios",
         "trustedDevices": "Dispositivos de confianza",
         "mascot": "Mascota",
+        "viewMode": "Visualización",
         "descriptions": {
           "organization": "Personalizá la identidad visual de tu institución y los dominios permitidos.",
           "organizationGit": "Conectá tu organización de GitHub para sincronizar repositorios.",
@@ -15721,7 +15742,8 @@
           "mascot": "Elegí la mascota de tu organización y dónde se muestra.",
           "region": "Configurá el idioma predeterminado y la zona horaria de la plataforma.",
           "formats": "Definí cómo se mostrarán las fechas, horas y números en los reportes, auditoría y paneles.",
-          "reports": "Configurá el rango de días que se muestra por defecto en los reportes."
+          "reports": "Configurá el rango de días que se muestra por defecto en los reportes.",
+          "viewMode": "Configurá el modo de visualización predeterminado para las listas y paneles de la plataforma."
         }
       },
       "fields": {
@@ -15796,7 +15818,15 @@
         "trustedDevices": {
           "label": "Máximo de dispositivos por usuario",
           "hint": "Cuántos dispositivos de confianza puede tener cada usuario, entre 0 y {{ max }}. Con 0 la función se desactiva."
+        },
+        "viewMode": {
+          "label": "Modo de visualización predeterminado",
+          "hint": "Define si las listas y catálogos de la plataforma se muestran inicialmente como tarjetas o como tabla."
         }
+      },
+      "viewMode": {
+        "cards": "Tarjetas",
+        "list": "Tabla"
       },
       "languages": {
         "es": "Español",
@@ -15828,6 +15858,7 @@
         "institutionalDomain": "Dominios institucionales",
         "language": "Idioma predeterminado",
         "timeZone": "Zona horaria oficial",
+        "viewMode": "Modo de visualización predeterminado",
         "date": "Fecha y hora",
         "number": "Números",
         "period": "Período por defecto de los reportes",
@@ -15952,6 +15983,12 @@
           "step1": "Un dispositivo de confianza es un navegador en el que alguien eligió «Recordar este dispositivo» al ingresar: durante 10 días no le pedimos el código de verificación. La contraseña se pide siempre.",
           "step2": "Acá definís cuántos puede tener cada usuario, de 0 a 10. Con 0 la función se apaga. Mientras tu organización no fije su valor, rige el de la plataforma.",
           "step3": "Si bajás el máximo, a cada usuario se le quitan sus dispositivos más antiguos. Cada uno revisa y revoca los suyos desde su perfil."
+        },
+        "viewMode": {
+          "title": "Modo de visualización",
+          "step1": "Elegí si las listas y los paneles se muestran inicialmente como tarjetas o como tabla.",
+          "step2": "Cada usuario puede alternar la vista en cualquier pantalla y su elección se recuerda en ese navegador.",
+          "staff": "Modo de visualización predeterminado: define si las pantallas abren en tarjetas o tabla. Cada usuario puede alternarlo según su preferencia."
         },
         "globalGit": {
           "step1": "Esta vinculación conecta una organización de GitHub para las plantillas globales de desafíos.",
@@ -24139,7 +24176,7 @@
       "varMinMax": "La variable {{ n }} tiene que tener un mínimo menor que su máximo.",
       "varIntegerBounds": "La variable {{ n }} es entera: sus límites tienen que ser enteros.",
       "varDecimalBounds": "La variable {{ n }} es decimal: sus límites admiten hasta 2 decimales.",
-      "blankPoints": "El espacio {{ n }} tiene que valer un número entero de puntos, mayor que 0.",
+      "blankPoints": "El espacio {{ n }} tiene que valer una cantidad de puntos mayor que 0, con hasta 2 decimales.",
       "blankMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
       "blankPrefix": "Espacio {{ n }}: {{ message }}",
       "blankNeedsAnswer": "El espacio {{ n }} necesita al menos una respuesta aceptada.",
@@ -24173,8 +24210,8 @@
       "clozeCountMismatch": "Espacios en el texto: {{ count }}; espacios configurados: {{ rows }}. Revisá el texto.",
       "clozeSum": "Los espacios suman {{ sum }} puntos y tienen que sumar {{ total }}.",
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
-      "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
-      "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números enteros entre -100 y 100 %.",
+      "weightOne": "El peso de la opción {{ n }} tiene que ser un número entre -100 y 100 %, con hasta 2 decimales.",
+      "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números entre -100 y 100 %, con hasta 2 decimales.",
       "weightSum": "Las opciones correctas suman {{ sum }} % y tienen que sumar 100 %.",
       "criteriaSum": "Los pesos de los criterios suman {{ sum }} y tienen que sumar 100. Corregilos para guardar la pregunta.",
       "criteriaIncomplete": "Al criterio {{ n }} le falta el nombre o lo que se espera.",
@@ -24432,7 +24469,8 @@
     "rewardCalculating": "Calculando tus monedas…",
     "rewardHeading": "Recompensas",
     "rewardCoins": "monedas",
-    "rewardLives": "vidas"
+    "rewardLives": "vidas",
+    "rewardXp": "XP"
   },
   "arcadeAssets": {
     "scene": {
