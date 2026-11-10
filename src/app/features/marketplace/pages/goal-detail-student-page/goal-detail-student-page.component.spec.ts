@@ -151,7 +151,7 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('shows the benefit, the confirmed progress and the time left', () => {
-    expect(native().querySelector('h2.tpi-sr-only')?.textContent).toContain(
+    expect(native().querySelector('app-page [role="heading"]')?.textContent).toContain(
       'Escudo para el parcial',
     );
     expect(text()).toContain('Escudo dorado');
@@ -260,13 +260,22 @@ describe('GoalDetailStudentPageComponent', () => {
   it('keeps the goal title available as the detail page heading', () => {
     const longTitle = 'Escudo para el parcial integrador '.repeat(3).trim();
     show({ title: longTitle });
-    const title = native().querySelector('h2.tpi-sr-only');
+    const title = native().querySelector('app-page [role="heading"]');
     expect(title?.textContent.trim()).toBe(longTitle);
   });
 
-  it('keeps the detail title visually hidden so the info card leads', () => {
+  it('titles the page with the goal, with the way back to the goals above it', () => {
     show({});
-    expect(native().querySelector('h2.tpi-sr-only')).not.toBeNull();
+
+    // The page header of every detail screen: back link, then the title (docs/design/navigation.md).
+    const back = native().querySelector<HTMLAnchorElement>('app-page app-back-link a');
+    expect(back?.getAttribute('href')).toContain('/goals');
+    expect(back?.textContent).toContain('Metas colaborativas');
+    expect(back?.getAttribute('aria-label')).toBe('Volver a Metas colaborativas');
+    expect(
+      native().querySelector('app-page [role="heading"]')?.classList.contains('tpi-sr-only'),
+    ).toBe(false);
+    expect(native().querySelectorAll('a.back')).toHaveLength(1);
   });
 
   it('tells a contributor of a failed refund goal that the coins came back', () => {
@@ -626,7 +635,9 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('keeps one heading per section under the page title', () => {
-    expect(native().querySelector('h2.tpi-sr-only')?.tagName).toBe('H2');
+    expect(native().querySelector('app-page [role="heading"]')?.getAttribute('aria-level')).toBe(
+      '2',
+    );
     const sections = Array.from(
       native().querySelectorAll('.people-card section, .contribute-card section'),
     );

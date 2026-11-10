@@ -15,14 +15,6 @@
   padding-block: var(--space-4);
 }
 
-.back {
-  align-self: flex-start;
-}
-
-.back-icon {
-  transform: rotate(180deg);
-}
-
 .loading {
   display: grid;
   gap: var(--space-4);
