@@ -28880,7 +28880,6 @@
     "verifyFailedTitle": "No pudimos verificar el repositorio",
     "verifyFailedBody": "No pudimos comparar tu plantilla con el repositorio recién creado. Reintentá para poder guardar.",
     "baselineUpdated": "El repositorio tenía cambios respecto de la plantilla inicial. Actualizamos la base y conservamos tus ediciones.",
-    "baselineUpdatedTitle": "Actualizamos la base del repositorio",
     "conflictTitle": "Revisá estos archivos",
     "conflictBody": "El repositorio y tu borrador modificaron estos archivos de forma distinta. Conservamos tu versión. Si preferís la del repositorio, elegila acá abajo.",
     "conflictFiles": "Archivos en conflicto",
