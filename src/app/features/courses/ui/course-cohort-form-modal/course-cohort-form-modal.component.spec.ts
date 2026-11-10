@@ -1687,12 +1687,20 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(dryRun).not.toHaveBeenCalled();
   });
 
-  it('shows the import entry only for new courses', () => {
+  it('shows the import option in the mode selector and renders the import entry in IMPORT mode', () => {
+    const segment = (text: string): HTMLButtonElement | undefined =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('generic-segmented button')).find(
+        button => button.textContent?.trim() === text,
+      );
+
+    expect(segment('Importar JSON')).toBeDefined();
+
+    component.setCreationMode('IMPORT');
+    fixture.detectChanges();
     expect(host().querySelector('#openCourseImport')).not.toBeNull();
 
     component.setCreationMode('CLONE');
     fixture.detectChanges();
-
     expect(host().querySelector('#openCourseImport')).toBeNull();
   });
 });

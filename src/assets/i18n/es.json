@@ -17999,6 +17999,7 @@
         },
         "tabs": {
           "load": "Cargar JSON",
+          "template": "Plantilla",
           "ai": "Con IA"
         },
         "load": {
@@ -18029,6 +18030,9 @@
           "stepTwo": "Descargá o copiá la plantilla para que el asistente la use como modelo.",
           "stepThree": "Pegá o cargá aquí el JSON que te devuelva, en la pestaña Cargar JSON.",
           "copyPrompt": "Copiar prompt para IA",
+          "promptPreviewLabel": "Vista previa del prompt (solo lectura)",
+          "templateDescription": "Completá esta plantilla a mano o con un asistente de IA, y después cargala en la pestaña Cargar JSON.",
+          "templatePreviewLabel": "Vista previa de la plantilla (solo lectura)",
           "downloadTemplate": "Descargar plantilla",
           "copyTemplate": "Copiar plantilla",
           "fallbackHint": "Si el navegador bloquea la descarga, usá Copiar plantilla.",
@@ -18039,6 +18043,9 @@
         },
         "modal": {
           "importButton": "Importar JSON",
+          "reimportButton": "Cambiar archivo JSON",
+          "promptTitle": "Crear curso desde archivo JSON",
+          "promptDescription": "Cargá materias, contenidos y configuración completa a partir de una plantilla JSON.",
           "removeImport": "Quitar importación",
           "filled": "Se completaron {{ count }} campos",
           "importedFrom": "Importado desde «{{ name }}». Revisá los datos antes de crear el curso.",
@@ -18729,6 +18736,7 @@
       "optionsLoadError": "La lista de materias o de docentes no se pudo cargar. Para clonar el curso no hace falta.",
       "modeNew": "Nueva desde cero",
       "modeClone": "Clonar curso existente",
+      "modeImport": "Importar JSON",
       "modeLabel": "Cómo crear el curso",
       "originLabel": "Curso de Origen a Clonar *",
       "originPlaceholder": "Buscar curso por nombre o materia...",
