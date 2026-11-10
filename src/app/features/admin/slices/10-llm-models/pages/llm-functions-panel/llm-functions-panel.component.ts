@@ -866,6 +866,9 @@ export class LlmFunctionsPanelComponent {
           this.slotHolders.set(failure.droppable);
           return;
         }
+        if (proposesEvaluator && this.evaluatorMoved(toProviderProblem(failure))) {
+          return;
+        }
         this.toastProblem(
           toProviderProblem(failure),
           this.isCourse()
@@ -942,9 +945,41 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy('EVALUATOR', false);
-          this.toastProblem(toProviderProblem(failure));
+          const problem = toProviderProblem(failure);
+          if (this.evaluatorMoved(problem)) {
+            this.slotHolders.set([]);
+            return;
+          }
+          this.toastProblem(problem);
         },
       });
+  }
+
+  /**
+   * The evaluator, its candidate or a slot changed under the screen: a 404 is a model that is gone
+   * or belongs to another organization (llm-service answers both alike), a 409 one the evaluator
+   * that changed while the admin chose. Both read the evaluator again instead of a generic failure.
+   *
+   * @param problem what an evaluator action failed with
+   * @returns whether it was told here
+   */
+  private evaluatorMoved(problem: ProviderProblem): boolean {
+    const gone = problem.status === 404;
+    if (!gone && (problem.status !== 409 || problem.error === 'model_limit')) {
+      return false;
+    }
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.i18n.t(
+        gone
+          ? 'admin.llm.functions.errors.evaluatorGone'
+          : 'admin.llm.functions.errors.evaluatorChanged',
+      ),
+    );
+    this.activeEvaluator.reload();
+    this.evaluatorCandidate.reload();
+    this.cards.reload();
+    return true;
   }
 
   /** @param mode cards or list */

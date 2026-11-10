@@ -474,12 +474,15 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
         error: (failure: unknown) => {
           this.publishing.set(false);
           this.publishProblem.set(this.publishFailureText(failure));
-          // The versions may have changed: a draft left, a version maybe published, or a 409
-          // because another tab created a draft. Reading them again shows it.
+          // The versions may have changed: a draft left, a version maybe published, a 409
+          // because another tab created a draft, or a 404 for a version that is gone. Reading
+          // them again shows it.
+          const status = failureAnswer(failure)?.status;
           if (
             failure instanceof CorrectionDraftLeftError ||
             failure instanceof PublishUnconfirmedError ||
-            failureAnswer(failure)?.status === 409
+            status === 409 ||
+            status === 404
           ) {
             this.goldenSetVersions.reload();
           }
@@ -594,8 +597,13 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
       });
     }
     // A 409: the Golden Set already has a draft or a newer version than the one the run used.
+    // A 404: the version is gone, or it is not of this organization (llm-service answers alike).
+    const status = failureAnswer(failure)?.status;
+    if (status === 404) {
+      return this.i18n.t('courses.calibration.runDetail.publishGone');
+    }
     return this.i18n.t(
-      failureAnswer(failure)?.status === 409
+      status === 409
         ? 'courses.calibration.runDetail.publishConflict'
         : 'courses.calibration.runDetail.publishFailed',
     );

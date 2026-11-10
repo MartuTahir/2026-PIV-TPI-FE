@@ -14995,7 +14995,11 @@
         "primaryModel": "Primary model",
         "noBackups": "No backups",
         "backupCountOne": "1 backup",
-        "backupCountMany": "{{ count }} backups"
+        "backupCountMany": "{{ count }} backups",
+        "errors": {
+          "evaluatorGone": "That model is no longer available in your organization. We refreshed the screen: pick another one.",
+          "evaluatorChanged": "The evaluator changed while you were choosing. We refreshed the screen: check which one is in use and try again."
+        }
       }
     },
     "calibration": {
@@ -21761,7 +21765,8 @@
           "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
           "messages": "Write at least one message of the conversation.",
           "score": "Enter a whole score from 0 to 100.",
-          "title": "Could not save"
+          "title": "Could not save",
+          "gone": "The case or its Golden Set no longer exists. Go back to the Golden Set to see its cases."
         },
         "externalChallengeId": "Challenge identifier",
         "externalChallengeIdHint": "Optional. The code you know it by.",
@@ -22215,7 +22220,8 @@
           "stay": "Stay",
           "confirm": "Leave and discard"
         },
-        "caseWithoutOrder": "No number"
+        "caseWithoutOrder": "No number",
+        "publishGone": "The Golden Set of this run no longer exists. Check it in the Golden Set tab: your corrections are still here."
       },
       "review": {
         "title": "Case {{ n }} · {{ dimension }}",

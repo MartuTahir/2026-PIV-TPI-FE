@@ -14995,7 +14995,11 @@
         "primaryModel": "Modelo principal",
         "noBackups": "Sin respaldos",
         "backupCountOne": "1 respaldo",
-        "backupCountMany": "{{ count }} respaldos"
+        "backupCountMany": "{{ count }} respaldos",
+        "errors": {
+          "evaluatorGone": "Ese modelo ya no está disponible en tu organización. Actualizamos la pantalla: elegí otro.",
+          "evaluatorChanged": "El evaluador cambió mientras elegías. Actualizamos la pantalla: revisá cuál está en uso y volvé a intentar."
+        }
       }
     },
     "calibration": {
@@ -21761,7 +21765,8 @@
           "generic": "Revisá los datos y volvé a intentar. Si sigue fallando, probá en unos minutos.",
           "messages": "Escribí al menos un mensaje de la conversación.",
           "score": "Poné una nota entera entre 0 y 100.",
-          "title": "No se pudo guardar"
+          "title": "No se pudo guardar",
+          "gone": "El caso o su Golden Set ya no existe. Volvé al Golden Set para ver sus casos."
         },
         "externalChallengeId": "Identificador del desafío",
         "externalChallengeIdHint": "Opcional. El código con que lo reconocés.",
@@ -22215,7 +22220,8 @@
           "stay": "Quedarme",
           "confirm": "Salir y descartar"
         },
-        "caseWithoutOrder": "Sin número"
+        "caseWithoutOrder": "Sin número",
+        "publishGone": "El Golden Set de esta corrida ya no existe. Revisalo en la pestaña Golden Set: tus correcciones siguen acá."
       },
       "review": {
         "title": "Caso {{ n }} · {{ dimension }}",

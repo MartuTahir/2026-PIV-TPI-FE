@@ -1290,6 +1290,35 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.busy().EVALUATOR).toBe(false);
     });
 
+    it('aCandidateTheServerNoLongerFinds_saysItIsGoneAndReadsTheEvaluatorAgain', () => {
+      render();
+      models['proposeEvaluator'].mockReturnValue(throwError(() => problem(404)));
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'Ese modelo ya no está disponible en tu organización. Actualizamos la pantalla: elegí otro.',
+      );
+      expect(resources['active'].reload).toHaveBeenCalled();
+      expect(resources['candidate'].reload).toHaveBeenCalled();
+      expect(panel.busy().EVALUATOR).toBe(false);
+    });
+
+    it('aConflictWhileProposing_saysTheEvaluatorChangedAndReadsItAgain', () => {
+      render();
+      models['proposeEvaluator'].mockReturnValue(throwError(() => problem(409)));
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'El evaluador cambió mientras elegías. Actualizamos la pantalla: revisá cuál está en uso y volvé a intentar.',
+      );
+      expect(resources['active'].reload).toHaveBeenCalled();
+      expect(resources['candidate'].reload).toHaveBeenCalled();
+    });
+
     it('theOtherFunctions_stillRegisterThroughModels', () => {
       render();
 
@@ -1391,6 +1420,21 @@ describe('LlmFunctionsPanelComponent', () => {
     panel.dropCandidate('d9');
     expect(models['dropEvaluatorCandidate']).toHaveBeenCalledWith('d9');
     expect(resources['candidate'].reload).toHaveBeenCalled();
+  });
+
+  it('droppingACandidateTheServerNoLongerFinds_saysItIsGoneAndReadsTheEvaluatorAgain', () => {
+    render();
+    models['dropEvaluatorCandidate'].mockReturnValue(throwError(() => problem(404)));
+
+    panel.dropCandidate('d9');
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Ese modelo ya no está disponible en tu organización. Actualizamos la pantalla: elegí otro.',
+    );
+    expect(resources['active'].reload).toHaveBeenCalled();
+    expect(resources['candidate'].reload).toHaveBeenCalled();
+    expect(panel.slotHolders()).toEqual([]);
   });
 
   it('inACourse_mixesItsKeysWithThePlatformModelsAndSavesForTheCourse', () => {
