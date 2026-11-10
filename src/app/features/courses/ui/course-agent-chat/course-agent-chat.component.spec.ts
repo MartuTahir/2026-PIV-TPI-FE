@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
@@ -11,10 +11,16 @@ import {
   provideSystemSettingsTesting,
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { AgentChat, AgentChatMessage, AgentChatTurn } from '../../data-access/agent-chat.models';
+import {
+  AgentChat,
+  AgentChatMessage,
+  AgentChatSources,
+  AgentChatTurn,
+} from '../../data-access/agent-chat.models';
 import { dragTransform } from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble-motion';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatService } from '../../data-access/agent-chat.service';
+import { SOURCES_WAIT_MS } from './agent-chat-sources';
 import { CourseAgentChatComponent } from './course-agent-chat.component';
 
 const message = (
@@ -44,18 +50,51 @@ class AgentChatServiceStub {
     ],
   });
   readonly reload = vi.fn<() => void>();
-  replies = new Subject<AgentChatTurn>();
-  readonly ask = vi.fn<(cohortId: string, text: string, key: string) => Observable<AgentChatTurn>>(
-    () => {
-      this.replies = new Subject<AgentChatTurn>();
-      return this.replies;
-    },
+  /** The history request failed: `value()` throws, like the real resource. */
+  readonly chatFailed = signal(false);
+  /** No sources by default: the chat then asks with all the material, as before sources. */
+  readonly sourcesValue = signal<AgentChatSources | undefined>(undefined);
+  readonly reloadSources = vi.fn<() => void>();
+  /** `resolved` by default; a spec sets `loading` or `error` to see the list on its way or failed. */
+  readonly sourcesStatus = signal<'idle' | 'loading' | 'reloading' | 'resolved' | 'error'>(
+    'resolved',
   );
+  readonly sourcesError = signal<unknown>(undefined);
+  replies = new Subject<AgentChatTurn>();
+  readonly ask = vi.fn<
+    (
+      cohortId: string,
+      text: string,
+      key: string,
+      documentIds?: readonly string[],
+    ) => Observable<AgentChatTurn>
+  >(() => {
+    this.replies = new Subject<AgentChatTurn>();
+    return this.replies;
+  });
 
   chat(): HttpResourceRef<AgentChat | undefined> {
-    return { value: this.value, reload: this.reload } as unknown as HttpResourceRef<
-      AgentChat | undefined
-    >;
+    return {
+      value: computed(() => {
+        if (this.chatFailed()) throw new Error('Resource is in an error state');
+        return this.value();
+      }),
+      hasValue: () => !this.chatFailed() && this.value() !== undefined,
+      reload: this.reload,
+    } as unknown as HttpResourceRef<AgentChat | undefined>;
+  }
+
+  sources(): HttpResourceRef<AgentChatSources | undefined> {
+    return {
+      value: computed(() => {
+        if (this.sourcesStatus() === 'error') throw new Error('Resource is in an error state');
+        return this.sourcesValue();
+      }),
+      hasValue: () => this.sourcesStatus() !== 'error' && this.sourcesValue() !== undefined,
+      status: this.sourcesStatus,
+      error: this.sourcesError,
+      reload: this.reloadSources,
+    } as unknown as HttpResourceRef<AgentChatSources | undefined>;
   }
 }
 
@@ -126,6 +165,14 @@ describe('CourseAgentChatComponent', () => {
       fixture.destroy();
 
       expect(bubble().available()).toBe(false);
+    });
+
+    it('says there is no agent, without throwing, when the history could not be read', async () => {
+      service.chatFailed.set(true);
+      await render();
+
+      expect(bubble().available()).toBe(false);
+      expect(host.querySelector('.agent-chat-launcher')).toBeNull();
     });
 
     afterEach(() => sessionStorage.clear());
@@ -303,7 +350,12 @@ describe('CourseAgentChatComponent', () => {
     await open();
     await ask('¿Qué es un join?');
 
-    expect(service.ask).toHaveBeenCalledWith('c1', '¿Qué es un join?', expect.any(String));
+    expect(service.ask).toHaveBeenCalledWith(
+      'c1',
+      '¿Qué es un join?',
+      expect.any(String),
+      undefined,
+    );
     expect(host.querySelector('[role="status"]')?.textContent).toContain('Pensando');
     expect(host.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(true);
 
@@ -910,5 +962,331 @@ describe('CourseAgentChatComponent', () => {
     await fail(403, 'LLM_STUDENT_NOT_ACTIVE');
 
     expect(host.querySelector('.agent-chat-launcher')).toBeNull();
+  });
+  describe('choosing the sources the agent answers from', () => {
+    const sources: AgentChatSources = {
+      items: [
+        { id: 'd1', name: 'pilas.pdf', unit: 'Unidad 1' },
+        { id: 'd2', name: 'colas.pdf', unit: 'Unidad 1' },
+        { id: 'd3', name: 'anexo.pdf', unit: null },
+      ],
+    };
+
+    async function withSources(): Promise<void> {
+      service.sourcesValue.set(sources);
+      await render();
+      await open();
+    }
+
+    const toggle = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>('.agent-chat-sources-toggle')!;
+
+    const checkbox = (name: string): HTMLInputElement =>
+      [...host.querySelectorAll<HTMLElement>('generic-checkbox')]
+        .find(box => box.textContent?.includes(name))!
+        .querySelector<HTMLInputElement>('input')!;
+
+    async function untick(name: string): Promise<void> {
+      checkbox(name).click();
+      await render();
+    }
+
+    afterEach(() => localStorage.clear());
+
+    it('shows no sources list when the course has none, and asks with all the material', async () => {
+      await open();
+      expect(host.querySelector('.agent-chat-sources')).toBeNull();
+
+      await ask('¿Qué es una pila?');
+
+      expect(service.ask.mock.calls[0][3]).toBeUndefined();
+    });
+
+    it('lists the sources by unit, all ticked, folded under a button', async () => {
+      await withSources();
+
+      expect(toggle().textContent).toContain('Fuentes (3 de 3)');
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(host.querySelector('.agent-chat-sources-list')).toBeNull();
+
+      toggle().click();
+      await render();
+
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelector(`#${toggle().getAttribute('aria-controls')}`)).not.toBeNull();
+      const units = [...host.querySelectorAll('.agent-chat-sources-unit')].map(unit =>
+        unit.textContent?.trim(),
+      );
+      expect(units).toEqual(['Unidad 1', 'Otras fuentes']);
+      expect(checkbox('pilas.pdf').checked).toBe(true);
+      expect(checkbox('anexo.pdf').checked).toBe(true);
+    });
+
+    it('asks only from the ticked sources and remembers them for the course', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      await untick('colas.pdf');
+
+      expect(toggle().textContent).toContain('Fuentes (2 de 3)');
+      await ask('¿Qué es una pila?');
+
+      expect(service.ask.mock.calls[0][3]).toEqual(['d1', 'd3']);
+      expect(JSON.parse(localStorage.getItem('agent-chat-sources-unselected:c1')!)).toEqual(['d2']);
+    });
+
+    it('does not start without a ticked source and says to pick one', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      host.querySelectorAll<HTMLButtonElement>('.agent-chat-sources-actions button')[1].click();
+      await render();
+
+      fixture.componentInstance.state.setDraft('¿Qué es una pila?');
+      await render();
+      fixture.componentInstance.send();
+      await render();
+
+      expect(service.ask).not.toHaveBeenCalled();
+      expect(host.querySelector('generic-callout')?.textContent).toContain(
+        'Elegí al menos una fuente para preguntarle al agente.',
+      );
+      expect(host.querySelector<HTMLButtonElement>('.agent-chat-send')?.disabled).toBe(true);
+
+      host.querySelectorAll<HTMLButtonElement>('.agent-chat-sources-actions button')[0].click();
+      await render();
+      expect(host.querySelector('generic-callout')).toBeNull();
+      expect(fixture.componentInstance.state.canSend()).toBe(true);
+    });
+
+    it('brings a remembered choice back, ticking a source it did not know', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2', 'gone']));
+      await withSources();
+
+      expect(toggle().textContent).toContain('Fuentes (2 de 3)');
+      expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+    });
+
+    it('reloads the sources and opens them when none of the chosen ones is still available', async () => {
+      await withSources();
+      await ask('¿Qué es una pila?');
+
+      await fail(422, 'LLM_AGENT_CHAT_NO_SOURCES');
+
+      expect(service.reloadSources).toHaveBeenCalled();
+      expect(host.querySelector('.agent-chat-sources-list')).not.toBeNull();
+      expect(host.querySelector('generic-callout')?.textContent).toContain(
+        'Elegí al menos una fuente para preguntarle al agente.',
+      );
+      expect(host.textContent).not.toContain('Reintentar');
+    });
+
+    it('asks with all the material, without an error, while the endpoint is not there (404)', async () => {
+      service.sourcesError.set(new HttpErrorResponse({ status: 404 }));
+      service.sourcesStatus.set('error');
+      await open();
+
+      await ask('¿Qué es una pila?');
+
+      expect(service.ask.mock.calls[0][3]).toBeUndefined();
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
+    it('says the filter does not apply when the sources could not be read', async () => {
+      service.sourcesError.set(new HttpErrorResponse({ status: 500 }));
+      service.sourcesStatus.set('error');
+      await open();
+
+      expect(host.querySelector('generic-callout')?.textContent).toContain(
+        'No pudimos cargar tus fuentes',
+      );
+    });
+
+    it('does not send while the sources are on their way, so a remembered choice is kept', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      service.sourcesStatus.set('loading');
+      await open();
+      fixture.componentInstance.state.setDraft('¿Qué es una pila?');
+      fixture.componentInstance.send();
+      await render();
+      expect(service.ask).not.toHaveBeenCalled();
+
+      service.sourcesValue.set(sources);
+      service.sourcesStatus.set('resolved');
+      await render();
+      fixture.componentInstance.send();
+      await render();
+      expect(service.ask.mock.calls[0][3]).toEqual(['d1', 'd3']);
+    });
+
+    it('keeps the choice in memory when the list comes again, and stores it pruned', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['gone']));
+      await withSources();
+      expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBeNull();
+
+      toggle().click();
+      await render();
+      await untick('colas.pdf');
+      // Blocked or emptied storage must not tick it again on a reload.
+      localStorage.clear();
+      service.sourcesValue.set({ items: [...sources.items] });
+      await render();
+
+      expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+    });
+
+    it('keeps "Todas" and "Ninguna" enabled, so the focus stays on them', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      const [all, none] = host.querySelectorAll<HTMLButtonElement>(
+        '.agent-chat-sources-actions button',
+      );
+
+      none.click();
+      await render();
+      expect(none.disabled).toBe(false);
+      expect(all.disabled).toBe(false);
+    });
+
+    it('brings the stored choice back after a trip to another course that never loaded', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      await untick('colas.pdf');
+
+      service.sourcesValue.set(undefined);
+      service.sourcesStatus.set('loading');
+      fixture.componentRef.setInput('cohortId', 'c2');
+      await render();
+      fixture.componentRef.setInput('cohortId', 'c1');
+      service.sourcesValue.set({ items: [...sources.items] });
+      service.sourcesStatus.set('resolved');
+      await render();
+
+      expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+      expect(localStorage.getItem('agent-chat-sources-unselected:c1')).toBe('["d2"]');
+    });
+
+    it('does not say the sources failed on a 403', async () => {
+      service.sourcesError.set(new HttpErrorResponse({ status: 403 }));
+      service.sourcesStatus.set('error');
+      await open();
+
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
+    it('does not claim all the material when a reload fails with the old list still in use', async () => {
+      await withSources();
+      service.sourcesError.set(new HttpErrorResponse({ status: 500 }));
+      service.sourcesStatus.set('error');
+      await render();
+
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
+    it('tells a 403 when the student had unticked sources, so the choice is not skipped silently', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      service.sourcesError.set(new HttpErrorResponse({ status: 403 }));
+      service.sourcesStatus.set('error');
+      await open();
+
+      expect(host.querySelector('generic-callout')?.textContent).toContain(
+        'No pudimos cargar tus fuentes',
+      );
+    });
+
+    it('keeps holding the question back when the course changes while both lists load', async () => {
+      service.sourcesStatus.set('loading');
+      await open();
+      fixture.componentRef.setInput('cohortId', 'c2');
+      await render();
+      await open();
+
+      fixture.componentInstance.state.setDraft('¿Qué es una pila?');
+      fixture.componentInstance.send();
+      await render();
+
+      expect(fixture.componentInstance.state.sourcesStatus()).toBe('loading');
+      expect(service.ask).not.toHaveBeenCalled();
+    });
+
+    it('reads the stored choice once per course, whatever the list goes through', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      const read = vi.spyOn(Storage.prototype, 'getItem');
+      service.sourcesError.set(new HttpErrorResponse({ status: 403 }));
+      service.sourcesStatus.set('error');
+      await open();
+      service.sourcesError.set(undefined);
+      service.sourcesValue.set(sources);
+      service.sourcesStatus.set('resolved');
+      await render();
+
+      const reads = read.mock.calls.filter(([key]) => key === 'agent-chat-sources-unselected:c1');
+      read.mockRestore();
+      expect(reads).toHaveLength(1);
+      expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+    });
+
+    it('leaves a 409 (the agent does not answer in the course) to the chat itself', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      service.sourcesError.set(
+        new HttpErrorResponse({ status: 409, error: { code: 'LLM_AGENT_CHAT_UNAVAILABLE' } }),
+      );
+      service.sourcesStatus.set('error');
+      await open();
+
+      expect(fixture.componentInstance.state.sourcesStatus()).toBe('ready');
+      expect(host.textContent).not.toContain('No pudimos cargar tus fuentes');
+    });
+
+    it('says the sources are loading, and stops waiting for them after a while', async () => {
+      vi.useFakeTimers();
+      try {
+        service.sourcesStatus.set('loading');
+        await open();
+        expect(host.querySelector('generic-callout')?.textContent).toContain(
+          'Cargando tus fuentes',
+        );
+        // The composer does not take a question it would drop.
+        expect(host.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(true);
+
+        vi.advanceTimersByTime(SOURCES_WAIT_MS);
+        await render();
+        expect(host.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(false);
+
+        expect(fixture.componentInstance.state.sourcesStatus()).toBe('unavailable');
+        expect(host.querySelector('generic-callout')?.textContent).toContain(
+          'No pudimos cargar tus fuentes',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not count a reload of the list as loading', async () => {
+      await withSources();
+      service.sourcesStatus.set('reloading');
+      await render();
+
+      expect(fixture.componentInstance.state.sourcesStatus()).toBe('ready');
+      fixture.componentInstance.state.setDraft('Hola');
+      expect(fixture.componentInstance.state.canSend()).toBe(true);
+    });
+
+    it('does not carry the choice to another course', async () => {
+      await withSources();
+      toggle().click();
+      await render();
+      await untick('colas.pdf');
+
+      service.sourcesValue.set(undefined);
+      fixture.componentRef.setInput('cohortId', 'c2');
+      await render();
+
+      expect(fixture.componentInstance.state.sources()).toEqual([]);
+      expect(fixture.componentInstance.state.unselected().size).toBe(0);
+      expect(fixture.componentInstance.sourcesOpen()).toBe(false);
+    });
   });
 });

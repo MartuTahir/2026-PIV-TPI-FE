@@ -833,6 +833,12 @@
       "failedBody": "La consulta no se pudo recuperar. Reintentá para volver a cargarla.",
       "filename": "Consulta entregada.sql",
       "absent": "Sin consulta entregada",
+      "forbidden": "No podés ver la consulta de este intento",
+      "forbiddenBody": "El intento no existe o no tenés acceso a su entrega.",
+      "conflict": "La consulta no está disponible en esta vista",
+      "conflictBody": "El intento guardó la entrega de otra forma. Recargá la página; si el problema sigue, avisá a tu docente.",
+      "modeFailed": "No pudimos leer cómo se resolvió el intento",
+      "modeFailedBody": "Reintentá para volver a cargar la entrega.",
       "absentBody": "Este intento no tiene una consulta SQL guardada al entregar."
     },
     "tabs": {
@@ -31551,7 +31557,18 @@
         "blocked": "No puedo responder esa pregunta. Probá escribirla de otra forma.",
         "failed": "No pude responder ahora. Probá de nuevo.",
         "you": "Vos",
-        "agent": "Agente"
+        "agent": "Agente",
+        "sources": {
+          "toggle": "Fuentes ({{ selected }} de {{ total }})",
+          "title": "Fuentes del agente",
+          "all": "Todas",
+          "none": "Ninguna",
+          "noUnit": "Otras fuentes",
+          "required": "Elegí al menos una fuente para preguntarle al agente.",
+          "loading": "Cargando tus fuentes…",
+          "tooMany": "Elegí hasta {{ max }} fuentes para preguntarle al agente, o tildalas todas.",
+          "unavailable": "No pudimos cargar tus fuentes: el agente responde con todo el material del curso."
+        }
       }
     }
   },

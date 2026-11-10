@@ -11,7 +11,7 @@ import {
   AssistantHelpOffer,
 } from '../../../../core/ui/assistant-chat/assistant-chat-help';
 import { AssistantChatMessage } from '../../../../core/ui/assistant-chat/assistant-chat.models';
-import { AgentChat } from '../../data-access/agent-chat.models';
+import { AgentChat, AgentChatSources } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import { CourseAgentChatComponent } from './course-agent-chat.component';
 
@@ -23,9 +23,22 @@ class AgentChatServiceStub {
   });
 
   chat(): HttpResourceRef<AgentChat | undefined> {
-    return { value: this.value, reload: vi.fn() } as unknown as HttpResourceRef<
-      AgentChat | undefined
-    >;
+    return {
+      value: this.value,
+      hasValue: () => this.value() !== undefined,
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<AgentChat | undefined>;
+  }
+
+  /** No sources: the chat asks with all the material, so the help destination is all that varies. */
+  sources(): HttpResourceRef<AgentChatSources | undefined> {
+    return {
+      value: signal(undefined),
+      hasValue: () => false,
+      status: signal('resolved'),
+      error: signal(undefined),
+      reload: vi.fn(),
+    } as unknown as HttpResourceRef<AgentChatSources | undefined>;
   }
 }
 

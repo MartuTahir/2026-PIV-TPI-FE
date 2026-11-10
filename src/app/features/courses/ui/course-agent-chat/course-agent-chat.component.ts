@@ -21,6 +21,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -30,20 +31,32 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { RegionalFormatService } from '../../../../core/format';
+import { valueOr } from '../../../../core/http/safe-resource';
+import { errorCode, errorDetail, errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { ASSISTANT_HELP_OFFER } from '../../../../core/ui/assistant-chat/assistant-chat-help';
 import { AssistantChatBodyComponent } from '../../../../core/ui/assistant-chat/assistant-chat-body.component';
-import { AGENT_CHAT_MAX_LENGTH, AgentChatMessage } from '../../data-access/agent-chat.models';
+import {
+  AGENT_CHAT_MAX_LENGTH,
+  AGENT_CHAT_MAX_SOURCES,
+  AgentChatMessage,
+} from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
 import {
   HIDE_TARGET_OFFSET,
   HIDE_TARGET_SIZE,
 } from '../../../../core/ui/assistant-chat/bubble/agent-chat-bubble';
 import { BubblePlacement } from '../../../../core/ui/assistant-chat/bubble/bubble-placement';
+import {
+  SOURCES_WAIT_MS,
+  groupSourcesByUnit,
+  loadUnselectedSources,
+  saveUnselectedSources,
+} from './agent-chat-sources';
 import { messageInstant } from './agent-chat-time';
 import { AgentChatBubbleService } from './agent-chat-bubble.service';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
@@ -64,6 +77,7 @@ let nextId = 0;
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCheckbox,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
@@ -115,16 +129,27 @@ export class CourseAgentChatComponent {
     },
     hide: (): void => this.bubble.hide(),
   });
+  readonly maxSources = AGENT_CHAT_MAX_SOURCES;
   /** Sizes of the bubble and its hide target: the stylesheet takes them from here, so they agree. */
   protected readonly bubbleSize = this.placement.bubbleSize;
   protected readonly targetSize = computed(() => HIDE_TARGET_SIZE * this.placement.scale());
   protected readonly targetOffset = computed(() => HIDE_TARGET_OFFSET * this.placement.scale());
   readonly panelId = `agent-chat-panel-${++nextId}`;
   readonly titleId = `${this.panelId}-title`;
+  readonly sourcesId = `${this.panelId}-sources`;
 
   readonly state = new AgentChatState();
   // error-toast-exempt: the widget just does not show when its chat cannot be read.
   readonly chat = this.service.chat(() => this.cohortId());
+  // error-toast-exempt: without its sources the chat answers with all the material, as before.
+  readonly sourcesRef = this.service.sources(() => this.cohortId());
+  /** The list of sources to tick, folded under its button so the history keeps the room. */
+  readonly sourcesOpen = signal(false);
+  /** The remembered choice of this course was already read: a reload keeps the one in memory. */
+  private sourcesSeeded = false;
+  /** The choice stored for this course, read once: the list and its failure both ask for it. */
+  private storedChoice: readonly string[] | undefined;
+  readonly sourceGroups = computed(() => groupSourcesByUnit(this.state.sources()));
   /** The server answered 403: this person is not an active student of the course. */
   private readonly forbidden = signal(false);
   /** The question on its way; a change of course drops it, so its answer never lands in another. */
@@ -140,7 +165,8 @@ export class CourseAgentChatComponent {
 
   /** The course has an agent this student can use, whether or not they hid its bubble. */
   private readonly available = computed(
-    () => !this.forbidden() && this.chat.value()?.available === true,
+    // `value()` throws while the history failed (a 403 or a 5xx): read it without throwing.
+    () => !this.forbidden() && valueOr(this.chat, undefined)?.available === true,
   );
   readonly visible = computed(() => this.available() && !this.bubble.hidden());
   readonly creditsLink = computed(() => ['/courses', this.cohortId(), 'my-ai-credits']);
@@ -165,12 +191,47 @@ export class CourseAgentChatComponent {
       untracked(() => {
         this.inFlight?.unsubscribe();
         this.state.reset();
+        // The next list of this course reads its remembered choice again: reset emptied it.
+        this.sourcesSeeded = false;
+        this.storedChoice = undefined;
         this.forbidden.set(false);
+        this.sourcesOpen.set(false);
       });
     });
     effect(() => {
-      const chat = this.chat.value();
+      const chat = valueOr(this.chat, undefined);
       if (chat) untracked(() => this.state.load(chat));
+    });
+    effect(() => {
+      // `value()` throws while the resource is in error (e.g. 404 before the backend ships it).
+      const sources = valueOr(this.sourcesRef, undefined);
+      if (!sources) return;
+      untracked(() => {
+        const cohortId = this.cohortId();
+        this.state.loadSources(
+          // A body without `items` is no list at all, not a reason to break the effect.
+          sources.items ?? [],
+          this.sourcesSeeded ? undefined : this.storedUnselected(),
+        );
+        this.sourcesSeeded = true;
+        // The pruned choice goes back, so a source that is gone does not stay stored.
+        saveUnselectedSources(cohortId, this.state.unselected());
+      });
+    });
+    effect(() => {
+      const ref = this.sourcesRef;
+      const status = ref.status();
+      const failed = status === 'error' && this.sourcesFailed(ref.error());
+      const loading = status === 'loading' && !ref.hasValue();
+      untracked(() =>
+        this.state.sourcesStatus.set(failed ? 'unavailable' : loading ? 'loading' : 'ready'),
+      );
+    });
+    // A list that never comes must not hold the chat back for good.
+    effect(onCleanup => {
+      if (this.state.sourcesStatus() !== 'loading') return;
+      const timer = setTimeout(() => this.state.sourcesStatus.set('unavailable'), SOURCES_WAIT_MS);
+      onCleanup(() => clearTimeout(timer));
     });
   }
 
@@ -260,6 +321,40 @@ export class CourseAgentChatComponent {
     this.placement.resize();
   }
 
+  /**
+   * Whether a failed list must be told. A 404 means the endpoint is not there yet: all the material
+   * is the expected case. A 409 means the agent does not answer in the course: the chat tells that
+   * itself, so "it answers from all the material" would be wrong. A 401/403 has its own handling,
+   * unless the student had unticked sources: asking with all of them without a word would skip it.
+   */
+  private sourcesFailed(error: unknown): boolean {
+    const status = httpStatusOf(error);
+    if (status === 404 || status === 409) return false;
+    if (errorCode(error) === 'LLM_AGENT_CHAT_UNAVAILABLE') return false;
+    if (status === 401 || status === 403) {
+      return this.storedUnselected().length > 0;
+    }
+    return true;
+  }
+
+  /** The sources the student had unticked in this course, read from storage once per course. */
+  private storedUnselected(): readonly string[] {
+    this.storedChoice ??= loadUnselectedSources(this.cohortId());
+    return this.storedChoice;
+  }
+
+  /** Ticks or unticks a source, and remembers it for this course. */
+  setSource(id: string, selected: boolean): void {
+    this.state.setSource(id, selected);
+    saveUnselectedSources(this.cohortId(), this.state.unselected());
+  }
+
+  /** Ticks every source, or none. */
+  setAllSources(selected: boolean): void {
+    this.state.setAllSources(selected);
+    saveUnselectedSources(this.cohortId(), this.state.unselected());
+  }
+
   /** Enter sends; Shift+Enter (or an IME composition) keeps writing. */
   onComposerKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
@@ -273,7 +368,7 @@ export class CourseAgentChatComponent {
     if (!pending) return;
     this.afterRender(() => this.scrollToEnd());
     this.inFlight = this.service
-      .ask(this.cohortId(), pending.text, pending.key)
+      .ask(this.cohortId(), pending.text, pending.key, pending.documentIds)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: turn => {
@@ -287,6 +382,11 @@ export class CourseAgentChatComponent {
           const failure = agentChatFailure(error);
           this.state.fail(failure, errorDetail(error));
           if (failure === 'forbidden') this.forbidden.set(true);
+          // A chosen source is no longer available: the list comes again, open to pick another.
+          if (failure === 'noSources') {
+            this.sourcesRef.reload();
+            this.sourcesOpen.set(true);
+          }
           this.afterRender(() => this.returnFocusToComposer());
           // A 409 may mean the turn was being saved: the history then brings it back.
           if (failure === 'unavailable' || errorStatus(error) === 409) this.chat.reload();
