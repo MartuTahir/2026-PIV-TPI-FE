@@ -9,6 +9,8 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
+import { GenericIcon } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ApiError,
@@ -1080,6 +1082,10 @@ describe('CohortGeneralPageComponent', () => {
     expect(menuSlot).toBeTruthy();
     expect(disclosure?.contains(menuSlot ?? null)).toBe(true);
     expect(menuTrigger?.querySelector('generic-icon')).toBeTruthy();
+    const triggerIcon = fixture.debugElement
+      .query(By.css('.section-header-actions generic-dropdown'))
+      ?.query(By.directive(GenericIcon))?.componentInstance as GenericIcon | undefined;
+    expect(triggerIcon?.name()).toBe('more-vertical');
 
     menuTrigger?.click();
     await fixture.whenStable();
