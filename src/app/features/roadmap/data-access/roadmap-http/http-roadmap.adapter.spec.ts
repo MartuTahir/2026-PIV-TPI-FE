@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, map, of, throwError, timer } from 'rxjs';
+import { Observable, defer, map, of, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
@@ -520,6 +520,32 @@ describe('HttpRoadmapAdapter', () => {
     vi.useRealTimers();
 
     expect(polls).toBe(1);
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('retries a failed poll instead of aborting a job that is still running', async () => {
+    vi.useFakeTimers();
+    const queued: BackendSyncJobResponse = { ...DONE_SYNC_JOB, status: 'QUEUED' };
+    httpService.postResult = queued;
+    let polls = 0;
+    httpService.getHandler = endpoint => {
+      if (!endpoint.includes('/sections/sync/job-1')) return of(envelope());
+      // defer so a retry subscribes again, like HttpClient re-issuing the request.
+      return defer(() => {
+        polls += 1;
+        // A 503 of one poll is transient: the job keeps running on the server.
+        return polls === 1
+          ? throwError(() => new HttpErrorResponse({ status: 503 }))
+          : of(wrap(DONE_SYNC_JOB));
+      });
+    };
+    let names: string[] = [];
+
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+    await vi.advanceTimersByTimeAsync(2600);
+    vi.useRealTimers();
+
+    expect(polls).toBe(2);
     expect(names).toEqual(['Unit']);
   });
 
