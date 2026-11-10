@@ -15520,6 +15520,7 @@
         "gitLink": "Vinculação de repositórios",
         "trustedDevices": "Dispositivos confiáveis",
         "mascot": "Mascote",
+        "viewMode": "Modo de exibição",
         "descriptions": {
           "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
           "organizationGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
@@ -15528,7 +15529,8 @@
           "mascot": "Escolha o mascote da sua organização e onde ele é exibido.",
           "region": "Configure o idioma padrão e o fuso horário da plataforma.",
           "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
-          "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."
+          "reports": "Configure o intervalo de dias exibido por padrão nos relatórios.",
+          "viewMode": "Configure o modo de exibição padrão para listas e painéis da plataforma."
         }
       },
       "fields": {
@@ -15603,7 +15605,15 @@
         "trustedDevices": {
           "label": "Máximo de dispositivos por usuário",
           "hint": "Quantos dispositivos confiáveis cada usuário pode ter, entre 0 e {{ max }}. Com 0 a função é desativada."
+        },
+        "viewMode": {
+          "label": "Modo de exibição padrão",
+          "hint": "Define se listas e catálogos da plataforma são exibidos inicialmente como cartões ou como tabela."
         }
+      },
+      "viewMode": {
+        "cards": "Cartões",
+        "list": "Tabela"
       },
       "languages": {
         "es": "Espanhol",
@@ -15759,6 +15769,12 @@
           "step1": "Um dispositivo confiável é um navegador em que alguém escolheu «Lembrar deste dispositivo» ao entrar: por 10 dias não pedimos o código de verificação. A senha é sempre pedida.",
           "step2": "Aqui você define quantos cada usuário pode ter, de 0 a 10. Com 0 a função é desativada. Enquanto a sua organização não definir o seu valor, vale o da plataforma.",
           "step3": "Se você reduzir o máximo, cada usuário perde os seus dispositivos mais antigos. Cada um revisa e revoga os seus pelo perfil."
+        },
+        "viewMode": {
+          "title": "Modo de exibição",
+          "step1": "Escolha se listas e painéis abrem inicialmente como cartões ou como tabela.",
+          "step2": "Cada usuário pode alternar a exibição em qualquer tela e sua escolha é lembrada no navegador.",
+          "staff": "Modo de exibição padrão: define se as telas abrem em cartões ou tabela. Cada usuário pode alternar livremente."
         },
         "globalGit": {
           "step1": "Esta vinculação conecta uma organização do GitHub aos modelos globais de desafios.",
