@@ -1,7 +1,5 @@
 :host {
   display: block;
-  max-inline-size: 90rem;
-  margin-inline: auto;
   padding-block: var(--space-3) var(--space-6);
 }
 

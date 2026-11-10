@@ -156,7 +156,10 @@ export function toRankingView(
     top3: view.top3.map(toAnonymous),
     bottom3: view.bottom3.map(toAnonymous),
     cutoffs: view.cutoffs
-      ? { p90: toAnonymous(view.cutoffs.p90), p10: toAnonymous(view.cutoffs.p10) }
+      ? {
+          p90: view.cutoffs.p90 ? toAnonymous(view.cutoffs.p90) : null,
+          p10: toAnonymous(view.cutoffs.p10),
+        }
       : null,
     list: view.list.map(mapRow),
     totalEnrolled: view.totalEnrolled,
