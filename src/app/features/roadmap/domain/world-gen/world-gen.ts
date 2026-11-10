@@ -765,18 +765,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     occupied: [...modules, ...attachments, ...portals, { q: endQ, r: endR }],
     spawn,
     marketDoor: mkDoor,
-    surface:
-      japan || pirate
-        ? 'wood'
-        : cyber || space
-          ? 'metal'
-          : lava
-            ? 'stone'
-            : desert
-              ? 'terrace'
-              : cemetery || zombie
-                ? 'courtyard'
-                : 'clearing',
+    surface: 'clearing',
   });
   const approachBlocked = new Set(
     [...modules, ...attachments, ...portals, { q: endQ, r: endR }].map(t => key(t.q, t.r)),

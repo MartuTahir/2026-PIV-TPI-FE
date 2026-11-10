@@ -35,6 +35,7 @@ describe('reward chest area', () => {
         const layout = genSectionWorld(section, 'course');
         const area = layout.rewardChestArea!;
         expect(area).toBeDefined();
+        expect(area.surface, 'use the biome road tiles instead of a deck').toBe('clearing');
         expect(genSectionWorld(section, 'course').rewardChestArea).toEqual(area);
         const key = (t: { q: number; r: number }): string => `${t.q},${t.r}`;
         const reserved = new Set([...area.tiles, ...area.connection].map(key));
