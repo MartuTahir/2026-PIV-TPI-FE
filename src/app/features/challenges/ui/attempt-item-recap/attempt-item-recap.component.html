@@ -33,7 +33,8 @@
             }
           </span>
           <div class="item-recap-copy">
-            <strong>{{ itemNameKey(item.effect) | t }}</strong>
+            <!-- The catalog name, the same the entry dialog gave; the effect's name only when the inventory has none. -->
+            <strong>{{ item.name ?? (itemNameKey(item.effect) | t) }}</strong>
             <span class="item-recap-status">
               @if (item.pending) {
                 <span class="item-recap-mark" aria-hidden="true">

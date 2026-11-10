@@ -249,13 +249,38 @@ export const describeCriterion = (
     case 'CALCULATED_SIMPLE':
     case 'CALCULATED_MULTIPLE_CHOICE': {
       const formula = responseField(criterion, 'formula');
-      return typeof formula === 'string' && formula.trim() !== '' ? [line(formula)] : [];
+      return typeof formula === 'string' && formula.trim() !== ''
+        ? [line(calculatedKeyText(formula, criterion))]
+        : [];
     }
     case 'CLOZE':
       return clozeKeyLines(criterion, payload as ClozePayloadView | null, t);
     default:
       return [];
   }
+};
+
+/**
+ * The key of a calculated question with the draw of the attempt (H-30): "b = 7 → b * 4 = 28". The draw
+ * (`values`) and the result (`expectedValue`) are shown when the back sends them; without them the
+ * formula goes alone.
+ * @param formula   the formula of the question
+ * @param criterion the criterion, with the draw and the result when the back computed them
+ * @returns the text of the key
+ */
+const calculatedKeyText = (formula: string, criterion: unknown): string => {
+  const values = responseField(criterion, 'values');
+  const drawn =
+    values !== null && typeof values === 'object'
+      ? Object.entries(values as Record<string, unknown>)
+          .filter((entry): entry is [string, number] => typeof entry[1] === 'number')
+          .map(([name, value]) => `${name} = ${formatCalculatedValue(value)}`)
+      : [];
+  const expected = responseField(criterion, 'expectedValue');
+  const withDraw = drawn.length > 0 ? `${drawn.join(', ')} → ${formula}` : formula;
+  return typeof expected === 'number'
+    ? `${withDraw} = ${formatCalculatedValue(expected)}`
+    : withDraw;
 };
 
 /** The key of a CLOZE, blank by blank, each read as the criterion of its own subtype (HU40). */
@@ -370,6 +395,8 @@ export const buildAttemptReview = (
       pointsPossible: formatInScale(item?.pointsPossible ?? question.points, scale, i18n.locale()),
       teacherFeedback: teacherFeedback.length > 0 ? teacherFeedback : null,
       aiAssisted: written?.aiAssisted === true,
+      annulled: written?.annulled === true,
+      annulmentReason: written?.annulmentReason?.trim() || null,
       points: question.points,
       // Only the types the page shows with their options; the rest never carries its payload here.
       payload: KEY_VIEW_TYPES.has(question.type) ? question.payload : null,
@@ -388,6 +415,7 @@ export const buildAttemptReview = (
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     correctionVisible: feedback?.correctionVisible !== false,
+    annulled: feedback?.annulled === true,
     questions,
   };
 };

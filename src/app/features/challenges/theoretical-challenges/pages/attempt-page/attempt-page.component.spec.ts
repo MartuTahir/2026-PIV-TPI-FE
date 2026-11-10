@@ -262,7 +262,7 @@ describe('AttemptPageComponent', () => {
           },
         },
         provideFakeI18n(
-          spanishSubset('attemptResult', 'myAttempts', 'practicalReview.metrics.original'),
+          spanishSubset('attemptResult', 'myAttempts', 'practicalReview.metrics.attempt'),
         ),
         provideRouter([]),
       ],
@@ -1543,7 +1543,7 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Nota original del intento: 100,00 / 100');
+    expect(pageText()).toContain('Nota del intento: 100,00 / 100');
     // The summary tells how many questions were right; the question by question detail is in the review page.
     expect(pageText()).toContain('1 de 1 pregunta correcta');
     expect((fixture.nativeElement as HTMLElement).querySelector('.result-row')).toBeNull();
@@ -2039,7 +2039,7 @@ describe('AttemptPageComponent', () => {
     expect(page.canAnswer()).toBe(false);
     // The notice of the state stays: the summary card only comes with a grade.
     expect(pageText()).toContain('En corrección por el profesor');
-    expect(pageText()).not.toContain('Nota original del intento');
+    expect(pageText()).not.toContain('Nota del intento');
   });
 
   it('explains a 403 as missing permission without asserting ownership', () => {
@@ -2072,7 +2072,7 @@ describe('AttemptPageComponent', () => {
     // Only the notice: the question by question detail stays in "Ver mis respuestas".
     expect(pageText()).not.toContain('Corrección parcial');
     expect(pageText()).not.toContain('25,00 / 25,00');
-    expect(pageText()).not.toContain('Nota original del intento');
+    expect(pageText()).not.toContain('Nota del intento');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
     // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
@@ -2579,7 +2579,7 @@ describe('AttemptPageComponent', () => {
     render();
     fixture.detectChanges();
 
-    expect(pageText()).toContain('Nota original del intento: 8,76 / 10');
+    expect(pageText()).toContain('Nota del intento: 8,76 / 10');
   });
 
   describe('the classic view: one question at a time (HU74)', () => {
@@ -3159,7 +3159,7 @@ describe('AttemptPageComponent', () => {
 
         expect(host().querySelector('.attempt-detail generic-card')).not.toBeNull();
         expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
-        expect(pageText()).toContain('Nota original del intento');
+        expect(pageText()).toContain('Nota del intento');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
 

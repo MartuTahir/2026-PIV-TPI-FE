@@ -313,6 +313,13 @@ describe('AttemptRewardComponent', () => {
       expect(text(el)).not.toContain(i18n.t('attemptResult.reward.adjusted'));
     });
 
+    it('writes a lot of lives as the number alone, one heart each would overflow the card', () => {
+      const el = show(passed({ livesNow: 4, maxLives: 100 }));
+
+      expect(el.querySelector('.lives generic-progress')).toBeNull();
+      expect(el.querySelector('.lives .res-num')?.textContent?.trim()).toBe('4/100');
+    });
+
     it('lists the item that was consumed, with the name of the inventory', () => {
       const el = show(passed(), itemsOf([consumed()]));
 

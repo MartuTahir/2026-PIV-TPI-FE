@@ -215,6 +215,40 @@ describe('attempt review', () => {
       expect(review.questions[0].pointsPossible).toBe('5,00');
     });
 
+    it('carries the annulment of the attempt and of each question from the review', () => {
+      const review = buildAttemptReview(
+        view,
+        result({
+          grade: 0,
+          items: [
+            { itemVersionId: 1, pointsObtained: 0, pointsPossible: 50 },
+            { itemVersionId: 2, pointsObtained: 0, pointsPossible: 30 },
+            { itemVersionId: 3, pointsObtained: 0, pointsPossible: 20 },
+          ],
+        }),
+        new FakeI18nPort(),
+        {
+          annulled: true,
+          questions: [
+            { itemVersionId: 1, annulled: true, annulmentReason: '  Copió del compañero  ' },
+            { itemVersionId: 2, annulled: false, annulmentReason: null },
+          ],
+        },
+      );
+
+      expect(review.annulled).toBe(true);
+      expect(review.questions.map(q => q.annulled)).toEqual([true, false, false]);
+      expect(review.questions[0].annulmentReason).toBe('Copió del compañero');
+      expect(review.questions[1].annulmentReason).toBeNull();
+    });
+
+    it('reads no annulment when the review does not say so', () => {
+      const review = buildAttemptReview(view, result(), new FakeI18nPort());
+
+      expect(review.annulled).toBe(false);
+      expect(review.questions.every(q => !q.annulled && q.annulmentReason === null)).toBe(true);
+    });
+
     it('never shows the weighted criteria of an open answer to the student (D24)', () => {
       // Even if a payload leaked the criterion, the review only reads the answer and the points.
       const leaked = {
