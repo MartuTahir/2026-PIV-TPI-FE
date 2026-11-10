@@ -45,8 +45,10 @@
           <div class="layout">
             <generic-card padding="md">
               <h2 class="section-title">{{ 'courses.challengeIntro.statement' | t }}</h2>
-              @if (challenge.description?.trim()) {
-                <app-challenge-description [description]="challenge.description" />
+              @if (statement(); as statement) {
+                <app-challenge-description [description]="statement" />
+              } @else if (statementLoading()) {
+                <generic-skeleton />
               } @else {
                 <p class="muted">{{ 'courses.challengeIntro.noStatement' | t }}</p>
               }

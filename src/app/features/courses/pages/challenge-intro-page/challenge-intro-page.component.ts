@@ -47,6 +47,7 @@ import {
   correctionBlocksNewAttempt,
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
+import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -139,6 +140,33 @@ export class ChallengeIntroPageComponent {
   private readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
 
   readonly data = computed(() => (this.intro.hasValue() ? (this.intro.value() ?? null) : null));
+
+  /**
+   * A practical challenge keeps its statement (the template README) in Practical, not in the
+   * Motor's `description`, which stays empty. The attempt screens read it from there, so the
+   * introduction asks for it too, and only when the Motor has no description to show.
+   */
+  private readonly practicalStatementSource = inject(
+    PracticalChallengesService,
+  ).challengeContextResource(() => {
+    const data = this.data();
+    return data?.type === 'PRACTICAL' && !data.description?.trim() ? this.challengeId() : undefined;
+  });
+
+  /** The statement the student reads: the Motor's description, or the practical one. */
+  readonly statement = computed<string | null>(() => {
+    const description = this.data()?.description?.trim();
+    if (description) return description;
+    const practical = this.practicalStatementSource.hasValue()
+      ? (this.practicalStatementSource.value()?.statement ?? '').trim()
+      : '';
+    return practical.length > 0 ? practical : null;
+  });
+
+  /** Whether the practical statement is still being read, so the empty copy is not shown early. */
+  readonly statementLoading = computed(
+    () => !this.statement() && this.practicalStatementSource.isLoading(),
+  );
 
   readonly state = computed<'loading' | 'error' | 'ready'>(() => {
     if (this.intro.error()) return 'error';

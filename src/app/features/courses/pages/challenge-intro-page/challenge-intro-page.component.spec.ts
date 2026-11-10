@@ -20,6 +20,7 @@ import {
 import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
 import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -89,6 +90,10 @@ describe('ChallengeIntroPageComponent', () => {
   const intro = signal<ChallengeIntro | undefined>(INTRO);
   const introError = signal<unknown>(undefined);
   const reload = vi.fn();
+  /** Statement Practical keeps for the challenge (the template README); null when it is unread. */
+  const practicalStatement = signal<string | null>(null);
+  const practicalLoading = signal(false);
+  const practicalChallengeId = vi.fn<(id: string | undefined) => void>();
   const history = signal<CourseGradeBreakdown | undefined>(undefined);
   const opening = signal(false);
   /** Mirrors the service: open() starts the entry read, the answer or a cancel ends it. */
@@ -148,6 +153,9 @@ describe('ChallengeIntroPageComponent', () => {
     opening.set(false);
     open.mockClear();
     reload.mockClear();
+    practicalStatement.set(null);
+    practicalLoading.set(false);
+    practicalChallengeId.mockClear();
     markAttemptOpened.mockClear();
     entryConfirmation.set(null);
     checkingEntry.set(false);
@@ -171,6 +179,19 @@ describe('ChallengeIntroPageComponent', () => {
               error: introError,
               isLoading: signal(false),
               reload,
+            }),
+          },
+        },
+        {
+          provide: PracticalChallengesService,
+          useValue: {
+            challengeContextResource: (challengeId: () => string | undefined) => ({
+              hasValue: () => {
+                practicalChallengeId(challengeId());
+                return challengeId() !== undefined && practicalStatement() !== null;
+              },
+              value: () => ({ statement: practicalStatement() }),
+              isLoading: () => challengeId() !== undefined && practicalLoading(),
             }),
           },
         },
@@ -245,6 +266,28 @@ describe('ChallengeIntroPageComponent', () => {
       setIntro({ description: '   ' });
       expect(root().querySelector('app-challenge-description')).toBeNull();
       expect(root().textContent).toContain('no escribió una consigna');
+    });
+
+    it('falls back on the practical statement when the Motor has no description', () => {
+      practicalStatement.set('# Calculator\n\nImplement **sum**.');
+      setIntro({ description: null });
+      const statement = root().querySelector('app-challenge-description')!;
+      expect(statement.textContent).toContain('Implement');
+      expect(root().textContent).not.toContain('no escribió una consigna');
+    });
+
+    it('does not read the practical statement when the Motor description exists', () => {
+      practicalStatement.set('README');
+      expect(root().querySelector('app-challenge-description')?.textContent).not.toContain(
+        'README',
+      );
+      expect(practicalChallengeId).not.toHaveBeenCalledWith('challenge-1');
+    });
+
+    it('does not claim there is no statement while the practical one is loading', () => {
+      practicalLoading.set(true);
+      setIntro({ description: null });
+      expect(root().textContent).not.toContain('no escribió una consigna');
     });
 
     it('labels the type and the difficulty', () => {
