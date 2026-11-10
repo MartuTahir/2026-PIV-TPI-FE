@@ -51,9 +51,17 @@ describe('persisted view mode', () => {
   });
 
   describe('readPersistedViewMode', () => {
-    it('uses the fallback on a first visit', () => {
+    it('uses the fallback on a first visit when no global default is set', () => {
       expect(readPersistedViewMode(KEY, 'list')).toBe('list');
       expect(readPersistedViewMode(KEY, 'cards')).toBe('cards');
+    });
+
+    it('prefers the global default view mode when set even if fallback was given', () => {
+      persistDefaultViewMode('list');
+      expect(readPersistedViewMode(KEY, 'cards')).toBe('list');
+
+      persistDefaultViewMode('cards');
+      expect(readPersistedViewMode(KEY, 'list')).toBe('cards');
     });
 
     it('falls back to default view mode when no fallback is given', () => {

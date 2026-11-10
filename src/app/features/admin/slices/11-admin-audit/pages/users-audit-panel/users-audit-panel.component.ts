@@ -35,6 +35,10 @@ import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select
 import { createLinkedDateRange, todayIsoDate } from '../../../../utils/date-range.util';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -92,6 +96,8 @@ export const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
 
 /** Fewest characters the people search asks for: one letter matches half the directory. */
 const PEOPLE_SEARCH_MIN_CHARS = 2;
+
+export const USERS_AUDIT_VIEW_KEY = 'tpi.adminAudit.users.viewMode';
 
 /**
  * Users and access tab of the audit screen: the history users-service keeps of accounts, the
@@ -169,7 +175,12 @@ export class UsersAuditPanelComponent {
   private readonly exportError = signal<unknown>(null);
 
   /** Whether the page shows as a table or as cards. */
-  readonly view = signal<ViewMode>('list');
+  readonly view = signal<ViewMode>(readPersistedViewMode(USERS_AUDIT_VIEW_KEY, 'list'));
+
+  protected setView(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(USERS_AUDIT_VIEW_KEY, mode);
+  }
 
   /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
   readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);

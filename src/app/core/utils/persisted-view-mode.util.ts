@@ -6,16 +6,23 @@ export type { ViewMode };
 export const DEFAULT_VIEW_MODE_STORAGE_KEY = 'tpi.view.defaultMode';
 
 /**
+ * Returns the globally configured default view mode ('cards' or 'list'), or null if unconfigured.
+ */
+export function readConfiguredDefaultViewMode(): ViewMode | null {
+  try {
+    const stored = localStorage.getItem(DEFAULT_VIEW_MODE_STORAGE_KEY);
+    return stored === 'cards' || stored === 'list' ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Returns the globally configured default view mode ('cards' or 'list').
  * Defaults to 'cards' when storage is unreadable, empty or invalid.
  */
 export function readDefaultViewMode(): ViewMode {
-  try {
-    const stored = localStorage.getItem(DEFAULT_VIEW_MODE_STORAGE_KEY);
-    return stored === 'cards' || stored === 'list' ? stored : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readConfiguredDefaultViewMode() ?? 'cards';
 }
 
 /**
@@ -34,11 +41,13 @@ export function persistDefaultViewMode(mode: ViewMode): void {
 /**
  * Layout (cards or list) a screen remembered in a previous visit.
  *
- * Anything unreadable, unknown or blocked by the browser gives `fallback` (or the default view mode
- * if no fallback is passed), so the screen always renders with a valid layout.
+ * Checks in order:
+ * 1. The layout previously remembered for this specific screen (`key`).
+ * 2. The user's globally configured default view mode preference (`tpi.view.defaultMode`), if set.
+ * 3. The screen's initial `fallback` layout (or 'cards' when none was specified).
  *
  * @param key per-screen storage key
- * @param fallback layout of a first visit, or when storage cannot be read
+ * @param fallback layout of a first visit when no global default is set
  */
 export function readPersistedViewMode(key: string, fallback?: ViewMode): ViewMode {
   try {
@@ -46,9 +55,13 @@ export function readPersistedViewMode(key: string, fallback?: ViewMode): ViewMod
     if (stored === 'cards' || stored === 'list') {
       return stored;
     }
-    return fallback ?? readDefaultViewMode();
+    const configured = readConfiguredDefaultViewMode();
+    if (configured !== null) {
+      return configured;
+    }
+    return fallback ?? 'cards';
   } catch {
-    return fallback ?? readDefaultViewMode();
+    return fallback ?? 'cards';
   }
 }
 
