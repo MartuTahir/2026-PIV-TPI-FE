@@ -6762,8 +6762,8 @@
       "whenApplies": "Cuándo aplica",
       "duringOne": "Durante {{ n }} minuto desde que lo activás",
       "duringMany": "Durante {{ n }} minutos desde que lo activás",
-      "nextExam": "En tu próximo intento de examen",
-      "nextExams": "En tus próximos {{ n }} intentos de examen",
+      "nextExam": "En tu próximo intento",
+      "nextExams": "En tus próximos {{ n }} intentos",
       "consumptionLabel": "Consumo",
       "lives": "Vidas",
       "livesOne": "Te da {{ n }} vida extra",
@@ -6859,7 +6859,7 @@
       },
       "boostMode": {
         "TTL": "Por tiempo (duración)",
-        "PER_EXAM": "Por intento de examen"
+        "PER_EXAM": "Por intentos"
       },
       "consumption": {
         "ALWAYS_CONSUME": "Se gasta en cada intento",
@@ -6952,7 +6952,7 @@
       "allChallenges": "Todos los desafíos",
       "byTime": "Por tiempo",
       "byTimeMinutes": "Por tiempo ({{ minutes }} min)",
-      "perExam": "Por examen",
+      "perExam": "Por intentos",
       "unspecified": "No especificado",
       "summaryShield": "Absorbe hasta {{ n }} fallo(s) de pruebas",
       "summaryBoost": "Multiplicador de {{ target }} x{{ factor }}{{ mode }}",
@@ -6998,8 +6998,8 @@
         "aiCreditsInvalid": "Los créditos tienen que ser un múltiplo de {{ step }}, hasta {{ max }}.",
         "multiplierMax": "El multiplicador puede ser hasta x{{ max }}, con hasta 2 decimales."
       },
-      "perExamAttemptsOne": "Por examen ({{ n }} intento)",
-      "perExamAttemptsMany": "Por examen ({{ n }} intentos)",
+      "perExamAttemptsOne": "Por intentos ({{ n }} intento)",
+      "perExamAttemptsMany": "Por intentos ({{ n }} intentos)",
       "duration": {
         "title": "Duración de la publicación",
         "days": "Días",
@@ -7074,8 +7074,8 @@
       "pricePlaceholder": "Ej. {{ n }}",
       "tips": {
         "where": "En qué desafíos funciona el ítem. Todos los desafíos: teóricos y prácticos. Solo teóricos o Solo prácticos: únicamente ese tipo. Los exámenes se eligen aparte.",
-        "boostMode": "Por tiempo: multiplica durante los minutos que configures, desde que el alumno lo activa. Por intento de examen: multiplica en los próximos exámenes que rinda, tantos como intentos configures.",
-        "rule": "Se gasta en cada intento: cada examen que rinde descuenta un intento, apruebe o no. Solo se gasta si el alumno aprueba: si desaprueba, conserva el intento para el próximo."
+        "boostMode": "Por tiempo: multiplica durante los minutos que configures, desde que el alumno lo activa. Por intentos: multiplica en los próximos intentos que haga el alumno, en los desafíos donde aplique, tantos como configures.",
+        "rule": "Se gasta en cada intento: cada intento que termina descuenta uno, apruebe o no. Solo se gasta si el alumno aprueba: si desaprueba, conserva el intento para el próximo."
       }
     },
     "errors": {
@@ -7837,7 +7837,7 @@
           "goalAlreadyPublished": "La meta colectiva ya se encuentra publicada.",
           "goalAlreadyFunded": "La meta colectiva ya alcanzó su objetivo de recaudación.",
           "goalDurationExceeded": "La fecha límite supera la duración máxima permitida (2 meses).",
-          "rewardItemTypeNotAllowed": "Solo se permiten ítems tipo escudo o potenciador por examen.",
+          "rewardItemTypeNotAllowed": "Solo se permiten ítems tipo escudo o potenciador por intentos.",
           "contributionInProgress": "Hay un aporte en curso para este estudiante.",
           "contributionAboveStudentMax": "El aporte supera el tope máximo acumulado por estudiante.",
           "fixedContributionAlreadyMade": "El estudiante ya realizó su aporte de cuota fija.",
@@ -7903,7 +7903,7 @@
           "rewardItemSource": "Origen del ítem de recompensa",
           "fromOffer": "Desde oferta existente",
           "fromTemplate": "Desde plantilla base",
-          "noEligibleOffers": "No hay ofertas de escudos o boosts por examen disponibles en la vitrina.",
+          "noEligibleOffers": "No hay ofertas de escudos o boosts por intentos disponibles en la vitrina.",
           "selectOffer": "Seleccionar oferta de vitrina",
           "offerStatus": {
             "INACTIVE": "pausada",
@@ -7996,8 +7996,8 @@
             "selectOffer": "Una oferta de la vitrina de este curso. El alumno recibe una copia, con la configuración que tiene hoy: si después la cambiás o la pausás, la recompensa no cambia.",
             "selectTemplate": "El tipo de ítem del que partís. Abajo ajustás su mecánica, su nombre y su descripción; no se publica en la tienda.",
             "charges": "Cuántos fallos absorbe el escudo antes de gastarse. Cada fallo cubierto no le descuenta una vida al alumno.",
-            "multiplier": "Por cuánto se multiplica lo que gana el alumno. Por ejemplo, 2 duplica la XP o las monedas de ese examen.",
-            "attempts": "En cuántos intentos de examen funciona el potenciador antes de terminarse.",
+            "multiplier": "Por cuánto se multiplica lo que gana el alumno. Por ejemplo, 2 duplica la XP o las monedas de ese intento.",
+            "attempts": "En cuántos intentos funciona el potenciador antes de terminarse.",
             "customName": "El nombre con el que el alumno ve el ítem en su inventario. Vacío: usa el de la plantilla.",
             "customDescription": "Qué hace el ítem, en tus palabras. Vacío: usa la descripción de la plantilla.",
             "fromOffer": "Copia un ítem que ya vendés en la vitrina, con su configuración.",
@@ -8040,7 +8040,7 @@
         "rewardItemRequired": "Tenés que configurar un ítem de recompensa.",
         "rewardItemSourceRequired": "Elegí una oferta existente o una plantilla base.",
         "rewardItemMutualExclusive": "Elegí una oferta o una plantilla, pero no ambas.",
-        "rewardItemTypeNotAllowed": "Solo se permiten escudos o potenciadores por examen.",
+        "rewardItemTypeNotAllowed": "Solo se permiten escudos o potenciadores por intentos.",
         "rewardCustomNameRequired": "El nombre del ítem es obligatorio.",
         "rewardCustomNameTooLong": "El nombre del ítem no puede superar los 150 caracteres.",
         "rewardCustomDescriptionTooLong": "La descripción del ítem no puede superar los 500 caracteres.",
@@ -8570,7 +8570,7 @@
           "multiplierHint": "De x1,10 a x10.",
           "boostMode": "Cómo se entrega",
           "boostTtl": "Por tiempo",
-          "boostPerExam": "Por intento de examen",
+          "boostPerExam": "Por intentos",
           "boostDuration": "Duración del potenciador (minutos)",
           "attempts": "Intentos",
           "consumption": "Consumo",
@@ -8716,7 +8716,7 @@
           "TTL_BOOST": "boost por tiempo",
           "INCOMPLETE": "configuración incompleta"
         },
-        "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por examen, no boosts por tiempo.",
+        "noEligible": "Ninguna oferta del curso se puede dar como premio: los cofres entregan escudos, vidas y boosts por intentos, no boosts por tiempo.",
         "createOffer": "Crear una oferta",
         "loadFailedTitle": "No se pudieron cargar las ofertas del curso"
       },

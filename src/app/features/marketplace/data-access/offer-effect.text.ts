@@ -115,6 +115,16 @@ function describeShield(i18n: I18nPort, config: EffectConfigurationSource): Offe
       }),
     });
   }
+  lines.push(...describeChallengeScope(i18n, config));
+  return lines;
+}
+
+/** Where a shield or boost works and whether it is allowed in exams, when the offer says so. */
+function describeChallengeScope(
+  i18n: I18nPort,
+  config: EffectConfigurationSource,
+): OfferEffectLine[] {
+  const lines: OfferEffectLine[] = [];
   if (config.applicableChallenges != null) {
     lines.push({
       label: i18n.t(`${KEY}.whereItWorks`),
@@ -168,6 +178,7 @@ function describeBoost(
       value: i18n.t(`${KEY}.consumption.${config.consumptionRule}`),
     });
   }
+  lines.push(...describeChallengeScope(i18n, config));
   return lines;
 }
 

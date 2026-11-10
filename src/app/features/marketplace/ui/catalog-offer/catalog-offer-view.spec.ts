@@ -36,6 +36,28 @@ function expectFields<T extends object>(actual: T, expected: Partial<T>): void {
 const i18n = spanishI18n();
 
 describe('toCatalogOfferView', () => {
+  it("shows a boost's effect as tpi-market writes it, scope included", () => {
+    const summary = 'Multiplica XP x1,5 (Válido por 2 intentos · Solo ejercicios prácticos)';
+    const view = toCatalogOfferView(
+      i18n,
+      offer({
+        itemType: 'BOOST_XP',
+        configuration: {
+          itemType: 'BOOST_XP',
+          multiplier: 1.5,
+          boostMode: 'PER_EXAM',
+          attempts: 2,
+          applicableChallenges: 'PRACTICAL_ONLY',
+          usableInExams: true,
+        },
+        effectSummary: summary,
+      }),
+      'ACTIVE',
+    );
+
+    expect(view.effect).toBe(summary);
+  });
+
   it('maps each item type to its label, tone and sprite kind', () => {
     const life = toCatalogOfferView(
       i18n,
