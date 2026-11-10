@@ -10950,7 +10950,8 @@
     },
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requires {{ technology }}: the challenge is already built with another technology.",
-      "PERSISTENCE_CONFLICT": "This stack does not include the database you already chose."
+      "PERSISTENCE_CONFLICT": "This stack does not include the database you already chose.",
+      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING does not support a stack with in-memory H2."
     }
   },
   "teachingDestination": {
@@ -29420,6 +29421,8 @@
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
       "previewRejected": "The draft was rejected. Check that it has code, the private test, tests/grading.yml and tests/refactoring.yml, and the file paths and limits. Nothing was saved.",
+      "previewMissingDescriptor": "The draft needs the project descriptor at {{ path }} to be tested.",
+      "previewMissingPrivateTest": "The draft needs at least one private test under {{ path }} to be tested.",
       "previewUnsafePath": "The file {{ path }} does not have a safe path for the draft preview. Check its name and location.",
       "previewTestPath": "The file {{ path }} is inside a tests folder, which the backend reserves for tests. Move it outside tests/ before testing the draft.",
       "previewBaselineNotReady": "Save the challenge content, including the private tests, before testing the draft.",
