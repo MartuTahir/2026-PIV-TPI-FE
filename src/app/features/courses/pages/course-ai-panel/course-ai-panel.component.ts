@@ -24,7 +24,8 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { userErrorMessage } from '../../../../core/http';
+import { errorCode, userErrorMessage } from '../../../../core/http';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -37,7 +38,12 @@ import {
   holds,
   LlmFunction,
   ModelChoice,
+  PERSONAL_KEY_DEACTIVATION_FORBIDDEN,
+  PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED,
+  PERSONAL_KEY_TERMS_REQUIRED,
   PersonalKeyActivation,
+  PersonalKeyActivationOptions,
+  PersonalKeyStudentCap,
   PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
@@ -65,6 +71,13 @@ const FAILURE_KEY: Partial<Record<PersonalKeyUse, string>> = {
   generator: 'courses.aiSettings.personal.failedGenerator',
 };
 const FAILURE_KEY_DEFAULT = 'courses.aiSettings.personal.failedPlatform';
+
+/** Refusals the key drawer answers itself (it asks again, confirms or explains), with no toast. */
+const DRAWER_CODES: readonly string[] = [
+  PERSONAL_KEY_TERMS_REQUIRED,
+  PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED,
+  PERSONAL_KEY_DEACTIVATION_FORBIDDEN,
+];
 
 type BadgeTone = 'success' | 'gold' | 'danger' | 'neutral' | 'primary';
 
@@ -137,6 +150,7 @@ export class CourseAiPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly tokenStore = inject(TokenStoreService);
 
   readonly courseId = input.required<string>();
   /** A use was turned on or off: whoever shows the course AI refreshes it. */
@@ -159,6 +173,16 @@ export class CourseAiPanelComponent {
   /** Picked model per use, before turning it on. */
   readonly picked = signal<Partial<Record<PersonalKeyUse, string>>>({});
   readonly busy = signal<Partial<Record<PersonalKeyUse, boolean>>>({});
+  /** Contract code of the last refusal per use, for the drawer to ask again or explain. */
+  readonly errorCodes = signal<Partial<Record<PersonalKeyUse, string>>>({});
+  /** The data terms a key is turned on under; only a teacher with keys needs them. */
+  readonly termsResource = this.models.personalKeyTermsResource(() => this.hasKeys());
+  readonly terms = computed(() =>
+    this.termsResource.error() ? null : (this.termsResource.value() ?? null),
+  );
+  readonly termsFailed = computed(() => !!this.termsResource.error());
+  /** Whoever manages the course may turn off a key somebody else turned on (the server decides). */
+  readonly isManager = computed(() => this.tokenStore.hasAnyRole(['GESTOR']));
   /** Keys whose connection test is in flight: until it answers their recommendations are unknown. */
   private readonly discovering = signal<ReadonlySet<string>>(new Set());
   private readonly asked = new Set<string>();
@@ -335,17 +359,19 @@ export class CourseAiPanelComponent {
    * "Usar mi key": registers the model if it is only offered by the provider, then turns it on.
    *
    * @param use generator or tutor
+   * @param options the terms version accepted, the optional student cap and the replace OK
    */
-  activate(use: PersonalKeyUse): void {
+  activate(use: PersonalKeyUse, options: PersonalKeyActivationOptions): void {
     const choice = this.choices().find(item => item.ref === this.pickedOf(use));
     if (!choice) {
       return;
     }
+    this.setErrorCode(use, undefined);
     this.setBusy(use, true);
     this.registered(choice)
       .pipe(
         switchMap(deploymentId =>
-          this.models.activatePersonalKey(this.courseId(), use, deploymentId),
+          this.models.activatePersonalKey(this.courseId(), use, deploymentId, options),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -370,6 +396,7 @@ export class CourseAiPanelComponent {
    * @param use generator or tutor
    */
   deactivate(use: PersonalKeyUse): void {
+    this.setErrorCode(use, undefined);
     this.setBusy(use, true);
     this.models
       .deactivatePersonalKey(this.courseId(), use)
@@ -390,11 +417,42 @@ export class CourseAiPanelComponent {
   }
 
   /**
+   * "Guardar tope": changes the per-student cap of my activation.
+   *
+   * @param use the use of the key
+   * @param cap the new cap; a null amount removes it
+   */
+  updateStudentCap(use: PersonalKeyUse, cap: PersonalKeyStudentCap): void {
+    this.setErrorCode(use, undefined);
+    this.setBusy(use, true);
+    this.models
+      .updatePersonalKeyStudentCap(this.courseId(), use, cap)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.setBusy(use, false);
+          this.toast.success(
+            this.i18n.t('courses.aiSettings.personal.studentCap.saved'),
+            this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
+          );
+          this.activations.reload();
+        },
+        error: (failure: unknown) => this.fail(use, failure),
+      });
+  }
+
+  /** Retry after the data terms failed to load. */
+  retryTerms(): void {
+    this.termsResource.reload();
+  }
+
+  /**
    * "Probar": a real call with my key that reopens it if the platform had suspended it.
    *
    * @param use the use of the key
    */
   probe(use: PersonalKeyUse): void {
+    this.setErrorCode(use, undefined);
     this.setBusy(use, true);
     this.models
       .probePersonalKey(this.courseId(), use)
@@ -627,6 +685,15 @@ export class CourseAiPanelComponent {
 
   private fail(use: PersonalKeyUse, failure: unknown): void {
     this.setBusy(use, false);
+    const code = errorCode(failure);
+    if (code && DRAWER_CODES.includes(code)) {
+      // The drawer asks again, confirms the replacement or explains: no toast on top.
+      this.setErrorCode(use, code);
+      if (code === PERSONAL_KEY_TERMS_REQUIRED) {
+        this.termsResource.reload();
+      }
+      return;
+    }
     const problem = toProviderProblem(failure);
     // A refusal (4xx) keeps its own reason (its code, or its agreed type); only a failure of the
     // service itself gets the "not available" text.
@@ -637,6 +704,10 @@ export class CourseAiPanelComponent {
         : userErrorMessage(failure, this.i18n, this.i18n.t('admin.llm.common.unexpected')),
     );
     this.cards.reload();
+  }
+
+  private setErrorCode(use: PersonalKeyUse, code: string | undefined): void {
+    this.errorCodes.update(current => ({ ...current, [use]: code }));
   }
 
   private setBusy(use: PersonalKeyUse, value: boolean): void {

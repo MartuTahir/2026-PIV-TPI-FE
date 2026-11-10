@@ -91,3 +91,33 @@
   display: grid;
   gap: var(--space-1);
 }
+
+.terms,
+.cap {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.cap-title {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.cap-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-2);
+}
+
+.terms-text {
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+  background: var(--tpi-bg);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}

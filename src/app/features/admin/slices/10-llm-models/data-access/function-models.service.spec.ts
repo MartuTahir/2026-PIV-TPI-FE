@@ -484,11 +484,11 @@ describe('FunctionModelsService', () => {
     await TestBed.inject(ApplicationRef).whenStable();
     expect(activations.value()[0].ownerUserId).toBe('u2');
 
-    service.activatePersonalKey('c 1', 'generator', 'd9').subscribe();
+    service.activatePersonalKey('c 1', 'generator', 'd9', { acceptTermsVersion: 'v1' }).subscribe();
     const put = http.expectOne('/api/llm/courses/c%201/personal-keys/generator');
     expect(put.request.method).toBe('PUT');
     expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(put.request.body).toEqual({ model_deployment_id: 'd9' });
+    expect(put.request.body).toEqual({ model_deployment_id: 'd9', accept_terms_version: 'v1' });
     put.flush({});
 
     service.deactivatePersonalKey('c 1', 'tutor').subscribe();
@@ -504,10 +504,61 @@ describe('FunctionModelsService', () => {
     probe.flush({});
   });
 
+  it('activatePersonalKey_sendsTheTermsVersionTheCapAndTheReplaceConfirmation', () => {
+    service
+      .activatePersonalKey('c1', 'tutor', 'd1', {
+        acceptTermsVersion: 'v2',
+        studentCapUsd: 5,
+        studentCapPeriod: 'WEEK',
+        replace: true,
+      })
+      .subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/personal-keys/tutor');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({
+      model_deployment_id: 'd1',
+      accept_terms_version: 'v2',
+      student_cap_usd: 5,
+      student_cap_period: 'WEEK',
+      replace: true,
+    });
+    put.flush({});
+  });
+
+  it('updatePersonalKeyStudentCap_patchesTheCapQuietly_andANullAmountRemovesIt', () => {
+    service
+      .updatePersonalKeyStudentCap('c 1', 'tutor', { studentCapUsd: 3, studentCapPeriod: 'MONTH' })
+      .subscribe();
+    const patch = http.expectOne('/api/llm/courses/c%201/personal-keys/tutor/student-cap');
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(patch.request.body).toEqual({ student_cap_usd: 3, student_cap_period: 'MONTH' });
+    patch.flush({});
+
+    service
+      .updatePersonalKeyStudentCap('c 1', 'tutor', { studentCapUsd: null, studentCapPeriod: null })
+      .subscribe();
+    const removed = http.expectOne('/api/llm/courses/c%201/personal-keys/tutor/student-cap');
+    expect(removed.request.body).toEqual({ student_cap_usd: null, student_cap_period: null });
+    removed.flush({});
+  });
+
+  it('personalKeyTermsResource_readsTheTermsQuietly_andNotWhenItIsNotAsked', async () => {
+    const off = TestBed.runInInjectionContext(() => service.personalKeyTermsResource(() => false));
+    const terms = TestBed.runInInjectionContext(() => service.personalKeyTermsResource(() => true));
+    TestBed.tick();
+    const request = http.expectOne('/api/llm/personal-keys/terms');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ version: 'v1', text: 'Terms' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(terms.value()).toEqual({ version: 'v1', text: 'Terms' });
+    expect(off.value()).toBeUndefined();
+  });
+
   it('personalKeyMutations_doNotToastUnknownProblemDetails', () => {
     const secret = 'SECRET: worker stack trace and SQL detail';
     let activationFailure: unknown;
-    service.activatePersonalKey('c1', 'generator', 'd1').subscribe({
+    service.activatePersonalKey('c1', 'generator', 'd1', { acceptTermsVersion: 'v1' }).subscribe({
       error: (failure: unknown) => (activationFailure = failure),
     });
     const activation = http.expectOne('/api/llm/courses/c1/personal-keys/generator');
