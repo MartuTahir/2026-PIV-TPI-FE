@@ -1442,13 +1442,38 @@ export class RankingPageComponent {
     }
   }
 
-  /**
-   * What the 3D stage gets of the podium above: the same places, names and values, nothing else.
-   * The names are the ones the lines already carry for the role (RF-RNK-03).
-   */
+  /** The student's immediate neighbours, with the better row on the highest pedestal. */
+  protected readonly scenePodium = computed<PodiumStep[]>(() => {
+    const ranked = this.lines();
+    const mine = ranked.findIndex(line => line.isMe);
+    if (this.view()?.role !== 'STUDENT' || mine < 0) return this.podium();
+
+    const first = mine === 0 && ranked[mine].position === 1;
+    // Slots are centre, left, right. Never renumber global places or deduplicate tied rows.
+    const occupants = first
+      ? ranked.slice(0, 3)
+      : [ranked[mine - 1], ranked[mine], ranked[mine + 1]];
+    const labels = [
+      'ranking.settings.previousPosition',
+      'ranking.page.you',
+      'ranking.settings.nextPosition',
+    ];
+    return PODIUM_STEPS.map((step, index) => {
+      const lead = occupants[index] ?? null;
+      return {
+        ...step,
+        medal: first ? step.medal : labels[index],
+        lead,
+        position: lead?.position ?? null,
+        others: 0,
+      };
+    });
+  });
+
+  /** Role-permitted names, real places and values for the independent 3D selection. */
   protected readonly podiumStage = computed<RankingPodiumStageStep[]>(() => {
     const score = this.currentOrder() === 'SCORE';
-    return this.podium().map(step => ({
+    return this.scenePodium().map(step => ({
       celebrationDance: step.lead?.row.celebrationDance,
       celebrationAvatar: step.lead?.row.celebrationAvatar ?? null,
       badges: step.lead?.badges,
@@ -1530,7 +1555,7 @@ export class RankingPageComponent {
   });
 
   protected openPodiumTier(tier: PodiumStep['tier']): void {
-    const step = this.podium().find(s => s.tier === tier);
+    const step = this.scenePodium().find(s => s.tier === tier);
     if (step) this.openPodiumStep(step);
   }
 
