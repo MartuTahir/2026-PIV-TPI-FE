@@ -136,6 +136,8 @@
             [rows]="metricRows()"
             rowKey="id"
             [searchable]="false"
+            [pageSizeOptions]="pageSizeOptions"
+            [paginationLabels]="paginationLabels()"
             [emptyMessage]="'courses.calibration.run.metricsEmpty' | t"
           >
             <ng-template genericTableCell="status" let-row>

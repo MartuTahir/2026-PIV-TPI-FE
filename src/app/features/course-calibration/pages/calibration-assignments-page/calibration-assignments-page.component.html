@@ -66,6 +66,8 @@
         [rows]="assignmentRows()"
         rowKey="id"
         [searchable]="false"
+        [pageSizeOptions]="pageSizeOptions"
+        [paginationLabels]="paginationLabels()"
         [caption]="'courses.calibration.assignments.caption' | t"
       >
         <ng-template genericTableCell="run" let-row>
@@ -111,6 +113,8 @@
         [rows]="pendingRows()"
         rowKey="id"
         [searchable]="false"
+        [pageSizeOptions]="pageSizeOptions"
+        [paginationLabels]="paginationLabels()"
         [caption]="'courses.calibration.pending.caption' | t"
       >
         <ng-template genericTableCell="wait" let-row>

@@ -197,6 +197,7 @@
           rowKey="id"
           [columns]="columns()"
           [rows]="rows()"
+          [pageSize]="pageSize()"
           [searchable]="false"
           [selectedRowKey]="detailOpen() ? selectedId() : null"
           [caption]="'calibrationFlow.history.caption' | t"
@@ -220,7 +221,7 @@
         <generic-pagination
           [page]="page()"
           [(pageSize)]="pageSize"
-          [pageSizeOptions]="pageSizes"
+          [pageSizeOptions]="pageSizeOptions"
           [total]="total()"
           [noun]="'calibrationFlow.history.noun' | t"
           [showingLabel]="'common.pagination.showing' | t"

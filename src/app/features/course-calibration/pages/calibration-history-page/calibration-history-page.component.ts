@@ -27,6 +27,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
@@ -53,7 +54,7 @@ import { ReasonDrawerComponent } from '../../ui/reason-drawer/reason-drawer.comp
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Runs per page of the history. */
-export const HISTORY_PAGE_SIZE = 20;
+export const HISTORY_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /** State filters of the history, offered while the whole history fits on one page. */
 export const HISTORY_FILTERS = ['ALL', 'QUEUED', 'RUNNING', 'PASSED', 'FAILED'] as const;
@@ -106,7 +107,8 @@ export class CalibrationHistoryPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly pageSize = HISTORY_PAGE_SIZE;
+  readonly pageSize = signal<number>(HISTORY_PAGE_SIZE);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());
   /**
@@ -130,13 +132,13 @@ export class CalibrationHistoryPageComponent {
   /** The page shows a failed read itself (an error state, or a callout over the last page). */
   readonly history = this.runs.historyResource(() => {
     const courseId = this.courseId();
-    return courseId ? { courseId, page: this.page(), size: this.pageSize } : undefined;
+    return courseId ? { courseId, page: this.page(), size: this.pageSize() } : undefined;
   }, QUIET_WIRE);
 
   readonly items = computed(() => this.history.value()?.items ?? []);
   readonly total = computed(() => this.history.value()?.total_elements ?? 0);
   /** How many pages the whole history has. */
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
   /** Every run is on screen, so filtering them by state tells the truth about the history. */
   readonly filterable = computed(() => this.pageCount() === 1);
   readonly filtered = computed(() => {
@@ -223,6 +225,12 @@ export class CalibrationHistoryPageComponent {
   /** @param page the zero-based page the pager asked for */
   setPage(page: number): void {
     this.page.set(page);
+  }
+
+  /** @param size the rows per page the pager asked for; the history goes back to its first page */
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   /** @param row a table row @returns the detail route of its run */

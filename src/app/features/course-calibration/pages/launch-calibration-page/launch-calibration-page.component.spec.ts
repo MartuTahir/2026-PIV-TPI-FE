@@ -292,9 +292,9 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(models.reload).toHaveBeenCalled();
     });
 
-    it('pages the history 5 at a time and refreshes it while a run is going', async () => {
-      historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
-      expect(page.rows()).toHaveLength(5);
+    it('pages the history 10 at a time and refreshes it while a run is going', async () => {
+      historyResource.value.set(history(Array.from({ length: 11 }, (_, index) => `r${index + 1}`)));
+      expect(page.rows()).toHaveLength(10);
       page.page.set(1);
       expect(page.rows()).toHaveLength(1);
       page.page.set(0);
@@ -457,14 +457,14 @@ describe('LaunchCalibrationPageComponent', () => {
 
   it('goes back to the first page when the history page size changes', () => {
     create();
-    const ids = Array.from({ length: 12 }, (_, index) => `r${index + 1}`);
+    const ids = Array.from({ length: 25 }, (_, index) => `r${index + 1}`);
     historyResource.value.set(history(ids));
 
     page.page.set(2);
-    expect(page.rows()).toHaveLength(2);
-    page.pageSize.set(10);
+    expect(page.rows()).toHaveLength(5);
+    page.pageSize.set(20);
     expect(page.page()).toBe(0);
-    expect(page.rows()).toHaveLength(10);
+    expect(page.rows()).toHaveLength(20);
   });
 
   it('keeps the launch and the retire off and says why without permission', () => {
@@ -488,12 +488,14 @@ describe('LaunchCalibrationPageComponent', () => {
     create();
     const old = history(['old']).items[0];
     old.runs.push({ ...old.runs[0], id: 'old-2' }, { ...old.runs[0], id: 'old-3' });
-    historyResource.value.set({ items: [...history(['1', '2', '3', '4', '5']).items, old] });
+    historyResource.value.set({
+      items: [...history(Array.from({ length: 10 }, (_, index) => `${index + 1}`)).items, old],
+    });
     page.openRun('old-2');
     fixture.detectChanges();
     expect(page.detail()?.id).toBe('old');
     expect(page.detail()?.runs?.map(run => run.id)).toEqual(['old', 'old-2', 'old-3']);
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
   });
 
   it('speaks for a group with its passed run, in singular when it rounds to 1', () => {
@@ -1011,13 +1013,13 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(page.launchError()).toContain('ya no están publicados');
   });
 
-  it('pages the history by five and opens a run with its error per criterion', () => {
-    const history = Array.from({ length: 7 }, (_, index) =>
+  it('pages the history by ten and opens a run with its error per criterion', () => {
+    const history = Array.from({ length: 12 }, (_, index) =>
       platformRun(`r${index + 1}`, 'PASSED', { mae_final: 2.4 }),
     );
     render(history);
 
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
     expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
     // 12:00 UTC is 09:00 in Córdoba, with the day and the year of SYS-03 and a 24-hour clock
     expect(page.rows()[0]['date']).toBe('30/10/2026 09:00');
