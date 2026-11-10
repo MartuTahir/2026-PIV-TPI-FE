@@ -14,14 +14,6 @@
             {{ 'accounting.coinAdjustment.open' | t }}
           </generic-button>
         }
-        <generic-button
-          variant="ghost"
-          iconOnly
-          [ariaLabel]="'accounting.staffEconomy.reload' | t"
-          (click)="reload()"
-        >
-          <generic-icon name="redo" [size]="16" />
-        </generic-button>
       </div>
     </div>
 
@@ -128,10 +120,11 @@
               </div>
             </div>
           </generic-popover>
+          <!-- The same size as "Limpiar filtros" beside it. -->
           <generic-button
             end
             variant="secondary"
-            size="md"
+            size="sm"
             [disabled]="!canExport()"
             (click)="exportCsv()"
           >
@@ -413,6 +406,7 @@
         <app-coin-adjustment-panel
           [policy]="policy"
           [preselected]="adjustPreselected()"
+          [locked]="adjustLocked()"
           [students]="adjustStudents()"
           [rosterLoading]="adjustListLoading()"
           [rosterFailed]="adjustListFailed()"

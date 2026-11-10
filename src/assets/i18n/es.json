@@ -17348,7 +17348,6 @@
         "days7": "Últimos 7 días",
         "days30": "Últimos 30 días"
       },
-      "reload": "Actualizar",
       "filtersLabel": "Filtros de los movimientos",
       "searchPlaceholder": "Buscar alumno por nombre…",
       "filter": {
@@ -17371,7 +17370,8 @@
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Se muestran solo las {{ count }} transacciones más recientes del período. Elegí un período más corto para ver el resto.",
       "history": {
-        "open": "Ver todos los movimientos de {{ student }}",
+        "open": "Ver historial",
+        "openLabel": "Ver historial de {{ student }}",
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
         "count": "Movimientos: {{ count }}",
@@ -17385,6 +17385,10 @@
       "tableCaption": "Movimientos del curso",
       "legajo": "Legajo {{ number }}",
       "balanceNone": "Sin saldo de coins",
+      "amountNone": {
+        "in": "No entró nada",
+        "out": "No salió nada"
+      },
       "totals": {
         "balance": "Saldo",
         "movements": "Movimientos",
@@ -17399,6 +17403,8 @@
         "type": "Tipo",
         "detail": "Detalle",
         "amount": "Monto",
+        "in": "Entrada",
+        "out": "Salida",
         "movement": "Movimiento",
         "balance": "Saldo"
       },
@@ -17437,8 +17443,9 @@
           "ADMIN": "Administrador",
           "GESTOR": "Gestor"
         },
-        "balanceAfter": "Saldo después",
         "livesAfter": "Vidas después",
+        "chest": "Cofre",
+        "obtained": "Ítem obtenido",
         "active": "Vigente",
         "madeBy": "Hecho por"
       },
@@ -17575,10 +17582,11 @@
         }
       },
       "missing": {
-        "concept": "Elegí un motivo para continuar.",
-        "description": "Escribí la descripción del motivo para continuar.",
-        "amount": "Escribí un monto válido para continuar.",
-        "students": "Elegí al menos un alumno para continuar."
+        "title": "Para habilitar «{{ action }}» te falta:",
+        "concept": "Elegir un motivo.",
+        "description": "Escribir la descripción del motivo.",
+        "amount": "Escribir un monto válido.",
+        "students": "Elegir al menos un alumno."
       },
       "summary": {
         "selected": "{{ count }} alumnos seleccionados",

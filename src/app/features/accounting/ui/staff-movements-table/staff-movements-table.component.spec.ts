@@ -126,7 +126,7 @@ describe('StaffMovementsTableComponent', () => {
       th => th.textContent?.trim() ?? '',
     );
     expect(headers.indexOf('accounting.staffEconomy.col.balance')).toBe(
-      headers.indexOf('accounting.staffEconomy.col.amount') + 1,
+      headers.indexOf('accounting.staffEconomy.col.out') + 1,
     );
     const balances = Array.from(host.querySelectorAll('tbody tr')).map(
       tr => tr.querySelector('.balance')?.textContent?.trim() ?? '',
@@ -168,17 +168,57 @@ describe('StaffMovementsTableComponent', () => {
       { ...joined, id: 'row-1', legs: [debit] },
       { ...single, id: 'row-2' },
     ]);
-    const lines = (id: string): string[] =>
-      Array.from(host.querySelectorAll(`tr:has([id="more-${id}"]) .amount-line`)).map(
-        line => line.textContent?.replace(/s+/g, ' ').trim() ?? '',
-      );
-    const joinedLines = lines('row-1');
-    expect(joinedLines.length).toBe(2);
-    expect(joinedLines[0]).toContain('−50');
-    expect(joinedLines[1]).toContain('+1');
-    const singleLines = lines('row-2');
-    expect(singleLines.length).toBe(1);
-    expect(singleLines[0]).toContain('+150');
+    const side = (id: string, which: 'in' | 'out'): string[] =>
+      Array.from(
+        host.querySelectorAll(`tr:has([id="more-${id}"]) [data-side="${which}"] .amount-line`),
+      ).map(line => line.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    const dash = (id: string, which: 'in' | 'out'): string =>
+      host
+        .querySelector(`tr:has([id="more-${id}"]) [data-side="${which}"]`)
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? '';
+
+    // The purchase: the item came in, the coins went out.
+    expect(side('row-1', 'in').join('|')).toContain('+1');
+    expect(side('row-1', 'in').length).toBe(1);
+    expect(side('row-1', 'out').join('|')).toContain('−50');
+    expect(side('row-1', 'out').length).toBe(1);
+    // A credit: the coins came in, and nothing went out.
+    expect(side('row-2', 'in').join('|')).toContain('+150');
+    expect(side('row-2', 'out')).toEqual([]);
+    expect(dash('row-2', 'out')).toContain('—');
+    expect(dash('row-2', 'out')).toContain('accounting.staffEconomy.amountNone.out');
+  });
+
+  it('stacks the amounts of one side in two lines, the coins on top', async () => {
+    const [lifeCredit] = toStaffMovements([
+      {
+        resource: 'LIVES',
+        studentId: 's1',
+        coins: null,
+        requestedByRole: null,
+        item: null,
+        lives: {
+          id: 'l1',
+          quantity: 1,
+          livesAfter: 3,
+          movementType: 'LIFE_PURCHASE_CREDIT',
+          sourceReferenceId: 'o-1',
+          description: null,
+          createdDatetime: '2026-10-08T21:47:00Z',
+          reversionOfId: null,
+          reversedByEntryId: null,
+        },
+      },
+    ]);
+    const [single] = rows([coins('c2', {})]);
+    const host = await render([{ ...single, id: 'row-1', legs: [lifeCredit] }]);
+    const lines = Array.from(host.querySelectorAll('[data-side="in"] .amount-line')).map(
+      line => line.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+    expect(lines.length).toBe(2);
+    expect(lines[0]).toContain('+150');
+    expect(lines[1]).toContain('+1');
   });
 
   it('shows the time of Argentina on a 24-hour clock, whatever the zone of the browser', async () => {
@@ -208,6 +248,99 @@ describe('StaffMovementsTableComponent', () => {
     await open(host, 1);
     expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
     expect(opened.map(row => row?.id)).toEqual(['coins-c1', 'coins-c2']);
+  });
+
+  it('shows "Entrada", "Salida" and "Saldo" in the detail grid, as the columns do', async () => {
+    const host = await render(rows([coins('c1', {})]));
+    await open(host, 0);
+    const panel = moreButtons(host)[0].getAttribute('aria-controls') ?? '';
+    const detail = host.querySelector(`[id="${panel}"]`);
+    const text = detail?.querySelector('generic-data-list')?.textContent ?? '';
+    const labels = ['in', 'out', 'balance'].map(key => `accounting.staffEconomy.col.${key}`);
+    expect(labels.map(label => text.indexOf(label))).toEqual(
+      [...labels.map(label => text.indexOf(label))].sort((a, b) => a - b),
+    );
+    expect(labels.every(label => text.includes(label))).toBe(true);
+    expect(text).toContain('+150');
+    expect(text).toContain('accounting.staffEconomy.amountNone.out');
+    expect(text).toContain('1.180');
+    expect(text).not.toContain('accounting.movements.detail.amount');
+    expect(text).not.toContain('accounting.staffEconomy.detail.balanceAfter');
+    // "Ver historial" is a bordered button that closes the line under the data, on the right.
+    const button = detail?.querySelector('.detail-foot > button.student-action');
+    expect(button?.getAttribute('variant')).toBe('secondary');
+    expect(detail?.querySelector('.detail-foot')?.lastElementChild).toBe(button);
+    expect(detail?.querySelector('generic-data-list button')).toBeNull();
+  });
+
+  it('reads the item of a plain purchase once, and the chest apart from what it gave', async () => {
+    const [debit] = toStaffMovements([
+      coins('c1', { amount: -50, movementType: 'DIRECT_PURCHASE_DEBIT', sourceReferenceId: 'o-1' }),
+    ]);
+    const [shield] = toStaffMovements([
+      {
+        resource: 'ITEMS',
+        studentId: 's1',
+        coins: null,
+        lives: null,
+        requestedByRole: null,
+        item: {
+          id: 'i1',
+          itemInstanceId: 'x-1',
+          itemName: 'Escudo',
+          itemType: 'SHIELD',
+          movementType: 'ACQUIRED',
+          remainingUsesAfter: 1,
+          maxCharges: 1,
+          challengeId: null,
+          orderId: 'o-1',
+          createdDatetime: '2026-10-08T21:47:00Z',
+        },
+      },
+    ]);
+    const [purchase] = rows([coins('c1', {})]);
+    const host = await render([
+      {
+        ...purchase,
+        ...debit,
+        id: 'row-1',
+        sale: { itemName: 'Escudo', units: 1 },
+        legs: [shield],
+      },
+      {
+        ...purchase,
+        ...debit,
+        id: 'row-2',
+        sale: { itemName: 'Cofre de hierro', units: 1, orderKind: 'CHEST' },
+        legs: [shield],
+      },
+    ]);
+    const count = (index: number, key: string): number => {
+      const panel = moreButtons(host)[index].getAttribute('aria-controls') ?? '';
+      const text = host.querySelector(`[id="${panel}"]`)?.textContent ?? '';
+      return text.split(key).length - 1;
+    };
+
+    await open(host, 0);
+    expect(count(0, 'accounting.movements.detail.item')).toBe(1);
+    // A chest: "Cofre" for what was bought, "Ítem obtenido" for what it gave; never "adquirido".
+    await open(host, 1);
+    expect(count(1, 'accounting.movements.detail.item')).toBe(0);
+    expect(count(1, 'accounting.staffEconomy.detail.chest')).toBe(1);
+    expect(count(1, 'accounting.staffEconomy.detail.obtained')).toBe(1);
+  });
+
+  it('puts the reason of a manual adjustment last, so no datum is left alone in its row', async () => {
+    const [manual] = rows([
+      coins('m1', { movementType: 'MANUAL_GRANT_CREDIT', description: 'Participación' }),
+    ]);
+    const host = await render([{ ...manual, reason: 'Participación en clase' }]);
+    await open(host, 0);
+    const panel = moreButtons(host)[0].getAttribute('aria-controls') ?? '';
+    const text = host.querySelector(`[id="${panel}"]`)?.textContent ?? '';
+    const reason = text.indexOf('accounting.staffEconomy.detail.reason');
+    expect(reason).toBeGreaterThan(text.indexOf('accounting.movements.detail.date'));
+    expect(reason).toBeGreaterThan(text.indexOf('Pérez, J.'));
   });
 
   it('keeps the detail open when the same movements arrive again', async () => {
@@ -287,7 +420,7 @@ describe('StaffMovementsTableComponent', () => {
     fixture.componentInstance.studentPicked.subscribe(row => picked.push(row));
     await open(host, 0);
 
-    const button = host.querySelector<HTMLButtonElement>('.student-action button');
+    const button = host.querySelector<HTMLButtonElement>('button.student-action');
     expect(button?.textContent).toContain('accounting.staffEconomy.history.open');
     expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
     button?.click();

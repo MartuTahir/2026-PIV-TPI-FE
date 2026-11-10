@@ -85,6 +85,26 @@
       </div>
     } @else if (!students().length) {
       <p class="muted">{{ 'accounting.coinAdjustment.students.empty' | t }}</p>
+    } @else if (locked()) {
+      <!-- From the history of one student: the adjustment is for them, and nobody else is offered. -->
+      <ul class="list locked">
+        @for (student of students(); track student.userId) {
+          <li class="locked-student">
+            <generic-avatar aria-hidden="true" size="sm" [name]="student.name ?? ''" />
+            <span class="locked-text">
+              <strong>{{ student.name ?? ('accounting.staffEconomy.unknownStudent' | t) }}</strong>
+              @if (student.studentNumber) {
+                <span class="muted">
+                  {{
+                    'accounting.coinAdjustment.students.number'
+                      | t: { number: student.studentNumber }
+                  }}
+                </span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
     } @else {
       <generic-search-field
         [label]="'accounting.coinAdjustment.students.search' | t"
@@ -194,10 +214,25 @@
           'accounting.coinAdjustment.summary.total' | t: { total: (total() | appNumber: '1.0-0') }
         }}
       }
-      @if (missingKey()) {
-        <span class="missing">{{ missingKey() | t }}</span>
-      }
     </p>
+    <!-- Right above the send button, while it is off: everything still missing to turn it on. -->
+    @if (missingKeys().length) {
+      <generic-callout
+        class="missing"
+        tone="info"
+        density="compact"
+        [title]="
+          'accounting.coinAdjustment.missing.title'
+            | t: { action: ('accounting.coinAdjustment.submit.' + mode() | t) }
+        "
+      >
+        <ul class="missing-list">
+          @for (key of missingKeys(); track key) {
+            <li>{{ key | t }}</li>
+          }
+        </ul>
+      </generic-callout>
+    }
     <div class="actions">
       <generic-button variant="ghost" [disabled]="busy()" (click)="cancelled.emit()">
         {{ 'common.actions.cancel' | t }}

@@ -17348,7 +17348,6 @@
         "days7": "Last 7 days",
         "days30": "Last 30 days"
       },
-      "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
       "filter": {
@@ -17371,7 +17370,8 @@
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Only the {{ count }} most recent transactions of the period are shown. Pick a shorter period to see the rest.",
       "history": {
-        "open": "See every movement of {{ student }}",
+        "open": "See history",
+        "openLabel": "See the history of {{ student }}",
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Movements: {{ count }}",
@@ -17385,6 +17385,10 @@
       "tableCaption": "Course movements",
       "legajo": "ID {{ number }}",
       "balanceNone": "No coins balance",
+      "amountNone": {
+        "in": "Nothing came in",
+        "out": "Nothing went out"
+      },
       "totals": {
         "balance": "Balance",
         "movements": "Movements",
@@ -17399,6 +17403,8 @@
         "type": "Type",
         "detail": "Detail",
         "amount": "Amount",
+        "in": "In",
+        "out": "Out",
         "movement": "Movement",
         "balance": "Balance"
       },
@@ -17437,8 +17443,9 @@
           "ADMIN": "Administrator",
           "GESTOR": "Manager"
         },
-        "balanceAfter": "Balance after",
         "livesAfter": "Lives after",
+        "chest": "Chest",
+        "obtained": "Item obtained",
         "active": "In effect",
         "madeBy": "Made by"
       },
@@ -17575,10 +17582,11 @@
         }
       },
       "missing": {
-        "concept": "Pick a reason to continue.",
-        "description": "Write the description of the reason to continue.",
-        "amount": "Write a valid amount to continue.",
-        "students": "Pick at least one student to continue."
+        "title": "To turn on “{{ action }}” you still need to:",
+        "concept": "Pick a reason.",
+        "description": "Write the description of the reason.",
+        "amount": "Write a valid amount.",
+        "students": "Pick at least one student."
       },
       "summary": {
         "selected": "{{ count }} students selected",
