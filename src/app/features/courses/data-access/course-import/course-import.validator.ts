@@ -20,14 +20,6 @@ export type CourseImportPathOf = (canonicalPath: string) => string;
 type Params = Readonly<Record<string, string | number>>;
 type Obj = Record<string, unknown>;
 
-<<<<<<< HEAD
-/**
- * Real HTML only: known tags, comments and doctype. Generic types in code statements
- * (`List<String>`, `Map<K, V>`) and comparisons (`a<b`) must stay valid plain text.
- */
-const HTML_PATTERN =
-  /<!--|<!doctype|<\/?(?:a|abbr|b|blockquote|body|br|button|code|div|em|embed|form|h[1-6]|head|hr|html|i|iframe|img|input|li|link|meta|object|ol|p|pre|script|select|small|span|strong|style|sub|sup|svg|table|tbody|td|textarea|th|thead|tr|u|ul|video)(?:\s[^>]*)?\/?>/i;
-=======
 /** Known HTML tag names. Generic type names in code (`List<Object>`) must not match them alone. */
 const HTML_TAG_NAMES =
   'a|abbr|b|blockquote|body|br|button|code|div|em|embed|form|h[1-6]|head|hr|html|i|iframe|img|input|li|link|meta|object|ol|p|pre|script|select|small|span|strong|style|sub|sup|svg|table|tbody|td|textarea|th|thead|tr|u|ul|video';
@@ -94,7 +86,6 @@ const COUNT_LIMITS = {
 } as const;
 type CountedKind = keyof typeof COUNT_LIMITS;
 
->>>>>>> origin/develop
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Languages a practical challenge may have a frontend with (the backend's catalog). */
 const FRONTEND_LANGUAGES: readonly string[] = ['JAVA', 'CSHARP'];
@@ -102,10 +93,6 @@ const COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const GITHUB_HOSTS: readonly string[] = ['github.com', 'www.github.com'];
-<<<<<<< HEAD
-const MAX_SECTIONS_TOTAL = COURSE_IMPORT_LIMITS.maxSections;
-=======
->>>>>>> origin/develop
 
 export const isPlainObject = (value: unknown): value is Obj =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -117,8 +104,6 @@ export const childPath = (parent: string, key: string): string =>
 /** Path of an item inside an array. */
 export const itemPath = (parent: string, index: number): string => `${parent}[${index}]`;
 
-<<<<<<< HEAD
-=======
 /** Time zone the backend computes "today" in, for the cohort start date. */
 const TODAY_TIME_ZONE = 'America/Argentina/Cordoba';
 
@@ -132,27 +117,18 @@ function cordobaToday(): number {
   return Date.UTC(year, month - 1, day);
 }
 
->>>>>>> origin/develop
 /**
  * Checks a canonical import document and returns every problem. The input may be a document the
  * normalizer built from malformed JSON, so every field is checked at runtime, whatever its type.
  * Issue paths go through `pathOf`, which the parser uses to return the teacher's own keys.
-<<<<<<< HEAD
-=======
  * `today` is injectable for specs; it defaults to today in Cordoba.
->>>>>>> origin/develop
  */
 export function validateCourseImport(
   doc: CourseImportDocument,
   pathOf: CourseImportPathOf = path => path,
-<<<<<<< HEAD
-): CourseImportIssue[] {
-  const validation = new CourseImportValidation(pathOf);
-=======
   today: number = cordobaToday(),
 ): CourseImportIssue[] {
   const validation = new CourseImportValidation(pathOf, today);
->>>>>>> origin/develop
   validation.document(doc);
   return validation.issues;
 }
@@ -174,18 +150,12 @@ class CourseImportValidation {
   readonly issues: CourseImportIssue[] = [];
   private readonly refs = new Set<string>();
   private readonly pathOf: CourseImportPathOf;
-<<<<<<< HEAD
-
-  constructor(pathOf: CourseImportPathOf) {
-    this.pathOf = pathOf;
-=======
   /** Today, as the UTC milliseconds of its calendar date, to compare the cohort start with. */
   private readonly today: number;
 
   constructor(pathOf: CourseImportPathOf, today: number) {
     this.pathOf = pathOf;
     this.today = today;
->>>>>>> origin/develop
   }
 
   document(raw: unknown): void {
@@ -198,24 +168,17 @@ class CourseImportValidation {
     if (subject) this.subject(subject);
     const cohort = this.requiredObject('cohort', raw['cohort']);
     if (cohort) this.cohort(cohort);
-<<<<<<< HEAD
-    const units = this.array('units', raw['units'], true) ?? [];
-=======
     // A course with no units is valid: a missing `units` key is an empty list.
     const units = this.array('units', raw['units'], false) ?? [];
->>>>>>> origin/develop
     this.totals(units);
     units.forEach((unit, index) => this.unit(unit, itemPath('units', index)));
   }
 
-<<<<<<< HEAD
-=======
   /** A DATE_ORDER issue names the related field, in the teacher's keys, that the value must follow. */
   private dateOrder(path: string, relatedPath: string): void {
     this.report(path, 'DATE_ORDER', { field: this.pathOf(relatedPath) });
   }
 
->>>>>>> origin/develop
   private report(path: string, code: CourseImportIssueCode, params?: Params): void {
     const issue: CourseImportIssue = params
       ? { path: this.pathOf(path), code, params }
@@ -264,26 +227,18 @@ class CourseImportValidation {
     }
     const trimmed = value.trim();
     if (trimmed === '') {
-<<<<<<< HEAD
-      if (rule.required) this.report(path, 'REQUIRED');
-=======
       if (rule.required) this.report(path, 'BLANK');
       return;
     }
     if (hasInvalidCharacters(value)) {
       this.report(path, 'INVALID_CHARACTERS');
->>>>>>> origin/develop
       return;
     }
     if (value.length > rule.max) this.report(path, 'TOO_LONG', { max: rule.max });
     if (rule.min !== undefined && trimmed.length < rule.min) {
       this.report(path, 'TOO_SHORT', { min: rule.min });
     }
-<<<<<<< HEAD
-    if (HTML_PATTERN.test(value)) this.report(path, 'HTML_NOT_ALLOWED');
-=======
     if (containsHtml(value)) this.report(path, 'HTML_NOT_ALLOWED');
->>>>>>> origin/develop
   }
 
   private flag(path: string, value: unknown, required: boolean): void {
@@ -303,19 +258,12 @@ class CourseImportValidation {
       this.report(path, 'INVALID_TYPE');
       return;
     }
-<<<<<<< HEAD
-    const outOfRange =
-      (rule.integer === true && !Number.isInteger(value)) ||
-      (rule.min !== undefined && value < rule.min) ||
-      (rule.max !== undefined && value > rule.max);
-=======
     if (rule.integer === true && !Number.isInteger(value)) {
       this.report(path, 'NOT_INTEGER');
       return;
     }
     const outOfRange =
       (rule.min !== undefined && value < rule.min) || (rule.max !== undefined && value > rule.max);
->>>>>>> origin/develop
     if (!outOfRange) return;
     const params: Record<string, number> = {};
     if (rule.min !== undefined) params['min'] = rule.min;
@@ -351,24 +299,14 @@ class CourseImportValidation {
       this.report(path, 'INVALID_TYPE');
       return;
     }
-<<<<<<< HEAD
-=======
     if (hasInvalidCharacters(value)) {
       this.report(path, 'INVALID_CHARACTERS');
       return;
     }
->>>>>>> origin/develop
     if (!COURSE_IMPORT_LIMITS.refPattern.test(value)) {
       this.report(path, 'INVALID_REF');
       return;
     }
-<<<<<<< HEAD
-    if (this.refs.has(value)) {
-      this.report(path, 'DUPLICATE_REF');
-      return;
-    }
-    this.refs.add(value);
-=======
     // Refs are compared without case: `u1` and `U1` are the same reference.
     const key = value.toLowerCase();
     if (this.refs.has(key)) {
@@ -376,7 +314,6 @@ class CourseImportValidation {
       return;
     }
     this.refs.add(key);
->>>>>>> origin/develop
   }
 
   /** Epoch milliseconds of a real calendar date, or undefined when the date is not valid. */
@@ -435,11 +372,6 @@ class CourseImportValidation {
       this.report(path, 'INVALID_TYPE');
       return;
     }
-<<<<<<< HEAD
-    let parsed: URL;
-    try {
-      parsed = new URL(value);
-=======
     if (hasInvalidCharacters(value)) {
       this.report(path, 'INVALID_CHARACTERS');
       return;
@@ -453,7 +385,6 @@ class CourseImportValidation {
     let parsed: URL;
     try {
       parsed = new URL(trimmed);
->>>>>>> origin/develop
     } catch {
       this.report(path, 'INVALID_URL');
       return;
@@ -462,52 +393,15 @@ class CourseImportValidation {
       this.report(path, 'INVALID_URL');
       return;
     }
-<<<<<<< HEAD
-=======
     if (parsed.username !== '' || parsed.password !== '') {
       this.report(path, 'URL_WITH_CREDENTIALS');
       return;
     }
->>>>>>> origin/develop
     if (githubOnly && !GITHUB_HOSTS.includes(parsed.hostname)) {
       this.report(path, 'INVALID_URL');
     }
   }
 
-<<<<<<< HEAD
-  private totals(units: readonly unknown[]): void {
-    let sections = 0;
-    let materials = 0;
-    let challenges = 0;
-    let questions = 0;
-    for (const unit of units) {
-      if (!isPlainObject(unit)) continue;
-      const unitSections = Array.isArray(unit['sections']) ? unit['sections'] : [];
-      sections += unitSections.length;
-      for (const section of unitSections) {
-        if (!isPlainObject(section)) continue;
-        if (Array.isArray(section['materials'])) materials += section['materials'].length;
-        if (!Array.isArray(section['quizzes'])) continue;
-        for (const quiz of section['quizzes']) {
-          if (isPlainObject(quiz) && Array.isArray(quiz['questions'])) {
-            questions += quiz['questions'].length;
-          }
-        }
-      }
-      const unitChallenges = Array.isArray(unit['challenges']) ? unit['challenges'] : [];
-      challenges += unitChallenges.length;
-      for (const challenge of unitChallenges) {
-        if (isPlainObject(challenge) && Array.isArray(challenge['questions'])) {
-          questions += challenge['questions'].length;
-        }
-      }
-    }
-    this.limit('units', units.length, COURSE_IMPORT_LIMITS.maxUnits, 'units');
-    this.limit('units', sections, MAX_SECTIONS_TOTAL, 'sections');
-    this.limit('units', materials, COURSE_IMPORT_LIMITS.maxMaterials, 'materials');
-    this.limit('units', challenges, COURSE_IMPORT_LIMITS.maxChallenges, 'challenges');
-    this.limit('units', questions, COURSE_IMPORT_LIMITS.maxQuestions, 'questions');
-=======
   /**
    * Checks the limits on the whole course. Units are one list. The other kinds are counted with a
    * running total in document order, and each one is reported once, at the first list whose items
@@ -569,7 +463,6 @@ class CourseImportValidation {
         this.report(listPath, 'LIMIT_EXCEEDED', { limit: kind, max: COUNT_LIMITS[kind] });
       }
     }
->>>>>>> origin/develop
   }
 
   private limit(path: string, count: number, max: number, name: string): void {
@@ -602,26 +495,18 @@ class CourseImportValidation {
     const start = this.date('cohort.startDate', cohort['startDate'], true);
     const end = this.date('cohort.endDate', cohort['endDate'], true);
     if (start !== undefined && end !== undefined && end <= start) {
-<<<<<<< HEAD
-      this.report('cohort.endDate', 'DATE_ORDER');
-=======
       this.dateOrder('cohort.endDate', 'cohort.startDate');
     }
     // The backend refuses a start before today (Cordoba's today), with its own code.
     if (start !== undefined && start < this.today) {
       this.report('cohort.startDate', 'DATE_IN_PAST');
->>>>>>> origin/develop
     }
     this.enumValue('cohort.modality', cohort['modality'], 'modality', true);
 
     const startTime = this.time('cohort.startTime', cohort['startTime'], false);
     const endTime = this.time('cohort.endTime', cohort['endTime'], false);
     if (startTime !== undefined && endTime !== undefined && endTime <= startTime) {
-<<<<<<< HEAD
-      this.report('cohort.endTime', 'DATE_ORDER');
-=======
       this.dateOrder('cohort.endTime', 'cohort.startTime');
->>>>>>> origin/develop
     }
     this.text('cohort.classroom', cohort['classroom'], { max: limits.classroom });
     this.number('cohort.maxStudents', cohort['maxStudents'], {
@@ -637,24 +522,14 @@ class CourseImportValidation {
     );
     const enrollEnd = this.date('cohort.enrollmentDeadline', cohort['enrollmentDeadline'], false);
     if (enrollStart !== undefined && enrollEnd !== undefined && enrollStart > enrollEnd) {
-<<<<<<< HEAD
-      this.report('cohort.enrollmentDeadline', 'DATE_ORDER');
-=======
       this.dateOrder('cohort.enrollmentDeadline', 'cohort.enrollmentStartDate');
     }
     if (enrollEnd !== undefined && end !== undefined && enrollEnd > end) {
       this.dateOrder('cohort.enrollmentDeadline', 'cohort.endDate');
->>>>>>> origin/develop
     }
 
     const color = cohort['color'];
     if (color !== undefined && (typeof color !== 'string' || !COLOR_PATTERN.test(color))) {
-<<<<<<< HEAD
-      this.report('cohort.color', 'INVALID_TYPE');
-    }
-
-    this.stringList('cohort.tags', cohort['tags'], {
-=======
       this.report('cohort.color', 'INVALID_COLOR');
     }
 
@@ -666,7 +541,6 @@ class CourseImportValidation {
       });
     }
     this.stringList('cohort.tags', tags, {
->>>>>>> origin/develop
       required: true,
       max: COURSE_IMPORT_TEXT_LIMITS.tag,
     });
@@ -677,16 +551,11 @@ class CourseImportValidation {
     const professors = this.array('cohort.professors', cohort['professors'], true) ?? [];
     professors.forEach((email, index) => {
       const path = itemPath('cohort.professors', index);
-<<<<<<< HEAD
-      if (typeof email !== 'string' || !EMAIL_PATTERN.test(email))
-        this.report(path, 'INVALID_TYPE');
-=======
       if (typeof email === 'string' && hasInvalidCharacters(email)) {
         this.report(path, 'INVALID_CHARACTERS');
       } else if (typeof email !== 'string' || !EMAIL_PATTERN.test(email)) {
         this.report(path, 'INVALID_EMAIL');
       }
->>>>>>> origin/develop
     });
   }
 
@@ -796,22 +665,12 @@ class CourseImportValidation {
       this.ref(childPath(questionPath, 'ref'), question['ref']);
       this.text(childPath(questionPath, 'text'), question['text'], {
         required: true,
-<<<<<<< HEAD
-        max: COURSE_IMPORT_TEXT_LIMITS.statement,
-=======
         max: COURSE_IMPORT_TEXT_LIMITS.questionText,
->>>>>>> origin/develop
       });
       this.options(childPath(questionPath, 'options'), question['options']);
     });
   }
 
-<<<<<<< HEAD
-  /** Options of a multiple choice question: at least two, one of them correct. */
-  private options(path: string, value: unknown): void {
-    const items = this.array(path, value, true) ?? [];
-    let correct = 0;
-=======
   /**
    * Options of a multiple choice question: at least two, one of them correct, and no two with the
    * same text (compared trimmed and in lower case, as the theory engine does).
@@ -820,22 +679,10 @@ class CourseImportValidation {
     const items = this.array(path, value, true) ?? [];
     let correct = 0;
     const firstIndexByText = new Map<string, number>();
->>>>>>> origin/develop
     items.forEach((item, index) => {
       const optionPath = itemPath(path, index);
       const option = this.object(optionPath, item);
       if (!option) return;
-<<<<<<< HEAD
-      this.text(childPath(optionPath, 'text'), option['text'], {
-        required: true,
-        max: COURSE_IMPORT_TEXT_LIMITS.option,
-      });
-      this.flag(childPath(optionPath, 'correct'), option['correct'], true);
-      if (option['correct'] === true) correct += 1;
-    });
-    if (items.length < 2) this.report(path, 'REQUIRED');
-    else if (correct === 0) this.report(path, 'MISSING_CORRECT_OPTION');
-=======
       const textPath = childPath(optionPath, 'text');
       this.text(textPath, option['text'], {
         required: true,
@@ -857,7 +704,6 @@ class CourseImportValidation {
     else if (items.length > COURSE_IMPORT_LIMITS.maxOptions) {
       this.report(path, 'LIMIT_EXCEEDED', { max: COURSE_IMPORT_LIMITS.maxOptions });
     } else if (correct === 0) this.report(path, 'MISSING_CORRECT_OPTION');
->>>>>>> origin/develop
   }
 
   private challenge(value: unknown, path: string): void {
@@ -882,10 +728,7 @@ class CourseImportValidation {
     });
     this.number(childPath(path, 'approvalThreshold'), challenge['approvalThreshold'], {
       required: true,
-<<<<<<< HEAD
-=======
       integer: true,
->>>>>>> origin/develop
       min: 0,
       max: 100,
     });
@@ -1002,11 +845,7 @@ class CourseImportValidation {
     this.enumValue(childPath(path, 'type'), question['type'], 'questionType', true);
     this.text(childPath(path, 'statement'), question['statement'], {
       required: true,
-<<<<<<< HEAD
-      max: COURSE_IMPORT_TEXT_LIMITS.statement,
-=======
       max: COURSE_IMPORT_TEXT_LIMITS.questionText,
->>>>>>> origin/develop
     });
 
     switch (question['type']) {
@@ -1019,11 +858,7 @@ class CourseImportValidation {
       case 'SHORT_ANSWER':
         this.text(childPath(path, 'answer'), question['answer'], {
           required: true,
-<<<<<<< HEAD
-          max: COURSE_IMPORT_TEXT_LIMITS.option,
-=======
           max: COURSE_IMPORT_TEXT_LIMITS.shortAnswer,
->>>>>>> origin/develop
         });
         break;
       case 'NUMERIC':

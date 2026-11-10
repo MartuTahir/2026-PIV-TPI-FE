@@ -13,11 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-<<<<<<< HEAD
-import { finalize, map } from 'rxjs';
-=======
 import { finalize, firstValueFrom, map } from 'rxjs';
->>>>>>> origin/develop
 
 import {
   GenericBadge,
@@ -59,15 +55,10 @@ import { AppDateTimePipe } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-<<<<<<< HEAD
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import type { ChallengePreview } from '../../../challenges/types/challenge-preview';
-=======
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { ChallengePreview } from '../../../challenges/types/challenge-preview';
 import type { ChallengeVersion } from '../../../challenges/types/challenge-response';
->>>>>>> origin/develop
 import {
   CONTENT_FILE_ACCEPT,
   type CourseContent,
@@ -75,10 +66,7 @@ import {
   validateContentFile,
 } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
-<<<<<<< HEAD
-=======
 import { CoursesService } from '../../../courses/data-access/courses.service';
->>>>>>> origin/develop
 import { RepositorySelectionPageComponent } from '../../../courses/pages/repository-selection-page/repository-selection-page.component';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
@@ -129,6 +117,12 @@ import {
   AI_ROLES,
   ITEM_EFFECTS,
   type AiRole,
+  AGENT_LEVELS,
+  AI_MODES,
+  type AgentLevel,
+  type AiMode,
+  isAgentLevel,
+  isAiMode,
   type LivesPolicy,
   type MaterialChoices,
   type NodeEditLogEntry,
@@ -348,6 +342,12 @@ export interface EditorResult {
    */
   usesAi?: boolean | null;
   /**
+   * How the AI helps, saved with `usesAi` by the same endpoint: required when `usesAi` is true,
+   * `null` otherwise. `agentLevel` is only set with the `AGENT` mode.
+   */
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
+  /**
    * Assistants of the node, saved with the node body. `null` gives the challenge's own back and an
    * empty list allows none; absent leaves the node as it is.
    */
@@ -489,6 +489,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeUnavailable = input(false);
   /** Who is editing the node: the quiz questions of a challenge are offered only to its author. */
   readonly currentUserId = input<string | null>(null);
+  /** How the saved node uses the AI (backend `ai_mode`); absent on a node saved before the modes. */
+  readonly initialAiMode = input<AiMode | null>(null);
+  /** How far the saved node's agent goes (backend `agent_level`). */
+  readonly initialAgentLevel = input<AgentLevel | null>(null);
   /** An administrator manages every challenge, as in the catalog. */
   readonly isAdmin = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
@@ -757,11 +761,8 @@ export class EntityEditorDialogComponent implements OnInit {
   private readonly correctorRubricService = inject(AiCorrectorRubricService);
   private readonly document = inject(DOCUMENT);
   private readonly challenges = inject(ChallengesService);
-<<<<<<< HEAD
-=======
   private readonly courses = inject(CoursesService);
   private readonly toast = inject(ToastService);
->>>>>>> origin/develop
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
@@ -813,6 +814,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
   readonly usesAi = signal(false);
+  /** Chosen way the AI helps; `undefined` until the docent picks one (no preselection). */
+  readonly aiModeChoice = signal<string | undefined>(undefined);
+  /** Chosen level of the agent; `undefined` until the docent picks one. */
+  readonly agentLevelChoice = signal<string | undefined>(undefined);
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
@@ -1569,6 +1574,11 @@ export class EntityEditorDialogComponent implements OnInit {
       savedPolicy === 'RECOVERY' || savedPolicy === 'LLM' ? savedPolicy : 'STANDARD',
     );
     this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
+    this.setAiChoicesFrom(
+      this.initialUsesAi() === true,
+      this.initialAiMode(),
+      this.initialAgentLevel(),
+    );
     this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
     // The assistants have their own origin: a node can inherit the flag from its challenge and
     // still override which assistants it asks for. `null`/`undefined` means no override.
@@ -1645,8 +1655,6 @@ export class EntityEditorDialogComponent implements OnInit {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
     });
-<<<<<<< HEAD
-=======
     this.destroyRef.onDestroy(() => this.stopChangeWatch());
     // A profile that does not number attempts has no retry budget: drop the override so it is not
     // saved, and the hidden field cannot leave a value behind.
@@ -1681,7 +1689,6 @@ export class EntityEditorDialogComponent implements OnInit {
     this.destroyRef.onDestroy(() =>
       this.document.removeEventListener('visibilitychange', onVisible),
     );
->>>>>>> origin/develop
     // A tab can disappear while the dialog stays open (a recovery node has no prerequisites):
     // fall back to the first step so the body is never left empty.
     effect(() => {
@@ -1765,7 +1772,10 @@ export class EntityEditorDialogComponent implements OnInit {
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled && initialUsesAi === true;
-        if (this.usesAi() !== allowed) this.usesAi.set(allowed);
+        if (this.usesAi() !== allowed) {
+          this.usesAi.set(allowed);
+          this.setAiChoicesFrom(allowed, this.initialAiMode(), this.initialAgentLevel());
+        }
       });
     });
     // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
@@ -1894,8 +1904,6 @@ export class EntityEditorDialogComponent implements OnInit {
     this.openHtmlEditor(format, 'edit');
   }
 
-<<<<<<< HEAD
-=======
   /** Whether a resource is a link or an external video, and which, when the dialog knows it. */
   private externalTypeOf(resource: PublishedResource): ExternalResourceType | null {
     if (resource.externalType) return resource.externalType;
@@ -1905,7 +1913,6 @@ export class EntityEditorDialogComponent implements OnInit {
     return resource.id === this.contentId() ? this.externalTypeOfInitialResource() : null;
   }
 
->>>>>>> origin/develop
   private externalTypeOfInitialResource(): ExternalResourceType | null {
     const type = this.initialResourceType();
     return type === 'LINK' || type === 'VIDEO_EXTERNAL' ? type : null;
@@ -2088,15 +2095,10 @@ export class EntityEditorDialogComponent implements OnInit {
     const publication =
       this.richContentFormat() === 'markdown'
         ? targetContentId
-<<<<<<< HEAD
-          ? contentService!.replaceFile(cohortId, sectionId, targetContentId, {
-              type: 'FILE',
-=======
           ? // A new version of the same content: the id, and every node that reads it, stay.
             contentService!.replaceFile(
               targetContentId,
               new File([source], `${title}.md`, { type: 'text/markdown' }),
->>>>>>> origin/develop
               title,
             )
           : contentService!.publish(
@@ -2237,17 +2239,6 @@ export class EntityEditorDialogComponent implements OnInit {
         const cohortId = this.courseCohortId();
         const sectionId = normalizeCourseSectionId(this.courseSectionId());
         const service = this.courseContentService;
-<<<<<<< HEAD
-        if (!cohortId || !service || this.uploadingResource()) return;
-        this.uploadingResource.set(true);
-        this.externalError.set('');
-        service
-          .replaceExternal(cohortId, sectionId, editingResource.id, {
-            type: resolution.type,
-            title: this.title().trim() || editingResource.title,
-            url: resolution.url,
-          })
-=======
         // Same type: a new version under the same id. A link that became a video (or the other
         // way round) is another content, published in its place, which needs the cohort.
         const inPlace = this.externalTypeOf(editingResource) === resolution.type;
@@ -2264,7 +2255,6 @@ export class EntityEditorDialogComponent implements OnInit {
               })
             : service.replaceExternal(editingResource.id, resolution.url, title);
         replacement
->>>>>>> origin/develop
           .pipe(
             takeUntilDestroyed(this.destroyRef),
             finalize(() => this.uploadingResource.set(false)),
@@ -2316,37 +2306,6 @@ export class EntityEditorDialogComponent implements OnInit {
 
     this.uploadingResource.set(true);
     this.externalError.set('');
-<<<<<<< HEAD
-    service
-      .publish(cohortId, { type: resolution.type, title, url: resolution.url }, sectionId)
-      .pipe(finalize(() => this.uploadingResource.set(false)))
-      .subscribe({
-        next: content => {
-          const replaced = this.replacingResource();
-          this.contentId.set(content.id);
-          // The published Courses resource is the node's single source of truth. Keeping the raw
-          // URL here as well would make the roadmap save two representations of the same resource.
-          this.url.set('');
-          this.recordPublishedResource(content, replaced?.id);
-          if (replaced && replaced.id !== content.id) {
-            service.deleteContent(replaced.id).subscribe({
-              next: () => {
-                this.publishedResources.update(list =>
-                  list.filter(item => item.id !== replaced.id),
-                );
-                this.resourceUploaded.emit(content.title);
-              },
-              error: () => undefined,
-            });
-          }
-          this.replacingResource.set(null);
-          this.externalModalOpen.set(false);
-          this.autoSwitched = false;
-          this.clearMaterialSourceSelection();
-        },
-        error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
-      });
-=======
     const replacing = this.replacingResource();
     // Replacing with the same type keeps the content id; otherwise a new one is published.
     const publication =
@@ -2381,7 +2340,6 @@ export class EntityEditorDialogComponent implements OnInit {
       },
       error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
     });
->>>>>>> origin/develop
   }
 
   /** Keeps the notice, the modal title and the visible source card in sync with the address. */
@@ -2453,36 +2411,6 @@ export class EntityEditorDialogComponent implements OnInit {
 
     this.uploadingResource.set(true);
     this.uploadError.set('');
-<<<<<<< HEAD
-    service
-      .publish(cohortId, { type: 'FILE', title: this.title().trim() || file.name, file }, sectionId)
-      .pipe(finalize(() => this.uploadingResource.set(false)))
-      .subscribe({
-        next: content => {
-          const replaced = this.replacingResource();
-          this.contentId.set(content.id);
-          this.recordPublishedResource(content, replaced?.id);
-          // Replacing: the node already points at the new file, so the old one is dropped quietly.
-          if (replaced && replaced.id !== content.id) {
-            service.deleteContent(replaced.id).subscribe({
-              next: () => {
-                this.publishedResources.update(list =>
-                  list.filter(item => item.id !== replaced.id),
-                );
-                this.resourceUploaded.emit(content.title);
-              },
-              error: () => undefined,
-            });
-          }
-          this.replacingResource.set(null);
-          // The success callback runs before `finalize` clears the busy flag, so close directly.
-          this.uploadModalOpen.set(false);
-          this.selectedUploadFiles.set([]);
-          this.clearMaterialSourceSelection();
-        },
-        error: () => this.uploadError.set(this.i18n.t('entityEditor.uploadError')),
-      });
-=======
     const replacing = this.replacingResource();
     const title = this.title().trim() || file.name;
     // A file over a file is a new version under the same id; the previous one stays readable
@@ -2514,7 +2442,6 @@ export class EntityEditorDialogComponent implements OnInit {
       },
       error: () => this.uploadError.set(this.i18n.t('entityEditor.uploadError')),
     });
->>>>>>> origin/develop
   }
 
   /** A typed node title wins; otherwise the chosen file gives the reading a useful default name. */
@@ -2693,6 +2620,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!this.title().trim() || this.titleError()) return false;
     if (this.descriptionError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
+    if (this.aiChoiceIncomplete()) return false;
     if (this.kind() !== 'node') return true;
     if (this.supportsChallengeConfig()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
@@ -3687,6 +3615,7 @@ export class EntityEditorDialogComponent implements OnInit {
     localDateTimeToIso(isoToLocalDateTime(this.initialAvailableFrom())) ?? '',
     localDateTimeToIso(isoToLocalDateTime(this.initialAvailableUntil())) ?? '',
     this.initialUsesAi(),
+    this.savedAiChoice(),
     this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
   ]);
@@ -3708,6 +3637,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.availableFromIso() ?? '',
     this.availableUntilIso() ?? '',
     this.aiOrigin() === 'own' ? this.usesAi() : null,
+    this.aiOrigin() === 'own' && this.usesAi() ? this.currentAiChoice() : null,
     this.aiRolesOrigin() === 'own' ? this.aiRoles().slice().sort().join(',') : null,
     this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
   ]);
@@ -3793,6 +3723,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.aiOrigin.set('own');
     this.aiRolesOrigin.set('own');
     this.usesAi.set(false);
+    this.aiModeChoice.set(undefined);
+    this.agentLevelChoice.set(undefined);
     this.aiRoles.set([]);
     this.itemEffects.set([]);
   }
@@ -3821,6 +3753,96 @@ export class EntityEditorDialogComponent implements OnInit {
       { value: 'markdown', label: this.i18n.t('courses.sectionEditor.formatOptions.MARKDOWN') },
     ];
   });
+
+  /** The way the AI helps that the docent picked, or `null` while there is none. */
+  readonly aiMode = computed<AiMode | null>(() => {
+    const value = this.aiModeChoice();
+    return isAiMode(value) ? value : null;
+  });
+
+  /** The level of the agent that the docent picked, or `null` while there is none. */
+  readonly agentLevel = computed<AgentLevel | null>(() => {
+    const value = this.agentLevelChoice();
+    return this.aiMode() === 'AGENT' && isAgentLevel(value) ? value : null;
+  });
+
+  /** Whether the AI section asks how the AI helps: the node uses it and the course allows it. */
+  readonly asksAiMode = computed(
+    () => this.supportsAiConfig() && this.aiAllowed() && this.usesAi(),
+  );
+
+  /** Whether the AI choice is half done: a node that uses the AI needs a mode (and a level). */
+  readonly aiChoiceIncomplete = computed(
+    () =>
+      this.asksAiMode() &&
+      (this.aiMode() === null || (this.aiMode() === 'AGENT' && this.agentLevel() === null)),
+  );
+
+  /** Whether the result carries the mode: a practical challenge in a course that allows the AI. */
+  private aiResultActive(): boolean {
+    return this.supportsAiConfig() && this.aiAllowed() && this.aiOrigin() === 'own';
+  }
+
+  /** The mode and level as the dirty check reads them. */
+  private currentAiChoice(): string {
+    return `${this.aiMode() ?? ''}:${this.agentLevel() ?? ''}`;
+  }
+
+  /** The saved mode and level, read the same way as {@link currentAiChoice}. */
+  private savedAiChoice(): string | null {
+    if (this.initialUsesAi() !== true) return null;
+    const mode = this.initialAiMode() ?? 'TUTOR';
+    return `${mode}:${mode === 'AGENT' ? (this.initialAgentLevel() ?? '') : ''}`;
+  }
+
+  /**
+   * Fills the choice from a saved node. A node that uses the AI and has no mode was saved before
+   * the modes existed: it was the tutor, which is what the backend backfills too. A new node has
+   * no choice at all.
+   */
+  private setAiChoicesFrom(usesAi: boolean, mode: AiMode | null, level: AgentLevel | null): void {
+    if (!usesAi) {
+      this.aiModeChoice.set(undefined);
+      this.agentLevelChoice.set(undefined);
+      return;
+    }
+    const effective = mode ?? 'TUTOR';
+    this.aiModeChoice.set(effective);
+    this.agentLevelChoice.set(effective === 'AGENT' ? (level ?? undefined) : undefined);
+  }
+
+  /** Cards of the «How does the AI help?» choice. */
+  readonly aiModeOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return AI_MODES.map(mode => ({
+      value: mode,
+      title: this.i18n.t(`entityEditor.ai.mode.${mode}.label`),
+      description: this.i18n.t(`entityEditor.ai.mode.${mode}.description`),
+    }));
+  });
+
+  /** Cards of the agent level choice. */
+  readonly agentLevelOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return AGENT_LEVELS.map(level => ({
+      value: level,
+      title: this.i18n.t(`entityEditor.ai.level.${level}.label`),
+      description: this.i18n.t(`entityEditor.ai.level.${level}.description`),
+    }));
+  });
+
+  /** Picks how the AI helps; leaving the agent drops its level. */
+  pickAiMode(value: string | undefined): void {
+    this.aiModeChoice.set(value);
+    if (value !== 'AGENT') this.agentLevelChoice.set(undefined);
+    this.markOwn('ai');
+  }
+
+  /** Picks how far the agent goes. */
+  pickAgentLevel(value: string | undefined): void {
+    this.agentLevelChoice.set(value);
+    this.markOwn('ai');
+  }
 
   /** Whether the course allows the AI on this node: the switch is off and locked when it does not. */
   readonly aiAllowed = computed(() => this.aiEnabled());
@@ -4418,6 +4440,9 @@ export class EntityEditorDialogComponent implements OnInit {
             ? this.usesAi()
             : null
           : undefined,
+      // How the AI helps travels with the flag; only a node that uses it carries a mode.
+      aiMode: this.aiResultActive() ? (this.aiMode() ?? null) : undefined,
+      agentLevel: this.aiResultActive() ? (this.agentLevel() ?? null) : undefined,
       // Always explicit for a practical challenge: `null` inherits the challenge's assistants and
       // `[]` allows none. The assistants have their own origin, so a node that inherits the flag
       // keeps the override it already saved instead of erasing it. A theoretical challenge never

@@ -127,19 +127,6 @@
                   }
                   @if (studentNodeState(node) === 'resolved') {
                     <span class="node-actions">
-<<<<<<< HEAD
-                      <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
-                        {{ 'hexWorld.viewAttempts' | t }}
-                      </generic-button>
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [disabled]="isChallengeLocked(node.id)"
-                        (click)="openChallenge(node)"
-                      >
-                        {{ 'hexWorld.repeat' | t }}
-                      </generic-button>
-=======
                       @if (!isRecovery(node)) {
                         <generic-button variant="ghost" size="sm" (click)="viewAttempts(node)">
                           {{ 'hexWorld.viewAttempts' | t }}
@@ -159,7 +146,6 @@
                           </generic-button>
                         }
                       }
->>>>>>> origin/develop
                     </span>
                   }
                 </span>
@@ -232,10 +218,7 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
-<<<<<<< HEAD
-=======
   [exact]="entryConfirmation()?.exact ?? false"
->>>>>>> origin/develop
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

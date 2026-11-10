@@ -51,16 +51,11 @@ const NOT_FOUND = Symbol('not found');
 /** Marks an endpoint that answers 403, as the panel of a course the caller may not read. */
 const FORBIDDEN = Symbol('forbidden');
 
-<<<<<<< HEAD
-const ALERTS = '/backoffice/reports/alerts';
-const FRESHNESS = '/backoffice/reports/health/freshness';
-=======
 const ALERTS = '/backoffice/reports/alerts/paged';
 /** The open alerts come in pages of 100; a response is keyed by its page, never by the shared prefix. */
 const ALERTS_PAGE = (page: number): string => `${ALERTS}?status=ACTIVE&page=${page}&size=100`;
 /** The overview reads the sources from the ingestion overview the data monitor opens on. */
 const FRESHNESS = '/backoffice/reports/ingestion/overview';
->>>>>>> origin/develop
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
 const COURSE_CATALOG = '/course/course-cohorts/me?page=0&size=100';
@@ -1591,11 +1586,7 @@ describe('AdminDashboardHomeComponent', () => {
       /** An organization with one course and nothing else: no students, teacher, alerts nor surveys. */
       const EMPTY_COURSE: Responses = {
         ...HEALTHY,
-<<<<<<< HEAD
-        [ALERTS]: [],
-=======
         [ALERTS_PAGE(0)]: alertPage([]),
->>>>>>> origin/develop
         [PLATFORM]: [],
         [COURSE_CATALOG]: courseCatalog([{ id: 'C-EMPTY', name: 'Curso vacío' }]),
         [panelOf('C-EMPTY')]: NOT_FOUND,

@@ -7,10 +7,7 @@ import {
 } from '../cohort-settings.models';
 
 import type { ChallengeType as PracticalModality } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
-<<<<<<< HEAD
-=======
 import type { CourseImportKeyLanguage } from './course-import.aliases';
->>>>>>> origin/develop
 
 /** Value of the `format` key every course import document must carry. */
 export const COURSE_IMPORT_FORMAT = 'tpi.course-create/v1';
@@ -159,13 +156,10 @@ export const COURSE_IMPORT_LIMITS = {
   maxMaterials: 500,
   maxChallenges: 100,
   maxQuestions: 1000,
-<<<<<<< HEAD
-=======
   /** Options of one question (the backend OPTIONS_MAX). */
   maxOptions: 10,
   /** Tags of one cohort (the backend's tag list limit). */
   maxTags: 20,
->>>>>>> origin/develop
   refPattern: /^[A-Za-z0-9_-]{1,32}$/,
 } as const;
 
@@ -178,10 +172,6 @@ export const COURSE_IMPORT_TEXT_LIMITS = {
   title: 200,
   description: 2000,
   longDescription: 10000,
-<<<<<<< HEAD
-  statement: 20000,
-  option: 1000,
-=======
   /** Practical challenge statement (the backend STATEMENT_MAX). */
   statement: 20000,
   /** Quiz question text and theory question statement (the backend QUESTION_TEXT_MAX). */
@@ -190,7 +180,6 @@ export const COURSE_IMPORT_TEXT_LIMITS = {
   option: 500,
   /** Short answer text: the backend does not check it, the front keeps its own bound. */
   shortAnswer: 1000,
->>>>>>> origin/develop
   code: 100,
   tag: 50,
   cohortDisplayName: DISPLAY_NAME_MAX_LENGTH,
@@ -208,10 +197,7 @@ export const MIN_SECTION_NAME_LENGTH = 3;
 
 export type CourseImportIssueCode =
   | 'INVALID_JSON'
-<<<<<<< HEAD
-=======
   | 'INVALID_JSON_AT'
->>>>>>> origin/develop
   | 'DOCUMENT_TOO_LARGE'
   | 'TOO_DEEP'
   | 'UNSUPPORTED_FORMAT'
@@ -220,9 +206,6 @@ export type CourseImportIssueCode =
   | 'UNKNOWN_KEY'
   | 'FORBIDDEN_FIELD'
   | 'REQUIRED'
-<<<<<<< HEAD
-  | 'INVALID_TYPE'
-=======
   | 'BLANK'
   | 'TOO_FEW_OPTIONS'
   | 'MULTIPLE_DOCUMENTS'
@@ -234,15 +217,11 @@ export type CourseImportIssueCode =
   | 'NOT_INTEGER'
   | 'INVALID_COLOR'
   | 'INVALID_EMAIL'
->>>>>>> origin/develop
   | 'INVALID_ENUM'
   | 'INVALID_DATE'
   | 'INVALID_TIME'
   | 'DATE_ORDER'
-<<<<<<< HEAD
-=======
   | 'DATE_IN_PAST'
->>>>>>> origin/develop
   | 'TOO_LONG'
   | 'TOO_SHORT'
   | 'INVALID_REF'
@@ -270,12 +249,6 @@ export interface CourseImportParseResult {
   readonly document: CourseImportDocument | null;
   readonly errors: readonly CourseImportIssue[];
   readonly warnings: readonly CourseImportIssue[];
-<<<<<<< HEAD
-}
-
-export const courseImportIssueKey = (code: CourseImportIssueCode): string =>
-  `courses.import.errors.${code}`;
-=======
   /** Language of the keys of each object, by canonical path (only when the document has aliases). */
   readonly keyLanguages?: Readonly<Record<string, CourseImportKeyLanguage>>;
 }
@@ -296,4 +269,3 @@ export const courseImportIssueKey = (
   }
   return `courses.import.errors.${code}`;
 };
->>>>>>> origin/develop

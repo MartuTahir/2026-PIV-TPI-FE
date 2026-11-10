@@ -10,7 +10,6 @@ import {
   provideRouter,
   withComponentInputBinding,
   withPreloading,
-  withViewTransitions,
 } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
@@ -39,6 +38,8 @@ import { provideI18n } from './core/i18n';
 import { provideSystemLanguage } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
+import { ASSISTANT_HELP_OFFER } from './core/ui/assistant-chat/assistant-chat-help';
+import { HelpAssistantStore } from './features/help/pages/help-assistant/help-assistant.store';
 import { SoberAccentService } from './core/accent/sober-accent.service';
 
 /**
@@ -47,13 +48,13 @@ import { SoberAccentService } from './core/accent/sober-accent.service';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
+    // The help bot is also a destination of the course agent's panel.
+    { provide: ASSISTANT_HELP_OFFER, useExisting: HelpAssistantStore },
     provideRouter(
       routes,
       withComponentInputBinding(),
       // The destinations of the sidebar load in the background right after the app does.
       withPreloading(ShellPreloadStrategy),
-      // Each page change zooms the content out and the next one in (see `styles.css`).
-      withViewTransitions({ skipInitialTransition: true }),
     ),
     provideHttpClient(
       withFetch(),

@@ -24,16 +24,10 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
-<<<<<<< HEAD
-import { AUTHORING_SCOPE, PLATFORM_SCOPE } from '../../data-access/authoring-scope';
-import { blankDraft, CaseDraft, caseProblemCount, I18nText } from '../../data-access/bundle-draft';
-import { describeBundleError } from '../../data-access/bundle-errors';
-=======
 import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { blankDraft, CaseDraft, caseProblemCount, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
-import { modelFailureKey } from '../../data-access/calibration-models';
->>>>>>> origin/develop
+import { isModelChosen, modelFailureKey } from '../../data-access/calibration-models';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { isFinishedJob, pollJob } from '../../data-access/job-polling';
 import { authoringErrorCode, RubricAuthoringService } from '../../data-access/rubric-authoring-api';
@@ -80,7 +74,7 @@ import {
 })
 export class NewCasesPageComponent {
   /** The course, or the platform for the admin. */
-  private readonly scope = inject(AUTHORING_SCOPE);
+  protected readonly scope = inject(AUTHORING_SCOPE);
   private readonly api = inject(RubricAuthoringService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -138,29 +132,21 @@ export class NewCasesPageComponent {
   readonly saving = signal(false);
   readonly error = signal('');
 
-<<<<<<< HEAD
-  // ---- With AI: ask for the cases first, then review them in the editor -------------------
-
-  /** The institutional rubric (admin) stays by hand. */
-  readonly who = computed(() => {
-    const asked = this.query().get('who');
-    return this.courseId() !== PLATFORM_SCOPE && (asked === 'platform' || asked === 'external')
-      ? asked
-      : 'manual';
-=======
   /** The model the calibration runs with: the scope's default until the teacher picks another. */
   readonly models = this.scope.models;
   readonly modelId = linkedSignal(() => this.models.defaultId());
   readonly modelReady = computed(() =>
-    this.models.options().some(item => item.id === this.modelId()),
+    isModelChosen(this.models.options(), this.modelId(), this.models.failed()),
   );
   /** There are models, but none is chosen: the reason the start is disabled. */
-  readonly modelPending = computed(() => !this.modelReady() && this.models.options().length > 0);
+  readonly modelPending = computed(
+    () => !this.modelReady() && !this.models.failed() && this.models.options().length > 0,
+  );
   /**
-   * No model can be sent. A read that failed does not block: without `deployment_id` the server uses
-   * its default model, so the teacher is not stopped by a transient failure of an optional list.
+   * No model can be sent: the model is required, so nothing starts without one, also when the
+   * list could not be read (the picker says so and offers to read it again).
    */
-  readonly modelBlocked = computed(() => !this.modelReady() && !this.models.failed());
+  readonly modelBlocked = computed(() => !this.modelReady());
 
   // ---- With AI: ask for the cases first, then review them in the editor -------------------
 
@@ -168,7 +154,6 @@ export class NewCasesPageComponent {
   readonly who = computed(() => {
     const asked = this.query().get('who');
     return asked === 'platform' || asked === 'external' ? asked : 'manual';
->>>>>>> origin/develop
   });
   /** Who wrote the cases that are under review. */
   private readonly origin = signal<AuthoringOrigin>('MANUAL');
@@ -190,12 +175,8 @@ export class NewCasesPageComponent {
    * a retry after a lost answer starts one run; other content takes a new one, because the server
    * refuses a key that comes back with something else.
    */
-<<<<<<< HEAD
-  private lastSent: { content: string; key: string } | null = null;
-=======
   private lastSent: { content: string; model: string; key: string; uncertain: boolean } | null =
     null;
->>>>>>> origin/develop
   private lastProposal: { content: string; key: string } | null = null;
 
   readonly launchLink = computed(() => [...this.scope.hubLink(), 'launch']);
@@ -325,11 +306,7 @@ export class NewCasesPageComponent {
     const keys = (this.rubric()?.dimensions ?? []).map(item => item.key);
     this.cases.set(
       bundle.golden_cases.map(item => ({
-<<<<<<< HEAD
-        hint: item.level_hint ?? 'MEDIUM',
-=======
         hint: item.level_hint ?? null,
->>>>>>> origin/develop
         messages: item.transcript.map(message => ({ role: message.role, text: message.content })),
         scores: keys.map(key => item.reference_scores?.[key] ?? null),
         justifications: keys.map(key => item.score_justifications?.[key] ?? ''),
@@ -385,14 +362,9 @@ export class NewCasesPageComponent {
     };
     const content = JSON.stringify([rubric.id, body]);
     const last = this.lastSent;
-    // After a lost answer the run may exist: the same content repeats the same key and model (none
-    // if the first try had none), because the server refuses a repeated key with another model.
-    const model =
-      last?.uncertain && last.content === content
-        ? last.model
-        : this.modelReady()
-          ? this.modelId()
-          : '';
+    // After a lost answer the run may exist: the same content repeats the same key and model,
+    // because the server refuses a repeated key with another model.
+    const model = last?.uncertain && last.content === content ? last.model : this.modelId();
     const sent =
       last?.content === content && last.model === model
         ? last

@@ -107,9 +107,9 @@ describe('catalogErrorMessage', () => {
     );
   });
 
-  it('asks to try later when Mercado is unavailable', () => {
+  it('asks to try later when Tienda is unavailable', () => {
     expect(catalogErrorMessage(i18n, apiError('service-unavailable', 503))).toBe(
-      'Mercado no está disponible en este momento. Probá más tarde.',
+      'La tienda no está disponible en este momento. Probá más tarde.',
     );
   });
 
@@ -401,7 +401,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       const toggle = element().querySelector('generic-view-toggle')!;
       expect(toggle.textContent).toContain('Tarjetas');
       expect(toggle.textContent).toContain('Lista');
-      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Destacados');
+      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Más vendidas');
 
       component.sort.set('priceDesc');
       fixture.detectChanges();
@@ -841,6 +841,28 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       });
     });
 
+    it('asks for the size the student picks in each view, from the first page', () => {
+      mockValue.set(manyOffers(30));
+      fixture.detectChanges();
+      component.requestedPage.set(1);
+      fixture.detectChanges();
+
+      component.setPageSize(20);
+      fixture.detectChanges();
+      expect(asked()).toMatchObject({ page: 0, size: 20 });
+
+      component.view.set('list');
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(5);
+      component.setPageSize(10);
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(10);
+
+      component.view.set('cards');
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(20);
+    });
+
     it('sends the chosen type, order and price ceiling', () => {
       mockValue.set(manyOffers(3));
       coins(500);
@@ -864,7 +886,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(sortOf('priceAsc')).toBe('price_asc');
       expect(sortOf('priceDesc')).toBe('price_desc');
       expect(sortOf('name')).toBe('name');
-      expect(sortOf('featured')).toBe('featured');
+      // "Más vendidas" is sent as the server's `featured` order.
+      expect(sortOf('sold')).toBe('featured');
+      expect(sortOf('recent')).toBe('recent');
     });
 
     it('sends no ceiling while the balance is unknown, and a ceiling of zero coins', () => {
@@ -1227,7 +1251,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(noticeEl).not.toBeNull();
     expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
     expect(noticeEl?.textContent).toContain(
-      'El mercado está reservado exclusivamente para estudiantes matriculados en este curso',
+      'La tienda está reservada exclusivamente para estudiantes matriculados en este curso',
     );
   });
 

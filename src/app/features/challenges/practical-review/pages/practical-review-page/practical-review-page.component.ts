@@ -28,10 +28,7 @@ import {
   GenericEmptyState,
   GenericSectionCard,
   GenericSkeleton,
-<<<<<<< HEAD
-=======
   GenericSpinner,
->>>>>>> origin/develop
   GenericTitle,
   GenericSubtitle,
   GenericTabs,
@@ -57,14 +54,11 @@ import { AccountingApiService } from '../../../../accounting/data-access/account
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
-<<<<<<< HEAD
-=======
 import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
->>>>>>> origin/develop
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
 import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
 import { durationParts } from '../../../theoretical-challenges/data-access/attempt-summary';
@@ -152,6 +146,7 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import { VpcrTeacherSubmissionComponent } from '../../../practical-challenges/ui/vpcr-teacher-submission/vpcr-teacher-submission.component';
 
 /** How often a pending re-correction is asked again. */
 const REGRADE_POLL_MS = 5000;
@@ -241,6 +236,9 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   return loaded ? 'ready' : 'loading';
 };
 
+/** A failed SQL answer read: transient (retry), access (no retry) or an unexpected mode conflict. */
+type SqlFailure = 'retry' | 'forbidden' | 'conflict';
+
 /**
  * Review of a corrected practical attempt: the academic result and the technical feedback of the
  * correction that set it (both composed by Motor), the attempt that counts for its roadmap node,
@@ -274,10 +272,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     GenericEmptyState,
     GenericSectionCard,
     GenericSkeleton,
-<<<<<<< HEAD
-=======
     GenericSpinner,
->>>>>>> origin/develop
     GenericTitle,
     GenericSubtitle,
     HelpHintComponent,
@@ -296,6 +291,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     InlineCompletionReviewComponent,
     GradeAdjustActionComponent,
     GradingFeedbackComponent,
+    VpcrTeacherSubmissionComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -317,10 +313,7 @@ export class PracticalReviewPageComponent {
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
   private readonly session = inject(TokenStoreService);
-<<<<<<< HEAD
-=======
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
->>>>>>> origin/develop
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -826,12 +819,14 @@ export class PracticalReviewPageComponent {
 
   // ---- Inline attempts (bug hunting, completion, SQL) ----
   // They have no engine correction: the read above answers 404 and their result is inline/result.
-  // Only then is the attempt asked how it was solved, so an attempt solved on the desktop reads
-  // exactly what it always did.
+  // The attempt is asked how it was solved when the correction is missing, and for the student SQL
+  // review, which must know whether its answer lives in the row or in Git before reading either.
   private readonly challenges = inject(PracticalChallengesService);
   private readonly inlineApi = inject(InlineAttemptService);
   private readonly attemptContext = this.challenges.attemptContextResource(() =>
-    !this.isTeacher && this.correctionFailure() === 'unavailable'
+    !this.isTeacher &&
+    (this.correctionFailure() === 'unavailable' ||
+      (this.isSqlReview() && this.canInspectSubmission() && this.codeOpen()))
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
@@ -996,6 +991,8 @@ export class PracticalReviewPageComponent {
     if (!this.codeOpen() || this.submission.isLoading()) return false;
     // An inline attempt has no repository: its delivery is the answer, read from inline/review.
     if (!this.gitDelivery()) return false;
+    // An SQL attempt frozen without a commit has nothing to read from Git: it is shown as absent.
+    if (this.sqlGitWithoutDelivery()) return false;
     return !(this.submission.hasValue() && !this.submission.value().filesAvailable);
   });
   /** Set when a "show more lines" control of the changes needs the whole file. */
@@ -1355,6 +1352,13 @@ export class PracticalReviewPageComponent {
   // The teacher's Motor history has no challenge title, so the teacher route always reads the
   // challenge, which also names the page.
   readonly codeChallenge = this.service.challenge(() => this.challengeId() ?? undefined);
+  /** Teacher review of a VPCR attempt reads the submitted review instead of a correction. */
+  readonly teacherVpcr = computed(
+    () =>
+      this.isTeacher &&
+      this.codeChallenge.hasValue() &&
+      this.codeChallenge.value()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
   /** Student-only: the inline read is owner-authorized, never a teacher fallback. */
   readonly isSqlReview = computed(() => {
     const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
@@ -1365,18 +1369,80 @@ export class PracticalReviewPageComponent {
       challenge.type === ChallengeType.SqlQuery
     );
   });
+  /** The mode of this exact attempt; absent while the read has not answered for it. */
+  private readonly sqlResolution = computed<ResolutionMode | undefined>(() => {
+    const detail = this.attemptContext.hasValue() ? this.attemptContext.value() : undefined;
+    return detail?.id === this.attemptId() ? detail.resolutionMode : undefined;
+  });
+  /**
+   * Whether the SQL answer of the reviewed attempt lives in the attempt row (browser), which is what
+   * `/inline` serves. An attempt answered in Git has `resolution_mode` WORKSPACE and no inline
+   * answer: its delivery is read from the frozen commit instead. An attempt that does not report a
+   * mode keeps the historical read of the inline endpoint.
+   */
+  readonly sqlInlineDelivery = computed(() => {
+    if (!this.isSqlReview()) return false;
+    if (!this.attemptContext.hasValue()) return false;
+    return this.sqlResolution() !== ResolutionMode.Workspace;
+  });
+  /** Whether the delivery comes from Git: every non-SQL attempt, and an SQL one answered in Git. */
+  private readonly sqlGitDelivery = computed(() => {
+    if (!this.isSqlReview()) return true;
+    if (!this.attemptContext.hasValue()) return false;
+    return this.sqlResolution() === ResolutionMode.Workspace;
+  });
+  /** The SQL answer mode is not known yet: neither the SQL block nor an error may be shown. */
+  readonly sqlModePending = computed(
+    () =>
+      this.isSqlReview() &&
+      this.canInspectSubmission() &&
+      this.codeOpen() &&
+      !this.attemptContext.hasValue() &&
+      !this.attemptContext.error(),
+  );
+  /** A failed attempt-context read: retry only for a transient failure, never for an access error. */
+  readonly sqlModeFailure = computed<'retry' | 'forbidden' | null>(() => {
+    if (!this.isSqlReview()) return null;
+    const error = this.attemptContext.error();
+    if (!error) return null;
+    const status = httpStatusOf(error);
+    return status === 403 || status === 404 ? 'forbidden' : 'retry';
+  });
+  /** Asks the attempt mode again after a transient failure. */
+  retrySqlMode(): void {
+    this.attemptContext.reload();
+  }
   /** Wait for the discriminator, but keep delivery reads usable if optional metadata fails. */
   private readonly workspaceReview = computed(() => {
     if (this.codeChallenge.isLoading()) return false;
     if (this.codeChallenge.error()) return true;
     const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
-    return challenge?.id === this.challengeId() && !this.isSqlReview();
+    // An SQL attempt answered in Git has a frozen commit to read, like any workspace attempt.
+    return challenge?.id === this.challengeId() && (!this.isSqlReview() || this.sqlGitDelivery());
   });
   readonly sqlAnswerResource = this.inlineApi.submittedAnswerResource(() =>
-    this.isSqlReview() && this.canInspectSubmission() && this.codeOpen()
+    this.sqlInlineDelivery() && this.canInspectSubmission() && this.codeOpen()
       ? (this.attemptId() ?? undefined)
       : undefined,
   );
+  /**
+   * A failed SQL answer read: retry only for a transient failure. An access error and an unexpected
+   * mode conflict are states of their own, without a retry that would repeat the same answer.
+   */
+  readonly sqlFailure = computed<SqlFailure | null>(() => {
+    const error = this.sqlAnswerResource.error();
+    if (!error) return null;
+    const status = httpStatusOf(error);
+    if (status === 403 || status === 404) return 'forbidden';
+    if (status === 409) return 'conflict';
+    return status === 0 || (status !== null && status >= 500) ? 'retry' : 'conflict';
+  });
+  /** An SQL attempt answered in Git that froze without a commit has no query to show, not an error. */
+  readonly sqlGitWithoutDelivery = computed(() => {
+    if (!this.isSqlReview() || !this.sqlGitDelivery()) return false;
+    const data = this.submissionData();
+    return !!data && data.submittedAt != null && !data.submittedSha;
+  });
   /** Only a closed answer for this exact attempt is a delivery. Never fall back to source. */
   readonly submittedSql = computed(() => {
     const wire = this.sqlAnswerResource.hasValue() ? this.sqlAnswerResource.value() : undefined;

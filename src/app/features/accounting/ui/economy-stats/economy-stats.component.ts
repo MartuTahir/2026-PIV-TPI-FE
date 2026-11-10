@@ -110,13 +110,6 @@ export class EconomyStatsComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   /** Numbers follow the language the user picked. */
 
-<<<<<<< HEAD
-  protected readonly coins = computed(() => this.regionalFormat.number(this.course().coins));
-  protected readonly reservedCoins = computed(() =>
-    this.regionalFormat.number(this.course().reservedCoins),
-  );
-=======
->>>>>>> origin/develop
   protected readonly totalXp = computed(() => this.regionalFormat.number(this.course().totalXp));
   protected readonly missingXp = computed(() =>
     this.regionalFormat.number(Math.max(this.course().levelXp - this.course().currentXp, 0)),

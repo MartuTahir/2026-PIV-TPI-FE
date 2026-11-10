@@ -173,21 +173,6 @@ export function buildAttentionItems(
     ranked.push({
       age: silent ?? Number.MAX_SAFE_INTEGER,
       item: {
-<<<<<<< HEAD
-        id: `stale-${source.sourceTeam}`,
-        kind: 'stale',
-        severity: 'warning',
-        title: t(`${KEYS}.stale.title`, { source: teamName(source.sourceTeam, key => t(key)) }),
-        detail:
-          silent === null
-            ? t(`${KEYS}.stale.detailNever`, { threshold: source.thresholdMinutes })
-            : t(`${KEYS}.stale.detail`, {
-                when: ago(silent, t),
-                threshold: source.thresholdMinutes,
-              }),
-        action: t(`${KEYS}.stale.action`),
-        route: scope('/admin/ingestion'),
-=======
         id: `source-${source.sourceTeam}`,
         kind: 'source',
         // The same weight the monitor gives each state: failing is danger, disconnected a warning.
@@ -203,7 +188,6 @@ export function buildAttentionItems(
         queryParams: failing
           ? { view: 'errors', source: source.sourceTeam }
           : { source: source.sourceTeam },
->>>>>>> origin/develop
       },
     });
   }

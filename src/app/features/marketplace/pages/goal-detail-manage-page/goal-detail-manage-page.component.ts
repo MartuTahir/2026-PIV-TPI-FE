@@ -49,7 +49,8 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
-import { ItemIcon3dComponent } from '../../ui/item-icon-3d/item-icon-3d.component';
+import { resolveGoalBenefit } from '../../data-access/market-benefit';
+import { MarketBenefitComponent } from '../../ui/market-benefit/market-benefit.component';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /** How often the time left is refreshed, the same as the goals list. */
@@ -62,7 +63,6 @@ const CLOCK_TICK_MS = 30_000;
   selector: 'app-goal-detail-manage-page',
   standalone: true,
   imports: [
-    ItemIcon3dComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -78,6 +78,7 @@ const CLOCK_TICK_MS = 30_000;
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
+    MarketBenefitComponent,
     RouterLink,
     TPipe,
   ],
@@ -216,41 +217,17 @@ const CLOCK_TICK_MS = 30_000;
 
               <div class="benefit-box">
                 <h2 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h2>
-                @if (g.benefitType === 'ITEM' && g.rewardItem) {
-                  <div class="reward-item-row">
-                    <span class="reward-art" aria-hidden="true">
-                      <app-item-icon-3d
-                        [kind]="rewardItemKind(g.rewardItem.itemType)"
-                        [tier]="rewardItemIcon().shape"
-                        [variant]="rewardItemIcon().variant"
-                        [size]="80"
-                      />
+                @if (benefit(); as b) {
+                  <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
+                  @if (g.rewardItem?.configuration?.charges; as charges) {
+                    <span class="reward-meta tpi-sr-only">
+                      {{
+                        (charges === 1
+                          ? 'marketplace.goals.manage.units.chargesCountOne'
+                          : 'marketplace.goals.manage.units.chargesCount'
+                        ) | t: { count: charges }
+                      }}
                     </span>
-                    <div class="reward-info">
-                      <span class="reward-name">{{ g.rewardItem.customName }}</span>
-                      @if (g.rewardItem.configuration?.charges) {
-                        <span class="reward-meta">
-                          {{
-                            (g.rewardItem.configuration.charges === 1
-                              ? 'marketplace.goals.manage.units.chargesCountOne'
-                              : 'marketplace.goals.manage.units.chargesCount'
-                            ) | t: { count: g.rewardItem.configuration.charges }
-                          }}
-                        </span>
-                      } @else if (g.rewardItem.configuration?.multiplier) {
-                        <span class="reward-meta">
-                          {{
-                            'marketplace.goals.manage.units.multiplier'
-                              | t: { multiplier: g.rewardItem.configuration.multiplier }
-                          }}
-                        </span>
-                      }
-                    </div>
-                  </div>
-                } @else if (g.externalBenefit) {
-                  <p class="external-benefit-text">{{ g.externalBenefit.title }}</p>
-                  @if (g.externalBenefit.description) {
-                    <p class="external-benefit-desc">{{ g.externalBenefit.description }}</p>
                   }
                 }
               </div>
@@ -603,6 +580,11 @@ export class GoalDetailManagePageComponent {
   statusTone(status: string): 'primary' | 'secondary' | 'success' | 'danger' | 'gold' | 'neutral' {
     return GOAL_STATUS_TONE[status as keyof typeof GOAL_STATUS_TONE] ?? 'neutral';
   }
+
+  protected readonly benefit = computed(() => {
+    const g = this.goal();
+    return g ? resolveGoalBenefit(this.i18n, g) : null;
+  });
 
   rewardItemKind(itemType?: string): ItemKind {
     if (itemType === 'SHIELD') return 'shield';

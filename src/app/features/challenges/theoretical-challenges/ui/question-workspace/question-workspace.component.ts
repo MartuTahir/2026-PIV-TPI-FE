@@ -53,51 +53,6 @@ let nextSidebarId = 0;
       [closeLabel]="closeLabel()"
       (closed)="closed.emit()"
     >
-<<<<<<< HEAD
-      <div class="workspace-grid">
-        <div class="panel-surface" aria-hidden="true"></div>
-        <div class="types-panel">
-          <header class="types-head">
-            <h2>{{ title() }}</h2>
-            @if (subtitle()) {
-              <p>{{ subtitle() }}</p>
-            }
-          </header>
-          <div class="types-body">
-            <app-question-type-picker
-              class="types-list"
-              [label]="typesLabel()"
-              [choices]="choices()"
-              [value]="value()"
-              [locked]="locked()"
-              [(page)]="page"
-              (picked)="picked.emit($event)"
-            />
-            @if (choices().length > pageSize) {
-              <!-- ui-kit#223: the pager cannot hide its summary yet. -->
-              <generic-pagination
-                class="types-pager"
-                [(page)]="page"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
-                [total]="choices().length"
-                [noun]="typesNoun()"
-                [showingLabel]="'common.pagination.showing' | t"
-                [ofLabel]="'common.pagination.of' | t"
-                [pageSizeLabel]="'common.pagination.pageSize' | t"
-                [navLabel]="'common.pagination.nav' | t"
-                [previousLabel]="'common.pagination.previous' | t"
-                [nextLabel]="'common.pagination.next' | t"
-                [pageLabel]="'common.pagination.page' | t"
-              />
-            }
-          </div>
-        </div>
-        @if (value()) {
-          <section class="editor-card" [attr.aria-label]="editorLabel()">
-            <div class="editor-body">
-              <ng-content select="[editor]" />
-=======
       <div class="workspace-shell">
         <header class="workspace-head">
           <h2 class="workspace-title">
@@ -154,7 +109,6 @@ let nextSidebarId = 0;
               @if (!collapsed()) {
                 <h3 class="types-heading">{{ 'theoryForm.workspace.heading' | t }}</h3>
               }
->>>>>>> origin/develop
             </div>
             <app-question-type-picker
               class="types-list"
@@ -190,25 +144,8 @@ let nextSidebarId = 0;
     .workspace-shell {
       flex: 1;
       min-height: 0;
-<<<<<<< HEAD
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 36rem;
-
-      /*
-       * The row is never shorter than the form: with a plain auto row a form taller than the window
-       * would overflow on both sides once it is centered, and its top could not be scrolled to.
-       */
-      grid-template-rows: minmax(min-content, 1fr);
-      column-gap: 2rem;
-
-      /* Nothing scrolls inside the card: when the form is taller than the window, the page does. */
-      overflow-y: auto;
-      row-gap: var(--space-4);
-      padding: var(--space-5) var(--space-5) var(--space-5) 4rem;
-=======
       display: flex;
       flex-direction: column;
->>>>>>> origin/develop
     }
 
     /* Over the page: the title on its own surface, with room left for the close button of the drawer. */
@@ -219,42 +156,7 @@ let nextSidebarId = 0;
       border-bottom: var(--border-width) solid var(--border-subtle);
     }
 
-<<<<<<< HEAD
-    /*
-     * The panel of types stays as tall as the window and follows it while the page scrolls under a
-     * long form: the title on top, and the list with its pager in the middle of what is left.
-     */
-    .types-panel {
-      grid-column: 2;
-      grid-row: 1;
-      position: sticky;
-      top: 0;
-      align-self: start;
-      height: calc(100dvh - 2 * var(--space-5));
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-      min-height: 0;
-    }
-
-    .types-head {
-      flex: none;
-      padding-right: 2.5rem;
-    }
-
-    .types-body {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: var(--space-4);
-    }
-
-    .types-head h2 {
-=======
     .workspace-title {
->>>>>>> origin/develop
       margin: 0;
       font-size: var(--fs-title-3);
       line-height: 1.2;
@@ -265,16 +167,6 @@ let nextSidebarId = 0;
       color: var(--text-secondary);
     }
 
-<<<<<<< HEAD
-    /* The list gives way first when the window is short; the pager always stays below it. */
-    .types-list {
-      flex: 0 1 auto;
-      min-height: 0;
-    }
-
-    .types-pager {
-      flex: none;
-=======
     .workspace-subtitle {
       margin: var(--space-1) 0 0;
       font-size: var(--fs-small);
@@ -289,7 +181,6 @@ let nextSidebarId = 0;
       display: grid;
       grid-template-columns: minmax(0, 1fr) 22rem;
       transition: grid-template-columns var(--duration-base) var(--ease-out);
->>>>>>> origin/develop
     }
 
     .workspace-body.collapsed {
@@ -315,20 +206,8 @@ let nextSidebarId = 0;
     }
 
     .editor-card {
-<<<<<<< HEAD
-      grid-column: 1;
-      grid-row: 1;
-
-      /*
-       * As tall as its form: a short form leaves no empty card and sits in the middle of the
-       * panel of types (the row is at least as tall as the window); a long one grows the page.
-       */
-      align-self: center;
-      min-height: 0;
-=======
       width: min(100%, 80rem);
       margin: auto;
->>>>>>> origin/develop
       display: flex;
       flex-direction: column;
       gap: var(--space-4);
@@ -419,18 +298,12 @@ let nextSidebarId = 0;
      * instead of squeezing both, and nothing overflows sideways.
      */
     @media (width <= 64rem) {
-<<<<<<< HEAD
-      .workspace-grid {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(min-content, 1fr);
-=======
       .workspace-body,
       .workspace-body.collapsed {
         grid-template-columns: minmax(0, 1fr) 4rem;
       }
 
       .main {
->>>>>>> origin/develop
         padding: var(--space-4);
       }
 
@@ -444,35 +317,6 @@ let nextSidebarId = 0;
       }
     }
 
-<<<<<<< HEAD
-      /* Stacked, the panel is a plain block: no sticky, no window height, no inner scroll. */
-      .types-panel {
-        position: static;
-        height: auto;
-      }
-
-      .types-body {
-        justify-content: flex-start;
-      }
-
-      .types-list {
-        flex: none;
-      }
-
-      .types-panel,
-      .editor-card {
-        grid-column: 1;
-      }
-
-      .editor-card {
-        grid-row: 2;
-        align-self: start;
-      }
-
-      /* Stacked, the answer does not scroll on its own, so it keeps no room for a scrollbar. */
-      .editor-body {
-        margin-right: 0;
-=======
     @media (prefers-reduced-motion: reduce) {
       .workspace-body,
       .toggle-icon {
@@ -481,7 +325,6 @@ let nextSidebarId = 0;
 
       .editor-card {
         animation: none;
->>>>>>> origin/develop
       }
     }
   `,

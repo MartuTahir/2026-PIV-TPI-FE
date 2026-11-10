@@ -1,152 +1,136 @@
 /**
  * Domain models for the Virtual Peer Code Review (VPCR) practical challenge.
- * These types mirror the DTOs returned by the tpi-practical-challenge microservice VPCR endpoints.
+ *
+ * The wire contract is snake_case. The application's case converter maps request bodies to
+ * snake_case and response/error bodies to camelCase, so these models are camelCase throughout.
  */
 
-/** VPCR content lifecycle status. */
 export type VpcrContentStatus = 'DRAFT' | 'READY';
-
-/** Whether VPCR authoring content for a challenge is READY and which version carries it. */
-export interface VpcrContentStatusResponse {
-  readonly content_ready: boolean;
-  readonly version_number: number | null;
-}
-
-/** Review decision submitted by a student. */
 export type VpcrDecision = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT_ONLY';
-
-/** Comment severity levels. */
 export type VpcrSeverity = 'BLOCKER' | 'MAJOR' | 'MINOR' | 'SUGGESTION';
-
-/** Diff side: original or modified. */
 export type VpcrSide = 'OLD' | 'NEW';
-
-/** Comment target kind. */
 export type VpcrTargetType = 'FILE' | 'PR_MESSAGE';
-
-/** Pull-request part targeted by a comment. */
 export type VpcrPrPart = 'TITLE' | 'DESCRIPTION' | 'BRANCH' | 'GENERAL';
-
-/** Branch role associated with a comment. */
 export type VpcrBranchRole = 'SOURCE' | 'TARGET';
-
-/** File status in the diff. */
-export type VpcrFileStatus = 'ADDED' | 'REMOVED' | 'MODIFIED' | 'UNCHANGED';
-
-/** Diff line kind. */
+export type VpcrFileStatus = 'ADDED' | 'REMOVED' | 'DELETED' | 'MODIFIED' | 'UNCHANGED';
 export type VpcrDiffLineKind = 'ADD' | 'DEL' | 'CTX';
+export type VpcrPrState = 'OPEN' | 'DRAFT' | 'MERGED' | 'CLOSED';
+export type VpcrContentLanguage = 'es' | 'en';
 
-// ============================================================================
-// Request/Input Models
-// ============================================================================
+export const VPCR_DECISIONS: readonly VpcrDecision[] = [
+  'APPROVE',
+  'REQUEST_CHANGES',
+  'COMMENT_ONLY',
+];
+export const VPCR_SEVERITIES: readonly VpcrSeverity[] = ['BLOCKER', 'MAJOR', 'MINOR', 'SUGGESTION'];
+export const VPCR_SIDES: readonly VpcrSide[] = ['OLD', 'NEW'];
+export const VPCR_TARGET_TYPES: readonly VpcrTargetType[] = ['FILE', 'PR_MESSAGE'];
+export const VPCR_PR_PARTS: readonly VpcrPrPart[] = ['TITLE', 'DESCRIPTION', 'BRANCH', 'GENERAL'];
+export const VPCR_BRANCH_ROLES: readonly VpcrBranchRole[] = ['SOURCE', 'TARGET'];
+export const VPCR_PR_STATES: readonly VpcrPrState[] = ['OPEN', 'DRAFT', 'MERGED', 'CLOSED'];
+export const VPCR_CONTENT_LANGUAGES: readonly VpcrContentLanguage[] = ['es', 'en'];
 
-/** Pull-request metadata for VPCR authoring. */
+export const VPCR_MAX_FILES = 10;
+export const VPCR_MAX_FILE_BYTES = 128 * 1024;
+export const VPCR_MAX_FILE_LINES = 1000;
+export const VPCR_MAX_PATH_LENGTH = 512;
+export const VPCR_MAX_COMMENTS = 50;
+export const VPCR_MAX_BODY_CHARS = 2000;
+export const VPCR_MAX_SUGGESTED_FIX_CHARS = 2000;
+export const VPCR_MAX_SUMMARY_CHARS = 1000;
+export const VPCR_LANGUAGE = 'JAVA';
+
 export interface VpcrPullRequest {
   readonly number: number | null;
   readonly title: string | null;
   readonly description: string | null;
   readonly author: string | null;
-  readonly state: string | null;
+  readonly state: VpcrPrState | null;
   readonly headBranch: string | null;
   readonly baseBranch: string | null;
 }
 
-/** File input containing original and/or modified content. */
 export interface VpcrFileInput {
   readonly path: string;
   readonly originalContent: string | null;
   readonly modifiedContent: string | null;
 }
 
-/** Anchor for an expected finding in the diff. */
 export interface VpcrExpectedFindingAnchorInput {
-  readonly side: VpcrSide | null;
-  readonly startLine: number | null;
-  readonly endLine: number | null;
-  readonly diffHash: string | null;
-  readonly fingerprint: string | null;
+  readonly side: VpcrSide;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly diffHash: string;
+  readonly fingerprint: string;
 }
 
-/** Expected finding that the teacher wants students to find. */
 export interface VpcrExpectedFindingInput {
-  readonly title: string | null;
-  readonly severity: VpcrSeverity | null;
-  readonly filePath: string | null;
-  readonly anchors: readonly VpcrExpectedFindingAnchorInput[] | null;
+  readonly title: string;
+  readonly severity: VpcrSeverity;
+  readonly filePath: string;
+  readonly anchors: readonly VpcrExpectedFindingAnchorInput[];
   readonly explanation: string | null;
 }
 
-/** Complete request to create/update VPCR challenge content. */
 export interface VpcrReviewChallengeRequest {
   readonly title: string | null;
   readonly statement: string | null;
   readonly pullRequest: VpcrPullRequest | null;
-  readonly conventions: readonly string[] | null;
-  readonly language: string | null;
-  readonly contentLanguage: string | null;
+  readonly conventions: readonly string[];
+  readonly language: string;
+  readonly contentLanguage: VpcrContentLanguage | null;
   readonly evaluationConfigRef: string | null;
   readonly lockVersion: number | null;
-  readonly files: readonly VpcrFileInput[] | null;
+  readonly files: readonly VpcrFileInput[];
   readonly expectedFindings: readonly VpcrExpectedFindingInput[] | null;
 }
 
-/** Comment input submitted by a student. */
 export interface VpcrReviewCommentInput {
   readonly filePath: string | null;
-  readonly targetType: VpcrTargetType | null;
+  readonly targetType: VpcrTargetType;
   readonly startLine: number | null;
   readonly endLine: number | null;
   readonly side: VpcrSide | null;
   readonly prPart: VpcrPrPart | null;
   readonly branchRole: VpcrBranchRole | null;
-  readonly severity: VpcrSeverity | null;
-  readonly body: string | null;
+  readonly severity: VpcrSeverity;
+  readonly body: string;
   readonly suggestedFix: string | null;
 }
 
-/** Complete submission request for a VPCR attempt. */
 export interface VpcrReviewSubmissionRequest {
   readonly summary: string | null;
-  readonly decision: VpcrDecision | null;
-  readonly comments: readonly VpcrReviewCommentInput[] | null;
+  readonly decision: VpcrDecision;
+  readonly comments: readonly VpcrReviewCommentInput[];
 }
 
-// ============================================================================
-// Response/Output Models
-// ============================================================================
-
-/** Validation problem for VPCR content. */
 export interface VpcrChallengeValidationProblem {
+  readonly index: number | null;
   readonly field: string | null;
   readonly message: string | null;
-  readonly code: string | null;
 }
 
-/** Anchor input for the anchor preview endpoint. */
 export interface VpcrAnchorInput {
-  readonly file_path: string | null;
-  readonly side: string | null;
-  readonly start_line: number | null;
-  readonly end_line: number | null;
+  readonly filePath: string;
+  readonly side: VpcrSide;
+  readonly startLine: number;
+  readonly endLine: number;
 }
 
-/** Anchor preview request (authoring content + anchor range). */
 export interface VpcrAnchorPreviewRequest {
   readonly content: VpcrReviewChallengeRequest;
   readonly anchor: VpcrAnchorInput;
 }
 
-/** Anchor preview response (diff_hash + fingerprint). */
 export interface VpcrAnchorPreviewResponse {
-  readonly diff_hash: string;
+  readonly diffHash: string;
   readonly fingerprint: string | null;
   readonly valid: boolean;
   readonly problems: readonly VpcrChallengeValidationProblem[];
 }
 
-/** Expected finding anchor in authoring response. */
 export interface VpcrExpectedFindingAnchor {
-  readonly side: string | null;
+  readonly side: VpcrSide | null;
   readonly startLine: number | null;
   readonly endLine: number | null;
   readonly diffHash: string | null;
@@ -154,98 +138,93 @@ export interface VpcrExpectedFindingAnchor {
   readonly stale: boolean | null;
 }
 
-/** Expected finding in authoring response. */
 export interface VpcrExpectedFindingResponse {
   readonly title: string | null;
-  readonly severity: string | null;
+  readonly severity: VpcrSeverity | null;
   readonly filePath: string | null;
-  readonly anchors: readonly VpcrExpectedFindingAnchor[] | null;
+  readonly anchors: readonly VpcrExpectedFindingAnchor[];
   readonly explanation: string | null;
 }
 
-/** Complete authoring response for VPCR challenge. */
 export interface VpcrReviewChallengeAuthoringResponse {
   readonly title: string | null;
   readonly statement: string | null;
   readonly language: string | null;
-  readonly contentLanguage: string | null;
+  readonly contentLanguage: VpcrContentLanguage | null;
   readonly pullRequest: VpcrPullRequest | null;
-  readonly conventions: readonly string[] | null;
-  readonly files: readonly VpcrFileInput[] | null;
+  readonly conventions: readonly string[];
+  readonly files: readonly VpcrFileInput[];
   readonly evaluationConfigRef: string | null;
   readonly contentVersionId: string | null;
   readonly versionNumber: number | null;
   readonly lockVersion: number | null;
   readonly status: VpcrContentStatus | null;
   readonly contentHash: string | null;
-  readonly diff_hash: string | null;
-  readonly problems: readonly VpcrChallengeValidationProblem[] | null;
-  readonly warnings: readonly VpcrChallengeValidationProblem[] | null;
-  readonly expectedFindings: readonly VpcrExpectedFindingResponse[] | null;
+  readonly diffHash: string | null;
+  readonly problems: readonly VpcrChallengeValidationProblem[];
+  readonly warnings: readonly VpcrChallengeValidationProblem[];
+  readonly expectedFindings: readonly VpcrExpectedFindingResponse[];
 }
 
-/** Diff line in preview/response. */
+export interface VpcrContentStatusResponse {
+  readonly contentReady: boolean;
+  readonly versionNumber: number | null;
+}
+
 export interface VpcrDiffLine {
-  readonly kind: VpcrDiffLineKind | null;
+  readonly kind: VpcrDiffLineKind;
   readonly oldLine: number | null;
   readonly newLine: number | null;
-  readonly content: string | null;
-  readonly noNewlineAtEndOfFile: boolean | null;
+  readonly content: string;
+  readonly noNewlineAtEndOfFile: boolean;
 }
 
-/** Hunk in diff structure. */
 export interface VpcrDiffHunk {
-  readonly oldStart: number | null;
-  readonly oldCount: number | null;
-  readonly newStart: number | null;
-  readonly newCount: number | null;
-  readonly lines: readonly VpcrDiffLine[] | null;
+  readonly oldStart: number;
+  readonly oldCount: number;
+  readonly newStart: number;
+  readonly newCount: number;
+  readonly lines: readonly VpcrDiffLine[];
 }
 
-/** File diff in preview/response. */
 export interface VpcrDiffFile {
-  readonly path: string | null;
-  readonly status: VpcrFileStatus | null;
-  readonly additions: number | null;
-  readonly deletions: number | null;
-  readonly hunks: readonly VpcrDiffHunk[] | null;
+  readonly path: string;
+  readonly status: VpcrFileStatus;
+  readonly additions: number;
+  readonly deletions: number;
+  readonly hunks: readonly VpcrDiffHunk[];
 }
 
-/** Preview response for VPCR authoring. */
 export interface VpcrReviewChallengePreviewResponse {
-  readonly files: readonly VpcrDiffFile[] | null;
-  readonly warnings: readonly string[] | null;
-  readonly diff_hash: string | null;
+  readonly files: readonly VpcrDiffFile[];
+  readonly warnings: readonly string[];
+  readonly diffHash: string | null;
 }
 
-/** Limits for student submission. */
 export interface VpcrSubmissionLimits {
-  readonly maxComments: number | null;
-  readonly maxBodyChars: number | null;
-  readonly maxSuggestedFixChars: number | null;
-  readonly maxSummaryChars: number | null;
+  readonly maxComments: number;
+  readonly maxBodyChars: number;
+  readonly maxSuggestedFixChars: number;
+  readonly maxSummaryChars: number;
 }
 
-/** Complete diff response for student. */
 export interface VpcrDiffResponse {
-  readonly files: readonly VpcrDiffFile[] | null;
+  readonly files: readonly VpcrDiffFile[];
 }
 
-/** Student-safe projection of VPCR content for an attempt. */
 export interface VpcrReviewContentStudentResponse {
   readonly contentVersionId: string | null;
   readonly title: string | null;
   readonly statement: string | null;
   readonly language: string | null;
-  readonly contentLanguage: string | null;
+  readonly contentLanguage: VpcrContentLanguage | null;
   readonly pullRequest: VpcrPullRequest | null;
-  readonly conventions: readonly string[] | null;
-  readonly severityScale: readonly string[] | null;
-  readonly limits: VpcrSubmissionLimits | null;
-  readonly diff: VpcrDiffResponse | null;
+  readonly conventions: readonly string[];
+  readonly severityScale: readonly VpcrSeverity[];
+  readonly limits: VpcrSubmissionLimits;
+  readonly diff: VpcrDiffResponse;
 }
 
-/** Student comment in submission response. */
 export interface VpcrReviewCommentResponse {
   readonly id: string | null;
   readonly position: number | null;
@@ -261,7 +240,6 @@ export interface VpcrReviewCommentResponse {
   readonly suggestedFix: string | null;
 }
 
-/** Complete submission response. */
 export interface VpcrReviewSubmissionResponse {
   readonly id: string | null;
   readonly submissionId: string | null;
@@ -270,69 +248,202 @@ export interface VpcrReviewSubmissionResponse {
   readonly decision: VpcrDecision | null;
   readonly submittedAt: string | null;
   readonly status: string | null;
-  readonly comments: readonly VpcrReviewCommentResponse[] | null;
-  readonly challenge_type: string | null;
+  readonly comments: readonly VpcrReviewCommentResponse[];
 }
 
-// ============================================================================
-// Convenience Types for Internal Use
-// ============================================================================
-
-/** Simplified file diff for UI rendering. */
-export interface VpcrFileDiffUi {
-  readonly path: string;
-  readonly status: VpcrFileStatus;
-  readonly additions: number;
-  readonly deletions: number;
-  readonly hunks: readonly VpcrHunkUi[];
-}
-
-/** Simplified hunk for UI rendering. */
-export interface VpcrHunkUi {
-  readonly oldStart: number;
-  readonly oldCount: number;
-  readonly newStart: number;
-  readonly newCount: number;
-  readonly lines: readonly VpcrLineUi[];
-}
-
-/** Simplified line for UI rendering with metadata. */
-export interface VpcrLineUi {
-  readonly kind: VpcrDiffLineKind;
-  readonly oldLine: number | null;
-  readonly newLine: number | null;
-  readonly content: string;
-  readonly noNewlineAtEndOfFile: boolean;
-}
-
-/** Simplified comment for UI form. */
-export interface VpcrCommentDraft {
-  readonly filePath: string;
-  readonly targetType: VpcrTargetType;
-  readonly startLine: number;
-  readonly endLine: number;
-  readonly side: VpcrSide;
-  readonly prPart: VpcrPrPart | null;
-  readonly branchRole: VpcrBranchRole | null;
-  readonly severity: VpcrSeverity;
-  readonly body: string;
-  readonly suggestedFix: string | null;
-}
-
-/** Form state for VPCR authoring. */
 export interface VpcrAuthoringForm {
   readonly title: string;
   readonly statement: string;
   readonly language: string;
-  readonly contentLanguage: string;
+  readonly contentLanguage: VpcrContentLanguage;
   readonly pullRequest: VpcrPullRequest;
   readonly conventions: readonly string[];
+  readonly evaluationConfigRef: string;
   readonly files: readonly VpcrFileInput[];
 }
 
-/** Form state for VPCR submission. */
-export interface VpcrSubmissionForm {
-  readonly summary: string;
-  readonly decision: VpcrDecision;
-  readonly comments: readonly VpcrCommentDraft[];
+export interface VpcrExpectedFindingDraft {
+  readonly id: string;
+  readonly title: string;
+  readonly severity: VpcrSeverity;
+  readonly filePath: string;
+  readonly explanation: string;
+  readonly anchors: readonly VpcrExpectedFindingAnchorInput[];
 }
+
+export interface VpcrCommentDraft {
+  readonly targetType: VpcrTargetType;
+  readonly filePath: string;
+  readonly side: VpcrSide;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly prPart: VpcrPrPart;
+  readonly branchRole: VpcrBranchRole | null;
+  readonly severity: VpcrSeverity;
+  readonly body: string;
+  readonly suggestedFix: string;
+}
+
+export const VPCR_COMMENT_DEFAULT: VpcrCommentDraft = {
+  targetType: 'FILE',
+  filePath: '',
+  side: 'NEW',
+  startLine: 1,
+  endLine: 1,
+  prPart: 'GENERAL',
+  branchRole: null,
+  severity: 'MAJOR',
+  body: '',
+  suggestedFix: '',
+};
+export const isVpcrDecision = (value: unknown): value is VpcrDecision =>
+  typeof value === 'string' && (VPCR_DECISIONS as readonly string[]).includes(value);
+
+export const isVpcrSeverity = (value: unknown): value is VpcrSeverity =>
+  typeof value === 'string' && (VPCR_SEVERITIES as readonly string[]).includes(value);
+
+export const isVpcrSide = (value: unknown): value is VpcrSide =>
+  typeof value === 'string' && (VPCR_SIDES as readonly string[]).includes(value);
+
+export const isVpcrTargetType = (value: unknown): value is VpcrTargetType =>
+  typeof value === 'string' && (VPCR_TARGET_TYPES as readonly string[]).includes(value);
+
+export const isVpcrPrPart = (value: unknown): value is VpcrPrPart =>
+  typeof value === 'string' && (VPCR_PR_PARTS as readonly string[]).includes(value);
+
+export const isVpcrBranchRole = (value: unknown): value is VpcrBranchRole =>
+  typeof value === 'string' && (VPCR_BRANCH_ROLES as readonly string[]).includes(value);
+
+export const isVpcrPrState = (value: unknown): value is VpcrPrState =>
+  typeof value === 'string' && (VPCR_PR_STATES as readonly string[]).includes(value);
+
+export const normalizeLineEndings = (value: string | null): string | null =>
+  value === null ? null : value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+export const vpcrFileByteLength = (value: string | null): number =>
+  value === null ? 0 : new TextEncoder().encode(value).length;
+
+export const vpcrFileLineCount = (value: string | null): number => {
+  const normalized = normalizeLineEndings(value);
+  if (!normalized) return 0;
+  const parts = normalized.split('\n');
+  return normalized.endsWith('\n') ? Math.max(0, parts.length - 1) : parts.length;
+};
+
+export const isVpcrFileChanged = (file: VpcrFileInput): boolean =>
+  normalizeLineEndings(file.originalContent) !== normalizeLineEndings(file.modifiedContent);
+
+export const isSafeVpcrPath = (path: string): boolean => {
+  const trimmed = path.trim();
+  if (!trimmed || trimmed.length > VPCR_MAX_PATH_LENGTH) return false;
+  if (trimmed.startsWith('/') || /^[A-Za-z]:/.test(trimmed) || trimmed.includes('\\')) return false;
+  if (trimmed.split('/').some(part => part === '' || part === '.' || part === '..')) return false;
+  return trimmed.toLowerCase().endsWith('.java');
+};
+
+export interface VpcrFileProblem {
+  readonly path: string;
+  readonly message: string;
+}
+
+export const vpcrFileProblems = (files: readonly VpcrFileInput[]): readonly VpcrFileProblem[] => {
+  const problems: VpcrFileProblem[] = [];
+  if (files.length === 0) problems.push({ path: '', message: 'vpcr.validation.filesRequired' });
+  if (files.length > VPCR_MAX_FILES)
+    problems.push({ path: '', message: 'vpcr.validation.filesLimit' });
+  const paths = new Set<string>();
+  for (const file of files) {
+    if (!isSafeVpcrPath(file.path)) {
+      problems.push({ path: file.path, message: 'vpcr.validation.invalidPath' });
+    } else if (paths.has(file.path)) {
+      problems.push({ path: file.path, message: 'vpcr.validation.duplicatePath' });
+    }
+    paths.add(file.path);
+    if (file.originalContent === null && file.modifiedContent === null) {
+      problems.push({ path: file.path, message: 'vpcr.validation.fileContentRequired' });
+    }
+    if (
+      vpcrFileByteLength(file.originalContent) > VPCR_MAX_FILE_BYTES ||
+      vpcrFileByteLength(file.modifiedContent) > VPCR_MAX_FILE_BYTES
+    ) {
+      problems.push({ path: file.path, message: 'vpcr.validation.fileBytes' });
+    }
+    if (
+      vpcrFileLineCount(file.originalContent) > VPCR_MAX_FILE_LINES ||
+      vpcrFileLineCount(file.modifiedContent) > VPCR_MAX_FILE_LINES
+    ) {
+      problems.push({ path: file.path, message: 'vpcr.validation.fileLines' });
+    }
+  }
+  return problems;
+};
+
+export const vpcrReadyProblems = (
+  files: readonly VpcrFileInput[],
+  findings: readonly VpcrExpectedFindingDraft[],
+  hasCurrentPreview: boolean,
+): readonly string[] => {
+  const problems = vpcrFileProblems(files).map(problem => problem.message);
+  if (!files.some(isVpcrFileChanged)) problems.push('vpcr.validation.fileChangeRequired');
+  if (!hasCurrentPreview) problems.push('vpcr.validation.previewRequired');
+  const validFinding = findings.some(
+    finding =>
+      finding.title.trim() &&
+      finding.filePath.trim() &&
+      finding.anchors.length > 0 &&
+      finding.anchors.every(anchor => anchor.diffHash && anchor.fingerprint),
+  );
+  if (!validFinding) problems.push('vpcr.validation.findingRequired');
+  return [...new Set(problems)];
+};
+
+export const toVpcrCommentInput = (draft: VpcrCommentDraft): VpcrReviewCommentInput =>
+  draft.targetType === 'FILE'
+    ? {
+        filePath: draft.filePath,
+        targetType: 'FILE',
+        startLine: draft.startLine,
+        endLine: draft.endLine,
+        side: draft.side,
+        prPart: null,
+        branchRole: null,
+        severity: draft.severity,
+        body: draft.body,
+        suggestedFix: draft.suggestedFix.trim() || null,
+      }
+    : {
+        filePath: null,
+        targetType: 'PR_MESSAGE',
+        startLine: null,
+        endLine: null,
+        side: null,
+        prPart: draft.prPart,
+        branchRole: draft.prPart === 'BRANCH' ? draft.branchRole : null,
+        severity: draft.severity,
+        body: draft.body,
+        suggestedFix: draft.suggestedFix.trim() || null,
+      };
+
+export const vpcrCommentProblems = (
+  draft: VpcrCommentDraft,
+  limits: VpcrSubmissionLimits,
+): readonly string[] => {
+  const problems: string[] = [];
+  if (!draft.body.trim()) problems.push('vpcr.validation.commentBodyRequired');
+  if (draft.body.length > limits.maxBodyChars) problems.push('vpcr.validation.commentBodyLimit');
+  if (draft.suggestedFix.length > limits.maxSuggestedFixChars)
+    problems.push('vpcr.validation.suggestedFixLimit');
+  if (draft.targetType === 'FILE') {
+    if (!draft.filePath.trim()) problems.push('vpcr.validation.fileRequired');
+    if (!Number.isInteger(draft.startLine) || draft.startLine < 1)
+      problems.push('vpcr.validation.startLineRequired');
+    if (!Number.isInteger(draft.endLine) || draft.endLine < draft.startLine)
+      problems.push('vpcr.validation.endLineRequired');
+    if (!isVpcrSide(draft.side)) problems.push('vpcr.validation.sideRequired');
+  } else {
+    if (!isVpcrPrPart(draft.prPart)) problems.push('vpcr.validation.prPartRequired');
+    if (draft.prPart === 'BRANCH' && !isVpcrBranchRole(draft.branchRole))
+      problems.push('vpcr.validation.branchRoleRequired');
+  }
+  return problems;
+};

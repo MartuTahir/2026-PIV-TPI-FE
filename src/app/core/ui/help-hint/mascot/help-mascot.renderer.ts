@@ -26,6 +26,11 @@ export interface MascotRenderer {
    * @returns the clip roles the model can play, or `null` when it could not be loaded
    */
   setPet(kind: string, spec: PetSpec): Promise<ReadonlySet<ClipRole> | null>;
+  /**
+   * Downloads and keeps the model of a pet without showing it, so the first `setPet` does not
+   * wait for the download. Never rejects: a model that cannot be loaded is tried again later.
+   */
+  preload(spec: PetSpec): Promise<void>;
   /** Scene units per CSS pixel for a stage of that height (the stage is 1.6 units tall). */
   unitsPerPixel(areaHeight: number): number;
   /** Draws one frame. `time` and `delta` are in seconds. */
@@ -103,7 +108,8 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
   let width = 1;
   let height = 1;
 
-  function load(url: string): Promise<Loaded> {
+  /** The downloaded model of a url, kept so each file is fetched once. */
+  function download(url: string): Promise<GLTF> {
     let pending = cache.get(url);
     if (!pending) {
       pending = loader.loadAsync(url);
@@ -111,7 +117,11 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
       // A failed load must not be remembered: the file may appear later (merged assets).
       void pending.catch(() => cache.delete(url));
     }
-    return pending.then(gltf => ({
+    return pending;
+  }
+
+  function load(url: string): Promise<Loaded> {
+    return download(url).then(gltf => ({
       object: skeletonUtils.clone(gltf.scene),
       clips: gltf.animations,
     }));
@@ -189,6 +199,14 @@ export async function createThreeRenderer(canvas: HTMLCanvasElement): Promise<Ma
   }
 
   return {
+    async preload(spec): Promise<void> {
+      if (spec.url === null) return;
+      try {
+        await download(spec.url);
+      } catch {
+        // Nothing to do: `setPet` asks again, and shows no mascot if the model still fails.
+      }
+    },
     async setPet(petKind, spec): Promise<ReadonlySet<ClipRole> | null> {
       const mine = ++token;
       let loaded: Loaded;

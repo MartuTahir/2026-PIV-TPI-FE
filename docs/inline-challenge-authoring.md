@@ -11,13 +11,16 @@ Backend counterpart: 2026-P4-BE/tpi-practical-challenge#346.
 `creatablePracticalTypes(language)` (`practical-challenges.models.ts`) returns the types of
 `creatableTypesFor(language)` followed by the two inline ones:
 
-| Language  | Types offered, in order                                                                  |
-| --------- | ---------------------------------------------------------------------------------------- |
-| Java      | Algorithms, bug fixing, refactoring, architecture modeling, bug hunting, code completion |
-| SQL       | SQL query, bug hunting, code completion                                                  |
-| Any other | Algorithms, bug hunting, code completion                                                 |
+| Language   | Types offered, in order                                                                  |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| Java       | Algorithms, bug fixing, refactoring, architecture modeling, bug hunting, code completion |
+| SQL        | SQL query, bug hunting, code completion                                                  |
+| TypeScript | Algorithms, bug fixing, refactoring, bug hunting, code completion                        |
+| Any other  | Algorithms, bug hunting, code completion                                                 |
 
-Bug fixing, refactoring and architecture modeling stay Java-only; SQL keeps the SQL query first.
+Architecture modeling stays Java-only. Bug fixing and refactoring are offered in Java and TypeScript (JavaScript
+refactoring where its analyzer is wired; JavaScript bug fixing is off by default). The backend catalog is the source of
+truth for which pairs exist, so this table follows it. SQL keeps the SQL query first.
 The same list feeds the creation page selector and the hand-off selector of the setup page. When
 the language changes and no longer offers the chosen type, the form falls back to the first type
 it offers.
@@ -89,11 +92,8 @@ comments, each in an accent of the theme mixed with its text color, see `ui/code
   reference lines (`BugLineMarkerComponent`, see "Marking lines" below) or turns selected fragments
   into blanks and configures each one in `InlineBlankModalComponent` (correct answer plus wrong
   options or accepted answers, one per line; removing a blank asks first, in the same dialog).
-<<<<<<< HEAD
-=======
   Besides the stepper and the actions bar, the editor tools switch between the steps from the same
   spot: «Editar código» on _Respuesta_, «Marcar bugs» or «Marcar huecos» on _Código_.
->>>>>>> origin/develop
   The save works from either step: there is no review step and no student preview. The statement
   is edited in `InlineStatementModalComponent` and saved right away with its own PATCH; the code
   and the key are committed together by the save, which then leaves the page for where the setup

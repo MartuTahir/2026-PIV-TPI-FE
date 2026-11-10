@@ -79,11 +79,7 @@ describe('QuizScoreFooterComponent', () => {
     expect(scoreTone(9999, 10000, true)).toBe('success');
   });
 
-<<<<<<< HEAD
-  it('lays the controls out in one row: exit, navigation, random order, score, split, save', () => {
-=======
   it('lays the controls out in one row: exit, navigation, draw, random order, score, split, save', () => {
->>>>>>> origin/develop
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
       child.tagName === 'GENERIC-SEGMENTED' || child.classList.contains('footer-control-with-help')

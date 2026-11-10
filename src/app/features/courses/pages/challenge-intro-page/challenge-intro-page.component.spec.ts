@@ -478,14 +478,6 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
-<<<<<<< HEAD
-    it('allows a normal attempt past its free ones, paying with a life', () => {
-      setHistory([own({ attemptsLeft: 0 }, ['FAILED', 'FAILED', 'FAILED'])]);
-      expect(page().exhausted()).toBe(false);
-      expect(startButton().disabled).toBe(false);
-      expect(root().textContent).toContain('Intentos que no consumen vidas');
-      expect(fact('attempts')).toBe('0');
-=======
     it('keeps a normal challenge open when the free attempts are spent, warning the next one risks a life', () => {
       setHistory([own({}, ['FAILED', 'FAILED', 'FAILED'])]);
 
@@ -610,13 +602,10 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().running()).toBe(true);
       expect(page().correctionBlocksStart()).toBe(false);
       expect(startButton().disabled).toBe(false);
->>>>>>> origin/develop
       startButton().click();
       expect(open).toHaveBeenCalledTimes(1);
     });
 
-<<<<<<< HEAD
-=======
     it('treats a completed challenge as approved even without a verdict', () => {
       setHistory([
         own({ attemptsLeft: 0, status: 'COMPLETED', verdict: null }, [
@@ -658,7 +647,6 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
->>>>>>> origin/develop
     it('blocks an exam when every attempt is used: it never pays with a life', () => {
       fixture.componentRef.setInput('nodeType', 'boss');
       fixture.detectChanges();
@@ -679,8 +667,6 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().exhausted()).toBe(true);
     });
 
-<<<<<<< HEAD
-=======
     it('uses the gate exam kind over the node type in the route', async () => {
       gateAnswer.next({
         eligible: true,
@@ -697,7 +683,6 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(true);
     });
 
->>>>>>> origin/develop
     it('uses the node exam allowance over the challenge attempt count', () => {
       fixture.componentRef.setInput('nodeType', 'boss');
       fixture.componentRef.setInput('nodeAllowedRetries', '0');
@@ -729,6 +714,21 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().canStart()).toBe(false);
       expect(startButton().disabled).toBe(true);
       expect(root().textContent).toContain('Abrí el desafío desde el mapa');
+    });
+
+    it('offers a visible way to the course map when the route misses the node', () => {
+      fixture.componentRef.setInput('nodeId', undefined);
+      fixture.detectChanges();
+
+      const map = root().querySelector<HTMLAnchorElement>('[data-intro-map]');
+      expect(map).not.toBeNull();
+      expect(map?.closest('.actions')).not.toBeNull();
+      expect(map?.textContent).toContain('Ir al mapa del curso');
+      expect(map?.getAttribute('href')).toBe('/courses/course-1/general');
+    });
+
+    it('does not offer the map link when the route carries the node context', () => {
+      expect(root().querySelector('[data-intro-map]')).toBeNull();
     });
 
     it('says to open from the map instead of warning about a life when the route misses the node', () => {

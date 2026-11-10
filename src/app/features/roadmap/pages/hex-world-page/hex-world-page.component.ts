@@ -155,6 +155,7 @@ import { MarketAccessComponent } from '../../ui/market-access/market-access.comp
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
 import type { StudentChestStatus } from '../../domain/chest-game';
+import { RewardChestStatus } from '../../data-access/chest-game/reward-chest-status';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -164,13 +165,10 @@ import {
   ProfessorCharacterService,
   type ProfessorCharacter,
 } from '../../data-access/professor-character/professor-character.service';
-<<<<<<< HEAD
-=======
 import {
   customProfessorLines,
   defaultProfessorGreeting,
 } from '../../domain/npc/professor-greeting';
->>>>>>> origin/develop
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
@@ -395,6 +393,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly professorCharacterService = inject(ProfessorCharacterService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
+  /** The fresh canvas a rebuild swapped in for the template's one, which then holds a lost context. */
+  private freshCanvas: HTMLCanvasElement | null = null;
 
   readonly aid = signal('');
   protected readonly courseProfessors = signal<ProfessorCharacter[]>([]);
@@ -582,13 +582,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.i18n.lang();
       const { npc, step } = talk;
       if (npc.role === 'professor') {
-<<<<<<< HEAD
-        const text = npc.currentLine ?? this.i18n.t('courses.harbor.hud.defaultGreeting');
-        const profName = npc.professor?.professorName ?? npc.character.displayName;
-=======
         const profName = npc.professor?.professorName ?? npc.character.displayName;
         const text = npc.currentLine ?? defaultProfessorGreeting(this.i18n, profName);
->>>>>>> origin/develop
         const displayName = profName
           ? this.i18n.t('courses.harbor.hud.professorPrefix', { name: profName })
           : this.i18n.t(npc.character.name);
@@ -628,19 +623,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private chestOpener: HTMLElement | null = null;
 
   private readonly chestGame = inject(CHEST_GAME);
-  protected readonly chestStatus = signal<StudentChestStatus | null>(null);
+  private readonly chestStatusState = new RewardChestStatus();
+  protected readonly chestStatus = this.chestStatusState.status;
+
+  private syncRewardChestAvailability(): void {
+    this.world3d.setRewardChestAvailable(
+      this.isStudentSession() &&
+        this.chestStatusState.availableAt(this.chestNow()) &&
+        !this.chestCourseId() &&
+        !this.inShop(),
+    );
+  }
 
   private async refreshChestStatus(courseId: string): Promise<void> {
-    try {
-      const status = await this.chestGame.getStatus(courseId);
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(status);
-        this.scheduleChestRefresh(courseId, status);
-      }
-    } catch {
-      if (!this.worldPageDestroyed && this.aid() === courseId) {
-        this.chestStatus.set(null);
-      }
+    if (this.worldPageDestroyed || this.aid() !== courseId) return;
+    this.chestNow.set(Date.now());
+    const status = await this.chestStatusState.refresh(courseId, () =>
+      this.chestGame.getStatus(courseId),
+    );
+    if (status && !this.worldPageDestroyed && this.aid() === courseId) {
+      this.scheduleChestRefresh(courseId, status);
     }
   }
 
@@ -730,6 +732,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const opener = this.chestOpener;
     this.chestOpener = null;
     if (opener?.isConnected) opener.focus();
+  }
+
+  protected markChestStarted(): void {
+    this.chestStatusState.invalidate();
   }
 
   protected celebrateChest(): void {
@@ -1457,14 +1463,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    effect(() => this.syncRewardChestAvailability());
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
     });
     effect(() => {
       const courseId = this.isStudentSession() ? this.aid() : '';
+      untracked(() => this.chestStatusState.select(courseId || null));
       if (!courseId) {
-        untracked(() => this.chestStatus.set(null));
         return;
       }
       void this.refreshChestStatus(courseId);
@@ -1616,12 +1623,29 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // The ring and the camera trip belong to the world that is going away.
     this.cancelCelebrations();
     this.world3d.destroy();
+    this.replaceCanvas();
     // Going through a portal rebuilds the world: the portal just crossed is not near anymore
     this.nearPortal.set(null);
     this.worldReady.set(false);
     this.loading.set(true);
     this.error.set('');
     void this.initWorld();
+  }
+
+  /** Canvas the world is drawn on. */
+  private worldCanvas(): HTMLCanvasElement {
+    return this.freshCanvas ?? this.cv().nativeElement;
+  }
+
+  /**
+   * Swaps the canvas for a fresh copy: the teardown forces the loss of its WebGL context, and a
+   * canvas only hands that lost context back, so the next renderer could not start on it.
+   */
+  private replaceCanvas(): void {
+    const current = this.worldCanvas();
+    const fresh = current.cloneNode(false) as HTMLCanvasElement;
+    current.replaceWith(fresh);
+    this.freshCanvas = fresh;
   }
 
   /** Route id/section/biome/roadmap the world is drawn from, with the snapshot as fallback. */
@@ -1712,7 +1736,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     void completeWorldInitialization(
       this.world3d.init(
-        this.cv().nativeElement,
+        this.worldCanvas(),
         this.layout,
         avatarSpec,
         {
@@ -1741,6 +1765,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       ),
       () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
+        this.syncRewardChestAvailability();
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
         if (savedPos) {
@@ -2938,23 +2963,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const npc = this.world3d.startDialogue();
     if (!npc) return;
     if (npc.role === 'professor') {
-<<<<<<< HEAD
-      const prof = npc.professor;
-      const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
-      const defaultDialogue = prof?.professorName
-        ? this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: prof.professorName })
-        : this.i18n.t('courses.harbor.hud.defaultGreeting');
-      const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
-      const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
-      npc.currentLine = currentLine;
-=======
       // Only the lines the professor wrote are kept as text: the default greeting (also when it
       // was stored translated by an older version) is left undefined so `dialogue()` translates it
       // into the active language, and follows a language change while the box is open.
       const custom = customProfessorLines(npc.professor?.dialogues, npc.professor?.professorName);
       npc.currentLine =
         custom.length > 0 ? custom[Math.floor(Math.random() * custom.length)] : undefined;
->>>>>>> origin/develop
     }
     this.audio.playClick();
     this.handedAnnex.set(null);
@@ -3243,6 +3257,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.chestStatusState.select(null);
     this.closeFeedback();
     this.cancelFeedbackRead.complete();
     this.stageMusic.stop();

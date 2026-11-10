@@ -1,11 +1,3 @@
-<<<<<<< HEAD
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router } from '@angular/router';
-
-import {
-  GenericBadge,
-  GenericEmptyState,
-=======
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -18,7 +10,6 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericSearchField,
->>>>>>> origin/develop
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -28,20 +19,14 @@ import {
   type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-<<<<<<< HEAD
-import { I18nPort, TPipe } from '../../../../core/i18n';
-=======
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { foldText } from '../../../../core/utils/fold-text';
->>>>>>> origin/develop
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { challengeSubmissions } from '../../data-access/cohort-grades.view';
-<<<<<<< HEAD
-=======
 import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
 import {
   PendingCorrection,
@@ -49,7 +34,6 @@ import {
   PendingScope,
   pendingReviewCommands,
 } from '../../data-access/pending-corrections.service';
->>>>>>> origin/develop
 
 /** Rows the table shows per page: the list standard. */
 const TABLE_PAGE_SIZE = 10;
@@ -64,14 +48,10 @@ const TABLE_PAGE_SIZE = 10;
   imports: [
     ErrorStateComponent,
     GenericBadge,
-<<<<<<< HEAD
-    GenericEmptyState,
-=======
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericSearchField,
->>>>>>> origin/develop
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -107,42 +87,6 @@ const TABLE_PAGE_SIZE = 10;
             />
           }
           @default {
-<<<<<<< HEAD
-            <generic-table
-              [caption]="'courses.submissions.caption' | t"
-              [columns]="columns()"
-              [rows]="tableRows()"
-              rowKey="id"
-              [pageSize]="tablePageSize"
-              [paginationLabels]="paginationLabels()"
-              [rangeLabel]="rangeLabel"
-              [searchable]="true"
-              [searchPlaceholder]="'courses.submissions.search' | t"
-              [emptyMessage]="'courses.submissions.noMatch' | t"
-              [actions]="actions()"
-              [actionsHeader]="'courses.submissions.actions' | t"
-              actionsMode="buttons"
-              (actionClick)="open($event.row)"
-              (rowClick)="open($event)"
-            >
-              <!-- The cell template gets the whole row, not the value of the cell. -->
-              <ng-template genericTableCell="submitted" let-row>
-                <generic-badge tone="primary" size="sm">{{ row['submitted'] }}</generic-badge>
-              </ng-template>
-              <ng-template genericTableCell="passed" let-row>
-                <generic-badge tone="success" size="sm">{{ row['passed'] }}</generic-badge>
-              </ng-template>
-              <ng-template genericTableCell="pending" let-row>
-                <generic-badge
-                  [tone]="pendingTone(row)"
-                  [appearance]="row['pending'] ? 'soft' : 'outline'"
-                  size="sm"
-                >
-                  {{ row['pending'] }}
-                </generic-badge>
-              </ng-template>
-            </generic-table>
-=======
             <!-- The kit search field in the table's own size and place, with the pending button beside it. -->
             <div class="table-area">
               <div class="toolbar-row">
@@ -181,6 +125,7 @@ const TABLE_PAGE_SIZE = 10;
                 } @else {
                   <generic-table
                     [caption]="'courses.submissions.queue.caption' | t"
+                    [searchable]="false"
                     [columns]="pendingColumns()"
                     [rows]="pendingRows()"
                     rowKey="id"
@@ -203,6 +148,7 @@ const TABLE_PAGE_SIZE = 10;
               } @else {
                 <generic-table
                   [caption]="'courses.submissions.caption' | t"
+                  [searchable]="false"
                   [columns]="columns()"
                   [rows]="tableRows()"
                   rowKey="id"
@@ -235,7 +181,6 @@ const TABLE_PAGE_SIZE = 10;
                 </generic-table>
               }
             </div>
->>>>>>> origin/develop
           }
         }
       </div>
@@ -248,8 +193,6 @@ const TABLE_PAGE_SIZE = 10;
     }
     .submissions {
       min-width: 0;
-<<<<<<< HEAD
-=======
       display: flex;
       flex-direction: column;
       gap: var(--space-3);
@@ -269,7 +212,6 @@ const TABLE_PAGE_SIZE = 10;
     .search {
       flex: 1 1 15rem;
       max-width: 22.5rem;
->>>>>>> origin/develop
     }
   `,
 })
@@ -343,20 +285,6 @@ export class CohortSubmissionsPageComponent {
     return [{ id: 'tracking', label: this.i18n.t('courses.submissions.tracking') }];
   });
 
-<<<<<<< HEAD
-  readonly tableRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
-    return (this.challenges() ?? []).map(challenge => ({
-      id: challenge.challengeId,
-      challenge: challenge.title,
-      type: this.i18n.t(`courses.submissions.types.${challenge.contentType ?? 'unknown'}`),
-      submitted: challenge.submitted,
-      passed: challenge.passed,
-      pending: challenge.pendingCorrection,
-    }));
-  });
-
-=======
   /** Text of the search field: it narrows the challenges, or the pending attempts, whichever is shown. */
   readonly search = signal('');
 
@@ -490,7 +418,6 @@ export class CohortSubmissionsPageComponent {
     });
   }
 
->>>>>>> origin/develop
   /** Pending corrections call for attention; none at all stays quiet. */
   pendingTone(row: GenericTableRow): 'gold' | 'neutral' {
     return row['pending'] ? 'gold' : 'neutral';

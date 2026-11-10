@@ -353,6 +353,36 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(page.listTotal()).toBe(1);
   });
 
+  it('asks for the size the professor picks, from the first page', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(isGoalsPageRequest).flush({
+      content: sampleGoals,
+      page: { size: 6, number: 0, totalElements: 121, totalPages: 21 },
+    });
+    await settle();
+    const page = fixture.componentInstance;
+    expect(page.pageSizeOptions()).toEqual([6, 12, 24]);
+    page.onPageChange(4);
+    fixture.detectChanges();
+    http.expectOne(isGoalsPageRequest).flush({
+      content: sampleGoals,
+      page: { size: 6, number: 4, totalElements: 121, totalPages: 21 },
+    });
+    await settle();
+
+    page.setPageSize(12);
+    fixture.detectChanges();
+    const picked = http.expectOne(isGoalsPageRequest);
+    expect(picked.request.params.get('size')).toBe('12');
+    expect(picked.request.params.get('page')).toBe('0');
+    picked.flush({
+      content: sampleGoals,
+      page: { size: 12, number: 0, totalElements: 121, totalPages: 11 },
+    });
+    await settle();
+    expect(page.pageSize()).toBe(12);
+  });
+
   it('filters by status from the filters popover on the server', async () => {
     await renderAs('PROFESSOR');
     http

@@ -1,10 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
-<<<<<<< HEAD
-=======
   DestroyRef,
->>>>>>> origin/develop
   booleanAttribute,
   inject,
   input,
@@ -109,17 +106,12 @@ export class CohortMaterialCreatePageComponent {
     const publication = sectionId
       ? this.contentService.publish(cohortId, draft, sectionId)
       : this.contentService.publish(cohortId, draft);
-<<<<<<< HEAD
-    publication.subscribe({
-      next: () => this.goBack(),
-=======
     // The upload is a chain (create, send the bytes, confirm). It is not tied to the page: cutting
     // it off when the person leaves would leave the material created and never confirmed.
     publication.subscribe({
       next: () => {
         if (!this.destroyRef.destroyed) this.goBack();
       },
->>>>>>> origin/develop
       error: (error: unknown) => {
         const message = contentErrorMessage(error, this.i18n);
         if (this.destroyRef.destroyed) {

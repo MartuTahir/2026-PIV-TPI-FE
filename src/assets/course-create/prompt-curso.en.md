@@ -2,11 +2,6 @@
 
 You will create a JSON file that describes a complete course for the TPI platform: subject, cohort, units, sections, materials, quizzes and challenges. The file is imported as it is.
 
-<<<<<<< HEAD
-## What to return
-
-- Return **only** the valid JSON. Nothing before or after it: no explanations, no comments, no Markdown code fence.
-=======
 ## How to work: an interview first, then the JSON
 
 **Do not generate any JSON until the interview is finished.** The attached template is a format model only: its texts (`Programación IV`, `Cohorte 2027`, dates, units, challenges) are examples and are **never** used as the content of the course.
@@ -25,24 +20,16 @@ You will create a JSON file that describes a complete course for the TPI platfor
 ## What to return (the final answer)
 
 - In the final answer return **only** the valid JSON. Nothing before or after it: no explanations, no comments, no Markdown code fence. This rule applies to that message only; during the interview, talk normally.
->>>>>>> origin/develop
 - Use the same structure and keys as the attached template `plantilla-curso.en.json`.
 - The keys are in English, exactly as in the template. Do not translate them or invent new keys.
 
 ## Rules
 
 1. **Format**: `"format": "tpi.course-create/v1"`, exactly that value.
-<<<<<<< HEAD
-2. **Dates**: `YYYY-MM-DD` (for example `2027-03-01`). They must exist in the calendar. `endDate` is after `startDate`. `enrollmentStartDate` is not after `enrollmentDeadline`.
-3. **Times**: `HH:mm` on a 24-hour clock (for example `19:00`). `endTime` is after `startTime`.
-4. **References** (`ref`): short and unique across the whole document, letters, digits, hyphen and underscore only, up to 32 characters. Use `u1` for units, `u1s1` for sections, `m1` for materials, `c1` for quizzes, `qz1` for quiz questions, `d1` for challenges and `tq1` for theoretical questions.
-5. **Materials** (`type`): only `LINK`, `VIDEO_EXTERNAL` or `GITHUB_REPO`. URLs start with `https://`. A `GITHUB_REPO` points to `github.com`.
-=======
 2. **Dates**: `YYYY-MM-DD` (for example `2027-03-01`). They must exist in the calendar. `endDate` is after `startDate`. `enrollmentStartDate` is not after `enrollmentDeadline`. **The cohort `startDate` cannot be earlier than today**: if you do not know the date of today, ask for it; if the teacher gives a date already past, warn them and ask for another.
 3. **Times**: `HH:mm` on a 24-hour clock (for example `19:00`). `endTime` is after `startTime`.
 4. **References** (`ref`): short and unique across the whole document, letters, digits, hyphen and underscore only, up to 32 characters. Use `u1` for units, `u1s1` for sections, `m1` for materials, `c1` for quizzes, `qz1` for quiz questions, `d1` for challenges and `tq1` for theoretical questions.
 5. **Materials** (`type`): only `LINK`, `VIDEO_EXTERNAL` or `GITHUB_REPO`. URLs start with `https://`. A `GITHUB_REPO` points to a **public** `github.com` repository (`https://github.com/owner/repo`); private repositories cannot be imported, the teacher adds them later from the course page.
->>>>>>> origin/develop
 6. **Files**: files the teacher will upload later go in the section's `pendingFiles`. Never as a material with a URL.
 7. **Theoretical challenges** (`type`: `THEORETICAL`): at least one question. Each question has a `type`:
    - `MULTIPLE_CHOICE`: at least two `options`, at least one with `"correct": true`.
@@ -63,19 +50,11 @@ You will create a JSON file that describes a complete course for the TPI platfor
      - `persistence` `h2` only with the `spring-boot-jpa-h2` stack. `aspnet-core-efcore-sqlite` never goes with `h2`.
      - A `frontend` other than `none` only with `JAVA` or `CSHARP`.
    - The C# stacks exist: `aspnet-core` and `aspnet-core-efcore-sqlite`, with `language` `CSHARP` and the technology `csharp`.
+   - Practical challenges are only created if the course has its GitHub organization linked, which is done from the course settings after the course is created; otherwise they stay pending until it is linked and the import is retried.
 9. **Challenge values**: `difficulty` is `BASIC`, `MEDIUM` or `ADVANCED`. `retries` is an integer at least 0. `approvalThreshold` is between 0 and 100.
 10. **Cohort**: `visibility` is `PUBLIC` or `PRIVATE`. `modality` is `PRESENTIAL`, `VIRTUAL` or `HYBRID`. `color` has the form `#RRGGBB`. `professors` are email addresses. `aiEnabled` is `true` or `false`.
 11. **No HTML**: no text contains tags or a `<` character. Write plain text.
 12. **No credentials**: do not include tokens, passwords or access keys.
-<<<<<<< HEAD
-13. **Maximum lengths**: names and titles up to 200 characters, descriptions up to 2000, long descriptions up to 10000, statements up to 20000. Cohort short descriptions up to 150 characters.
-
-## What I need from you
-
-Use the course description below to complete the JSON. If a required value is missing, invent a reasonable one that fits the template.
-
-[PASTE THE COURSE SYLLABUS HERE: subject, goals, units, topics, materials, assessments and cohort dates]
-=======
 13. **Maximum lengths**: names and titles up to 200 characters, descriptions up to 2000, long descriptions up to 10000, statements up to 20000. **Cohort exceptions**: `displayName` up to 50 characters, `shortDescription` up to 150, `longDescription` up to 1500 and `classroom` up to 200. A question text up to 1000 characters and an option up to 500.
 14. **Capacity**: `maxStudents` is an integer between 1 and 350.
 15. **Unit, section, and challenge names**: at least 3 characters.
@@ -88,4 +67,3 @@ Use the course description below to complete the JSON. If a required value is mi
 If the teacher pasted their syllabus below, use it as a starting point and ask only for what is missing; if not, start the interview from the subject. Do not use the template's texts as if they were the course.
 
 [PASTE THE COURSE SYLLABUS HERE (optional): subject, goals, units, topics, materials, assessments and cohort dates]
->>>>>>> origin/develop

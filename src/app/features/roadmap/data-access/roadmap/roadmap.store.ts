@@ -30,6 +30,9 @@ import {
   MaterialChoices,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
+  type AiMode,
+  type AgentLevel,
   NewSection,
   PrerequisiteMode,
   RuleGroup,
@@ -295,6 +298,22 @@ function isContentLinkFailure(err: unknown): boolean {
   return (
     typeof err === 'object' && err !== null && 'code' in err && err.code === CONTENT_LINK_FAILED
   );
+}
+
+/**
+ * The mode half of `PATCH /nodes/{id}/ai` for a node setting. Only a node that uses the AI carries
+ * one. A creation path that knows the AI is on but never asked how (a challenge created with its
+ * tutor on) keeps what the node did until now: the tutor. The editor never reaches that fallback,
+ * it does not let the form be saved without a choice.
+ */
+export function nodeAiModeOf(source: {
+  usesAi?: boolean | null;
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
+}): NodeAiMode {
+  if (source.usesAi !== true) return { aiMode: null, agentLevel: null };
+  const aiMode = source.aiMode ?? 'TUTOR';
+  return { aiMode, agentLevel: aiMode === 'AGENT' ? (source.agentLevel ?? null) : null };
 }
 
 /**
@@ -1370,19 +1389,21 @@ export class RoadmapStore {
           // the node that was just created.
           if (dto.usesAi !== undefined) {
             rules.push(
-              this.port.updateAiUsage(courseCohortId, created.id, dto.usesAi).pipe(
-                map((): unknown => undefined),
-                catchError((err: unknown) => {
-                  this.feedback.error(
-                    this.i18n.t(
-                      isAiEndpointUnavailable(err)
-                        ? 'roadmapStore.aiNotSupported'
-                        : 'roadmapStore.aiFailed',
-                    ),
-                  );
-                  return of(undefined);
-                }),
-              ),
+              this.port
+                .updateAiUsage(courseCohortId, created.id, dto.usesAi, nodeAiModeOf(dto))
+                .pipe(
+                  map((): unknown => undefined),
+                  catchError((err: unknown) => {
+                    this.feedback.error(
+                      this.i18n.t(
+                        isAiEndpointUnavailable(err)
+                          ? 'roadmapStore.aiNotSupported'
+                          : 'roadmapStore.aiFailed',
+                      ),
+                    );
+                    return of(undefined);
+                  }),
+                ),
             );
           }
           const chain = rules.length
@@ -1426,6 +1447,8 @@ export class RoadmapStore {
     changes: {
       available?: boolean;
       usesAi?: boolean | null;
+      aiMode?: AiMode | null;
+      agentLevel?: AgentLevel | null;
       allowedItemEffects?: ItemEffect[] | null;
       ruleIds?: string[];
       ruleMode?: PrerequisiteMode;
@@ -1442,8 +1465,21 @@ export class RoadmapStore {
     const id = current.id;
     const saveAi = (): void => {
       const next = changes.usesAi === undefined ? (current.usesAi ?? null) : changes.usesAi;
-      if (next === (current.usesAi ?? null)) onOk();
-      else this.updateAiUsage(id, next, onOk, onError);
+      // A caller that sends no mode leaves the one the node has.
+      const mode = nodeAiModeOf({
+        usesAi: next,
+        ...(changes.aiMode === undefined
+          ? { aiMode: current.aiMode, agentLevel: current.agentLevel }
+          : { aiMode: changes.aiMode, agentLevel: changes.agentLevel }),
+      });
+      // The mode travels with the flag, so a changed mode on a node that keeps using the AI is
+      // also a change.
+      const sameMode =
+        !next ||
+        (mode.aiMode === (current.aiMode ?? null) &&
+          mode.agentLevel === (current.agentLevel ?? null));
+      if (next === (current.usesAi ?? null) && sameMode) onOk();
+      else this.updateAiUsage(id, next, onOk, onError, mode);
     };
     const saveEffects = (): void => {
       const effects = changes.allowedItemEffects;
@@ -1559,16 +1595,9 @@ export class RoadmapStore {
    * of other nodes that require it. A recovery node may have none of those.
    */
   private recoveryCleanupNeeded(activityId: string, before: Activity | undefined): boolean {
-<<<<<<< HEAD
-    if (before?.livesPolicy !== 'RECOVERY') return true;
-    // A flat rule lives only in the connections; the tree lives in the activity.
-    if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
-    const ownTree = combinedRuleOf(before);
-=======
     // A flat rule lives only in the connections; the tree lives in the activity.
     if (prerequisitesOf(this.connections(), activityId).length > 0) return true;
     const ownTree = before ? combinedRuleOf(before) : undefined;
->>>>>>> origin/develop
     if (ownTree && ruleLeaves(ownTree).length > 0) return true;
     return withSubsections(this.sections()).some(other => {
       if (other.id === activityId) return false;
@@ -2294,13 +2323,14 @@ export class RoadmapStore {
     usesAi: boolean | null,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    mode?: NodeAiMode,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       onError(undefined);
       return;
     }
-    this.port.updateAiUsage(courseCohortId, nodeId, usesAi).subscribe({
+    this.port.updateAiUsage(courseCohortId, nodeId, usesAi, mode).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.aiSaved'));

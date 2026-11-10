@@ -272,4 +272,13 @@ export const API = {
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Help: global chatbot manuals, one per audience (`llm-service /api/llm/v1/help/**`).
+  helpManuals: `${API_BASE}/api/llm/v1/help/manuals`,
+  helpManual: (id: string) => `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}`,
+  helpManualFile: (id: string) =>
+    `${API_BASE}/api/llm/v1/help/manuals/${encodeURIComponent(id)}/file`,
+  // Help chat: one turn per POST; `DELETE` closes the session and erases its history.
+  helpChat: `${API_BASE}/api/llm/v1/help/chat`,
+  helpChatSession: (sessionId: string) =>
+    `${API_BASE}/api/llm/v1/help/chat/${encodeURIComponent(sessionId)}`,
 } as const;

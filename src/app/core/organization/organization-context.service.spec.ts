@@ -73,8 +73,6 @@ describe('OrganizationContextService', () => {
     expect(accent.active()).toBe('#16a34a');
   });
 
-<<<<<<< HEAD
-=======
   describe('refresh', () => {
     const answer = (signInMascot: string, primaryColor = '#0b7285'): Record<string, unknown> => ({
       slug: 'tup',
@@ -155,7 +153,6 @@ describe('OrganizationContextService', () => {
     });
   });
 
->>>>>>> origin/develop
   describe('accent priority', () => {
     const loadTup = async (): Promise<void> => {
       context.load('tup').subscribe();
@@ -181,12 +178,6 @@ describe('OrganizationContextService', () => {
       expect(accent.active()).toBe('#0b7285');
     });
 
-<<<<<<< HEAD
-    it('keeps the personal accent over the organization colour', async () => {
-      const accent = TestBed.inject(AccentService);
-      accent.set('#16a34a');
-      await loadTup();
-=======
     it('shows the organization colour while a screen asks for it, even with a personal accent', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');
@@ -203,13 +194,10 @@ describe('OrganizationContextService', () => {
       accent.set('#16a34a');
       await loadTup();
       TestBed.flushEffects();
->>>>>>> origin/develop
 
       expect(accent.active()).toBe('#16a34a');
     });
 
-<<<<<<< HEAD
-=======
     it('takes the organization colour when a screen starts asking after the organization loaded', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');
@@ -241,7 +229,6 @@ describe('OrganizationContextService', () => {
       expect(accent.accent()).toBe('#16a34a');
     });
 
->>>>>>> origin/develop
     it('goes back to the organization colour after resetting the personal accent', async () => {
       const accent = TestBed.inject(AccentService);
       accent.set('#16a34a');

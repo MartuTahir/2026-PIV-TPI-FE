@@ -12,14 +12,11 @@ import {
   CohortSurveyKpi,
   SummaryPeriod,
 } from './cohort-dashboard.models';
-<<<<<<< HEAD
-=======
 import {
   CohortSurveyCommentsPage,
   SURVEY_COMMENTS_PAGE_SIZE,
   parseCohortSurveyComments,
 } from './cohort-survey-comments.models';
->>>>>>> origin/develop
 import {
   RoadmapCohortProgress,
   RoadmapCohortProgressWire,

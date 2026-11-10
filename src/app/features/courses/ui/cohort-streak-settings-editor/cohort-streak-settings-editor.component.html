@@ -1,25 +1,4 @@
 <div class="streak-editor">
-<<<<<<< HEAD
-  <generic-callout tone="info" [title]="'courses.streaks.settings.noticeTitle' | t">
-    <p>{{ 'courses.streaks.settings.futureOnly' | t }}</p>
-    <p>{{ 'courses.streaks.settings.lastWrite' | t }}</p>
-    <p>{{ 'courses.streaks.settings.boostWarning' | t }}</p>
-  </generic-callout>
-
-  <generic-input
-    [label]="'courses.streaks.fields.timezone' | t"
-    [hint]="'courses.streaks.settings.timezoneHint' | t"
-    [value]="draft().timezone"
-    [disabled]="locked()"
-    [required]="true"
-    [error]="fieldError('timezone') ? (fieldError('timezone') | t) : ''"
-    (valueChange)="updateTimezone($event)"
-  />
-
-  @for (group of groups; track group) {
-    <section class="group-fields" [attr.aria-label]="'courses.streaks.groups.' + group | t">
-      <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
-=======
   <!-- How saving works goes in a help, so the fields come first. -->
   <p class="help-row">
     {{ 'courses.help.streakChanges.title' | t }}
@@ -56,7 +35,6 @@
         <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
         <app-help-hint [topic]="groupHelp[group]" />
       </div>
->>>>>>> origin/develop
       <generic-switch
         [label]="
           'courses.streaks.settings.enable' | t: { name: ('courses.streaks.groups.' + group | t) }
@@ -96,27 +74,6 @@
         }
       </div>
     </section>
-  }
-
-  @if (mutationError()) {
-    <generic-callout tone="danger" [title]="'courses.streaks.settings.errorTitle' | t" role="alert">
-      <p>{{ mutationError() }}</p>
-    </generic-callout>
-  }
-  @if (!readOnly()) {
-    <div class="actions">
-      <generic-button
-        variant="ghost"
-        destructive
-        [disabled]="saving() || !dirty()"
-        (click)="discard()"
-      >
-        {{ 'courses.streaks.settings.discard' | t }}
-      </generic-button>
-      <generic-button [disabled]="saving() || !dirty()" (click)="submit()">
-        {{ (saving() ? 'courses.streaks.settings.saving' : 'courses.streaks.settings.save') | t }}
-      </generic-button>
-    </div>
   }
 </div>
 <generic-confirm-modal

@@ -15,12 +15,7 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
-  GenericCallout,
-<<<<<<< HEAD
-=======
   GenericCombobox,
->>>>>>> origin/develop
   GenericConfirmModal,
   GenericInput,
   GenericSelect,
@@ -29,12 +24,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-<<<<<<< HEAD
-=======
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
->>>>>>> origin/develop
 import { CohortStreakSettings } from '../../data-access/course-streaks.models';
 import {
   STREAK_FIELDS,
@@ -46,29 +38,18 @@ import {
   streakSettingsErrors,
   streakSettingsPayload,
 } from '../../data-access/course-streaks.view';
-<<<<<<< HEAD
-=======
 import { timezoneOptions } from '../../data-access/timezone-options';
->>>>>>> origin/develop
 
-/** Presentational editor; emits the complete validated settings without performing HTTP calls. */
+/** Presentational editor; hands over the complete validated settings without performing HTTP calls. */
 @Component({
   selector: 'app-cohort-streak-settings-editor',
   imports: [
-    GenericButton,
-    GenericCallout,
-<<<<<<< HEAD
-=======
     GenericCombobox,
->>>>>>> origin/develop
     GenericConfirmModal,
     GenericInput,
     GenericSelect,
     GenericSwitch,
-<<<<<<< HEAD
-=======
     HelpHintComponent,
->>>>>>> origin/develop
     TPipe,
   ],
   templateUrl: './cohort-streak-settings-editor.component.html',
@@ -81,15 +62,14 @@ export class CohortStreakSettingsEditorComponent {
   readonly settings = input.required<CohortStreakSettings>();
   readonly readOnly = input(false);
   readonly saving = input(false);
-  readonly mutationError = input('');
   readonly serverFields = input<ReadonlySet<string>>(new Set());
-  readonly save = output<CohortStreakSettings>();
   readonly changed = output<void>();
-  readonly invalidSubmitted = output<void>();
   readonly draft = linkedSignal(() => streakSettingsDraft(this.settings()));
   readonly dirty = computed(
     () => JSON.stringify(this.draft()) !== JSON.stringify(streakSettingsDraft(this.settings())),
   );
+  /** Whether the draft holds changes that cannot be saved as typed. */
+  readonly invalid = computed(() => this.dirty() && !this.payload());
   readonly errors = computed(() => streakSettingsErrors(this.draft()));
   readonly touched = linkedSignal(() => {
     this.settings();
@@ -100,9 +80,6 @@ export class CohortStreakSettingsEditorComponent {
     return false;
   });
   readonly groups = STREAK_GROUPS;
-<<<<<<< HEAD
-  readonly fields = STREAK_FIELDS;
-=======
   protected readonly help = COURSES_HELP_TOPICS;
   /** Help beside each streak, explaining its harder fields. */
   protected readonly groupHelp: Readonly<Record<StreakSettingsGroup, HelpTopic>> = {
@@ -113,7 +90,6 @@ export class CohortStreakSettingsEditorComponent {
   readonly fields = STREAK_FIELDS;
   /** The zones to pick from, always including the one the draft holds. */
   readonly timezoneOptions = computed(() => timezoneOptions(this.draft().timezone));
->>>>>>> origin/develop
   readonly leaveOpen = signal(false);
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;
@@ -169,17 +145,14 @@ export class CohortStreakSettingsEditorComponent {
     return this.submitted() || this.touched().has(path) ? (this.errors()[path] ?? '') : '';
   }
 
-  submit(): void {
-    if (this.locked() || !this.dirty()) return;
+  /** The complete settings ready to save, or null while the draft has invalid fields. */
+  payload(): CohortStreakSettings | null {
+    return streakSettingsPayload(this.draft());
+  }
+
+  /** Shows the error of every invalid field, even the ones not touched yet. */
+  showErrors(): void {
     this.submitted.set(true);
-    const payload = streakSettingsPayload(this.draft());
-    if (!payload) {
-      this.invalidSubmitted.emit();
-      // Disclosures render on the next change detection; focus then follows the visible error.
-      this.focusInvalidField();
-      return;
-    }
-    this.save.emit(payload);
   }
 
   discard(): void {

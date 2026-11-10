@@ -130,6 +130,18 @@ export class ComponentAddStore {
   }
 
   /**
+   * Reads the composition status again when the dialog opens, so whether the first composition is
+   * still needed follows the repository instead of the read the page made on arrival. A read that
+   * is still under way (the first one, right after {@link open}) already is that fresh read.
+   */
+  refreshStatus(): void {
+    if (!this.started()) return;
+    untracked(() => {
+      if (!this.composition.isLoading()) this.composition.reload();
+    });
+  }
+
+  /**
    * Starts reading the capability model the stack choice needs, or asks again when the last read
    * failed. The dialog calls it when it opens, and usually the same read is already under way.
    *

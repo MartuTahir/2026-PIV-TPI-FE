@@ -213,33 +213,6 @@ export function challengeSubmissions(snapshot: GradebookSnapshot): ChallengeSubm
       pendingCorrection: count(index, ['pendingCorrection']),
     }))
     .sort((a, b) => b.pendingCorrection - a.pendingCorrection);
-<<<<<<< HEAD
-}
-
-/** Lower-cased text without accents, so "Pérez" matches "perez". */
-const searchable = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-/** Narrows the visible rows; filters never change a grade. */
-export function filterGradebookRows(
-  rows: GradebookRow[],
-  filters: GradebookFilters,
-): GradebookRow[] {
-  const query = searchable(filters.search.trim());
-  const challengeId = filters.challengeId ?? '';
-  return rows.filter(
-    row =>
-      (!query ||
-        searchable(row.student.fullName).includes(query) ||
-        searchable(row.student.studentNumber ?? '').includes(query)) &&
-      (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
-      (!challengeId || row.cells.some(cell => cell.challengeId === challengeId)),
-  );
-=======
->>>>>>> origin/develop
 }
 
 /** Score as shown to people: Motor's 0-100 scale, at most one decimal, in the active locale. */
@@ -297,13 +270,6 @@ export interface GradebookCsvLabels {
 }
 
 /**
-<<<<<<< HEAD
- * One CSV field, quoted when it holds the active delimiter (`;` in es-AR, `,` in en-US), a quote
- * or a line break, so a name such as "Doe, Jane" stays in a single cell.
- */
-const csvField = (value: string, delimiter: string): string =>
-  value.includes(delimiter) || /["\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-=======
  * One CSV field: a text a spreadsheet would run as a formula opens as plain text (CSV injection),
  * and the field is quoted when it holds the active delimiter (`;` in es-AR, `,` in en-US), a quote
  * or a line break, so a name such as "Doe, Jane" stays in a single cell.
@@ -312,7 +278,6 @@ const csvField = (value: string, delimiter: string): string => {
   const safe = neutralizeCsvFormula(value);
   return safe.includes(delimiter) || /["\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
->>>>>>> origin/develop
 
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per

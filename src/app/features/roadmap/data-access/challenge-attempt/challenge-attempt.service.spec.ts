@@ -45,11 +45,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   /** What the balances of the student say; `undefined` while they have not loaded. */
   let balances:
     { courses: { courseId: string; lives: number; reservedLives?: number }[] } | undefined;
-<<<<<<< HEAD
-=======
   /** Whether the balances resource ended in error. */
   let balancesFailed: boolean;
->>>>>>> origin/develop
 
   const command: OpenAttemptCommand = {
     courseId: 'c-1',
@@ -71,10 +68,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     entryItems = vi.fn().mockReturnValue(of({ items: [], blocked: [] }));
     hasOpenAttempt = vi.fn().mockReturnValue(of(false));
     balances = undefined;
-<<<<<<< HEAD
-=======
     balancesFailed = false;
->>>>>>> origin/develop
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -87,9 +81,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
           useValue: { currentUser: currentUserSignal, clearLocalSession },
         },
         { provide: ToastService, useValue: { info: toastInfo, error: toastError } },
-<<<<<<< HEAD
-        { provide: AccountingService, useValue: { userAccounting: { value: () => balances } } },
-=======
         {
           provide: AccountingService,
           useValue: {
@@ -103,7 +94,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
             },
           },
         },
->>>>>>> origin/develop
         { provide: Router, useValue: { navigate, events: navigationEvents } },
         { provide: Location, useValue: { back: locationBack } },
         {
@@ -223,10 +213,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       passPrecheck();
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
-<<<<<<< HEAD
-=======
         nodeId: 'n-1',
->>>>>>> origin/develop
         exam: false,
         nodeEffects: undefined,
         itemsAllowed: undefined,
@@ -236,10 +223,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [shield],
         blocked: [],
         acceptsItems: true,
-<<<<<<< HEAD
-=======
         exact: false,
->>>>>>> origin/develop
       });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
@@ -331,10 +315,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     it('keeps the items the student entered with while the attempt is pending', () => {
       entryItems.mockReturnValue(of({ items: [shield], blocked: [] }));
       service.open(command);
-<<<<<<< HEAD
-=======
       passPrecheck();
->>>>>>> origin/develop
 
       service.confirmEntry();
       httpTesting.expectOne(gateUrl).flush({
@@ -363,10 +344,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     it('keeps the Engine challenge id even when the pending attempt has no items', () => {
       entryItems.mockReturnValue(of({ items: [], blocked: [] }));
       service.open(command);
-<<<<<<< HEAD
-=======
       passPrecheck();
->>>>>>> origin/develop
 
       service.confirmEntry();
       httpTesting.expectOne(gateUrl).flush({
@@ -449,10 +427,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: null,
         blocked: [],
         acceptsItems: true,
-<<<<<<< HEAD
-=======
         exact: false,
->>>>>>> origin/develop
       });
       expect(service.entryConfirmationItems()).toBeNull();
     });
@@ -462,10 +437,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       passPrecheck();
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
-<<<<<<< HEAD
-=======
         nodeId: 'n-1',
->>>>>>> origin/develop
         exam: true,
         nodeEffects: undefined,
         itemsAllowed: undefined,
@@ -476,15 +448,10 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       entryItems.mockReturnValue(of({ items: [], blocked: [shield] }));
 
       service.open({ ...command, allowedItemEffects: ['BOOST_XP'] });
-<<<<<<< HEAD
-
-      expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
-=======
       passPrecheck();
 
       expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
         nodeId: 'n-1',
->>>>>>> origin/develop
         exam: false,
         nodeEffects: ['BOOST_XP'],
         itemsAllowed: undefined,
@@ -548,11 +515,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(true);
       expect(service.checkingEntry()).toBe(true);
 
-<<<<<<< HEAD
-      reading.next({ items: [], blocked: [], acceptsItems: true });
-=======
       reading.next({ items: [], blocked: [], acceptsItems: true, exact: false });
->>>>>>> origin/develop
       reading.complete();
       httpTesting.expectNone(gateUrl);
       expect(service.checkingEntry()).toBe(false);
@@ -561,10 +524,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [],
         blocked: [],
         acceptsItems: true,
-<<<<<<< HEAD
-=======
         exact: false,
->>>>>>> origin/develop
       });
     });
 
@@ -584,14 +544,8 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(false);
     });
 
-<<<<<<< HEAD
-    it('asks nothing when the student leaves while the items are being read', () => {
-      const reading = new Subject<EntryItems>();
-      entryItems.mockReturnValue(reading);
-=======
     it('says the gate refusal instead of asking, when the gate already refuses on the click', () => {
       entryItems.mockReturnValue(of({ items: [shield], blocked: [], acceptsItems: true }));
->>>>>>> origin/develop
       service.open(command);
 
       httpTesting.expectOne(gateUrl).flush({
@@ -650,11 +604,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       passPrecheck();
 
       service.cancelEntry();
-<<<<<<< HEAD
-      reading.next({ items: [shield], blocked: [], acceptsItems: true });
-=======
       reading.next({ items: [shield], blocked: [], acceptsItems: true, exact: false });
->>>>>>> origin/develop
       reading.complete();
 
       expect(service.entryConfirmation()).toBeNull();
@@ -674,10 +624,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         items: [],
         blocked: [],
         acceptsItems: true,
-<<<<<<< HEAD
-=======
         exact: false,
->>>>>>> origin/develop
       });
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
@@ -787,8 +734,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
     });
 
-<<<<<<< HEAD
-=======
     it('says the lives are reserved on the click too, before asking', () => {
       balances = { courses: [{ courseId: 'c-1', lives: 2, reservedLives: 2 }] };
 
@@ -807,7 +752,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
     });
 
->>>>>>> origin/develop
     it('keeps the plain sentence when no life is reserved', () => {
       balances = { courses: [{ courseId: 'c-1', lives: 0, reservedLives: 0 }] };
 
@@ -824,8 +768,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
     });
 
-<<<<<<< HEAD
-=======
     it('keeps the plain sentence when the balances ended in error, instead of failing', () => {
       balancesFailed = true;
 
@@ -834,7 +776,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No tenés vidas disponibles'));
     });
 
->>>>>>> origin/develop
     it('keeps the plain sentence when the course has no balance', () => {
       balances = { courses: [{ courseId: 'other', lives: 2, reservedLives: 2 }] };
 
@@ -1993,11 +1934,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()?.failure).toContain('vidas');
     });
 
-<<<<<<< HEAD
-    it('keeps the request alive when the preparing screen is left and announces the attempt', async () => {
-      openConfirmed(command);
-      await Promise.resolve();
-=======
     it('explains on the screen that no life is free when Accounting refuses it (#438)', async () => {
       openConfirmed(command);
       await Promise.resolve();
@@ -2020,7 +1956,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     it('keeps the request alive when the preparing screen is left and announces the attempt', async () => {
       openConfirmed(command);
       await Promise.resolve();
->>>>>>> origin/develop
       httpTesting.expectOne(gateUrl).flush(eligible);
       const request = httpTesting.expectOne(intentos);
 
@@ -2707,8 +2642,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       timestamp: '2026-10-11T00:00:00Z',
     });
 
-<<<<<<< HEAD
-=======
     it('names the challenge the gate reports for a node, so the introduction shows it', () => {
       let named: string | null | undefined;
       service.challengeOfNode('c-1', 'n-1').subscribe(value => (named = value));
@@ -2728,7 +2661,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(named).toBeNull();
     });
 
->>>>>>> origin/develop
     it('opens the rotated challenge, not the one the node links', async () => {
       openConfirmed(recovery);
 

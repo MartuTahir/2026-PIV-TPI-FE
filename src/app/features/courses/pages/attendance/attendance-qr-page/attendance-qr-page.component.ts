@@ -388,8 +388,6 @@ interface PollKey {
       (confirmed)="confirmLeave()"
       (cancelled)="cancelLeave()"
     />
-<<<<<<< HEAD
-=======
 
     <generic-confirm-modal
       [(open)]="closeConfirmOpen"
@@ -400,7 +398,6 @@ interface PollKey {
       [destructive]="true"
       (confirmed)="closeClass()"
     />
->>>>>>> origin/develop
   `,
   styles: `
     .loading {

@@ -56,10 +56,7 @@ import {
   orderedBreakdown,
 } from '../../data-access/cohort-grades.view';
 import type { AttemptAnnulmentTarget } from '../attempt-annulment-modal/attempt-annulment-modal.component';
-<<<<<<< HEAD
-=======
 import { CohortGradeBreakdownFiltersComponent } from '../cohort-grade-breakdown-filters/cohort-grade-breakdown-filters.component';
->>>>>>> origin/develop
 
 /** Load state of the breakdown, decided by the page that owns the request. */
 export type BreakdownLoadState = 'loading' | 'error' | 'ready';
@@ -413,16 +410,6 @@ export class CohortGradeBreakdownComponent {
       const hasAllStartDates = challenge.attempts.every(
         attempt => attempt.startedAt && Number.isFinite(Date.parse(attempt.startedAt)),
       );
-<<<<<<< HEAD
-      const orderedAttempts = this.studentView()
-        ? [...challenge.attempts].sort((a, b) => {
-            if (hasAllStartDates) {
-              return Date.parse(b.startedAt ?? '') - Date.parse(a.startedAt ?? '');
-            }
-            return (b.attemptNumber ?? -1) - (a.attemptNumber ?? -1);
-          })
-        : challenge.attempts;
-=======
       const orderedAttempts = latestFirst
         ? [...challenge.attempts].sort(newestSubmittedFirst)
         : this.studentView()
@@ -433,7 +420,6 @@ export class CohortGradeBreakdownComponent {
               return (b.attemptNumber ?? -1) - (a.attemptNumber ?? -1);
             })
           : challenge.attempts;
->>>>>>> origin/develop
       const attempts = orderedAttempts.map(attempt => ({
         ...this.attemptView(
           attempt,
@@ -460,13 +446,9 @@ export class CohortGradeBreakdownComponent {
           : 0
         : countedIndex >= 0
           ? countedIndex
-<<<<<<< HEAD
-          : attempts.length - 1;
-=======
           : latestFirst
             ? 0
             : attempts.length - 1;
->>>>>>> origin/develop
       const scoreState: AttemptScoreState =
         state === 'passed' ? 'passed' : state === 'failed' ? 'failed' : 'neutral';
       const scoreLabel = formatScoreOutOfMax(challenge.countedScore, locale, this.i18n);

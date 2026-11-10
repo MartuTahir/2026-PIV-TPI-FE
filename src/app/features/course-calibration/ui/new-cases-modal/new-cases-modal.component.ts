@@ -30,13 +30,8 @@ export type CasesAuthor = (typeof CASES_AUTHORS)[number];
 
 /**
  * "Casos de prueba nuevos" for a published rubric: how many and who writes the conversations. The
-<<<<<<< HEAD
- * rubric does not change. Written by hand, by the platform AI or with another AI; the institutional
- * rubric of the admin offers only the hand-written ones.
-=======
  * rubric does not change. Written by hand, by the platform AI or with another AI, for a course
  * rubric and for the institutional template of the admin alike.
->>>>>>> origin/develop
  */
 @Component({
   selector: 'app-new-cases-modal',
@@ -61,11 +56,7 @@ export class NewCasesModalComponent {
   readonly rubricName = input('');
   /** Whether the server can save new cases for a rubric (P3). */
   readonly available = input(false);
-<<<<<<< HEAD
-  /** Whether the AI options are offered (a course rubric; not the institutional one). */
-=======
   /** Whether the AI options are offered next to the hand-written cases. */
->>>>>>> origin/develop
   readonly withAi = input(false);
   /** The teacher chose how many cases and who writes them. */
   readonly begin = output<{ count: number; who: CasesAuthor }>();

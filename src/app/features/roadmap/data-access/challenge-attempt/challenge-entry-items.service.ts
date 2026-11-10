@@ -1,10 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-<<<<<<< HEAD
-import { Observable, catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
-=======
 import { Observable, catchError, defer, forkJoin, map, of, switchMap, timeout } from 'rxjs';
->>>>>>> origin/develop
 
 import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -17,14 +13,10 @@ import {
   unitsForChallenge,
 } from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
-<<<<<<< HEAD
-import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
-=======
 import {
   type ChallengeItemPolicy,
   ChallengeIntroService,
 } from '../../../courses/data-access/challenge-intro.service';
->>>>>>> origin/develop
 import type { AttemptNodeType } from './challenge-attempt.models';
 
 /** Longest wait for the inventory before an attempt; past it the attempt opens as before. */
@@ -47,9 +39,6 @@ export const ITEM_POLICY_TIMEOUT_MS = 2500;
 
 /** Longest wait for the challenge intro, read only when the item policy could not be. */
 const INTRO_TIMEOUT_MS = 1500;
-
-/** Longest wait for the challenge intro: shorter, so a slow intro never drops the inventory. */
-const INTRO_TIMEOUT_MS = 2000;
 
 /** Statuses of an attempt the Motor resumes instead of opening a new one. */
 const OPEN_STATUSES: readonly AttemptStatus[] = ['STARTED', 'PROVISIONING'];
@@ -81,23 +70,17 @@ export interface EntryItems {
    * takes none (its intro) or its node allows no effect, so equipping is not the way in.
    */
   acceptsItems: boolean;
-<<<<<<< HEAD
-=======
   /**
    * True when the lists follow the Motor's item policy, the same rules the reservation applies;
    * false when the front only knew part of them, so the challenge may still take fewer items.
    */
   exact: boolean;
->>>>>>> origin/develop
 }
 
 /** What the caller already knows about the challenge's item rules. */
 export interface EntryItemsOptions {
-<<<<<<< HEAD
-=======
   /** Roadmap node the attempt opens from, so the item policy applies its decisions. */
   nodeId?: string;
->>>>>>> origin/develop
   /** Whether the node is an exam, where the exercises-only row does not go in. */
   exam?: boolean;
   /** Effects the node allows; absent when it does not restrict them. */
@@ -140,35 +123,6 @@ export class ChallengeEntryItemsService {
     options: EntryItemsOptions = {},
   ): Observable<EntryItems | null> {
     const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
-<<<<<<< HEAD
-    const exam = options.exam === true;
-    return this.accounting.getMyItems(courseId).pipe(
-      switchMap(inventory => {
-        const units = inventory.items ?? [];
-        // The intro only matters when some equipped unit would go in by its row; a screen that
-        // already shows it passes its answer, so it is never read twice.
-        const applies = unitsForChallenge(units, content, exam).length > 0;
-        const itemsAllowed$ =
-          options.itemsAllowed !== undefined
-            ? of(options.itemsAllowed)
-            : applies
-              ? this.itemsAllowed(courseId, challengeId)
-              : of(null);
-        return itemsAllowed$.pipe(map(itemsAllowed => ({ units, itemsAllowed })));
-      }),
-      timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
-      map(({ units, itemsAllowed }) => {
-        const rules: ChallengeItemRules = {
-          itemsAllowed,
-          allowedEffects: options.nodeEffects ?? null,
-        };
-        return {
-          items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
-          blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
-          acceptsItems: itemsAllowed !== false && rules.allowedEffects?.length !== 0,
-        };
-      }),
-=======
     return forkJoin({
       inventory: this.accounting.getMyItems(courseId),
       policy: this.itemPolicy(courseId, challengeId, options.nodeId),
@@ -227,7 +181,6 @@ export class ChallengeEntryItemsService {
     return defer(() => this.intro.itemPolicy(courseId, challengeId, nodeId)).pipe(
       timeout({ first: ITEM_POLICY_TIMEOUT_MS }),
       map(policy => (typeof policy?.itemsAllowed === 'boolean' ? policy : null)),
->>>>>>> origin/develop
       catchError(() => of(null)),
     );
   }

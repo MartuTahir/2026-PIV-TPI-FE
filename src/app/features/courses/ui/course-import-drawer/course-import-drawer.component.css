@@ -94,15 +94,12 @@ generic-tabs {
   overflow-wrap: anywhere;
 }
 
-<<<<<<< HEAD
-=======
 /* The "and N more" row ends the list as plain text: no marker, quieter than the issues. */
 .issue-more {
   list-style: none;
   color: var(--tpi-text-secondary);
 }
 
->>>>>>> origin/develop
 .ai-steps {
   margin: 0;
   padding-inline-start: var(--space-4);
@@ -116,6 +113,21 @@ generic-tabs {
   margin: 0;
   min-height: 1.4em;
   font-size: var(--fs-small);
+}
+
+.preview {
+  margin: 0;
+  max-height: 16rem;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt, var(--tpi-surface));
+  font-family: inherit;
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .drawer-footer {

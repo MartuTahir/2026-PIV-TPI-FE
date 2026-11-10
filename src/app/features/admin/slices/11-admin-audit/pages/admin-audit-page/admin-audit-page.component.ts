@@ -122,10 +122,6 @@ export class AuditPdfJobError extends Error {
   standalone: true,
   imports: [
     GenericSubtitle,
-<<<<<<< HEAD
-    AnnouncePaginationDirective,
-=======
->>>>>>> origin/develop
     GenericSkeleton,
     GenericButton,
     GenericCallout,
@@ -390,6 +386,8 @@ export class AdminAuditPageComponent {
   );
 
   readonly entries = computed(() => this.loadedPage()?.items ?? []);
+  /** Only an explicit backend fallback needs a notice; older backends omit the flag. */
+  readonly sortUnavailable = computed(() => this.loadedPage()?.sortApplied === false);
   readonly total = computed(() => this.loadedPage()?.total ?? null);
   readonly nextOffset = computed(() => this.loadedPage()?.nextOffset ?? null);
 

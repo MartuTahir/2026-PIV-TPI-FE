@@ -27,14 +27,10 @@ import { EvidencePanelPageComponent } from '../../../practical-challenges/eviden
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { GradeAdjustActionComponent } from '../../ui/grade-adjust-action/grade-adjust-action.component';
-<<<<<<< HEAD
-import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
-=======
 import {
   CODE_TOKENIZER,
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
->>>>>>> origin/develop
 import {
   BreadcrumbService,
   ParentCrumb,
@@ -308,11 +304,7 @@ describe('PracticalReviewPageComponent', () => {
       .match(
         req =>
           req.url.includes('/courses/') &&
-<<<<<<< HEAD
-          !req.url.endsWith(LIVES) &&
-=======
           !req.url.endsWith(LIFE_OUTCOME_SUFFIX) &&
->>>>>>> origin/develop
           !req.url.endsWith('/accounts/me/items') &&
           !req.url.endsWith('/accounts/me/items-movements'),
       )
@@ -340,10 +332,6 @@ describe('PracticalReviewPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     http
-<<<<<<< HEAD
-      .match(req => req.url.endsWith(LIVES))
-      .forEach(req => req.cancelled || req.flush({ content: [] }));
-=======
       .match(req => req.url.endsWith(LIFE_OUTCOME_SUFFIX))
       .forEach(
         req =>
@@ -357,7 +345,6 @@ describe('PracticalReviewPageComponent', () => {
             confirmed_at: '2026-10-09T12:00:00Z',
           }),
       );
->>>>>>> origin/develop
     try {
       http.verify({ ignoreCancelled: true });
     } finally {
@@ -365,12 +352,9 @@ describe('PracticalReviewPageComponent', () => {
       challengeBody = { id: 'c1', language: 'JAVA' };
       challengeFailure = undefined;
       deferChallenge = false;
-<<<<<<< HEAD
-=======
       lifeOutcomeBody = null;
       lifeOutcomeFailure = undefined;
       deferLifeOutcome = false;
->>>>>>> origin/develop
     }
   });
 
@@ -2144,7 +2128,28 @@ describe('PracticalReviewPageComponent', () => {
       status: 'SUBMITTED',
       submitted_at: '2026-10-09T10:00:00Z',
     });
-    const openSql = async (tab = 'technical', withoutCorrection = false): Promise<void> => {
+    /** Diff of an SQL-Git delivery: the answer file is added by the student. */
+    const sqlDiffBody = (): Record<string, unknown> => ({
+      attempt_id: 'a1',
+      base_sha: 'a'.repeat(40),
+      submitted_sha: 'b'.repeat(40),
+      truncated: false,
+      files: [
+        {
+          path: 'solution.sql',
+          previous_path: null,
+          status: 'ADDED',
+          additions: 1,
+          deletions: 0,
+          patch: '@@ -0,0 +1 @@\n+SELECT name FROM students;',
+        },
+      ],
+    });
+    const openSql = async (
+      tab = 'technical',
+      withoutCorrection = false,
+      mode: 'INLINE' | 'WORKSPACE' = 'INLINE',
+    ): Promise<void> => {
       challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
       await open({ tab, courseId: 'course' });
       http
@@ -2159,16 +2164,13 @@ describe('PracticalReviewPageComponent', () => {
         );
       await answerList();
       await tick();
-      if (withoutCorrection) {
-        http.match('/api/practical-challenge/attempts/a1').forEach(request =>
-          request.flush({
-            id: 'a1',
-            practical_challenge_id: 'c1',
-            resolution_mode: 'INLINE',
-          }),
+      // The attempt says where its SQL answer lives: the inline answer is read only for INLINE.
+      http
+        .match('/api/practical-challenge/attempts/a1')
+        .forEach(request =>
+          request.flush({ id: 'a1', practical_challenge_id: 'c1', resolution_mode: mode }),
         );
-        await tick();
-      }
+      await tick();
       http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
         attempt_id: 'a1',
         status: 'GRADED',
@@ -2203,6 +2205,156 @@ describe('PracticalReviewPageComponent', () => {
         'technical',
       ]);
       expectNoProjectReads();
+    });
+
+    it('waits for the attempt mode before choosing the SQL source', async () => {
+      challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
+      await open({ tab: 'technical', courseId: 'course' });
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerList();
+      await tick();
+
+      // The answer mode is not known yet: no SQL block, no generic viewer and, above all, no error.
+      expect(text()).toContain('practicalReview.sql.loading');
+      http.expectNone(PRACTICAL('a1', 'inline'));
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+      ).toBeNull();
+
+      http
+        .match('/api/practical-challenge/attempts/a1')
+        .forEach(request =>
+          request.flush({ id: 'a1', practical_challenge_id: 'c1', resolution_mode: 'INLINE' }),
+        );
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 100,
+        items: [],
+      });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer());
+      await tick();
+
+      expect(text()).not.toContain('practicalReview.sql.loading');
+      expect(text()).toContain(sql);
+    });
+
+    it('reads the frozen Git delivery for an SQL attempt answered on the desktop', async () => {
+      await openSql('technical', false, 'WORKSPACE');
+      // The inline answer is never asked: an SQL-Git attempt has no answer in its row.
+      http.expectNone(PRACTICAL('a1', 'inline'));
+
+      http.expectOne(PRACTICAL('a1', 'submission')).flush({
+        attempt_id: 'a1',
+        submitted_sha: 'b'.repeat(40),
+        submitted_at: '2026-10-09T10:00:00Z',
+        files_available: true,
+      });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(sqlDiffBody());
+      await tick();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+      ).not.toBeNull();
+      expect(text()).toContain('solution.sql');
+      expect(text()).not.toContain('practicalReview.sql.failedBody');
+      expect(text()).not.toContain('practicalReview.sql.absentBody');
+    });
+
+    it('shows the absent state for an SQL attempt frozen without a commit', async () => {
+      await openSql('technical', false, 'WORKSPACE');
+      http.expectOne(PRACTICAL('a1', 'submission')).flush({
+        attempt_id: 'a1',
+        submitted_sha: null,
+        submitted_at: '2026-10-09T10:00:00Z',
+        files_available: true,
+      });
+      await tick();
+      // Nothing to compare: the frozen commit has no delivery to diff.
+      http
+        .match(PRACTICAL('a1', 'submission/diff'))
+        .forEach(request => request.flush(sqlDiffBody()));
+      await tick();
+
+      expect(text()).toContain('practicalReview.sql.absentBody');
+      expect(text()).not.toContain('practicalReview.sql.failedBody');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-submission-code-viewer'),
+      ).toBeNull();
+      http.expectNone(PRACTICAL('a1', 'inline'));
+    });
+
+    for (const status of [403, 404]) {
+      it(`shows an access state without retry when the SQL answer answers ${status}`, async () => {
+        await openSql();
+        http
+          .expectOne(PRACTICAL('a1', 'inline'))
+          .flush({}, { status, statusText: status === 403 ? 'Forbidden' : 'Not Found' });
+        await tick();
+
+        expect(text()).toContain('practicalReview.sql.forbiddenBody');
+        expect(text()).not.toContain('practicalReview.sql.failedBody');
+        expect(
+          Array.from(
+            (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout button'),
+          ).some(button => button.textContent?.includes('practicalReview.retry')),
+        ).toBe(false);
+      });
+    }
+
+    it('shows an unexpected conflict as its own state without retry', async () => {
+      await openSql();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush({}, { status: 409, statusText: 'Conflict' });
+      await tick();
+
+      expect(text()).toContain('practicalReview.sql.conflictBody');
+      expect(text()).not.toContain('practicalReview.sql.failedBody');
+      expect(
+        Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout button'),
+        ).some(button => button.textContent?.includes('practicalReview.retry')),
+      ).toBe(false);
+    });
+
+    it('offers a retry when the attempt mode cannot be read', async () => {
+      challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
+      await open({ tab: 'technical', courseId: 'course' });
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerList();
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
+        attempt_id: 'a1',
+        status: 'GRADED',
+        quality: 100,
+        items: [],
+      });
+      await tick();
+      http
+        .expectOne('/api/practical-challenge/attempts/a1')
+        .flush({}, { status: 500, statusText: 'Failed' });
+      await tick();
+
+      expect(text()).toContain('practicalReview.sql.modeFailedBody');
+      expect(text()).not.toContain('practicalReview.sql.failedBody');
+      const retry = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout button'),
+      ).find(button => button.textContent?.includes('practicalReview.retry')) as HTMLButtonElement;
+      expect(retry).toBeDefined();
+
+      retry.click();
+      await tick();
+      http
+        .expectOne('/api/practical-challenge/attempts/a1')
+        .flush({ id: 'a1', practical_challenge_id: 'c1', resolution_mode: 'INLINE' });
+      await tick();
+      http.expectOne(PRACTICAL('a1', 'inline')).flush(answer());
+      await tick();
+
+      expect(text()).not.toContain('practicalReview.sql.modeFailedBody');
+      expect(text()).toContain(sql);
     });
 
     it('resolves a hidden-tab link to summary and keeps course context', async () => {
@@ -2299,6 +2451,10 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
       await tick();
       http
+        .expectOne('/api/practical-challenge/attempts/a2')
+        .flush({ id: 'a2', practical_challenge_id: 'c1', resolution_mode: 'INLINE' });
+      await tick();
+      http
         .expectOne(PRACTICAL('a2', 'inline/result'))
         .flush({ attempt_id: 'a2', status: 'GRADED', items: [] });
       http.expectOne(PRACTICAL('a2', 'inline')).flush(answer('a1'));
@@ -2322,6 +2478,10 @@ describe('PracticalReviewPageComponent', () => {
       expect(text()).not.toContain(sql);
       http.expectOne(REVIEW('a2')).flush(review({ ...DELIVERED, attempt_id: 'a2' }));
       await tick();
+      await tick();
+      http
+        .expectOne('/api/practical-challenge/attempts/a2')
+        .flush({ id: 'a2', practical_challenge_id: 'c1', resolution_mode: 'INLINE' });
       await tick();
       http
         .expectOne(PRACTICAL('a2', 'inline/result'))
@@ -2726,6 +2886,10 @@ describe('PracticalReviewPageComponent', () => {
         type: 'SQL_QUERY',
       });
       await tick();
+      http
+        .expectOne('/api/practical-challenge/attempts/a1')
+        .flush({ id: 'a1', practical_challenge_id: 'c1', resolution_mode: 'INLINE' });
+      await tick();
       http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
         attempt_id: 'a1',
         status: 'GRADED',
@@ -2757,6 +2921,10 @@ describe('PracticalReviewPageComponent', () => {
       challengeBody = { id: 'c1', language: 'SQL', type: 'SQL_QUERY' };
       retry.click();
       await tick();
+      await tick();
+      http
+        .expectOne('/api/practical-challenge/attempts/a1')
+        .flush({ id: 'a1', practical_challenge_id: 'c1', resolution_mode: 'INLINE' });
       await tick();
       http.expectOne(PRACTICAL('a1', 'inline/result')).flush({
         attempt_id: 'a1',

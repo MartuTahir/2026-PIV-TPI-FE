@@ -380,8 +380,6 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.inheritSchedule()).toBe(false);
     expect(component.inheritSections()).toBe(false);
     expect(component.inheritProfessors()).toBe(true);
-<<<<<<< HEAD
-=======
   });
 
   it('picks the only subject once, and a subject the user cleared stays cleared', () => {
@@ -395,7 +393,6 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.detectChanges();
 
     expect(component.courseBaseId()).toBe('');
->>>>>>> origin/develop
   });
 
   it('lists the course bases in alphabetical order', () => {
@@ -1417,30 +1414,19 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(submit?.disabled).toBe(true);
   });
 
-<<<<<<< HEAD
-  it('shows a warning and still lets the teacher continue when the server cannot validate', () => {
-    dryRun.mockReturnValue(throwError(() => ({ status: 404 })));
-=======
   it('shows a warning and still lets the teacher continue when the server fails transiently', () => {
     dryRun.mockReturnValue(throwError(() => ({ status: 503 })));
->>>>>>> origin/develop
     component.onImportApply(IMPORTED_DOCUMENT);
     goToLastStep();
 
     expect(component.importCheck().status).toBe('unavailable');
-<<<<<<< HEAD
-    expect(host().textContent).toContain('No se pudo validar con el servidor');
-=======
     expect(component.importBlocked()).toBe(false);
     expect(host().textContent).toContain('No se pudo validar con el servidor');
     expect(host().textContent).toContain('Reintentar');
->>>>>>> origin/develop
     const submit = host().querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(submit?.disabled).toBe(false);
   });
 
-<<<<<<< HEAD
-=======
   for (const [reason, status] of [
     ['notFound', 404],
     ['forbidden', 403],
@@ -1583,7 +1569,6 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(host().textContent).not.toContain('{{');
   });
 
->>>>>>> origin/develop
   it('lists the problems the server found and blocks the creation', () => {
     dryRun.mockReturnValue(
       of({ valid: false, violations: [{ path: 'cohort.maxStudents', code: 'REQUIRED' }] }),
@@ -1691,11 +1676,7 @@ describe('CourseCohortFormModalComponent: course import', () => {
     const submittedImport = vi.fn();
     component.submitted.subscribe(submitted);
     component.importSubmitted.subscribe(submittedImport);
-<<<<<<< HEAD
-    component.selectCourseBase(MOCK_COURSE_BASES[0]);
-=======
     component.courseBaseId.set(MOCK_COURSE_BASES[0].id);
->>>>>>> origin/develop
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
 
@@ -1706,12 +1687,20 @@ describe('CourseCohortFormModalComponent: course import', () => {
     expect(dryRun).not.toHaveBeenCalled();
   });
 
-  it('shows the import entry only for new courses', () => {
+  it('shows the import option in the mode selector and renders the import entry in IMPORT mode', () => {
+    const segment = (text: string): HTMLButtonElement | undefined =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('generic-segmented button')).find(
+        button => button.textContent?.trim() === text,
+      );
+
+    expect(segment('Importar JSON')).toBeDefined();
+
+    component.setCreationMode('IMPORT');
+    fixture.detectChanges();
     expect(host().querySelector('#openCourseImport')).not.toBeNull();
 
     component.setCreationMode('CLONE');
     fixture.detectChanges();
-
     expect(host().querySelector('#openCourseImport')).toBeNull();
   });
 });

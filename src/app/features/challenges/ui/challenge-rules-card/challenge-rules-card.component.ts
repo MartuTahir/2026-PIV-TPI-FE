@@ -15,6 +15,8 @@ import {
   GenericFilterChipOption,
   GenericFilterChips,
   GenericInput,
+  type GenericOptionCard,
+  GenericOptionCards,
   GenericSelect,
   type GenericSelectOption,
   GenericSwitch,
@@ -25,6 +27,7 @@ import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
+  ASSESSMENT_AI_CEILINGS,
   CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
@@ -53,6 +56,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericButtonStyle,
     GenericFilterChips,
     GenericInput,
+    GenericOptionCards,
     GenericSelect,
     GenericSwitch,
     NumberStepperComponent,
@@ -131,28 +135,24 @@ export class ChallengeRulesCardComponent {
 
   readonly gradingLocked = computed(() => this.type() === 'THEORETICAL');
   readonly approvalMax = computed(() => this.settings().maxScore);
-<<<<<<< HEAD
-  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
-  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
-  readonly xpLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
-        ? 'challengeCreate.rules.xpLabel'
-        : 'challengeCreate.rules.xpFlatLabel',
-    );
-  });
-=======
->>>>>>> origin/develop
   readonly retriesNumber = computed(() => {
     const retries = Number(this.retries());
     return Number.isFinite(retries) ? Math.max(0, Math.trunc(retries)) : 0;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  /** How the threshold approves, worded like the grades breakdown (sheet row71). */
+  /**
+   * How the threshold approves, worded like the grades breakdown (sheet row71). Empty while the
+   * typed value is not a whole number inside the score scale: the field error says what is wrong
+   * and the hint must not echo a value that would be refused ("Aprueba con más de -5").
+   */
   readonly thresholdHint = computed(() => {
     this.i18n.lang();
     const value = this.approvalThreshold();
+    const raw = value.trim();
+    const number = Number(raw);
+    if (raw === '' || !Number.isInteger(number) || number < 0 || number > this.approvalMax()) {
+      return '';
+    }
     return this.settings().thresholdInclusive
       ? this.i18n.t('challengeCreate.rules.thresholdAtLeast', { value })
       : this.i18n.t('challengeCreate.rules.thresholdOver', { value });
@@ -197,10 +197,37 @@ export class ChallengeRulesCardComponent {
       errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
     }
 
+    // The exam ceiling has no default: a challenge with the AI on must say how far it may go.
+    if (settings.llmAllowed && !settings.assessmentAiCeiling) {
+      errors['assessmentAiCeiling'] = t('challengeCreate.rules.aiCeilingRequired');
+    }
+
     return errors;
   });
   /** Whether any setting would be rejected on save. */
   readonly hasErrors = computed(() => Object.keys(this.errors()).length > 0);
+
+  /** Whether the exam ceiling is asked: the challenge allows the AI and the block is shown. */
+  readonly asksCeiling = computed(() => !this.aiHidden() && this.settings().llmAllowed);
+
+  /** Cards of the exam ceiling choice, lowest first. */
+  readonly ceilingOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    const locked = this.fieldDisabled('ai') || this.aiLocked();
+    return ASSESSMENT_AI_CEILINGS.map(ceiling => ({
+      value: ceiling,
+      title: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.label`),
+      description: this.i18n.t(`challengeCreate.rules.aiCeiling.${ceiling}.description`),
+      disabled: locked,
+    }));
+  });
+
+  /** Sets the exam ceiling; anything that is not one of the four values is ignored. */
+  setCeiling(value: string | undefined): void {
+    const ceiling = ASSESSMENT_AI_CEILINGS.find(candidate => candidate === value);
+    if (ceiling === undefined) return;
+    this.updateSettings({ assessmentAiCeiling: ceiling });
+  }
 
   updateGradingMode(value: string): void {
     if (this.gradingLocked() || !isOneOf(value, GRADING_MODES)) return;
@@ -216,30 +243,6 @@ export class ChallengeRulesCardComponent {
     this.approvalThreshold.set(value);
   }
 
-<<<<<<< HEAD
-  updateCoins(value: string): void {
-    const parsed = value.trim() === '' ? null : Number(value);
-    if (parsed === null || Number.isFinite(parsed)) this.updateSettings({ coins: parsed });
-  }
-
-  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
-  updateXp(value: unknown): void {
-    const text =
-      value === null
-        ? ''
-        : typeof value === 'string' || typeof value === 'number'
-          ? String(value)
-          : null;
-    if (text === null) return;
-    this.xpDraft.set(text);
-    const xp = parseXpInput(value);
-    this.xpEdited.set(true);
-    if (xp === undefined) return;
-    this.settings.update(current => withXp(current, xp));
-  }
-
-=======
->>>>>>> origin/develop
   updateRetries(value: number | null): void {
     if (value === null) return;
     this.retries.set(String(Math.max(0, Math.trunc(value))));

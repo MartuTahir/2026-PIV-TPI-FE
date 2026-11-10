@@ -83,14 +83,25 @@ h3 {
 }
 
 /* Art band: the trophy over a tint of the stage colour. */
+
+/* An inset tile with rounded corners: it never covers the card frame or its top accent. */
 .art {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   height: 5.5rem;
-  border-bottom: var(--border-width) solid var(--border-subtle);
+  overflow: hidden;
+  margin: var(--space-2);
+  border-radius: var(--tpi-radius-md);
   background: color-mix(in srgb, var(--sem) 16%, var(--bg-surface-alt));
+}
+
+.art > app-item-art,
+.art > generic-item-icon {
+  flex: none;
+  max-width: 100%;
 }
 
 .shared {
@@ -136,6 +147,24 @@ h3 {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* Takes the spare height of the card, so the progress, the time and the footer line up across the
+   cards of a row (as in the professor goal card). In the list it is a grid cell and this is unused. */
+.benefit-box {
+  flex: 1;
+  margin-top: var(--space-1);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
 }
 
 .reward {
@@ -202,8 +231,11 @@ h3 {
 /* List view: one compact row, the trophy on the left over the full height of the row. */
 .goal.is-row {
   display: grid;
-  grid-template-rows: auto auto auto;
-  grid-template-columns: 6rem minmax(0, 1fr) minmax(10rem, 16rem) minmax(15rem, 21rem) auto;
+  grid-template-rows: auto auto auto auto;
+
+  /* The time column fits "Termina en" + the longest countdown ("NN d NN h NN min") + the stage
+     badge on one line, so the badge never drops below the countdown. */
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(10rem, 16rem) minmax(22rem, 26rem) auto;
   align-content: center;
   column-gap: var(--space-4);
   height: auto;
@@ -215,8 +247,6 @@ h3 {
   align-self: stretch;
   height: auto;
   min-height: 5.5rem;
-  border-right: var(--border-width) solid var(--border-subtle);
-  border-bottom: 0;
 }
 
 .is-row .body {
@@ -225,8 +255,14 @@ h3 {
 
 .is-row .badges,
 .is-row .name,
+.is-row .benefit-box,
 .is-row .meta {
   grid-column: 2;
+  min-width: 0;
+}
+
+.is-row .benefit-box {
+  margin-top: 0;
 }
 
 .is-row .badges {
@@ -240,7 +276,10 @@ h3 {
 }
 
 .is-row .meta {
+  overflow: hidden;
   padding-bottom: var(--space-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .is-row .progress {
@@ -252,6 +291,7 @@ h3 {
 .is-row .time {
   grid-row: 1 / -1;
   grid-column: 4;
+  min-width: 0;
   align-self: center;
   margin-block: var(--space-3);
 }
@@ -287,6 +327,6 @@ h3 {
   }
 
   .is-row .art {
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 4;
   }
 }

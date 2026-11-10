@@ -795,52 +795,6 @@ describe('graph connection requests', () => {
 describe('GraphEditorPageComponent roadmap context', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-<<<<<<< HEAD
-  it('asks about dependent nodes before saving an unavailable node and resumes only on confirm', () => {
-    const { page, view, editActivity } = mount({});
-    const store = TestBed.inject(RoadmapStore);
-    const turnOff = vi.spyOn(store, 'turnOff');
-    editActivity.mockImplementation((...args: unknown[]) => (args[3] as () => void)());
-    page.editingNodeId.set('A');
-    const result = {
-      title: 'Introducción',
-      description: '',
-      nodeType: 'theoretical-challenge' as const,
-      available: false,
-    };
-
-    page.saveNodeEdit(result);
-    view.detectChanges();
-    expect(page.pendingTurnOff()?.requirerNames).toEqual(['Entrega final']);
-    expect(
-      (view.nativeElement as HTMLElement).querySelector('app-turn-off-confirm'),
-    ).not.toBeNull();
-    expect(editActivity).not.toHaveBeenCalled();
-    page.cancelTurnOff();
-    expect(turnOff).not.toHaveBeenCalled();
-
-    page.saveNodeEdit(result);
-    page.confirmTurnOff();
-    expect(turnOff).toHaveBeenCalledWith('A', expect.any(Function), expect.any(Function), {
-      silent: true,
-      inlineError: true,
-    });
-  });
-
-  it('skips the confirmation when no node requires the one being turned off', () => {
-    const { page, editActivity } = mount({});
-    page.editingNodeId.set('D');
-
-    page.saveNodeEdit({
-      title: 'Lectura extra',
-      description: '',
-      nodeType: 'theory',
-      available: false,
-    });
-
-    expect(page.pendingTurnOff()).toBeNull();
-    expect(editActivity).toHaveBeenCalledOnce();
-=======
   it('opens the node edit page with roadmap context and return URL', () => {
     const { page } = mount({});
     const router = TestBed.inject(Router);
@@ -883,7 +837,6 @@ describe('GraphEditorPageComponent roadmap context', () => {
     expect(options?.queryParams?.['prerequisiteKind']).toBe('node');
     expect(options?.queryParams?.['type']).toBe('PRACTICAL');
     expect(options?.queryParams?.['returnUrl']).toBe(router.url);
->>>>>>> origin/develop
   });
 
   it('offers node rule editing in the menu and navigates with a node owner', () => {

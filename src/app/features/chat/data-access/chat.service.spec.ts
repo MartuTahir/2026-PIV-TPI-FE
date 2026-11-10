@@ -22,19 +22,13 @@ import { HttpGenericService, RequestOptions } from '../../../core/http/http-gene
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
-<<<<<<< HEAD
-=======
   CHAT_CONVERSATIONS_PAGE_SIZE,
->>>>>>> origin/develop
   CHAT_ROOMS_PAGE_SIZE,
   ChannelMuteState,
   ChatMessageDto,
   chatRoomsOf,
-<<<<<<< HEAD
-=======
   conversationsOf,
   Conversation,
->>>>>>> origin/develop
   ChatUnreadBreakdown,
   CourseChannel,
   DirectoryRequest,

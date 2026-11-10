@@ -26,10 +26,7 @@ import {
   CourseImportAssetsService,
   CourseImportLanguage,
 } from '../../data-access/course-import/course-import-assets.service';
-<<<<<<< HEAD
-=======
 import type { CourseImportKeyLanguage } from '../../data-access/course-import/course-import.aliases';
->>>>>>> origin/develop
 import { parseCourseImport } from '../../data-access/course-import/course-import.parser';
 import {
   CourseImportDocument,
@@ -37,7 +34,7 @@ import {
   courseImportIssueKey,
 } from '../../data-access/course-import/course-import.schema';
 
-type DrawerTab = 'load' | 'ai';
+type DrawerTab = 'load' | 'template' | 'ai';
 
 /** One row of the error list: the path the teacher wrote and the translated problem. */
 interface IssueRow {
@@ -78,11 +75,8 @@ export class CourseImportDrawerComponent {
   readonly open = input(false);
   readonly openChange = output<boolean>();
   readonly apply = output<CourseImportDocument>();
-<<<<<<< HEAD
-=======
   /** Language of the keys of the applied document, sent just before `apply` so the form can name paths. */
   readonly applyLanguages = output<Readonly<Record<string, CourseImportKeyLanguage>>>();
->>>>>>> origin/develop
 
   readonly activeTab = signal<DrawerTab>('load');
   readonly rawJson = signal('');
@@ -92,16 +86,20 @@ export class CourseImportDrawerComponent {
   readonly readError = signal('');
   /** Text the AI tab says after a copy or a download. Also read by screen readers. */
   readonly feedback = signal('');
-<<<<<<< HEAD
-=======
+  /** Prompt shown read-only in the AI tab; empty until the tab is first opened. */
+  readonly promptText = signal('');
+  private promptLang: CourseImportLanguage | null = null;
+  /** Template shown read-only in its tab; empty until the tab is first opened. */
+  readonly templateText = signal('');
+  private templateLang: CourseImportLanguage | null = null;
   /** Text the picked file held; a review of any other text is a review of pasted or edited text. */
   private fileText = '';
->>>>>>> origin/develop
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
       { id: 'load', label: this.i18n.t('courses.import.ui.tabs.load') },
+      { id: 'template', label: this.i18n.t('courses.import.ui.tabs.template') },
       { id: 'ai', label: this.i18n.t('courses.import.ui.tabs.ai') },
     ];
   });
@@ -114,20 +112,13 @@ export class CourseImportDrawerComponent {
 
   readonly canApply = computed(() => this.result()?.ok === true);
 
-<<<<<<< HEAD
-  readonly errorRows = computed<IssueRow[]>(() => {
-    this.i18n.lang();
-    return (this.result()?.errors ?? []).map(issue => ({
-      path: issue.path === '' ? this.i18n.t('courses.import.ui.load.rootPath') : issue.path,
-      message: this.i18n.t(courseImportIssueKey(issue.code), issue.params),
-    }));
-  });
+  /** The reviewed document has a practical, which the Motor creates only once GitHub is linked. */
+  readonly hasPractical = computed(() =>
+    (this.result()?.document?.units ?? []).some(unit =>
+      unit.challenges.some(challenge => challenge.type === 'PRACTICAL'),
+    ),
+  );
 
-  readonly warningRows = computed<string[]>(() => {
-    this.i18n.lang();
-    return (this.result()?.warnings ?? []).map(issue =>
-      this.i18n.t(courseImportIssueKey(issue.code), issue.params),
-=======
   /** Issues listed at most; a document with many broken units would otherwise flood the drawer. */
   private static readonly MAX_ISSUE_ROWS = 50;
 
@@ -150,7 +141,6 @@ export class CourseImportDrawerComponent {
     this.i18n.lang();
     return (this.result()?.warnings ?? []).map(issue =>
       this.i18n.t(courseImportIssueKey(issue.code, issue.params), issue.params),
->>>>>>> origin/develop
     );
   });
 
@@ -158,13 +148,10 @@ export class CourseImportDrawerComponent {
     this.rawJson.set(value);
     this.result.set(null);
     this.readError.set('');
-<<<<<<< HEAD
-=======
     if (value === '') {
       this.fileName.set('');
       this.fileText = '';
     }
->>>>>>> origin/develop
   }
 
   async onFilesSelected(files: FileList | File[]): Promise<void> {
@@ -172,18 +159,12 @@ export class CourseImportDrawerComponent {
     if (!file) return;
     this.fileName.set(file.name);
     try {
-<<<<<<< HEAD
-      this.rawJson.set(await file.text());
-    } catch {
-      // The file can vanish or lose its permission after being picked: say so, do not throw.
-=======
       const text = await file.text();
       this.fileText = text;
       this.rawJson.set(text);
     } catch {
       // The file can vanish or lose its permission after being picked: say so, do not throw.
       this.fileText = '';
->>>>>>> origin/develop
       this.rawJson.set('');
       this.result.set(null);
       this.readError.set(this.i18n.t('courses.import.ui.load.unreadableFile'));
@@ -192,12 +173,6 @@ export class CourseImportDrawerComponent {
     this.review();
   }
 
-<<<<<<< HEAD
-  /** Reads the text as a course document. Nothing is created or applied here. */
-  review(): void {
-    this.readError.set('');
-    if (!this.fileName()) this.fileName.set(this.i18n.t('courses.import.ui.load.pastedText'));
-=======
   /**
    * Reads the text as a course document. Nothing is created or applied here. The header keeps the
    * file name only while the text is still the picked file's; other text was pasted or edited.
@@ -207,7 +182,6 @@ export class CourseImportDrawerComponent {
     if (!this.fileName() || this.rawJson() !== this.fileText) {
       this.fileName.set(this.i18n.t('courses.import.ui.load.pastedText'));
     }
->>>>>>> origin/develop
     this.result.set(parseCourseImport(this.rawJson()));
   }
 
@@ -220,16 +194,42 @@ export class CourseImportDrawerComponent {
   applyImport(): void {
     const parsed = this.result();
     if (!parsed?.ok || !parsed.document) return;
-<<<<<<< HEAD
-=======
     this.applyLanguages.emit(parsed.keyLanguages ?? {});
->>>>>>> origin/develop
     this.apply.emit(parsed.document);
     this.openChange.emit(false);
   }
 
   selectTab(tab: string): void {
-    if (tab === 'load' || tab === 'ai') this.activeTab.set(tab);
+    if (tab !== 'load' && tab !== 'template' && tab !== 'ai') return;
+    this.activeTab.set(tab);
+    if (tab === 'ai') void this.loadPromptPreview();
+    if (tab === 'template') void this.loadTemplatePreview();
+  }
+
+  /** Reads the prompt once per language so the AI tab can show it before it is copied. */
+  private async loadPromptPreview(): Promise<void> {
+    const lang = this.assetLang();
+    if (this.promptLang === lang) return;
+    this.promptLang = lang;
+    const prompt = await this.readAsset(() => firstValueFrom(this.assets.prompt(lang)));
+    if (prompt === null) {
+      this.promptLang = null;
+      return this.failAsset();
+    }
+    this.promptText.set(prompt);
+  }
+
+  /** Reads the template once per language so its tab can show it before it is downloaded. */
+  private async loadTemplatePreview(): Promise<void> {
+    const lang = this.assetLang();
+    if (this.templateLang === lang) return;
+    this.templateLang = lang;
+    const template = await this.readAsset(() => firstValueFrom(this.assets.template(lang)));
+    if (template === null) {
+      this.templateLang = null;
+      return this.failAsset();
+    }
+    this.templateText.set(template);
   }
 
   close(): void {

@@ -637,15 +637,11 @@ export class SectionEditorDrawerComponent implements OnInit {
           // A step after the settings may have bumped the revision: re-read it so a retry does
           // not hit a false conflict.
           this.settingsResource.reload();
-<<<<<<< HEAD
-          this.saveError.set(this.errorText(error));
-=======
           this.saveError.set(
             this.ruleSaveFailed
               ? roadmapErrorMessage(error, this.i18n.t('roadmapStore.unitRulesFailed'), this.i18n)
               : this.errorText(error),
           );
->>>>>>> origin/develop
         },
       });
   }

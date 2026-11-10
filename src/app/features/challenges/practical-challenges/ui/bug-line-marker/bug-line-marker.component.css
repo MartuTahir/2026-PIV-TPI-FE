@@ -7,8 +7,6 @@
   min-height: 0;
 }
 
-<<<<<<< HEAD
-=======
 /* Always-visible usage hint above the code, so marking a block is discoverable before any click. */
 .mouse-hint {
   flex: none;
@@ -18,7 +16,6 @@
   color: var(--tpi-text-secondary);
 }
 
->>>>>>> origin/develop
 .code {
   flex: 1 1 auto;
   min-height: 0;

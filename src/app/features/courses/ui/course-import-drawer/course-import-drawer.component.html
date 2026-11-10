@@ -84,6 +84,11 @@
               </ul>
             </generic-callout>
           }
+          @if (hasPractical()) {
+            <generic-callout tone="info">
+              <p>{{ 'courses.import.ui.drawer.practicalGitNote' | t }}</p>
+            </generic-callout>
+          }
         } @else {
           <generic-callout tone="danger" [title]="'courses.import.ui.report.invalid' | t">
             <ul class="issues" [attr.aria-label]="'courses.import.ui.report.errorsList' | t">
@@ -93,20 +98,49 @@
                   <span class="issue-message">{{ row.message }}</span>
                 </li>
               }
-<<<<<<< HEAD
-=======
               @if (hiddenErrorCount() > 0) {
                 <!-- A plain list item, not an issue: no issue class, so no issue layout or path -->
                 <li class="issue-more">
                   {{ 'courses.import.ui.report.moreIssues' | t: { count: hiddenErrorCount() } }}
                 </li>
               }
->>>>>>> origin/develop
             </ul>
           </generic-callout>
         }
       </div>
     }
+  </section>
+
+  <section
+    class="tab-panel"
+    role="tabpanel"
+    [id]="importTabs.panelId('template')"
+    [attr.aria-labelledby]="importTabs.tabId('template')"
+    [hidden]="activeTab() !== 'template'"
+  >
+    <p class="lead">{{ 'courses.import.ui.ai.templateDescription' | t }}</p>
+    <!-- Read-only preview: the teacher sees the format before downloading or copying it. -->
+    <pre
+      class="preview"
+      tabindex="0"
+      role="region"
+      [attr.aria-label]="'courses.import.ui.ai.templatePreviewLabel' | t"
+      >{{ templateText() }}</pre>
+    <div class="row">
+      <generic-button
+        id="downloadTemplate"
+        variant="secondary"
+        size="sm"
+        (click)="downloadTemplate()"
+      >
+        {{ 'courses.import.ui.ai.downloadTemplate' | t }}
+      </generic-button>
+      <generic-button id="copyTemplate" variant="secondary" size="sm" (click)="copyTemplate()">
+        {{ 'courses.import.ui.ai.copyTemplate' | t }}
+      </generic-button>
+    </div>
+    <p class="hint">{{ 'courses.import.ui.ai.fallbackHint' | t }}</p>
+    <p class="feedback" role="status">{{ feedback() }}</p>
   </section>
 
   <section
@@ -122,23 +156,18 @@
       <li>{{ 'courses.import.ui.ai.stepTwo' | t }}</li>
       <li>{{ 'courses.import.ui.ai.stepThree' | t }}</li>
     </ol>
+    <!-- Read-only preview: the teacher reads what the assistant will receive, but cannot edit it. -->
+    <pre
+      class="preview"
+      tabindex="0"
+      role="region"
+      [attr.aria-label]="'courses.import.ui.ai.promptPreviewLabel' | t"
+      >{{ promptText() }}</pre>
     <div class="row">
       <generic-button id="copyPrompt" variant="secondary" size="sm" (click)="copyPrompt()">
         {{ 'courses.import.ui.ai.copyPrompt' | t }}
       </generic-button>
-      <generic-button
-        id="downloadTemplate"
-        variant="secondary"
-        size="sm"
-        (click)="downloadTemplate()"
-      >
-        {{ 'courses.import.ui.ai.downloadTemplate' | t }}
-      </generic-button>
-      <generic-button id="copyTemplate" variant="secondary" size="sm" (click)="copyTemplate()">
-        {{ 'courses.import.ui.ai.copyTemplate' | t }}
-      </generic-button>
     </div>
-    <p class="hint">{{ 'courses.import.ui.ai.fallbackHint' | t }}</p>
     <p class="feedback" role="status">{{ feedback() }}</p>
   </section>
 

@@ -431,13 +431,10 @@ export class SystemSettingsFormComponent {
     const field = this.gitLink();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
   });
-<<<<<<< HEAD
-=======
   protected readonly mascotOpen = this.openOnProblem(false, () => {
     const field = this.mascot();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
   });
->>>>>>> origin/develop
   protected readonly trustedDevicesOpen = this.openOnProblem(false, () => {
     const field = this.trustedDevices();
     return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
@@ -491,10 +488,7 @@ export class SystemSettingsFormComponent {
                 : 'admin.settings.preview.gitLinkOptional',
             ),
       ]),
-<<<<<<< HEAD
-=======
       mascot: describe('mascot', this.mascotSummary(preview.mascot)),
->>>>>>> origin/develop
       trustedDevices: describe('trustedDevices', [
         trustedDevices === null
           ? null

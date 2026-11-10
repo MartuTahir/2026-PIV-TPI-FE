@@ -18,10 +18,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-<<<<<<< HEAD
-  GenericConfirmModal,
-=======
->>>>>>> origin/develop
   GenericStepper,
   GenericStep,
 } from '@2026-p4-fe/ui';
@@ -118,10 +114,6 @@ const ACTION_KEYS: Readonly<Record<ChestEditorAction, { idle: string; busy: stri
     ChestStepRaritiesComponent,
     ChestStepReviewComponent,
     GenericCallout,
-<<<<<<< HEAD
-    GenericConfirmModal,
-=======
->>>>>>> origin/develop
     TPipe,
   ],
   templateUrl: './chest-editor.component.html',
@@ -301,11 +293,6 @@ export class ChestEditorComponent {
     return this.i18n.t(busy === 'reload' ? `${ACTIONS}.reloading` : ACTION_KEYS[busy].busy);
   });
 
-<<<<<<< HEAD
-  readonly publishConfirmOpen = signal(false);
-
-=======
->>>>>>> origin/develop
   /** The last action sent, which "Reintentar" sends again. */
   private readonly lastAction = signal<ChestEditorAction | null>(null);
 
@@ -371,12 +358,8 @@ export class ChestEditorComponent {
 
   /**
    * Runs an action of the review step. Every step is checked first, and the first invalid one
-<<<<<<< HEAD
-   * opens; publishing asks first, like the chest list (CA2).
-=======
    * opens. Publishing does not ask again here: the professor already went through the review step,
    * and only the card and the row of the chest list confirm it (CA2, US-14145 #14228).
->>>>>>> origin/develop
    */
   act(action: ChestEditorAction): void {
     if (this.isBusy()) return;
@@ -387,24 +370,9 @@ export class ChestEditorComponent {
         return;
       }
     }
-<<<<<<< HEAD
-    if (action === 'publish') {
-      this.publishConfirmOpen.set(true);
-      return;
-    }
     this.send(action);
   }
 
-  confirmPublish(): void {
-    this.publishConfirmOpen.set(false);
-    this.send('publish');
-  }
-
-=======
-    this.send(action);
-  }
-
->>>>>>> origin/develop
   /** The way out of the failed action: send it again, or read the chest again. */
   recover(): void {
     const error = this.saveError();

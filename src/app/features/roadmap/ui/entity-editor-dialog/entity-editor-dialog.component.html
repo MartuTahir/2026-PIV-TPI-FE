@@ -915,10 +915,7 @@
                   type="number"
                   inputmode="numeric"
                   [label]="'entityEditor.timeLimit' | t"
-<<<<<<< HEAD
-=======
                   [placeholder]="timeLimitPlaceholder()"
->>>>>>> origin/develop
                   [hint]="timeLimitHint()"
                   [error]="timeLimitError()"
                   [(value)]="timeLimitField"
@@ -1003,10 +1000,7 @@
                     type="number"
                     inputmode="numeric"
                     [label]="'entityEditor.allowedRetries' | t"
-<<<<<<< HEAD
-=======
                     [placeholder]="retriesPlaceholder()"
->>>>>>> origin/develop
                     [hint]="retriesHint()"
                     [error]="retriesError()"
                     [(value)]="allowedRetriesField"
@@ -1135,6 +1129,36 @@
                     [(checked)]="usesAi"
                     (checkedChange)="markOwn('ai')"
                   />
+                  @if (asksAiMode()) {
+                    <generic-option-cards
+                      name="node-ai-mode"
+                      density="compact"
+                      [label]="'entityEditor.ai.modeLabel' | t"
+                      [options]="aiModeOptions()"
+                      [value]="aiModeChoice()"
+                      (valueChange)="pickAiMode($event)"
+                    />
+                    @if (aiMode() === 'AGENT') {
+                      <generic-option-cards
+                        name="node-agent-level"
+                        density="compact"
+                        [label]="'entityEditor.ai.levelLabel' | t"
+                        [options]="agentLevelOptions()"
+                        [value]="agentLevelChoice()"
+                        (valueChange)="pickAgentLevel($event)"
+                      />
+                    }
+                    @if (aiChoiceIncomplete()) {
+                      <p class="ai-choice-required" role="status">
+                        {{
+                          (aiMode() === null
+                            ? 'entityEditor.ai.modeRequired'
+                            : 'entityEditor.ai.levelRequired'
+                          ) | t
+                        }}
+                      </p>
+                    }
+                  }
                   @if (usesAi() || aiRolesOrigin() === 'own') {
                     <div
                       class="ai-roles"
@@ -1492,17 +1516,6 @@
       <!-- Only after a first attempt: it covers the fields of the tabs the teacher is not on. -->
       @if (submitted() && footerError()) {
         <p class="blocking-error" role="status">{{ footerError() }}</p>
-      }
-      <!-- On a page the notice lives in the bar below the blocks, so it never moves them. -->
-      @if (hostedOnPage() && resourcePublishedNotice()) {
-        <generic-callout
-          class="published-note"
-          tone="success"
-          density="compact"
-          [title]="'entityEditor.resourcePublishedTitle' | t"
-        >
-          {{ 'entityEditor.resourcePublishedBody' | t }}
-        </generic-callout>
       }
       <!-- On a page the notice lives in the bar below the blocks, so it never moves them. -->
       @if (hostedOnPage() && resourcePublishedNotice()) {

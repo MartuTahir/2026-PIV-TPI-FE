@@ -228,31 +228,16 @@ export class AdminAuditTableComponent {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      // Only the columns the backend can order (AUDIT_SORT_FIELDS) sort, so a header always orders
-<<<<<<< HEAD
-      // the whole history. The person, the event, the name and the change are computed on screen:
-      // sorting them would order only the page on screen (TODO(ui-kit#K2): sort on the server).
+      // These headers request whole-history ordering through AUDIT_SORT_FIELDS.
+      // The change is computed on screen and has no backend sort field.
       { key: 'occurredAt', header: header('occurredAt'), sortable: true },
-      { key: 'actor', header: header('user') },
-      { key: 'action', header: header('event') },
-      { key: 'resource', header: header('resource') },
-      // The change has its own column, so the name stays readable at a glance.
-      { key: 'change', header: header('change'), width: '12rem' },
-      // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
-      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
-=======
-      // the whole history. The person, the event and the change are computed on screen: sorting
-      // them would order only the page on screen (TODO(ui-kit#K2): sort on the server). The
-      // record name is what the backend stores (`entity_name`), so it sorts there.
-      { key: 'occurredAt', header: header('occurredAt'), sortable: true },
-      { key: 'actor', header: header('user') },
-      { key: 'action', header: header('event') },
+      { key: 'actor', header: header('user'), sortable: true },
+      { key: 'action', header: header('event'), sortable: true },
       { key: 'resource', header: header('resource'), sortable: true },
       // The change has its own column, so the name stays readable at a glance.
       { key: 'change', header: header('change'), width: '12rem' },
       // The detail menu remains reachable while the table scrolls horizontally.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
->>>>>>> origin/develop
     ];
   });
 

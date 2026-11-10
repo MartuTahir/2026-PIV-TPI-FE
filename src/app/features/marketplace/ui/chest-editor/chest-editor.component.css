@@ -76,8 +76,6 @@
   justify-content: flex-end;
   gap: var(--space-3);
 }
-<<<<<<< HEAD
-=======
 
 /* Same shell as the offer and goal editors: the stepper runs edge to edge across the top of the
    card, the step has the card's padding and the buttons sit on a footer under a line. */
@@ -89,4 +87,3 @@
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--tpi-border);
 }
->>>>>>> origin/develop

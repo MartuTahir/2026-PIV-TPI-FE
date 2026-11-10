@@ -5,7 +5,10 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
-import { platformAuthoringScope } from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
+import {
+  platformAuthoringScope,
+  platformCalibrationScope,
+} from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -105,23 +108,27 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
-      // for the platform. "Lanzar calibración" saves the profile (template and golden set) and the
-      // model to calibrate, then starts the run; it replaced the profile and runs screens.
+      // and launch over the platform scope. "Lanzar calibración" saves the profile (template and
+      // golden set) when it changed and starts the run with the chosen model as `deployment_id`;
+      // the global calibration target is never changed from here.
       {
         path: 'llm/golden-set',
         pathMatch: 'full',
         canMatch: [permissionGuard('viewAiCalibration')],
+        providers: [platformCalibrationScope()],
         loadComponent: () =>
-          import('./slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component').then(
-            m => m.InstitutionalCalibrationHubPageComponent,
+          import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
+            m => m.CalibrationHubPageComponent,
           ),
       },
       {
         path: 'llm/golden-set/launch',
         canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformCalibrationScope()],
         loadComponent: () =>
-          import('./slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component').then(
-            m => m.InstitutionalLaunchPageComponent,
+          import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
+            m => m.LaunchCalibrationPageComponent,
           ),
       },
       // The teacher's creation flow and new test cases, over the platform authoring (llm-service
@@ -154,8 +161,6 @@ export const ADMIN_ROUTES: Routes = [
       },
       { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
-<<<<<<< HEAD
-=======
       // The test cases and rubric templates screens were removed: old links land on the hub.
       { path: 'llm/golden-set/cases', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       { path: 'llm/golden-set/cases/:versionId', redirectTo: 'llm/golden-set', pathMatch: 'full' },
@@ -170,7 +175,6 @@ export const ADMIN_ROUTES: Routes = [
         redirectTo: 'llm/golden-set',
         pathMatch: 'full',
       },
->>>>>>> origin/develop
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): the screens of the
       // "Consumo de IA" group. Each owner swaps the placeholder of their own line.
       {

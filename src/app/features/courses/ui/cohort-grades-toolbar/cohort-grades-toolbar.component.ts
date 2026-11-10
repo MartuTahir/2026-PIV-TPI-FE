@@ -29,12 +29,8 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
 
 /**
  * Gradebook toolbar, laid out like the participants one: search, a "Filtros" popover (group and challenge),
-<<<<<<< HEAD
- * the link to the submissions page, export button and the cards/list toggle on the first row.
-=======
  * the button that clears them, the link to the submissions page, export button and the cards/list toggle on
  * the first row.
->>>>>>> origin/develop
  */
 @Component({
   selector: 'app-cohort-grades-toolbar',
@@ -199,10 +195,7 @@ export class CohortGradesToolbarComponent {
   /** Whether the filters panel popover is open. */
   readonly filtersOpen = signal(false);
 
-<<<<<<< HEAD
-=======
   /** Filters of the popover that differ from their default; the search has its own field. */
->>>>>>> origin/develop
   readonly activeFiltersCount = computed(() => {
     let count = 0;
     if (this.groupId()) count++;
@@ -223,15 +216,12 @@ export class CohortGradesToolbarComponent {
       : this.i18n.t('courses.grades.toolbar.filtersButton');
   });
 
-<<<<<<< HEAD
-=======
   onExportClick(): void {
     if (!this.exporting() && this.canExport()) {
       this.exportRequested.emit();
     }
   }
 
->>>>>>> origin/develop
   onSelectChallengeFilter(value: string): void {
     // The page owns the filter and writes it back, so the change only has to reach it.
     this.challengeChange.emit(value);

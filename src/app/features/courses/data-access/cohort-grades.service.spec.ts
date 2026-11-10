@@ -392,10 +392,7 @@ describe('CohortGradesService', () => {
       req => req.url === '/api/engine-challenge/courses/cohort-1/students/u1/grade/breakdown',
     );
     expect(request.request.method).toBe('POST');
-<<<<<<< HEAD
-=======
     expect(request.request.params.keys()).toEqual([]);
->>>>>>> origin/develop
     expect(request.request.body).toEqual({ challenge_ids: ['c1'] });
     request.flush({
       student_id: 'u1',
@@ -422,13 +419,9 @@ describe('CohortGradesService', () => {
     const request = http.expectOne(
       req => req.url === '/api/engine-challenge/courses/cohort-1/students/u1/grade/breakdown',
     );
-<<<<<<< HEAD
-    expect(request.request.method).toBe('POST');
-=======
     // The staff view goes through the same POST read, so its scope is in the body too.
     expect(request.request.method).toBe('POST');
     expect(request.request.params.keys()).toEqual([]);
->>>>>>> origin/develop
     expect(request.request.body).toEqual({
       challenge_ids: ['c1', 'c2'],
       mandatory_challenge_ids: ['c1'],

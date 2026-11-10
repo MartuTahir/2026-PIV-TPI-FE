@@ -2,10 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-<<<<<<< HEAD
-=======
 import { I18nPort } from '../../../../core/i18n';
->>>>>>> origin/develop
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseImportAssetsService } from '../../data-access/course-import/course-import-assets.service';
 import { CourseImportDrawerComponent } from './course-import-drawer.component';
@@ -111,8 +108,6 @@ describe('CourseImportDrawerComponent', () => {
     expect(root().querySelector('#applyImport')).toBeNull();
   });
 
-<<<<<<< HEAD
-=======
   it('ends the issue list with the hidden count as a plain list item, not an issue', () => {
     setup();
     const many = { ...VALID_DOCUMENT, units: Array.from({ length: 60 }, () => ({})) };
@@ -128,7 +123,6 @@ describe('CourseImportDrawerComponent', () => {
     expect(more?.textContent?.trim()).toMatch(/\d+/);
   });
 
->>>>>>> origin/develop
   it('reads a document wrapped in a Markdown code fence', () => {
     setup();
     const fenced = '```json\n' + JSON.stringify(VALID_DOCUMENT) + '\n```';
@@ -139,8 +133,6 @@ describe('CourseImportDrawerComponent', () => {
     expect(component.result()?.ok).toBe(true);
   });
 
-<<<<<<< HEAD
-=======
   it('keeps the picked file name while the review is of the file text', async () => {
     setup();
     const file = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
@@ -180,7 +172,33 @@ describe('CourseImportDrawerComponent', () => {
     expect(component.fileName()).toBe('');
   });
 
->>>>>>> origin/develop
+  it('shows the prompt read-only when the AI tab opens', async () => {
+    setup();
+
+    component.selectTab('ai');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const preview = root().querySelector('[role="tabpanel"]:not([hidden]) pre.preview');
+    expect(preview?.textContent?.trim()).toBe(PROMPT);
+    expect(root().querySelector('textarea.preview')).toBeNull();
+  });
+
+  it('puts the template tab between Load JSON and With AI, with a read-only preview', async () => {
+    setup();
+
+    expect(component.tabs().map(tab => tab.id)).toEqual(['load', 'template', 'ai']);
+
+    component.selectTab('template');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const panel = root().querySelector('[role="tabpanel"]:not([hidden])');
+    expect(panel?.querySelector('pre.preview')?.textContent?.trim()).toBe(TEMPLATE);
+    expect(panel?.querySelector('#downloadTemplate')).not.toBeNull();
+    expect(panel?.querySelector('#copyTemplate')).not.toBeNull();
+  });
+
   it('copies the prompt with the clipboard', async () => {
     setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

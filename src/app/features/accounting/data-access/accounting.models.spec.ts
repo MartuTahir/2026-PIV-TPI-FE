@@ -26,13 +26,6 @@ describe('ITEM_SCOPE_SECTIONS', () => {
     expect(sectionOfScope('PRACTICAL_ONLY').tone).toBe('secondary');
   });
 
-<<<<<<< HEAD
-  it('gives every category a distinct tone + appearance; exercises-only keeps the general gold', () => {
-    const looks = sections.map(section => `${section.tone}/${section.appearance}`);
-
-    expect(new Set(looks).size).toBe(looks.length);
-    expect(sectionOfScope('NO_EXAMS').tone).toBe(sectionOfScope('ALL').tone);
-=======
   it('gives every category a distinct tone + appearance', () => {
     const looks = sections.map(section => `${section.tone}/${section.appearance}`);
 
@@ -45,6 +38,5 @@ describe('goesIntoExams', () => {
     expect(goesIntoExams({})).toBe(true);
     expect(goesIntoExams({ usableInExams: true })).toBe(true);
     expect(goesIntoExams({ usableInExams: false })).toBe(false);
->>>>>>> origin/develop
   });
 });

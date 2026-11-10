@@ -66,8 +66,6 @@ describe('BugLineMarkerComponent', () => {
 
   const pending = (): HTMLElement | null => elementOf(fixture).querySelector('.pending');
 
-<<<<<<< HEAD
-=======
   it('shows how to mark a block or a single line before any click, and hides it when locked', () => {
     const hint = (): HTMLElement | null => elementOf(fixture).querySelector('.mouse-hint');
 
@@ -80,7 +78,6 @@ describe('BugLineMarkerComponent', () => {
     expect(hint()).toBeNull();
   });
 
->>>>>>> origin/develop
   it('renders one numbered button per line inside a labelled list, with colored keywords', () => {
     const list = elementOf(fixture).querySelector('ol');
     expect(list?.getAttribute('aria-label')).toBe('Código del desafío');

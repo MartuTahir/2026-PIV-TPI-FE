@@ -723,33 +723,16 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.destroy();
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
     compiled = fixture.nativeElement as HTMLElement;
-<<<<<<< HEAD
-    http.expectOne(API.whitelistRequests).flush([
-      { id: 'done-1', email: 'approved@example.com', status: 'APPROVED' },
-      { id: 'done-2', email: 'rejected@example.com', status: 'REJECTED' },
-    ]);
-=======
     http.expectOne(isRequestQueue).flush(
       requestQueuePage([
         { id: 'done-1', email: 'approved@example.com', status: 'APPROVED' },
         { id: 'done-2', email: 'rejected@example.com', status: 'REJECTED' },
       ]),
     );
->>>>>>> origin/develop
     fixture.detectChanges();
     loadPage(0);
     show('Finalizadas');
 
-<<<<<<< HEAD
-    expect(compiled.querySelector('generic-table select')).toBeNull();
-    const chips = Array.from(
-      compiled.querySelectorAll<HTMLButtonElement>('generic-filter-chips button'),
-    ).map(item => normalize(item.textContent));
-    expect(chips).toEqual(['Aprobada', 'Rechazada']);
-
-    fixture.debugElement
-      .query(By.css('generic-filter-chips'))
-=======
     // No column filter in the header (the page-size picker of the pager is not one).
     expect(compiled.querySelector('generic-table thead select')).toBeNull();
     const resultChips = compiled.querySelectorAll('generic-filter-chips')[1];
@@ -760,7 +743,6 @@ describe('WhitelistAdminPageComponent pagination', () => {
 
     fixture.debugElement
       .queryAll(By.css('generic-filter-chips'))[1]
->>>>>>> origin/develop
       .triggerEventHandler('valueChange', ['REJECTED']);
     fixture.detectChanges();
 

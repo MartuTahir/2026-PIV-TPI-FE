@@ -28,22 +28,6 @@
       [value]="statusFilter()"
       (valueChange)="setStatus($event)"
     />
-<<<<<<< HEAD
-    <!-- The order lives here, not on the headers: the table gets one page at a time, and a
-         header can neither show the order that comes from the URL nor sort the whole list
-         (TODO(ui-kit#K2): controlled sort in GenericTable). -->
-    <generic-select
-      class="toolbar-sort"
-      [label]="'admin.usersList.sort.label' | t"
-      [options]="sortOptions()"
-      [value]="sortValue()"
-      (valueChange)="setSort($event)"
-    />
-    <div class="toolbar-clear">
-      @if (hasFilters()) {
-        <generic-button variant="ghost" size="md" (click)="clearFilters()">
-          {{ 'common.actions.clearFilters' | t }}
-=======
     <!-- Second row: the order, the clear button and "Nuevo usuario", whatever the screen. -->
     <div class="toolbar-actions">
       <!-- The order lives here, not on the headers: the table gets one page at a time, and a
@@ -71,7 +55,6 @@
           (click)="openCreate()"
         >
           {{ 'admin.usersList.newUser' | t }}
->>>>>>> origin/develop
         </generic-button>
       }
     </div>
@@ -97,11 +80,7 @@
     </generic-callout>
   } @else if (!users.hasValue()) {
     <div class="table-card table-skeleton tpi-table-wrap" aria-busy="true">
-<<<<<<< HEAD
-      @for (row of skeletonRows; track row) {
-=======
       @for (row of skeletonRows(); track row) {
->>>>>>> origin/develop
         <generic-skeleton variant="text" [lines]="1" />
       }
     </div>

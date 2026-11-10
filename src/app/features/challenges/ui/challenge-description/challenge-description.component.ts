@@ -11,9 +11,9 @@ import { normalizeDescription } from '../../utils/challenge-html.util';
 /**
  * A challenge description as rich text, for the screens that only show it.
  *
- * The create page stores sanitized HTML; descriptions saved before it are plain text and are
- * turned into paragraphs. Either way the markup goes through the challenge sanitizer here and is
- * bound with `[innerHTML]`, so Angular sanitizes it again: never mark it as trusted.
+ * The create page stores Markdown; descriptions saved earlier as HTML still render as HTML. Either
+ * way the markup goes through the challenge sanitizer here and is bound with `[innerHTML]`, so
+ * Angular sanitizes it again: never mark it as trusted.
  *
  * ```html
  * <app-challenge-description [description]="challenge().description" />

@@ -2,20 +2,13 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-<<<<<<< HEAD
-=======
 import { of } from 'rxjs';
->>>>>>> origin/develop
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
-<<<<<<< HEAD
-import { CohortSubmissionsPageComponent } from './cohort-submissions-page.component';
-
-=======
 import { PendingCorrectionQueue } from '../../data-access/pending-correction-queue';
 import {
   PendingCorrection,
@@ -36,7 +29,6 @@ const pendingAttempt = (over: Partial<PendingCorrection> = {}): PendingCorrectio
   ...over,
 });
 
->>>>>>> origin/develop
 const snapshot = (): GradebookSnapshot => ({
   columns: [
     {
@@ -94,11 +86,8 @@ describe('CohortSubmissionsPageComponent', () => {
   const value = signal<GradebookSnapshot | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
-<<<<<<< HEAD
-=======
   const pendingResult = signal<PendingCorrectionsResult>({ items: [], failedChallenges: 0 });
   const load = vi.fn((_scope: unknown) => of(pendingResult()));
->>>>>>> origin/develop
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -106,21 +95,15 @@ describe('CohortSubmissionsPageComponent', () => {
     value.set(undefined);
     status.set('loading');
     reload.mockReset();
-<<<<<<< HEAD
-=======
     load.mockClear();
     pendingResult.set({ items: [pendingAttempt()], failedChallenges: 0 });
->>>>>>> origin/develop
     await TestBed.configureTestingModule({
       imports: [CohortSubmissionsPageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
-<<<<<<< HEAD
-=======
         { provide: PendingCorrectionsService, useValue: { load } },
->>>>>>> origin/develop
         {
           provide: CohortGradesService,
           useValue: {
@@ -172,6 +155,17 @@ describe('CohortSubmissionsPageComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-table')).not.toBeNull();
     expect(host.querySelector('header generic-table')).toBeNull();
+  });
+
+  it('has one search, the page one: the table does not add its own', () => {
+    value.set(snapshot());
+    status.set('resolved');
+    fixture.detectChanges();
+
+    // The kit table searches by default, and only within the page it shows.
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('generic-search-field').length).toBe(1);
+    expect(host.querySelector('generic-table input')).toBeNull();
   });
 
   it('opens the tracking of a challenge in this course', () => {
@@ -239,8 +233,6 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(text()).toContain('Este curso todavía no tiene desafíos');
   });
 
-<<<<<<< HEAD
-=======
   describe('pending corrections', () => {
     const open = async (): Promise<void> => {
       value.set(snapshot());
@@ -324,6 +316,15 @@ describe('CohortSubmissionsPageComponent', () => {
       expect(fixture.componentInstance.search()).toBe('');
     });
 
+    it('keeps one search in the pending list too', async () => {
+      await open();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.showPending()).toBe(true);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-table input')).toBeNull();
+    });
+
     it('goes back to the challenges table', async () => {
       await open();
       fixture.componentInstance.togglePending();
@@ -372,7 +373,6 @@ describe('CohortSubmissionsPageComponent', () => {
     });
   });
 
->>>>>>> origin/develop
   it('offers a retry when the gradebook cannot be read', () => {
     status.set('error');
     fixture.detectChanges();

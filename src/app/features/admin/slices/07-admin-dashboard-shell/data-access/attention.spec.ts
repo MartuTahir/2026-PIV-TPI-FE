@@ -59,11 +59,7 @@ describe('buildAttentionItems links', () => {
     expect(queue.items[0].queryParams).toEqual({ tab: 'alerts' });
   });
 
-<<<<<<< HEAD
-  it('buildAttentionItems_riskAndStaleSource_stayInsideTheOrganization', () => {
-=======
   it('buildAttentionItems_riskAndDisconnectedSource_stayInsideTheOrganization', () => {
->>>>>>> origin/develop
     // GIVEN
     const scope = (path: string): string => `/o/acme${path}`;
 
@@ -72,11 +68,7 @@ describe('buildAttentionItems links', () => {
       input({
         highRiskStudents: 2,
         riskCourseId: 'C-1',
-<<<<<<< HEAD
-        sources: [source('T02', true, 90)],
-=======
         sources: [source('T02', 'DISCONNECTED', 90)],
->>>>>>> origin/develop
         scope,
       }),
       t,
@@ -87,9 +79,6 @@ describe('buildAttentionItems links', () => {
     const routes = queue.items.map(item => item.route);
     expect(routes).toContain('/o/acme/admin/reports/teacher/C-1');
     expect(routes).toContain('/o/acme/admin/ingestion');
-<<<<<<< HEAD
-    expect(queue.items.every(item => item.queryParams === undefined)).toBe(true);
-=======
     expect(queue.items.find(item => item.kind === 'risk')?.queryParams).toBeUndefined();
     expect(queue.items.find(item => item.kind === 'source')?.queryParams).toEqual({
       source: 'T02',
@@ -106,7 +95,6 @@ describe('buildAttentionItems links', () => {
     // THEN
     expect(queue.items[0].route).toBe('/admin/ingestion');
     expect(queue.items[0].queryParams).toEqual({ view: 'errors', source: 'T03' });
->>>>>>> origin/develop
   });
 
   it('buildAttentionItems_withoutScope_keepsThePlainRoutes', () => {

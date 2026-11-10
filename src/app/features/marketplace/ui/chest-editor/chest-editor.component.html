@@ -132,11 +132,7 @@
               {{ actionLabel(actions().secondary) }}
             </generic-button>
             <generic-button
-<<<<<<< HEAD
-              [variant]="actions().primary === 'publish' ? 'success' : 'primary'"
-=======
               variant="primary"
->>>>>>> origin/develop
               [disabled]="isBusy()"
               (click)="act(actions().primary)"
             >
@@ -158,15 +154,3 @@
     (prizeRemoved)="removePrize($event)"
   />
 </div>
-
-@if (publishConfirmOpen()) {
-  <generic-confirm-modal
-    [open]="true"
-    [title]="'marketplace.chests.manage.detail.publishConfirmTitle' | t"
-    [message]="'marketplace.chests.editor.review.publishConfirmMessage' | t"
-    [confirmLabel]="'marketplace.chests.manage.detail.confirmPublish' | t"
-    [cancelLabel]="'marketplace.chests.manage.detail.cancel' | t"
-    (confirmed)="confirmPublish()"
-    (cancelled)="publishConfirmOpen.set(false)"
-  />
-}

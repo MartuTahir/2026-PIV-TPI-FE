@@ -10,19 +10,12 @@ import {
 } from './notification-filter-tabs';
 
 describe('notification filter tabs', () => {
-<<<<<<< HEAD
-  it('lists six tabs, without Mensajes and with Comunidad between Mercado and Sistema', () => {
-=======
   it('lists the filter tabs, without Mensajes and with Bienestar and Comunidad in order', () => {
->>>>>>> origin/develop
     expect(NOTIFICATION_FILTER_TABS.map(tab => tab.id)).toEqual([
       'GRADES',
       'CHALLENGES',
       'ALERTS',
-<<<<<<< HEAD
-=======
       'BIENESTAR',
->>>>>>> origin/develop
       'MARKET',
       'COMMUNITY',
       'SYSTEM',
@@ -57,8 +50,6 @@ describe('notification filter tabs', () => {
     expect(tabAccent('CHAT')).toBe('var(--tpi-success)');
     expect(activeFilterTab(['CHAT'])).toBeNull();
   });
-<<<<<<< HEAD
-=======
 
   it('files wellbeing notices under their own tab', () => {
     expect(tabForCategory('BIENESTAR')).toBe('BIENESTAR');
@@ -66,5 +57,4 @@ describe('notification filter tabs', () => {
     expect(tabForCategoryOrNull('BIENESTAR')).toBe('BIENESTAR');
     expect(activeFilterTab(['BIENESTAR', 'WELLBEING'])).toBe('BIENESTAR');
   });
->>>>>>> origin/develop
 });

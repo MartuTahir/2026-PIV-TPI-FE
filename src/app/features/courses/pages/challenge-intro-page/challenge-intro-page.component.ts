@@ -19,7 +19,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { Router, UrlTree } from '@angular/router';
+import { Router, RouterLink, UrlTree } from '@angular/router';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -78,6 +78,7 @@ interface IntroFact {
     GenericCard,
     GenericIcon,
     GenericSkeleton,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './challenge-intro-page.component.html',
@@ -126,14 +127,11 @@ export class ChallengeIntroPageComponent {
   readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
-<<<<<<< HEAD
-=======
   /**
    * The page the student came from (the course's list, with its unit and fragment). The way back
    * returns there; without it, the course page of the cohort is the fallback.
    */
   readonly returnUrl = input<string>();
->>>>>>> origin/develop
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
   readonly intro = inject(ChallengeIntroService).intro(this.cohortId, this.challengeId);
@@ -210,41 +208,14 @@ export class ChallengeIntroPageComponent {
     return attemptsLeftOf(this.effectiveRetries(), this.attemptsUsed());
   });
 
-  /** Free attempts: the node override, or the challenge's own value when it sets none. */
-  readonly effectiveRetries = computed<number | null>(() => {
-    const override = countOrNull(this.nodeAllowedRetries());
-    return override ?? this.data()?.retries ?? null;
-  });
-
   /** Whether an attempt of this challenge is still running, so the button resumes it. */
   readonly running = computed(() => runningAttemptOf(this.ownChallenge()));
 
-<<<<<<< HEAD
-  /**
-   * No attempt left. That hard limit exists only for an exam, which never risks a life and cannot
-   * pay for one: a normal attempt past its free ones is always admitted and stakes a life.
-   */
-  readonly exhausted = computed(() => {
-    if (!this.isExam()) return false;
-    const retries = this.effectiveRetries();
-    // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
-    if (!this.historyReady() || this.running() || retries === null) return false;
-    // The node override is the truth for this node: the challenge gradebook counts the challenge,
-    // not the node, so its attemptsLeft can still be positive when this node is already spent.
-    if (countOrNull(this.nodeAllowedRetries()) !== null) {
-      return this.attemptsUsed() >= retries + 1;
-    }
-    const left = this.ownChallenge()?.attemptsLeft;
-    if (left !== null && left !== undefined) return left <= 0;
-    // An exam never pays with a life, so it keeps one attempt per retry plus the first one.
-    return this.attemptsUsed() >= retries + 1;
-=======
   /** Whether the hard `1 + retries` budget is spent for this node. */
   private readonly budgetSpent = computed(() => {
     // Without the history the screen cannot tell; the Motor still refuses an attempt too many.
     if (!this.historyReady() || this.running()) return false;
     return budgetSpentOf(this.effectiveRetries(), this.attemptsUsed());
->>>>>>> origin/develop
   });
 
   /**

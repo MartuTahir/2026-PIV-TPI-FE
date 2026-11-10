@@ -1,11 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Location } from '@angular/common';
-<<<<<<< HEAD
-import { Component, inject, signal, Signal } from '@angular/core';
-=======
 import { Component, inject } from '@angular/core';
->>>>>>> origin/develop
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Route, Router, UrlTree, provideRouter } from '@angular/router';
@@ -1250,13 +1246,6 @@ describe('PostEditorPageComponent leaving the edit page (real router and modal)'
           { path: 'other', component: ThreadStubComponent },
           ...extraRoutes,
         ]),
-<<<<<<< HEAD
-        {
-          provide: AgentAvailabilityService,
-          useValue: { availability: (): Signal<boolean> => signal(false) },
-        },
-=======
->>>>>>> origin/develop
         CommunityStore,
         {
           provide: CommunityService,

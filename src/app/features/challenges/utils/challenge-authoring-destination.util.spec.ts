@@ -41,6 +41,16 @@ describe('challengeAuthoringDestination', () => {
     expect(destination(ChallengeType.CodeCompletion).commands).toContain('setup');
   });
 
+  it('opens the dedicated review authoring page for VPCR', () => {
+    const result = destination(ChallengeType.VirtualPeerCodeReview);
+    expect(result.commands).toEqual([
+      '/challenges',
+      'practical',
+      'review-authoring',
+      'challenge-1',
+    ]);
+    expect(result.queryParams['origin']).toBe('course');
+  });
   it('keeps the language of a SQL exercise when it travels to the editor', () => {
     expect(destination(ChallengeType.SqlQuery, 'SQL').queryParams['language']).toBe('SQL');
   });

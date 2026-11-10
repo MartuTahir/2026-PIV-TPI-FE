@@ -345,10 +345,7 @@ export class WhitelistAdminPageComponent {
     this.i18n.lang();
     return [
       { key: 'email', header: this.i18n.t('admin.whitelist.columns.email'), sortable: true },
-<<<<<<< HEAD
-=======
       { key: 'reason', header: this.i18n.t('admin.whitelist.columns.reason') },
->>>>>>> origin/develop
       { key: 'result', header: this.i18n.t('admin.whitelist.columns.result') },
       { key: 'detail', header: this.i18n.t('admin.whitelist.columns.detail') },
       { key: 'date', header: this.i18n.t('admin.whitelist.columns.date'), sortable: true },

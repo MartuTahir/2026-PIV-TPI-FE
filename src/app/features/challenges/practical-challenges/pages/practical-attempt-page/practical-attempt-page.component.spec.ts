@@ -119,6 +119,10 @@ describe('PracticalAttemptPageComponent', () => {
       .match(req => req.url.includes('/course-cohorts/'))
       .filter(req => !req.cancelled)
       .forEach(req => req.flush({}));
+    http
+      .match(req => req.url.includes('/practical-challenge/challenges/'))
+      .filter(req => !req.cancelled)
+      .forEach(req => req.flush({}));
     http.verify();
   });
 
@@ -610,25 +614,6 @@ describe('PracticalAttemptPageComponent', () => {
     expect(elementOf(fixture).querySelector('a[href="/roadmap/play/c-1/s-1"]')).not.toBeNull();
   });
 
-<<<<<<< HEAD
-  it('shows an attempt that was already submitted, frozen and with its grade', async () => {
-    await load(
-      bugHunting({
-        status: 'SUBMITTED',
-        submitted_at: '2026-10-14T12:00:00Z',
-        answer: { bug_ranges: [{ from: 3, to: 3 }] },
-      }),
-    );
-
-    http.expectOne(`${BASE}/inline/result`).flush({
-      attempt_id: ATTEMPT,
-      status: 'GRADED',
-      quality: 0,
-      items: [{ item_id: 'bugs', correct: false }],
-    });
-    await settle();
-
-=======
   describe('way back to the roadmap while solving', () => {
     const backButton = (): HTMLElement | undefined =>
       Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('.back-bar button')).find(
@@ -781,7 +766,6 @@ describe('PracticalAttemptPageComponent', () => {
     });
     await settle();
 
->>>>>>> origin/develop
     expect(navigate).not.toHaveBeenCalled();
     expect(toast.info).not.toHaveBeenCalled();
     expect(textOf(fixture)).toContain('Respuesta entregada: 0/100');
@@ -803,8 +787,6 @@ describe('PracticalAttemptPageComponent', () => {
       expect(toast.error).not.toHaveBeenCalled();
     });
 
-<<<<<<< HEAD
-=======
     it('stops the page loading once the attempt read fails', async () => {
       fixture.detectChanges();
       http.expectOne(BASE).flush(failure, failed);
@@ -813,7 +795,6 @@ describe('PracticalAttemptPageComponent', () => {
       expect(textOf(fixture)).not.toContain('Cargando el desafío…');
     });
 
->>>>>>> origin/develop
     it('opens the launch entry when Practical does not expose the attempt yet', async () => {
       fixture.detectChanges();
       http

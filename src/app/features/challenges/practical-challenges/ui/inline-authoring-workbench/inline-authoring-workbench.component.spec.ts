@@ -93,8 +93,6 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     expect(fixture.componentInstance.phase()).toBe('answer');
   });
 
-<<<<<<< HEAD
-=======
   it('holds a repository notice in place of the code editor while the repository is not ready', () => {
     fixture.componentRef.setInput('editorWait', 'loading');
     render(ChallengeType.BugHunting, '');
@@ -121,7 +119,6 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     expect(wait()).toBeNull();
   });
 
->>>>>>> origin/develop
   it('stays on the code while the professor writes the first lines', () => {
     render(ChallengeType.BugHunting, '');
 
@@ -132,8 +129,6 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     expect(fixture.componentInstance.phase()).toBe('code');
   });
 
-<<<<<<< HEAD
-=======
   it('goes back to marking the bugs from the editor tools after «Editar código»', () => {
     render(ChallengeType.BugHunting, BUG_SOURCE);
 
@@ -162,7 +157,6 @@ describe('InlineAuthoringWorkbenchComponent', () => {
     expect(fixture.componentInstance.tab()).toBe('answer');
   });
 
->>>>>>> origin/develop
   it('marks the reference lines of a bug hunting on the code, as blocks', () => {
     render(ChallengeType.BugHunting, BUG_SOURCE);
 

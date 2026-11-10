@@ -250,17 +250,11 @@ describe('ResultSummaryComponent', () => {
       ],
     });
     fixture.detectChanges();
-<<<<<<< HEAD
-    expect(host.querySelector('.xp-journey-heading')?.textContent?.replace(/\s+/g, ' ')).toContain(
-      '84 / 100',
-    );
-=======
     expect(host.querySelector('.xp-journey-heading')).toBeNull();
     let requests = 0;
     component.reviewRequested.subscribe(() => requests++);
     host.querySelector<HTMLButtonElement>('.compact-review-action')?.click();
     expect(requests).toBe(1);
->>>>>>> origin/develop
     expect(host.querySelectorAll('.xp-journey-label').length).toBe(3);
     expect(
       component

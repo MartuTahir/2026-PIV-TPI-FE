@@ -1205,8 +1205,6 @@ describe('CohortParticipantsPageComponent', () => {
     expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
   });
 
-<<<<<<< HEAD
-=======
   describe('picking a group of a participant from the table menu', () => {
     const dialog = (): Element | null =>
       (fixture.nativeElement as HTMLElement).querySelector(
@@ -1269,7 +1267,6 @@ describe('CohortParticipantsPageComponent', () => {
     });
   });
 
->>>>>>> origin/develop
   it('does not add a student to a group they already belong to', () => {
     const student1 = component.combinedParticipants()[0]; // already in Grupo Alpha (g-1)
     const addSpy = vi.spyOn(cohortGroupsService, 'addStudentToGroup');

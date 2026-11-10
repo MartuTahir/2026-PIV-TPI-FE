@@ -79,26 +79,8 @@ describe('CatalogOfferComponent', () => {
       expect(text).toContain('Activa');
     });
 
-<<<<<<< HEAD
-    it('draws the art at the size the card stylesheet uses', () => {
-      // The 3D item on trial (MARKET_ART_3D) draws a canvas, or the kit sprite inside it when the
-      // kind has no model; without the trial the kit sprite is the art itself.
-      const art = render().querySelector('.art-icon');
-      const canvas = art?.querySelector('canvas');
-      const sprite = art?.matches('generic-item-icon')
-        ? art.querySelector('svg')
-        : art?.querySelector('generic-item-icon svg');
-
-      expect(canvas ? canvas.style.width : sprite?.getAttribute('width')).toBe(
-        canvas ? '60px' : '60',
-      );
-    });
-
-    it('puts the stock and the sold count on lines of their own', () => {
-=======
     it('sells nothing: no buy button and a click on the card does nothing', () => {
       // GIVEN
->>>>>>> origin/develop
       const root = render();
       const bought: number[] = [];
       fixture.componentInstance.buy.subscribe(id => bought.push(id));

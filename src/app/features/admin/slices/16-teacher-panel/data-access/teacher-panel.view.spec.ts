@@ -1259,11 +1259,6 @@ describe('toTableRows', () => {
     expect(actions[1].label).toBe('Enviar recordatorio');
   });
 
-<<<<<<< HEAD
-  it('studentTableColumns_everyColumn_isPlainTextAndNotSortable', () => {
-    // GIVEN / WHEN / THEN: the order is the urgency, sorting by text would break it
-    expect(STUDENT_TABLE_COLUMNS.some(column => column.sortable)).toBe(false);
-=======
   it('studentTableColumns_everyDataColumn_isSortable', () => {
     // GIVEN / WHEN
     const localized = buildStudentTableColumns(
@@ -1483,7 +1478,6 @@ describe('toTableRows', () => {
       // WHEN / THEN: with no header clicked the kit table shows them as they come
       expect(rows.map(row => String(row['id']))).toEqual(['z', 'a']);
     });
->>>>>>> origin/develop
   });
 
   it('toTableRows_unknownAccount_showsTheNoticeAndADashForTheLegajo_neverTheId', () => {

@@ -486,8 +486,6 @@ describe('parseCourseImport', () => {
     expect(result.ok).toBe(false);
     expect(result.errors).toEqual([{ path: '', code: 'TOO_DEEP' }]);
   });
-<<<<<<< HEAD
-=======
 
   it('names a missing key with its path, in the language the document is written in', () => {
     const es = rename(EN, ES_KEYS) as Dict;
@@ -567,7 +565,6 @@ describe('parseCourseImport', () => {
       errors: [{ path: '', code: 'INVALID_TYPE' }],
     });
   });
->>>>>>> origin/develop
 });
 
 describe('stripCourseImportFence', () => {

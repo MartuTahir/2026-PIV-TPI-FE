@@ -32,17 +32,6 @@ export interface SearchableSelectOption {
 let nextInstanceId = 0;
 
 /**
-<<<<<<< HEAD
- * Lower case without accents, so "programacion" finds "Programación". Exported for the forms that
- * filter a picker themselves (`filterLocally` off), so they match the same way.
- */
-export function normalize(text: string): string {
-  return foldText(text);
-}
-
-/**
-=======
->>>>>>> origin/develop
  * Single-choice picker with a search box (WAI-ARIA combobox with a listbox popup). It reads as a
  * select: a click opens the whole list; typing filters it, ignoring case and accents. Arrow keys
  * move through the list, Enter picks, Escape closes and keeps the current value. Same look and

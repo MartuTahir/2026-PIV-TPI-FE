@@ -1,5 +1,7 @@
 import { Provider, computed, inject, signal } from '@angular/core';
 
+import { Observable, of } from 'rxjs';
+
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
 import { StackBlockCode, TechnologyBlockCode } from './selection-compatibility';
@@ -47,6 +49,8 @@ export class FakeTechnologySelectionStore {
   private readonly catalog = inject(LanguageCatalogService);
 
   readonly options = this.catalog.options;
+  /** What the chosen modality offers: the fake offers every entry, like a store with no modality chosen. */
+  readonly offeredOptions = computed<readonly TechnologyOption[]>(() => this.options());
   readonly selection = signal<readonly string[]>(['java']);
   readonly result = signal<SelectionResolution | undefined>(resolvedSelection(['java']));
   readonly state = signal<SelectionState>('answered');
@@ -69,6 +73,8 @@ export class FakeTechnologySelectionStore {
   /** The halves the pick already fills; a spec drives it to check the control is drawn disabled. */
   readonly functionBlocks = signal<readonly ExecutionFunction[]>([]);
   readonly stackOptions = signal<readonly WebStackOption[]>([]);
+  /** The stacks a screen draws: the fake offers every stack it was given. */
+  readonly offeredStacks = computed<readonly WebStackOption[]>(() => this.stackOptions());
   readonly chosenStackId = signal<string | null>(null);
   readonly stackBlocks = signal<Readonly<Record<string, StackBlockCode | null>>>({});
   readonly technologyBlocks = signal<Readonly<Record<string, TechnologyBlockCode | null>>>({});
@@ -88,6 +94,15 @@ export class FakeTechnologySelectionStore {
   readonly toggles: { id: string; checked: boolean }[] = [];
   readonly answers: ExecutionFunction[] = [];
   retries = 0;
+  /** What a final check before creation answers; a spec sets it to refuse. */
+  revalidation: Observable<boolean> = of(true);
+  /** How many times a screen asked for the final check. */
+  revalidations = 0;
+
+  revalidate(): Observable<boolean> {
+    this.revalidations += 1;
+    return this.revalidation;
+  }
 
   disabledReason(option: TechnologyOption): string | null {
     return unavailableReasonOf(option);

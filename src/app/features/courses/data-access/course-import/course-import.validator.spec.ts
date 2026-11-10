@@ -1,17 +1,9 @@
-<<<<<<< HEAD
-import { describe, expect, it } from 'vitest';
-
-import { validateCourseImport } from './course-import.validator';
-import {
-  COURSE_IMPORT_LIMITS,
-=======
 import { describe, expect, it, vi } from 'vitest';
 
 import { containsHtml, validateCourseImport } from './course-import.validator';
 import {
   COURSE_IMPORT_LIMITS,
   COURSE_IMPORT_TEXT_LIMITS,
->>>>>>> origin/develop
   CourseImportDocument,
   CourseImportIssue,
 } from './course-import.schema';
@@ -217,13 +209,8 @@ describe('validateCourseImport', () => {
       expectIssue(change('cohort', undefined), 'cohort', 'REQUIRED');
     });
 
-<<<<<<< HEAD
-    it('requires units', () => {
-      expectIssue(change('units', undefined), 'units', 'REQUIRED');
-=======
     it('treats a missing units key as an empty list: a course with no units is valid', () => {
       expect(change('units', undefined).filter(issue => issue.path === 'units')).toEqual([]);
->>>>>>> origin/develop
     });
 
     it('refuses a value of the wrong type', () => {
@@ -241,11 +228,6 @@ describe('validateCourseImport', () => {
       expectIssue(change('units', units), 'units', 'LIMIT_EXCEEDED');
     });
 
-<<<<<<< HEAD
-    it('refuses more than the allowed number of challenges', () => {
-      const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
-      expectIssue(change('units[0].challenges', challenges), 'units', 'LIMIT_EXCEEDED');
-=======
     it('refuses more than the allowed number of challenges, at the challenges list', () => {
       const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
       expectIssue(
@@ -314,7 +296,6 @@ describe('validateCourseImport', () => {
           params: { limit: 'materials', max: 500 },
         }),
       ]);
->>>>>>> origin/develop
     });
   });
 
@@ -360,13 +341,6 @@ describe('validateCourseImport', () => {
     });
 
     it('refuses a student limit that is not an integer', () => {
-<<<<<<< HEAD
-      expectIssue(change('cohort.maxStudents', 2.5), 'cohort.maxStudents', 'OUT_OF_RANGE');
-    });
-
-    it('refuses a display name longer than the cohort limit', () => {
-      const issues = change('cohort.displayName', 'x'.repeat(101));
-=======
       expectIssue(change('cohort.maxStudents', 2.5), 'cohort.maxStudents', 'NOT_INTEGER');
     });
 
@@ -383,43 +357,28 @@ describe('validateCourseImport', () => {
     it('refuses a display name longer than the cohort limit', () => {
       const max = COURSE_IMPORT_TEXT_LIMITS.cohortDisplayName;
       const issues = change('cohort.displayName', 'x'.repeat(max + 1));
->>>>>>> origin/develop
       expect(issues).toEqual([
         expect.objectContaining({
           path: 'cohort.displayName',
           code: 'TOO_LONG',
-<<<<<<< HEAD
-          params: { max: 100 },
-=======
           params: { max },
->>>>>>> origin/develop
         }),
       ]);
     });
 
     it('refuses a color that is not #RRGGBB', () => {
-<<<<<<< HEAD
-      expectIssue(change('cohort.color', 'azul'), 'cohort.color', 'INVALID_TYPE');
-=======
       expectIssue(change('cohort.color', 'azul'), 'cohort.color', 'INVALID_COLOR');
->>>>>>> origin/develop
     });
 
     it('refuses a professor who is not an email address', () => {
       expectIssue(
         change('cohort.professors[0]', 'docente'),
         'cohort.professors[0]',
-<<<<<<< HEAD
-        'INVALID_TYPE',
-=======
         'INVALID_EMAIL',
->>>>>>> origin/develop
       );
     });
   });
 
-<<<<<<< HEAD
-=======
   describe('rules the backend also checks', () => {
     const DAY = 86_400_000;
 
@@ -588,7 +547,6 @@ describe('validateCourseImport', () => {
     });
   });
 
->>>>>>> origin/develop
   describe('text', () => {
     it('refuses HTML in any text field', () => {
       expectIssue(
@@ -705,8 +663,6 @@ describe('validateCourseImport', () => {
       );
     });
 
-<<<<<<< HEAD
-=======
     it('refuses a URL with a space in it', () => {
       expectIssue(
         change('units[0].sections[0].materials[0].url', 'https://exa mple.com'),
@@ -726,7 +682,6 @@ describe('validateCourseImport', () => {
       );
     });
 
->>>>>>> origin/develop
     it('refuses a GitHub repository that does not point to github.com', () => {
       expectIssue(
         change('units[0].sections[0].materials[2].url', 'https://gitlab.com/org/repo'),
@@ -750,33 +705,21 @@ describe('validateCourseImport', () => {
         title: 'Enlace',
         url: 'https://example.com',
       }));
-<<<<<<< HEAD
-      expectIssue(change('units[0].sections[0].materials', materials), 'units', 'LIMIT_EXCEEDED');
-=======
       expectIssue(
         change('units[0].sections[0].materials', materials),
         'units[0].sections[0].materials',
         'LIMIT_EXCEEDED',
       );
->>>>>>> origin/develop
     });
   });
 
   describe('quizzes', () => {
-<<<<<<< HEAD
-    it('refuses a quiz question with fewer than two options', () => {
-=======
     it('refuses a quiz question with fewer than two options, with the minimum as its param', () => {
->>>>>>> origin/develop
       expectIssue(
         change('units[0].sections[0].quizzes[0].questions[0].options', [
           { text: 'Solo', correct: true },
         ]),
         'units[0].sections[0].quizzes[0].questions[0].options',
-<<<<<<< HEAD
-        'REQUIRED',
-      );
-=======
         'TOO_FEW_OPTIONS',
       );
       expect(
@@ -797,7 +740,6 @@ describe('validateCourseImport', () => {
       expect(issues.filter(issue => issue.path.endsWith('.options'))).toEqual([
         expect.objectContaining({ code: 'REQUIRED' }),
       ]);
->>>>>>> origin/develop
     });
 
     it('refuses a quiz question with no correct option', () => {
@@ -868,8 +810,6 @@ describe('validateCourseImport', () => {
       );
     });
 
-<<<<<<< HEAD
-=======
     it('refuses an approval threshold that is not an integer', () => {
       expectIssue(
         change('units[0].challenges[0].approvalThreshold', 70.5),
@@ -886,7 +826,6 @@ describe('validateCourseImport', () => {
       );
     });
 
->>>>>>> origin/develop
     it('refuses an approval threshold above 100', () => {
       expectIssue(
         change('units[0].challenges[0].approvalThreshold', 101),
@@ -917,15 +856,11 @@ describe('validateCourseImport', () => {
 
     it('refuses more challenges than the document allows', () => {
       const challenges = Array.from({ length: 101 }, (_, i) => practical(i));
-<<<<<<< HEAD
-      expectIssue(change('units[0].challenges', challenges), 'units', 'LIMIT_EXCEEDED');
-=======
       expectIssue(
         change('units[0].challenges', challenges),
         'units[0].challenges',
         'LIMIT_EXCEEDED',
       );
->>>>>>> origin/develop
     });
   });
 
@@ -934,11 +869,7 @@ describe('validateCourseImport', () => {
       expectIssue(
         change('units[0].challenges[0].questions[0].options', [{ text: 'A', correct: true }]),
         'units[0].challenges[0].questions[0].options',
-<<<<<<< HEAD
-        'REQUIRED',
-=======
         'TOO_FEW_OPTIONS',
->>>>>>> origin/develop
       );
     });
 
@@ -966,11 +897,7 @@ describe('validateCourseImport', () => {
       expectIssue(
         change('units[0].challenges[0].questions[2].answer', ''),
         'units[0].challenges[0].questions[2].answer',
-<<<<<<< HEAD
-        'REQUIRED',
-=======
         'BLANK',
->>>>>>> origin/develop
       );
     });
 
@@ -1098,8 +1025,6 @@ describe('validateCourseImport', () => {
     });
   });
 
-<<<<<<< HEAD
-=======
   describe('text characters', () => {
     it('refuses a NUL character in a name with INVALID_CHARACTERS at its path', () => {
       expect(change('units[0].name', 'Uni\u0000dad')).toEqual([
@@ -1235,7 +1160,6 @@ describe('validateCourseImport', () => {
     });
   });
 
->>>>>>> origin/develop
   describe('pending files', () => {
     it('refuses a pending file without a name', () => {
       expectIssue(

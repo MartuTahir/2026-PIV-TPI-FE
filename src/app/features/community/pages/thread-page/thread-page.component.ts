@@ -12,6 +12,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
@@ -34,6 +35,7 @@ import {
   GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
+  GenericMarkdownEditor,
   type GenericMenuItem,
   GenericSkeleton,
   GenericTextarea,
@@ -87,11 +89,7 @@ import {
 import { acceptsAnswers } from '../../data-access/post-moderation';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
 import { errorCodeMessage } from '../../../../core/http/user-error-message';
-<<<<<<< HEAD
-import { AGENT_MAX_CHECKS, ThreadAgentCoordinator } from '../../data-access/thread-agent';
-=======
 import { answerAgentNotes, postAgentNotes } from '../../data-access/agent-notes';
->>>>>>> origin/develop
 import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
@@ -145,6 +143,7 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
     GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
+    GenericMarkdownEditor,
     GenericSkeleton,
     GenericTextarea,
     GenericTooltip,
@@ -303,6 +302,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   /** Validation error for the new answer textarea. */
   readonly answerError = signal('');
+
+  /** Editor of the answer being edited inline; only one answer is edited at a time. */
+  private readonly answerEditEditor = viewChild<GenericMarkdownEditor>('answerEditEditor');
 
   /** Tracks in-flight vote on the main post. */
   readonly isVotingPost = this.reactions.isVotingPost;
@@ -673,20 +675,8 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     if (!started) return;
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
-    afterNextRender(
-      () => {
-        const textarea =
-          this.document.querySelector<HTMLElement>(
-            `#edit-answer-content-input-${answer.id} textarea`,
-          ) ??
-          this.document.querySelector<HTMLElement>(`#edit-answer-content-input-${answer.id}`) ??
-          this.document.querySelector<HTMLElement>(
-            `#answer-${answer.id} .inline-edit-form textarea`,
-          );
-        textarea?.focus();
-      },
-      { injector: this.injector },
-    );
+    // The kit editor holds the focus until its engine mounts.
+    afterNextRender(() => this.answerEditEditor()?.focus(), { injector: this.injector });
   }
 
   cancelEditAnswer(): void {
@@ -719,10 +709,6 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     if (!answerId) return;
 
     const editedAnswer = this.answers().find(a => a.id === answerId);
-<<<<<<< HEAD
-    const previousText = editedAnswer?.contentMarkdown ?? '';
-=======
->>>>>>> origin/develop
     this.moderation.submitEditAnswer(
       answerId,
       this.isAnswerReasonRequired(),

@@ -12,13 +12,10 @@
 
 .alerts:empty {
   display: none;
-<<<<<<< HEAD
-=======
 }
 
 /* The way back to the roadmap, above the attempt like the header of a theoretical one. */
 .back-bar {
   display: flex;
   margin-block-end: var(--space-3);
->>>>>>> origin/develop
 }

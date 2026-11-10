@@ -32,6 +32,7 @@
       [id]="instanceId + '-panel'"
       role="group"
       [attr.aria-labelledby]="instanceId + '-label'"
+      (mousedown)="keepFocus($event)"
     >
       @if (!single()) {
         <div class="popover-header">

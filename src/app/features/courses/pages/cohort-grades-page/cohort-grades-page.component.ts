@@ -35,10 +35,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
-<<<<<<< HEAD
-=======
 import { pollEvery } from '../../../../core/utils/poll-every';
->>>>>>> origin/develop
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -372,16 +369,6 @@ export class CohortGradesPageComponent {
   readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
   readonly canAnnulAttempts = computed(() => this.permissions.can('annulAttempts'));
 
-<<<<<<< HEAD
-  /** Cancelling an open attempt: the Motor checks the reason and the staff role on its side. */
-  readonly canAnnulAttempts = computed(() => this.permissions.can('annulAttempts'));
-
-  /**
-   * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here. The submissions
-   * page lists every challenge with its counts and follows the authoring capability, like its route.
-   */
-=======
->>>>>>> origin/develop
   readonly submissionsLink = computed(() => {
     const cohortId = this.cohortId();
     return cohortId && this.permissions.can('authorChallenges')
@@ -742,14 +729,6 @@ export class CohortGradesPageComponent {
     this.breakdown.reload();
   }
 
-<<<<<<< HEAD
-  /** Attempt the professor chose to cancel; the modal owns the reason until it confirms. */
-  readonly annulTarget = signal<AttemptAnnulmentTarget | null>(null);
-  readonly annulSaving = signal(false);
-  readonly annulError = signal('');
-
-=======
->>>>>>> origin/develop
   openAnnulAttempt(target: AttemptAnnulmentTarget): void {
     this.annulError.set('');
     this.annulTarget.set(target);
@@ -775,25 +754,15 @@ export class CohortGradesPageComponent {
           this.annulSaving.set(false);
           this.annulTarget.set(null);
           this.toast.success(this.i18n.t('courses.grades.annul.done'));
-<<<<<<< HEAD
-          // The attempt stays in the history as CANCELLED.
-          this.breakdown.reload();
-          this.gradebook.reload();
-=======
           this.gradesService.clearGradebookCache();
           this.breakdown.reload();
           this.gradebookPage.reload();
->>>>>>> origin/develop
         },
         error: (err: unknown) => {
           this.annulSaving.set(false);
           this.annulError.set(
             userErrorMessage(err, this.i18n, this.i18n.t('courses.grades.annul.failed')),
           );
-<<<<<<< HEAD
-          // A 409 means the attempt closed meanwhile: the stale Cancel button must go away.
-=======
->>>>>>> origin/develop
           if (httpStatusOf(err) === 409) this.breakdown.reload();
         },
       });
@@ -815,8 +784,6 @@ export class CohortGradesPageComponent {
       groupId: this.groupId().trim() || undefined,
     };
 
-<<<<<<< HEAD
-=======
     this.gradesService
       .loadGradebookBatch(queryBase, columns)
       .pipe(
@@ -885,7 +852,6 @@ export class CohortGradesPageComponent {
       });
   }
 
->>>>>>> origin/develop
   retry(): void {
     this.gradesService.clearGradebookCache();
     this.gradebookPage.reload();

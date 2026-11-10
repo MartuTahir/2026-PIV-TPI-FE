@@ -97,21 +97,14 @@ describe('NotificationFiltersComponent', () => {
     expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
   });
 
-<<<<<<< HEAD
-  it('shows the six category tabs across the row, without Mensajes', () => {
-=======
   it('shows the seven category tabs across the row, without Mensajes', () => {
->>>>>>> origin/develop
     create('compact');
 
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
       'Calificaciones',
       'Desafíos',
       'Alertas',
-<<<<<<< HEAD
-=======
       'Bienestar',
->>>>>>> origin/develop
       'Mercado',
       'Comunidad',
       'Sistema',
@@ -137,13 +130,8 @@ describe('NotificationFiltersComponent', () => {
 
   it('marks the tab whose codes are applied', () => {
     create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['MARKET'] });
-<<<<<<< HEAD
-    expect(tabs()[3]?.classList.contains('is-on')).toBe(true);
-    expect(tabs()[3]?.getAttribute('aria-selected')).toBe('true');
-=======
     expect(tabs()[4]?.classList.contains('is-on')).toBe(true);
     expect(tabs()[4]?.getAttribute('aria-selected')).toBe('true');
->>>>>>> origin/develop
 
     fixture.componentRef.setInput('filters', {
       ...EMPTY_NOTIFICATION_FILTERS,

@@ -104,27 +104,6 @@
               </div>
             }
           </dl>
-<<<<<<< HEAD
-          @if (gitLinkRequired() !== null) {
-            <generic-switch
-              [label]="'admin.settings.fields.gitLinkRequired.label' | t"
-              [checked]="gitLinkRequired() === true"
-              [disabled]="!(editing() && canEditBrand()) || saving()"
-              (checkedChange)="gitLinkRequired.set($event)"
-            />
-          }
-          @if (primaryColor(); as color) {
-            <span class="color-chip">
-              {{ 'organization.platform.detail.color' | t }}
-              <span
-                class="color-swatch"
-                role="img"
-                [attr.aria-label]="color.toUpperCase()"
-                [style.background]="color"
-              ></span>
-            </span>
-          }
-=======
           <div class="settings-row">
             @if (gitLinkRequired() !== null) {
               <generic-switch
@@ -146,7 +125,6 @@
               </span>
             }
           </div>
->>>>>>> origin/develop
         </section>
       </generic-card>
 

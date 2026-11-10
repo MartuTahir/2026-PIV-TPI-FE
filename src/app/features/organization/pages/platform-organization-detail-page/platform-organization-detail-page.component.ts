@@ -75,10 +75,6 @@ const DOMAINS_MAX_COUNT = 100;
     GenericConfirmModal,
     GenericSkeleton,
     GenericSwitch,
-<<<<<<< HEAD
-    HelpHintBesideTitleDirective,
-=======
->>>>>>> origin/develop
     HelpHintComponent,
     LocalDateTimePipe,
     OrganizationBrandPreviewComponent,

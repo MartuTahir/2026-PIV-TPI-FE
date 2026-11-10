@@ -1048,12 +1048,9 @@ describe('ReportConfigFormComponent', () => {
     const SURVEY_CATALOG: ReportMetricInfo[] = [
       { metric: 'CSAT_SATISFIED_PCT', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
       { metric: 'SURVEY_RESPONSES', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
-<<<<<<< HEAD
-=======
       { metric: 'PROMOTION_RATE', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
       { metric: 'DROPOUT_RATE', sourceTeam: 'T02', availability: 'AVAILABLE', note: null },
       { metric: 'LATE_SUBMISSIONS', sourceTeam: 'T05', availability: 'AVAILABLE', note: null },
->>>>>>> origin/develop
     ];
 
     /** Definition loaded as a template would, so a choice can come ticked from before. */
@@ -1100,11 +1097,7 @@ describe('ReportConfigFormComponent', () => {
         false,
       ]);
       expect(renderedText()).toContain(
-<<<<<<< HEAD
-        'Con métricas de encuesta solo se puede agrupar por curso: cada encuesta pertenece a un curso.',
-=======
         'Con métricas de encuesta, de promoción y abandono o de entregas tardías solo se puede agrupar por curso: cada una se calcula sobre la cohorte de un curso.',
->>>>>>> origin/develop
       );
     });
 
@@ -1165,21 +1158,13 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted).toEqual([]);
       expect(component.activeTab()).toBe('groupBy');
       expect(component.visibleErrors()).toEqual([
-<<<<<<< HEAD
-        'Las métricas de encuesta solo se pueden agrupar por «Curso» o dejar sin agrupar.',
-=======
         'Las métricas de encuesta, de promoción y abandono y de entregas tardías solo se pueden agrupar por «Curso» o dejar sin agrupar.',
->>>>>>> origin/develop
       ]);
       expect(
         (fixture.nativeElement as HTMLElement)
           .querySelector('#report-group-by')
           ?.getAttribute('aria-describedby'),
-<<<<<<< HEAD
-      ).toBe('report-survey-group-hint report-config-errors');
-=======
       ).toBe('report-cohort-group-hint report-config-errors');
->>>>>>> origin/develop
     });
 
     it('submit_surveyMetricFilteredByRisk_showsTheErrorOnTheRiskTabAndEmitsNothing', () => {
@@ -1198,23 +1183,15 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted).toEqual([]);
       expect(component.activeTab()).toBe('risk');
       expect(component.visibleErrors()).toEqual([
-<<<<<<< HEAD
-        'Las métricas de encuesta no admiten filtrar por nivel de riesgo.',
-=======
         'Las métricas de encuesta, de promoción y abandono y de entregas tardías no admiten filtrar por nivel de riesgo.',
->>>>>>> origin/develop
       ]);
       const fieldset = (fixture.nativeElement as HTMLElement).querySelector('fieldset');
       expect(fieldset?.getAttribute('aria-describedby')).toBe(
         'report-risk-hint report-config-errors',
       );
-<<<<<<< HEAD
-      expect(renderedText()).toContain('Las métricas de encuesta no se pueden filtrar por nivel');
-=======
       expect(renderedText()).toContain(
         'Las métricas de encuesta, de promoción y abandono y de entregas tardías no se pueden filtrar por nivel',
       );
->>>>>>> origin/develop
     });
 
     it('render_riskTab_withoutSurveyMetric_keepsTheDefaultHintAndEnabledLevels', () => {
@@ -1249,11 +1226,7 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted).toEqual([]);
       expect(component.activeTab()).toBe('metrics');
       expect(component.visibleErrors()).toEqual([
-<<<<<<< HEAD
-        '«Distribución de riesgo» no se puede combinar con métricas de encuesta: una agrupa por nivel de riesgo y la otra solo por curso.',
-=======
         '«Distribución de riesgo» no se puede combinar con métricas de encuesta, de promoción y abandono ni de entregas tardías: una agrupa por nivel de riesgo y las otras solo por curso.',
->>>>>>> origin/develop
       ]);
     });
 
@@ -1271,8 +1244,6 @@ describe('ReportConfigFormComponent', () => {
       expect(emitted[0].groupBy).toEqual(['COURSE']);
       expect(emitted[0].metrics).toEqual(['APPROVAL_RATE', 'CSAT_SATISFIED_PCT']);
     });
-<<<<<<< HEAD
-=======
 
     describe('late submissions', () => {
       it('render_lateSubmissionsChosen_onlyTheCourseCanBeGroupedBy', () => {
@@ -1449,7 +1420,6 @@ describe('ReportConfigFormComponent', () => {
         expect(emitted[0].metrics).toEqual(['APPROVAL_RATE', 'PROMOTION_RATE', 'DROPOUT_RATE']);
       });
     });
->>>>>>> origin/develop
   });
 
   describe('metricUnavailableReason', () => {

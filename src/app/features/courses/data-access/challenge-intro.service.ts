@@ -33,8 +33,6 @@ export interface ChallengeIntro {
   llmAllowed: boolean | null;
 }
 
-<<<<<<< HEAD
-=======
 /**
  * `GET /engine-challenge/courses/{courseId}/challenges/{challengeId}/item-policy?node_id=`: the item
  * rules the student's next attempt would follow, the same ones the Motor sends to Accounting when
@@ -51,7 +49,6 @@ export interface ChallengeItemPolicy {
   exam: boolean;
 }
 
->>>>>>> origin/develop
 /** Path of a challenge introduction, shared by the live read and the one-off read. */
 function challengeIntroUrl(courseId: string, challengeId: string): string {
   return `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/intro`;
@@ -95,8 +92,6 @@ export class ChallengeIntroService {
   }
 
   /**
-<<<<<<< HEAD
-=======
    * One-off read of the item rules the student's next attempt would follow, for the entry question.
    * Its failures are handled by the caller, so they never raise the global toast.
    * @param courseId course-cohort of the challenge
@@ -114,7 +109,6 @@ export class ChallengeIntroService {
   }
 
   /**
->>>>>>> origin/develop
    * Modality of one challenge, for a screen that has to choose how to open it before the student
    * reads the introduction (a roadmap exam node, which the roadmap itself types as `boss`).
    *

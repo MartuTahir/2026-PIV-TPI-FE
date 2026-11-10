@@ -62,8 +62,6 @@ export class OrganizationContextService {
         untracked(() => this.accent.preview(color));
       }
     });
-<<<<<<< HEAD
-=======
     // A screen that asks for the organization colour appearing or going away changes who wins:
     // see `syncBrandAccent`.
     effect(() => {
@@ -71,7 +69,6 @@ export class OrganizationContextService {
       this.brandClaims.active();
       if (organization?.primaryColor) untracked(() => this.syncBrandAccent(organization));
     });
->>>>>>> origin/develop
   }
 
   /** Loads one organization and shares its resource with concurrent route activations. */
@@ -163,17 +160,8 @@ export class OrganizationContextService {
     } else {
       this.currentOrganization.set(organization);
     }
-<<<<<<< HEAD
-    // A personal accent wins over the organization colour, which only fills in when there is none.
-    if (organization.primaryColor && this.accent.accent() === null) {
-      this.accent.preview(organization.primaryColor);
-    } else {
-      this.accent.discardPreview();
-    }
-=======
     if (organization.primaryColor) this.syncBrandAccent(organization);
     else this.accent.discardPreview();
->>>>>>> origin/develop
   }
 
   /**

@@ -153,6 +153,27 @@ describe('ChestsViewComponent', () => {
       );
     });
 
+    it('shows more prizes per page, from the first page, when the student picks a size', () => {
+      const many = Array.from({ length: CHESTS_VIEW_PRIZES_PER_PAGE * 2 + 2 }, (_, i) =>
+        prize(i + 1, 'COMMON', `Premio ${i + 1}`),
+      );
+      render({ selected: { ...CHEST, prizes: many } });
+      root.querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')!.click();
+      fixture.detectChanges();
+
+      (
+        fixture.componentInstance as unknown as { setPrizesPerPage(size: number): void }
+      ).setPrizesPerPage(CHESTS_VIEW_PRIZES_PER_PAGE * 2);
+      fixture.detectChanges();
+
+      expect(root.querySelectorAll('app-chest-prize-card').length).toBe(
+        CHESTS_VIEW_PRIZES_PER_PAGE * 2,
+      );
+      expect(root.querySelector('app-chest-prize-card .prize-name')?.textContent).toContain(
+        'Premio 1',
+      );
+    });
+
     it('emits opened with the chest when the student can open it', () => {
       render({ selected: CHEST, canOpen: true });
       const opened = vi.fn();

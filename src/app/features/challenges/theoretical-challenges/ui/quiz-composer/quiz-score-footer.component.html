@@ -24,17 +24,6 @@
         {{ 'myQuiz.composer.exit' | t }}
       </generic-button>
     }
-<<<<<<< HEAD
-    <generic-segmented
-      class="navigation-field"
-      size="sm"
-      [label]="'myQuiz.mode.navigation' | t"
-      [options]="navigationOptions()"
-      [value]="navigation()"
-      [title]="navigationHint()"
-      (valueChange)="navigationChange.emit($event)"
-    />
-=======
     <div class="footer-control-with-help">
       <generic-segmented
         class="navigation-field"
@@ -70,7 +59,6 @@
         </generic-tooltip>
       </span>
     }
->>>>>>> origin/develop
     @if (!drawMode()) {
       <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
       <div class="random-order-field">

@@ -2000,16 +2000,7 @@ describe('SystemSettingsPageComponent', () => {
         expect(group.getAttribute('role')).toBe('group');
         expect(group.querySelector('legend')).toBeNull();
         const help = group.querySelector('app-help-hint[disclosureBadges]');
-<<<<<<< HEAD
-        // These groups have no contextual help definition approved by the person yet.
-        if (groupKey(group) === 'trustedDevices') {
-          expect(group.querySelector('app-help-hint')).toBeNull();
-        } else {
-          expect(help?.tagName).toBe('APP-HELP-HINT');
-        }
-=======
         expect(help?.tagName).toBe('APP-HELP-HINT');
->>>>>>> origin/develop
       }
     });
 

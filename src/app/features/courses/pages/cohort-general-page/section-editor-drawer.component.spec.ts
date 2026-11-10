@@ -8,10 +8,7 @@ import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-<<<<<<< HEAD
-=======
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
->>>>>>> origin/develop
 import {
   DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -333,8 +330,6 @@ describe('SectionEditorDrawerComponent', () => {
     expect(calls).toEqual(['settings@1', 'section']);
   });
 
-<<<<<<< HEAD
-=======
   it('puts the discard of the selection first (ghost) and the selection action after it', () => {
     roadmapStoreStub.unitOfCourseSection.mockReturnValue({
       id: 'unit-1',
@@ -405,7 +400,6 @@ describe('SectionEditorDrawerComponent', () => {
     expect(patchSectionSettings).not.toHaveBeenCalled();
   });
 
->>>>>>> origin/develop
   it('updates tab selection', () => {
     expect(component.activeTab()).toBe('identity');
     component.activeTab.set('rules');

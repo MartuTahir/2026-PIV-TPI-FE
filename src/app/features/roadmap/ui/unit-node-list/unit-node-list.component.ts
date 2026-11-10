@@ -318,19 +318,12 @@ export class UnitNodeListComponent {
       return !!entry && entry.status !== 'locked' && !!names.get(id);
     });
     const targetName = target ? names.get(target) : undefined;
-<<<<<<< HEAD
-    const title = this.i18n.t('unitNodeList.lockedTitle', {
-      type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
-      position,
-    });
-=======
     const title = isRecovery
       ? (node.title ?? this.i18n.t('roadmapLabels.livesPolicy.RECOVERY'))
       : this.i18n.t('unitNodeList.lockedTitle', {
           type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
           position,
         });
->>>>>>> origin/develop
     return {
       id: node.id,
       group: 'locked',

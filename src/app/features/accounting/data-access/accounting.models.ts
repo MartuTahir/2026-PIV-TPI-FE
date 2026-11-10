@@ -28,12 +28,7 @@ export interface ItemScopeSection {
  * Item scopes in display order. A scope is a kind of item, not a state, so no scope uses the
  * state tones `danger` (reads as an error) or `success` (reads as passed). Teóricos is `primary`,
  * the colour of the kit tile marker for theory items (`scope-theory`); Prácticos is `secondary`.
-<<<<<<< HEAD
- * Exercises-only shares the general gold of its tile marker, `soft` so it does not look like
- * "Todos". TODO(ui-kit): the kit tile marker for practical items is still `--accent-danger-fill`.
-=======
  * TODO(ui-kit): the kit tile marker for practical items is still `--accent-danger-fill`.
->>>>>>> origin/develop
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -53,17 +48,6 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
     tone: 'primary',
     appearance: 'solid',
-<<<<<<< HEAD
-    descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
-  },
-  {
-    scope: 'NO_EXAMS',
-    labelKey: 'accounting.scopes.NO_EXAMS.label',
-    tone: 'gold',
-    appearance: 'soft',
-    descriptionKey: 'accounting.scopes.NO_EXAMS.description',
-=======
->>>>>>> origin/develop
   },
 ];
 

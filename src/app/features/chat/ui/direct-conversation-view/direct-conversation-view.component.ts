@@ -191,18 +191,6 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               [description]="'chat.teacherDirect.emptyDescription' | t"
             />
           } @else {
-<<<<<<< HEAD
-            @for (message of messages(); track message.id) {
-              <app-channel-message-item
-                [message]="message"
-                [institutional]="institutional()"
-                [seen]="message.id === seenId()"
-                [reportable]="reportable()"
-                (reply)="reply.emit(message)"
-                (report)="report.emit(message)"
-                (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
-              />
-=======
             @for (day of messageDays(); track day.key) {
               <div class="conversation__day">
                 @if (day.day) {
@@ -220,7 +208,6 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                   />
                 }
               </div>
->>>>>>> origin/develop
             }
           }
         </div>

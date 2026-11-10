@@ -122,12 +122,11 @@ function coursesBeside(siblings: readonly NavItem[]): NavItem {
 }
 
 // ── Student: everything of the course they opened last (NAV-15), in the order of the menu ──
-/** The wallet of the student (Recursos): `/accounting` sends to the inventory of their last course. */
+/** The wallet of the student (Billetera): a global page that picks the course on its own. */
 const resources: NavItem = {
   path: '/accounting',
   labelKey: 'navbar.items.resources',
   icon: 'wallet',
-  courseSection: 'inventory',
 };
 /**
  * The market of the last course, for the student and the professor alike (the professor's one
@@ -283,6 +282,14 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
         icon: 'report',
       },
       capability: 'manageTerms',
+    },
+    {
+      item: {
+        path: '/platform/help-manuals',
+        labelKey: 'organization.platform.navigation.helpManuals',
+        icon: 'book',
+      },
+      capability: 'manageHelpManuals',
     },
   ];
 

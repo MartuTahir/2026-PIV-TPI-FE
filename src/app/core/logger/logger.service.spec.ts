@@ -129,8 +129,6 @@ describe('LoggerService', () => {
     expect(data['message']).toContain('[REDACTED]');
   });
 
-<<<<<<< HEAD
-=======
   it('redacts a quoted secret with spaces and an Authorization bearer header whole', () => {
     logger.error(
       'failed',
@@ -155,7 +153,6 @@ describe('LoggerService', () => {
     expect(data['detail']).toBe('Bearer [REDACTED]');
   });
 
->>>>>>> origin/develop
   it('does not recurse forever on a circular cause', () => {
     const error = new Error('loop');
     error.cause = error;
@@ -165,8 +162,6 @@ describe('LoggerService', () => {
     expect(data['cause']).toBe('[Circular]');
   });
 
-<<<<<<< HEAD
-=======
   it('logs an object that appears twice without a cycle in full both times', () => {
     const user = { id: 'u1', name: 'Ana' };
     logger.error('shared', { owner: user, reviewer: user });
@@ -176,7 +171,6 @@ describe('LoggerService', () => {
     expect(data['reviewer']).toEqual({ id: 'u1', name: 'Ana' });
   });
 
->>>>>>> origin/develop
   it('keeps the own properties of a custom error', () => {
     const error = Object.assign(new Error('boom'), { code: 'E_X', token: 'secret-value' });
     logger.error('failed', error);

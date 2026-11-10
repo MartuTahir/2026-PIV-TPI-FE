@@ -25,8 +25,6 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
 import { ShopCardComponent } from '../shop-card/shop-card.component';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
-<<<<<<< HEAD
-=======
 import { ItemArtComponent } from '../item-art/item-art.component';
 
 /** Shape and tone of the status next to its text, so the state is not told by colour alone. */
@@ -37,7 +35,6 @@ const STATUS_MARKERS: Readonly<
   INACTIVE: { icon: 'minus', tone: 'neutral' },
   EXPIRED: { icon: 'clock', tone: 'neutral' },
 };
->>>>>>> origin/develop
 
 /**
  * One offer of a catalog, drawn as the marketplace item card or, in the `list` view,
@@ -57,14 +54,9 @@ const STATUS_MARKERS: Readonly<
     GenericButton,
     GenericIcon,
     GenericItemIcon,
-<<<<<<< HEAD
-    GenericOfferCard,
-    ItemIcon3dComponent,
-=======
     ItemIcon3dComponent,
     MarketItemCardComponent,
     ShopCardComponent,
->>>>>>> origin/develop
     TPipe,
     ItemArtComponent,
   ],
@@ -76,17 +68,6 @@ const STATUS_MARKERS: Readonly<
           [kind]="offer().kind"
           [tier]="offer().tier"
           [variant]="offer().variant"
-<<<<<<< HEAD
-          [size]="artSize()"
-        />
-      } @else {
-        <generic-item-icon
-          class="art-icon"
-          [kind]="offer().kind"
-          [tier]="offer().tier"
-          [variant]="offer().variant"
-          [size]="artSize()"
-=======
           [size]="36"
         />
       } @else {
@@ -96,7 +77,6 @@ const STATUS_MARKERS: Readonly<
           [tier]="offer().tier"
           [color]="offer().variant"
           [size]="36"
->>>>>>> origin/develop
         />
       }
     </ng-template>
@@ -323,12 +303,6 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-<<<<<<< HEAD
-  /** Cards: the stylesheet's `--offer-art-size` (60px, 40px on a narrow card). */
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 60));
-  /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
-  protected readonly art3d = MARKET_ART_3D;
-=======
   /** The professor's card: the offer as the student's shop card draws it, with nothing to buy. */
   protected readonly manageCard = computed(() => ({
     view: this.offer(),
@@ -339,7 +313,6 @@ export class CatalogOfferComponent {
   /** Whether the art is the 3D item on trial or the kit's sprite (see item-icon-3d.component.ts). */
   protected readonly art3d = MARKET_ART_3D;
   protected readonly statusMarker = computed(() => STATUS_MARKERS[this.offer().state]);
->>>>>>> origin/develop
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {

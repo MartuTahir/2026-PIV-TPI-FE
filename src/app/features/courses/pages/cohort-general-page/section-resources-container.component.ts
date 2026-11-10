@@ -27,10 +27,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-<<<<<<< HEAD
-=======
 import { RegionalFormatService } from '../../../../core/format';
->>>>>>> origin/develop
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
@@ -60,13 +57,10 @@ import {
 } from '../../../roadmap/embeds';
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { isHiddenFromStudent } from '../../../roadmap/domain/node-visibility';
-<<<<<<< HEAD
-=======
 import {
   availabilityNoticeOf,
   effectiveAvailabilityWindowOf,
 } from '../../../roadmap/data-access/roadmap/unit-content';
->>>>>>> origin/develop
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import {
@@ -318,12 +312,6 @@ export class SectionResourcesContainerComponent {
     return 'available';
   }
 
-<<<<<<< HEAD
-  /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
-  blockedDetail(node: Activity): string {
-    const reason = this.progressNodesById().get(node.id)?.blockReason;
-    if (!reason) return '';
-=======
   /** Why a completed challenge cannot be opened again right now; null when it can. */
   repeatRefusalOf(node: Activity): NodeBlockReason | null {
     return this.entryRefusalOf()(node);
@@ -343,7 +331,6 @@ export class SectionResourcesContainerComponent {
 
   /** The reason a node cannot be entered, in the words the student already knows. */
   blockReasonLabel(reason: NodeBlockReason): string {
->>>>>>> origin/develop
     this.i18n.lang();
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[reason]);
   }
@@ -706,11 +693,7 @@ export class SectionResourcesContainerComponent {
           sectionId,
           livesPolicy: node.livesPolicy ?? null,
           // The node's own settings override the challenge for this course/node only. Zero is a
-<<<<<<< HEAD
-          // real override: it means no free attempts and every attempt pays with a life.
-=======
           // real override: it means no free attempts and the only attempt stakes a life.
->>>>>>> origin/develop
           nodeAllowedRetries: node.allowedRetries ?? null,
           nodeTimeLimitMinutes: node.timeLimitMinutes ?? null,
           nodeUsesAi: node.usesAi ?? null,
@@ -718,12 +701,9 @@ export class SectionResourcesContainerComponent {
           nodeDifficulty: node.difficulty ?? null,
           // The node's item rules, so the intro's entry question marks what it leaves out.
           ...(node.allowedItemEffects ? { itemEffects: node.allowedItemEffects.join(',') } : {}),
-<<<<<<< HEAD
-=======
           // This page, with its unit and its fragment: the attempt and the introduction return
           // here and not to the 3D world, which they were not opened from.
           returnUrl: this.returnUrlOf(sectionId),
->>>>>>> origin/develop
         },
       },
     );

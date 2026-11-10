@@ -272,13 +272,13 @@ describe('NewCasesPageComponent', () => {
       expect(confirmCases).not.toHaveBeenCalled();
     });
 
-    it('asks to pick a model when the server has no default', () => {
+    it('picks no other model, and asks for a choice, when the default the course names is not listed', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({
         imports: [NewCasesPageComponent],
         providers: [
           courseAuthoringScope(),
-          modelsOf({ ...twoModels, default_deployment_id: null }),
+          modelsOf({ ...twoModels, default_deployment_id: 'gone' }),
           provideSpanishI18n(),
           provideRouter([]),
           {
@@ -304,11 +304,12 @@ describe('NewCasesPageComponent', () => {
         ],
       });
       remount();
+      expect(page.modelId()).toBe('');
+      const text = (fixture.nativeElement as HTMLElement).textContent;
+      expect(text).toContain('El modelo del curso no está disponible para calibrar todavía.');
+      expect(text).toContain('Elegí un modelo para poder iniciar la calibración.');
       page.save();
       expect(confirmCases).not.toHaveBeenCalled();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'Elegí un modelo para poder iniciar la calibración.',
-      );
     });
 
     it.each([
@@ -377,6 +378,8 @@ describe('NewCasesPageComponent (platform)', () => {
       defaultId: signal(listFailed ? '' : 'd1'),
       loading: signal(false),
       failed: signal(listFailed),
+      defaultMissing: signal(false),
+      manageLink: signal(null),
       reload: vi.fn(),
     },
   });
@@ -455,7 +458,7 @@ describe('NewCasesPageComponent (platform)', () => {
     expect(api['confirmCases'].mock.calls[0][2]).toMatchObject({ deployment_id: 'd2' });
   });
 
-  it('saves the cases without deployment_id when the list of models could not be read', () => {
+  it('blocks the save when the list of models could not be read: the model is required', () => {
     const page = setup('manual', true);
     page.cases.update(list =>
       list.map(item => ({
@@ -465,8 +468,9 @@ describe('NewCasesPageComponent (platform)', () => {
         scores: item.scores.map(() => 50),
       })),
     );
+    expect(page.modelBlocked()).toBe(true);
     page.save();
-    expect(api['confirmCases'].mock.calls[0][2]).not.toHaveProperty('deployment_id');
+    expect(api['confirmCases']).not.toHaveBeenCalled();
   });
 });
 
@@ -507,184 +511,6 @@ describe('NewCasesPageComponent with AI', () => {
       providers: [
         courseAuthoringScope(),
         modelsOf(twoModels),
-        provideSpanishI18n(),
-        provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            queryParamMap: new BehaviorSubject(
-              convertToParamMap({ rubric: 'p1', count: '3', who }),
-            ),
-          },
-        },
-        { provide: ToastService, useValue: { success: vi.fn() } },
-        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'c1' }) } },
-        {
-          provide: CourseRubricPacksService,
-          useValue: {
-            packsResource: (): Record<string, unknown> => ({
-              value: signal(packs),
-              error: signal(undefined),
-              isLoading: signal(false),
-              reload: vi.fn(),
-            }),
-          },
-        },
-        { provide: RubricAuthoringService, useValue: api },
-      ],
-    });
-    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const fixture = TestBed.createComponent(NewCasesPageComponent);
-    fixture.detectChanges();
-    return fixture.componentInstance;
-  }
-
-  afterEach(() => vi.restoreAllMocks());
-
-  it('loads the prompt with the rubric and confirms the platform proposal as AI_ASSISTED', () => {
-    const page = setup('platform');
-    expect(page.prompt()).toBe('Prompt');
-    page.statement.set('Enunciado');
-    page.generate();
-    expect(api['requestCasesProposal'].mock.calls[0][2]).toEqual({
-      user_prompt: 'Prompt',
-      case_count: 3,
-      challenge_context: { statement: 'Enunciado' },
-    });
-    expect(page.loaded()).toBe(true);
-    expect(page.cases()[0].scores).toEqual([80]);
-    page.save();
-    expect(api['confirmCases'].mock.calls[0][2]).toMatchObject({ origin: 'AI_ASSISTED' });
-  });
-
-  it('leaves out the statement when it is empty', () => {
-    const page = setup('platform');
-    page.generate();
-    expect(api['requestCasesProposal'].mock.calls[0][2]).toEqual({
-      user_prompt: 'Prompt',
-      case_count: 3,
-    });
-  });
-
-  it('says another request is running (409) and asks nothing more', () => {
-    const page = setup('platform');
-    api['requestCasesProposal'].mockReturnValue(
-      throwError(
-        () => new HttpErrorResponse({ status: 409, error: { code: 'AUTHORING_JOB_ACTIVE' } }),
-      ),
-    );
-    page.generate();
-    expect(page.askError()).toContain('otro pedido en curso');
-    expect(page.loaded()).toBe(false);
-  });
-
-  it('explains a failed job', () => {
-    const page = setup('platform');
-    api['casesProposal'].mockReturnValue(
-      of({ id: 'j1', status: 'FAILED', attempts: 1, failure_code: 'BUDGET_EXHAUSTED' }),
-    );
-    page.generate();
-    expect(page.askError()).toContain('presupuesto de IA');
-  });
-
-  it('shows a server error of the request', () => {
-    const page = setup('platform');
-    api['requestCasesProposal'].mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 500 })),
-    );
-    page.generate();
-    expect(page.askError()).toContain('No se pudo completar');
-  });
-
-  it('builds the template for another AI, validates the paste and confirms as EXTERNAL_AI', () => {
-    const page = setup('external');
-    expect(page.copyText()).toContain('Instrucciones');
-    page.setPasted('{}');
-    page.validatePasted();
-    expect(page.pasteCheck()).toEqual({ valid: true });
-    expect(page.loaded()).toBe(false);
-    page.reviewPasted();
-    expect(page.loaded()).toBe(true);
-    page.save();
-    expect(api['confirmCases'].mock.calls[0][2]).toMatchObject({ origin: 'EXTERNAL_AI' });
-  });
-
-  it('builds the text to copy again with the prompt the teacher edited', () => {
-    const page = setup('external');
-    page.prompt.set('  Mi prompt  ');
-    page.refreshTemplate();
-    expect(api['casesExternalTemplate'].mock.calls[1][2]).toBe('Mi prompt');
-  });
-
-  it('lists the problems of a pasted text in words', () => {
-    const page = setup('external');
-    api['validateCasesExternal'].mockReturnValue(
-      of({ valid: false, errors: [{ path: '$.dimensions', code: 'UNKNOWN_FIELD', message: 'x' }] }),
-    );
-    page.setPasted('{}');
-    page.validatePasted();
-    const check = page.pasteCheck();
-    expect(check && !check.valid && check.problems.length).toBe(1);
-    page.reviewPasted();
-    expect(page.loaded()).toBe(false);
-  });
-
-  it('shows a failure of the validation', () => {
-    const page = setup('external');
-    api['validateCasesExternal'].mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 500 })),
-    );
-    page.setPasted('{}');
-    page.validatePasted();
-    expect(page.pasteCheck()).toMatchObject({ valid: false });
-  });
-
-  it('shows a failure to load the prompt', () => {
-    const page = setup('external');
-    api['previewCasesPrompt'].mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 404 })),
-    );
-    page.loadPrompt();
-    expect(page.loadError()).toContain('todavía no está habilitada');
-  });
-});
-
-describe('NewCasesPageComponent with AI', () => {
-  const bundle = {
-    schema_version: 1 as const,
-    golden_cases: [0, 1, 2].map(() => ({
-      level_hint: 'HIGH' as const,
-      transcript: [
-        { role: 'STUDENT' as const, content: 'Hola' },
-        { role: 'TUTOR' as const, content: 'Chau' },
-      ],
-      reference_scores: { claridad: 80 },
-      score_justifications: { claridad: 'Bien' },
-    })),
-  };
-  let api: Record<string, ReturnType<typeof vi.fn>>;
-
-  function setup(who: string): NewCasesPageComponent {
-    api = {
-      previewCasesPrompt: vi.fn(() =>
-        of({ user_prompt: 'Prompt', template_version: 'v1', case_count: 3 }),
-      ),
-      casesExternalTemplate: vi.fn(() =>
-        of({ schema_version: 1, instructions_text: 'Instrucciones', json_template: bundle }),
-      ),
-      validateCasesExternal: vi.fn(() => of({ valid: true, errors: [], bundle })),
-      requestCasesProposal: vi.fn(() => of({ id: 'j1', status: 'QUEUED', attempts: 0 })),
-      casesProposal: vi.fn(() =>
-        of({ id: 'j1', status: 'COMPLETED', attempts: 1, result: bundle }),
-      ),
-      confirmCases: vi.fn(() =>
-        of({ golden_set_version_id: 'g9', calibration_run_id: 'r9', state: 'QUEUED' }),
-      ),
-    };
-    TestBed.configureTestingModule({
-      imports: [NewCasesPageComponent],
-      providers: [
-        courseAuthoringScope(),
         provideSpanishI18n(),
         provideRouter([]),
         {

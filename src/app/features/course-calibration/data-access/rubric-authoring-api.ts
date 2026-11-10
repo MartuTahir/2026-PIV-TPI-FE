@@ -1,14 +1,15 @@
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { catchError, map, Observable, of, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { PLATFORM_SCOPE } from './authoring-scope';
-import { failureAnswer } from './calibration.models';
+import { failureAnswer, GoldenSetDetail, GoldenSetVersion, Page } from './calibration.models';
 import { coursePath, idempotent, QUIET_WIRE } from './course-calibration-api';
 import {
   AUTHORING_ERROR_CODES,
   AuthoringDimensionInput,
   AuthoringErrorCode,
+  DetailedPrompt,
   GoldenCasesBundle,
   GoldenCasesExternalTemplate,
   GoldenCasesExternalValidation,
@@ -141,75 +142,42 @@ export class RubricAuthoringService {
     );
   }
 
-  private casesPath(courseId: string, rubricVersionId: string, rest: string): string {
-<<<<<<< HEAD
-    return `${coursePath(courseId)}/rubric-packs/${encodeURIComponent(rubricVersionId)}/golden-set-authoring/${rest}`;
-  }
-
-  /** New test cases with AI for a published rubric: the prompt already loaded with the rubric. */
-  previewCasesPrompt(
-    courseId: string,
-    rubricVersionId: string,
-    caseCount: number,
-  ): Observable<RubricPromptPreview> {
-    return this.http.post<RubricPromptPreview>(
-      this.casesPath(courseId, rubricVersionId, 'prompt-previews'),
-      { case_count: caseCount },
-      QUIET_WIRE,
-    );
-  }
-
-  casesExternalTemplate(
-    courseId: string,
-    rubricVersionId: string,
-    userPrompt: string,
-    caseCount: number,
-  ): Observable<GoldenCasesExternalTemplate> {
-    return this.http.post<GoldenCasesExternalTemplate>(
-      this.casesPath(courseId, rubricVersionId, 'external-templates'),
-      { user_prompt: userPrompt, case_count: caseCount },
-      QUIET_WIRE,
-    );
-  }
-
-  validateCasesExternal(
-    courseId: string,
-    rubricVersionId: string,
-    pastedText: string,
-  ): Observable<GoldenCasesExternalValidation> {
-    return this.http.post<GoldenCasesExternalValidation>(
-      this.casesPath(courseId, rubricVersionId, 'external-validations'),
-      { pasted_text: pastedText },
-      QUIET_WIRE,
-    );
-  }
-
-  requestCasesProposal(
-    courseId: string,
-    rubricVersionId: string,
-    input: GoldenCasesProposalInput,
-    idempotencyKey: string,
-  ): Observable<RubricAssistJob<GoldenCasesBundle>> {
-    return this.http.post<RubricAssistJob<GoldenCasesBundle>>(
-      this.casesPath(courseId, rubricVersionId, 'proposals'),
-      input,
-      idempotent(idempotencyKey, QUIET_WIRE),
-    );
-  }
-
-  casesProposal(
-    courseId: string,
-    rubricVersionId: string,
-    id: string,
-  ): Observable<RubricAssistJob<GoldenCasesBundle>> {
-    return this.http.get<RubricAssistJob<GoldenCasesBundle>>(
-      this.casesPath(courseId, rubricVersionId, `proposals/${encodeURIComponent(id)}`),
-      QUIET_WIRE,
-    );
+  /**
+   * The last prompt saved with a course rubric version, to start its next version from it. A 404
+   * means there is none (`null`); other failures reach the caller. The platform has no such read
+   * yet (pending in llm-service), so it is never asked for `PLATFORM_SCOPE`.
+   */
+  detailedPrompt(courseId: string, rubricVersionId: string): Observable<string | null> {
+    if (courseId === PLATFORM_SCOPE) return of(null);
+    return this.http
+      .get<DetailedPrompt>(
+        `${coursePath(courseId)}/rubrics/${encodeURIComponent(rubricVersionId)}/detailed-prompt`,
+        QUIET_WIRE,
+      )
+      .pipe(
+        map(prompt => (prompt.detailed_prompt ? prompt.detailed_prompt : null)),
+        catchError((failure: unknown) =>
+          failureAnswer(failure)?.status === 404 ? of(null) : throwError(() => failure),
+        ),
+      );
   }
 
   /**
-=======
+   * The admin's institutional Golden Sets, to find the cases a template was calibrated with when
+   * its next version starts from it (the course reads its own with `CourseGoldenSetsService`).
+   */
+  platformGoldenSets(): Observable<Page<GoldenSetVersion>> {
+    return this.http.get<Page<GoldenSetVersion>>('/llm/admin/golden-sets', QUIET_WIRE);
+  }
+
+  platformGoldenSet(versionId: string): Observable<GoldenSetDetail> {
+    return this.http.get<GoldenSetDetail>(
+      `/llm/admin/golden-sets/${encodeURIComponent(versionId)}`,
+      QUIET_WIRE,
+    );
+  }
+
+  private casesPath(courseId: string, rubricVersionId: string, rest: string): string {
     const version = encodeURIComponent(rubricVersionId);
     // The admin's institutional template has the same routes under /admin/rubric-templates.
     return courseId === PLATFORM_SCOPE
@@ -283,7 +251,6 @@ export class RubricAuthoringService {
   }
 
   /**
->>>>>>> origin/develop
    * New test cases for a published rubric (by hand or with AI): they are published prepared for it
    * and its calibration starts (`POST rubric-packs/{versionId}/golden-set-confirmations`).
    */

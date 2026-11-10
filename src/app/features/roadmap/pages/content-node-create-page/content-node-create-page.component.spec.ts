@@ -13,10 +13,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CatalogManageService } from '../../../marketplace/data-access/catalog-manage.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-<<<<<<< HEAD
-=======
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
->>>>>>> origin/develop
 import { ContentNodeCreatePageComponent } from './content-node-create-page.component';
 
 const COHORT_ID = 'cohort-1';
@@ -31,10 +28,7 @@ describe('ContentNodeCreatePageComponent', () => {
   const deleteContent = vi.fn();
   const ensureOpen = vi.fn();
   const syncSections = vi.fn();
-<<<<<<< HEAD
-=======
   const saveNodeEdit = vi.fn();
->>>>>>> origin/develop
 
   const store = {
     roadmapStatus: signal('ready'),
@@ -43,13 +37,8 @@ describe('ContentNodeCreatePageComponent', () => {
     syncSections,
     connections: signal([]),
     courseCohortId: signal(COHORT_ID),
-<<<<<<< HEAD
-    sectionById: (id: string): { id: string; name: string } | undefined =>
-      id === UNIT_ID ? { id, name: 'Unidad 1' } : undefined,
-=======
     sectionById: (id: string): { id: string; name: string; activities: never[] } | undefined =>
       id === UNIT_ID ? { id, name: 'Unidad 1', activities: [] } : undefined,
->>>>>>> origin/develop
     materialChoicesOf: (): { status: string; materials: never[] } => ({
       status: 'unmatched',
       materials: [],
@@ -58,21 +47,15 @@ describe('ContentNodeCreatePageComponent', () => {
     ensureOpen,
     addActivityAfterPrevious,
     addActivityAt,
-<<<<<<< HEAD
-=======
     saveNodeEdit,
     requirersOf: () => [],
     failureMessage: (_error: unknown, fallback: string): string => fallback,
->>>>>>> origin/develop
   };
 
   beforeEach(async () => {
     addActivityAfterPrevious.mockReset();
     addActivityAt.mockReset();
-<<<<<<< HEAD
-=======
     saveNodeEdit.mockReset();
->>>>>>> origin/develop
     ensureOpen.mockReset();
     syncSections.mockReset();
     store.sections.set([]);
@@ -113,8 +96,6 @@ describe('ContentNodeCreatePageComponent', () => {
     fixture.detectChanges();
   });
 
-<<<<<<< HEAD
-=======
   it('loads an existing node, opens the editor in edit mode and returns with its selection', () => {
     const node = {
       id: 'node-1',
@@ -200,7 +181,6 @@ describe('ContentNodeCreatePageComponent', () => {
     expect(drafts.peek(UNIT_ID)).toBeNull();
   });
 
->>>>>>> origin/develop
   it('opens the course roadmap and reads the files of the unit on its own store', () => {
     expect(ensureOpen).toHaveBeenCalledWith(COHORT_ID);
     expect(store.loadMaterials).toHaveBeenCalled();

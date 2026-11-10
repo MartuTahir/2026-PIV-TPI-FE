@@ -69,14 +69,13 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
 
-const PAGE_SIZE = 8;
+/** Rows per page in the list view. */
+const LIST_PAGE_SIZE = 8;
+/** The auctions grid: 20rem tracks; the columns that fit set the page size (4 until measured). */
+const AUCTIONS_GRID: MarketGridTrack = { minTrackRem: 20, gap: '--space-4', columns: 4 };
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
-<<<<<<< HEAD
-/** Staff lists are read whole (bounded per course) and filtered on the page. */
-const LIST_SIZE = 100;
-=======
->>>>>>> origin/develop
 /** Minutes between the time options of the schedule dialog. */
 const SCHEDULE_MINUTE_STEP = 5;
 /**
@@ -159,7 +158,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
         @if (loadingFirstTime()) {
           <div aria-busy="true">
             <div class="auctions-grid" aria-hidden="true" [attr.data-view]="view()">
-              @for (placeholder of placeholders; track placeholder) {
+              @for (placeholder of placeholders(); track placeholder) {
                 @if (view() === 'list') {
                   <generic-skeleton variant="text" [lines]="2" />
                 } @else {
@@ -292,14 +291,14 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
               </ul>
             }
 
-            @if (total() > pageSize) {
+            @if (total() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.professor.auctions.noun' | t"
                   [total]="total()"
-                  [pageSize]="pageSize"
-                  [pageSizeOptions]="[]"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="pageSizeOptions()"
                   [page]="requestedPage()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -309,6 +308,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   (pageChange)="requestedPage.set($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -430,9 +430,18 @@ export class AuctionsManagePageComponent {
   readonly sort = signal<AuctionSort>('schedule');
   /** Cards by default; the choice is remembered for the next visit. */
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
-  readonly pageSize = PAGE_SIZE;
+  /** The cards page whole rows of the grid, the list eight rows; the pick survives a resize. */
+  private readonly sizing = injectMarketPageSizing(
+    () => this.view(),
+    LIST_PAGE_SIZE,
+    AUCTIONS_GRID,
+  );
+  readonly pageSizeOptions = this.sizing.options;
+  readonly pageSize = this.sizing.size;
   /** One skeleton per auction of a page, shaped like the view. */
-  protected readonly placeholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  protected readonly placeholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
 
   private readonly appliedSearch = debouncedTerm(() => this.searchQuery());
   private readonly statusParam = (): AuctionStatusGroup | undefined =>
@@ -442,7 +451,7 @@ export class AuctionsManagePageComponent {
 
   readonly requestedPage = linkedSignal({
     source: () =>
-      `${this.courseId()}|${this.statusFilter()}|${this.modeFilter()}|${this.appliedSearch()}|${this.sort()}`,
+      `${this.courseId()}|${this.statusFilter()}|${this.modeFilter()}|${this.appliedSearch()}|${this.sort()}|${this.pageSize()}`,
     computation: () => 0,
   });
 
@@ -453,7 +462,7 @@ export class AuctionsManagePageComponent {
     q: () => this.appliedSearch(),
     sort: () => DRAFT_SORT[this.sort()],
     page: () => this.requestedPage(),
-    size: () => PAGE_SIZE,
+    size: () => this.pageSize(),
   });
   /** Kept while the next page loads, so the list does not flash to skeletons. */
   private readonly loaded = lastLoaded(this.list, this.courseId);
@@ -567,7 +576,7 @@ export class AuctionsManagePageComponent {
     clampToLastPage(
       this.requestedPage,
       () => (this.list.hasValue() ? this.list.value()?.page.totalElements : undefined),
-      () => PAGE_SIZE,
+      () => this.pageSize(),
     );
   }
 
@@ -623,6 +632,11 @@ export class AuctionsManagePageComponent {
 
   detailLink(id: string): readonly unknown[] {
     return this.link(this.courseId(), 'auctions', id);
+  }
+
+  setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.sizing.pick(size);
   }
 
   onViewChange(mode: ViewMode): void {

@@ -181,13 +181,8 @@ export class UsersAuditTableComponent {
       { key: 'action', header: header('action') },
       { key: 'kind', header: header('kind') },
       { key: 'subject', header: header('subject') },
-<<<<<<< HEAD
-      // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
-      { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
-=======
       // The detail menu remains reachable while the table scrolls horizontally.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '5rem' },
->>>>>>> origin/develop
     ];
   });
 

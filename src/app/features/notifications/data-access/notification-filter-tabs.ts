@@ -1,11 +1,6 @@
 /**
-<<<<<<< HEAD
- * The seven groups a notice belongs to, in the order they are shown. A notice takes its short
- * name, colour and mute switch from its group.
-=======
  * The groups a notice belongs to, in the order they are shown. A notice takes its short name,
  * colour and mute switch from its group.
->>>>>>> origin/develop
  */
 const NOTIFICATION_GROUPS = [
   { id: 'GRADES', codes: ['GRADES', 'COURSES'] },
@@ -29,11 +24,7 @@ type NotificationFilterTab = Extract<
 >;
 
 /**
-<<<<<<< HEAD
- * The six tabs of the bell and the history, in the order they are shown. The message requests and
-=======
  * The tabs of the bell and the history, in the order they are shown. The message requests and
->>>>>>> origin/develop
  * group invitations left in the bell are only listed without a filter.
  */
 export const NOTIFICATION_FILTER_TABS: readonly NotificationFilterTab[] =
@@ -69,7 +60,7 @@ export function tabForCategoryOrNull(code: string | null | undefined): Notificat
 
 /**
  * Same colours as the dots on "Preferencias por categoría", in that row order:
- * Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad, Sistema. The six accent
+ * Calificaciones, Desafíos, Alertas, Mensajes, Tienda, Comunidad, Sistema. The six accent
  * colours of the kit are taken, so Comunidad uses the text colour, which follows the theme.
  */
 const TAB_ACCENT: Readonly<Record<NotificationGroupId, string>> = {

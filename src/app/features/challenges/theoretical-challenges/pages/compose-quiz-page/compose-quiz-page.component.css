@@ -280,13 +280,21 @@
   color: var(--tpi-text-secondary);
 }
 
-<<<<<<< HEAD
-=======
+/* Empty, the live region stays for screen readers but takes no room, not even the gap. */
 .editor-status:empty {
+  position: absolute;
   margin: 0;
 }
 
->>>>>>> origin/develop
+/* What is missing before adding the question: one line each, with no bullets. */
+.editor-problems {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .editor-slot {
   flex: 1;
   min-height: 0;

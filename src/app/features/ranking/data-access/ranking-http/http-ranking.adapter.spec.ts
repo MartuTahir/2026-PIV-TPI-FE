@@ -218,9 +218,9 @@ describe('HttpRankingAdapter', () => {
   });
 
   it('reads the student profile through the cohort endpoint when the caller is a professor', async () => {
-    (TestBed.inject(AuthService).currentUser as unknown as WritableSignal<Record<string, unknown>>).update(
-      user => ({ ...user, role: 'teacher' }),
-    );
+    (
+      TestBed.inject(AuthService).currentUser as unknown as WritableSignal<Record<string, unknown>>
+    ).update(user => ({ ...user, role: 'teacher' }));
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 
     http.expectOne(URL).flush(

@@ -28,51 +28,9 @@ import {
   type RoadmapIconKey,
 } from './icon-3d-geometries';
 
-<<<<<<< HEAD
-/**
- * Any 3D object the component can draw instead of a catalog icon: a builder with the key its
- * render is cached under, and whether it is built face-first and must be turned toward the camera.
- */
-export interface IconModel {
-  /** Identifies the model for the render cache; two models with the same key look the same. */
-  readonly key: string;
-  /** Builds a fresh instance of the object in its neutral pose. */
-  readonly build: () => THREE.Object3D;
-  /** The object is built face-first (along +z) and is turned toward the camera when still. */
-  readonly faceCamera?: boolean;
-  /**
-   * Where the camera looks from and how wide, instead of the picker's close, high camera: a
-   * farther, narrower camera keeps the verticals of a flat sprite straight.
-   */
-  readonly camera?: { readonly position: THREE.Vector3; readonly fov: number };
-}
-
-/** Cache of rendered 2D icon canvases to prevent WebGL context exhaustion across rapid toggles. */
-const ICON_CACHE = new Map<string, HTMLCanvasElement>();
-=======
 import { IconRenderCache } from './icon-render-cache';
->>>>>>> origin/develop
-
-/** Cool back light of the arcade stage: the rim of the icon against the dark card. */
-const RIM_LIGHT = 0x7dd3fc;
-
-/** Sharper than one device pixel per CSS pixel, capped so a big icon does not cost a big buffer. */
-function devicePixelRatio(): number {
-  return typeof window === 'undefined' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-}
-
-/** Whether the person asked the system for less motion: the icon then stands still. */
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
 
 /**
-<<<<<<< HEAD
-=======
  * Any 3D object the component can draw instead of a catalog icon: a builder with the key its
  * render is cached under, and whether it is built face-first and must be turned toward the camera.
  */
@@ -111,7 +69,6 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
->>>>>>> origin/develop
  * 3D render (Three.js) of one icon of the catalog — used by the challenge icon picker (HU-43,
  * T-43.3) so it matches the roadmap's 3D worlds instead of pixel art — or of any `model` another
  * feature hands it (the market items). Still by default, drawn once and cached on a 2D canvas to
@@ -144,11 +101,8 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
   readonly sparks = input<SparkShape>('gem');
   /** Turns straight up on the stage, without leaning toward the viewer or swaying. */
   readonly upright = input(false);
-<<<<<<< HEAD
-=======
   /** Keeps the arcade stage playing instead of resting after one play. */
   readonly loop = input(false);
->>>>>>> origin/develop
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private renderer?: THREE.WebGLRenderer;
@@ -323,14 +277,9 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
     const stage = this.stage;
     const renderer = this.renderer;
     if (!stage || !renderer) return;
-<<<<<<< HEAD
-    // Once it has played, the stage rests in its first pose and the loop ends.
-    const moment = arcadeMoment((now - this.startedAt) / 1000);
-=======
     // Once it has played, the stage rests in its first pose and the loop ends, unless it loops.
     const elapsed = (now - this.startedAt) / 1000;
     const moment = this.loop() ? elapsed : arcadeMoment(elapsed);
->>>>>>> origin/develop
     animateArcadeStage(stage.arcade, moment ?? 0);
     renderer.render(stage.scene, stage.camera);
     if (moment !== null) this.frame = requestAnimationFrame(this.tick);

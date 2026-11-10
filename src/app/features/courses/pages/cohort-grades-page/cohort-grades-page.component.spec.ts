@@ -93,11 +93,8 @@ describe('CohortGradesPageComponent', () => {
   let cacheResetCount: number;
   const saveBlob = vi.fn<(blob: Blob, filename: string) => void>();
   const showToast = vi.fn();
-<<<<<<< HEAD
-=======
   const toastSuccess = vi.fn();
   const toastError = vi.fn();
->>>>>>> origin/develop
   const annulAttempt = vi.fn(() => of(void 0));
   let isProfessor = true;
   let mayCorrectTheory = true;
@@ -195,12 +192,6 @@ describe('CohortGradesPageComponent', () => {
             toasts: signal([]),
           },
         },
-<<<<<<< HEAD
-        { provide: SubmissionTrackingService, useValue: { annul: annulAttempt } },
-        { provide: ExportService, useValue: { saveBlob: saveBlob } },
-        { provide: ToastService, useValue: { show: showToast, toasts: signal([]) } },
-=======
->>>>>>> origin/develop
         {
           provide: CohortGroupsService,
           useValue: {
@@ -238,15 +229,10 @@ describe('CohortGradesPageComponent', () => {
     mayCorrectTheory = true;
     saveBlob.mockClear();
     showToast.mockClear();
-<<<<<<< HEAD
-    annulAttempt.mockClear();
-    load = () => of(snapshot());
-=======
     toastSuccess.mockClear();
     toastError.mockClear();
     annulAttempt.mockClear();
     loadPage = () => of(makePage());
->>>>>>> origin/develop
     try {
       localStorage.removeItem('tpi.view.courses.grades');
     } catch {
@@ -469,138 +455,6 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.hasPreviousStudent()).toBe(true);
   });
 
-<<<<<<< HEAD
-  it('links a professor to the submissions page of the course', async () => {
-    await render();
-
-    expect(fixture.componentInstance.submissionsLink()).toBe(
-      '/courses/cohort-1/grades/submissions',
-    );
-  });
-
-  it('offers the recalculation of the filtered practical challenge, never of a theoretical one', async () => {
-    const base = snapshot();
-    load = () =>
-      of({
-        ...base,
-        columns: [
-          { ...base.columns[0], contentType: 'PRACTICAL' },
-          { ...base.columns[0], challengeId: 'c2', title: 'Quiz', contentType: 'THEORETICAL' },
-        ],
-      });
-    await render();
-    const page = fixture.componentInstance;
-
-    expect(page.recalculationLink()).toBeNull();
-    page.setChallengeFilter('c1');
-    expect(page.recalculationLink()).toBe('/challenges/practical/recalculation/c1');
-    page.setChallengeFilter('c2');
-    expect(page.recalculationLink()).toBeNull();
-  });
-
-  it('keeps the challenge filter and the challengeId query param in step', async () => {
-    await render();
-    const page = fixture.componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-    page.setChallengeFilter('c1');
-    expect(page.challengeFilter()).toBe('c1');
-    expect(navigate).toHaveBeenLastCalledWith(
-      [],
-      expect.objectContaining({
-        queryParams: { challengeId: 'c1' },
-        queryParamsHandling: 'merge',
-        replaceUrl: true,
-      }),
-    );
-
-    page.clearFilters();
-    expect(page.challengeFilter()).toBe('');
-    expect(navigate).toHaveBeenLastCalledWith(
-      [],
-      expect.objectContaining({ queryParams: { challengeId: null } }),
-    );
-  });
-
-  it('keeps the submissions of each challenge for whoever may not correct theory', async () => {
-    mayCorrectTheory = false;
-    await render();
-
-    expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
-    expect(fixture.componentInstance.submissionsLink()).toBe(
-      '/courses/cohort-1/grades/submissions',
-    );
-  });
-
-  it('hides the submissions link from a course manager', async () => {
-    isProfessor = false;
-    await render();
-
-    expect(fixture.componentInstance.submissionsLink()).toBeNull();
-  });
-
-  it('cancels an open attempt with its reason and closes the dialog', async () => {
-    const host = await render();
-    const page = fixture.componentInstance;
-    const target = {
-      challengeId: 'c1',
-      challengeTitle: 'Loops TP',
-      attemptId: 'a1',
-      attemptTitle: 'Intento 1',
-    };
-
-    page.openAnnulAttempt(target);
-    fixture.detectChanges();
-    expect(host.querySelector('app-attempt-annulment-modal')).not.toBeNull();
-
-    page.confirmAnnulAttempt('El intento quedó trabado');
-
-    expect(annulAttempt).toHaveBeenCalledWith(
-      { challengeId: 'c1', cohortId: 'cohort-1' },
-      'a1',
-      'El intento quedó trabado',
-    );
-    expect(page.annulTarget()).toBeNull();
-  });
-
-  it('keeps the annulment dialog open with the reason when the request fails', async () => {
-    await render();
-    const page = fixture.componentInstance;
-    annulAttempt.mockReturnValueOnce(throwError(() => new Error('Motor down')));
-    page.openAnnulAttempt({
-      challengeId: 'c1',
-      challengeTitle: 'Loops TP',
-      attemptId: 'a1',
-      attemptTitle: 'Intento 1',
-    });
-
-    page.confirmAnnulAttempt('El intento quedó trabado');
-
-    expect(page.annulTarget()).not.toBeNull();
-    expect(page.annulError()).not.toBe('');
-    expect(page.annulSaving()).toBe(false);
-  });
-
-  it('exports the filtered students, every page, as a CSV file', async () => {
-    await render();
-    const page = fixture.componentInstance;
-
-    page.groupId.set('g1');
-    page.exportCsv();
-
-    expect(saveBlob).toHaveBeenCalledTimes(1);
-    const [blob, filename] = saveBlob.mock.calls[0];
-    expect(filename).toBe('calificaciones-curso-cohort-1.csv');
-    const csv = await blob.text();
-    expect(csv).toContain('Alumno;Legajo;Loops TP;Nota actual;Estado');
-    expect(csv).toContain('Pérez, Ana');
-    expect(csv).not.toContain('Gómez, Luis');
-    expect(showToast).toHaveBeenCalledWith(
-      'Se descargó el CSV con 1 alumnos.',
-      expect.objectContaining({ tone: 'success' }),
-    );
-  });
-=======
   it('keeps challenge options and policy when a search returns zero matches', async () => {
     vi.useFakeTimers();
     const initialPage = makePage({
@@ -1170,5 +1024,4 @@ describe('CohortGradesPageComponent', () => {
       expect(breakdownRequests.length).toBe(reads);
     });
   });
->>>>>>> origin/develop
 });

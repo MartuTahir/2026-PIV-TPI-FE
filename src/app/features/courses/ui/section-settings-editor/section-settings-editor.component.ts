@@ -17,12 +17,12 @@ import {
   GenericCallout,
   GenericDisclosure,
   GenericDropdown,
-  GenericIcon,
-  GenericIconButton,
   GenericInput,
   GenericMenuItem,
+  GenericPalettePicker,
   GenericSelect,
   GenericSegmented,
+  GenericColorPreset,
   GenericSegmentedOption,
   GenericSelectOption,
   GenericSwitch,
@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { COHORT_COLOR_OPTIONS } from '../../data-access/cohort-settings.models';
 import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import {
   DEFAULT_SECTION_SETTINGS,
@@ -97,9 +98,8 @@ export interface TinyMceEditorConfig {
     GenericCallout,
     GenericDisclosure,
     GenericDropdown,
-    GenericIcon,
-    GenericIconButton,
     GenericInput,
+    GenericPalettePicker,
     GenericSegmented,
     GenericSelect,
     GenericSwitch,
@@ -257,6 +257,7 @@ export interface TinyMceEditorConfig {
           <div class="group-content">
             <div class="settings-grid">
               <generic-select
+                class="design-field"
                 [label]="'courses.sectionEditor.design' | t"
                 [options]="displayOptions()"
                 [value]="displayStyle()"
@@ -264,36 +265,24 @@ export interface TinyMceEditorConfig {
                 (valueChange)="setDisplayStyle($event)"
               />
               <div class="color-field">
-                <generic-input
-                  class="color-input"
-                  [class.is-unset]="isDefaultAccent()"
-                  [label]="'courses.sectionEditor.accentColor' | t"
-                  type="color"
-                  [value]="accentColor()"
+                <generic-palette-picker
+                  [ariaLabel]="'courses.sectionEditor.accentColor' | t"
+                  [labels]="{ presets: 'courses.sectionEditor.accentColor' | t }"
+                  [presets]="accentPresets()"
+                  [allowCustom]="false"
                   [disabled]="saving()"
-                  (valueChange)="accentColor.set($event)"
+                  [(value)]="accentColor"
                 />
-                <button
-                  genericIconButton
+                <generic-button
                   type="button"
-                  [attr.aria-label]="'courses.sectionEditor.accentColorReset' | t"
-                  [title]="'courses.sectionEditor.accentColorReset' | t"
+                  variant="ghost"
+                  size="sm"
                   [disabled]="saving() || isDefaultAccent()"
                   (click)="resetAccentColor()"
                 >
-                  <generic-icon name="close" [size]="16" />
-                </button>
+                  {{ 'courses.sectionEditor.accentColorReset' | t }}
+                </generic-button>
               </div>
-<<<<<<< HEAD
-              <generic-input
-                [label]="'courses.sectionEditor.icon' | t"
-                placeholder="book"
-                [value]="icon()"
-                [disabled]="saving()"
-                (valueChange)="icon.set($event)"
-              />
-=======
->>>>>>> origin/develop
             </div>
             <div class="switch-grid">
               <generic-switch
@@ -417,30 +406,27 @@ export interface TinyMceEditorConfig {
       display: grid;
       gap: 1rem;
     }
-    .settings-grid,
     .switch-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
     }
     .settings-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .color-field {
       display: flex;
-      align-items: flex-end;
-      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 1rem;
     }
-    .color-input {
-      flex: 1;
+    .design-field {
+      flex: 1 1 15rem;
       min-width: 0;
     }
-    /* No color of its own: the picker still shows the default, but dimmed, and it stays usable. */
-    .color-input.is-unset {
-      opacity: 0.55;
+    /* In px like the kit's swatches: this width fits exactly four of them per row. */
+    .color-field {
+      flex: 0 0 208px;
+      display: grid;
+      gap: 0.5rem;
     }
-<<<<<<< HEAD
-=======
     .inherit-row {
       display: grid;
       justify-items: start;
@@ -449,7 +435,6 @@ export interface TinyMceEditorConfig {
     .inherit-error {
       color: var(--tpi-danger);
     }
->>>>>>> origin/develop
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -457,7 +442,6 @@ export interface TinyMceEditorConfig {
     }
     @media (max-width: 720px) {
       .editor-navigation,
-      .settings-grid,
       .switch-grid {
         grid-template-columns: 1fr;
       }
@@ -520,6 +504,15 @@ export class SectionSettingsEditorComponent {
     () => this.section().settings.presentation.displayStyle,
   );
   readonly accentColor = linkedSignal(() => this.section().settings.presentation.accentColor);
+  /** The named colors of the course settings; the "no color" option does not apply to an accent. */
+  readonly accentPresets = computed<GenericColorPreset[]>(() => {
+    this.i18n.lang();
+    return COHORT_COLOR_OPTIONS.filter(option => option.value).map(option => ({
+      id: option.value,
+      hex: option.value,
+      label: this.i18n.t(option.label),
+    }));
+  });
   readonly isDefaultAccent = computed(
     () =>
       this.accentColor().toLowerCase() ===
@@ -530,10 +523,6 @@ export class SectionSettingsEditorComponent {
   resetAccentColor(): void {
     this.accentColor.set(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
   }
-<<<<<<< HEAD
-  readonly icon = linkedSignal(() => this.section().settings.presentation.icon);
-=======
->>>>>>> origin/develop
   readonly collapsedByDefault = linkedSignal(
     () => this.section().settings.presentation.collapsedByDefault,
   );
@@ -711,10 +700,6 @@ export class SectionSettingsEditorComponent {
       this.isVisible() !== saved.isVisible ||
       this.displayStyle() !== presentation.displayStyle ||
       this.accentColor() !== presentation.accentColor ||
-<<<<<<< HEAD
-      this.icon() !== presentation.icon ||
-=======
->>>>>>> origin/develop
       this.collapsedByDefault() !== presentation.collapsedByDefault ||
       this.collapsible() !== presentation.collapsible ||
       this.showDescription() !== presentation.showDescription ||

@@ -84,6 +84,16 @@
                   <p class="notice" role="status">{{ 'courses.challengeIntro.exhausted' | t }}</p>
                 } @else if (!canStart()) {
                   <p class="notice" role="status">{{ 'courses.challengeIntro.openFromMap' | t }}</p>
+                  <a
+                    genericButton
+                    variant="secondary"
+                    class="map-link"
+                    data-intro-map
+                    [block]="true"
+                    [routerLink]="backLink()"
+                  >
+                    {{ 'courses.challengeIntro.goToMap' | t }}
+                  </a>
                 } @else if (correctionBlocksStart()) {
                   <p class="notice" role="status">
                     {{ 'courses.challengeIntro.awaitingCorrection' | t }}
@@ -136,10 +146,7 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
-<<<<<<< HEAD
-=======
   [exact]="entryConfirmation()?.exact ?? false"
->>>>>>> origin/develop
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

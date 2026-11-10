@@ -228,8 +228,6 @@ describe('TestCardsSectionComponent', () => {
     http.verify();
   });
 
-<<<<<<< HEAD
-=======
   it('validates each component card with the dialect of its own test file', async () => {
     fixture.componentRef.setInput('language', {
       javaTestSelectors: true,
@@ -266,7 +264,6 @@ describe('TestCardsSectionComponent', () => {
     expect(cards[1].textContent).not.toContain('no es un nombre de método válido');
   });
 
->>>>>>> origin/develop
   it('shows the manual-class notice once for all the cards, not once per card', async () => {
     await loadProfiles();
     store.addCard('class', 'Uno');

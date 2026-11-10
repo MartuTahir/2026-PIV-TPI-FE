@@ -70,13 +70,10 @@ h6 {
 
   /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
   --category-mix: var(--text-primary);
-<<<<<<< HEAD
-=======
 
   /* Middle stage of an auction or goal. The kit's light gold is navy, so it cannot read as the
      yellow between green and red; the kit's fixed amber can. */
   --stage-yellow: var(--arcade-palette-amber);
->>>>>>> origin/develop
 }
 
 :root[data-theme='dark'] {
@@ -85,12 +82,9 @@ h6 {
 
   /* On dark they lean towards the surface instead, so they glow less. */
   --category-mix: var(--bg-surface);
-<<<<<<< HEAD
-=======
 
   /* The kit's dark gold is already yellow. */
   --stage-yellow: var(--accent-gold);
->>>>>>> origin/develop
 }
 
 /* App-level aliases the ui-kit does not ship, built on its real tokens so they
@@ -146,6 +140,21 @@ generic-search-field .tpi-search-bar .tpi-search-input {
    decoration (aria-hidden), so it lets the click through to the button. */
 generic-disclosure .chevron {
   pointer-events: none;
+}
+
+/* TODO(ui-kit#401): Student section titles share the disclosure header with status content. Let
+   the title column shrink and break long words instead of forcing the row wider than the viewport
+   (drop once GenericDisclosure wraps its own title). */
+generic-disclosure.student-section-disclosure .title {
+  min-width: 0;
+}
+
+generic-disclosure.student-section-disclosure .toggle,
+generic-disclosure.student-section-disclosure .title-text {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
@@ -565,8 +574,6 @@ app-professor-home .stats a:hover .tpi-v {
   background: var(--bg-surface-alt);
   border-color: var(--border-subtle);
 }
-<<<<<<< HEAD
-=======
 
 /* A successful publication is a rare, shared moment; the state text remains its confirmation. */
 [data-celebrate='true'] {
@@ -628,55 +635,3 @@ app-professor-home .stats a:hover .tpi-v {
     animation: none;
   }
 }
-
-/* Page change (router view transitions): the content zooms out, then the next page zooms in. The
-   shell around it (sidebar, top bar) is left out of the animation, so it never flashes. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-old(shell-content) {
-  animation: shell-page-out var(--duration-fast) ease-in both;
-}
-
-/* Waits for the zoom out, so the two pages never overlap: pure zoom, no cross-fade. */
-::view-transition-new(shell-content) {
-  animation: shell-page-in var(--duration-base) var(--ease-out) var(--duration-fast) both;
-}
-
-@keyframes shell-page-out {
-  80% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(0.88);
-  }
-}
-
-@keyframes shell-page-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.88);
-  }
-
-  20% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(shell-content),
-  ::view-transition-new(shell-content) {
-    animation: none;
-  }
-}
->>>>>>> origin/develop

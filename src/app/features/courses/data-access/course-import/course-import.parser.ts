@@ -2,16 +2,11 @@ import {
   canonicalEnumValue,
   canonicalIdValue,
   CourseImportEnumName,
-<<<<<<< HEAD
-  courseImportKeyOf,
-  CourseImportKey,
-=======
   courseImportDisplayKey,
   courseImportKeyOf,
   CourseImportKey,
   CourseImportKeyLanguage,
   courseImportLanguageOf,
->>>>>>> origin/develop
   FORBIDDEN_FIELD_KEYS,
   normalizeImportKey,
 } from './course-import.aliases';
@@ -36,14 +31,6 @@ type Obj = Record<string, unknown>;
 /** Containers (objects and arrays) may nest twice the object depth limit; more is refused. */
 const MAX_CONTAINER_DEPTH = COURSE_IMPORT_LIMITS.maxDepth * 2;
 
-<<<<<<< HEAD
-/** Removes a Markdown code fence an AI assistant may have wrapped the JSON in. */
-export function stripCourseImportFence(text: string): string {
-  return text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '');
-=======
 /**
  * A Markdown code block, the way an AI assistant wraps JSON. Both fences must open a line: a fence
  * inside a JSON string never does (JSON strings hold no raw line breaks), so a statement with a
@@ -118,7 +105,6 @@ function invalidJson(text: string, message: string, offset: number): CourseImpor
   if (!match) return { path: '', code: 'INVALID_JSON' };
   const { line, column } = lineAndColumn(text, offset + Number(match[1]));
   return { path: '', code: 'INVALID_JSON_AT', params: { line, column } };
->>>>>>> origin/develop
 }
 
 /**
@@ -130,14 +116,10 @@ export function parseCourseImport(text: string): CourseImportParseResult {
   if (new TextEncoder().encode(text).length > COURSE_IMPORT_LIMITS.maxBytes) {
     return failure([{ path: '', code: 'DOCUMENT_TOO_LARGE' }]);
   }
-<<<<<<< HEAD
-  const source = stripCourseImportFence(text);
-=======
   // Each block is one course: two of them would silently drop the second, so nothing is applied.
   const blocks = countFencedBlocks(text);
   if (blocks > 1) return failure([issue('', 'MULTIPLE_DOCUMENTS', { count: blocks })]);
   const { text: source, offset } = sourceOf(text);
->>>>>>> origin/develop
 
   // JSON.parse keeps the last of two equal keys without a word, so the source is scanned first.
   const duplicates = findDuplicateKeys(source);
@@ -148,17 +130,11 @@ export function parseCourseImport(text: string): CourseImportParseResult {
   let raw: unknown;
   try {
     raw = JSON.parse(source);
-<<<<<<< HEAD
-  } catch {
-    return failure([{ path: '', code: 'INVALID_JSON' }]);
-  }
-=======
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     return failure([invalidJson(text, message, offset)]);
   }
   if (Array.isArray(raw)) return failure([arrayRootIssue(raw)]);
->>>>>>> origin/develop
   if (!isPlainObject(raw)) return failure([{ path: '', code: 'INVALID_TYPE' }]);
 
   const walk = walkDocument(raw);
@@ -168,16 +144,10 @@ export function parseCourseImport(text: string): CourseImportParseResult {
     errors: walk.forbidden.map(path => issue(path, 'FORBIDDEN_FIELD')),
     warnings: [],
     origin: new Map([['', '']]),
-<<<<<<< HEAD
-  };
-  const canonical = normalizeDocument(raw, state);
-  const pathOf: CourseImportPathOf = path => originalPath(state.origin, path);
-=======
     lang: new Map(),
   };
   const canonical = normalizeDocument(raw, state);
   const pathOf: CourseImportPathOf = path => displayPath(state, path);
->>>>>>> origin/develop
   const issues = validateCourseImport(canonical as unknown as CourseImportDocument, pathOf);
   const errors = [...state.errors, ...issues];
   if (errors.length > 0) {
@@ -188,21 +158,14 @@ export function parseCourseImport(text: string): CourseImportParseResult {
     document: canonical as unknown as CourseImportDocument,
     errors: [],
     warnings: state.warnings,
-<<<<<<< HEAD
-=======
     keyLanguages: Object.fromEntries(state.lang),
->>>>>>> origin/develop
   };
 }
 
 function issue(
   path: string,
   code: CourseImportIssueCode,
-<<<<<<< HEAD
-  params?: Readonly<Record<string, string>>,
-=======
   params?: Readonly<Record<string, string | number>>,
->>>>>>> origin/develop
 ): CourseImportIssue {
   return params ? { path, code, params } : { path, code };
 }
@@ -211,8 +174,6 @@ function failure(errors: readonly CourseImportIssue[]): CourseImportParseResult 
   return { ok: false, document: null, errors, warnings: [] };
 }
 
-<<<<<<< HEAD
-=======
 /**
  * Issue for a root that is an array. Two or more course documents in the array are a multiple
  * documents problem, counted; anything else is the generic type error of a root that is not an object.
@@ -227,7 +188,6 @@ function arrayRootIssue(items: readonly unknown[]): CourseImportIssue {
     : { path: '', code: 'INVALID_TYPE' };
 }
 
->>>>>>> origin/develop
 interface DuplicateKey {
   readonly path: string;
   readonly key: string;
@@ -366,11 +326,8 @@ interface NormalizeState {
   readonly warnings: CourseImportIssue[];
   /** Canonical path -> path the teacher wrote, for every key and array item that was read. */
   readonly origin: Map<string, string>;
-<<<<<<< HEAD
-=======
   /** Canonical object path -> language of the keys the teacher wrote in that object. */
   readonly lang: Map<string, CourseImportKeyLanguage>;
->>>>>>> origin/develop
 }
 
 const ROOT_KEYS = keysOf('format', 'schemaVersion', 'subject', 'cohort', 'units');
@@ -463,10 +420,7 @@ function normalizeDocument(raw: Obj, state: NormalizeState): Obj {
   }
   if (doc['subject'] !== undefined) doc['subject'] = subjectOf(doc['subject'], 'subject', state);
   if (doc['cohort'] !== undefined) doc['cohort'] = cohortOf(doc['cohort'], 'cohort', state);
-<<<<<<< HEAD
-=======
   withDefault(doc, 'units', []);
->>>>>>> origin/develop
   mapField(doc, 'units', '', state, (value, path) => unitOf(value, path, state));
   return doc;
 }
@@ -498,11 +452,8 @@ function pick(
     out[key] = raw[rawKey];
     state.origin.set(childPath(canonicalPath, key), path);
   }
-<<<<<<< HEAD
-=======
   const language = courseImportLanguageOf(Object.keys(raw));
   if (language !== undefined) state.lang.set(canonicalPath, language);
->>>>>>> origin/develop
   return out;
 }
 
@@ -659,14 +610,6 @@ function challengeOf(value: unknown, path: string, state: NormalizeState): unkno
   return challenge;
 }
 
-<<<<<<< HEAD
-/** Canonical path of the nearest key or item that was read, for an issue of a missing key. */
-function originalPath(origin: ReadonlyMap<string, string>, canonicalPath: string): string {
-  let current = canonicalPath;
-  for (;;) {
-    const found = origin.get(current);
-    if (found !== undefined) return found;
-=======
 /**
  * The path the teacher reads for a canonical path. A key that was read has its own path. A key
  * that is missing (REQUIRED) takes the path of its parent plus the key's name in the parent's
@@ -683,7 +626,6 @@ function displayPath(state: NormalizeState, canonicalPath: string): string {
       if (!/^[A-Za-z]+$/.test(key)) return found + rest;
       return childPath(found, courseImportDisplayKey(key, state.lang.get(current)));
     }
->>>>>>> origin/develop
     if (current === '') return canonicalPath;
     current = parentPath(current);
   }

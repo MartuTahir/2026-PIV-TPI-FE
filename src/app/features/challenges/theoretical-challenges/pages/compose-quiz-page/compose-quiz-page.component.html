@@ -578,6 +578,7 @@
               [fieldErrors]="type === state.type ? state.fieldErrors : {}"
               [key]="'editor-' + session + '-' + type"
               [courseHasAi]="courseHasAi()"
+              (stepsChange)="recordEditorSteps(type, $event)"
             />
           </div>
         }
@@ -609,8 +610,6 @@
           </generic-callout>
         }
       }
-<<<<<<< HEAD
-=======
       <!--
         After "Agregar y crear otra" the form is blank: this says the last one went in. The region
         is always rendered and only its text changes, which is what screen readers announce.
@@ -620,7 +619,6 @@
           {{ 'myQuiz.composer.addedAndNext' | t: { count } }}
         }
       </p>
->>>>>>> origin/develop
       @if (editorProblems().length) {
         <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
           <ul class="editor-problems">
@@ -645,27 +643,42 @@
       <generic-button variant="quiet" (click)="requestCloseEditor()">
         {{ 'myQuiz.composer.cancelEdit' | t }}
       </generic-button>
-      @if (state.key === null && !state.intoBank) {
-        <!-- Many questions in a row: add this one and keep the editor, blank, on the same type. -->
-        <button
-          genericButton
-          variant="secondary"
-          type="button"
-          class="add-and-next"
-          aria-keyshortcuts="Control+Enter Meta+Enter"
-          [disabled]="!editorReady() || editorCourseLoading()"
-          (click)="confirmEditor(true)"
-        >
-          {{ 'myQuiz.composer.addAndNext' | t }}
-        </button>
+      @let steps = editorSteps();
+      @if (steps && steps.index > 0) {
+        <generic-button variant="secondary" class="step-back" (click)="previousEditorStep()">
+          {{ 'theoryForm.steps.back' | t }}
+        </generic-button>
       }
-      <generic-button
-        variant="primary"
-        [disabled]="!editorReady() || editorCourseLoading()"
-        (click)="confirmEditor()"
-      >
-        {{ (state.key === null ? 'myQuiz.composer.addToQuiz' : 'myQuiz.composer.keepChanges') | t }}
-      </generic-button>
+      <!-- An open question the AI corrects is added from its last step; before it, "Next". -->
+      @if (steps && steps.index < steps.count - 1) {
+        <generic-button variant="primary" class="step-next" (click)="nextEditorStep()">
+          {{ 'theoryForm.steps.next' | t }}
+        </generic-button>
+      } @else {
+        @if (state.key === null && !state.intoBank) {
+          <!-- Many questions in a row: add this one and keep the editor, blank, on the same type. -->
+          <button
+            genericButton
+            variant="secondary"
+            type="button"
+            class="add-and-next"
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+            [disabled]="!editorReady() || editorCourseLoading()"
+            (click)="confirmEditor(true)"
+          >
+            {{ 'myQuiz.composer.addAndNext' | t }}
+          </button>
+        }
+        <generic-button
+          variant="primary"
+          [disabled]="!editorReady() || editorCourseLoading()"
+          (click)="confirmEditor()"
+        >
+          {{
+            (state.key === null ? 'myQuiz.composer.addToQuiz' : 'myQuiz.composer.keepChanges') | t
+          }}
+        </generic-button>
+      }
     </ng-container>
   </app-question-workspace>
 }

@@ -25,10 +25,15 @@ const RULES = {
    */
   managePersonalAiKeys: ['PROFESSOR', 'GESTOR'],
   /**
-   * Authoring and its catalogue: only PROFESSOR. The Motor shell also allows GESTOR and ADMIN, but
-   * the theoretical and practical payload services reject them, so the flow could not finish.
+   * Practical authoring and its catalogue: only PROFESSOR. The course question bank uses
+   * `readTheoreticalBank`, independently of the practical payload service's authoring rule.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * The course question bank (theoretical-challenge#204): `item.read`, PROFESSOR or GESTOR.
+   * Courses and the theoretical backend still check membership and write access per operation.
+   */
+  readTheoreticalBank: ['PROFESSOR', 'GESTOR'],
   /**
    * Generating a one-use local Git command (`git-local/authorizations`). It has its own
    * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
@@ -391,9 +396,6 @@ const RULES = {
   readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
   readCourseAttendance: ['PROFESSOR', 'GESTOR'],
   configureCohortParameters: ['PROFESSOR', 'GESTOR'],
-  /** Streak settings explicitly allow an organization administrator as an alternative to configure. */
-  administerCohortStreaks: ['ADMIN'],
-  configureCohortStreaks: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
@@ -447,6 +449,17 @@ const RULES = {
   /** Editing the platform-wide base packs (`platform.base-packs.write`). */
   manageBasePacks: ['ADMIN'],
   managePlatformOrganizationDomains: ['ADMIN'],
+  /**
+   * The help chatbot manuals screen (`/platform/help-manuals`): a global catalog of one PDF per
+   * audience, managed only from the platform console. The manuals belong to no organization, so
+   * this is a platform capability.
+   */
+  manageHelpManuals: ['ADMIN'],
+  /**
+   * The help chatbot (`POST /llm/v1/help/chat`). llm-service answers every audience with its own
+   * manual, and 403s a person with none of the four `llm.help-*.read` grants.
+   */
+  useHelpChat: ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
@@ -465,6 +478,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
   'manageTerms',
+  'manageHelpManuals',
 ];
 
 /**
@@ -504,7 +518,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
  */
 const COMPOSED_CAPABILITIES: Partial<Record<Capability, readonly Capability[]>> = {
   openTeacherPanel: ['viewTeacherPanel', 'viewPlatformTeacherPanel'],
-  configureCohortStreaks: ['configureCohortParameters', 'administerCohortStreaks'],
 };
 
 /**
@@ -543,6 +556,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  readTheoreticalBank: ['theoretical-challenge.item.read'],
   manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
   viewPersonalGitCredentials: ['practical-challenge.git-authorization.read'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
@@ -595,6 +609,15 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   managePlatformPacks: ['platform.pack.write'],
   manageBasePacks: ['platform.base-packs.write'],
   managePlatformOrganizationDomains: ['platform.organization.write'],
+  /** Uploading and retiring help manuals: read to see the catalog, write to upload/retire. */
+  manageHelpManuals: ['llm.help-manual.read', 'llm.help-manual.write'],
+  // Any one of the four audiences' grants opens the chat (the permission check is "some").
+  useHelpChat: [
+    'llm.help-student.read',
+    'llm.help-professor.read',
+    'llm.help-gestor.read',
+    'llm.help-admin.read',
+  ],
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.personal-key.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],

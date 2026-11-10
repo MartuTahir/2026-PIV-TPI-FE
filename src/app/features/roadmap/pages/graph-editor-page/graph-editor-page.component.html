@@ -720,15 +720,6 @@
   }
 }
 
-@if (pendingTurnOff(); as pending) {
-  <app-turn-off-confirm
-    [name]="pending.name"
-    [requirerNames]="pending.requirerNames"
-    (confirmed)="confirmTurnOff()"
-    (cancelled)="cancelTurnOff()"
-  />
-}
-
 <generic-modal
   [open]="biomeDialogOpen()"
   [dismissable]="!sectionActionBusy()"

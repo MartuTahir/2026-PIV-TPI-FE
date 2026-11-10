@@ -281,40 +281,6 @@ describe('ReportResultsComponent', () => {
         totalElements: 1,
         ...overrides,
       });
-<<<<<<< HEAD
-
-    const helpButton = (): HTMLButtonElement | null =>
-      host().querySelector('button[aria-label="Ayuda: Métricas de encuesta"]');
-
-    it('render_surveyRun_offersTheHelpBesideTheHeading_notInsideIt', async () => {
-      // GIVEN / WHEN
-      await render(surveyRun());
-
-      // THEN: the "i" is there, next to the heading and not part of its name
-      expect(helpButton()).not.toBeNull();
-      expect(host().querySelector('#report-results-title')?.contains(helpButton())).toBe(false);
-      expect(host().querySelector('.title-row')?.contains(helpButton())).toBe(true);
-    });
-
-    it('render_surveyRun_noLongerShowsABigNoticeInThePage', async () => {
-      // GIVEN / WHEN
-      await render(surveyRun());
-
-      // THEN: the explanation lives behind the help, not in a callout over the table
-      expect(text()).not.toContain('Sobre las métricas de encuesta');
-      expect(host().querySelector('generic-callout')).toBeNull();
-      expect(component.rows()).toEqual([
-        { CSAT_SATISFIED_PCT: MISSING_VALUE, SURVEY_RESPONSES: MISSING_VALUE },
-      ]);
-    });
-
-    it('render_runWithoutSurveyMetrics_hasNoSurveyHelp', async () => {
-      // GIVEN / WHEN
-      await render(response());
-
-      // THEN
-      expect(helpButton()).toBeNull();
-=======
 
     const helpButton = (): HTMLButtonElement | null =>
       host().querySelector('button[aria-label="Ayuda: Métricas de encuesta"]');
@@ -368,7 +334,6 @@ describe('ReportResultsComponent', () => {
       // THEN: the survey explanation does not apply to them and nothing else is added
       expect(helpButton()).toBeNull();
       expect(host().querySelector('generic-callout')).toBeNull();
->>>>>>> origin/develop
     });
 
     it('render_surveyRunWithoutRows_stillSaysThereAreNoResults', async () => {

@@ -101,15 +101,12 @@
             @if (surveySelected()) {
               <p class="hint">{{ 'admin.reportBuilder.form.surveyMetricsHint' | t }}</p>
             }
-<<<<<<< HEAD
-=======
             @if (outcomeSelected()) {
               <p class="hint">{{ 'admin.reportBuilder.form.outcomeMetricsHint' | t }}</p>
             }
             @if (assignmentSelected()) {
               <p class="hint">{{ 'admin.reportBuilder.form.assignmentMetricsHint' | t }}</p>
             }
->>>>>>> origin/develop
 
             @if (unavailableMetricChoices().length > 0) {
               <div
@@ -152,15 +149,9 @@
             [attr.aria-describedby]="groupByDescribedBy()"
           >
             <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.groupByLegend' | t }}</legend>
-<<<<<<< HEAD
-            @if (surveySelected()) {
-              <p id="report-survey-group-hint" class="hint hint-first">
-                {{ 'admin.reportBuilder.form.surveyGroupByHint' | t }}
-=======
             @if (cohortSelected()) {
               <p id="report-cohort-group-hint" class="hint hint-first">
                 {{ 'admin.reportBuilder.form.cohortGroupByHint' | t }}
->>>>>>> origin/develop
               </p>
             }
             <div class="choice-grid">
@@ -190,13 +181,8 @@
             </div>
             <p id="report-risk-hint" class="hint">
               {{
-<<<<<<< HEAD
-                (surveySelected()
-                  ? 'admin.reportBuilder.form.surveyRiskHint'
-=======
                 (cohortSelected()
                   ? 'admin.reportBuilder.form.cohortRiskHint'
->>>>>>> origin/develop
                   : 'admin.reportBuilder.form.riskHint'
                 ) | t
               }}

@@ -50,9 +50,6 @@ import {
   ReportConfigError,
   validateReportConfig,
 } from '../../data-access/report-config.validation';
-<<<<<<< HEAD
-import { SURVEY_GROUP_BY, hasSurveyMetric } from '../../data-access/survey-metrics';
-=======
 import {
   COHORT_GROUP_BY,
   hasAssignmentMetric,
@@ -60,7 +57,6 @@ import {
   hasOutcomeMetric,
   hasSurveyMetric,
 } from '../../data-access/cohort-metrics';
->>>>>>> origin/develop
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 
@@ -346,13 +342,6 @@ export class ReportConfigFormComponent {
     return [...groups.values()];
   });
 
-<<<<<<< HEAD
-  /** True while a survey metric is chosen: it restricts the grouping and the risk filter. */
-  readonly surveySelected = computed(() => hasSurveyMetric(this.selectedMetrics()));
-
-  /**
-   * With a survey metric only the course can be added; a choice already made stays enabled,
-=======
   /**
    * True while a cohort metric (survey, promotion, dropout or late submissions) is chosen: it
    * restricts the grouping and the risk filter.
@@ -370,7 +359,6 @@ export class ReportConfigFormComponent {
 
   /**
    * With a cohort metric only the course can be added; a choice already made stays enabled,
->>>>>>> origin/develop
    * so it can be undone (a template may carry it) and its error explained.
    */
   readonly dimensionChoices = computed<Choice<ReportDimension>[]>(() => {
@@ -379,32 +367,19 @@ export class ReportConfigFormComponent {
       value: dimension,
       label: dimensionLabel(dimension, this.i18n),
       disabled:
-<<<<<<< HEAD
-        this.surveySelected() &&
-        dimension !== SURVEY_GROUP_BY &&
-=======
         this.cohortSelected() &&
         dimension !== COHORT_GROUP_BY &&
->>>>>>> origin/develop
         !this.groupBy().includes(dimension),
     }));
   });
 
-<<<<<<< HEAD
-  /** With a survey metric no risk level can be added; one already chosen can still be undone. */
-=======
   /** With a cohort metric no risk level can be added; one already chosen can still be undone. */
->>>>>>> origin/develop
   readonly riskLevelChoices = computed<Choice<RiskLevel>[]>(() => {
     this.i18n.lang();
     return RISK_LEVELS.map(level => ({
       value: level,
       label: riskLevelLabel(level, this.i18n),
-<<<<<<< HEAD
-      disabled: this.surveySelected() && !this.riskLevels().includes(level),
-=======
       disabled: this.cohortSelected() && !this.riskLevels().includes(level),
->>>>>>> origin/develop
     }));
   });
 
@@ -557,25 +532,12 @@ export class ReportConfigFormComponent {
     () =>
       this.attempted() &&
       this.configErrors().some(
-<<<<<<< HEAD
-        error => error === 'RISK_LEVEL_REQUIRED' || error === 'SURVEY_GROUPING_NOT_ALLOWED',
-=======
         error => error === 'RISK_LEVEL_REQUIRED' || error === 'COHORT_GROUPING_NOT_ALLOWED',
->>>>>>> origin/develop
       ),
   );
 
   /** True once the risk filter error is on screen, to tie it to the risk choices. */
   readonly riskFilterErrorShown = computed(
-<<<<<<< HEAD
-    () => this.attempted() && this.configErrors().includes('SURVEY_RISK_FILTER_NOT_ALLOWED'),
-  );
-
-  /** Ids that describe the "group by" choices: the survey hint and the error on screen. */
-  readonly groupByDescribedBy = computed(() =>
-    describedBy(
-      this.surveySelected() ? 'report-survey-group-hint' : null,
-=======
     () => this.attempted() && this.configErrors().includes('COHORT_RISK_FILTER_NOT_ALLOWED'),
   );
 
@@ -583,22 +545,14 @@ export class ReportConfigFormComponent {
   readonly groupByDescribedBy = computed(() =>
     describedBy(
       this.cohortSelected() ? 'report-cohort-group-hint' : null,
->>>>>>> origin/develop
       this.groupingErrorShown() ? 'report-config-errors' : null,
     ),
   );
 
-<<<<<<< HEAD
-  /** Ids that describe the risk choices: the survey hint and the error on screen. */
-  readonly riskDescribedBy = computed(() =>
-    describedBy(
-      this.surveySelected() ? 'report-risk-hint' : null,
-=======
   /** Ids that describe the risk choices: the cohort hint and the error on screen. */
   readonly riskDescribedBy = computed(() =>
     describedBy(
       this.cohortSelected() ? 'report-risk-hint' : null,
->>>>>>> origin/develop
       this.riskFilterErrorShown() ? 'report-config-errors' : null,
     ),
   );
@@ -711,26 +665,15 @@ export class ReportConfigFormComponent {
     const broken = this.configErrors();
     if (
       this.selectedMetrics().length === 0 ||
-<<<<<<< HEAD
-      broken.includes('SURVEY_RISK_DISTRIBUTION_CONFLICT')
-=======
       broken.includes('COHORT_RISK_DISTRIBUTION_CONFLICT')
->>>>>>> origin/develop
     ) {
       this.activeTab.set('metrics');
     } else if (
       broken.includes('RISK_LEVEL_REQUIRED') ||
-<<<<<<< HEAD
-      broken.includes('SURVEY_GROUPING_NOT_ALLOWED')
-    ) {
-      this.activeTab.set('groupBy');
-    } else if (broken.includes('SURVEY_RISK_FILTER_NOT_ALLOWED')) {
-=======
       broken.includes('COHORT_GROUPING_NOT_ALLOWED')
     ) {
       this.activeTab.set('groupBy');
     } else if (broken.includes('COHORT_RISK_FILTER_NOT_ALLOWED')) {
->>>>>>> origin/develop
       this.activeTab.set('risk');
     }
     return this.errors().length > 0;

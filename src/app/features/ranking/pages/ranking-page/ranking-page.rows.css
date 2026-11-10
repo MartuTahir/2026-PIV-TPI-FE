@@ -218,14 +218,11 @@ th[aria-sort='descending'] .th-sort-btn {
   border-top: 2px dashed currentcolor;
 }
 
-<<<<<<< HEAD
-=======
 .blurred {
   filter: blur(5px);
   user-select: none;
 }
 
->>>>>>> origin/develop
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -359,13 +356,6 @@ th[aria-sort='descending'] .th-sort-btn {
 .rank-card.me {
   border-color: var(--tpi-primary);
   background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
-}
-
-/* How the course is split, with the tone of each zone. */
-.standing-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
 }
 
 .rank-card-top {

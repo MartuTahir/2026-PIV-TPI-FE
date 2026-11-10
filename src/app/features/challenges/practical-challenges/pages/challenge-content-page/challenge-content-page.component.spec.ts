@@ -2303,8 +2303,6 @@ describe('ChallengeContentPageComponent', () => {
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
-<<<<<<< HEAD
-=======
     it('keeps the page but closes the editor when a save finds the repository being created', () => {
       vi.useFakeTimers();
       try {
@@ -2406,7 +2404,6 @@ describe('ChallengeContentPageComponent', () => {
       }
     });
 
->>>>>>> origin/develop
     it('names on its save where the professor goes once the challenge is saved', () => {
       useContext();
       seedBugHunting([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);

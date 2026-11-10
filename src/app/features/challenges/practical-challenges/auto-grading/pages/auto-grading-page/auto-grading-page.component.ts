@@ -48,10 +48,7 @@ import {
   patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
-<<<<<<< HEAD
-=======
 import { selectorKindForLanguage } from '../../data-access/test-tree/class-methods-validation';
->>>>>>> origin/develop
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,

@@ -251,8 +251,6 @@ export function canonicalEnumValue(name: CourseImportEnumName, raw: string): str
   }
   return value;
 }
-<<<<<<< HEAD
-=======
 
 /** Language the teacher wrote an object's keys in: Spanish or Portuguese aliases, if any. */
 export type CourseImportKeyLanguage = 'es' | 'pt';
@@ -319,4 +317,3 @@ export function courseImportServerPath(
   }
   return shown === '' ? path : shown;
 }
->>>>>>> origin/develop

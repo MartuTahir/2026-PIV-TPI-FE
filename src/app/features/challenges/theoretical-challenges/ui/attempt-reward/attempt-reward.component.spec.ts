@@ -160,8 +160,6 @@ describe('AttemptRewardComponent', () => {
       expect(el.querySelector('.note')).toBeNull();
     });
 
-<<<<<<< HEAD
-=======
     it('says the result is final for an attempt from before lives tracking, and shows its coins', () => {
       const el = show({
         kind: 'timeout',
@@ -187,7 +185,6 @@ describe('AttemptRewardComponent', () => {
       );
     });
 
->>>>>>> origin/develop
     it('says no XP was earned when Motor gave none, and the life it knows', () => {
       const el = show({
         kind: 'timeout',

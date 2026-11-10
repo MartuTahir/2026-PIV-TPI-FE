@@ -288,11 +288,7 @@ describe('validateReportConfig', () => {
       );
 
       // THEN
-<<<<<<< HEAD
-      expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
-=======
       expect(errors).toEqual(['COHORT_GROUPING_NOT_ALLOWED']);
->>>>>>> origin/develop
     }
   });
 
@@ -303,11 +299,7 @@ describe('validateReportConfig', () => {
     );
 
     // THEN
-<<<<<<< HEAD
-    expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
-=======
     expect(errors).toEqual(['COHORT_GROUPING_NOT_ALLOWED']);
->>>>>>> origin/develop
   });
 
   it('validateReportConfig_surveyMetricFilteredByRisk_returnsRiskFilterNotAllowed', () => {
@@ -317,11 +309,7 @@ describe('validateReportConfig', () => {
     );
 
     // THEN
-<<<<<<< HEAD
-    expect(errors).toEqual(['SURVEY_RISK_FILTER_NOT_ALLOWED']);
-=======
     expect(errors).toEqual(['COHORT_RISK_FILTER_NOT_ALLOWED']);
->>>>>>> origin/develop
   });
 
   it('validateReportConfig_activityMetricFilteredByRisk_isValid', () => {
@@ -339,15 +327,6 @@ describe('validateReportConfig', () => {
     const config = validConfig({ metrics: ['SURVEY_RESPONSES', 'RISK_DISTRIBUTION'] });
 
     // WHEN / THEN
-<<<<<<< HEAD
-    expect(validateReportConfig(config)).toEqual(['SURVEY_RISK_DISTRIBUTION_CONFLICT']);
-    expect(validateReportConfig({ ...config, groupBy: ['RISK_LEVEL'] })).toEqual([
-      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
-      'SURVEY_GROUPING_NOT_ALLOWED',
-    ]);
-  });
-
-=======
     expect(validateReportConfig(config)).toEqual(['COHORT_RISK_DISTRIBUTION_CONFLICT']);
     expect(validateReportConfig({ ...config, groupBy: ['RISK_LEVEL'] })).toEqual([
       'COHORT_RISK_DISTRIBUTION_CONFLICT',
@@ -451,7 +430,6 @@ describe('validateReportConfig', () => {
     expect(validateReportConfig(config)).toEqual(['COHORT_RISK_DISTRIBUTION_CONFLICT']);
   });
 
->>>>>>> origin/develop
   it('REPORT_CONFIG_ERROR_MESSAGES_everyError_hasAMessage', () => {
     // GIVEN / WHEN
     const messages = Object.values(REPORT_CONFIG_ERROR_MESSAGES);
@@ -463,21 +441,12 @@ describe('validateReportConfig', () => {
     }
   });
 
-<<<<<<< HEAD
-  it('REPORT_CONFIG_ERROR_KEYS_everyError_hasAKeyAndOnlyTheSurveyOnesLackAMessage', () => {
-    // GIVEN
-    const surveyErrors = [
-      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
-      'SURVEY_GROUPING_NOT_ALLOWED',
-      'SURVEY_RISK_FILTER_NOT_ALLOWED',
-=======
   it('REPORT_CONFIG_ERROR_KEYS_everyError_hasAKeyAndOnlyTheCohortOnesLackAMessage', () => {
     // GIVEN
     const cohortErrors = [
       'COHORT_RISK_DISTRIBUTION_CONFLICT',
       'COHORT_GROUPING_NOT_ALLOWED',
       'COHORT_RISK_FILTER_NOT_ALLOWED',
->>>>>>> origin/develop
     ];
 
     // WHEN
@@ -485,11 +454,7 @@ describe('validateReportConfig', () => {
     const withMessage = Object.keys(REPORT_CONFIG_ERROR_MESSAGES);
 
     // THEN
-<<<<<<< HEAD
-    expect(withKey).toEqual([...withMessage, ...surveyErrors].sort());
-=======
     expect(withKey).toEqual([...withMessage, ...cohortErrors].sort());
->>>>>>> origin/develop
     for (const key of Object.values(REPORT_CONFIG_ERROR_KEYS)) {
       expect(key).toMatch(/^admin\.reportBuilder\.validation\.[a-zA-Z]+$/);
     }

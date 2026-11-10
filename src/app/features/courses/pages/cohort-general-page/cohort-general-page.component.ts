@@ -83,14 +83,7 @@ import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionLoadTracker } from './section-load-tracker';
-<<<<<<< HEAD
-import {
-  prerequisiteOptionsForNewNode,
-  prerequisiteOptionsOf,
-} from '../../../roadmap/domain/prerequisite-options';
-=======
 import { prerequisiteOptionsOf } from '../../../roadmap/domain/prerequisite-options';
->>>>>>> origin/develop
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 import {
   type MaterialChoices,
@@ -271,12 +264,8 @@ const STUDENT_REVALIDATION_MS = 45_000;
           (cancelled)="cancelLeaveImport()"
         />
 
-<<<<<<< HEAD
-        <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
-=======
         <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once.
              Quiet: this page renders the missing roadmap and the failure itself (sheet row 42). -->
->>>>>>> origin/develop
         @if (canWrite() && cohortId(); as id) {
           <app-roadmap-course-status
             [courseCohortId]="id"
@@ -584,12 +573,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   protected readonly roadmapStore = inject(RoadmapStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
-<<<<<<< HEAD
-=======
 
   /** Last time the student view revalidated its copy; throttles the visibility handler. */
   private lastRevalidationAt = 0;
->>>>>>> origin/develop
 
   /** Non-primary roadmap opened in the cohort (`?roadmap=<id>`); `null` is the primary one. */
   readonly roadmapId = toSignal(
@@ -1034,9 +1020,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** The element the address points at (`#section-…`), once the page has been scrolled to it. */
   private landedOnFragment = false;
 
-<<<<<<< HEAD
-  constructor() {
-=======
   /**
    * Re-reads the student's progress and roadmap when the tab becomes visible again. A professor can
    * change a node's lives policy or its retries while the student keeps the page open; without
@@ -1071,7 +1054,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       recoveryResumed = true;
       if (units.length) untracked(() => this.openRecoveryPage(units));
     });
->>>>>>> origin/develop
     // Coming back from a creation page the address names the section the teacher was working in:
     // the page scrolls to it once its card is there (the sections arrive after the page).
     effect(() => {
@@ -1134,9 +1116,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     effect(() => {
       const cohortId = this.cohortId();
       if (this.canWrite() || !cohortId || this.roadmapId()) return;
-<<<<<<< HEAD
-      untracked(() => this.roadmapStore.ensureOpen(cohortId));
-=======
       untracked(() => {
         this.roadmapStore.ensureOpen(cohortId);
         // The store is shared with the world and the attempt, and `ensureOpen` keeps the progress
@@ -1144,7 +1123,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
         // old one here, and the list would offer a recovery the student no longer needs.
         this.roadmapStore.refreshProgress();
       });
->>>>>>> origin/develop
     });
     effect(() => {
       const cohortId = this.cohortId();
@@ -1492,155 +1470,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     });
   });
 
-<<<<<<< HEAD
-  /** Opens the editor of the next unit of the manual queue, or closes when it is done. */
-  private openNextRecoveryEditor(): void {
-    const next = this.recoveryQueue()[0];
-    if (!next) {
-      this.closeRecoveryEditor();
-      return;
-    }
-    this.recoveryUnitId.set(next);
-    this.recoveryEditorOpen.set(true);
-  }
-
-  /** Closes the recovery node editor and forgets the queue. */
-  closeRecoveryEditor(): void {
-    this.recoveryEditorOpen.set(false);
-    this.recoveryUnitId.set('');
-    this.recoveryQueue.set([]);
-  }
-
-  /** Prerequisites of the new node, read from the unit the queue is creating it in. */
-  readonly recoveryRuleOptions = computed(() =>
-    prerequisiteOptionsForNewNode(
-      this.roadmapStore.sections(),
-      this.roadmapStore.connections(),
-      this.recoveryUnitId(),
-    ),
-  );
-
-  /** Courses section of that unit, for the dialog's material lookups. */
-  readonly recoveryCourseSectionId = computed(() => {
-    const id = this.recoveryUnitId();
-    return (id ? this.roadmapStore.sectionById(id)?.courseSectionId : '') ?? '';
-  });
-
-  /** Name of the unit the manual flow is on, for the editor heading. */
-  readonly recoveryUnitName = computed(
-    () => this.roadmapStore.sectionById(this.recoveryUnitId())?.name ?? '',
-  );
-
-  /** The cohort's AI switch, so the editor locks the AI of a course that has it off. */
-  readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled !== false);
-
-  /**
-   * Imports of this course that stopped halfway. Read only when the JSON import is on and the
-   * session may edit the course; a failed read shows no banner (the API answers an empty list).
-   */
-  private readonly courseImports = inject(CourseImportApi);
-  private readonly courseJsonImportEnabled = inject(COURSE_JSON_IMPORT_ENABLED);
-  private readonly openImports = rxResource({
-    params: () => (this.courseJsonImportEnabled && this.canWrite() ? this.cohortId() : undefined),
-    stream: ({ params: cohortId }) => this.courseImports.findOpenByCohort(cohortId),
-  });
-  /** The first open import, offered to resume. */
-  readonly incompleteImport = computed<CourseImportResponse | null>(
-    () => this.openImports.value()?.[0] ?? null,
-  );
-  /** Import the teacher chose to resume; its run drawer is mounted while this is set. */
-  readonly resumeImportId = signal<string | null>(null);
-  readonly importBannerTitle = computed(() => {
-    this.i18n.lang();
-    const item = this.incompleteImport();
-    const count = item ? this.pendingStepsOf(item) : 0;
-    return count > 0
-      ? this.i18n.t('courses.import.banner.titleWithCount', { count })
-      : this.i18n.t('courses.import.banner.title');
-  });
-
-  /** The mounted run of a resumed import, which knows whether it is running (also on its retry). */
-  private readonly importRun = viewChild(CourseImportRunComponent);
-  readonly leaveImportConfirmOpen = signal(false);
-  private leaveImportDecision: ((leave: boolean) => void) | null = null;
-
-  resumeImport(importId: string): void {
-    this.resumeImportId.set(importId);
-  }
-
-  /**
-   * Leaving the page while a resumed import runs asks first. The import stays incomplete and can
-   * be resumed again, so the answer is the user's choice in the confirmation.
-   */
-  canLeave(): boolean | Promise<boolean> {
-    if (!this.importRun()?.running()) {
-      return true;
-    }
-    this.resolveLeaveImport(false);
-    return new Promise<boolean>(resolve => {
-      this.leaveImportDecision = resolve;
-      this.leaveImportConfirmOpen.set(true);
-    });
-  }
-
-  confirmLeaveImport(): void {
-    this.resolveLeaveImport(true);
-  }
-
-  cancelLeaveImport(): void {
-    this.resolveLeaveImport(false);
-  }
-
-  private resolveLeaveImport(leave: boolean): void {
-    const decide = this.leaveImportDecision;
-    this.leaveImportDecision = null;
-    decide?.(leave);
-  }
-
-  /** The resumed run finished: the banner is read again, so a completed import leaves it. */
-  onResumedImportFinished(): void {
-    this.openImports.reload();
-  }
-
-  closeResumedImport(): void {
-    this.resumeImportId.set(null);
-    this.openImports.reload();
-  }
-
-  /** Steps the open import still needs: the keys Courses expects, or what Courses registered. */
-  private pendingStepsOf(item: CourseImportResponse): number {
-    const done = new Set(
-      item.steps.filter(step => step.status === 'COMPLETED').map(step => step.stepKey),
-    );
-    const expected =
-      item.expectedSteps ??
-      (item.payload
-        ? buildExpectedSteps(documentOfPayload(item.payload))
-        : item.steps.map(step => step.stepKey));
-    return expected.filter(key => !done.has(key)).length;
-  }
-
-  /** Creates the node in the unit of the queue, then moves to the next one. */
-  onRecoveryNodeSave(result: EditorResult): void {
-    const unitId = this.recoveryUnitId();
-    if (!result.title.trim() || !unitId) return;
-    const node = newNodeFromEditor(result);
-    const next = (): void => {
-      this.recoveryQueue.update(units => units.slice(1));
-      this.openNextRecoveryEditor();
-    };
-    if (result.ruleIds === undefined) {
-      this.roadmapStore.addActivityAt(unitId, node, '__end', next);
-      return;
-    }
-    this.roadmapStore.addActivityAt(
-      unitId,
-      node,
-      '__end',
-      next,
-      undefined,
-      result.rule ?? flatRule(result.ruleMode ?? 'AND', result.ruleIds),
-=======
   private openRecoveryPage(units: readonly string[]): void {
     const [unitId, ...remaining] = units;
     const cohortId = this.cohortId();
@@ -1667,7 +1496,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
           recoveryRemaining: remaining.join(','),
         },
       },
->>>>>>> origin/develop
     );
   }
 

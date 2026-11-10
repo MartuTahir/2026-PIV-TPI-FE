@@ -21,19 +21,6 @@
       [value]="[view()]"
       (valueChange)="setView($event[0] ?? view())"
     />
-<<<<<<< HEAD
-  } @else if (view() === 'done' && resultOptions().length > 1) {
-    <!-- The result filter lives in the page bar, like the role one (not as a column filter). -->
-    <generic-filter-chips
-      class="filters"
-      [label]="'admin.whitelist.columns.result' | t"
-      [multiple]="true"
-      [options]="resultOptions()"
-      [value]="results()"
-      (valueChange)="results.set($event)"
-    />
-  }
-=======
     @if (view() === 'done' && resultOptions().length > 1) {
       <generic-filter-chips
         class="toolbar-filter"
@@ -45,7 +32,6 @@
       />
     }
   </div>
->>>>>>> origin/develop
 
   @if (proposedEmail(); as email) {
     <div class="propose" role="group" [attr.aria-label]="'admin.whitelist.proposeGroup' | t">

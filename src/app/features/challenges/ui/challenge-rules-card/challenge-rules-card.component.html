@@ -54,16 +54,19 @@
         [value]="approvalThreshold()"
         [min]="0"
         [max]="approvalMax()"
+        [step]="1"
         [unit]="'challengeCreate.rules.scoreOutOf' | t: { max: approvalMax() }"
         [label]="'challengeCreate.rules.approvalThresholdLabel' | t"
         [labelHidden]="true"
         [required]="true"
-        [ariaDescribedBy]="thresholdHintId"
+        [ariaDescribedBy]="thresholdHint() ? thresholdHintId : ''"
         [disabled]="generalFieldDisabled()"
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
-      <p class="threshold-hint" [id]="thresholdHintId">{{ thresholdHint() }}</p>
+      @if (thresholdHint()) {
+        <p class="threshold-hint" [id]="thresholdHintId">{{ thresholdHint() }}</p>
+      }
     </div>
 
     <div class="field field-retries">
@@ -93,11 +96,7 @@
           [min]="0"
           [max]="99"
           [value]="retriesNumber()"
-<<<<<<< HEAD
-          [disabled]="disabled()"
-=======
           [disabled]="fieldDisabled('retries')"
->>>>>>> origin/develop
           (valueChange)="updateRetries($event)"
         />
         @if (validationErrors()['retries']) {
@@ -128,11 +127,7 @@
             [unit]="'challengeCreate.rules.timeHoursUnit' | t"
             [label]="'challengeCreate.rules.timeHours' | t"
             [labelHidden]="true"
-<<<<<<< HEAD
-            [disabled]="disabled() || timeLimit() === null"
-=======
             [disabled]="fieldDisabled('timeLimit') || timeLimit() === null"
->>>>>>> origin/develop
             (valueChange)="setTimeHours($event)"
           />
           <generic-input
@@ -144,11 +139,7 @@
             [unit]="'challengeCreate.rules.timeMinutesUnit' | t"
             [label]="'challengeCreate.rules.timeMinutes' | t"
             [labelHidden]="true"
-<<<<<<< HEAD
-            [disabled]="disabled() || timeLimit() === null"
-=======
             [disabled]="fieldDisabled('timeLimit') || timeLimit() === null"
->>>>>>> origin/develop
             (valueChange)="setTimeMinutes($event)"
           />
         </div>
@@ -254,6 +245,22 @@
               [disabled]="fieldDisabled('ai') || aiLocked()"
               [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
             />
+          </div>
+        }
+        @if (asksCeiling()) {
+          <div class="ai-ceiling">
+            <generic-option-cards
+              name="assessment-ai-ceiling"
+              density="compact"
+              [label]="'challengeCreate.rules.aiCeilingLabel' | t"
+              [options]="ceilingOptions()"
+              [value]="settings().assessmentAiCeiling ?? undefined"
+              (valueChange)="setCeiling($event)"
+            />
+            <app-field-help placement="right" field="assessmentAiCeiling" />
+            @if (errors()['assessmentAiCeiling']; as ceilingError) {
+              <p class="err" id="aiCeilingError" role="status">{{ ceilingError }}</p>
+            }
           </div>
         }
         <!-- The live region stays in the page, so a notice that appears later is announced. -->

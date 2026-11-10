@@ -144,28 +144,6 @@ describe('AttemptLifeComponent', () => {
 
     fixture.componentInstance.retry();
     fixture.detectChanges();
-<<<<<<< HEAD
-
-    expect(text()).toContain('Perdiste 1 vida');
-  });
-
-  it('does not infer the life outcome when a recent attempt has no confirmed deduction', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    fixture.componentRef.setInput('startedAt', '2026-09-01T10:00:00Z');
-    render(true);
-    await livesAnswer([deduction('another-attempt')]);
-
-    expect(text()).not.toContain('No perdiste vidas');
-    for (const wait of SETTLE_RETRY_MS) {
-      vi.advanceTimersByTime(wait);
-      fixture.detectChanges();
-      await livesAnswer([deduction('another-attempt')]);
-    }
-
-    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
-    vi.advanceTimersByTime(60_000);
-    http.expectNone(req => req.url === LIVES_URL);
-=======
     await flushLifeOutcome({
       attempt_id: 'att-1',
       status: 'CONFIRMED_NO_LOSS',
@@ -176,7 +154,6 @@ describe('AttemptLifeComponent', () => {
     });
 
     expect(text()).toContain('No perdiste vidas');
->>>>>>> origin/develop
   });
 
   it('resolves to unknown when PENDING retries time out without inferring kept lives', async () => {

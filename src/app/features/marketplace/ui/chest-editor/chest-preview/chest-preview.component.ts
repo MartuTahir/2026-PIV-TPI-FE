@@ -27,12 +27,8 @@ import { chestIconOf } from '../../../data-access/chest-icon';
 import { CHEST_PRIZE_BLOCK_KEYS } from '../../../data-access/chest-prize-offers';
 import { formatProbability } from '../../../data-access/chest.models';
 import { formatCoinAmount } from '../../../data-access/coin-amount.format';
-<<<<<<< HEAD
-import { chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
-=======
 import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
 import { ItemArtComponent } from '../../item-art/item-art.component';
->>>>>>> origin/develop
 
 /**
  * Presentational live preview of the chest being built in the wizard.

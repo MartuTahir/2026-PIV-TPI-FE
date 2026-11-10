@@ -9,12 +9,6 @@ export class PodiumScore {
   private active = false;
   private allowed = false;
   private revision = 0;
-<<<<<<< HEAD
-  private fadeEnd: number | null = null;
-
-  async enable(): Promise<boolean> {
-    const revision = ++this.revision;
-=======
   private hidden = false;
   private visibilityRevision = 0;
   private fadeEnd: number | null = null;
@@ -23,7 +17,6 @@ export class PodiumScore {
   async enable(): Promise<boolean | undefined> {
     const revision = ++this.revision;
     const visibilityRevision = this.visibilityRevision;
->>>>>>> origin/develop
     try {
       if (!this.audio) {
         this.audio = new Audio('assets/ranking/audio/podium-epic.webm');
@@ -32,20 +25,6 @@ export class PodiumScore {
       }
       if (!this.active) this.audio.currentTime = SOUNDTRACK_START_SECONDS;
       this.audio.volume = 0.55;
-<<<<<<< HEAD
-      await this.audio.play();
-      if (revision !== this.revision) {
-        this.audio.pause();
-        return false;
-      }
-      this.active = true;
-      this.allowed = true;
-      return true;
-    } catch {
-      this.active = false;
-      return false;
-    }
-=======
       this.active = true;
       if (!this.hidden) await this.audio.play();
     } catch {
@@ -57,7 +36,6 @@ export class PodiumScore {
     if (!this.active) return false;
     this.allowed = true;
     return true;
->>>>>>> origin/develop
   }
 
   cue(frame: PodiumPresentationFrame): void {
@@ -66,13 +44,7 @@ export class PodiumScore {
       this.active = true;
       this.audio.currentTime = SOUNDTRACK_START_SECONDS;
       this.audio.volume = 0.55;
-<<<<<<< HEAD
-      void this.audio.play().catch(() => {
-        this.active = false;
-      });
-=======
       if (!this.hidden) this.playInBackground(this.audio);
->>>>>>> origin/develop
     }
     // Do not restart the song when the camera switches to the next student.
     this.fadeEnd = frame.tier === null ? this.audio.currentTime + 4 * (1 - frame.progress) : null;
@@ -89,14 +61,6 @@ export class PodiumScore {
   }
 
   pause(hidden: boolean): void {
-<<<<<<< HEAD
-    if (!this.audio || !this.active) return;
-    if (hidden) this.audio.pause();
-    else
-      void this.audio.play().catch(() => {
-        this.active = false;
-      });
-=======
     if (hidden === this.hidden) return;
     this.hidden = hidden;
     this.visibilityRevision++;
@@ -112,7 +76,6 @@ export class PodiumScore {
       if (revision === this.revision && visibilityRevision === this.visibilityRevision)
         this.active = false;
     });
->>>>>>> origin/develop
   }
 
   dispose(): void {

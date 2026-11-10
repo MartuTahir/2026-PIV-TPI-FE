@@ -1,315 +1,255 @@
-@if (!ready()) {
-  <div class="loading" aria-busy="true">
-    <generic-skeleton variant="card" />
-    <generic-skeleton variant="card" />
-  </div>
-} @else {
-<<<<<<< HEAD
-  <section class="hero" [class.first]="state() === 'noCourses' || state() === 'firstCourse'">
-    <!-- Decorative: the speech bubble carries the message. -->
-    <app-mascot inline class="robot" [mood]="mood()" />
-=======
-  <section
-    class="hero"
-    [class.first]="state() === 'noCourses' || state() === 'firstCourse'"
-    [class.no-mascot]="mascotKind() === 'NONE'"
-  >
-    @if (mascotKind() !== 'NONE') {
-      <!-- Decorative: the speech bubble carries the message. -->
-      <app-platform-mascot inline class="robot" [kind]="mascotKind()" [mood]="mood()" />
+<section class="block" aria-labelledby="student-courses-title">
+  <header class="head">
+    <generic-title id="student-courses-title" [level]="1">
+      {{ 'homeSummary.student.coursesTitle' | t }}
+    </generic-title>
+    @if (isDesktop() && courses().length > 0) {
+      <generic-segmented
+        size="sm"
+        [value]="view()"
+        [label]="'homeSummary.student.view.group' | t"
+        [options]="viewOptions()"
+        (valueChange)="onViewChange($event)"
+      />
     }
->>>>>>> origin/develop
+  </header>
 
-    <div class="bubble">
-      @if (tutorialStep(); as step) {
-        <p class="step">
-          {{ 'homeSummary.student.tutorial.step' | t: { step: step, total: tutorialSteps } }}
-        </p>
-        <h1>{{ 'homeSummary.student.tutorial.title' + step | t }}</h1>
-        <p>{{ 'homeSummary.student.tutorial.body' + step | t }}</p>
-        <div class="actions spread">
-          <button genericButton variant="ghost" (click)="closeTutorial()">
-            {{ 'homeSummary.student.tutorial.skip' | t }}
-          </button>
-          <button genericButton variant="primary" size="lg" (click)="nextTutorialStep()">
-            {{
-              (tutorialLast()
-                ? 'homeSummary.student.tutorial.done'
-                : 'homeSummary.student.tutorial.next'
-              ) | t
-            }}
-          </button>
-        </div>
-      } @else {
-        @switch (state()) {
-          @case ('noCourses') {
-            <h1>{{ 'homeSummary.student.hero.welcomeTitle' | t: { name: firstName() } }}</h1>
-            <p>{{ 'homeSummary.student.hero.welcomeIntro' | t }}</p>
-            <p>{{ 'homeSummary.student.hero.welcomeBody' | t }}</p>
-            <div class="actions">
-              <button genericButton variant="primary" size="lg" (click)="startTutorial()">
-                {{ 'homeSummary.student.tutorial.open' | t }}
-              </button>
-            </div>
-          }
-          @case ('levelUp') {
-            @if (levelUp(); as rise) {
-              <h1>
-                {{
-                  'homeSummary.student.hero.levelUpTitle'
-                    | t: { level: rise.level, course: rise.course }
-                }}
-              </h1>
-              <p>{{ 'homeSummary.student.hero.levelUpBody' | t }}</p>
-              <div class="actions">
-                <a genericButton variant="primary" size="lg" [routerLink]="['/courses', rise.id]">
-                  {{ 'homeSummary.student.hero.clearAction' | t }}
-                </a>
-              </div>
-            }
-          }
-          @case ('firstCourse') {
-            <h1>
-              {{ 'homeSummary.student.hero.firstTitle' | t: { course: focusCourse()?.name ?? '' } }}
-            </h1>
-            <p>{{ 'homeSummary.student.hero.firstBody' | t }}</p>
-            <div class="actions">
-              <button genericButton variant="ghost" size="lg" (click)="startTutorial()">
-                {{ 'homeSummary.student.tutorial.open' | t }}
-              </button>
-              <a
-                genericButton
-                variant="primary"
-                size="lg"
-                [routerLink]="['/courses', focusCourse()?.id]"
-              >
-                {{ 'homeSummary.student.hero.firstAction' | t }}
-              </a>
-            </div>
-          }
-          @case ('attempt') {
-            @if (openAttempt(); as attempt) {
-              <h1>
-                {{
-                  'homeSummary.student.hero.attemptTitle'
-                    | t
-                      : {
-                          name: firstName(),
-                          title: attempt.title ?? ('homeSummary.student.untitled' | t),
-                        }
-                }}
-              </h1>
-              <p>
-                {{
-                  'homeSummary.student.hero.attemptBody' | t: { course: focusCourse()?.name ?? '' }
-                }}
-              </p>
-              <div class="actions">
-                @if (focusCourse()?.stats; as stats) {
-                  <generic-xp-bar
-                    class="xp"
-                    tone="success"
-                    [level]="null"
-                    [currentXp]="drawn(stats.currentXp)"
-                    [levelXp]="stats.levelXp ?? 0"
-                  />
-                }
-                <button genericButton variant="ghost" size="lg" (click)="openAttemptNow(attempt)">
-                  {{ 'homeSummary.student.hero.attemptAction' | t }}
-                </button>
-              </div>
-            }
-          }
-          @default {
-            @if (focusCourse(); as course) {
-              <h1>
-                {{
-                  'homeSummary.student.hero.clearTitle'
-                    | t: { name: firstName(), xp: xpLeftOf(course) }
-                }}
-              </h1>
-              <p>{{ 'homeSummary.student.hero.clearBody' | t: { course: course.name } }}</p>
-              <div class="actions">
-                @if (course.stats; as stats) {
-                  <generic-xp-bar
-                    class="xp"
-                    tone="success"
-                    [level]="null"
-                    [currentXp]="drawn(stats.currentXp)"
-                    [levelXp]="stats.levelXp ?? 0"
-                  />
-                }
-                <a genericButton variant="primary" size="lg" [routerLink]="['/courses', course.id]">
-                  {{ 'homeSummary.student.hero.clearAction' | t }}
-                </a>
-              </div>
-            }
-          }
-        }
+  @if (courses().length === 0) {
+    <generic-empty-state
+      [title]="'homeSummary.student.courses.emptyTitle' | t"
+      [description]="'homeSummary.student.courses.emptyDescription' | t"
+    />
+  } @else {
+    <div class="courses">
+      @if (!(atStart() && atEnd())) {
+        <button
+          genericButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          iconOnly
+          class="arrow previous"
+          [attr.aria-disabled]="atStart()"
+          [attr.aria-label]="'homeSummary.student.courses.previous' | t"
+          (click)="scrollCourses(-1)"
+        >
+          <generic-icon name="chevron" [size]="16" />
+        </button>
       }
-    </div>
-  </section>
 
-  @if (sheetVisible()) {
-    <div class="sheet">
-      <div class="main">
-        @if (progress().length > 0) {
-          <section aria-labelledby="student-progress-heading">
-            <div class="head">
-              <h2 id="student-progress-heading">{{ 'homeSummary.student.progressTitle' | t }}</h2>
-              <a class="more" routerLink="/courses">
-                {{ 'dashboard.viewCourses' | t }}
-                <generic-icon name="arrow-right" [size]="14" />
-              </a>
-            </div>
-            <ul class="levels">
-              @for (course of progress().slice(0, 3); track course.id) {
-                <li>
-                  <span class="course">
-                    <strong class="clip">{{ course.subject }}</strong>
-                    <small>
-                      {{ 'homeSummary.student.level' | t: { level: course.stats?.level ?? 0 } }}
-                      @if (isNear(course)) {
-                        ·
-                        <span class="near-text">{{ 'homeSummary.student.nearLevel' | t }}</span>
-                      }
-                    </small>
-                  </span>
-                  <span
-                    class="bar"
-                    [class.shine]="arcade() && isNear(course)"
-                    [style.--accent-primary-fill]="course.color | visionColor"
-                    [class.near]="isNear(course)"
-                    [style.--filled]="(blocksOf(course) * 100) / blocks + '%'"
-                  >
-                    @if (arcade()) {
-                      <span
-                        class="blocks"
-                        role="img"
-                        [attr.aria-label]="course.subject + ': ' + xpPercentOf(course) + '%'"
-                      >
-                        @for (slot of blockSlots; track slot) {
-                          <span class="block" [class.on]="slot < drawn(blocksOf(course))"></span>
-                        }
-                      </span>
-                    } @else {
-                      <generic-progress
-                        size="sm"
-                        [tone]="isNear(course) ? 'success' : 'primary'"
-                        [value]="xpPercentOf(course)"
-                        [ariaLabel]="course.subject + ': ' + xpPercentOf(course) + '%'"
-                      />
-                    }
-                  </span>
-                  <span class="left" [class.near]="isNear(course)">
-                    <strong>{{ xpPercentOf(course) }}%</strong>
-                    {{ 'homeSummary.student.xpLeft' | t: { xp: xpLeftOf(course) } }}
-                  </span>
-                </li>
-              }
-            </ul>
-          </section>
+      <ul
+        #track
+        class="track"
+        [attr.aria-label]="'homeSummary.student.courses.region' | t"
+        (scroll)="updateEdges()"
+      >
+        @for (course of courses(); track course.id) {
+          <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos"). -->
+          <li
+            [style.--accent-primary-fill]="
+              (course.color | visionColor) ?? 'var(--category-' + categoryOf(course.id) + ')'
+            "
+          >
+            @if (statsLoading() && !course.stats) {
+              <generic-skeleton variant="card" />
+            } @else {
+              <generic-course-card
+                [title]="course.name"
+                [dates]="course.period"
+                [level]="course.stats?.level ?? 0"
+                [progress]="progressOf(course)"
+                [progressLabel]="progressLabelOf(course)"
+                [lives]="course.stats?.lives ?? null"
+                [maxLives]="course.stats?.maxLives ?? null"
+                [href]="courseHref(course)"
+                [levelLabel]="'homeSummary.student.courses.level' | t"
+                [progressAriaLabel]="
+                  'homeSummary.student.courses.progressAria' | t: { course: course.name }
+                "
+                [livesLabel]="'homeSummary.student.courses.lives' | t"
+                (opened)="openCourse($event, course)"
+              />
+            }
+          </li>
         }
+      </ul>
 
-        @if (results().length > 0) {
-          <section aria-labelledby="student-results-heading">
-            <div class="head">
-              <h2 id="student-results-heading">{{ 'homeSummary.student.resultsTitle' | t }}</h2>
-            </div>
-            <ul class="rows">
-              @for (attempt of results(); track attempt.detail.attemptId) {
-                @let action = actionOf(attempt);
-                <li>
-                  <span class="course">
-                    @if (action) {
-                      <a [routerLink]="action.url" [queryParams]="action.queryParams ?? null">
-                        <strong>{{ attempt.title ?? ('homeSummary.student.untitled' | t) }}</strong>
-                      </a>
-                    } @else {
-                      <strong>{{ attempt.title ?? ('homeSummary.student.untitled' | t) }}</strong>
-                    }
-                    <small>{{ courseName(attempt.courseId) }}</small>
-                  </span>
-                  <span class="score">
-                    @if (attempt.detail.verdict === 'PASSED') {
-                      <span class="verdict passed">
-                        <generic-icon name="check" [size]="16" />
-                        {{ 'homeSummary.student.passed' | t }}
-                      </span>
-                    } @else if (attempt.detail.verdict === 'FAILED') {
-                      <span class="verdict failed">
-                        <generic-icon name="close" [size]="16" />
-                        {{ 'homeSummary.student.failed' | t }}
-                      </span>
-                    }
-                    {{ attempt.detail.effectiveScore ?? attempt.detail.score }} / 100
-                  </span>
-                </li>
-              }
-            </ul>
-          </section>
-        }
-      </div>
-
-      @if (hasReminders() || latestBadges().length > 0) {
-        <aside>
-          @if (hasReminders()) {
-            <section aria-labelledby="student-reminders-heading">
-              <div class="head">
-                <h2 id="student-reminders-heading">
-                  {{ 'homeSummary.student.remindersTitle' | t }}
-                </h2>
-              </div>
-              <ul class="facts">
-                @for (item of reminders(); track item.kind) {
-                  <li>
-                    <a [routerLink]="item.link">
-                      <strong>
-                        {{ 'homeSummary.student.reminders.' + item.kind | t: item.params }}
-                      </strong>
-                    </a>
-                    <small>
-                      {{ 'homeSummary.student.reminders.' + item.kind + 'Hint' | t: item.params }}
-                    </small>
-                  </li>
-                }
-                @if (showStreak()) {
-                  <li>
-                    <strong>{{ 'homeSummary.student.streak' | t: { days: streak() } }}</strong>
-                    <small>{{ 'homeSummary.student.streakHint' | t }}</small>
-                  </li>
-                }
-              </ul>
-            </section>
-          }
-          @if (latestBadges().length > 0) {
-            <section aria-labelledby="student-badges-heading">
-              <div class="head">
-                <h2 id="student-badges-heading">{{ 'homeSummary.student.badgesTitle' | t }}</h2>
-              </div>
-              <ul class="shelf">
-                @for (badge of latestBadges(); track badge.id) {
-                  <li>
-                    @if (badge.imageUrl) {
-                      <img class="medal" [src]="badge.imageUrl" alt="" />
-                    } @else if (badge.art) {
-                      <generic-insignia-icon
-                        [kind]="badge.art"
-                        [color]="badge.color ?? ''"
-                        [size]="40"
-                      />
-                    }
-                    <span class="course">
-                      <strong>{{ badge.label }}</strong>
-                      <small>{{ badge.description }}</small>
-                    </span>
-                  </li>
-                }
-              </ul>
-            </section>
-          }
-        </aside>
+      @if (!(atStart() && atEnd())) {
+        <button
+          genericButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          iconOnly
+          class="arrow next"
+          [attr.aria-disabled]="atEnd()"
+          [attr.aria-label]="'homeSummary.student.courses.next' | t"
+          (click)="scrollCourses(1)"
+        >
+          <generic-icon name="chevron" [size]="16" />
+        </button>
       }
     </div>
   }
-}
+</section>
+
+<section class="block" aria-labelledby="student-summary-title">
+  <header class="head">
+    <generic-title id="student-summary-title" [level]="2">
+      {{ 'homeSummary.student.summaryTitle' | t }}
+    </generic-title>
+    @if (layout().length > 0 && pickerOptions().length > 0) {
+      <button genericButton type="button" variant="ghost" size="sm" (click)="pickerOpen.set(true)">
+        {{ 'homeSummary.student.widgets.add' | t }}
+      </button>
+    }
+  </header>
+
+  @if (layout().length === 0) {
+    <generic-widget-grid
+      empty
+      [labels]="{
+        grid: 'homeSummary.student.widgets.grid' | t,
+        empty: 'homeSummary.student.widgets.empty' | t,
+      }"
+      (addRequested)="pickerOpen.set(true)"
+    />
+  } @else {
+    <!-- The drop list sorts the slots inside the grid's own container (.grid). -->
+    <generic-widget-grid
+      cdkDropList
+      cdkDropListOrientation="mixed"
+      cdkDropListElementContainer=".grid"
+      [labels]="{ grid: 'homeSummary.student.widgets.grid' | t }"
+      (cdkDropListDropped)="dropWidget($event)"
+    >
+      @for (widget of layout(); track widget.id; let index = $index) {
+        <!-- The whole widget drags. On touch it waits a moment so its list can still scroll. -->
+        <div
+          class="slot"
+          cdkDrag
+          [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+          [attr.data-size]="widget.size"
+          [attr.data-widget]="widget.id"
+        >
+          <!-- Keyboard alternative to dragging: only shows while it has keyboard focus. -->
+          <button
+            genericButton
+            type="button"
+            variant="quiet"
+            size="sm"
+            iconOnly
+            class="grip"
+            [attr.aria-label]="moveLabelOf(widget.id, index)"
+            (keydown)="onGripKey($event, widget.id)"
+          >
+            <generic-icon name="grip-vertical" [size]="16" />
+          </button>
+          @switch (widget.id) {
+            @case ('grades') {
+              <generic-graded-work-widget
+                [size]="widget.size"
+                [title]="titleOf('grades')"
+                [actionLabel]="actionLabelOf('grades')"
+                [items]="grades()"
+                [loading]="gradesLoading()"
+                [labels]="gradesLabels()"
+                [widgetLabels]="widgetLabels()"
+                (actionClicked)="openWidgetPage('grades')"
+                (resizeRequested)="resizeWidget('grades')"
+                (removed)="removeWidget('grades')"
+              />
+            }
+            @case ('attendance') {
+              <generic-attendance-widget
+                [size]="widget.size"
+                [title]="titleOf('attendance')"
+                [items]="attendance()"
+                [loading]="attendanceLoading()"
+                [labels]="attendanceLabels()"
+                [widgetLabels]="widgetLabels()"
+                (resizeRequested)="resizeWidget('attendance')"
+                (removed)="removeWidget('attendance')"
+              />
+            }
+            @case ('surveys') {
+              <generic-pending-surveys-widget
+                [size]="widget.size"
+                [title]="titleOf('surveys')"
+                [actionLabel]="actionLabelOf('surveys')"
+                [items]="surveys()"
+                [loading]="surveysLoading()"
+                [labels]="surveysLabels()"
+                [widgetLabels]="widgetLabels()"
+                (actionClicked)="openWidgetPage('surveys')"
+                (resizeRequested)="resizeWidget('surveys')"
+                (removed)="removeWidget('surveys')"
+              />
+            }
+            @case ('backpack') {
+              <generic-backpack-widget
+                [size]="widget.size"
+                [title]="titleOf('backpack')"
+                [actionLabel]="actionLabelOf('backpack')"
+                [groups]="backpack()"
+                [loading]="backpackLoading()"
+                [labels]="backpackLabels()"
+                [widgetLabels]="widgetLabels()"
+                (actionClicked)="openWidgetPage('backpack')"
+                (resizeRequested)="resizeWidget('backpack')"
+                (removed)="removeWidget('backpack')"
+              />
+            }
+          }
+        </div>
+      }
+    </generic-widget-grid>
+  }
+</section>
+
+<generic-drawer [(open)]="pickerOpen" [title]="'homeSummary.student.widgets.add' | t">
+  <generic-widget-picker
+    [options]="pickerOptions()"
+    [labels]="pickerLabels()"
+    [preview]="preview"
+    (add)="addWidget($event)"
+  />
+</generic-drawer>
+
+<!-- The picker shows each widget at the chosen size with example data. -->
+<ng-template #preview let-option let-size="size">
+  @switch (option.id) {
+    @case ('grades') {
+      <generic-graded-work-widget
+        [size]="size"
+        [title]="option.title"
+        [items]="samples().grades"
+        [labels]="gradesLabels()"
+      />
+    }
+    @case ('attendance') {
+      <generic-attendance-widget
+        [size]="size"
+        [title]="option.title"
+        [items]="samples().attendance"
+        [labels]="attendanceLabels()"
+      />
+    }
+    @case ('surveys') {
+      <generic-pending-surveys-widget
+        [size]="size"
+        [title]="option.title"
+        [items]="samples().surveys"
+        [labels]="surveysLabels()"
+      />
+    }
+    @case ('backpack') {
+      <generic-backpack-widget
+        [size]="size"
+        [title]="option.title"
+        [groups]="samples().backpack"
+        [labels]="backpackLabels()"
+      />
+    }
+  }
+</ng-template>

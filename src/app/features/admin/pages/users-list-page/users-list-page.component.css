@@ -26,10 +26,6 @@
   flex: 0 1 16rem;
 }
 
-.toolbar-sort {
-  flex: 0 1 16rem;
-}
-
 /* Always rendered, so the grid does not shift when the clear button appears. */
 .toolbar-clear {
   display: flex;
@@ -63,13 +59,8 @@
 
 /*
  * The row whose role is open in the drawer is marked by the table itself (`selectedRowKey`).
-<<<<<<< HEAD
- * The card always holds a full page (header + 10 rows of a mini profile), so the pagination below
- * never moves up on a short last page or a narrow filter.
-=======
  * The card takes the height of its rows, so the pagination, always visible, sits right below them
  * on a short last page or a narrow filter instead of floating under an empty block.
->>>>>>> origin/develop
  */
 .table-card {
   flex: 1 1 0;

@@ -2377,6 +2377,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     options: {
       aiEnabled?: boolean;
       initialUsesAi?: boolean | null;
+      initialAiMode?: 'TUTOR' | 'AGENT' | null;
+      initialAgentLevel?: 'ASSISTED' | 'AGENTIC' | null;
       initialAiRoles?: readonly ('TUTOR' | 'CORRECTOR')[];
       retriesFromMotor?: number | null;
       nodeType?: 'practical-challenge' | 'theoretical-challenge';
@@ -2397,6 +2399,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
     fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? null);
+    fixture.componentRef.setInput('initialAiMode', options.initialAiMode ?? null);
+    fixture.componentRef.setInput('initialAgentLevel', options.initialAgentLevel ?? null);
     if (options.initialAiRoles) {
       fixture.componentRef.setInput('initialAiRoles', options.initialAiRoles);
     }
@@ -2577,14 +2581,105 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     component.setAiOrigin('own');
     component.usesAi.set(true);
+    component.pickAiMode('TUTOR');
 
     expect(saved().usesAi).toBe(true);
+  });
+
+  describe('how the AI helps', () => {
+    it('does not preselect a mode and cannot be saved until the docent chooses one', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(true);
+
+      expect(component.aiModeChoice()).toBeUndefined();
+      expect(component.aiChoiceIncomplete()).toBe(true);
+      expect(component.canSave()).toBe(false);
+
+      component.pickAiMode('TUTOR');
+
+      expect(component.aiChoiceIncomplete()).toBe(false);
+      expect(component.canSave()).toBe(true);
+      expect(saved()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
+    });
+
+    it('asks for the level once the docent picks the agent, with no preselection', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(true);
+
+      component.pickAiMode('AGENT');
+
+      expect(component.agentLevelChoice()).toBeUndefined();
+      expect(component.canSave()).toBe(false);
+
+      component.pickAgentLevel('AGENTIC');
+
+      expect(component.canSave()).toBe(true);
+      expect(saved()).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+    });
+
+    it('drops the level when the docent goes back to the tutor', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(true);
+      component.pickAiMode('AGENT');
+      component.pickAgentLevel('ASSISTED');
+
+      component.pickAiMode('TUTOR');
+
+      expect(component.agentLevelChoice()).toBeUndefined();
+      expect(saved()).toMatchObject({ aiMode: 'TUTOR', agentLevel: null });
+    });
+
+    it('shows a saved node that uses the AI without a mode as the tutor', async () => {
+      await openChallenge({ aiEnabled: true, initialUsesAi: true });
+
+      expect(component.aiMode()).toBe('TUTOR');
+      expect(component.canSave()).toBe(true);
+    });
+
+    it('restores the saved agent level', async () => {
+      await openChallenge({
+        aiEnabled: true,
+        initialUsesAi: true,
+        initialAiMode: 'AGENT',
+        initialAgentLevel: 'ASSISTED',
+      });
+
+      expect(component.aiMode()).toBe('AGENT');
+      expect(component.agentLevel()).toBe('ASSISTED');
+      expect(saved()).toMatchObject({ aiMode: 'AGENT', agentLevel: 'ASSISTED' });
+    });
+
+    it('asks nothing while the node does not use the AI and sends no mode', async () => {
+      await openChallenge({ aiEnabled: true });
+      component.setAiOrigin('own');
+      component.usesAi.set(false);
+
+      expect(component.aiChoiceIncomplete()).toBe(false);
+      expect(saved()).toMatchObject({ usesAi: false, aiMode: null, agentLevel: null });
+    });
+
+    it('lists the two modes and the two levels with a description each', async () => {
+      await openChallenge({ aiEnabled: true });
+
+      expect(component.aiModeOptions().map(option => option.value)).toEqual(['TUTOR', 'AGENT']);
+      expect(component.agentLevelOptions().map(option => option.value)).toEqual([
+        'ASSISTED',
+        'AGENTIC',
+      ]);
+      for (const option of [...component.aiModeOptions(), ...component.agentLevelOptions()]) {
+        expect(option.description).toBeTruthy();
+      }
+    });
   });
 
   it('gives the AI decision back to the challenge when the node stops setting it', async () => {
     await openChallenge({ aiEnabled: true });
     component.setAiOrigin('own');
     component.usesAi.set(true);
+    component.pickAiMode('TUTOR');
 
     component.setAiOrigin('inherit');
 
@@ -2598,6 +2693,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     await openChallenge({ aiEnabled: true });
     component.setAiOrigin('own');
     component.usesAi.set(true);
+    component.pickAiMode('TUTOR');
 
     // An explicit «none» is not the same as inheriting: the backend reads an empty list as none.
     expect(saved().aiRoles).toEqual([]);
@@ -2607,6 +2703,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     await openChallenge({ aiEnabled: true });
     component.setAiOrigin('own');
     component.usesAi.set(true);
+    component.pickAiMode('TUTOR');
 
     component.toggleAiRole('TUTOR');
     component.toggleAiRole('CORRECTOR');
@@ -2651,6 +2748,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.activeTab.set('availability');
     component.setAiOrigin('own');
     component.usesAi.set(true);
+    component.pickAiMode('TUTOR');
 
     component.toggleAiRole('CORRECTOR');
     fixture.detectChanges();
@@ -2672,6 +2770,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     await openChallenge({ aiEnabled: true });
     component.setAiOrigin('own');
     component.usesAi.set(true);
+    component.pickAiMode('TUTOR');
 
     component.toggleAiRole('CORRECTOR');
     fixture.detectChanges();
@@ -2686,6 +2785,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     await openChallenge({ aiEnabled: true });
     component.setAiOrigin('own');
     component.usesAi.set(true);
+    component.pickAiMode('TUTOR');
     component.toggleAiRole('CORRECTOR');
 
     component.openCorrectorRubric();
@@ -3193,8 +3293,6 @@ describe('EntityEditorDialogComponent — a saved node opens as it was saved', (
     expect(component.livesPolicy()).toBe('LLM');
     expect(component.dirty()).toBe(false);
   });
-<<<<<<< HEAD
-=======
 
   it('hides the retry budget on a profile that does not number attempts', async () => {
     const fixture = await openSaved({ initialLivesPolicy: 'STANDARD', initialAllowedRetries: 3 });
@@ -3215,7 +3313,6 @@ describe('EntityEditorDialogComponent — a saved node opens as it was saved', (
     expect(component.retriesEditable()).toBe(false);
     expect(component.retriesOrigin()).toBe('inherit');
   });
->>>>>>> origin/develop
 });
 
 describe('EntityEditorDialogComponent — the challenge pick is staged', () => {
@@ -3434,11 +3531,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
         RUBRIC_PROVIDER,
         {
           provide: CourseContentService,
-<<<<<<< HEAD
-          useValue: { replaceExternal, deleteContent },
-=======
           useValue: { replaceExternal, replaceFile, deleteContent },
->>>>>>> origin/develop
         },
       ],
     });
@@ -3518,11 +3611,6 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.uploadModalOpen()).toBe(false);
   });
 
-<<<<<<< HEAD
-  it('keeps the published title when replacing an external link with an empty node title', async () => {
-    await open('mat-1');
-    fixture.componentRef.setInput('initialResourceType', 'LINK');
-=======
   it('uploads a new version of the file under the same id and deletes nothing', async () => {
     await open('mat-1');
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
@@ -3545,7 +3633,6 @@ describe('EntityEditorDialogComponent — resources already published for a read
     await open('mat-1');
     fixture.componentRef.setInput('initialResourceType', 'LINK');
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
->>>>>>> origin/develop
     fixture.componentRef.setInput('initialResourceUrl', 'https://example.com/guide');
     fixture.detectChanges();
     component.title.set('');
@@ -3555,19 +3642,11 @@ describe('EntityEditorDialogComponent — resources already published for a read
     replaceExternal.mockClear();
     component.submitExternalResource();
 
-<<<<<<< HEAD
-    expect(replaceExternal).toHaveBeenCalledWith(
-      'cohort-1',
-      undefined,
-      'mat-1',
-      expect.objectContaining({ title: 'Guía de lectura' }),
-=======
     // Same type: a new version under the same id, with the published title.
     expect(replaceExternal).toHaveBeenCalledWith(
       'mat-1',
       'https://example.com/guide-v2',
       'Guía de lectura',
->>>>>>> origin/develop
     );
   });
 
@@ -4198,8 +4277,6 @@ describe('EntityEditorDialogComponent — GitHub repository node editing', () =>
     expect(results).toHaveLength(0);
   });
 });
-<<<<<<< HEAD
-=======
 
 describe('EntityEditorDialogComponent — always available, material gate and way back', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
@@ -4327,4 +4404,3 @@ describe('EntityEditorDialogComponent — always available, material gate and wa
     expect(component.activeTab()).toBe('identity');
   });
 });
->>>>>>> origin/develop

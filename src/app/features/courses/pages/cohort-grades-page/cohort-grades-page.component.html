@@ -56,12 +56,8 @@
         (groupIdChange)="setGroupId($event)"
         [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
-<<<<<<< HEAD
-        [canExport]="visibleRows().length > 0"
-=======
         [canExport]="canExport()"
         [exporting]="exporting()"
->>>>>>> origin/develop
         [submissionsLink]="submissionsLink()"
         [recalculationLink]="recalculationLink()"
         (challengeChange)="setChallengeFilter($event)"

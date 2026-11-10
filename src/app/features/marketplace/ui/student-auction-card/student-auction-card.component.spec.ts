@@ -3,11 +3,7 @@ import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-<<<<<<< HEAD
-import { GenericButtonStyle, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
-=======
 import { GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
->>>>>>> origin/develop
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentAuctionItem } from '../../data-access/course-auctions-student.models';
@@ -76,6 +72,25 @@ describe('StudentAuctionCardComponent', () => {
     expect(host().getAttribute('data-stage')).toBe('green');
     expect(host().querySelector('.badges')?.textContent).toContain(
       'marketplace.studentAuctions.stages.green',
+    );
+  });
+
+  it('renders lot description and configured settings', () => {
+    fixture.componentRef.setInput('auction', {
+      ...visible,
+      lot: {
+        ...visible.lot!,
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    });
+    fixture.detectChanges();
+
+    expect(host().querySelector('.lot-desc')?.textContent).toBe('Absorbe 2 fallos en desafíos.');
+    // The row grid places the text in the body next to the art, never inside the art column.
+    expect(host().querySelector('.body > .lot-desc')).not.toBeNull();
+    expect(host().querySelector('.art .lot-desc')).toBeNull();
+    expect(host().querySelector('.lot-summary')?.textContent).toContain(
+      'marketplace.professor.auctions.lot.charges',
     );
   });
 
@@ -176,85 +191,7 @@ describe('StudentAuctionCardComponent', () => {
     );
   });
 
-<<<<<<< HEAD
-  it('draws the leading trophy in every appearance, where the kit hides decorative icons', () => {
-    fixture.componentRef.setInput('myBid', 50);
-    fixture.detectChanges();
-
-    const icon = (fixture.nativeElement as HTMLElement).querySelector(
-      '.state generic-icon .icon.line-set',
-    );
-    expect(icon).not.toBeNull();
-  });
-
-  it('shows the own amount in the strip when outbid', () => {
-    fixture.componentRef.setInput('myBid', 40);
-    fixture.detectChanges();
-
-    const state = (fixture.nativeElement as HTMLElement).querySelector('.state');
-    expect(state?.classList).toContain('tone-state-warning');
-    expect(state?.textContent).toContain('40');
-  });
-
-  describe('amount stepper', () => {
-    const input = (): HTMLInputElement =>
-      (fixture.nativeElement as HTMLElement).querySelector('input')!;
-    const button = (name: 'up' | 'down'): HTMLButtonElement =>
-      (fixture.nativeElement as HTMLElement).querySelector('.step-' + name)!;
-
-    it('moves by the configured increment and never goes below the minimum', () => {
-      // bestBid = 50, minIncrement = 5 -> starts at the minimum, 55.
-      expect(button('down').disabled).toBe(true);
-
-      button('up').click();
-      fixture.detectChanges();
-      expect(input().value).toBe('60');
-
-      button('down').click();
-      fixture.detectChanges();
-      expect(input().value).toBe('55');
-      expect(button('down').disabled).toBe(true);
-    });
-
-    it('stops at the highest amount the balance covers', () => {
-      fixture.componentRef.setInput('balance', 58);
-      fixture.detectChanges();
-
-      button('up').click();
-      fixture.detectChanges();
-
-      expect(input().value).toBe('58');
-      expect(button('up').disabled).toBe(true);
-    });
-
-    it('moves a blind auction by one coin', () => {
-      fixture.componentRef.setInput('auction', {
-        ...mockAuction,
-        mode: 'BLIND',
-        bestBid: undefined,
-      });
-      fixture.detectChanges();
-      expect(input().value).toBe('10');
-
-      button('up').click();
-      fixture.detectChanges();
-
-      expect(input().value).toBe('11');
-    });
-
-    it('is disabled while the bid is being submitted', () => {
-      fixture.componentRef.setInput('isSubmitting', true);
-      fixture.detectChanges();
-
-      expect(button('up').disabled).toBe(true);
-      expect(button('down').disabled).toBe(true);
-    });
-  });
-
-  it('words the state and the help texts shorter in the list', () => {
-=======
   it('is a row of the list in row layout, without changing what it tells', () => {
->>>>>>> origin/develop
     fixture.componentRef.setInput('layout', 'row');
     fixture.detectChanges();
 

@@ -693,10 +693,7 @@ button.xp-journey-segment:focus-visible,
 }
 
 .result.bar-only {
-<<<<<<< HEAD
-=======
   position: relative;
->>>>>>> origin/develop
   display: block;
   padding: 0;
   border: 0;

@@ -13,11 +13,7 @@ import {
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
-<<<<<<< HEAD
-import { ActivatedRoute } from '@angular/router';
-=======
 import { ActivatedRoute, Router, UrlTree } from '@angular/router';
->>>>>>> origin/develop
 import { Subscription, catchError, of } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
@@ -37,10 +33,7 @@ import {
   InlineAnswer,
   InlineAttemptView,
   InlineResult,
-<<<<<<< HEAD
-=======
   isInlineType,
->>>>>>> origin/develop
   toInlineResult,
 } from '../../data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
@@ -61,7 +54,9 @@ import { PracticalLaunchHandoff } from '../../data-access/practical-launch-hando
 import { InlineAttemptWorkbenchComponent } from '../../ui/inline-attempt-workbench/inline-attempt-workbench.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
-import { VirtualPeerReviewAttemptComponent } from '../../../virtual-peer-review/pages/virtual-peer-review-attempt/virtual-peer-review-attempt.component';
+import { ReviewAttemptPageComponent } from '../review-attempt-page/review-attempt-page.component';
+import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -106,8 +101,6 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' 
 const problemSlug = (error: unknown): string | undefined =>
   writeHttpFailure(error)?.details.type?.split('/').pop();
 
-<<<<<<< HEAD
-=======
 /**
  * Wait before reading again an attempt that is pending its activation: the `Retry-After` the
  * server asked for, bounded, or the default when it asked for none.
@@ -120,7 +113,6 @@ const activationRetryMs = (error: unknown): number => {
   return Math.min(seconds * 1000, ACTIVATION_RETRY_MAX_MS);
 };
 
->>>>>>> origin/develop
 /**
  * Entry page of a practical attempt (`/challenges/practical/attempts/:attemptId`).
  * It first reads the attempt to learn how it is solved. An inline attempt (bug
@@ -140,23 +132,13 @@ const activationRetryMs = (error: unknown): number => {
     GenericPageLoading,
     InlineAttemptWorkbenchComponent,
     SqlAttemptComponent,
-    VirtualPeerReviewAttemptComponent,
+    ReviewAttemptPageComponent,
     TPipe,
     AttemptItemsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-page-loading
-<<<<<<< HEAD
-      [title]="'inlineAttempt.loading' | t"
-      [loading]="
-        !launchJourney() &&
-        ((!attemptDetail() && !attemptMissing()) ||
-          (!notInline() && viewResource.isLoading() && !view()))
-      "
-    />
-    <tpi-grade-review-notice [attemptId]="realAttemptId()" />
-=======
       [title]="
         (activating() || openingInBrowser() ? 'inlineAttempt.activating' : 'inlineAttempt.loading')
           | t
@@ -179,7 +161,6 @@ const activationRetryMs = (error: unknown): number => {
         </generic-button>
       </div>
     }
->>>>>>> origin/develop
     <!-- With which equipped items the student entered, and once graded which were spent. -->
     @if (realAttemptId(); as id) {
       <app-attempt-items
@@ -197,12 +178,8 @@ const activationRetryMs = (error: unknown): number => {
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-<<<<<<< HEAD
     } @else if (isVirtualPeerReview()) {
-      <app-virtual-peer-review-attempt [attemptId]="attemptId()!" />
-    } @else if (notInline() || (attemptDetail() && !inlineMode())) {
-      <app-attempt-entry [attemptId]="attemptId()" />
-=======
+      <app-review-attempt-page [attemptId]="attemptId()!" />
     } @else if (
       launchJourney() ||
       (attemptMissing() && !browserWaiting()) ||
@@ -215,7 +192,6 @@ const activationRetryMs = (error: unknown): number => {
         [starting]="starting()"
         [keepLaunch]="launchJourney()"
       />
->>>>>>> origin/develop
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
         <p>{{ 'sqlAttempt.unsupportedBody' | t }}</p>
@@ -304,35 +280,26 @@ export class PracticalAttemptPageComponent {
   readonly starting = computed(() => this.placeholder() && this.handoff.progress() !== null);
   readonly realAttemptId = computed(() => (this.placeholder() ? undefined : this.attemptId()));
   private readonly beganPending = signal(false);
-<<<<<<< HEAD
-=======
   /**
    * Whether the opening keeps the desktop launch view. A challenge solved in the browser never
    * shows it while it opens: the page shows its own loading instead, and the launch view only
    * comes back for a failed opening, which it knows how to explain and retry.
    */
->>>>>>> origin/develop
   readonly launchJourney = computed(
     () =>
       (this.placeholder() || this.beganPending()) &&
       !this.inlineMode() &&
       !this.view() &&
-<<<<<<< HEAD
-      !this.sqlUnsupported(),
-=======
       !this.sqlUnsupported() &&
+      !this.isVirtualPeerReview() &&
       !this.openingInBrowser(),
->>>>>>> origin/develop
   );
 
   private readonly api = inject(InlineAttemptService);
   private readonly challenges = inject(PracticalChallengesService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
-<<<<<<< HEAD
-=======
   private readonly router = inject(Router);
->>>>>>> origin/develop
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
 
@@ -385,10 +352,6 @@ export class PracticalAttemptPageComponent {
     return value?.id === this.attemptId() ? value : undefined;
   });
 
-<<<<<<< HEAD
-  readonly challengeResource = this.challenges.challengeContextResource(
-    () => this.attemptDetail()?.practicalChallengeId,
-=======
   /**
    * Challenge being opened, as the opening names it: the one the preparing screen follows, or
    * the `desafioId` of the route (the Engine id, which is also the id of the base challenge row).
@@ -406,6 +369,18 @@ export class PracticalAttemptPageComponent {
    */
   readonly openingChallengeResource = this.challenges.challengeContextResource(() =>
     this.attemptDetail()?.resolutionMode ? undefined : this.openingChallengeId(),
+  );
+
+  /** The challenge of an attempt that Practical already registered. */
+  readonly challengeResource = this.challenges.challengeContextResource(
+    () => this.attemptDetail()?.practicalChallengeId,
+  );
+
+  /** A VPCR attempt opens the review screen, never the desktop launch or the inline workbench. */
+  readonly isVirtualPeerReview = computed(
+    () =>
+      this.challengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview ||
+      this.openingChallengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview,
   );
 
   /**
@@ -435,7 +410,6 @@ export class PracticalAttemptPageComponent {
       this.openingInBrowser() &&
       this.attemptMissing() &&
       this.browserAttemptPolls() < MAX_BROWSER_ATTEMPT_POLLS,
->>>>>>> origin/develop
   );
 
   /** Whether the attempt is solved in the browser. */
@@ -443,13 +417,21 @@ export class PracticalAttemptPageComponent {
     () => this.attemptDetail()?.resolutionMode === ResolutionMode.Inline,
   );
 
-  readonly isVirtualPeerReview = computed(
-    () => this.challengeResource.value()?.type === ChallengeType.VirtualPeerCodeReview,
-  );
+  /**
+   * Whether the attempt detail does not say how it is solved: practical does not send
+   * `resolution_mode` yet. Then the inline endpoint decides, as before the field existed: it
+   * answers the inline attempt, or `409 not-inline-attempt` for one solved in the desktop app.
+   */
+  readonly modeUnknown = computed(() => {
+    const detail = this.attemptDetail();
+    return !!detail && detail.resolutionMode == null;
+  });
 
-  /** The inline attempt, read only once the attempt says it is solved here. */
+  /** The inline attempt, read when the attempt says it is solved here or does not say how. */
   readonly viewResource = this.api.viewResource(() =>
-    this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
+    !this.isVirtualPeerReview() && (this.inlineMode() || this.modeUnknown())
+      ? this.attemptId()
+      : undefined,
   );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */
@@ -643,8 +625,6 @@ export class PracticalAttemptPageComponent {
       }, RESULT_POLL_INTERVAL_MS);
       onCleanup(() => clearTimeout(timer));
     });
-<<<<<<< HEAD
-=======
     // The Motor activates an asynchronous opening a few seconds after answering it: read the
     // attempt again after the wait Practical asked for, until it can be read or the reads run out.
     effect(onCleanup => {
@@ -670,7 +650,6 @@ export class PracticalAttemptPageComponent {
       }, BROWSER_ATTEMPT_POLL_MS);
       onCleanup(() => clearTimeout(timer));
     });
->>>>>>> origin/develop
   }
 
   /**
@@ -723,11 +702,6 @@ export class PracticalAttemptPageComponent {
     } else {
       go();
     }
-  }
-
-  /** Where the student goes back once the attempt is graded: its unit, or the courses. */
-  get backLink(): readonly string[] {
-    return this.roadmapLink ?? ['/courses'];
   }
 
   /** Course the attempt was opened from, when the entry point provided it. */

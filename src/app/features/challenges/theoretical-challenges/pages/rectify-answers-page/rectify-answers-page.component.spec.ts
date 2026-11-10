@@ -96,11 +96,7 @@ describe('RectifyAnswersPageComponent', () => {
   const historyValue = signal<CorrectionHistoryEntry[]>([]);
   const historyLoading = signal(false);
   const historyError = signal<unknown>(undefined);
-<<<<<<< HEAD
-  const versionsValue = signal<SettledVersion[]>([
-=======
   const versionsValue = signal<SettledVersion[] | undefined>([
->>>>>>> origin/develop
     { contentId: 'content-1', versionNumber: 2, attempts: 3 },
     { contentId: 'old-content', versionNumber: 1, attempts: 1 },
   ]);
@@ -475,19 +471,12 @@ describe('RectifyAnswersPageComponent', () => {
   });
 
   it('deja los cinco filtros en su lugar, deshabilitados, mientras carga', () => {
-<<<<<<< HEAD
-    contentLoading.set(true);
-    const host = render().nativeElement as HTMLElement;
-    expect(host.querySelectorAll('.filters generic-select')).toHaveLength(5);
-    expect(host.querySelector('.loading generic-spinner')).not.toBeNull();
-=======
     // First load: nothing read yet.
     versionsValue.set(undefined);
     contentLoading.set(true);
     const host = render().nativeElement as HTMLElement;
     expect(host.querySelectorAll('.filters generic-select')).toHaveLength(5);
     expect(host.querySelector('.loading generic-skeleton')).not.toBeNull();
->>>>>>> origin/develop
     contentLoading.set(false);
   });
 

@@ -5,8 +5,6 @@
 
   /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
   scroll-margin-top: 9rem;
-<<<<<<< HEAD
-=======
 }
 
 /* The student's section is the kit disclosure: a long title (even one unbroken word) wraps
@@ -15,7 +13,6 @@
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
->>>>>>> origin/develop
 }
 
 .section-heading,
@@ -39,10 +36,9 @@
 
 /* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
 .section-card {
-  --section-accent: var(--tpi-primary);
+  /* Without a chosen color the designs tint with a neutral. The inline binding overrides it. */
+  --section-accent: var(--tpi-text);
 
-<<<<<<< HEAD
-=======
   /* How much of the color each design mixes in. A light background washes a tint out, so light
      uses about twice what dark needs; the dark theme puts back the values it was designed with. */
   --tint-banner: 34%;
@@ -50,7 +46,6 @@
   --tint-body: 26%;
   --tint-node: 38%;
 
->>>>>>> origin/develop
   min-width: 0;
   max-width: 100%;
 
@@ -81,15 +76,9 @@
 /* The painted section carries the color everywhere: the header, the sheet of the content and the
    rows of its nodes. Each one reads its own variable. */
 .section-card.painted {
-<<<<<<< HEAD
-  --summary-tint: color-mix(in srgb, var(--section-accent) 16%, var(--tpi-bg));
-  --body-tint: color-mix(in srgb, var(--section-accent) 8%, var(--tpi-bg));
-  --node-surface: color-mix(in srgb, var(--section-accent) 14%, var(--tpi-bg));
-=======
   --summary-tint: color-mix(in srgb, var(--section-accent) var(--tint-summary), var(--tpi-bg));
   --body-tint: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
   --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
->>>>>>> origin/develop
 }
 
 .section-disclosure {
@@ -123,41 +112,6 @@
   margin: 0 0 0.75rem;
 }
 
-<<<<<<< HEAD
-.section-summary {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.85rem;
-  padding: 0.95rem 3.75rem 0.95rem 1.1rem;
-  background-color: var(--summary-tint, transparent);
-  background-image: var(--summary-image, none);
-  cursor: pointer;
-  min-width: 0;
-  max-width: 100%;
-  list-style: none;
-  user-select: none;
-}
-
-.locked-node .section-summary,
-.section-summary.not-collapsible {
-  cursor: default;
-}
-
-.section-summary:not(.has-menu) {
-  padding-right: 0.9rem;
-}
-
-.section-summary::-webkit-details-marker {
-  display: none;
-}
-
-.section-summary:focus-visible {
-  outline: 2px solid var(--section-accent);
-  outline-offset: -3px;
-}
-
-=======
->>>>>>> origin/develop
 /* The only place a drag starts: a 44 × 44 touch target around the 16px grip. The negative margins
    take back the 1.65rem the wider box adds, so the row keeps the 1.1rem it used before. */
 .drag-handle {
@@ -188,28 +142,8 @@
   opacity: 1;
 }
 
-<<<<<<< HEAD
-.section-summary-copy {
-  min-width: 0;
-  max-width: 100%;
-  flex: 1;
-}
-
-/* Right column of the header: stats and biome on the title line, the unlock rule under them. */
-.section-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-  flex-shrink: 0;
-}
-
-.section-side-top {
-  display: flex;
-=======
 .section-header-actions {
   display: inline-flex;
->>>>>>> origin/develop
   align-items: center;
   gap: var(--space-2);
 }
@@ -238,15 +172,6 @@
 .section-body {
   padding: 0.5rem 0.9rem 0.6rem 3.5rem;
   background: var(--body-tint, transparent);
-}
-
-<<<<<<< HEAD
-.section-card.compact .section-summary {
-  padding-block: 0.55rem;
-=======
-.section-card.compact .section-body {
-  padding-block: 0.3rem 0.4rem;
->>>>>>> origin/develop
 }
 
 .section-card.compact .section-body {
@@ -339,13 +264,6 @@
 
 .subsection-list {
   display: grid;
-<<<<<<< HEAD
-}
-
-.subsection-list > app-general-subsection-card + app-general-subsection-card {
-  border-top: 1px solid var(--tpi-border);
-=======
->>>>>>> origin/develop
 }
 
 .subsection-list > app-general-subsection-card + app-general-subsection-card {
@@ -386,8 +304,6 @@ app-section-resources-container {
 .section-card.painted app-section-resources-container {
   --tpi-surface: var(--node-surface);
 }
-<<<<<<< HEAD
-=======
 
 /* The dark theme keeps the tints the designs were made with (see .section-card). */
 :host-context([data-theme='dark']) .section-card {
@@ -402,4 +318,3 @@ app-section-resources-container {
 generic-disclosure ::ng-deep .title-text {
   overflow-wrap: anywhere;
 }
->>>>>>> origin/develop

@@ -136,19 +136,6 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ primaryColor: '#10b981' }));
   });
 
-<<<<<<< HEAD
-  it('requires the Git link by default and sends the choice only when it is turned off', () => {
-    fillForm();
-    submitForm();
-
-    expect(create.mock.calls[0][0]).not.toHaveProperty('gitLinkRequired');
-
-    create.mockClear();
-    fixture.componentInstance.gitLinkRequired.set(false);
-    submitForm();
-
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ gitLinkRequired: false }));
-=======
   it('does not require the Git link by default and always sends the choice', () => {
     expect(fixture.componentInstance.gitLinkRequired()).toBe(false);
     fillForm();
@@ -161,7 +148,6 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     submitForm();
 
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ gitLinkRequired: true }));
->>>>>>> origin/develop
   });
 
   it('keeps the Git link switch with its help inside the organization data card', () => {

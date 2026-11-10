@@ -22,7 +22,6 @@
     "color": "#1E88E5",
     "tags": ["web", "angular", "spring-boot"],
     "visibility": "PRIVATE",
-    "gitOrganization": "tpi-programacion-iv",
     "aiEnabled": true,
     "professors": ["docente@example.edu"]
   },
@@ -99,13 +98,8 @@
             {
               "ref": "m4",
               "type": "GITHUB_REPO",
-<<<<<<< HEAD
-              "title": "Proyecto base del curso",
-              "url": "https://github.com/tpi-programacion-iv/proyecto-base"
-=======
               "title": "Repositorio de ejemplo: API de productos",
               "url": "https://github.com/2026-P4-BE/tienda-api"
->>>>>>> origin/develop
             }
           ]
         }

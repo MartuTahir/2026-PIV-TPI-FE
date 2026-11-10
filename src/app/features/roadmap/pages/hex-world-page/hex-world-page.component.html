@@ -953,6 +953,7 @@
         [courseId]="courseId"
         [rewardCoins]="chestStatus()?.rewardCoins ?? 2"
         (closed)="closeRewardChest()"
+        (started)="markChestStarted()"
         (won)="celebrateChest()"
       />
     }
@@ -999,10 +1000,7 @@
   [items]="entryItems()"
   [blocked]="entryBlocked()"
   [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
-<<<<<<< HEAD
-=======
   [exact]="entryConfirmation()?.exact ?? false"
->>>>>>> origin/develop
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

@@ -18,13 +18,6 @@
   gap: var(--space-2) var(--space-4);
 }
 
-<<<<<<< HEAD
-.step-hint {
-  flex: 1 1 20rem;
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-=======
 /* The step says what to do; its "i" explains the draw (help-hint: beside the text, never inside). */
 .title-row {
   display: flex;
@@ -39,7 +32,6 @@
   font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--tpi-text);
->>>>>>> origin/develop
 }
 
 .step-tools {
@@ -57,17 +49,6 @@
   outline-offset: 2px;
 }
 
-<<<<<<< HEAD
-/* Four columns, from Common to Legendary. Each list scrolls inside its column, so a chest with
-   100 prizes does not push the page (US-14145 CA3). */
-.columns {
-  display: grid;
-  grid-template-columns: var(--rarity-columns, repeat(4, minmax(0, 1fr)));
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-=======
 /* Four columns of the same width, from Common to Legendary: every prize takes one line, so no
    column needs more room. Each column is two boxes of the grid, its head with the weight and its
    list under it, joined by their borders: the four heads come first in the page, so Tab goes
@@ -115,13 +96,10 @@
   scrollbar-width: thin;
 }
 
->>>>>>> origin/develop
 @media (width <= 75rem) {
   .columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-<<<<<<< HEAD
-=======
 
   .column-top,
   .column-body {
@@ -136,34 +114,12 @@
   .column-body {
     grid-row: calc(var(--band) * 2 + 2);
   }
->>>>>>> origin/develop
 }
 
 @media (width <= 35rem) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
-<<<<<<< HEAD
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  border: 1px solid var(--tpi-border);
-  border-top: 4px solid var(--chest-rarity-color);
-  border-radius: var(--radius-card, 2px);
-  background: var(--tpi-surface);
-}
-
-.column-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-=======
 
   .column-top,
   .column-body {
@@ -187,7 +143,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-1);
->>>>>>> origin/develop
   padding: var(--space-2) var(--space-3) 0;
 }
 
@@ -199,10 +154,7 @@
   margin: 0;
   font-size: var(--fs-ui);
   font-weight: 700;
-<<<<<<< HEAD
-=======
   white-space: nowrap;
->>>>>>> origin/develop
   color: var(--tpi-text);
 }
 
@@ -218,10 +170,7 @@
 .column-count {
   flex: none;
   font-size: var(--fs-micro);
-<<<<<<< HEAD
-=======
   white-space: nowrap;
->>>>>>> origin/develop
   color: var(--tpi-text-secondary);
 }
 
@@ -249,39 +198,6 @@
   color: var(--tpi-text);
 }
 
-<<<<<<< HEAD
-.weight-input {
-  flex: 1;
-  min-width: 0;
-  max-width: 5.5rem;
-}
-
-.column-share {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-}
-
-.column-share.is-warning {
-  font-weight: 600;
-  color: var(--tpi-warning);
-}
-
-.column-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-height: 3rem;
-  max-height: clamp(7rem, 100dvh - 32rem, 40rem);
-  margin: 0;
-  padding: var(--space-2);
-  overflow-y: auto;
-  list-style: none;
-  scrollbar-width: thin;
-=======
 /* The control is as wide as four digits (0 to 1000, `chars`); its error still takes the width of
    the column, up to the share. */
 .weight-input {
@@ -297,7 +213,6 @@
   font-weight: 600;
   white-space: nowrap;
   color: var(--tpi-text);
->>>>>>> origin/develop
 }
 
 .column-body:focus-visible {
@@ -323,15 +238,6 @@
   color: var(--tpi-text-secondary);
 }
 
-<<<<<<< HEAD
-.prize {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    'icon text probability'
-    'actions actions actions';
-  gap: var(--space-1) var(--space-2);
-=======
 /* One compact line per prize, whatever the column holds, so the four columns read alike. */
 .prize {
   position: relative;
@@ -339,7 +245,6 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: 'icon text probability';
   gap: var(--space-2);
->>>>>>> origin/develop
   align-items: center;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--tpi-border);
@@ -367,33 +272,6 @@
 
 .prize-text {
   display: flex;
-<<<<<<< HEAD
-  flex-direction: column;
-  grid-area: text;
-  min-width: 0;
-}
-
-.prize-name {
-  overflow-wrap: anywhere;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--tpi-text);
-}
-
-.prize-origin {
-  font-size: var(--fs-micro);
-  color: var(--tpi-success);
-}
-
-.prize-origin.is-picked {
-  color: var(--tpi-text-secondary);
-}
-
-.prize-probability {
-  grid-area: probability;
-  font-size: var(--fs-small);
-=======
   grid-area: text;
   align-items: center;
   gap: var(--space-1);
@@ -414,7 +292,6 @@
 .prize-probability {
   grid-area: probability;
   font-size: var(--fs-micro);
->>>>>>> origin/develop
   font-weight: 600;
   white-space: nowrap;
 }
@@ -426,26 +303,11 @@
   gap: var(--space-1);
 }
 
-<<<<<<< HEAD
-/* Many prizes: one compact line each, the name cut with an ellipsis. */
-.column.is-dense .prize {
-  position: relative;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'icon text probability';
-  padding-block: var(--space-1);
-}
-
-/* With a mouse, the arrows of a compact prize show over its probability while the pointer or the
-   keyboard is on it, so the name keeps the width of the column. A touch screen always shows them. */
-@media (hover: hover) {
-  .column.is-dense .prize-actions {
-=======
 /* With a mouse, the arrows show over the probability while the pointer is on the prize or the
    prize has the keyboard, so the name keeps the width of the column. A touch screen always
    shows them. */
 @media (hover: hover) {
   .prize-actions {
->>>>>>> origin/develop
     position: absolute;
     inset-block: 0;
     right: 0;
@@ -456,49 +318,22 @@
     opacity: 0;
   }
 
-<<<<<<< HEAD
-  .column.is-dense .prize:hover .prize-actions,
-  .column.is-dense .prize:focus-within .prize-actions {
-=======
   /* The keyboard on the prize shows its arrows too, so it reads that left and right move it; the
      live region says the new probability after a move. */
   .prize-actions:focus-within,
   .prize:focus-visible .prize-actions,
   .prize:hover .prize-actions {
->>>>>>> origin/develop
     opacity: 1;
   }
 }
 
 @media (hover: none) {
-<<<<<<< HEAD
-  .column.is-dense .prize {
-=======
   .prize {
->>>>>>> origin/develop
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     grid-template-areas: 'icon text probability actions';
   }
 }
 
-<<<<<<< HEAD
-.column.is-dense .prize-name {
-  overflow: hidden;
-  font-size: var(--fs-micro);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.column.is-dense .prize-origin {
-  display: none;
-}
-
-.column.is-dense .prize-probability {
-  font-size: var(--fs-micro);
-}
-
-=======
->>>>>>> origin/develop
 /* While dragged: the copy under the pointer and the place it leaves. */
 .cdk-drag-preview {
   border: 1px solid var(--tpi-primary);

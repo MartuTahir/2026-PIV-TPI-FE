@@ -47,10 +47,7 @@ import {
 } from './challenge-attempt.models';
 import { readAttemptItems, saveAttemptItems } from '../../../accounting/data-access/attempt-items';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-<<<<<<< HEAD
-=======
 import type { CourseBalance } from '../../../accounting/data-access/accounting.models';
->>>>>>> origin/develop
 import { ChallengeEntryItemsService, EntryItem } from './challenge-entry-items.service';
 
 /** An attempt waiting for the student to confirm entering with the items it would reserve. */
@@ -62,11 +59,8 @@ export interface EntryConfirmation {
   blocked: EntryItem[];
   /** Whether the challenge takes some item at all; absent or true when it cannot be told. */
   acceptsItems?: boolean;
-<<<<<<< HEAD
-=======
   /** Whether the lists follow the Motor item policy exactly; absent or false when approximated. */
   exact?: boolean;
->>>>>>> origin/develop
 }
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
@@ -363,13 +357,9 @@ export class ChallengeAttemptService {
     // The gate is asked next to the items: a student it refuses is told so, not asked first
     // whether to enter with their items only to be refused after confirming.
     this.entryCheck = forkJoin({
-<<<<<<< HEAD
-      entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
-=======
       gate: this.evaluateGate(command.courseId, command.nodeId),
       entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
         nodeId: command.nodeId,
->>>>>>> origin/develop
         exam: command.isExam === true,
         nodeEffects: command.allowedItemEffects,
         itemsAllowed: command.itemsAllowed,
@@ -382,12 +372,6 @@ export class ChallengeAttemptService {
           this.entryCheck = undefined;
         }),
       )
-<<<<<<< HEAD
-      .subscribe(({ entry, resuming }) => {
-        if (resuming) {
-          this.entryCommand = undefined;
-          this.begin(command, studentId);
-=======
       .subscribe(({ gate, entry, resuming }) => {
         // A refusal already known is said first, even for an attempt to resume: opening the
         // preparing screen only to leave it at once would just flash it.
@@ -397,17 +381,13 @@ export class ChallengeAttemptService {
           this.entryCommand = undefined;
           // Nothing was asked in between: the gate's answer is still the one to follow.
           this.begin(command, studentId, [], { eligibility: gate });
->>>>>>> origin/develop
         } else
           this._entryConfirmation.set({
             command,
             items: entry?.items ?? null,
             blocked: entry?.blocked ?? [],
             acceptsItems: entry?.acceptsItems ?? true,
-<<<<<<< HEAD
-=======
             exact: entry?.exact ?? false,
->>>>>>> origin/develop
           });
       });
   }
@@ -481,11 +461,7 @@ export class ChallengeAttemptService {
     this.setPending({ command, studentId, challengeId: command.challengeId });
     const practical = command.nodeType !== 'theoretical-challenge';
     // Recovery nodes must pass eligibility before entering the attempt screen.
-<<<<<<< HEAD
-    const gateFirst = practical && attemptKindOf(command.livesPolicy, command.isExam) === 'LIVES';
-=======
     const gateFirst = asksGateFirst(command);
->>>>>>> origin/develop
     if (practical && !gateFirst) {
       this.openPendingScreen(command, studentId);
     }
@@ -915,11 +891,6 @@ export class ChallengeAttemptService {
 
   /** Tells the student why the node cannot be opened, in words (HU-15 CA5, HU-48). */
   private showBlocked(reason: GateReason | null, courseId?: string): void {
-<<<<<<< HEAD
-    this.toast.info(
-      this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) }),
-    );
-=======
     this.toast.info(this.gateRefusalText(reason, courseId));
   }
 
@@ -954,33 +925,6 @@ export class ChallengeAttemptService {
     const accounting = this.injector.get(AccountingService).userAccounting;
     if (!accounting.hasValue()) return undefined;
     return accounting.value()?.courses.find(course => course.courseId === courseId);
->>>>>>> origin/develop
-  }
-
-  /**
-   * The words of a gate reason. `no_lives` while lives are held by attempts waiting for their
-   * correction says so: the student does have lives, but they are reserved, and the plain
-   * sentence hides that.
-   */
-  private reasonText(reason: GateReason | null, courseId?: string): string {
-    if (reason === 'no_lives' && courseId) {
-      const balance = this.injector
-        .get(AccountingService)
-        .userAccounting.value()
-        ?.courses.find(course => course.courseId === courseId);
-      const reserved = balance?.reservedLives ?? 0;
-      if (reserved > 0) {
-        // Singular when one is left and when one is held: "1 vida", "1 está reservada".
-        const lives = balance?.lives ?? 0;
-        const key = (part: string, count: number): string =>
-          `attemptGate.no_lives_reserved_${part}_${count === 1 ? 'one' : 'other'}`;
-        return this.i18n.t('attemptGate.no_lives_reserved', {
-          lives: this.i18n.t(key('lives', lives), { count: lives }),
-          reserved: this.i18n.t(key('held', reserved), { count: reserved }),
-        });
-      }
-    }
-    return this.i18n.t(`attemptGate.${reason ?? 'unknown'}`);
   }
 
   /**
@@ -1005,11 +949,7 @@ export class ChallengeAttemptService {
   private describeOpenFailure(error: unknown, courseId?: string): string {
     if (error instanceof ApiError && error.slug === 'student-not-eligible') {
       const reason = toGateReason(error.problem.reason) ?? 'unknown';
-<<<<<<< HEAD
-      return this.i18n.t('attemptGate.blocked', { reason: this.reasonText(reason, courseId) });
-=======
       return this.gateRefusalText(reason, courseId);
->>>>>>> origin/develop
     }
     return error instanceof ApiError
       ? this.describeApiError(error)

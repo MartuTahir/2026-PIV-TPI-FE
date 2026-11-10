@@ -359,26 +359,6 @@ export class ChatChannelStateService {
     });
 
     this.restoreReportMarks(items);
-<<<<<<< HEAD
-  }
-
-  /**
-   * Re-marks the lines the viewer reported before a reload. The server keeps the report, so a
-   * reported line that stands again (the moderation cleared it) gets its reviewed mark and, like
-   * one still in review or taken down, cannot be reported twice.
-   */
-  private restoreReportMarks(items: readonly ChannelMessage[]): void {
-    const reported = items.filter(item => item.reported === true);
-    if (reported.length === 0) {
-      return;
-    }
-    this.reportedMessageIds.update(set => new Set([...set, ...reported.map(item => item.id)]));
-    const cleared = reported.filter(item => !item.moderation).map(item => item.id);
-    if (cleared.length > 0) {
-      this.clearedReportIds.update(set => new Set([...set, ...cleared]));
-    }
-=======
->>>>>>> origin/develop
   }
 
   /**

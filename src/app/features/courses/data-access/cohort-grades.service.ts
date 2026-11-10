@@ -58,16 +58,11 @@ const ROSTER_PAGE_SIZE = 100;
 
 /** Scope of a grade read in the body of Motor's POST form (at most 200 ids per list). */
 interface GradebookScopeBody {
-<<<<<<< HEAD
-=======
   studentIds?: string[];
->>>>>>> origin/develop
   challengeIds: string[];
   mandatoryChallengeIds?: string[];
 }
 
-<<<<<<< HEAD
-=======
 interface CachedRoadmap {
   columns: GradebookColumn[];
   expiresAt: number;
@@ -76,7 +71,6 @@ interface CachedRoadmap {
 const MAX_PAGE_CACHE_ENTRIES = 6;
 const ROADMAP_TTL_MS = 60_000;
 
->>>>>>> origin/develop
 /**
  * Reads of the cohort gradebook. Motor computes the grades; this service only tells it which
  * challenges the cohort has (Roadmap) and joins the result with the roster (Courses).
@@ -529,11 +523,7 @@ export class CohortGradesService {
       return of(null);
     }
     const endpoint = GRADEBOOK_MATRIX_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
-<<<<<<< HEAD
-    return this.http.post<CourseGradeMatrix>(endpoint, this.scopeBody(columns), {
-=======
     return this.http.post<CourseGradeMatrix>(endpoint, this.scopeBody(columns, studentIds), {
->>>>>>> origin/develop
       context: this.quiet(),
     });
   }
@@ -543,13 +533,6 @@ export class CohortGradesService {
    * adds an id (twice when it is mandatory), so a course with a few dozen challenges built a URL the
    * Gateway rejects with 414. The case converter turns the keys into snake_case.
    */
-<<<<<<< HEAD
-  private scopeBody(columns: GradebookColumn[]): GradebookScopeBody {
-    const scope = gradebookScope(columns);
-    return scope.mandatoryChallengeIds.length
-      ? { challengeIds: scope.challengeIds, mandatoryChallengeIds: scope.mandatoryChallengeIds }
-      : { challengeIds: scope.challengeIds };
-=======
   private scopeBody(columns: GradebookColumn[], studentIds?: string[]): GradebookScopeBody {
     const scope = gradebookScope(columns);
     const body: GradebookScopeBody = {
@@ -562,7 +545,6 @@ export class CohortGradesService {
       body.mandatoryChallengeIds = scope.mandatoryChallengeIds;
     }
     return body;
->>>>>>> origin/develop
   }
 
   private students(cohortId: string): Observable<GradebookStudent[]> {

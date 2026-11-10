@@ -17,10 +17,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericIcon,
-<<<<<<< HEAD
-=======
   GenericPageLoading,
->>>>>>> origin/develop
   GenericPopover,
   GenericRadioGroup,
   GenericRadioOption,
@@ -96,10 +93,7 @@ let nextAuthoringId = 0;
     GenericBadge,
     GenericButton,
     GenericIcon,
-<<<<<<< HEAD
-=======
     GenericPageLoading,
->>>>>>> origin/develop
     GenericPopover,
     GenericRadioGroup,
     GenericSpinner,
@@ -155,9 +149,6 @@ let nextAuthoringId = 0;
             [meta]="editorMeta()"
           >
             <div workbenchTools class="tools">
-<<<<<<< HEAD
-              @if (phase() !== 'code') {
-=======
               <!-- The tool that leaves a step always brings the professor back to it. -->
               @if (phase() === 'code') {
                 <generic-button variant="ghost" size="sm" (click)="goTo('answer')">
@@ -170,7 +161,6 @@ let nextAuthoringId = 0;
                   }}
                 </generic-button>
               } @else {
->>>>>>> origin/develop
                 <generic-button variant="ghost" size="sm" (click)="goTo('code')">
                   <generic-icon name="edit" [size]="16" />
                   {{ 'inlineWorkbench.tools.editCode' | t }}
@@ -188,9 +178,6 @@ let nextAuthoringId = 0;
                 }}
               </generic-button>
             </div>
-<<<<<<< HEAD
-            @if (phase() === 'code') {
-=======
             @if (phase() === 'code' && editorWait(); as wait) {
               <!-- The repository is not ready: the editor waits, the rest stays usable. -->
               <div
@@ -210,7 +197,6 @@ let nextAuthoringId = 0;
                 }
               </div>
             } @else if (phase() === 'code') {
->>>>>>> origin/develop
               <div class="monaco">
                 @defer {
                   <app-monaco-editor
@@ -506,14 +492,11 @@ export class InlineAuthoringWorkbenchComponent {
    * when the page leaves it empty.
    */
   readonly saveLabel = input('');
-<<<<<<< HEAD
-=======
   /**
    * Why the code editor holds a notice instead of Monaco: `loading` while the repository is being
    * created, `unavailable` when it failed; null shows the editor.
    */
   readonly editorWait = input<'loading' | 'unavailable' | null>(null);
->>>>>>> origin/develop
   /** Emits the edited code. */
   readonly sourceChange = output<string>();
   /** Emits the edited answer key. */

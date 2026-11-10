@@ -109,11 +109,7 @@ describe('accounting translations', () => {
     expect(text).toContain('Lives');
     expect(text).toContain('See movements');
     // The number format no longer follows the language: SYS-04 decides it (es-AR by default).
-<<<<<<< HEAD
-    expect(text).toContain('1.234');
-=======
     expect(text).toContain('12.345');
->>>>>>> origin/develop
     expect(text).not.toContain('Vidas');
   });
 });

@@ -41,10 +41,6 @@ import { poolBadgeOf } from '../../practical-challenges/data-access/challenge-po
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
-<<<<<<< HEAD
-  canManageChallenge,
-=======
->>>>>>> origin/develop
   challengeStatusTone,
   dueDateProblem,
   dueDateToSend,

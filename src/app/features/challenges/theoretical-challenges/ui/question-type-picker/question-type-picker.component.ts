@@ -57,17 +57,10 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
 };
 
 /**
-<<<<<<< HEAD
- * Picks the type of a question (HU122): one row per type, with its icon, its name and a short
- * description. The most used types are on the first page and the rest on the second, and the
- * parent shows the pager; the rows share one height, so they keep their size whatever the
- * form beside them needs. The chosen type stays marked while the professor writes it.
-=======
  * Picks the type of a question (HU122): one radio per type, all of them in one scrolling list,
  * "most used" first. Expanded, each row has its icon, name and a line of description; collapsed
  * (the rail), only the icon stays and the kit tooltip gives the name. The chosen type stays
  * checked while the professor writes it; the arrow keys move and pick within the group.
->>>>>>> origin/develop
  */
 @Component({
   selector: 'app-question-type-picker',
@@ -130,35 +123,14 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
       min-height: 0;
     }
 
-<<<<<<< HEAD
-    /*
-     * Every row has the same height, whatever the form beside the list needs: the list only takes
-     * what its rows take, so a long form never stretches the types. On a short window all the rows
-     * give way by the same amount (down to a minimum) before the list scrolls, and even then it
-     * shows no scrollbar: the list is still reachable with the wheel and the keyboard.
-     */
-=======
     /* The list scrolls inside the sidebar when it is taller than the window. */
->>>>>>> origin/develop
     .type-list {
-      flex: 0 1 auto;
+      flex: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
       overflow-x: hidden;
       overflow-y: auto;
-<<<<<<< HEAD
-      scrollbar-width: none;
-    }
-
-    .type-list::-webkit-scrollbar {
-      display: none;
-    }
-
-    .type-row {
-      flex: 0 1 6.5rem;
-      min-height: 3.5rem;
-=======
       padding: 0 var(--space-3) var(--space-4);
       scrollbar-width: thin;
       scrollbar-color: var(--border-highlight) transparent;
@@ -189,7 +161,6 @@ const ARROW_STEP: Readonly<Record<string, number>> = {
     .type-row {
       flex: 1;
       min-width: 0;
->>>>>>> origin/develop
       display: flex;
       align-items: flex-start;
       gap: var(--space-3);

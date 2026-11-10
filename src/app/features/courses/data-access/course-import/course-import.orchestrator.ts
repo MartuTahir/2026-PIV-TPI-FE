@@ -297,6 +297,18 @@ function serviceOf(kind: CourseImportElementKind): CourseImportStepService | und
 const PRACTICAL_WORKSPACE_NOT_CONFIGURED = 'PRACTICAL_WORKSPACE_NOT_CONFIGURED';
 
 /**
+ * Problem codes of a 422 that refuses a practical until GitHub is linked: the Motor needs the course
+ * cohort's Git organization, Practical needs the professor's account (with its author user and email).
+ * The professor links them outside the import, so the element is pending work, not a problem of the
+ * document; a retry after linking succeeds because the step is idempotent. Mapped to the code the
+ * report shows.
+ */
+const GIT_MISSING_CODES: ReadonlyMap<string, string> = new Map([
+  ['PRACTICAL_COURSE_GIT_NOT_CONFIGURED', 'COURSE_IMPORT_COURSE_GIT_MISSING'],
+  ['PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED', 'COURSE_IMPORT_PROFESSOR_GIT_MISSING'],
+]);
+
+/**
  * Network failures and 5xx answers are worth another attempt; anything else is the answer. A 503
  * of an unconfigured Practical workspace is an answer too, as it stays so until an admin acts.
  */
@@ -863,22 +875,20 @@ export class CourseImportOrchestrator {
             );
           }
           const status = errorStatus(result.error);
+          const gitCode = status === 422 ? errorCode(result.error) : null;
+          const gitMissing = gitCode === null ? undefined : GIT_MISSING_CODES.get(gitCode);
+          if (gitMissing !== undefined) return this.settle(ctx, spec, 'pending', gitMissing);
           const conflict = status === 409;
           // GitHub still limiting after the retries is worth another run, not a missing material.
           if (status === 429 && spec.kind === 'github') {
             return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_GITHUB_RATE_LIMITED');
           }
           const failed = conflict || spec.failure.status === 'failed';
-<<<<<<< HEAD
-          const code = conflict ? conflictCode(ctx, spec) : spec.failure.code;
-          const detail = errorDetail(result.error) ?? undefined;
-=======
           const code = conflict ? conflictCode(ctx, spec) : refinedCode(spec.failure.code, status);
           const detail =
             code === 'COURSE_IMPORT_STEP_FORBIDDEN'
               ? undefined
               : (errorDetail(result.error) ?? undefined);
->>>>>>> origin/develop
           return this.settle(ctx, spec, failed ? 'failed' : 'pending', code, detail);
         }),
       ),
@@ -982,8 +992,6 @@ function conflictCode(ctx: RunContext, step: StepRef): string {
     : 'COURSE_IMPORT_STEP_FAILED';
 }
 
-<<<<<<< HEAD
-=======
 /**
  * The generic step failure blames the document ("check the document data"), which misleads when the
  * request never got to judge it because the identity was refused (401/403). Those get their own
@@ -995,7 +1003,6 @@ function refinedCode(code: string, status: number): string {
   return status === 401 || status === 403 ? 'COURSE_IMPORT_STEP_FORBIDDEN' : code;
 }
 
->>>>>>> origin/develop
 /** Whether every step Courses expects is done in this run or in an earlier one. */
 function allDone(ctx: RunContext): boolean {
   return ctx.plan.filter(isExpectedStep).every(step => ctx.done.has(step.stepKey));

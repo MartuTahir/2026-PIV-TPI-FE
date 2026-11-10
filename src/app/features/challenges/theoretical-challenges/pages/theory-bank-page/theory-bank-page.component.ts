@@ -247,23 +247,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         [description]="'theoryBankUi.subtitle' | t"
       >
         <ng-container ngProjectAs="[actions]">
-<<<<<<< HEAD
-          <!-- HU110: the categories are the course's; the bank without a course has none. -->
-          @if (cohortId()) {
-            <button
-              genericButton
-              variant="secondary"
-              size="sm"
-              type="button"
-              aria-haspopup="dialog"
-              [attr.aria-expanded]="managerOpen()"
-              (click)="managerOpen.set(true)"
-            >
-              {{ 'theoryBankUi.categories.manage' | t }}
-            </button>
-          }
-=======
->>>>>>> origin/develop
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId()) {
             <!-- The main action first. HU120: with AI, a new question is written by hand or generated. -->
@@ -327,30 +310,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onTypeChange($event)"
           />
         </div>
-<<<<<<< HEAD
-        @if (cohortId()) {
-          <div class="bank-filter">
-            <generic-select
-              [label]="'theoryBankUi.categories.filterLabel' | t"
-              [options]="categoryOptions()"
-              [value]="selectedCategoryValue()"
-              (valueChange)="onCategoryChange($event)"
-            />
-          </div>
-          <!-- The subcategories of the category chosen; «Todas» keeps all of them. -->
-          @if (subcategoryOptions().length > 0) {
-            <div class="bank-filter">
-              <generic-select
-                [label]="'theoryBankUi.categories.subFilterLabel' | t"
-                [options]="subcategoryOptions()"
-                [value]="selectedSubcategoryValue()"
-                (valueChange)="onSubcategoryChange($event)"
-              />
-            </div>
-          }
-        }
-=======
->>>>>>> origin/develop
         <div class="bank-filter">
           <generic-select
             [label]="'theoryBankUi.sortLabel' | t"

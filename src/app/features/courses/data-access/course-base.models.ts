@@ -101,21 +101,6 @@ export function sortCourseBases(
   return [...courseBases].sort((a, b) => {
     const activeDiff = Number(isCourseBaseActive(b)) - Number(isCourseBaseActive(a));
     if (activeDiff !== 0) return activeDiff;
-<<<<<<< HEAD
-
-    if (sortOrder === 'NEWEST') {
-      const timeDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      if (!isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
-    } else if (sortOrder === 'OLDEST') {
-      const timeDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-      if (!isNaN(timeDiff) && timeDiff !== 0) return timeDiff;
-    }
-
-    return a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
-  });
-}
-=======
->>>>>>> origin/develop
 
     if (sortOrder === 'NEWEST') {
       const timeDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();

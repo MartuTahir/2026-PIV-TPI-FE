@@ -106,13 +106,8 @@ export class PlatformOrganizationCreatePageComponent {
   readonly logoError = signal('');
   /** Default accent the picker saved, or `null` to use the theme's own. */
   readonly primaryColor = signal<string | null>(null);
-<<<<<<< HEAD
-  /** Students must link a Git provider; on by default, as Users does when the field is omitted. */
-  readonly gitLinkRequired = signal(true);
-=======
   /** Off by default: a new organization does not force a Git provider link until it is asked to. */
   readonly gitLinkRequired = signal(false);
->>>>>>> origin/develop
   readonly initialAdminEmail = signal('');
   readonly allowedDomainDraft = signal('');
   readonly allowedEmailDomains = signal<string[]>([]);
@@ -377,12 +372,8 @@ export class PlatformOrganizationCreatePageComponent {
       allowedEmailDomains: this.allowedEmailDomains(),
       ...(this.displayName().trim() && { displayName: this.displayName().trim() }),
       ...(primaryColor && { primaryColor }),
-<<<<<<< HEAD
-      ...(!this.gitLinkRequired() && { gitLinkRequired: false }),
-=======
       // Always sent: the backend default is on, so leaving it out would not mean off.
       gitLinkRequired: this.gitLinkRequired(),
->>>>>>> origin/develop
     };
 
     this.loading.set(true);

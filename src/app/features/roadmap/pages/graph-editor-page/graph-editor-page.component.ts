@@ -126,18 +126,6 @@ import { nodeMoveViolations } from '../../domain/semantic-move';
 import { roadmapErrorMessage } from '../../data-access/roadmap/roadmap-error-message';
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
 import { isRuleGroup, ruleLeavesTyped, validateRule } from '../../domain/rule-tree';
-<<<<<<< HEAD
-import { editedNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
-import {
-  EntityEditorDialogComponent,
-  type EditorResult,
-} from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import { TurnOffConfirmComponent } from '../../ui/turn-off-confirm/turn-off-confirm.component';
-import { prerequisiteOptionsOf } from '../../domain/prerequisite-options';
-import { nodeRuleCandidates } from '../../domain/unlock-rules';
-import { ITEM_EFFECTS } from '../../data-access/roadmap/roadmap.models';
-=======
->>>>>>> origin/develop
 import {
   CatalogManageService,
   mapOffer,
@@ -261,11 +249,6 @@ interface PendingConnection {
   imports: [
     OverlayFocusDirective,
     ErrorStateComponent,
-<<<<<<< HEAD
-    EntityEditorDialogComponent,
-    TurnOffConfirmComponent,
-=======
->>>>>>> origin/develop
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
     GenericBadge,
@@ -1069,16 +1052,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   readonly editingNodeSaving = signal(false);
-<<<<<<< HEAD
-  readonly editingNodeError = signal('');
-  readonly pendingTurnOff = signal<{
-    nodeId: string;
-    name: string;
-    requirerNames: string[];
-    result: EditorResult;
-  } | null>(null);
-=======
->>>>>>> origin/develop
   readonly deletingNodeId = signal<string | null>(null);
   readonly nodeDeleteError = signal('');
   readonly showNodeDeleteDialog = signal(false);
@@ -1186,127 +1159,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     } else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
   }
 
-<<<<<<< HEAD
-  cancelNodeEdit(): void {
-    if (this.editingNodeSaving()) return;
-    this.pendingTurnOff.set(null);
-    const id = this.editingNodeId();
-    this.editingNodeId.set(null);
-    if (id)
-      this.focusAfterRender(`[data-node="${CSS.escape(id)}"], [data-tree-id="${CSS.escape(id)}"]`);
-  }
-
-  saveNodeEdit(result: EditorResult, turnOffConfirmed = false): void {
-    const current = this.editingNode();
-    const owner = this.nodesById().get(current?.id ?? '');
-    if (!current || !owner || this.editingNodeSaving() || this.pendingTurnOff()) return;
-    const availabilityChanged =
-      result.available !== undefined && result.available !== (current.available ?? true);
-    if (availabilityChanged && result.available === false && !turnOffConfirmed) {
-      const requirers = this.store.requirersOf(current.id);
-      if (requirers.length > 0) {
-        this.pendingTurnOff.set({
-          nodeId: current.id,
-          name: current.name,
-          requirerNames: requirers.map(requirer => requirer.name),
-          result,
-        });
-        return;
-      }
-    }
-    const dto = editedNodeFromEditor(result, current);
-    this.editingNodeSaving.set(true);
-    this.editingNodeError.set('');
-    const fail = (): void => {
-      this.editingNodeSaving.set(false);
-      this.editingNodeError.set(this.i18n.t('graphEditor.nodeActions.saveFailed'));
-      this.liveAlert.set(this.editingNodeError());
-      this.toast.show('error', this.editingNodeError());
-    };
-    const failInline = (err: unknown): void => {
-      this.editingNodeSaving.set(false);
-      const message = this.store.failureMessage(
-        err,
-        this.i18n.t('graphEditor.nodeActions.saveFailed'),
-      );
-      this.editingNodeError.set(message);
-      this.liveAlert.set(message);
-    };
-    const failTurnOff = (err: unknown): void => {
-      this.editingNodeSaving.set(false);
-      const message = this.store.failureMessage(err, this.i18n.t('roadmapStore.turnOffFailed'));
-      this.editingNodeError.set(message);
-      this.liveAlert.set(message);
-    };
-    const finish = (): void =>
-      this.store.reloadConfirmed(() => {
-        this.editingNodeSaving.set(false);
-        this.editingNodeId.set(null);
-        this.announce('graphEditor.nodeActions.saved');
-        this.focusAfterRender(
-          `[data-node="${CSS.escape(current.id)}"], [data-tree-id="${CSS.escape(current.id)}"]`,
-        );
-      }, fail);
-    const saveAi = (): void => {
-      // The flag is a tri-state: `null` gives the decision back to the challenge, and an absent
-      // result means the drawer did not touch it (the course forbids the AI).
-      const nextUsesAi = result.usesAi === undefined ? (current.usesAi ?? null) : result.usesAi;
-      if (nextUsesAi === (current.usesAi ?? null)) finish();
-      else this.store.updateAiUsage(current.id, nextUsesAi, finish, fail);
-    };
-    const saveEffects = (): void => {
-      const effects = result.allowedItemEffects;
-      const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
-      if (
-        !effects ||
-        (effects.length === previous.length && effects.every(effect => previous.includes(effect)))
-      )
-        saveAi();
-      else this.store.updateItemEffects(current.id, effects, saveAi, fail);
-    };
-    const saveRules = (): void => {
-      // A recovery node keeps no rules: the store removes them after the edit, so the rule the
-      // drawer still holds must not be written back.
-      if (dto.livesPolicy === 'RECOVERY' || result.ruleIds === undefined) {
-        saveEffects();
-        return;
-      }
-      this.store.saveRules(
-        current.id,
-        {
-          mode: result.ruleMode ?? 'AND',
-          prerequisiteIds: [...result.ruleIds],
-          ...(result.rule ? { rule: result.rule } : {}),
-        },
-        saveEffects,
-        failInline,
-        { inlineError: true },
-      );
-    };
-    const saveAvailability = (): void => {
-      if (!availabilityChanged) saveRules();
-      else if (result.available === false)
-        this.store.turnOff(current.id, saveRules, failTurnOff, {
-          silent: true,
-          inlineError: true,
-        });
-      else this.store.updateAvailability(current.id, true, saveRules, fail);
-    };
-    this.store.editActivity(owner.unitId, current.id, dto, saveAvailability, failInline, {
-      inlineError: true,
-    });
-  }
-
-  cancelTurnOff(): void {
-    this.pendingTurnOff.set(null);
-  }
-
-  confirmTurnOff(): void {
-    const pending = this.pendingTurnOff();
-    this.pendingTurnOff.set(null);
-    if (pending && this.editingNode()?.id === pending.nodeId)
-      this.saveNodeEdit(pending.result, true);
-=======
   private navigateNodeEdit(node: EditorNode, change: boolean): void {
     const unit = this.store.sectionById(node.unitId);
     const kind = node.type === 'theory' || node.type === 'milestone' ? 'content' : 'challenge';
@@ -1331,7 +1183,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         },
       },
     );
->>>>>>> origin/develop
   }
 
   cancelNodeDelete(): void {
@@ -2057,116 +1908,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     afterNextRender(() => trigger?.focus(), { injector: this.injector });
   }
 
-<<<<<<< HEAD
-  onWizardCreateChallenge(wizard: NodeWizardDraft): void {
-    if (!this.canAuthorChallenges() || this.challengeAuthoring() || this.creationSaving()) return;
-    const unitId = wizard.sectionId;
-    const draft = {
-      unitId,
-      courseSectionId: '',
-      intent: 'challenge' as const,
-      knownIds: [],
-      savedAt: Date.now(),
-      wizard,
-      form: {
-        heading: 'roadmapNodes.newChallengeHeading',
-        title: wizard.name,
-        description: wizard.description,
-        url: '',
-        isMandatory: wizard.isMandatory,
-        nodeType: wizard.nodeType,
-        challengeId: wizard.challengeId,
-        difficulty: wizard.difficulty,
-        livesPolicy: wizard.livesPolicy,
-        usesAi: wizard.usesAi,
-        available: wizard.available,
-      },
-    };
-    if (!this.nodeDraftStorage.save(draft)) {
-      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
-      return;
-    }
-    this.challengeAuthoring.set(true);
-    const failed = (): void => {
-      this.nodeDraftStorage.clear();
-      this.liveAlert.set(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
-    };
-    void this.router
-      .navigate(['/challenges', 'new'], {
-        queryParams: {
-          description: wizard.description || null,
-          difficulty: wizard.difficulty,
-          // An untouched switch (`null`) sends no value: the challenge keeps deciding.
-          ...(typeof wizard.usesAi === 'boolean' ? { usesAi: String(wizard.usesAi) } : {}),
-          origin: 'course',
-          courseCohortId: this.store.courseCohortId(),
-          nodeUnitId: unitId,
-          returnUrl: this.router.url,
-        },
-      })
-      .then(ok => {
-        if (!ok) failed();
-      })
-      .catch(failed)
-      .finally(() => this.challengeAuthoring.set(false));
-  }
-
-  private resumeWizard(): void {
-    const state = this.location.getState() as Record<string, unknown> | null;
-    const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
-    if (this.creationContext()) return;
-    const findDraft = (sections: readonly Section[]): NodeWizardDraft | null => {
-      for (const section of sections) {
-        const draft = this.nodeDraftStorage.peek(section.id)?.wizard;
-        if (draft) return draft;
-        const nested = findDraft(section.subsections ?? []);
-        if (nested) return nested;
-      }
-      return null;
-    };
-    const wizard = created
-      ? this.nodeDraftStorage.peek(created.nodeUnitId)?.wizard
-      : findDraft(this.store.sections());
-    if (!wizard) return;
-    this.wizardDraft.set(wizard);
-    this.openCreation({
-      sectionId: wizard.sectionId,
-      ...(wizard.prerequisiteId
-        ? {
-            prerequisiteId: wizard.prerequisiteId,
-            prerequisiteKind: wizard.prerequisiteKind ?? 'node',
-          }
-        : {}),
-    });
-    if (!created) return;
-    const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
-    this.location.replaceState(this.location.path(true), '', rest);
-    // The editor says a failed lookup in its alert region (createdChallengeMissing).
-    this.challenges.findChallenge(created.challengeId, { context: skipErrorToast() }).subscribe({
-      next: found => {
-        const challenge = found?.status === 'ARCHIVED' ? undefined : found;
-        const draft = this.wizardDraft();
-        if (!challenge || !draft) {
-          this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-          return;
-        }
-        this.wizardDraft.set({
-          ...draft,
-          challengeId: challenge.id,
-          challengeTitle: challenge.title ?? '',
-          nodeType:
-            challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-          difficulty: challenge.difficulty ?? draft.difficulty,
-          available: challenge.status === 'PUBLISHED' ? draft.available : false,
-        });
-        this.challengePoolStore.reload();
-      },
-      error: () => this.liveAlert.set(this.i18n.t('roadmapNodes.createdChallengeLookupFailed')),
-    });
-  }
-
-=======
->>>>>>> origin/develop
   private creationSnapshot(): {
     context: LearningMapCreateRequest | null;
     nodeId: string | null;

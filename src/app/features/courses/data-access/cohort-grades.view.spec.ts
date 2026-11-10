@@ -13,10 +13,6 @@ import {
 } from './cohort-grades.models';
 import {
   challengeSubmissions,
-<<<<<<< HEAD
-  filterGradebookRows,
-=======
->>>>>>> origin/develop
   formatGradeScore,
   gradebookCsv,
   gradeCellState,
@@ -461,8 +457,6 @@ describe('gradebookCsv', () => {
       '',
     ]);
   });
-<<<<<<< HEAD
-=======
   it('neutralizes a challenge title that would run as a formula in the header', () => {
     const malicious = { ...column('c1'), title: '=HYPERLINK("http://x","click")' };
     const rows = gradebookRows(
@@ -544,7 +538,6 @@ describe('gradebookCsv', () => {
     expect(csv.endsWith('\r\n')).toBe(true);
     expect(csv.slice(1).split('\r\n')[0]).toBe('Alumno;Legajo;Node c1;Nota final;Estado');
   });
->>>>>>> origin/develop
 });
 
 describe('challengeSubmissions', () => {
@@ -620,8 +613,6 @@ describe('challengeSubmissions', () => {
       },
     ]);
   });
-<<<<<<< HEAD
-=======
 });
 
 describe('sameGradebookScope', () => {
@@ -639,5 +630,4 @@ describe('sameGradebookScope', () => {
     expect(sameGradebookScope(base, [column('c1'), column('c3')])).toBe(false);
     expect(sameGradebookScope(base, [column('c1'), column('c2', false)])).toBe(false);
   });
->>>>>>> origin/develop
 });

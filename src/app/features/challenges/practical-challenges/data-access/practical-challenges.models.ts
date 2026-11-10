@@ -353,6 +353,7 @@ export const CREATABLE_WORKSPACE_TYPES: readonly ChallengeType[] = [
 export const CREATABLE_PRACTICAL_TYPES: readonly ChallengeType[] = [
   ...CREATABLE_WORKSPACE_TYPES,
   ChallengeType.SqlQuery,
+  ChallengeType.VirtualPeerCodeReview,
 ];
 
 /**

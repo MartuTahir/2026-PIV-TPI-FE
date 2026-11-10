@@ -17,6 +17,7 @@ import {
   RoadmapStore,
   SECTION_TITLE_TOO_SHORT_CODE,
   groupChoicesOf,
+  nodeAiModeOf,
   shortTitlesOf,
 } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
@@ -1608,6 +1609,40 @@ describe('RoadmapStore', () => {
     expect(node?.usesAi).toBe(true);
   });
 
+  it('updateAiUsage saves how the AI helps and the level of the agent', () => {
+    store.open(COURSE_SEED_ID);
+    const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
+
+    store.updateAiUsage(target, true, undefined, undefined, {
+      aiMode: 'AGENT',
+      agentLevel: 'AGENTIC',
+    });
+
+    const node = store
+      .sections()
+      .flatMap(s => s.activities)
+      .find(x => x.id === target);
+    expect(node).toMatchObject({ usesAi: true, aiMode: 'AGENT', agentLevel: 'AGENTIC' });
+  });
+
+  it('nodeAiModeOf only carries a mode for a node that uses the AI', () => {
+    expect(nodeAiModeOf({ usesAi: false, aiMode: 'AGENT', agentLevel: 'ASSISTED' })).toEqual({
+      aiMode: null,
+      agentLevel: null,
+    });
+    expect(nodeAiModeOf({ usesAi: null })).toEqual({ aiMode: null, agentLevel: null });
+    expect(nodeAiModeOf({ usesAi: true, aiMode: 'TUTOR', agentLevel: 'ASSISTED' })).toEqual({
+      aiMode: 'TUTOR',
+      agentLevel: null,
+    });
+    expect(nodeAiModeOf({ usesAi: true, aiMode: 'AGENT', agentLevel: 'ASSISTED' })).toEqual({
+      aiMode: 'AGENT',
+      agentLevel: 'ASSISTED',
+    });
+    // Created with the tutor on and never asked how: it stays the tutor.
+    expect(nodeAiModeOf({ usesAi: true })).toEqual({ aiMode: 'TUTOR', agentLevel: null });
+  });
+
   it('updateAiUsage still closes when the backend has no AI endpoint yet (404)', () => {
     store.open(COURSE_SEED_ID);
     const target = store.sections().flatMap(s => s.activities.map(a => a.id))[0];
@@ -2358,8 +2393,6 @@ describe('RoadmapStore', () => {
       expect(order.at(-1)).toBe('node');
       expect(onOk).toHaveBeenCalledOnce();
     });
-<<<<<<< HEAD
-=======
 
     it('writes no rules when the node has none and nothing requires it', () => {
       store.open(COURSE_SEED_ID);
@@ -2393,7 +2426,6 @@ describe('RoadmapStore', () => {
         store.sectionById(section.id)?.activities.find(node => node.id === addedId)?.livesPolicy,
       ).toBe('RECOVERY');
     });
->>>>>>> origin/develop
   });
 
   describe('moveActivityTo() preserves prerequisite rules', () => {

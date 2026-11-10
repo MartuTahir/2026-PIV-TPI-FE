@@ -17,15 +17,10 @@ import {
   ChannelReadState,
   ChatAudioAttachment,
   ChatPoll,
-<<<<<<< HEAD
-  CHAT_ROOMS_PAGE_SIZE,
-  chatRoomsOf,
-=======
   CHAT_CONVERSATIONS_PAGE_SIZE,
   CHAT_ROOMS_PAGE_SIZE,
   chatRoomsOf,
   conversationsOf,
->>>>>>> origin/develop
   CreatePollRequest,
   PinnedMessages,
   SendAudioMessageRequest,

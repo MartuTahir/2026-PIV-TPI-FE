@@ -78,4 +78,13 @@ describe('RubricTemplatesService (wire contract)', () => {
     publish.flush(null);
     next.flush({});
   });
+
+  it('retires a published template with DELETE, quiet: the screen explains a refusal', () => {
+    service.retire('t 1').subscribe();
+
+    const request = http.expectOne('/api/llm/admin/rubric-templates/t%201');
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

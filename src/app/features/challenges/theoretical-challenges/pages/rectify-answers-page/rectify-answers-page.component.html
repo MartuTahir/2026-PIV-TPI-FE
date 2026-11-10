@@ -83,11 +83,7 @@
     @if (status() === 'appealed') {
       <!-- The appeals ask by challenge: neither the current quiz nor the settled answers gate them. -->
       <app-appeal-queue-page [challengeId]="challengeId()" />
-<<<<<<< HEAD
-    } @else if (versions.isLoading()) {
-=======
     } @else if (versions.isLoading() && !versions.value()) {
->>>>>>> origin/develop
       <div class="loading">
         <generic-skeleton variant="text" [lines]="6" />
       </div>

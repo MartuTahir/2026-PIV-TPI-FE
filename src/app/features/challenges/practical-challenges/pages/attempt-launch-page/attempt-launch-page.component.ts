@@ -399,13 +399,9 @@ export class AttemptLaunchPageComponent {
    * challenge itself: this leads to the unit it was opened from, or to the courses when unknown.
    */
   startAgain(): void {
-<<<<<<< HEAD
-    void this.router.navigate(this.roadmapLink ?? ['/courses']);
-=======
     const target = this.returnLink?.target;
     if (target) goToReturnLink(this.router, target);
     else void this.router.navigate(['/courses']);
->>>>>>> origin/develop
   }
 
   readonly shells = computed((): readonly LaunchShellOption[] => {

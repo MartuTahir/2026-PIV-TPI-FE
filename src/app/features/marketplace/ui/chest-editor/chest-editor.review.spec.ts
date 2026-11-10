@@ -172,40 +172,15 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
     );
   });
 
-<<<<<<< HEAD
-  it('asks before publishing and publishes only on confirm (CA2)', () => {
-=======
   it('publishes at once, with no confirmation: only the chest list asks (CA2, #14228)', () => {
->>>>>>> origin/develop
     toReview(1);
     button('Publicar cofre').click();
     fixture.detectChanges();
 
-<<<<<<< HEAD
-    expect(emitted).toEqual([]);
-    expect(host().querySelector('generic-confirm-modal')).not.toBeNull();
-
-    component.confirmPublish();
-    fixture.detectChanges();
-
-=======
->>>>>>> origin/develop
     expect(emitted.map(e => e.action)).toEqual(['publish']);
     expect(host().querySelector('generic-confirm-modal')).toBeNull();
   });
 
-<<<<<<< HEAD
-  it('cancelling the confirmation publishes nothing', () => {
-    toReview(1);
-    component.act('publish');
-    component.publishConfirmOpen.set(false);
-    fixture.detectChanges();
-
-    expect(emitted).toEqual([]);
-  });
-
-=======
->>>>>>> origin/develop
   it('opens the first invalid step instead of saving', () => {
     toReview(1);
     component.patch({ name: '' });
@@ -250,7 +225,7 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
     component.act('saveDraft');
     const error: ChestEditorSaveError = {
       action: 'saveDraft',
-      message: 'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.',
+      message: 'No pudimos conectar con la tienda. Probá de nuevo en unos momentos.',
       recovery: 'retry',
       saved: false,
       refusedPrizes: [],
@@ -260,7 +235,7 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
 
     const callout = host().querySelector('generic-callout[tone="danger"]')!;
     expect(callout.textContent).toContain('No pudimos guardar el borrador');
-    expect(callout.textContent).toContain('No pudimos conectar con el Mercado');
+    expect(callout.textContent).toContain('No pudimos conectar con la tienda');
     // The callout comes before the step, right under the stepper.
     expect(
       callout.compareDocumentPosition(host().querySelector('.pane')!) &
@@ -274,10 +249,6 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
   it('retries a publication without asking again', () => {
     toReview(1);
     component.act('publish');
-<<<<<<< HEAD
-    component.confirmPublish();
-=======
->>>>>>> origin/develop
     fixture.componentRef.setInput('saveError', {
       action: 'publish',
       message: 'x',
@@ -334,13 +305,13 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
   it('opens the step of the first field tpi-market refused and marks it', () => {
     toReview(1);
     fixture.componentRef.setInput('serverErrors', {
-      coinPrice: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
-      prizes: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
+      coinPrice: 'La tienda no aceptó este valor. Revisalo y probá de nuevo.',
+      prizes: 'La tienda no aceptó este valor. Revisalo y probá de nuevo.',
     });
     fixture.detectChanges();
 
     expect(component.step()).toBe(0);
-    expect(text()).toContain('El Mercado no aceptó este valor.');
+    expect(text()).toContain('La tienda no aceptó este valor.');
 
     fixture.componentRef.setInput('serverErrors', { rarityWeights: 'x' });
     fixture.detectChanges();
@@ -365,8 +336,8 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
   it('drops the refusal of a field once the professor changes it', () => {
     toReview(1);
     fixture.componentRef.setInput('serverErrors', {
-      coinPrice: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
-      name: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
+      coinPrice: 'La tienda no aceptó este valor. Revisalo y probá de nuevo.',
+      name: 'La tienda no aceptó este valor. Revisalo y probá de nuevo.',
     });
     fixture.detectChanges();
 

@@ -238,11 +238,7 @@ describe('unitsForChallenge', () => {
     const units = [
       owned('old-xp', 'BOOST_XP', 'THEORETICAL', MONDAY),
       owned('shield', 'ABSORB_FAILURE', 'THEORETICAL', TUESDAY),
-<<<<<<< HEAD
-      owned('coins', 'BOOST_COINS', 'EXERCISES_ONLY', MONDAY),
-=======
       owned('coins', 'BOOST_COINS', 'ALL_CHALLENGES', MONDAY),
->>>>>>> origin/develop
       owned('plain', null, 'THEORETICAL', MONDAY),
     ];
     const rules = { itemsAllowed: true, allowedEffects: ['SHIELD'] };
@@ -265,8 +261,6 @@ describe('unitsForChallenge', () => {
     expect(unitsForChallenge(units, 'THEORETICAL', false, rules)).toEqual([]);
     expect(ids(unitsBlockedByChallenge(units, 'THEORETICAL', false, rules))).toEqual(['theory']);
   });
-<<<<<<< HEAD
-=======
 
   describe('with the cap of the item policy', () => {
     const WEDNESDAY = '2026-10-21T10:00:00Z';
@@ -353,7 +347,6 @@ describe('unitsForChallenge', () => {
       expect(ids(unitsForChallenge(rows, 'THEORETICAL', false, { maxItems: 1 }))).toEqual(['x']);
     });
   });
->>>>>>> origin/develop
 });
 
 describe('challengeAllowsEffect', () => {

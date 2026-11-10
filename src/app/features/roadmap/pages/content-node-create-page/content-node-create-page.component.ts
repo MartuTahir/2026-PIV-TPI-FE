@@ -27,20 +27,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-<<<<<<< HEAD
-import { TPipe } from '../../../../core/i18n';
-=======
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
->>>>>>> origin/develop
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-<<<<<<< HEAD
-=======
 import { PermissionsService } from '../../../../core/services/permissions.service';
->>>>>>> origin/develop
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -50,16 +43,6 @@ import {
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
-<<<<<<< HEAD
-import { withSubsections } from '../../data-access/roadmap/roadmap.models';
-import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import {
-  NO_PREREQUISITE_OPTIONS,
-  prerequisiteOptionsForNewNode,
-} from '../../domain/prerequisite-options';
-import { flatRule } from '../../domain/rule-tree';
-import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
-=======
 import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { NodeDraftStorage, type NodeDraft } from '../../data-access/node-draft/node-draft.storage';
@@ -75,7 +58,6 @@ import {
   editedNodeFromEditor,
   newNodeFromEditor,
 } from '../../ui/entity-editor-dialog/editor-mappers';
->>>>>>> origin/develop
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -92,10 +74,7 @@ import {
   selector: 'app-content-node-create-page',
   imports: [
     EntityEditorDialogComponent,
-<<<<<<< HEAD
-=======
     ErrorStateComponent,
->>>>>>> origin/develop
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -114,46 +93,30 @@ import {
     '(window:beforeunload)': 'onBeforeUnload($event)',
     'data-hide-course-header': '',
     'data-hide-course-nav': '',
-<<<<<<< HEAD
-=======
     // Like the challenge node page: the steps fit the window, so the course layout adds no
     // full-window height below them (that empty space made every step scroll).
     'data-fit-viewport': '',
->>>>>>> origin/develop
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ContentNodeCreatePageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
-<<<<<<< HEAD
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
-  private readonly facade = inject(CohortContextFacade);
-=======
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly facade = inject(CohortContextFacade);
   readonly permissions = inject(PermissionsService);
->>>>>>> origin/develop
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly marketCatalog = inject(CatalogManageService);
   private readonly contents = inject(CourseContentService);
   readonly store = inject(RoadmapStore);
-<<<<<<< HEAD
-=======
   private readonly drafts = inject(NodeDraftStorage);
->>>>>>> origin/develop
 
   /** Route `:cohortId`. */
   readonly cohortId = input.required<string>();
   /** Route `:sectionId`: the Courses section; absent for a unit that exists only in its roadmap. */
   readonly sectionId = input<string>();
-<<<<<<< HEAD
-  /** Query `nodeUnitId`: the roadmap unit the node goes into. */
-  readonly nodeUnitId = input<string>();
-=======
   readonly nodeId = input<string>();
   readonly resumeNodeDraft = input<string>();
   readonly resourceId = input<string>();
@@ -170,7 +133,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
   readonly group = input<string>();
   readonly prerequisiteId = input<string>();
   readonly prerequisiteKind = input<'node' | 'section'>();
->>>>>>> origin/develop
   /** Query `returnUrl`: the course page the teacher came from. */
   readonly returnUrl = input<string>();
 
@@ -182,14 +144,11 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
    * not have it (a subsection created a moment ago), the one of the Courses section in the route.
    */
   readonly unit = computed(() => {
-<<<<<<< HEAD
-=======
     const nodeId = this.nodeId();
     if (nodeId)
       return withSubsections(this.store.sections()).find(unit =>
         unit.activities.some(node => node.id === nodeId),
       );
->>>>>>> origin/develop
     const id = this.nodeUnitId();
     const byId = id ? this.store.sectionById(id) : undefined;
     if (byId) return byId;
@@ -205,10 +164,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
       (this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error') ||
       this.store.sectionSync().status === 'syncing',
   );
-<<<<<<< HEAD
-  readonly unitMissing = computed(() => !this.loading() && !this.unit());
-  readonly canWrite = this.facade.canWrite;
-=======
   readonly node = computed(() => this.unit()?.activities.find(node => node.id === this.nodeId()));
   readonly nodeMissing = computed(
     () => !!this.nodeId() && !this.loading() && (!this.node() || !isEditableActivity(this.node()!)),
@@ -238,7 +193,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
         !this.facade.error() &&
         !this.facade.isArchived()),
   );
->>>>>>> origin/develop
   readonly aiEnabled = computed(() => this.facade.cohort()?.aiEnabled !== false);
   readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
   readonly isAdmin = this.tokenStore.isAdmin;
@@ -247,21 +201,14 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
   /** The way back as an address with its query and its fragment, so the course opens where it was. */
-<<<<<<< HEAD
-  readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
-=======
   readonly backLink = computed(() => this.router.parseUrl(this.returnWithSelection()));
->>>>>>> origin/develop
 
   /** Courses section the files of the new reading are published in. */
   readonly courseSectionId = computed(() => this.sectionId() ?? this.unit()?.courseSectionId ?? '');
   readonly materials = computed(() => this.store.materialChoicesOf(this.unit()?.id ?? ''));
   readonly ruleOptions = computed(() => {
-<<<<<<< HEAD
-=======
     if (this.nodeId())
       return prerequisiteOptionsOf(this.store.sections(), this.store.connections(), this.nodeId()!);
->>>>>>> origin/develop
     const unitId = this.unit()?.id;
     return unitId
       ? prerequisiteOptionsForNewNode(this.store.sections(), this.store.connections(), unitId)
@@ -279,11 +226,8 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
 
   /** The node is being created: a second «Guardar» must not create it twice. */
   readonly saving = signal(false);
-<<<<<<< HEAD
-=======
   readonly saveError = signal('');
   readonly pendingTurnOff = signal<EditorResult | null>(null);
->>>>>>> origin/develop
   readonly pendingNavigation = signal<{ url: string } | null>(null);
   /** The resources are being deleted before leaving. */
   readonly removingResources = signal(false);
@@ -325,9 +269,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
       );
     });
     // This route has its own store: open the course, then read the files its unit can link.
-<<<<<<< HEAD
-    effect(() => this.store.ensureOpen(this.cohortId()));
-=======
     effect(() => {
       const cohortId = this.cohortId();
       const roadmapId = this.roadmapId();
@@ -338,7 +279,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
         if (group) this.store.selectGroup(group);
       });
     });
->>>>>>> origin/develop
     // A subsection created a moment ago has no unit yet: Courses is synced once to bring it in, as
     // the course page does before sending the teacher here.
     effect(() => {
@@ -349,8 +289,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.unit()) untracked(() => this.store.loadMaterials());
     });
-<<<<<<< HEAD
-=======
     effect(() => {
       const unit = this.unit();
       if (unit && this.resumeNodeDraft() === '1' && !this.draft()) {
@@ -358,7 +296,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
         if (draft) untracked(() => this.draft.set(draft));
       }
     });
->>>>>>> origin/develop
     // The window of availability is the whole step: show it open instead of a closed card.
     effect(() => {
       const editor = this.editor();
@@ -376,11 +313,7 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     const tabs = editor.tabs();
     const target = tabs.findIndex(tab => tab.id === id);
     if (target < 0) return;
-<<<<<<< HEAD
-    if (target > this.activeIndex() && !editor.canAdvance()) {
-=======
     if (!this.nodeId() && target > this.activeIndex() && !editor.canAdvance()) {
->>>>>>> origin/develop
       editor.nextStep();
       return;
     }
@@ -388,15 +321,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
   }
 
   /** Creates the node at the end of its unit, with the rule only if the teacher opened the rules. */
-<<<<<<< HEAD
-  onSave(result: EditorResult): void {
-    const unit = this.unit();
-    if (!unit || this.saving() || !result.title.trim()) return;
-    this.saving.set(true);
-    const done = (): void => {
-      this.saving.set(false);
-      this.leaveTo(this.exitUrl());
-=======
   onSave(result: EditorResult, confirmed = false): void {
     const unit = this.unit();
     if (!unit || this.saving() || !result.title.trim()) return;
@@ -444,7 +368,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
         tree.queryParams = { ...tree.queryParams, select: created.id };
       }
       this.leaveTo(this.router.serializeUrl(tree));
->>>>>>> origin/develop
     };
     const failed = (): void => this.saving.set(false);
     if (result.ruleIds === undefined) {
@@ -461,8 +384,6 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     }
   }
 
-<<<<<<< HEAD
-=======
   readonly turnOffMessage = computed(() =>
     this.store
       .requirersOf(this.nodeId() ?? '')
@@ -482,22 +403,14 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     return this.router.serializeUrl(tree);
   }
 
->>>>>>> origin/develop
   /** The editor already asked before discarding what was typed. */
   cancel(): void {
     if (this.saving()) return;
     if (this.sessionResources().length > 0) {
-<<<<<<< HEAD
-      this.pendingNavigation.set({ url: this.exitUrl() });
-      return;
-    }
-    this.leaveTo(this.exitUrl());
-=======
       this.pendingNavigation.set({ url: this.returnWithSelection() });
       return;
     }
     this.leaveTo(this.returnWithSelection());
->>>>>>> origin/develop
   }
 
   private leaveTo(url: string): void {

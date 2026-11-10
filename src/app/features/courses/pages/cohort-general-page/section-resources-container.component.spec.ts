@@ -612,36 +612,7 @@ describe('SectionResourcesContainerComponent', () => {
       expect(host.textContent).not.toContain('Repetir');
       expect(navigate).not.toHaveBeenCalledWith(
         ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
-<<<<<<< HEAD
-        {
-          queryParams: {
-            nodeId: passedNode.id,
-            nodeType: passedNode.type,
-            sectionId: 'unit-1',
-            livesPolicy: null,
-            nodeAllowedRetries: null,
-            nodeTimeLimitMinutes: null,
-            nodeUsesAi: null,
-            nodeAiRoles: null,
-            nodeDifficulty: null,
-          },
-        },
-=======
         expect.anything(),
-      );
-    });
-
-    it('sends the item effects the node allows to the introduction', () => {
-      prepareNode(false, { allowedItemEffects: ['ABSORB_FAILURE'] });
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      (fixture.nativeElement as HTMLElement)
-        .querySelector<HTMLButtonElement>('.node-title-link button')
-        ?.click();
-
-      expect(navigate.mock.calls[0][1]?.queryParams).toEqual(
-        expect.objectContaining({ itemEffects: 'ABSORB_FAILURE' }),
->>>>>>> origin/develop
       );
     });
 
@@ -668,24 +639,6 @@ describe('SectionResourcesContainerComponent', () => {
 
       titleButton?.click();
 
-<<<<<<< HEAD
-      expect(navigate).toHaveBeenCalledWith(
-        ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
-        {
-          queryParams: {
-            nodeId: passedNode.id,
-            nodeType: passedNode.type,
-            sectionId: 'unit-1',
-            livesPolicy: null,
-            nodeAllowedRetries: null,
-            nodeTimeLimitMinutes: null,
-            nodeUsesAi: null,
-            nodeAiRoles: null,
-            nodeDifficulty: null,
-          },
-        },
-      );
-=======
       const [commands, extras] = navigate.mock.calls[0];
       const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
       expect(commands).toEqual([
@@ -708,7 +661,6 @@ describe('SectionResourcesContainerComponent', () => {
       });
       // The list names itself as the origin, so the introduction and the attempt return to it.
       expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
->>>>>>> origin/develop
       expect(attempts.open).not.toHaveBeenCalled();
     });
 
@@ -727,25 +679,6 @@ describe('SectionResourcesContainerComponent', () => {
 
       fixture.componentInstance.openChallenge(node);
 
-<<<<<<< HEAD
-      expect(navigate).toHaveBeenCalledWith(
-        ['/courses', 'cohort-1', 'challenges', passedNode.challengeId, 'intro'],
-        {
-          queryParams: {
-            nodeId: node.id,
-            nodeType: node.type,
-            sectionId: 'unit-1',
-            livesPolicy: null,
-            nodeAllowedRetries: 0,
-            nodeTimeLimitMinutes: 20,
-            itemEffects: '',
-            nodeUsesAi: false,
-            nodeAiRoles: 'TUTOR',
-            nodeDifficulty: 'easy',
-          },
-        },
-      );
-=======
       const [commands, extras] = navigate.mock.calls[0];
       const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
       expect(commands).toEqual([
@@ -768,7 +701,6 @@ describe('SectionResourcesContainerComponent', () => {
         nodeDifficulty: 'easy',
       });
       expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
->>>>>>> origin/develop
     });
   });
 
@@ -1191,24 +1123,6 @@ describe('SectionResourcesContainerComponent', () => {
 
       fixture.componentInstance.openChallenge(bossNode);
 
-<<<<<<< HEAD
-      expect(navigate).toHaveBeenCalledWith(
-        ['/courses', 'cohort-1', 'challenges', 'challenge-boss', 'intro'],
-        {
-          queryParams: {
-            nodeId: 'node-boss',
-            nodeType: 'boss',
-            sectionId: 'unit-1',
-            livesPolicy: null,
-            nodeAllowedRetries: null,
-            nodeTimeLimitMinutes: null,
-            nodeUsesAi: null,
-            nodeAiRoles: null,
-            nodeDifficulty: null,
-          },
-        },
-      );
-=======
       const [commands, extras] = navigate.mock.calls[0];
       const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
       expect(commands).toEqual(['/courses', 'cohort-1', 'challenges', 'challenge-boss', 'intro']);
@@ -1224,7 +1138,6 @@ describe('SectionResourcesContainerComponent', () => {
         nodeDifficulty: null,
       });
       expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
->>>>>>> origin/develop
       // The introduction reads the modality the student is allowed to see: no staff read here.
       expect(read).not.toHaveBeenCalled();
       expect(attempts.open).not.toHaveBeenCalled();
@@ -1379,24 +1292,6 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
   it('sends a node without a pending attempt to its introduction, not to the Motor', () => {
     buttons()[0].click();
 
-<<<<<<< HEAD
-    expect(navigate).toHaveBeenCalledWith(
-      ['/courses', 'cohort-1', 'challenges', 'challenge-a', 'intro'],
-      {
-        queryParams: {
-          nodeId: 'a',
-          nodeType: 'practical-challenge',
-          sectionId: 'unit-1',
-          livesPolicy: null,
-          nodeAllowedRetries: null,
-          nodeTimeLimitMinutes: null,
-          nodeUsesAi: null,
-          nodeAiRoles: null,
-          nodeDifficulty: null,
-        },
-      },
-    );
-=======
     const [commands, extras] = navigate.mock.calls[0];
     const query = (extras?.queryParams ?? {}) as Record<string, unknown>;
     expect(commands).toEqual(['/courses', 'cohort-1', 'challenges', 'challenge-a', 'intro']);
@@ -1412,7 +1307,6 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
       nodeDifficulty: null,
     });
     expect(query['returnUrl']).toEqual(expect.stringContaining('#section-unit-1'));
->>>>>>> origin/develop
     http.expectNone(req => req.url.endsWith('/eligibility'));
     http.expectNone(intentos);
   });
@@ -1472,13 +1366,9 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     });
     fixture.detectChanges();
 
-<<<<<<< HEAD
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
-=======
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Se habilita cuando te quedes sin vidas',
     );
->>>>>>> origin/develop
   });
 });
 

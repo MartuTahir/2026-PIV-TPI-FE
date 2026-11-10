@@ -18,15 +18,18 @@
         [scope]="mine"
         [spentByKey]="spentByKey()"
         (changed)="myKeys?.reload()"
-<<<<<<< HEAD
-=======
         (goToModels)="goToModels()"
->>>>>>> origin/develop
       />
-    } @else if (isAdmin()) {
-      <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
-    } @else if (courseScope.kind === 'course') {
-      <app-course-ai-panel [courseId]="courseScope.courseId" />
+    } @else {
+      @if (courseScope.kind === 'course') {
+        <!-- The admin changed the evaluator: both the teacher and the admin see it on the models tab. -->
+        <app-evaluator-change-notice-host [courseId]="courseScope.courseId" />
+      }
+      @if (isAdmin()) {
+        <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
+      } @else if (courseScope.kind === 'course') {
+        <app-course-ai-panel [courseId]="courseScope.courseId" />
+      }
     }
   } @else {
     <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">

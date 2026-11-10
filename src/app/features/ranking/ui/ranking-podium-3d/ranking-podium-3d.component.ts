@@ -40,10 +40,10 @@ import type { RankingPodiumListRow, RankingPodiumStageStep } from './ranking-pod
 /** The longest the stage waits for its figures before it shows what it has. */
 const STAGE_SETTLE_LIMIT_MS = 15000;
 
-const MEDAL_EMOJI: Record<RankingPodiumStageStep['tier'], string> = {
-  gold: '🥇',
-  silver: '🥈',
-  bronze: '🥉',
+const MEDAL_EMOJI: Readonly<Record<number, string | undefined>> = {
+  1: '🥇',
+  2: '🥈',
+  3: '🥉',
 };
 
 const BADGE_TONE: Record<RankingPodiumStageStep['tier'], 'gold' | 'secondary' | 'neutral'> = {
@@ -249,10 +249,7 @@ export class RankingPodium3dComponent {
       this.scene?.dispose();
       this.scene = null;
     });
-<<<<<<< HEAD
-=======
     this.onScoreVisibility();
->>>>>>> origin/develop
     document.addEventListener('visibilitychange', this.onScoreVisibility);
   }
 
@@ -299,10 +296,7 @@ export class RankingPodium3dComponent {
 
   private async enableMusic(): Promise<void> {
     const enabled = await this.score.enable();
-<<<<<<< HEAD
-=======
     if (enabled === undefined) return;
->>>>>>> origin/develop
     if (this.destroyed || !this.presentation()) {
       this.score.stop();
       return;

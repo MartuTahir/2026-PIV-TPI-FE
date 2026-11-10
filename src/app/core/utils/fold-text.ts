@@ -1,13 +1,4 @@
 /**
-<<<<<<< HEAD
- * Lower case without accents, so "programacion" finds "Programación": the way every local search of
- * the app compares texts.
- * @param text the text to compare
- * @returns the same text, lower case and without diacritics
- */
-export function foldText(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-=======
  * Lower case without accents or other combining marks and without surrounding spaces, so
  * "  Programación " finds "programacion": the way every local search of the app compares texts.
  *
@@ -17,5 +8,4 @@ export function foldText(text: string): string {
  */
 export function foldText(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
->>>>>>> origin/develop
 }

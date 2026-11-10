@@ -7,8 +7,6 @@
   min-width: 0;
 }
 
-<<<<<<< HEAD
-=======
 .panel-search-row {
   display: flex;
   align-items: flex-end;
@@ -20,7 +18,6 @@
   flex: 1 1 auto;
 }
 
->>>>>>> origin/develop
 .panel-actions {
   display: flex;
   flex-wrap: wrap;

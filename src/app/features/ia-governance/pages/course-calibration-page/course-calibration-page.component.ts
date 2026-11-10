@@ -84,22 +84,10 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
     TPipe,
   ],
   template: `
-<<<<<<< HEAD
-    <main class="calibration-page" aria-labelledby="calibration-heading">
-      <header class="page-header">
-        <div class="header-titles">
-          <h1 id="calibration-heading" class="page-title">
-            {{ 'iaGovernance.calibration.title' | t }}
-          </h1>
-          <p class="course-name">{{ courseName() }}</p>
-        </div>
-        @if (canSeeAlerts()) {
-=======
     <!-- ui-review: \`title\` here is the input of app-page, not the native attribute. -->
     <app-page [title]="'iaGovernance.calibration.title' | t" [subtitle]="courseName()">
       @if (canSeeAlerts()) {
         <div actions>
->>>>>>> origin/develop
           <a
             genericButton
             variant="ghost"
@@ -109,15 +97,6 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
           >
             {{ 'iaGovernance.calibration.seeAll' | t }}
           </a>
-<<<<<<< HEAD
-        }
-      </header>
-
-      @if (calibrationResource.isLoading()) {
-        <div class="state-container" role="status" aria-live="polite">
-          <generic-spinner [label]="'iaGovernance.calibration.loading' | t" />
-=======
->>>>>>> origin/develop
         </div>
       }
 
@@ -161,25 +140,6 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         </div>
       } @else if (calibration()) {
         @let data = calibration()!;
-<<<<<<< HEAD
-        <section
-          class="calibration-card"
-          [attr.aria-label]="'iaGovernance.calibration.cardAria' | t"
-        >
-          <div class="status-row">
-            <generic-badge
-              [tone]="statusView().tone"
-              [appearance]="statusView().appearance"
-              size="sm"
-              [attr.aria-label]="
-                'iaGovernance.calibration.statusAria' | t: { status: statusLabel() }
-              "
-            >
-              {{ statusLabel() }}
-            </generic-badge>
-            <span class="course-status">{{ courseStatusLabel() }}</span>
-          </div>
-=======
         <generic-card padding="md">
           <section
             class="calibration-card"
@@ -198,7 +158,6 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
               </generic-badge>
               <span class="course-status">{{ courseStatusLabel() }}</span>
             </div>
->>>>>>> origin/develop
 
             <dl class="facts">
               <div class="fact">
