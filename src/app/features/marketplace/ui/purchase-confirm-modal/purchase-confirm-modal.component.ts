@@ -97,7 +97,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                     <path class="check-tick" d="M15 27 l7.5 7.5 L37 19" pathLength="1" />
                   </svg>
                   <h3 class="tpi-offer-name">{{ done.name }}</h3>
-                  <p>{{ 'marketplace.shop.purchaseSuccessDetail' | t: { name: done.name } }}</p>
+                  <p>{{ successDetailKey() | t: { name: done.name } }}</p>
                 </div>
               } @else if (processing()) {
                 <div class="result" role="status" aria-live="polite" aria-atomic="true">
@@ -212,6 +212,13 @@ export class PurchaseConfirmModalComponent {
       this.success() ? 'marketplace.shop.purchaseSuccessTitle' : 'marketplace.shop.confirmPurchase',
     );
   });
+
+  /** AI credits do not go to the inventory: LLM adds them to the student's AI credits afterwards. */
+  protected readonly successDetailKey = computed(() =>
+    this.offer()?.itemType === 'AI_CREDITS'
+      ? 'marketplace.shop.purchaseSuccessAiCredits'
+      : 'marketplace.shop.purchaseSuccessDetail',
+  );
 
   protected readonly mood = computed<MascotMood>(() => {
     if (this.success()) {

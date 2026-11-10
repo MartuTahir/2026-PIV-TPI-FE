@@ -7,6 +7,7 @@ import type {
 /** Configuration the market sends for each item type, enough for the roadmap to read the effect. */
 function configurationOf(itemType: ItemType): CatalogOfferConfiguration {
   if (itemType === 'LIFE') return { itemType, livesGranted: 1 };
+  if (itemType === 'AI_CREDITS') return { itemType, creditsQuantity: 50 };
   if (itemType === 'SHIELD')
     return { itemType, charges: 1, applicableChallenges: 'ALL', usableInExams: true };
   return { itemType, multiplier: 2, boostMode: 'PER_EXAM', attempts: 1 };

@@ -16,6 +16,7 @@ export const ROADMAP_HELP_TOPICS: Readonly<
       'roadmap.help.nodeName.step2',
       'roadmap.help.nodeName.step3',
     ],
+    staffKey: 'roadmap.help.nodeName.staff',
   },
   requirementsPicker: {
     id: 'requirementsPicker',
@@ -25,6 +26,7 @@ export const ROADMAP_HELP_TOPICS: Readonly<
       'requirementsPicker.help.requirements.step2',
       'requirementsPicker.help.requirements.step3',
     ],
+    staffKey: 'requirementsPicker.help.requirements.staff',
   },
   combineRequirements: {
     id: 'combineRequirements',
@@ -34,6 +36,7 @@ export const ROADMAP_HELP_TOPICS: Readonly<
       'requirementsPicker.help.combine.step2',
       'requirementsPicker.help.combine.step3',
     ],
+    staffKey: 'requirementsPicker.help.combine.staff',
   },
   multipleRoadmaps: {
     id: 'multipleRoadmaps',

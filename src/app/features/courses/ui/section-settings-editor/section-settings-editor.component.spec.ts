@@ -126,15 +126,33 @@ describe('SectionSettingsEditorComponent', () => {
     expect(saved.mock.calls[0][0].settings.presentation.displayStyle).toBe('PAINTED');
   });
 
-  it('puts the section color back to the default one', () => {
-    const component = fixture.componentInstance;
-    component.accentColor.set('#FF0000');
-    expect(component.isDefaultAccent()).toBe(false);
+  function resetColorButton(): HTMLButtonElement {
+    const host = (fixture.nativeElement as HTMLElement).querySelector(
+      '.color-field generic-button',
+    );
+    const button = host?.querySelector('button');
+    if (!button) throw new Error('Missing reset color button');
+    return button;
+  }
 
-    component.resetAccentColor();
+  it('puts the section color back to the default one from its button', () => {
+    const component = fixture.componentInstance;
+    component.accentColor.set('#f97316');
+    fixture.detectChanges();
+    expect(resetColorButton().disabled).toBe(false);
+
+    resetColorButton().click();
+    fixture.detectChanges();
 
     expect(component.accentColor()).toBe(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
-    expect(component.isDefaultAccent()).toBe(true);
+    expect(resetColorButton().disabled).toBe(true);
+  });
+
+  it('offers no color to remove while the section keeps the default one', () => {
+    fixture.componentInstance.accentColor.set(DEFAULT_SECTION_SETTINGS.presentation.accentColor);
+    fixture.detectChanges();
+
+    expect(resetColorButton().disabled).toBe(true);
   });
 
   it('allows picking MARKDOWN format and emits it in settings', () => {

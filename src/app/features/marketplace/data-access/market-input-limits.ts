@@ -9,6 +9,10 @@ import { MAX_OFFER_COIN_PRICE } from './offer-price';
 export const MAX_ITEM_CHARGES = 99;
 export const MAX_ITEM_LIVES = 10;
 export const MAX_ITEM_ATTEMPTS = 99;
+/** tpi-market sells AI credits in packages of a multiple of 10 (`ValidOfferConfigurationValidator`). */
+export const AI_CREDITS_STEP = 10;
+/** Front-end ceiling of one AI credits package; LLM still checks it against the pool's package. */
+export const MAX_AI_CREDITS_PACKAGE = 10000;
 /** Same ceiling as an auction: 14 days. */
 export const MAX_BOOST_DURATION_MINUTES = 20160;
 export const MAX_BOOST_MULTIPLIER = 10;
@@ -28,6 +32,7 @@ export const DECIMAL_CHAR = /[0-9.,]/;
 export const MARKET_FIELD_LENGTH = {
   charges: String(MAX_ITEM_CHARGES).length,
   lives: String(MAX_ITEM_LIVES).length,
+  aiCredits: String(MAX_AI_CREDITS_PACKAGE).length,
   attempts: String(MAX_ITEM_ATTEMPTS).length,
   boostDuration: String(MAX_BOOST_DURATION_MINUTES).length,
   /** `10.00` */

@@ -238,10 +238,13 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         });
   });
 
-  /** Lives cannot be auctioned (tpi-market rejects them), so they are not offered. */
+  /**
+   * Lives cannot be auctioned (tpi-market rejects them), so they are not offered. AI credits lots
+   * wait for `market.ai-credits.auctions.enabled`, a later phase of B8 that the front does not see.
+   */
   readonly templateOptions = computed((): AuctionTemplateOption[] =>
     (this.templates.error() ? [] : (this.templates.value() ?? []))
-      .filter(template => template.itemType !== 'LIFE')
+      .filter(template => template.itemType !== 'LIFE' && template.itemType !== 'AI_CREDITS')
       .map(template => ({
         templateId: template.templateId,
         itemType: template.itemType,

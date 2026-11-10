@@ -194,7 +194,7 @@ function showcaseLayout(
 }
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
-const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
+const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
 
 /** The sorts of the menu, the same as the professor's catalog and in its order. */
 const SORT_VALUES = ['recent', 'sold', 'priceAsc', 'priceDesc', 'name'] as const;
@@ -646,16 +646,22 @@ export class CatalogPageComponent {
     ),
   );
 
-  /** Each type with how many published offers it has, whatever the other filters say. */
+  /**
+   * Each type with how many published offers it has, whatever the other filters say. AI credits
+   * only show once the course sells some (or the filter is on): Mercado sells them behind a flag.
+   */
   readonly typeOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
-    return TYPE_VALUES.map((value, index) => {
+    return TYPE_VALUES.flatMap((value, index) => {
       const total = this.typeTotals[index];
       const count = total.hasValue() ? total.value().page.totalElements : 0;
-      return {
-        value,
-        label: `${this.i18n.t(`marketplace.catalog.types.${value}`)} (${count})`,
-      };
+      if (value === 'AI_CREDITS' && count === 0 && this.typeFilter() !== value) return [];
+      return [
+        {
+          value,
+          label: `${this.i18n.t(`marketplace.catalog.types.${value}`)} (${count})`,
+        },
+      ];
     });
   });
   private readonly offersArea = viewChild<ElementRef<HTMLElement>>('offersArea');
@@ -847,10 +853,17 @@ export class CatalogPageComponent {
     return { offer, view: this.purchaseViewFor(offer) };
   });
 
-  /** The tracking bar has an order to show; a confirmed one says nothing there (its success step does). */
+  /**
+   * The tracking bar has an order to show; a confirmed one says nothing there (its success step
+   * does), unless it bought AI credits that LLM has not delivered yet, or never will.
+   */
   protected readonly showsTrackedOrder = computed(() => {
     const event = this.tracking.event();
-    return !!event && event.status !== 'CONFIRMED';
+    return (
+      !!event &&
+      (event.status !== 'CONFIRMED' ||
+        (!!event.awaitsAiCredits && event.aiCreditsDelivery !== 'DELIVERED'))
+    );
   });
 
   readonly isCancellingOrder = signal(false);
@@ -1032,6 +1045,7 @@ export class CatalogPageComponent {
             offerId: offer.id,
             status: order.status as OrderStatus,
             createdAt: order.createdAt,
+            awaitsAiCredits: offer.itemType === 'AI_CREDITS',
           });
         },
         error: (error: unknown) => {

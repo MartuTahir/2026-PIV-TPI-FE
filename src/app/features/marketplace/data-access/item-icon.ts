@@ -58,10 +58,12 @@ export const MAX_ICON_SHAPE: Readonly<Record<ItemType, number>> = {
   LIFE: 3,
   BOOST_XP: 3,
   BOOST_COINS: 3,
+  // The kit draws one AI token whatever the tier.
+  AI_CREDITS: 1,
 };
 
 /** Kit colour that looks like each type's own artwork, so the picker leaves it out. */
-const LOOKALIKE_VARIANT: Readonly<Record<ItemType, ItemIconVariant>> = {
+const LOOKALIKE_VARIANT: Readonly<Partial<Record<ItemType, ItemIconVariant>>> = {
   SHIELD: 'azure',
   LIFE: 'crimson',
   BOOST_XP: 'amethyst',
@@ -73,6 +75,7 @@ const KIT_KINDS = {
   LIFE: 'heart',
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
+  AI_CREDITS: 'ai-token',
 } as const satisfies Record<ItemType, string>;
 
 function clampShape(value: number, max: number): number {
@@ -98,6 +101,8 @@ export function derivedIconShape(itemType: ItemType, config?: ItemIconStrength |
       const multiplier = config?.multiplier ?? 1;
       return multiplier <= 1.25 ? 1 : multiplier <= 1.75 ? 2 : 3;
     }
+    case 'AI_CREDITS':
+      return 1;
   }
 }
 

@@ -22,6 +22,7 @@ export const ADMIN_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.backoffice.home.help.academicRisk.step2',
       'admin.backoffice.home.help.academicRisk.step3',
     ],
+    staffKey: 'admin.backoffice.home.help.academicRisk.staff',
   },
   attentionQueue: {
     id: 'attentionQueue',
@@ -31,6 +32,7 @@ export const ADMIN_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.backoffice.home.help.attentionQueue.step2',
       'admin.backoffice.home.help.attentionQueue.step3',
     ],
+    staffKey: 'admin.backoffice.home.help.attentionQueue.staff',
   },
   recentChanges: {
     id: 'recentChanges',
@@ -40,6 +42,7 @@ export const ADMIN_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.backoffice.home.help.recentChanges.step2',
       'admin.backoffice.home.help.recentChanges.step3',
     ],
+    staffKey: 'admin.backoffice.home.help.recentChanges.staff',
   },
   courseSatisfaction: {
     id: 'courseSatisfaction',
@@ -49,6 +52,7 @@ export const ADMIN_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.backoffice.home.help.courseSatisfaction.step2',
       'admin.backoffice.home.help.courseSatisfaction.step3',
     ],
+    staffKey: 'admin.backoffice.home.help.courseSatisfaction.staff',
   },
   dataFreshness: {
     id: 'dataFreshness',
@@ -58,5 +62,6 @@ export const ADMIN_DASHBOARD_HELP_TOPICS: Readonly<
       'admin.backoffice.home.help.dataFreshness.step2',
       'admin.backoffice.home.help.dataFreshness.step3',
     ],
+    staffKey: 'admin.backoffice.home.help.dataFreshness.staff',
   },
 };

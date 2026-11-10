@@ -272,6 +272,8 @@ export class GoalCardComponent {
         return 'xp-boost';
       case 'BOOST_COINS':
         return 'coins-boost';
+      case 'AI_CREDITS':
+        return 'ai-token';
       default:
         return null;
     }

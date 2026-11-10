@@ -21,7 +21,11 @@ describe('PROFILE_HELP_TOPICS', () => {
 
   for (const topic of topics) {
     it(`has the texts of "${topic.id}" in Spanish and English`, () => {
-      for (const key of [topic.titleKey, ...topic.stepKeys]) {
+      for (const key of [
+        topic.titleKey,
+        ...topic.stepKeys,
+        ...(topic.staffKey ? [topic.staffKey] : []),
+      ]) {
         expect(typeof lookup(es, key)).toBe('string');
         expect(typeof lookup(en, key)).toBe('string');
       }
