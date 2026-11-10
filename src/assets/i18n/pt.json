@@ -15645,6 +15645,7 @@
         "institutionalDomain": "Domínios institucionais",
         "language": "Idioma padrão",
         "timeZone": "Fuso horário oficial",
+        "viewMode": "Modo de visualização padrão",
         "date": "Data e hora",
         "number": "Números",
         "period": "Período padrão dos relatórios",

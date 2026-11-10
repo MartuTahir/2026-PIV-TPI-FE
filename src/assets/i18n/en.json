@@ -15645,6 +15645,7 @@
         "institutionalDomain": "Institutional domains",
         "language": "Default language",
         "timeZone": "Official time zone",
+        "viewMode": "Default view mode",
         "date": "Date and time",
         "number": "Numbers",
         "period": "Default report period",

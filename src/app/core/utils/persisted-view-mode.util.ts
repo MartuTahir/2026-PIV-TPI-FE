@@ -1,5 +1,7 @@
 import { ViewMode } from '@2026-p4-fe/ui';
 
+export type { ViewMode };
+
 /** Storage key where the user's/admin's default view mode preference is saved. */
 export const DEFAULT_VIEW_MODE_STORAGE_KEY = 'tpi.view.defaultMode';
 
