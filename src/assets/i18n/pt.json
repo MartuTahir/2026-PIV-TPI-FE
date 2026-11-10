@@ -10623,6 +10623,7 @@
     "role": {
       "BACKEND": "Executa como backend",
       "FRONTEND": "Executa como frontend",
+      "PERSISTENCE": "Guarda os dados em um banco em memória",
       "INLINE": "Resolvido no navegador"
     },
     "function": {
@@ -12858,6 +12859,7 @@
         "lede": "Cada key leva um saldo aproximado: o que foi carregado menos o custo dos tokens usados desde a última correção. É informativo e não corta nenhuma chamada. As keys pessoais de cada docente não são listadas. O gasto do período é o que cada key usou entre as datas escolhidas; cada provedor soma o das suas keys.",
         "tableCaption": "Saldo aproximado de cada chave global e de curso",
         "empty": "Não há keys globais ou de curso ativas.",
+        "noResults": "Não há keys que coincidam com a busca.",
         "notLoaded": "Sem carregar",
         "topUp": "Adicionar saldo",
         "correct": "Corrigir saldo",
@@ -19803,7 +19805,7 @@
       "presentationHint": "Aparência e comportamento do bloco dentro do curso.",
       "design": "Layout",
       "accentColor": "Cor da seção",
-      "accentColorReset": "Remover a cor da seção",
+      "accentColorReset": "Remover cor",
       "collapsible": "Permitir recolher a seção",
       "collapsedByDefault": "Comece a dobrar",
       "showDescription": "Mostrar resumo",
@@ -23153,10 +23155,6 @@
         "enabled": "Ativada",
         "disabled": "Desativada",
         "enable": "Ativar {{ name }}",
-        "save": "Salvar metas e sequências",
-        "saving": "Salvando metas e sequências…",
-        "saved": "Configurações de metas e sequências salvas.",
-        "discard": "Descartar alterações",
         "errorTitle": "Não foi possível salvar ou carregar as configurações"
       },
       "validation": {
@@ -38366,7 +38364,7 @@
           "csharp": "Linguagem de servidor do .NET; pode levar um frontend quando a plataforma o publica.",
           "angular": "Interface web em TypeScript; precisa de um backend que a sirva.",
           "h2": "Banco de dados em memória para uma aplicação Java.",
-          "sql-query": "Desafio de consulta: é a tecnologia da modalidade «Consulta SQL» e é escolhida sozinha."
+          "sql-query": "Desafio de consulta: é a tecnologia da modalidade «Consulta SQL» e é escolhida sem outras tecnologias."
         },
         "inlineTechnologies": {
           "default": "Linguagem do arquivo que o aluno lê; não é executado.",

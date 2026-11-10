@@ -66,7 +66,7 @@
     [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
     [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
     [class.painted]="section().settings.presentation.displayStyle === 'PAINTED'"
-    [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
+    [style.--section-accent]="accentColor() ? (accentColor() | visionColor) : null"
   >
     <!-- ui-kit#397: Forward the Alt+Arrow reorder shortcut metadata to the focusable toggle. -->
     <generic-disclosure
