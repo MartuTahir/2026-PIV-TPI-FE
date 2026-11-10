@@ -39421,7 +39421,7 @@
       },
       "llm-providers": {
         "title": "LLM providers",
-        "goal": "connect the companies that offer the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+        "goal": "connect the companies that offer the AI models your organization uses, such as OpenAI, Anthropic or Groq.",
         "location": "Backoffice › AI › LLM providers",
         "tip": "Keys are kept in a secure vault and loaded only once: after that, only part of them is shown. If the vault does not respond, you can see the providers but not add or change keys.",
         "areas": {

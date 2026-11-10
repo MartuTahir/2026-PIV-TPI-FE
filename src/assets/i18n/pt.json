@@ -39421,7 +39421,7 @@
       },
       "llm-providers": {
         "title": "Fornecedores LLM",
-        "goal": "conectar as empresas que oferecem os modelos de IA que a plataforma usa, como OpenAI, Anthropic ou Groq.",
+        "goal": "conectar as empresas que oferecem os modelos de IA que a sua organização usa, como OpenAI, Anthropic ou Groq.",
         "location": "Backoffice › IA › Fornecedores LLM",
         "tip": "As chaves ficam num cofre seguro e são carregadas uma única vez: depois só aparece uma parte delas. Se o cofre não responde, você pode ver os fornecedores, mas não adicionar nem mudar chaves.",
         "areas": {
