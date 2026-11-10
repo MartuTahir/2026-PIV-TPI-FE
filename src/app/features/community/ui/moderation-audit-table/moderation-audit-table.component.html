@@ -151,8 +151,10 @@
       [nextLabel]="'community.moderation.audit.pagination.next' | t"
       [pageLabel]="'community.moderation.audit.pagination.page' | t"
       [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizeOptions"
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
+      (pageSizeChange)="pageSizeChange.emit($event)"
     />
   }
 }

@@ -278,6 +278,52 @@ describe('ModerationAuditTableComponent', () => {
     expect(host.querySelector('generic-pagination')).not.toBeNull();
   });
 
+  describe('pager', () => {
+    function renderPager(page: number): void {
+      fixture.componentRef.setInput('items', [item()]);
+      fixture.componentRef.setInput('total', 25);
+      fixture.componentRef.setInput('pageSize', 10);
+      fixture.componentRef.setInput('page', page);
+      fixture.detectChanges();
+    }
+
+    function sizeSelect(): HTMLSelectElement {
+      const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
+      if (!select) throw new Error('Page size select not rendered');
+      return select;
+    }
+
+    it('offers 10, 12 and 20 per page, with the current size selected', () => {
+      renderPager(0);
+
+      expect([...sizeSelect().options].map(option => option.value)).toEqual(['10', '12', '20']);
+      expect(sizeSelect().value).toBe('10');
+    });
+
+    it('emits pageSizeChange with the size picked in the select', () => {
+      renderPager(1);
+      const sizes: number[] = [];
+      component.pageSizeChange.subscribe(size => sizes.push(size));
+
+      sizeSelect().value = '20';
+      sizeSelect().dispatchEvent(new Event('change'));
+
+      expect(sizes).toEqual([20]);
+    });
+
+    it('still emits pageChange when the moderator moves to another page', () => {
+      renderPager(0);
+      const pages: number[] = [];
+      component.pageChange.subscribe(page => pages.push(page));
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+        .find(button => button.textContent?.trim() === '2')
+        ?.click();
+
+      expect(pages).toEqual([1]);
+    });
+  });
+
   it('computes correct target link for posts', () => {
     fixture.componentRef.setInput('cohortId', 'c-1');
     const link = component.targetLink(

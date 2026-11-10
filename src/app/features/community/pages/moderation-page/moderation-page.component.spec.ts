@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal, type Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import { provideRouter, Router, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable } from 'rxjs';
@@ -28,6 +28,7 @@ import { CommunityCohortLoader } from '../../data-access/community-cohort-loader
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
+import { ModerationAuditTableComponent } from '../../ui/moderation-audit-table/moderation-audit-table.component';
 import { ModerationPageComponent } from './moderation-page.component';
 import { ModeratorsPanelComponent } from './moderators-panel/moderators-panel.component';
 
@@ -606,6 +607,26 @@ describe('ModerationPageComponent', () => {
     expect(host.querySelector('generic-pagination')).not.toBeNull();
   });
 
+  it('asks for the first page with the size the moderator picks in the pager', () => {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 24 });
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+      .find(button => button.getAttribute('aria-label') === 'Página siguiente')
+      ?.click();
+    fixture.detectChanges();
+    const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
+
+    expect([...(select?.options ?? [])].map(option => option.value)).toEqual(['10', '12', '20']);
+    expect(select?.value).toBe('10');
+    select!.value = '20';
+    select!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(pageQuery()?.page).toBe(0);
+    expect(pageQuery()?.size).toBe(20);
+  });
+
   it('warns that an archived community takes no decisions, and drops the actions', () => {
     grant({ isReadOnly: true });
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
@@ -1120,6 +1141,38 @@ describe('ModerationPageComponent', () => {
       expect(host.querySelector<HTMLInputElement>('generic-search-field input')?.value).toBe('');
       expect(auditQuery()?.search).toBeUndefined();
       expect(pageQuery()?.search).toBe('spam');
+    });
+  });
+
+  describe('audit pager', () => {
+    function auditTable(): ModerationAuditTableComponent {
+      grant();
+      tabSelector('AUDIT').click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(ModerationAuditTableComponent))
+        .componentInstance as ModerationAuditTableComponent;
+    }
+
+    it('asks for the first page of the audit with the size the moderator picks', () => {
+      const table = auditTable();
+      table.pageChange.emit(2);
+      fixture.detectChanges();
+
+      table.pageSizeChange.emit(20);
+      fixture.detectChanges();
+
+      expect(auditQuery()?.page).toBe(0);
+      expect(auditQuery()?.size).toBe(20);
+    });
+
+    it('still asks for the audit page the moderator moves to', () => {
+      const table = auditTable();
+
+      table.pageChange.emit(2);
+      fixture.detectChanges();
+
+      expect(auditQuery()?.page).toBe(2);
+      expect(auditQuery()?.size).toBe(10);
     });
   });
 });

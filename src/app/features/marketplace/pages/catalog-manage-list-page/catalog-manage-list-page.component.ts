@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -38,6 +39,12 @@ import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
 import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.marketplace.cohorts';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
@@ -303,7 +310,13 @@ export class CatalogManageListPageComponent {
   /** Which cohorts a professor sees: the route's status decides where it starts. */
   readonly scope = linkedSignal<string>(() => (this.status() === 'ACTIVE' ? 'active' : 'all'));
 
-  readonly view = signal<ViewMode>('cards');
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
+
+  constructor() {
+    effect(() => {
+      persistViewMode(VIEW_KEY, this.view());
+    });
+  }
 
   /** The cards page whole rows of the grid, the list ten rows; the pick survives a resize. */
   private readonly sizing = injectMarketPageSizing(() => this.view(), LIST_PAGE_SIZE, COHORTS_GRID);

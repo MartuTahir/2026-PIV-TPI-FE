@@ -41,6 +41,10 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
+import {
   LlmScope,
   needsKey,
   NewProvider,
@@ -112,11 +116,7 @@ function savedOrder(scope: string): readonly string[] {
 }
 
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_KEY, 'cards');
 }
 
 /**
@@ -458,11 +458,7 @@ export class LlmProvidersPanelComponent {
   setMode(mode: ViewMode): void {
     this.closePanels();
     this.mode.set(mode);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // The preference is a convenience: without storage the default view is used.
-    }
+    persistViewMode(VIEW_KEY, mode);
   }
 
   openAdd(): void {

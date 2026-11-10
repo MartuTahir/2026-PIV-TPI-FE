@@ -121,10 +121,21 @@ export interface TagResponse {
   usageCount: number;
 }
 
+/**
+ * Format of the body of a question, resolution or answer. `contentMarkdown` keeps its name for
+ * compatibility; this value says how to read it.
+ */
+export type PostContentFormat = 'MARKDOWN' | 'HTML';
+
+/** Format of a comment body: `TEXT` for those written before formats existed. */
+export type CommentContentFormat = 'MARKDOWN' | 'TEXT';
+
 /** Body of `POST /forums/{forumId}/posts` (HU-C2.2, HU-C7.1). */
 export interface CreatePostRequest {
   title: string;
   contentMarkdown: string;
+  /** Omitted means `MARKDOWN`. */
+  contentFormat?: PostContentFormat;
   tags: string[];
   postType: PostType;
   challengeId?: string | null;
@@ -140,6 +151,8 @@ export interface PostResponse {
   challengeId: string | null;
   title: string;
   contentMarkdown: string;
+  /** Absent or `null` reads as `MARKDOWN`. */
+  contentFormat?: PostContentFormat | null;
   status: PostStatus;
   score: number;
   answersCount: number;
@@ -227,6 +240,11 @@ export interface PostComment {
   authorUserId: string;
   author: PostAuthor;
   contentText: string | null;
+  /**
+   * How to read `contentText`. `null` when the body is masked; absent or `null` on a visible
+   * comment reads as `TEXT` (older comments).
+   */
+  contentFormat?: CommentContentFormat | null;
   attachments?: PostAttachment[];
   isHidden: boolean;
   isDeleted: boolean;
@@ -239,6 +257,8 @@ export const MAX_COMMENT_LENGTH = 1000;
 /** Body of `POST /posts/{postId}/comments` and `POST /answers/{answerId}/comments`. */
 export interface CreateCommentRequest {
   contentText: string;
+  /** Comments are written in Markdown; omitted means `MARKDOWN`. */
+  contentFormat?: 'MARKDOWN';
 }
 
 export interface ThreadAnswer {
@@ -247,6 +267,8 @@ export interface ThreadAnswer {
   authorUserId: string;
   author: PostAuthor;
   contentMarkdown: string | null;
+  /** `null` when the body is masked; absent or `null` on a visible answer reads as `MARKDOWN`. */
+  contentFormat?: PostContentFormat | null;
   score: number;
   upvotesCount: number;
   downvotesCount: number;
@@ -330,6 +352,8 @@ export interface PostDetail {
   challengeId?: string | null;
   title: string;
   contentMarkdown: string | null;
+  /** `null` when the body is masked; absent or `null` on a visible post reads as `MARKDOWN`. */
+  contentFormat?: PostContentFormat | null;
   status: PostStatus;
   canonicalPostId?: string | null;
   /** Original question this one duplicates, or `null`/absent when it is not a duplicate. */
@@ -359,6 +383,8 @@ export interface PostDetail {
 
 export interface CreateAnswerRequest {
   contentMarkdown: string;
+  /** Omitted means `MARKDOWN`. */
+  contentFormat?: PostContentFormat;
 }
 
 /** Body of PATCH /api/community/posts/{postId}. */
@@ -366,12 +392,16 @@ export interface UpdatePostRequest {
   title?: string;
   tags?: string[];
   contentMarkdown?: string;
+  /** Sent with the body, so a new text keeps the format it is written in. */
+  contentFormat?: PostContentFormat;
   reason?: string;
 }
 
 /** Body of PATCH /api/community/answers/{answerId}. */
 export interface UpdateAnswerRequest {
   contentMarkdown?: string;
+  /** Sent with the body, so a new text keeps the format it is written in. */
+  contentFormat?: PostContentFormat;
   reason?: string;
 }
 
@@ -519,6 +549,12 @@ export const MODERATION_PAGE_SIZE = 10;
 
 /** Audit records shown per page of the moderation audit table. */
 export const MODERATION_AUDIT_PAGE_SIZE = 10;
+
+/**
+ * Sizes the pagers of the moderation tables offer (reports, audit and moderators history),
+ * following the kit standard; each table starts on its own default size.
+ */
+export const COMMUNITY_TABLE_PAGE_SIZES = [10, 12, 20] as const;
 
 // --- Moderation audit (HU-C6.6) ----------------------------------------------------
 

@@ -60,6 +60,16 @@ describe('zone islands of the archipelago (HU-58)', () => {
     expect(island.selection.visible).toBe(false);
   });
 
+  it('dresses the portal in the style of the biome', () => {
+    const at = { x: 30, z: 0, angle: 0 };
+    const unit = { x: 24, z: 0 };
+    const ice = (biome: 'snow' | 'meadow'): unknown =>
+      buildZoneIsland(at, unit, biome, 'open').group.getObjectByName('zone-portal-ice');
+
+    expect(ice('snow')).toBeTruthy();
+    expect(ice('meadow')).toBeUndefined();
+  });
+
   it('bars the portal of a locked zone, and only of a locked one', () => {
     const at = { x: 30, z: 0, angle: 0 };
     const unit = { x: 24, z: 0 };

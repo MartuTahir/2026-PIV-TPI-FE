@@ -36,7 +36,12 @@
               @if (comment.isHidden) {
                 <p class="comment-note">{{ 'community.hidden.reason' | t }}</p>
               }
-              <p class="comment-text">{{ comment.contentText }}</p>
+              <app-community-markdown
+                class="comment-text"
+                [source]="comment.contentText"
+                [format]="commentFormat(comment)"
+                [topHeadingLevel]="4"
+              />
               @if (comment.attachments && comment.attachments.length > 0) {
                 <app-post-attachments
                   [attachments]="comment.attachments"
@@ -67,15 +72,18 @@
 
     @if (composerOpen()) {
       <div class="comment-composer">
-        <generic-textarea
+        <!-- Markdown only (no HTML selector), with write / preview tabs and the formatting bar. -->
+        <app-community-content-editor
           (keydown.escape)="cancel()"
           [label]="'community.thread.comments.composerLabel' | t"
           [placeholder]="'community.thread.comments.placeholder' | t"
-          [rows]="3"
+          [rows]="4"
+          [allowHtml]="false"
           [showCount]="true"
           [maxLength]="maxLength"
           [disabled]="submitting()"
           [error]="errorKey() ? (errorKey() | t) : ''"
+          [topHeadingLevel]="4"
           [(value)]="draft"
         />
 

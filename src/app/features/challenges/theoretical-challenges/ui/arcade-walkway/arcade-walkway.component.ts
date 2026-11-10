@@ -113,6 +113,7 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { AttemptItemsView } from '../../data-access/attempt-summary';
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
@@ -620,6 +621,12 @@ export class ArcadeWalkwayComponent {
 
   /** What the delivery changed in the account: the sign tells it and, with coins, they rain. */
   readonly reward = input<AttemptSettlementStep | null>(null);
+
+  /** The items the attempt consumed, for the sign: what the classic summary says too. */
+  readonly items = input<AttemptItemsView | null>(null);
+
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
 
   /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {

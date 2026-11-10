@@ -400,6 +400,35 @@ describe('ModerationQueueStore', () => {
     });
   });
 
+  describe('setPageSize', () => {
+    it('asks the backend for the first page with the new size', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(20);
+
+      expect(store.pageSize()).toBe(20);
+      expect(store.page()).toBe(0);
+      expect(pageQuery()?.page).toBe(0);
+      expect(pageQuery()?.size).toBe(20);
+    });
+
+    it('ignores the size already active, so the tray keeps its page', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(10);
+
+      expect(store.page()).toBe(3);
+      expect(pageQuery()?.page).toBe(3);
+      expect(pageQuery()?.size).toBe(10);
+    });
+  });
+
   describe('setSearch', () => {
     it('searches through the backend and returns to the first page', () => {
       const store = load();
