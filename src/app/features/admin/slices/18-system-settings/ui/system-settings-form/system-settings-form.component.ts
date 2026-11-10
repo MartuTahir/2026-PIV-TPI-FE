@@ -78,7 +78,8 @@ export interface SettingFieldChange {
     | 'dateTimeFormat'
     | 'numberLocale'
     | 'institutionalDomain'
-    | 'viewMode';
+    | 'viewMode'
+    | 'pageSize';
   value: string;
 }
 
@@ -102,6 +103,8 @@ export interface SettingsPreview {
   trustedDevices: number | null;
   /** Default view mode (cards vs list). */
   viewMode: string;
+  /** Default page size limit. */
+  pageSize: string;
 }
 
 /**
@@ -198,6 +201,7 @@ export class SystemSettingsFormComponent {
   readonly dateTimeFormatOptions = input.required<GenericSelectOption[]>();
   readonly numberLocaleOptions = input.required<GenericSelectOption[]>();
   readonly viewModeOptions = input<GenericSelectOption[]>([]);
+  readonly pageSizeOptions = input<GenericSelectOption[]>([]);
   /** How the drafted settings look; shown beside the form, with the actions. */
   readonly preview = input.required<SettingsPreview>();
   readonly dirty = input(false);
@@ -447,6 +451,39 @@ export class SystemSettingsFormComponent {
     anyProblem(this.errors().language, this.errors().timeZone),
   );
   protected readonly viewModeOpen = signal(false);
+  protected readonly customPageSizeMode = signal(false);
+  protected readonly isCustomPageSize = computed(() => {
+    if (this.customPageSizeMode()) return true;
+    const current = this.draft().pageSize;
+    const standardNumbers = [10, 20, 30, 50, 100];
+    return !standardNumbers.includes(current);
+  });
+  protected readonly pageSizeSelectValue = computed(() => {
+    if (this.isCustomPageSize() && this.customPageSizeMode()) {
+      return 'custom';
+    }
+    return String(this.draft().pageSize);
+  });
+  protected readonly pageSizeText = computed(() => String(this.draft().pageSize));
+
+  protected onPageSizeSelectChange(value: string): void {
+    if (value === 'custom') {
+      this.customPageSizeMode.set(true);
+    } else {
+      this.customPageSizeMode.set(false);
+      this.fieldChange.emit({ field: 'pageSize', value });
+    }
+  }
+
+  protected onCustomPageSizeChange(value: string): void {
+    const trimmed = value.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const parsed = Number(trimmed);
+      if (parsed > 0) {
+        this.fieldChange.emit({ field: 'pageSize', value: String(parsed) });
+      }
+    }
+  }
   protected readonly formatsOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().dateTimeFormat, this.errors().numberLocale),
   );
@@ -502,7 +539,7 @@ export class SystemSettingsFormComponent {
             : this.i18n.t('admin.settings.preview.trustedDevicesValue', { count: trustedDevices }),
       ]),
       region: describe('region', [preview.language, preview.timeZone]),
-      viewMode: describe('viewMode', [preview.viewMode]),
+      viewMode: describe('viewMode', [preview.viewMode, preview.pageSize]),
       formats: describe('formats', [preview.date, preview.number]),
       reports: describe('reports', [
         preview.period ? this.i18n.t('admin.settings.preview.periodValue', preview.period) : null,

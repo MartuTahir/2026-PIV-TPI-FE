@@ -147,6 +147,7 @@ describe('system settings form', () => {
       institutionalDomains: [],
       institutionalDomain: '',
       viewMode: 'cards',
+      pageSize: 10,
     });
   });
 

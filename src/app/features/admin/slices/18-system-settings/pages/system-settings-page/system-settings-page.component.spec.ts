@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -497,6 +498,7 @@ describe('SystemSettingsPageComponent', () => {
       '24h',
       'es-AR',
       'cards',
+      '10',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -1649,7 +1651,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(group().textContent).toContain('No se pudo cargar esta opción.');
-      expect(selects().length).toBe(6);
+      expect(selects().length).toBe(7);
       expect(preview()).toContain('Vinculación de repositorios — ');
 
       button('Reintentar').click();
@@ -1945,8 +1947,8 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain(
         'No se pudo cargar el máximo de dispositivos de confianza.',
       );
-      // Language, time zone, date format, number locale, time cycle and view mode: all still there.
-      expect(selects().length).toBe(6);
+      // Language, time zone, date format, number locale, time cycle, view mode and page size: all still there.
+      expect(selects().length).toBe(7);
       expect(summary()).toMatch(/Dispositivos de confianza\s*—/);
 
       button('Reintentar').click();
@@ -2047,9 +2049,9 @@ describe('SystemSettingsPageComponent', () => {
       expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
     });
 
-    it('tells the default view mode under its closed title', () => {
+    it('tells the default view mode and page size under its closed title', () => {
       // THEN
-      expect(summaryOf('viewMode')).toBe('Tarjetas');
+      expect(summaryOf('viewMode')).toBe('Tarjetas · 10 por página');
       expect(toggle('viewMode').getAttribute('aria-expanded')).toBe('false');
     });
 
