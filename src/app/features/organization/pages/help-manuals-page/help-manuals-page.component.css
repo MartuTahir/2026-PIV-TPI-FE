@@ -25,6 +25,15 @@
   text-align: center;
 }
 
+/* Why the last upload failed, as the backend tells it: what the operator has to fix. */
+.status-hint {
+  margin: 0;
+  max-inline-size: 28rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
 .actions-cell {
   display: flex;
   align-items: center;

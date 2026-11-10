@@ -35685,7 +35685,8 @@
         "audience": "Audience",
         "version": "Version",
         "status": "Status",
-        "file": "File"
+        "file": "File",
+        "actions": "Actions"
       },
       "audience": {
         "STUDENT": {
@@ -39744,8 +39745,7 @@
     "selectorLabel": "What do you want to ask about?",
     "you": "You",
     "thinking": "{{ name }} is looking for the answer…",
-    "send": "Send",
-    "examples": "Try asking:"
+    "send": "Send"
   },
   "helpAssistant": {
     "label": "Help",
@@ -39753,6 +39753,7 @@
     "legend": "I explain how to use the platform.",
     "author": "Help",
     "emptyTitle": "How do you use the platform?",
+    "emptyBody": "Ask me how to do something on the platform and I will answer with what the manual says.",
     "placeholder": "Ask how to do something…",
     "failure": {
       "unavailable": "I cannot answer from here right now. Try again later.",

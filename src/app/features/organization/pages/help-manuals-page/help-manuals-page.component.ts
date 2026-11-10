@@ -126,7 +126,7 @@ export class HelpManualsPageComponent {
     { key: 'file', header: this.i18n.t('organization.helpManuals.table.file') },
     {
       key: 'actions',
-      header: '',
+      header: this.i18n.t('organization.helpManuals.table.actions'),
       align: 'right',
     },
   ]);
@@ -242,7 +242,12 @@ export class HelpManualsPageComponent {
               : 'organization.helpManuals.status.active',
           ),
           tone: 'success',
-          hint: failed?.failureReason ?? null,
+          // The active version keeps answering: the reason says so, not only what failed.
+          hint: failed?.failureReason
+            ? this.i18n.t('organization.helpManuals.status.failedTooltip', {
+                reason: failed.failureReason,
+              })
+            : null,
         }
       : indexing
         ? {

@@ -152,16 +152,33 @@ describe('HelpChatConversation', () => {
     const { api, chat } = setup();
     chat.setDraft('hola');
     chat.send();
-    expect(chat.hasSession()).toBe(true);
 
     chat.reset();
     expect(api.closed).toEqual(['s1']);
     expect(chat.messages()).toEqual([]);
-    expect(chat.hasSession()).toBe(false);
 
     chat.setDraft('de nuevo');
     chat.send();
     expect(api.asked.at(-1)?.sessionId).toBeUndefined();
+  });
+
+  it('cancels the retry of an expired session when the conversation is reset', () => {
+    const { api, chat } = setup();
+    chat.setDraft('uno');
+    chat.send();
+    let cancelled = false;
+    const hanging: Reply = (): Observable<HelpChatResponse> =>
+      new Observable<HelpChatResponse>(() => () => {
+        cancelled = true;
+      });
+    // The 404 arrives at once, so the retry starts inside the first request's own error handler.
+    api.replies = [failing(404), hanging];
+    chat.setDraft('dos');
+    chat.send();
+    expect(chat.sending()).toBe(true);
+
+    chat.reset();
+    expect(cancelled).toBe(true);
   });
 
   it('does not call the server on reset when there is no session', () => {

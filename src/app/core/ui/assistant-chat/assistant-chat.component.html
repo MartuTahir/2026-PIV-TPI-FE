@@ -1,4 +1,3 @@
-@let target = active();
 <div
   class="assistant-chat"
   [class.is-left-edge]="bubbleEdge() === 'left'"
@@ -12,11 +11,11 @@
     <aside class="assistant-chat-panel" [id]="panelId" [attr.aria-labelledby]="titleId">
       <header class="assistant-chat-header">
         <span class="assistant-chat-badge" aria-hidden="true">
-          <generic-icon [name]="target.icon" />
+          <generic-icon [name]="target().icon" />
         </span>
         <div class="assistant-chat-heading">
-          <h2 class="assistant-chat-title" [id]="titleId">{{ target.title }}</h2>
-          <p class="assistant-chat-legend">{{ target.legend }}</p>
+          <h2 class="assistant-chat-title" [id]="titleId">{{ target().title }}</h2>
+          <p class="assistant-chat-legend">{{ target().legend }}</p>
         </div>
         <button
           genericIconButton
@@ -29,22 +28,8 @@
         </button>
       </header>
 
-      @if (hasSelector()) {
-        <generic-segmented
-          size="sm"
-          [fullWidth]="true"
-          [label]="'assistantChat.selectorLabel' | t"
-          [options]="options()"
-          [value]="activeId()"
-          (valueChange)="select($event)"
-        />
-        @for (note of unavailableNotes(); track note) {
-          <p class="assistant-chat-note">{{ note }}</p>
-        }
-      }
-
       <app-assistant-chat-body
-        [target]="target"
+        [target]="target()"
         [messages]="messages()"
         [pending]="pending()"
         [sending]="sending()"
@@ -83,7 +68,7 @@
       (pointercancel)="drag.pointerCancel()"
       (lostpointercapture)="drag.pointerCancel()"
     >
-      <generic-icon [name]="target.icon" aria-hidden="true" />
+      <generic-icon [name]="target().icon" aria-hidden="true" />
     </button>
   </generic-tooltip>
 </div>

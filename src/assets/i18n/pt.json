@@ -36659,7 +36659,8 @@
         "audience": "Público",
         "version": "Versão",
         "status": "Estado",
-        "file": "Arquivo"
+        "file": "Arquivo",
+        "actions": "Ações"
       },
       "audience": {
         "STUDENT": {
@@ -39744,8 +39745,7 @@
     "selectorLabel": "O que você quer consultar?",
     "you": "Você",
     "thinking": "{{ name }} está procurando a resposta…",
-    "send": "Enviar",
-    "examples": "Tente perguntar:"
+    "send": "Enviar"
   },
   "helpAssistant": {
     "label": "Ajuda",
@@ -39753,6 +39753,7 @@
     "legend": "Eu explico como usar a plataforma.",
     "author": "Ajuda",
     "emptyTitle": "Como você usa a plataforma?",
+    "emptyBody": "Pergunte como fazer algo na plataforma e eu respondo com o que diz o manual.",
     "placeholder": "Pergunte como fazer algo…",
     "failure": {
       "unavailable": "Não consigo responder daqui agora. Tente novamente mais tarde.",

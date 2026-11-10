@@ -60,6 +60,9 @@
         <ng-template genericTableCell="status" let-row>
           <div class="status-cell">
             <generic-badge [tone]="row['statusTone']">{{ row['statusLabel'] }}</generic-badge>
+            @if (row['failureHint']) {
+              <p class="status-hint">{{ row['failureHint'] }}</p>
+            }
           </div>
         </ng-template>
         <ng-template genericTableCell="file" let-row>
@@ -95,6 +98,9 @@
                     {{ row['statusLabel'] }}
                   </generic-badge>
                 </div>
+                @if (row['failureHint']) {
+                  <p class="status-hint">{{ row['failureHint'] }}</p>
+                }
                 <dl class="card-facts">
                   <div>
                     <dt>{{ 'organization.helpManuals.table.version' | t }}</dt>

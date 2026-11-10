@@ -2,7 +2,6 @@ import { computed, signal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 
 import {
-  HELP_CHAT_MAX_LENGTH,
   HelpChatFailure,
   HelpChatMessage,
   HelpChatResponse,
@@ -37,10 +36,7 @@ export class HelpChatConversation {
   private inFlight: Subscription | undefined;
   private nextId = 0;
 
-  readonly maxLength = HELP_CHAT_MAX_LENGTH;
   readonly canSend = computed(() => !this.sending() && this.draft().trim().length > 0);
-  /** Whether the server holds a conversation the person could close. */
-  readonly hasSession = computed(() => this.sessionId() !== undefined);
 
   constructor(private readonly api: HelpChatApi) {}
 
@@ -80,7 +76,11 @@ export class HelpChatConversation {
   private turn(text: string, mayRetryWithoutSession: boolean): void {
     const sessionId = this.sessionId();
     this.inFlight?.unsubscribe();
-    this.inFlight = this.api.ask(text, sessionId).subscribe({
+    // Registered before subscribing: an `ask` that fails at once retries inside this very call,
+    // and the retry must stay the request in flight instead of being overwritten on the way out.
+    const request = new Subscription();
+    this.inFlight = request;
+    const subscription = this.api.ask(text, sessionId).subscribe({
       next: answer => this.succeed(text, answer),
       error: (error: unknown) => {
         const failure = helpChatFailure(error, sessionId !== undefined);
@@ -93,6 +93,7 @@ export class HelpChatConversation {
         this.fail(failure);
       },
     });
+    request.add(subscription);
   }
 
   private succeed(text: string, answer: HelpChatResponse): void {

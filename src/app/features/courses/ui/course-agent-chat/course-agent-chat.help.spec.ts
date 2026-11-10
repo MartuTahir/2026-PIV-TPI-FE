@@ -41,7 +41,6 @@ function helpOffer(): AssistantHelpOffer & { visible: ReturnType<typeof signal<b
       icon: 'book' as const,
       emptyTitle: 'Vacío',
       emptyBody: 'Cuerpo',
-      examples: [],
       placeholder: 'Preguntá…',
       maxLength: 2000,
       available: true,

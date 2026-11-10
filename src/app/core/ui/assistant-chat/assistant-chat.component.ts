@@ -5,7 +5,6 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
-  computed,
   inject,
   input,
   model,
@@ -13,14 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import {
-  GenericButtonStyle,
-  GenericIcon,
-  GenericIconButton,
-  GenericSegmented,
-  GenericSegmentedOption,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericIconButton, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../i18n';
 import { AssistantChatBodyComponent } from './assistant-chat-body.component';
@@ -54,7 +46,6 @@ let nextId = 0;
     GenericButtonStyle,
     GenericIcon,
     GenericIconButton,
-    GenericSegmented,
     GenericTooltip,
     AssistantChatBodyComponent,
     TPipe,
@@ -63,20 +54,19 @@ let nextId = 0;
   styleUrl: './assistant-chat.component.css',
 })
 export class AssistantChatComponent {
-  readonly targets = input.required<readonly AssistantChatTarget[]>();
-  /** Id of the target the person is talking to (two-way). */
-  readonly activeId = model.required<string>();
+  /** What the person talks to: its texts, icon and limit. */
+  readonly target = input.required<AssistantChatTarget>();
   /** Whether the panel is open (two-way). */
   readonly open = model(false);
-  /** The log of the active target. */
+  /** The log of the conversation. */
   readonly messages = input<readonly AssistantChatMessage[]>([]);
   /** The question on its way: shown at the end of the log until it is answered. */
   readonly pending = input<string | null>(null);
   readonly sending = input(false);
   readonly notice = input<AssistantChatNotice | null>(null);
-  /** The text being written for the active target (two-way). */
+  /** The text being written (two-way). */
   readonly draft = model('');
-  /** A question was sent: from the button, the Enter key or an example. */
+  /** A question was sent: from the button or the Enter key. */
   readonly send = output<void>();
 
   private readonly body = viewChild(AssistantChatBodyComponent);
@@ -103,36 +93,10 @@ export class AssistantChatComponent {
   readonly panelId = `assistant-chat-panel-${++nextId}`;
   readonly titleId = `${this.panelId}-title`;
 
-  /** The active target; the first one if the id matches none. */
-  readonly active = computed(() => {
-    const targets = this.targets();
-    return targets.find(target => target.id === this.activeId()) ?? targets[0];
-  });
-  readonly hasSelector = computed(() => this.targets().length > 1);
-  readonly options = computed<GenericSegmentedOption[]>(() =>
-    this.targets().map(target => ({
-      value: target.id,
-      label: target.label,
-      disabled: !target.available,
-    })),
-  );
-  /** Why the other targets cannot be picked, when some of them cannot. */
-  readonly unavailableNotes = computed(() =>
-    this.targets()
-      .filter(target => !target.available && target.unavailableReason)
-      .map(target => `${target.label}: ${target.unavailableReason}`),
-  );
-
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.placement.destroy();
     });
-  }
-
-  select(id: string): void {
-    if (id === this.activeId()) return;
-    this.activeId.set(id);
-    this.afterRender(() => this.body()?.focusComposer());
   }
 
   toggle(event: MouseEvent): void {

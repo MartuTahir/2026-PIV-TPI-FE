@@ -51,7 +51,7 @@ export class AssistantChatBodyComponent {
   readonly notice = input<AssistantChatNotice | null>(null);
   /** The text being written (two-way). */
   readonly draft = model('');
-  /** A question was sent: from the button, the Enter key or an example. */
+  /** A question was sent: from the button or the Enter key. */
   readonly send = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -68,12 +68,6 @@ export class AssistantChatBodyComponent {
       this.pending();
       this.afterRender(() => this.scrollToEnd());
     });
-  }
-
-  /** An example question: written into the composer and sent in one press. */
-  ask(example: string): void {
-    this.draft.set(example);
-    this.submit();
   }
 
   onComposerKeydown(event: KeyboardEvent): void {

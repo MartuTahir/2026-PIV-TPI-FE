@@ -182,12 +182,6 @@
   font-size: var(--fs-small);
 }
 
-.assistant-chat-note {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 /* Round icon-only bubble; its name comes from the aria-label and the hover tooltip. */
 .assistant-chat-launcher {
   inline-size: var(--assistant-chat-bubble-size);

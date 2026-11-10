@@ -6,9 +6,9 @@ import type { GenericIconName } from '@2026-p4-fe/ui';
  * already translated.
  */
 export interface AssistantChatTarget {
-  /** Stable id, handed back through `activeId`. */
+  /** Stable id of the target. */
   readonly id: string;
-  /** Name on its button of the selector. Short: "Material", "Ayuda". */
+  /** Short name, for a selector that offers it next to other chats: "Ayuda". */
   readonly label: string;
   /** Heading of the panel while this target is active. */
   readonly title: string;
@@ -20,14 +20,10 @@ export interface AssistantChatTarget {
   /** Title and body of the empty log: what it answers and what it does not. */
   readonly emptyTitle: string;
   readonly emptyBody: string;
-  /** Questions offered as buttons in the empty log; one press asks it. */
-  readonly examples: readonly string[];
   readonly placeholder: string;
   readonly maxLength: number;
-  /** Selectable. A target that is not stays in the selector, disabled, saying why. */
+  /** Whether it takes questions now; the composer is disabled while it does not. */
   readonly available: boolean;
-  /** Why it cannot be picked now; shown under the selector when `available` is false. */
-  readonly unavailableReason?: string;
 }
 
 /** One line of the log. */

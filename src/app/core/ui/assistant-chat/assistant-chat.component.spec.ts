@@ -14,7 +14,6 @@ const target = (id: string, overrides: Partial<AssistantChatTarget> = {}): Assis
   icon: 'book',
   emptyTitle: `Empty ${id}`,
   emptyBody: `Body ${id}`,
-  examples: [`Example ${id}`],
   placeholder: `Placeholder ${id}`,
   maxLength: 100,
   available: true,
@@ -30,10 +29,9 @@ describe('AssistantChatComponent', () => {
     await fixture.whenStable();
   }
 
-  function setup(targets: AssistantChatTarget[], open = true): void {
+  function setup(chatTarget: AssistantChatTarget, open = true): void {
     fixture = TestBed.createComponent(AssistantChatComponent);
-    fixture.componentRef.setInput('targets', targets);
-    fixture.componentRef.setInput('activeId', targets[0].id);
+    fixture.componentRef.setInput('target', chatTarget);
     fixture.componentRef.setInput('open', open);
     host = fixture.nativeElement as HTMLElement;
   }
@@ -48,53 +46,23 @@ describe('AssistantChatComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('shows only the launcher while closed', async () => {
-    setup([target('help')], false);
+    setup(target('help'), false);
     await render();
 
     expect(host.querySelector('.assistant-chat-panel')).toBeNull();
     expect(host.querySelector('.assistant-chat-launcher')).not.toBeNull();
   });
 
-  it('draws a plain chat, with no selector, when there is a single target', async () => {
-    setup([target('help')]);
+  it('draws the title and the empty log of its target', async () => {
+    setup(target('help'));
     await render();
 
     expect(host.querySelector('.assistant-chat-title')?.textContent).toContain('Title help');
-    expect(host.querySelector('generic-segmented')).toBeNull();
-  });
-
-  it('draws the selector when there are two targets', async () => {
-    setup([target('agent'), target('help')]);
-    await render();
-
-    expect(host.querySelector('generic-segmented')).not.toBeNull();
-  });
-
-  it('says why a target cannot be picked', async () => {
-    setup([
-      target('agent', { available: false, unavailableReason: 'No questions left' }),
-      target('help'),
-    ]);
-    await render();
-
-    expect(host.querySelector('.assistant-chat-note')?.textContent).toContain('No questions left');
-  });
-
-  it('shows the examples of the empty log, and asks one with a press', async () => {
-    setup([target('help')]);
-    const sent: string[] = [];
-    fixture.componentInstance.send.subscribe(() => sent.push(fixture.componentInstance.draft()));
-    await render();
-
-    const example = host.querySelector<HTMLButtonElement>('.assistant-chat-examples button');
-    expect(example?.textContent).toContain('Example help');
-    example?.click();
-
-    expect(sent).toEqual(['Example help']);
+    expect(host.querySelector('generic-empty-state')?.textContent).toContain('Body help');
   });
 
   it('shows the question on its way and the failure of the last one', async () => {
-    setup([target('help')]);
+    setup(target('help'));
     fixture.componentRef.setInput('pending', 'Mi pregunta');
     fixture.componentRef.setInput('notice', { tone: 'danger', text: 'Algo falló' });
     await render();
@@ -106,7 +74,7 @@ describe('AssistantChatComponent', () => {
   });
 
   it('closes with Escape', async () => {
-    setup([target('help')]);
+    setup(target('help'));
     await render();
 
     fixture.componentInstance.close();

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { AssistantChatComponent } from '../../../../core/ui/assistant-chat/assistant-chat.component';
-import { HELP_TARGET_ID, HelpAssistantStore } from './help-assistant.store';
+import { HelpAssistantStore } from './help-assistant.store';
 
 /**
  * The help bot of the platform as a floating bubble of its own: shown wherever the course agent's
@@ -15,8 +15,7 @@ import { HELP_TARGET_ID, HelpAssistantStore } from './help-assistant.store';
   template: `
     @if (help.visible()) {
       <app-assistant-chat
-        [targets]="[help.target()]"
-        [(activeId)]="activeId"
+        [target]="help.target()"
         [(open)]="open"
         [messages]="help.messages()"
         [pending]="help.pending()"
@@ -31,6 +30,5 @@ import { HELP_TARGET_ID, HelpAssistantStore } from './help-assistant.store';
 })
 export class HelpAssistantComponent {
   protected readonly help = inject(HelpAssistantStore);
-  protected readonly activeId = signal(HELP_TARGET_ID);
   protected readonly open = signal(false);
 }

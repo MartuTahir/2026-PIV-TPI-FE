@@ -14,7 +14,6 @@ const target: AssistantChatTarget = {
   icon: 'book',
   emptyTitle: 'Empty',
   emptyBody: 'Body',
-  examples: ['Example'],
   placeholder: 'Placeholder',
   maxLength: 100,
   available: true,
@@ -43,17 +42,6 @@ describe('AssistantChatBodyComponent', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
-
-  it('shows the examples of the empty log, and asks one with a press', async () => {
-    await render();
-
-    const example = host.querySelector<HTMLButtonElement>('.assistant-chat-examples button');
-    expect(example?.textContent).toContain('Example');
-    example?.click();
-
-    expect(sent).toBe(1);
-    expect(fixture.componentInstance.draft()).toBe('Example');
-  });
 
   it('sends on Enter and not on Shift+Enter, and never a blank draft', async () => {
     await render();

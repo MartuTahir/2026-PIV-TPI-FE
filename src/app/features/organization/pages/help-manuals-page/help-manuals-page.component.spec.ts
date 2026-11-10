@@ -159,6 +159,7 @@ describe('HelpManualsPageComponent', () => {
       sampleManual('ADMIN', { status: 'FAILED', failureReason: 'Estructura inválida' }),
     ]);
     expect(root().textContent).toContain('Error al cargar');
+    expect(root().textContent).toContain('Estructura inválida');
     const reupload = Array.from(root().querySelectorAll('generic-button')).find(b =>
       b.textContent?.includes('Resubir'),
     );
@@ -178,6 +179,16 @@ describe('HelpManualsPageComponent', () => {
   it('muestra Indexando cuando hay una carga en curso', () => {
     manualsValue([indexingManual('STUDENT')]);
     expect(root().textContent).toContain('Indexando…');
+  });
+
+  it('con una versión activa y una carga fallida dice que la activa sigue y por qué falló', () => {
+    manualsValue([
+      sampleManual('STUDENT'),
+      sampleManual('STUDENT', { status: 'FAILED', failureReason: 'Estructura inválida' }),
+    ]);
+    expect(root().textContent).toContain(
+      'La versión activa se sigue usando. La última carga falló: Estructura inválida',
+    );
   });
 
   it('ofrece actualizar si hay manual y borrar solo si hay un intento fallido', () => {

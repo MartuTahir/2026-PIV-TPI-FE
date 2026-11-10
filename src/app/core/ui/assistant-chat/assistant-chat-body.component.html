@@ -10,25 +10,6 @@
     @if (pending() === null) {
       <li class="assistant-chat-empty">
         <generic-empty-state [title]="target().emptyTitle" [description]="target().emptyBody" />
-        @if (target().examples.length > 0 && target().available) {
-          <p class="assistant-chat-examples-label">{{ 'assistantChat.examples' | t }}</p>
-          <ul class="assistant-chat-examples">
-            @for (example of target().examples; track example) {
-              <li>
-                <button
-                  genericButton
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  [disabled]="sending()"
-                  (click)="ask(example)"
-                >
-                  {{ example }}
-                </button>
-              </li>
-            }
-          </ul>
-        }
       </li>
     }
   }
