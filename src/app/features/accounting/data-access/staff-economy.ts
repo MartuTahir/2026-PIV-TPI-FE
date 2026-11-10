@@ -494,8 +494,13 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
   };
 }
 
-/** Most students the endpoint takes in one query. */
-export const MAX_STUDENT_IDS = 100;
+/**
+ * Most students one query asks for. The endpoint takes 100 (`CourseMovementsQuery.MAX_STUDENTS`),
+ * but each id travels as a repeated `student_id` in the URL, and the gateway keeps Netty's default
+ * initial line of 4 KB: 100 ids take about 4,800 characters, 75 about 3,600, which leaves room
+ * for the path and the other parameters.
+ */
+export const MAX_STUDENT_IDS = 75;
 
 /**
  * Students whose name contains `term`, ignoring case and accents. Not by legajo: Cursos leaves it

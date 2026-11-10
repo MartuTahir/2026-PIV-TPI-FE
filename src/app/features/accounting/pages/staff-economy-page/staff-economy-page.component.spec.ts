@@ -11,7 +11,13 @@ import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
-import { GenericInput, GenericPagination, GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
+import {
+  GenericCallout,
+  GenericInput,
+  GenericPagination,
+  GenericPopover,
+  GenericSelect,
+} from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ExportService } from '../../../../core/services/export.service';
@@ -176,6 +182,7 @@ describe('StaffEconomyPageComponent', () => {
             'accounting.staffEconomy.history.count {{ count }}',
           'accounting.staffEconomy.history.truncated':
             'accounting.staffEconomy.history.truncated {{ count }}',
+          'accounting.staffEconomy.searchCut': 'accounting.staffEconomy.searchCut {{ max }}',
         }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         { provide: ExportService, useValue: exporter },
@@ -321,6 +328,48 @@ describe('StaffEconomyPageComponent', () => {
       await answer(backend);
       await search('nadie');
       expect(host().querySelector('generic-empty-state')).not.toBeNull();
+    });
+
+    describe('with more students than one query takes', () => {
+      /** A roster of `count` students who all match "ana". */
+      const rosterOf =
+        (count: number) =>
+        (url: string): object | undefined =>
+          url.endsWith('/participants')
+            ? {
+                content: Array.from({ length: count }, (_, i) => ({
+                  userId: `s${i}`,
+                  fullName: `Ana ${i}`,
+                  studentNumber: null,
+                })),
+                page: 0,
+                size: 100,
+                totalElements: count,
+                totalPages: 1,
+              }
+            : backend(url);
+      /** Titles of the notices on the page. */
+      const notices = (): (string | undefined)[] =>
+        fixture.debugElement
+          .queryAll(By.directive(GenericCallout))
+          .map(callout => (callout.componentInstance as GenericCallout).title());
+      const cutNotice = 'accounting.staffEconomy.searchCut 75';
+
+      it('asks for 75 of them and says the search was cut at 75', async () => {
+        await answer(rosterOf(76));
+        await search('ana');
+        const asked = http.match(r => r.url.endsWith('/economy/movements'));
+        expect(asked.length).toBeGreaterThan(0);
+        const ids = asked[asked.length - 1].request.params.getAll('student_id') ?? [];
+        expect(ids.length).toBe(75);
+        expect(notices()).toContain(cutNotice);
+      });
+
+      it('says nothing when exactly 75 match', async () => {
+        await answer(rosterOf(75));
+        await search('ana');
+        expect(notices()).not.toContain(cutNotice);
+      });
     });
   });
 

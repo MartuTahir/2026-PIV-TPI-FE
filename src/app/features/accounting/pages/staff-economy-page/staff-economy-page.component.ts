@@ -241,6 +241,8 @@ export class StaffEconomyPageComponent {
   readonly courseId = input.required<string>();
 
   protected readonly pageSize = PAGE_SIZE;
+  /** Fed to the notice of a cut search, so its text says the same number the code uses. */
+  protected readonly maxStudentIds = MAX_STUDENT_IDS;
 
   private readonly canView = computed(() => this.permissions.can('viewCohortEconomy'));
   private readonly course = computed(() => (this.canView() ? this.courseId() : undefined));
