@@ -41,6 +41,7 @@ describe('SYSTEM_SETTINGS_HELP_TOPICS', () => {
       'region',
       'reportPeriod',
       'trustedDevices',
+      'viewMode',
     ]);
   });
 

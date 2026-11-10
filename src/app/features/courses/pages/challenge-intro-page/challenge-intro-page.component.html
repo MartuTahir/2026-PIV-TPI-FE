@@ -45,8 +45,42 @@
           <div class="layout">
             <generic-card padding="md">
               <h2 class="section-title">{{ 'courses.challengeIntro.statement' | t }}</h2>
-              @if (challenge.description?.trim()) {
-                <app-challenge-description [description]="challenge.description" />
+              @if (motorStatement(); as statement) {
+                <app-challenge-description [description]="statement" />
+              } @else if (practicalStatement(); as practical) {
+                @if (practical.markdown) {
+                  <app-markdown-viewer
+                    data-testid="practical-statement"
+                    [source]="practical.text"
+                  />
+                } @else {
+                  <p class="practical-text" data-testid="practical-statement">
+                    {{ practical.text }}
+                  </p>
+                }
+              } @else if (statementLoading()) {
+                <div class="loading" aria-busy="true" data-testid="statement-loading">
+                  <p class="visually-hidden" role="status">
+                    {{ 'courses.challengeIntro.statementLoading' | t }}
+                  </p>
+                  <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+                </div>
+              } @else if (statementFailed()) {
+                <generic-callout
+                  tone="warning"
+                  [title]="'courses.challengeIntro.statementErrorTitle' | t"
+                  data-testid="statement-error"
+                >
+                  <p>{{ 'courses.challengeIntro.statementErrorBody' | t }}</p>
+                  <button
+                    type="button"
+                    genericButton
+                    variant="secondary"
+                    (click)="retryStatement()"
+                  >
+                    {{ 'courses.challengeIntro.retry' | t }}
+                  </button>
+                </generic-callout>
               } @else {
                 <p class="muted">{{ 'courses.challengeIntro.noStatement' | t }}</p>
               }

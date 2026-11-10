@@ -81,13 +81,15 @@
 }
 
 .finish-grade,
-.finish-reward {
+.finish-reward,
+.finish-items {
   margin: 0;
   font-family: var(--font-retro, monospace);
   font-size: 2.4cqh; /* ui-kit#322 */
 }
 
-.finish-reward {
+.finish-reward,
+.finish-items {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -282,7 +284,7 @@
         [data-scene='SNOW']
       )
   )
-  .finish-reward {
+  :is(.finish-reward, .finish-items) {
   font-size: clamp(1rem, 2.4cqh, 1.375rem); /* ui-kit#322 */
   line-height: 1.5;
 }
@@ -320,7 +322,7 @@
   background: var(--accent-secondary-fill);
   color: var(--on-accent-secondary);
   font-family: var(--font-retro, monospace);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   line-height: 1.5;
   white-space: normal;
   text-shadow: none;
@@ -694,7 +696,8 @@
   text-shadow: none;
 }
 
-:host(.finish-sign.art[data-scene='JAPAN']) :is(.finish-score, .finish-grade, .finish-reward) {
+:host(.finish-sign.art[data-scene='JAPAN'])
+  :is(.finish-score, .finish-grade, .finish-reward, .finish-items) {
   margin: 0;
   font-size: var(--fs-body);
   line-height: 1.6;
@@ -739,4 +742,10 @@
 :host(.finish-sign.art[data-scene='JAPAN']) .themed-action:focus-visible {
   outline: 2px solid var(--sign-accent-ink);
   outline-offset: -4px;
+}
+
+.items-status,
+.items-hint {
+  font-size: 0.85em;
+  opacity: 0.85;
 }

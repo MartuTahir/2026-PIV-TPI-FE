@@ -18,6 +18,7 @@ import {
   ChallengeOpening,
   ChallengeOpeningMode,
   ChallengeStatus,
+  ChallengeType,
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
@@ -135,6 +136,7 @@ class ChallengesServiceStub {
   lastUpdateStatusId: string | undefined;
   lastUpdateStatus: ChallengeStatus | undefined;
   lastUpdateStatusOpening: ChallengeOpeningMode | undefined;
+  lastUpdateStatusType: ChallengeType | undefined;
   shouldFailUpdateStatus = false;
   updateStatusResponse: Observable<Challenge> | undefined;
   updateStatusError: unknown = {
@@ -146,11 +148,14 @@ class ChallengesServiceStub {
     id: string,
     status: ChallengeStatus,
     opening?: ChallengeOpeningMode,
+    _options?: unknown,
+    type?: ChallengeType,
   ): Observable<Challenge> {
     this.updateStatusCalls += 1;
     this.lastUpdateStatusId = id;
     this.lastUpdateStatus = status;
     this.lastUpdateStatusOpening = opening;
+    this.lastUpdateStatusType = type;
     if (this.updateStatusResponse) {
       return this.updateStatusResponse;
     }
@@ -298,6 +303,8 @@ describe('ChallengeDetailPageComponent', () => {
 
       expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
       expect(serviceStub.lastUpdateStatusOpening).toBeUndefined();
+      // #2431: with the type, the service spares a theoretical challenge the refused freeze.
+      expect(serviceStub.lastUpdateStatusType).toBe('THEORETICAL');
     });
 
     it('asks how to open a challenge whose opening date is still ahead', () => {

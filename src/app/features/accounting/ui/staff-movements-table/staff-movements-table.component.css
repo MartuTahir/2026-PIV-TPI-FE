@@ -30,14 +30,25 @@
   min-width: 0;
 }
 
-.student {
-  max-width: 14rem;
+/* Two lines for the name, cut with an ellipsis after the second one. */
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
+.student {
+  max-width: 10rem;
+}
+
+/* The chip on the first line and the title on the second, so the column stays narrow. */
 .movement {
   display: flex;
-  gap: var(--space-2);
-  align-items: center;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
   min-width: 0;
 }
 
@@ -47,7 +58,7 @@
 }
 
 .title {
-  max-width: 22rem;
+  max-width: 16rem;
 }
 
 .file-number {
@@ -62,18 +73,20 @@
   font-weight: 600;
 }
 
-/* A transaction that moved several ledgers stacks one amount per ledger, right-aligned. */
+/* In the detail, one amount per ledger side by side, wrapping when there are many. */
 .parts {
   display: inline-flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
 }
 
 /* In the row they take two lines whatever they hold, so every row has the same height: one
    amount sits in the middle of them, two fill them. */
 .parts.inline {
+  flex-flow: column nowrap;
   gap: 0;
+  align-items: flex-end;
   justify-content: center;
   height: 2lh;
   white-space: nowrap;
@@ -122,19 +135,17 @@
   transform: rotate(-90deg);
 }
 
+/* The data in one grid, then one line with the links: nothing stacks in a column of its own. */
 .detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  gap: var(--space-2);
 }
 
-.fields {
-  display: grid;
-  flex: 1;
-  gap: var(--space-3);
-  min-width: min(15rem, 100%);
+.detail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
 }
 
 .linked {
@@ -152,27 +163,10 @@
   font-size: var(--fs-micro);
 }
 
+/* "Ver historial" always closes the line, at the bottom right, beside the links of a reversal. */
 .student-action {
-  display: flex;
-}
-
-.student-action [genericButton] {
   gap: var(--space-1);
-}
-
-.amount-field {
-  margin: 0;
-  text-align: right;
-}
-
-.amount-field dt {
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-}
-
-.amount-field dd {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-h3);
+  margin-left: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

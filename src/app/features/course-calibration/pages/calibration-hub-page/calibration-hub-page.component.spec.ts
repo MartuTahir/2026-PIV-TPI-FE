@@ -146,7 +146,7 @@ describe('CalibrationHubPageComponent', () => {
     );
     expect(titles).toEqual([
       'Armar a mano',
-      'Con IA de la plataforma',
+      'Con IA de la organización',
       'Con IA externa',
       'Lanzar calibración',
     ]);

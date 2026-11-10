@@ -21,6 +21,12 @@ describe('buildUsersAuditParams', () => {
     expect(params).toEqual({ page: 2, size: 10 });
   });
 
+  it('sort_whenSet_travelsAsOneWireParameter', () => {
+    expect(
+      buildUsersAuditParams({ kinds: [], from: '', to: '', page: 0, sort: 'actor,desc' }),
+    ).toEqual({ page: 0, size: 10, sort: 'actor,desc' });
+  });
+
   it('kindsAndPeriod_travelAsTheBackendNamesThem', () => {
     // GIVEN local datetime-local bounds
     const query: UserAuditQuery = {
@@ -83,10 +89,27 @@ describe('UsersAuditService', () => {
 
     // THEN: the global case converter would have renamed first_names
     expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.has('sort')).toBe(false);
     expect(resource.value()?.items[0].snapshot).toEqual({
       first_names: 'Beto',
       account_status: 'ACTIVE',
     });
+  });
+
+  it('resource_sendsSortExactlyOnce', async () => {
+    const query = signal<UserAuditQuery>({
+      kinds: [],
+      from: '',
+      to: '',
+      page: 0,
+      sort: 'entity,asc',
+    });
+    TestBed.runInInjectionContext(() => service.usersAuditResource(query));
+    TestBed.tick();
+    const request = http.expectOne(candidate => candidate.url === API.usersAdminAudit);
+    expect(request.request.params.getAll('sort')).toEqual(['entity,asc']);
+    request.flush({ items: [], total: 0 });
+    await TestBed.inject(ApplicationRef).whenStable();
   });
 
   it('previousState_asksForTheStateRightBeforeTheEntry', async () => {
@@ -152,7 +175,7 @@ describe('UsersAuditService', () => {
         snapshot: {},
         changed_fields: ['role'],
       }));
-    const query = { kinds: ['USER'], from: '', to: '', page: 3 };
+    const query = { kinds: ['USER'], from: '', to: '', page: 3, sort: 'action,desc' };
 
     // WHEN
     const result = firstValueFrom(service.fetchForExport(query));
@@ -163,6 +186,8 @@ describe('UsersAuditService', () => {
 
     // THEN the filters on screen, every match, from the first page whatever page is on screen
     expect(first.request.params.get('size')).toBe('100');
+    expect(first.request.params.getAll('sort')).toEqual(['action,desc']);
+    expect(second.request.params.getAll('sort')).toEqual(['action,desc']);
     expect(first.request.params.get('entity')).toBe('USER');
     expect((await result).entries).toHaveLength(130);
     expect((await result).truncated).toBe(false);

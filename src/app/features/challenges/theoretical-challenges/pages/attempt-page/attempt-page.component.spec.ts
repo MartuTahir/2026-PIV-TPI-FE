@@ -83,6 +83,28 @@ const routeWith = (
   return { snapshot: { queryParamMap }, queryParamMap: of(queryParamMap) };
 };
 
+/** The images the arcade asked to decode, in order. */
+let requestedImages: string[] = [];
+/** When every requested image is decoded: resolved at once, or held by a spec until it opens. */
+let imageGate: Promise<void> = Promise.resolve();
+
+/** An `Image` whose decoding waits for `imageGate`, so the specs see the arcade's art download. */
+class DecodingImage {
+  src = '';
+
+  decode(): Promise<void> {
+    requestedImages.push(this.src);
+    return imageGate;
+  }
+}
+
+/** Lets the art's downloads settle, through their chain of promises. */
+const settleArt = async (): Promise<void> => {
+  for (let i = 0; i < 10; i++) {
+    await Promise.resolve();
+  }
+};
+
 describe('AttemptPageComponent', () => {
   const ATTEMPT = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
   const open: AttemptResult = {
@@ -150,6 +172,10 @@ describe('AttemptPageComponent', () => {
     sessionStorage.clear();
     localStorage.clear();
     vi.useFakeTimers();
+    // The arcade downloads the scene's art before the walkway: it is ready at once unless a spec holds it.
+    requestedImages = [];
+    imageGate = Promise.resolve();
+    vi.stubGlobal('Image', DecodingImage);
     Object.values(service).forEach(mock => mock.mockReset());
     service.view.mockReturnValue(of(view));
     service.challengeTitle.mockReturnValue(of(null));
@@ -246,6 +272,7 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   for (const status of ['CONFIRMED_NO_LOSS', 'CONFIRMED_LOSS'] as const) {
@@ -497,11 +524,12 @@ describe('AttemptPageComponent', () => {
       expect(sessionStorage.getItem(`tc.attempt-mode.${ATTEMPT}`)).toBe('CLASSIC');
     });
 
-    it('starts in the arcade when the student picks it, and can switch while answering', () => {
+    it('starts in the arcade when the student picks it, and can switch while answering', async () => {
       const page = render(false);
 
       page.pendingMode.set('ARCADE');
       page.chooseMode(page.pendingMode());
+      await settleArt();
       fixture.detectChanges();
 
       expect(page.arcade()).toBe(true);
@@ -544,7 +572,7 @@ describe('AttemptPageComponent', () => {
       expect(localStorage.getItem('tc.preferred-mode')).toBe('ARCADE');
     });
 
-    it('does not start the timer over when the view changes (HU102)', () => {
+    it('does not start the timer over when the view changes (HU102)', async () => {
       const serverTime = new Date(Date.now());
       service.view.mockReturnValue(
         of({
@@ -559,6 +587,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(3 * 60_000);
 
       page.switchMode('ARCADE');
+      await settleArt();
       fixture.detectChanges();
 
       const timer = (fixture.nativeElement as HTMLElement).querySelector('app-attempt-timer');
@@ -2315,8 +2344,10 @@ describe('AttemptPageComponent', () => {
 
     beforeEach(() => service.view.mockReturnValue(of(arcadeView)));
 
-    it('shows the walkway instead of the list, without the "Entregar" button (CA3)', () => {
+    it('shows the walkway instead of the list, without the "Entregar" button (CA3)', async () => {
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
 
       expect(page.arcade()).toBe(true);
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
@@ -2331,7 +2362,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('[role="status"] generic-callout')).toBeNull();
     });
 
-    it("waits for roadmap's world and pet before drawing the walkway, but never longer than the wait", () => {
+    it("waits for roadmap's world and pet before drawing the walkway, but never longer than the wait", async () => {
       const pending = new Subject<string | null>();
       vi.spyOn(TestBed.inject(ChallengeWorldService), 'resolve').mockReturnValue(pending);
       const page = render();
@@ -2340,14 +2371,53 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-arcade-walkway')).toBeNull();
 
       vi.advanceTimersByTime(3000);
+      await settleArt();
       fixture.detectChanges();
 
       expect(page.sceneReady()).toBe(true);
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
     });
 
-    it('saves what the student answers in a dialog', () => {
+    it('draws the walkway only once the scene art is downloaded (HU74)', async () => {
+      let artDecoded!: () => void;
+      imageGate = new Promise<void>(resolve => {
+        artDecoded = resolve;
+      });
+      const page = render();
+
+      expect(requestedImages.some(url => url.endsWith('meadow-frame.png'))).toBe(true);
+      expect(page.sceneReady()).toBe(false);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+
+      artDecoded();
+      await settleArt();
+      fixture.detectChanges();
+
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
+    });
+
+    it('starts the art download behind the classic view, without showing the walkway', () => {
+      service.view.mockReturnValue(of(view));
+      const page = render();
+
+      expect(page.arcade()).toBe(false);
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+      expect(requestedImages.some(url => url.endsWith('meadow-frame.png'))).toBe(true);
+    });
+
+    it('starts the art download when the picker opens, with the classic view in front', () => {
+      const page = render(false);
+
+      expect(page.needsModeChoice()).toBe(true);
+      expect(requestedImages.some(url => url.endsWith('meadow-frame.png'))).toBe(true);
+    });
+
+    it('saves what the student answers in a dialog', async () => {
       render();
+      await settleArt();
+      fixture.detectChanges();
       const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'));
 
       walkway.triggerEventHandler('answer', { itemVersionId: 8, response: { value: true } });
@@ -2358,11 +2428,13 @@ describe('AttemptPageComponent', () => {
       ]);
     });
 
-    it('submits as soon as the student confirms at the door', () => {
+    it('submits as soon as the student confirms at the door', async () => {
       service.submit.mockReturnValue(
         of({ ...open, status: 'GRADED', submitted: true, correction: 'INMEDIATA', grade: 100 }),
       );
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
       const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'));
 
       walkway.triggerEventHandler('exit');
@@ -2407,9 +2479,11 @@ describe('AttemptPageComponent', () => {
       Element.prototype.scrollIntoView = originalScrollIntoView;
     });
 
-    it('keeps the result and the stage banner out of the way until the detail is asked (HU74)', () => {
+    it('keeps the result and the stage banner out of the way until the detail is asked (HU74)', async () => {
       service.submit.mockReturnValue(of(graded(100)));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
 
       expect(host().querySelector('.attempt-detail')).toBeNull();
 
@@ -2440,9 +2514,11 @@ describe('AttemptPageComponent', () => {
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('keeps pending teacher review on the arcade scene', () => {
+    it('keeps pending teacher review on the arcade scene', async () => {
       service.result.mockReturnValue(of({ ...open, status: 'UNDER_REVIEW', submitted: true }));
       render();
+      await settleArt();
+      fixture.detectChanges();
 
       expect(host().querySelector('.attempt-detail')).toBeNull();
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
@@ -2464,9 +2540,11 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-detail')).toBeNull();
     });
 
-    it('gives the walkway the grade to show on its sign, once graded (HU74)', () => {
+    it('gives the walkway the grade to show on its sign, once graded (HU74)', async () => {
       service.submit.mockReturnValue(of(graded(60)));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
 
       expect(walkwayOf().gradeLabel()).toBeNull();
 
@@ -2594,7 +2672,10 @@ describe('AttemptPageComponent', () => {
       service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
       const page = render();
 
+      // Moving on needs an answer first: an unanswered question asks for the skip (S2).
+      page.answer(7, { value: true });
       press(NEXT);
+      page.answer(8, { value: true });
       press(NEXT);
 
       expect(page.currentIndex()).toBe(2);
@@ -2631,9 +2712,11 @@ describe('AttemptPageComponent', () => {
 
       expect(button(SUBMIT)).toBeUndefined();
 
+      page.answer(7, { value: true });
       press(NEXT);
       expect(button(SUBMIT)).toBeUndefined();
 
+      page.answer(8, { value: true });
       press(NEXT);
       expect(page.currentIndex()).toBe(2);
       expect(disabledButton(SUBMIT)).toBe(false);
@@ -2652,6 +2735,65 @@ describe('AttemptPageComponent', () => {
       render();
 
       expect(disabledButton(SUBMIT)).toBe(false);
+    });
+
+    describe('moving on past an unanswered question in FORWARD_ONLY (S2)', () => {
+      const SKIP_CONFIRM = 'theoretical.attempt.forwardSkip.confirm';
+      const SKIP_KEEP = 'theoretical.attempt.forwardSkip.keep';
+      const skipButton = (label: string): HTMLElement | undefined =>
+        Array.from(host().querySelectorAll<HTMLElement>('generic-button')).find(element =>
+          element.textContent?.includes(label),
+        );
+
+      beforeEach(() =>
+        service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const })),
+      );
+
+      it('asks before moving on from an unanswered question, and does not move', () => {
+        const page = render();
+
+        press(NEXT);
+
+        expect(page.forwardSkipPending()).toBe(true);
+        expect(page.currentIndex()).toBe(0);
+        expect(page.isFixed(7)).toBe(false);
+        expect(host().textContent).toContain('theoretical.attempt.forwardSkip.title');
+      });
+
+      it('moves on and fixes the question when the student confirms the skip', () => {
+        const page = render();
+        press(NEXT);
+
+        skipButton(SKIP_CONFIRM)?.click();
+        fixture.detectChanges();
+
+        expect(page.forwardSkipPending()).toBe(false);
+        expect(page.isFixed(7)).toBe(true);
+        expect(page.currentIndex()).toBe(1);
+      });
+
+      it('stays on the question when the student keeps answering', () => {
+        const page = render();
+        press(NEXT);
+
+        skipButton(SKIP_KEEP)?.click();
+        fixture.detectChanges();
+
+        expect(page.forwardSkipPending()).toBe(false);
+        expect(page.isFixed(7)).toBe(false);
+        expect(page.currentIndex()).toBe(0);
+      });
+
+      it('moves on without asking when the question is already answered', () => {
+        const page = render();
+        page.answer(7, { value: true });
+
+        press(NEXT);
+
+        expect(page.forwardSkipPending()).toBe(false);
+        expect(page.isFixed(7)).toBe(true);
+        expect(page.currentIndex()).toBe(1);
+      });
     });
 
     it('only asks to deliver from the last question', () => {
@@ -2674,7 +2816,10 @@ describe('AttemptPageComponent', () => {
             Array.from(element.classList).find(name => name.startsWith('slot-')),
           );
           expect(labels).toEqual(['slot-back', 'slot-next']);
-          if (step < 2) press(NEXT);
+          if (step < 2) {
+            page.answer(freeView.questions[step].itemVersionId, { value: true });
+            press(NEXT);
+          }
         }
         expect(page.currentIndex()).toBe(2);
         fixture.destroy();
@@ -3096,7 +3241,7 @@ describe('AttemptPageComponent', () => {
         expect(page.submitted()).toBe(false);
       });
 
-      it('shares the same delivery with the arcade: a review waits for the walkway, which takes the student to the detail', () => {
+      it('shares the same delivery with the arcade: a review waits for the walkway, which takes the student to the detail', async () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -3104,6 +3249,8 @@ describe('AttemptPageComponent', () => {
           of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
         );
         const page = render();
+        await settleArt();
+        fixture.detectChanges();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
@@ -3114,7 +3261,7 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail')).toBeNull();
       });
 
-      it('starts the arcade ending of a review although Motor keeps the lives pending', () => {
+      it('starts the arcade ending of a review although Motor keeps the lives pending', async () => {
         // Motor decides the lives only once the professor grades: all along the review it answers
         // PENDING, and the reads end in a timeout.
         vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
@@ -3134,6 +3281,8 @@ describe('AttemptPageComponent', () => {
           }),
         );
         const page = render();
+        await settleArt();
+        fixture.detectChanges();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
@@ -3146,7 +3295,7 @@ describe('AttemptPageComponent', () => {
         expect(page.arcadeLifeWait()).toBe(false);
       });
 
-      it('says over the scene that a grade waits for its lives, with the retry, when Motor does not confirm them', () => {
+      it('says over the scene that a grade waits for its lives, with the retry, when Motor does not confirm them', async () => {
         vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockReturnValue(
           of({ kind: 'timeout', retryable: true }),
         );
@@ -3155,6 +3304,8 @@ describe('AttemptPageComponent', () => {
         );
         service.submit.mockReturnValue(of(graded(100)));
         const page = render();
+        await settleArt();
+        fixture.detectChanges();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
@@ -3170,12 +3321,14 @@ describe('AttemptPageComponent', () => {
         expect(wait).toContain('common.actions.retry');
       });
 
-      it('shows the arcade delivery on the sign of the scene, not in a callout', () => {
+      it('shows the arcade delivery on the sign of the scene, not in a callout', async () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
         service.submit.mockReturnValue(of(graded(80)));
         render();
+        await settleArt();
+        fixture.detectChanges();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         fixture.detectChanges();
@@ -3186,12 +3339,14 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('generic-callout.delivery-status')).toBeNull();
       });
 
-      it('lets the arcade keep its result inside the scene', () => {
+      it('lets the arcade keep its result inside the scene', async () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
         service.submit.mockReturnValue(of(graded(80)));
         const page = render();
+        await settleArt();
+        fixture.detectChanges();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
@@ -3429,9 +3584,11 @@ describe('AttemptPageComponent', () => {
       expect(pageText()).not.toContain('Sin cambios');
     });
 
-    it('puts the time over the arcade scene, with no bar above it and no save status', () => {
+    it('puts the time over the arcade scene, with no bar above it and no save status', async () => {
       service.view.mockReturnValue(of(arcadeView));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
       page.answer(7, { value: true });
       fixture.detectChanges();
 
@@ -3509,12 +3666,14 @@ describe('AttemptPageComponent', () => {
       expect(timer()?.classList.contains('timer-off')).toBe(false);
     });
 
-    it('over the arcade scene the hidden time fades and keeps its place, as in the classic header', () => {
+    it('over the arcade scene the hidden time fades and keeps its place, as in the classic header', async () => {
       vi.setSystemTime(new Date('2026-10-15T12:00:00Z'));
       service.view.mockReturnValue(
         of({ ...arcadeView, closesAt: '2026-10-15T13:00:00Z', serverTime: '2026-10-15T12:00:00Z' }),
       );
       render();
+      await settleArt();
+      fixture.detectChanges();
 
       host().querySelector<HTMLButtonElement>('.eye-toggle')!.click();
       fixture.detectChanges();
@@ -3522,9 +3681,11 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-attempt-timer')?.classList.contains('timer-off')).toBe(true);
     });
 
-    it('puts the clock with its eye on the left and only the view on the right, with no save status', () => {
+    it('puts the clock with its eye on the left and only the view on the right, with no save status', async () => {
       service.view.mockReturnValue(of(arcadeView));
       render();
+      await settleArt();
+      fixture.detectChanges();
 
       const start = host().querySelector('[sceneCorner]');
       const end = host().querySelector('[sceneCornerEnd]');
@@ -3589,9 +3750,11 @@ describe('AttemptPageComponent', () => {
       vi.restoreAllMocks();
     });
 
-    it('leaves the arcade for the list and back, and remembers it when the page reloads', () => {
+    it('leaves the arcade for the list and back, and remembers it when the page reloads', async () => {
       service.view.mockReturnValue(of(arcadeView));
       let page = render();
+      await settleArt();
+      fixture.detectChanges();
       expect(page.arcade()).toBe(true);
 
       toggleMode();
@@ -3608,9 +3771,11 @@ describe('AttemptPageComponent', () => {
       expect(savedMode()).toBe('ARCADE');
     });
 
-    it('saves the pending answers before switching, and keeps them in both modes', () => {
+    it('saves the pending answers before switching, and keeps them in both modes', async () => {
       service.view.mockReturnValue(of(arcadeView));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
 
       page.answer(7, { value: true });
       toggleMode();
@@ -3636,9 +3801,11 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(false);
     });
 
-    it('offers the mode as a named group with the current view pressed, for an arcade content (4.3)', () => {
+    it('offers the mode as a named group with the current view pressed, for an arcade content (4.3)', async () => {
       service.view.mockReturnValue(of(arcadeView));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
 
       const group = modeSwitch()?.querySelector('[role="group"]');
       expect(group?.getAttribute('aria-label')).toBe('theoretical.attempt.modeSwitch.label');
@@ -3670,9 +3837,11 @@ describe('AttemptPageComponent', () => {
       expect(page.arcade()).toBe(true);
     });
 
-    it('offers no switch before the student picks, but does once it was submitted', () => {
+    it('offers no switch before the student picks, but does once it was submitted', async () => {
       service.view.mockReturnValue(of(view));
       render(false);
+      await settleArt();
+      fixture.detectChanges();
       expect(modeSwitch()).toBeNull();
 
       service.view.mockReturnValue(of(arcadeView));
@@ -3680,6 +3849,8 @@ describe('AttemptPageComponent', () => {
         of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED', items: [] }),
       );
       render();
+      await settleArt();
+      fixture.detectChanges();
       expect(modeSwitch()).not.toBeNull();
     });
 
@@ -3709,7 +3880,7 @@ describe('AttemptPageComponent', () => {
       });
     });
 
-    it('hides the switch while the delivery plays and brings it back when it ends', () => {
+    it('hides the switch while the delivery plays and brings it back when it ends', async () => {
       service.view.mockReturnValue(of(arcadeView));
       service.submit.mockReturnValue(
         of({
@@ -3722,6 +3893,8 @@ describe('AttemptPageComponent', () => {
         }),
       );
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
       expect(modeSwitch()).not.toBeNull();
 
       page.submit();
@@ -3781,6 +3954,7 @@ describe('AttemptPageComponent', () => {
       expect(disabledButton(BACK)).toBe(true);
       expect(page.canGoBack()).toBe(false);
 
+      page.answer(7, { value: true });
       press(NEXT);
 
       expect(countQuestions()).toBe(1);
@@ -3853,9 +4027,11 @@ describe('AttemptPageComponent', () => {
       expect(pageText()).toContain('theoretical.attempt.errors.writeConflict');
     });
 
-    it('gives the walkway the fixed questions when the student comes back to it (HU74)', () => {
+    it('gives the walkway the fixed questions when the student comes back to it (HU74)', async () => {
       service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FORWARD_ONLY' as const }));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
       const walkway = (): ArcadeWalkwayComponent =>
         fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
           .componentInstance as ArcadeWalkwayComponent;
@@ -3871,9 +4047,55 @@ describe('AttemptPageComponent', () => {
       expect(walkway().lockedQuestions()).toEqual(new Set([0]));
     });
 
-    it('keeps the question when the student switches views, both ways (HU97)', () => {
+    it('waits for the art when the student picks the arcade from the classic view (HU74)', async () => {
+      service.view.mockReturnValue(of({ ...view, questions: twoQuestions }));
+      let artDecoded!: () => void;
+      imageGate = new Promise<void>(resolve => {
+        artDecoded = resolve;
+      });
+      const page = render();
+      await settleArt();
+      fixture.detectChanges();
+      expect(page.arcade()).toBe(false);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(page.sceneReady()).toBe(false);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+
+      artDecoded();
+      await settleArt();
+      fixture.detectChanges();
+
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
+    });
+
+    it('does not wait again for the art it already drew when the student goes back to the arcade (HU74)', async () => {
+      service.view.mockReturnValue(of({ ...view, questions: twoQuestions }));
+      const page = render();
+      await settleArt();
+      fixture.detectChanges();
+      toggleMode();
+      await settleArt();
+      fixture.detectChanges();
+      toggleMode();
+      expect(page.arcade()).toBe(false);
+
+      toggleMode();
+
+      expect(page.arcade()).toBe(true);
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
+    });
+
+    it('keeps the question when the student switches views, both ways (HU97)', async () => {
       service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FREE' as const }));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
       const walkway = (): ArcadeWalkwayComponent =>
         fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
           .componentInstance as ArcadeWalkwayComponent;
@@ -3890,9 +4112,11 @@ describe('AttemptPageComponent', () => {
       expect(walkway().startIndex()).toBe(1);
     });
 
-    it('in FORWARD_ONLY the classic view opens on the first question not fixed, and the arcade comes back to it', () => {
+    it('in FORWARD_ONLY the classic view opens on the first question not fixed, and the arcade comes back to it', async () => {
       service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FORWARD_ONLY' as const }));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
       const walkway = (): ArcadeWalkwayComponent =>
         fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
           .componentInstance as ArcadeWalkwayComponent;
@@ -3912,9 +4136,11 @@ describe('AttemptPageComponent', () => {
       expect(page.isFixed(7)).toBe(true);
     });
 
-    it('in FORWARD_ONLY fixes what the walkway locks, and ignores changes to it', () => {
+    it('in FORWARD_ONLY fixes what the walkway locks, and ignores changes to it', async () => {
       service.view.mockReturnValue(of({ ...arcadeView, navigation: 'FORWARD_ONLY' as const }));
       const page = render();
+      await settleArt();
+      fixture.detectChanges();
       const walkway = fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
         .componentInstance as ArcadeWalkwayComponent;
 

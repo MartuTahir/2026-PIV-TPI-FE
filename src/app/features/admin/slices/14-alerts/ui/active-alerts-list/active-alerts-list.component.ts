@@ -37,6 +37,10 @@ import {
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import {
@@ -73,11 +77,7 @@ export const LIST_PAGE_SIZE = 10;
 
 /** The view this screen was left in; cards by default, as HU23 CA1 asks for a grid of cards. */
 function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(ALERTS_VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(ALERTS_VIEW_KEY, 'cards');
 }
 
 /** Value of the indicator filter that shows every indicator. */
@@ -382,11 +382,7 @@ export class ActiveAlertsListComponent {
       this.sort.set(undefined);
     }
     this.mode.set(mode);
-    try {
-      localStorage.setItem(ALERTS_VIEW_KEY, mode);
-    } catch {
-      // The preference is a convenience: without storage the default view is used.
-    }
+    persistViewMode(ALERTS_VIEW_KEY, mode);
   }
 
   /** Return keyboard focus to the results after explicit pagination. */

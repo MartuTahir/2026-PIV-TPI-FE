@@ -38,6 +38,10 @@ import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.direc
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 type ScopeFilter = 'ALL' | 'MINE';
@@ -75,20 +79,11 @@ const PAGE_SIZE = 3;
 const VIEW_PREF_KEY = 'tpi.view.marketplace.auctions-student';
 
 function readViewPref(): ViewMode {
-  try {
-    const val = localStorage.getItem(VIEW_PREF_KEY);
-    return val === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_PREF_KEY, 'cards');
 }
 
 function writeViewPref(view: ViewMode): void {
-  try {
-    localStorage.setItem(VIEW_PREF_KEY, view);
-  } catch {
-    // Ignore storage errors in restricted contexts
-  }
+  persistViewMode(VIEW_PREF_KEY, view);
 }
 
 /** The stages of an auction, in order, as the legend above the results names them. */
