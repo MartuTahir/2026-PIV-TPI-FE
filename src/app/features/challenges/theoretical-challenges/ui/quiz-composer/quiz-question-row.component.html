@@ -35,11 +35,10 @@
 </div>
 @if (!current.pointsHidden) {
   <div class="points" [class.is-locked]="current.locked">
-    <generic-input
+    <generic-select
       class="points-input"
-      type="text"
-      inputmode="decimal"
       [label]="'myQuiz.composer.pointsLabel' | t"
+      [options]="pointsOptions()"
       [value]="current.pointsInput"
       [error]="current.pointsError"
       (valueChange)="pointsChange.emit($event)"

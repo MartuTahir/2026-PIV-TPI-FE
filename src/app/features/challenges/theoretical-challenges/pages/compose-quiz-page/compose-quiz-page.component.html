@@ -314,6 +314,7 @@
                     cdkDrag
                     [attr.data-question-position]="row.position"
                     [row]="row"
+                    [pointsOptions]="row.pointsOptions ?? []"
                     (pointsChange)="setSelectionPoints(row.key, $event)"
                     (lockToggle)="toggleLock(row.key)"
                     (edit)="editQuestion(row.key)"
@@ -425,6 +426,7 @@
         [navigation]="navigation()"
         [randomOrder]="randomOrder()"
         [randomOrderHint]="randomOrderHint()"
+        [showCorrection]="showCorrection()"
         [drawMode]="randomDraw()"
         [drawAvailable]="drawBlocked() !== 'wizard'"
         [drawDisabled]="drawBlocked() !== null"
@@ -439,6 +441,7 @@
         (drawModeChange)="onRandomDrawChange($event)"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"
+        (showCorrectionChange)="onShowCorrectionChange($event)"
         (review)="goToStep(1)"
         (jump)="jumpToQuestion($event)"
         (exit)="leaveEdit()"
@@ -449,6 +452,7 @@
         [rows]="questionRows()"
         [navigationLabel]="navigationLabel()"
         [randomOrderLabel]="randomOrderLabel()"
+        [showCorrectionLabel]="showCorrectionLabel()"
         [scoreLabel]="
           'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() }
         "
@@ -585,12 +589,17 @@
       }
       @if (state.intoBank) {
         <!-- HU110: the question goes into the categories chosen here; none is fine. -->
-        <app-item-category-picker
-          [heading]="'theoryBankUi.categories.editorTitle' | t"
-          [categories]="courseCategories()"
-          [label]="'theoryBankUi.categories.pickerLabel' | t"
-          [(selected)]="bankCategoryIds"
-        />
+        @if (courseCategories().length > 0) {
+          <!-- Without categories in the course the picker would only say so: it is left out. -->
+          <div class="category-pick">
+            <app-item-category-picker
+              [heading]="'theoryBankUi.categories.editorTitle' | t"
+              [categories]="courseCategories()"
+              [label]="'theoryBankUi.categories.pickerLabel' | t"
+              [(selected)]="bankCategoryIds"
+            />
+          </div>
+        }
         @if (bankCreating() > 0) {
           <p class="editor-status" role="status">
             {{ 'myQuiz.bank.creatingQuestions' | t: { count: bankCreating() } }}

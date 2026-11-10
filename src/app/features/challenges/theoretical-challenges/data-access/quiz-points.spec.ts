@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   isWithinSumTolerance,
+  pointsChoices,
   QuizPointsEntry,
   rebalancePoints,
   sumToleranceCents,
@@ -16,6 +17,41 @@ const points = (entries: QuizPointsEntry[]): string[] => entries.map(entry => en
 
 // The points are written in es-AR; without its locale data the result depends on which spec ran first.
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+describe('pointsChoices', () => {
+  it('offers every 5,00 up to the most the question may take, and the even share when it fits', () => {
+    // Three questions, none fixed: 10000 - 2 cents kept for the other two.
+    const choices = pointsChoices(null, 9998, 3333);
+    expect(choices).toContain(3333);
+    expect(choices[0]).toBe(500);
+    expect(choices.slice(-2)).toEqual([9000, 9500]);
+  });
+
+  it('offers the even share only when it fits under the maximum', () => {
+    expect(pointsChoices(null, 400, 3333)).toEqual([]);
+    expect(pointsChoices(null, 3400, 3333)).toContain(3333);
+    expect(pointsChoices(null, 3000, 3333)).not.toContain(3333);
+  });
+
+  it('keeps the current value even when it is off the list', () => {
+    const choices = pointsChoices(3334, 9998, 3333);
+    expect(choices).toContain(3334);
+    expect(choices).toEqual([...choices].sort((a, b) => a - b));
+  });
+
+  it('does not repeat a value the list already has', () => {
+    const choices = pointsChoices(5000, 9998, 3333);
+    expect(new Set(choices).size).toBe(choices.length);
+    expect(choices).toContain(5000);
+  });
+
+  it('lowers the maximum when another question is fixed', () => {
+    // Another question fixed at 50,00 and two free ones: 10000 - 5000 - 2 = 4998.
+    const choices = pointsChoices(null, 4998, 2500);
+    expect(choices.at(-1)).toBe(4500);
+    expect(choices).not.toContain(5000);
+  });
+});
 
 describe('quiz points', () => {
   it('splits the full score in equal parts rounded to the cent, without forcing the total', () => {

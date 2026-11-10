@@ -63,6 +63,31 @@ export const isWithinSumTolerance = (
   scale: GradeScale,
 ): boolean => Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
 
+/** The step of the points choices, in cents: 5,00. */
+const POINTS_CHOICE_STEP_CENTS = 500;
+
+/**
+ * The values a question's points can take from its select: every 5,00 up to the most it may take,
+ * the even share of the full score when it fits, and the current value even when it is off the list.
+ * @param currentCents the value the question has now, in cents of the scale; null when it has none
+ * @param maxCents the most the question may take, in cents of the scale
+ * @param evenShareCents the even share of the full score, in cents of the scale
+ * @returns the values in cents, ascending and without repeats
+ */
+export function pointsChoices(
+  currentCents: number | null,
+  maxCents: number,
+  evenShareCents: number,
+): number[] {
+  const choices = new Set<number>();
+  for (let cents = POINTS_CHOICE_STEP_CENTS; cents <= maxCents; cents += POINTS_CHOICE_STEP_CENTS) {
+    choices.add(cents);
+  }
+  if (evenShareCents > 0 && evenShareCents <= maxCents) choices.add(evenShareCents);
+  if (currentCents !== null && currentCents > 0) choices.add(currentCents);
+  return [...choices].sort((a, b) => a - b);
+}
+
 /**
  * Splits what the fixed questions leave of the full score between the automatic ones, each one
  * getting the same amount rounded to the cent. The total is not forced to the full score: the

@@ -2,6 +2,8 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { expect } from 'vitest';
 
+import type { GenericSelectOption } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { QuizQuestionRow } from './quiz-composer.models';
 import { QuizQuestionRowComponent } from './quiz-question-row.component';
@@ -24,6 +26,7 @@ const baseRow: QuizQuestionRow = {
       <li
         app-quiz-question-row
         [row]="row()"
+        [pointsOptions]="pointsOptions()"
         (pointsChange)="points.push($event)"
         (lockToggle)="toggles = toggles + 1"
         (edit)="edits = edits + 1"
@@ -37,6 +40,10 @@ const baseRow: QuizQuestionRow = {
 })
 class HostComponent {
   readonly row = signal<QuizQuestionRow>(baseRow);
+  readonly pointsOptions = signal<GenericSelectOption[]>([
+    { value: '40,00', label: '40,00' },
+    { value: '50,00', label: '50,00' },
+  ]);
   readonly points: string[] = [];
   toggles = 0;
   edits = 0;
@@ -63,7 +70,7 @@ describe('QuizQuestionRowComponent', () => {
     expect(element.querySelector('.question-number')?.textContent?.trim()).toBe('2');
     expect(element.textContent).toContain(baseRow.statement);
     expect(element.textContent).toContain('Opción múltiple');
-    expect(element.querySelector('input')?.value).toBe('50,00');
+    expect(element.querySelector('select')?.value).toBe('50,00');
   });
 
   it('projects the drag handle the page gives it', () => {
@@ -86,12 +93,12 @@ describe('QuizQuestionRowComponent', () => {
     expect(element.textContent).toContain('Se guarda en el banco');
   });
 
-  it('emits what the professor types in the points', () => {
-    const input = element.querySelector('input')!;
-    input.value = '40';
-    input.dispatchEvent(new Event('input'));
+  it('emits the points the professor picks', () => {
+    const select = element.querySelector('select')!;
+    select.value = '40,00';
+    select.dispatchEvent(new Event('change'));
 
-    expect(host.points).toEqual(['40']);
+    expect(host.points).toEqual(['40,00']);
   });
 
   it('shows the points as a lock, open while automatic and closed once fixed', () => {
