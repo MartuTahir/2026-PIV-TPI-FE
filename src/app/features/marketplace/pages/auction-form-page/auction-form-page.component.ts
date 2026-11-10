@@ -136,14 +136,6 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             </generic-button>
           </generic-callout>
         } @else if (ready()) {
-          @if (saveError(); as message) {
-            <generic-callout
-              tone="danger"
-              [title]="'marketplace.professor.auctions.form.saveFailedTitle' | t"
-            >
-              <p>{{ message }}</p>
-            </generic-callout>
-          }
           <app-auction-form
             [templates]="templateOptions()"
             [initial]="initial()"
@@ -234,7 +226,6 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
    * draft instead of creating another one.
    */
   private readonly created = signal<AuctionResponse | null>(null);
-  readonly saveError = signal<string | null>(null);
 
   protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
 
@@ -247,10 +238,13 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         });
   });
 
-  /** Lives cannot be auctioned (tpi-market rejects them), so they are not offered. */
+  /**
+   * Lives cannot be auctioned (tpi-market rejects them), so they are not offered. AI credits lots
+   * wait for `market.ai-credits.auctions.enabled`, a later phase of B8 that the front does not see.
+   */
   readonly templateOptions = computed((): AuctionTemplateOption[] =>
     (this.templates.error() ? [] : (this.templates.value() ?? []))
-      .filter(template => template.itemType !== 'LIFE')
+      .filter(template => template.itemType !== 'LIFE' && template.itemType !== 'AI_CREDITS')
       .map(template => ({
         templateId: template.templateId,
         itemType: template.itemType,
@@ -319,7 +313,6 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   save(value: AuctionFormValue): void {
     if (this.saving() || !this.canMutate()) return;
     this.saving.set(true);
-    this.saveError.set(null);
     this.request(value).subscribe({
       next: () => {
         this.saving.set(false);
@@ -328,7 +321,9 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.saveError.set(
+        // A toast, as every other market save: it goes away by itself and leaves the form in place.
+        this.toast.error(
+          this.i18n.t('marketplace.professor.auctions.form.saveFailedTitle'),
           marketErrorMessage(
             this.i18n,
             error,

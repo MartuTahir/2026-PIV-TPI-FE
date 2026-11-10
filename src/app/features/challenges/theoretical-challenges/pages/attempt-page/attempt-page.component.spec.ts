@@ -1944,6 +1944,63 @@ describe('AttemptPageComponent', () => {
     expect(page.delivery()).toBe('confirm');
   });
 
+  // #2433: Motor answers the life outcome PENDING on purpose while a professor still has to grade,
+  // which can take days. The page shows the state of the attempt, not a lives wait with a retry.
+  describe('an attempt a professor still has to grade (#2433)', () => {
+    const motorPending = {
+      kind: 'pending' as const,
+      attemptId: ATTEMPT,
+      status: 'PENDING' as const,
+      lifeDelta: null,
+      reason: null,
+      resultRevision: null,
+      confirmedAt: null,
+    };
+
+    it('shows the correction notice and does not ask Motor for the life outcome', () => {
+      const resolve = vi
+        .spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve')
+        .mockReturnValue(of(motorPending));
+      service.result.mockReturnValue(
+        of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
+      );
+      const page = render();
+
+      expect(resolve).not.toHaveBeenCalled();
+      expect(page.feedbackConfirmed()).toBe(true);
+      expect(pageText()).toContain('En corrección por el profesor');
+      expect(pageText()).toContain('queda reservada hasta entonces');
+      expect(pageText()).not.toContain('Confirmando el resultado de tus vidas');
+      expect(pageText()).not.toContain('Todavía no pudimos confirmar el resultado de tus vidas');
+    });
+
+    it('shows no reward, since the lives are not settled yet', () => {
+      service.result.mockReturnValue(
+        of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
+      );
+      const page = render();
+
+      expect(page.confirmedReward()).toBeNull();
+    });
+
+    it('waits for the life outcome again once the attempt is graded', () => {
+      const resolve = vi
+        .spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve')
+        .mockReturnValue(of({ ...motorPending, resultRevision: 1 }));
+      service.result.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true, grade: 73 }));
+      const page = render();
+
+      expect(resolve).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.feedbackConfirmed()).toBe(false);
+      // The lives wait, with its retry, takes the place of the result: no grade, no summary.
+      expect(page.lifeOutcome.value()?.kind).toBe('pending');
+      expect(page.canRetryLife()).toBe(true);
+      const shown = fixture.nativeElement as HTMLElement;
+      expect(shown.querySelector('app-attempt-result')).toBeNull();
+      expect(shown.querySelector('app-attempt-summary')).toBeNull();
+    });
+  });
+
   it('shows the professor is grading and keeps the answers read-only (UNDER_REVIEW)', () => {
     service.result.mockReturnValue(
       of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),

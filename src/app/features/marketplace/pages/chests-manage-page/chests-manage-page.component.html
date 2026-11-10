@@ -163,12 +163,15 @@
             </ul>
           }
 
-          @if (totalPages() > 1) {
+          @if (totalElements() > pageSizeOptions()[0]) {
             <generic-pagination
               [page]="page()"
               [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions()"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [total]="totalElements()"
               (pageChange)="onPageChange($event)"
+              (pageSizeChange)="setPageSize($event)"
             />
           }
         }

@@ -115,4 +115,36 @@ describe('OrderTrackingService', () => {
     expect(tracker.interrupted()).toBe(false);
     visibility.mockRestore();
   });
+  it('follows an AI credits order past CONFIRMED until LLM delivered the credits', () => {
+    tracker.start({ ...initial, awaitsAiCredits: true });
+    const order: StudentOrderDetail = {
+      orderId: 42,
+      offerId: 1,
+      courseId: 'c-1',
+      itemType: 'AI_CREDITS',
+      coinPrice: 250,
+      status: 'CONFIRMED',
+      createdAt: '2026-11-09',
+      updatedAt: '2026-11-09',
+      aiCredits: { creditsQuantity: 50, deliveryStatus: 'PENDING' },
+    };
+    detail.set(order);
+    TestBed.tick();
+    expect(tracker.event()?.aiCreditsDelivery).toBe('PENDING');
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    detail.set({ ...order, aiCredits: { creditsQuantity: 50, deliveryStatus: 'DELIVERED' } });
+    TestBed.tick();
+    expect(tracker.event()?.aiCreditsDelivery).toBe('DELIVERED');
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * 3);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it('keeps knowing an order buys AI credits when the stream does not say it', () => {
+    tracker.start({ ...initial, awaitsAiCredits: true });
+    stream.next({ ...initial, status: 'CONFIRMED' });
+    expect(tracker.event()?.awaitsAiCredits).toBe(true);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });

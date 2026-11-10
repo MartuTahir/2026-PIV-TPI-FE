@@ -46,6 +46,7 @@ import {
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { StudentGoalTab } from '../../data-access/goal-student-display';
 import { marketErrorMessage } from '../../data-access/market-api-error';
+import { marketPageSizeOptions } from '../../data-access/market-page-size';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { GoalStudentCardComponent } from '../../ui/goal-student-card/goal-student-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
@@ -55,7 +56,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
 const PAGE_SIZE = 3;
 /** Goals per page the student can choose from; the cards of a page fill one row of the grid. */
-const PAGE_SIZE_OPTIONS: number[] = [PAGE_SIZE, 6, 12];
+const PAGE_SIZE_OPTIONS = marketPageSizeOptions(PAGE_SIZE);
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.studentGoals';
 const FILTERS = 'marketplace.goals.student.filters';
 /** Value of the benefit filter that keeps every goal. */
@@ -312,8 +313,10 @@ export class CourseGoalsStudentPageComponent {
 
   /** The single clock of the page: the countdown of every goal ticks from it, once a second. */
   readonly now = signal(Date.now());
-  /** Goals on a page, as the student chose: the server pages them. */
-  readonly pageSize = signal(PAGE_SIZE);
+  /** The size picked in each view; the default until one is picked. */
+  private readonly pickedPageSize = signal<Partial<Record<ViewMode, number>>>({});
+  /** Goals on a page, as the student chose for the view: the server pages them. */
+  readonly pageSize = computed(() => this.pickedPageSize()[this.viewMode()] ?? PAGE_SIZE);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
 
   /** The first page again whenever the course, the status, a filter, the search or the order change. */
@@ -520,7 +523,10 @@ export class CourseGoalsStudentPageComponent {
   }
 
   setPageSize(size: number): void {
-    if (PAGE_SIZE_OPTIONS.includes(size)) this.pageSize.set(size);
+    // The page goes back to the first one by itself: the page size is part of its source.
+    if (PAGE_SIZE_OPTIONS.includes(size)) {
+      this.pickedPageSize.update(picked => ({ ...picked, [this.viewMode()]: size }));
+    }
   }
 
   onPageChange(page: number): void {

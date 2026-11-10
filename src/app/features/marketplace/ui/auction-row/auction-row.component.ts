@@ -75,6 +75,9 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
         <h2 class="name tpi-offer-name" [attr.title]="auction().name">
           <a class="name-link" [routerLink]="detailLink()">{{ auction().name }}</a>
         </h2>
+        @if (auction().description; as desc) {
+          <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
+        }
         @if (metaLine()) {
           <p class="lot-meta">{{ metaLine() }}</p>
         }

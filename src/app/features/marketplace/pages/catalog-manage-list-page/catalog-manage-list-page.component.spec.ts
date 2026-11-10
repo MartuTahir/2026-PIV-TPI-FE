@@ -103,6 +103,22 @@ describe('CatalogManageListPageComponent', () => {
     expect(getMyCohortsResource.mock.calls[0]?.[3]).toEqual({ quiet: true });
   });
 
+  it('asks for the size picked in each view, from the first page', () => {
+    const page = fixture.componentInstance;
+    const sizeNow = (): number => (getMyCohortsResource.mock.calls[0]?.[2] as () => number)();
+    expect(page.pageSizeOptions()).toEqual([10, 20, 40]);
+    page.page.set(2);
+
+    page.setPageSize(20);
+    expect(sizeNow()).toBe(20);
+    expect(page.page()).toBe(0);
+
+    page.view.set('list');
+    expect(sizeNow()).toBe(10);
+    page.view.set('cards');
+    expect(sizeNow()).toBe(20);
+  });
+
   it('respects an explicit status input when provided', () => {
     fixture.componentRef.setInput('status', 'ACTIVE');
     fixture.detectChanges();
