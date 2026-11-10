@@ -55,7 +55,9 @@ class AgentChatServiceStub {
   readonly sourcesValue = signal<AgentChatSources | undefined>(undefined);
   readonly reloadSources = vi.fn<() => void>();
   /** `resolved` by default; a spec sets `loading` or `error` to see the list on its way or failed. */
-  readonly sourcesStatus = signal<'idle' | 'loading' | 'resolved' | 'error'>('resolved');
+  readonly sourcesStatus = signal<'idle' | 'loading' | 'reloading' | 'resolved' | 'error'>(
+    'resolved',
+  );
   readonly sourcesError = signal<unknown>(undefined);
   replies = new Subject<AgentChatTurn>();
   readonly ask = vi.fn<
@@ -1256,6 +1258,16 @@ describe('CourseAgentChatComponent', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it('does not count a reload of the list as loading', async () => {
+      await withSources();
+      service.sourcesStatus.set('reloading');
+      await render();
+
+      expect(fixture.componentInstance.state.sourcesStatus()).toBe('ready');
+      fixture.componentInstance.state.setDraft('Hola');
+      expect(fixture.componentInstance.state.canSend()).toBe(true);
     });
 
     it('does not carry the choice to another course', async () => {
