@@ -889,6 +889,40 @@ describe('ActiveAlertsListComponent', () => {
       expect(component.page()).toBe(0);
     });
   });
+  it('changePageSize_updatesViewPageSizeResetsPageAndFocusesResults', () => {
+    component.setMode('cards');
+    fixture.componentRef.setInput('alerts', manyAlerts(15));
+    fixture.componentRef.setInput('total', 15);
+    component.page.set(1);
+    fixture.detectChanges();
+
+    const focusSpy = vi.spyOn(component, 'focusResults');
+
+    // Cards mode options: [6, 12, 24]
+    expect(component.pageSizeOptions()).toEqual([6, 12, 24]);
+    expect(component.pageSize()).toBe(6);
+
+    component.changePageSize(12);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(12);
+    expect(component.page()).toBe(0);
+    expect(focusSpy).toHaveBeenCalled();
+
+    // Switch to table mode: options are [10, 20, 50]
+    component.setMode('list');
+    fixture.detectChanges();
+
+    expect(component.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(component.pageSize()).toBe(10);
+
+    component.changePageSize(20);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(20);
+    expect(component.page()).toBe(0);
+    expect(focusSpy).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('ActiveAlertsListComponent in English', () => {

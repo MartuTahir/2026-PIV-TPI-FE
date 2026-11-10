@@ -8,12 +8,13 @@ import {
   GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
-import { AlertThreshold } from '../../data-access/alerts.models';
+import { AlertThreshold, DEFAULT_PAGE_SIZE_OPTIONS } from '../../data-access/alerts.models';
 
 /** i18n prefix of the table texts. */
 const KEYS = 'admin.alerts.thresholdTable';
@@ -34,7 +35,7 @@ export class AlertThresholdTableComponent {
   private readonly i18n = inject(I18nPort);
 
   /** Standard page size choices for the built-in pager. */
-  readonly pageSizeOptions = [10, 20, 50];
+  readonly pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS;
 
   /** Configured alert thresholds list. */
   readonly thresholds = input<AlertThreshold[]>([]);
@@ -50,6 +51,22 @@ export class AlertThresholdTableComponent {
 
   /** Emitted when the user requests deleting a threshold. */
   readonly delete = output<AlertThreshold>();
+
+  /** Pagination labels for the built-in pager in the active language. */
+  readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      noun: this.i18n.t(`${KEYS}.noun`),
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
 
   /** Columns of the thresholds table, in the user's language. */
   readonly columns = computed<GenericTableColumn[]>(() => {

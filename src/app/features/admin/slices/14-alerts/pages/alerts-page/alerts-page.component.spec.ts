@@ -559,6 +559,34 @@ describe('AlertsPageComponent', () => {
     expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'created_at,desc' });
   });
 
+  it('manualPageSize_changesQuerySizeAndClampsCurrentPageToNewLastPage', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const items = Array.from({ length: 45 }, (_, i) => ({
+      id: `ma-${i}`,
+      courseId: 'c-1',
+      title: `Alerta ${i}`,
+      message: 'Mensaje',
+      recipients: 'ALL_COURSE' as const,
+      noticesCount: 1,
+      createdBy: 'u-1',
+      createdAt: '2026-10-10T10:00:00Z',
+      replayed: false,
+    }));
+    service.manualValue.set(items);
+    // With 45 items and size 10, page 4 is valid (pages 0..4)
+    component.manualPage.set(4);
+    fixture.detectChanges();
+    expect(component.manualPage()).toBe(4);
+
+    // WHEN size increases to 20: 45 / 20 => max page is 2 (0..2)
+    component.manualPageSize.set(20);
+    fixture.detectChanges();
+
+    // THEN manualQuery updates its size and effect clamps manualPage to 2
+    expect(component.manualQuery().size).toBe(20);
+    expect(component.manualPage()).toBe(2);
+  });
+
   it('alertQuery_onlyTheSortDiffers_isNotTreatedAsTheSameQuery', () => {
     // GIVEN (the request that follows is asserted in alerts-page.notify.integration.spec.ts)
     component.alertQuery.set({ page: 0, size: 6, status: 'ACTIVE' });

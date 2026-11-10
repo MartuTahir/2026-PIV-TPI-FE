@@ -46,6 +46,10 @@ import {
   AlertIndicator,
   AlertPageQuery,
   AlertStatus,
+  CARDS_DEFAULT_PAGE_SIZE,
+  CARDS_PAGE_SIZE_OPTIONS,
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE_OPTIONS,
   NOT_NOTIFIED_SORT_VALUE,
   sortParam,
 } from '../../data-access/alerts.models';
@@ -68,8 +72,8 @@ export type AlertStatusFilter = typeof ALL_STATUSES | AlertStatus;
 export const ALERTS_VIEW_KEY = 'tpi.view.admin.alerts';
 
 /** Alerts per page: cards are taller than rows, so a page of cards holds fewer. */
-export const CARDS_PAGE_SIZE = 6;
-export const LIST_PAGE_SIZE = 10;
+export const CARDS_PAGE_SIZE = CARDS_DEFAULT_PAGE_SIZE;
+export const LIST_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /** The view this screen was left in; cards by default, as HU23 CA1 asks for a grid of cards. */
 function savedView(): ViewMode {
@@ -176,7 +180,9 @@ export class ActiveAlertsListComponent {
   readonly pageSize = computed(() =>
     this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
   );
-  readonly pageSizeOptions = computed(() => (this.mode() === 'cards' ? [6, 12, 24] : [10, 20, 50]));
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? CARDS_PAGE_SIZE_OPTIONS : DEFAULT_PAGE_SIZE_OPTIONS,
+  );
 
   /** Platform filtering stays available even when the current page has no global row. */
   readonly platformOption = computed(() => {
@@ -395,14 +401,15 @@ export class ActiveAlertsListComponent {
     }
   }
 
-  /** Return keyboard focus to the results after explicit pagination. */
   /** Applies the rows per page picked in the pager to the current view; the page starts over. */
   changePageSize(size: number): void {
     if (this.mode() === 'cards') this.cardsPageSize.set(size);
     else this.listPageSize.set(size);
     this.page.set(0);
+    this.focusResults();
   }
 
+  /** Return keyboard focus to the results after explicit pagination. */
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

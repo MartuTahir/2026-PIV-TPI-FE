@@ -11338,6 +11338,7 @@
         }
       },
       "thresholdTable": {
+        "noun": "limiares",
         "emptyTitle": "Não há limites configurados",
         "emptyDescription": "Crie um novo limite para começar a monitorar os indicadores do sistema.",
         "actions": "Ações",

@@ -40,6 +40,7 @@ import {
   AlertThreshold,
   AlertThresholdRequest,
   CourseStudent,
+  DEFAULT_PAGE_SIZE,
   ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
@@ -190,7 +191,7 @@ export class AlertsPageComponent {
     },
   );
   readonly manualPage = signal(0);
-  readonly manualPageSize = signal<number>(10);
+  readonly manualPageSize = signal<number>(DEFAULT_PAGE_SIZE);
   /**
    * Backend order of the manual history picked with a column arrow; none is newest first. It
    * starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot draw

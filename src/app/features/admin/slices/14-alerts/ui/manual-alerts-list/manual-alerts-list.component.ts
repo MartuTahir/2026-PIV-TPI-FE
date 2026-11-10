@@ -23,13 +23,19 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { MANUAL_ALERT_SORT_FIELDS, ManualAlert, sortParam } from '../../data-access/alerts.models';
+import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE_OPTIONS,
+  MANUAL_ALERT_SORT_FIELDS,
+  ManualAlert,
+  sortParam,
+} from '../../data-access/alerts.models';
 
 /** i18n prefix of the list texts. */
 const KEYS = 'admin.alerts.manual.list';
 
 /** Rows per page, as the other admin lists. */
-export const MANUAL_ALERTS_PAGE_SIZE = 10;
+export const MANUAL_ALERTS_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /**
  * Manual alerts already sent (#11865), newest first. A table only: the alerts are compared by
@@ -85,7 +91,7 @@ export class ManualAlertsListComponent {
 
   /** Rows per page; the container owns it because it asks the backend for that many. */
   readonly pageSize = model<number>(MANUAL_ALERTS_PAGE_SIZE);
-  protected readonly pageSizeOptions = [10, 20, 50];
+  protected readonly pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS;
 
   /** The container requests this zero-based window from the backend. */
   readonly page = model(0);
@@ -103,6 +109,7 @@ export class ManualAlertsListComponent {
   protected changePageSize(size: number): void {
     this.pageSize.set(size);
     this.page.set(0);
+    this.focusResults();
   }
 
   changePage(page: number): void {

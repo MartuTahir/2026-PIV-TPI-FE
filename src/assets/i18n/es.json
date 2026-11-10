@@ -11338,6 +11338,7 @@
         }
       },
       "thresholdTable": {
+        "noun": "umbrales",
         "emptyTitle": "No hay umbrales configurados",
         "emptyDescription": "Creá un nuevo umbral para comenzar a monitorear los indicadores del sistema.",
         "actions": "Acciones",

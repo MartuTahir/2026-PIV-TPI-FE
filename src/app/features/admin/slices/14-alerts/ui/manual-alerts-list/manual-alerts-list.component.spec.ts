@@ -273,4 +273,25 @@ describe('ManualAlertsListComponent', () => {
     expect(root().querySelector('generic-pagination')).not.toBeNull();
     expect(component.page()).toBe(1);
   });
+
+  it('changePageSize_updatesPageSizeResetsPageAndFocusesResults', () => {
+    // GIVEN
+    fixture.componentRef.setInput('alerts', [alert(1), alert(2)]);
+    fixture.componentRef.setInput('total', 25);
+    fixture.componentRef.setInput('page', 2);
+    fixture.detectChanges();
+
+    const focusSpy = vi.spyOn(component, 'focusResults');
+
+    // WHEN
+    const pagination = fixture.debugElement.query(By.css('generic-pagination'));
+    expect(pagination).not.toBeNull();
+    pagination.triggerEventHandler('pageSizeChange', 20);
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.pageSize()).toBe(20);
+    expect(component.page()).toBe(0);
+    expect(focusSpy).toHaveBeenCalled();
+  });
 });
