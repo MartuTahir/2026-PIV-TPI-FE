@@ -76,7 +76,7 @@ import { PrivacyPager } from '../../../data-access/privacy-pager';
         [actions]="actions()"
         [actionsHeader]="pager.actionsHeader()"
         [pageSize]="8"
-        [pageSizeOptions]="[]"
+        [pageSizeOptions]="pager.sizes"
         [paginationLabels]="pager.labels()"
         [searchPlaceholder]="pager.search()"
         [rangeLabel]="pager.range()"

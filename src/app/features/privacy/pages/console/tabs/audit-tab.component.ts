@@ -96,11 +96,12 @@ const PAGE_SIZE = 8;
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
-        [pageSize]="PAGE_SIZE"
+        [pageSize]="size()"
         [total]="audit.value()?.totalElements ?? 0"
         [page]="page()"
         (pageChange)="page.set($event)"
-        [pageSizeOptions]="[]"
+        (pageSizeChange)="setSize($event)"
+        [pageSizeOptions]="pager.sizes"
         [paginationLabels]="pager.labels()"
         [searchPlaceholder]="pager.search()"
         [rangeLabel]="pager.range()"
@@ -121,7 +122,7 @@ export class AuditTabComponent {
   private readonly elevation = inject(PrivacyElevationService);
   protected readonly exportFailed = signal(false);
   protected readonly flow = createConfirmFlow();
-  protected readonly PAGE_SIZE = PAGE_SIZE;
+  protected readonly size = signal(PAGE_SIZE);
 
   readonly scope = input.required<PrivacyScope>();
   protected readonly kind = signal<AuditKind>('paged');
@@ -129,7 +130,7 @@ export class AuditTabComponent {
 
   protected readonly audit = this.api.auditResource(this.scope, this.kind, () => ({
     page: this.page(),
-    size: PAGE_SIZE,
+    size: this.size(),
   }));
   protected readonly verify = this.api.verifyChainResource(this.scope);
 
@@ -179,6 +180,11 @@ export class AuditTabComponent {
     if (!value) return '';
     const text = this.i18n.t(key);
     return text === key ? '' : text;
+  }
+
+  protected setSize(size: number): void {
+    this.size.set(size);
+    this.page.set(0);
   }
 
   protected setKind(value: string): void {

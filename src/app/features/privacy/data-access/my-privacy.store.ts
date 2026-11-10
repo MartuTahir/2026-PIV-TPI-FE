@@ -60,6 +60,10 @@ export const MyPrivacyStore = signalStore(
     setPage(page: number): void {
       patchState(store, { page });
     },
+    /** A new page size goes back to the first page. */
+    setSize(size: number): void {
+      patchState(store, { size, page: 0 });
+    },
     select(id: string | null): void {
       patchState(store, { selectedId: id });
     },

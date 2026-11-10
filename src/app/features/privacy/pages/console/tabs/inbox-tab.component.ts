@@ -14,7 +14,7 @@ import {
 
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { INBOX_PAGE_SIZE, PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
+import { PrivacyInboxStore } from '../../../data-access/privacy-inbox.store';
 import { statusTone } from '../../../data-access/status-tone';
 import { REQUEST_STATUSES } from '../../../data-access/privacy.models';
 import { DeadlineSemaphoreComponent } from '../../../ui/deadline-semaphore/deadline-semaphore.component';
@@ -71,11 +71,12 @@ import { PrivacyPager } from '../../../data-access/privacy-pager';
         [rows]="rows()"
         [actions]="actions()"
         [actionsHeader]="pager.actionsHeader()"
-        [pageSize]="INBOX_PAGE_SIZE"
+        [pageSize]="store.size()"
         [total]="store.total()"
         [page]="store.page()"
         (pageChange)="store.setPage($event)"
-        [pageSizeOptions]="[]"
+        (pageSizeChange)="store.setSize($event)"
+        [pageSizeOptions]="pager.sizes"
         [paginationLabels]="pager.labels()"
         [searchPlaceholder]="pager.search()"
         [rangeLabel]="pager.range()"
@@ -125,7 +126,6 @@ export class InboxTabComponent {
   protected readonly statusTone = statusTone;
   protected readonly store = inject(PrivacyInboxStore);
   private readonly i18n = inject(I18nPort);
-  protected readonly INBOX_PAGE_SIZE = INBOX_PAGE_SIZE;
 
   protected readonly statusOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

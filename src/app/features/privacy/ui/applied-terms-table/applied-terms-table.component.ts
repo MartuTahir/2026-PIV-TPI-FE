@@ -22,7 +22,7 @@ import { dataKeyName } from '../../data-access/data-keys';
       [rows]="rows()"
       [compact]="true"
       [pageSize]="8"
-      [pageSizeOptions]="[]"
+      [pageSizeOptions]="pager.sizes"
       [paginationLabels]="pager.labels()"
       [searchPlaceholder]="pager.search()"
       [rangeLabel]="pager.range()"

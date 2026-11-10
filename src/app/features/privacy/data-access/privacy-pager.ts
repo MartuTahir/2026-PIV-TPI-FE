@@ -13,6 +13,9 @@ import { I18nPort } from '../../../core/i18n';
 export class PrivacyPager {
   private readonly i18n = inject(I18nPort);
 
+  /** Rows per page the person can pick, the same in every list. */
+  readonly sizes: number[] = [8, 16, 32];
+
   readonly labels = computed<GenericTablePaginationLabels>(() => {
     this.i18n.lang();
     return {
