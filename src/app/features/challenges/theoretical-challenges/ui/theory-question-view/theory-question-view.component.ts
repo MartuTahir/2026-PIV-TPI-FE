@@ -208,7 +208,7 @@ import {
                     />
                   }
                   @default {
-                    <span class="cloze-unavailable">{{ 'theoryQuestion.gapUnavailable' | t }}</span>
+                    <span class="cloze-unavailable" [attr.title]="'theoryQuestion.gapUnavailable' | t">{{ 'theoryQuestion.gapNotEditable' | t }}</span>
                   }
                 }
               }
@@ -237,14 +237,18 @@ import {
         }
 
         @if (type() === 'CALCULATED_MULTIPLE_CHOICE') {
-          <generic-multiple-choice
-            [correctLabel]="'kit.choice.correct' | t"
-            [incorrectLabel]="'kit.choice.incorrect' | t"
-            class="named-choice"
-            [question]="statement() | statementText"
-            [options]="calculatedOptions()"
-            [disabled]="true"
-          />
+          @if (calculatedOptions().length > 0) {
+            <generic-multiple-choice
+              [correctLabel]="'kit.choice.correct' | t"
+              [incorrectLabel]="'kit.choice.incorrect' | t"
+              class="named-choice"
+              [question]="statement() | statementText"
+              [options]="calculatedOptions()"
+              [disabled]="true"
+            />
+          } @else {
+            <p class="calculated-options-note">{{ 'theoryQuestion.calculatedOptionsPerAttempt' | t }}</p>
+          }
         } @else {
           <generic-input
             [ariaLabel]="'theoryQuestion.viewNumeric' | t"

@@ -3076,6 +3076,16 @@ describe('ComposeQuizPageComponent', () => {
         expect(page.drawBlocked()).toBeNull();
       });
 
+      it('stays unchanged when the draw switch says what it already is, keeping its amount', async () => {
+        await startEditing(poolQuiz());
+
+        page.onRandomDrawChange(true);
+
+        expect(page.drawAmount()).toBe(2);
+        expect(page.hasUnsavedComposition()).toBe(false);
+        expect(page.canLeave('/challenges')).toBe(true);
+      });
+
       it('sends the pool back from the switch, not as it was read', async () => {
         await startEditing(poolQuiz());
         page.onDrawCountChange(3);

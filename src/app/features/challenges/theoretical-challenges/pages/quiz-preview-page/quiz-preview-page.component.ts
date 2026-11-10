@@ -66,6 +66,9 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
             [description]="'myQuiz.preview.empty' | t"
           />
         } @else {
+          @if (drawNote(); as note) {
+            <p class="draw-note">{{ note }}</p>
+          }
           <div class="questions">
             @for (question of loaded.questions; track question.itemVersionId) {
               <app-theory-question-view
@@ -112,6 +115,21 @@ export class QuizPreviewPageComponent {
 
   /** The scale the professor chose for the content (HU71); 100 until it loads. */
   readonly gradeScale = computed(() => gradeScaleOf(this.content.value()?.gradeScale));
+
+  /**
+   * The draw of a question pool with one rule: each student gets K of the N questions, so the preview
+   * says so. Null for a fixed quiz, or one with several draw groups.
+   */
+  readonly drawNote = computed(() => {
+    this.i18n.lang();
+    const loaded = this.content.value();
+    const [rule] = loaded?.drawRules ?? [];
+    if (!loaded || loaded.drawRules?.length !== 1 || !rule) return null;
+    return this.i18n.t('myQuiz.preview.draw', {
+      count: rule.drawCount,
+      total: loaded.questions.length,
+    });
+  });
 
   constructor() {
     // The way back is the screen that linked here, not the list of quizzes, which says nothing of

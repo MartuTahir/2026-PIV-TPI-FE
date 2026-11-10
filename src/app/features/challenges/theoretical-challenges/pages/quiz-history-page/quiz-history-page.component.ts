@@ -31,7 +31,7 @@ import { CohortParticipant } from '../../../../courses/data-access/cohort-partic
 import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
 import { QUIZ_RETURNS, quizReturnUrl } from '../../data-access/quiz-links';
-import { entryDetail } from './quiz-history-detail';
+import { entryDetail, entryTitle, restoredEntry } from './quiz-history-detail';
 import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 
@@ -100,7 +100,7 @@ function personName(person: CohortParticipant): string {
           @for (entry of history.value() ?? []; track entry.id) {
             <li>
               <generic-disclosure
-                [title]="'quizHistory.version' | t: { number: entry.versionNumber }"
+                [title]="title(entry)"
                 [summary]="operation(entry.operation)"
               >
                 <p>{{ actorLine(entry) }}</p>
@@ -207,16 +207,6 @@ export class QuizHistoryPageComponent implements OnInit {
     challengeId: this.challengeId(),
     ...this.entryContext,
   }));
-  /** The version number of each content the history knows, to name the one a restore went back to. */
-  private readonly versionOfContent = computed(
-    () =>
-      new Map(
-        (this.history.hasValue() ? (this.history.value() ?? []) : []).map(entry => [
-          entry.contentId,
-          entry.versionNumber,
-        ]),
-      ),
-  );
   readonly selected = signal<ChallengeHistoryEntry | null>(null);
   readonly restoring = signal(false);
   readonly error = signal<string | null>(null);
@@ -279,14 +269,15 @@ export class QuizHistoryPageComponent implements OnInit {
     return this.i18n.t(`quizHistory.operations.${value}`);
   }
 
+  /** The title of the entry: its operation and version, told apart even when the numbers repeat. */
+  title(entry: ChallengeHistoryEntry): string {
+    return entryTitle(entry, this.i18n);
+  }
+
   /** What the entry changed, told in words. */
   detail(entry: ChallengeHistoryEntry): string {
-    const restored = entry.restoredFromContentId;
-    return entryDetail(
-      entry,
-      restored ? this.versionOfContent().get(restored) : undefined,
-      this.i18n,
-    );
+    const history = this.history.hasValue() ? (this.history.value() ?? []) : [];
+    return entryDetail(entry, restoredEntry(entry, history), this.i18n);
   }
 
   restore(entry: ChallengeHistoryEntry): void {
@@ -294,7 +285,7 @@ export class QuizHistoryPageComponent implements OnInit {
     if (!this.canRestore() || this.restoring()) return;
     this.restoring.set(true);
     this.error.set(null);
-    this.catalog.restore(this.challengeId(), entry.contentId).subscribe({
+    this.catalog.restore(this.challengeId(), entry.contentId, entry.id).subscribe({
       next: () => {
         this.restoring.set(false);
         this.history.reload();

@@ -2318,6 +2318,13 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('does not ask for a page whose steps were only walked through', () => {
+    // The furthest step reached is progress through the wizard, not an edit.
+    page['reached'].set(3);
+
+    expect(page.canLeave('/elsewhere')).toBe(true);
+  });
+
   it('asks before leaving once something was typed', () => {
     expect(page.canLeave('/elsewhere')).toBe(true);
 

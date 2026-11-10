@@ -228,6 +228,48 @@ describe('QuizPreviewPageComponent', () => {
     });
   });
 
+  it('says how many questions each student gets when the quiz draws them', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [3, 4, 5].map(itemVersionId => ({
+        itemVersionId,
+        type: 'TRUE_FALSE',
+        statement: `Pregunta ${itemVersionId}`,
+        points: 10,
+        payload: {},
+        criterion: null,
+        drawRule: 1,
+      })),
+      drawRules: [{ rule: 1, drawCount: 2 }],
+    });
+
+    const { fixture } = render();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.draw-note')?.textContent,
+    ).toContain('Se sortean 2 de 3 preguntas por alumno.');
+  });
+
+  it('says nothing about a draw for a quiz of fixed questions', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 3,
+          type: 'TRUE_FALSE',
+          statement: 'Fija',
+          points: 100,
+          payload: {},
+          criterion: null,
+        },
+      ],
+    });
+
+    const { fixture } = render();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.draw-note')).toBeNull();
+  });
+
   describe('the way back', () => {
     const cohortId = '80673be8-e9a8-4e93-a833-1228df0cfb4c';
 

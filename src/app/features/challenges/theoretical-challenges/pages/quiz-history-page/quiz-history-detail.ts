@@ -51,18 +51,75 @@ function questionChange(before: unknown, after: unknown, i18n: I18nPort): string
   return i18n.t(`quizHistory.${key}${count === 1 ? 'One' : ''}`, { count, total });
 }
 
+/** The entry a restore went back to: its number and what it was. */
+export interface RestoredEntry {
+  versionNumber: number;
+  operation: ChallengeHistoryEntry['operation'];
+}
+
+/**
+ * The entry a restore went back to: the history entry that created the content it copied. The back
+ * repeats version numbers (a creation and a change of points are both "1"), so the entry is found by
+ * its content id; when several entries hold that content, the most recent one before the restore.
+ * @param entry the restore entry
+ * @param history every entry of the quiz
+ * @returns the entry it points to, or undefined when the history does not hold it
+ */
+export function restoredEntry(
+  entry: ChallengeHistoryEntry,
+  history: readonly ChallengeHistoryEntry[],
+): RestoredEntry | undefined {
+  const contentId = entry.restoredFromContentId;
+  if (!contentId) return undefined;
+  const same = history.filter(
+    candidate => candidate.contentId === contentId && candidate.id !== entry.id,
+  );
+  const when = (candidate: ChallengeHistoryEntry): number => Date.parse(candidate.occurredAt);
+  const earlier = same.filter(candidate => when(candidate) <= when(entry));
+  const pool = earlier.length > 0 ? earlier : same;
+  const latest = pool.reduce<ChallengeHistoryEntry | undefined>(
+    (best, candidate) => (!best || when(candidate) > when(best) ? candidate : best),
+    undefined,
+  );
+  return latest ? { versionNumber: latest.versionNumber, operation: latest.operation } : undefined;
+}
+
+/**
+ * The title of a history entry: its operation and its version. The back repeats version numbers, so
+ * each operation is named in its own words: "Creación · v1", "Cambio de puntajes (sobre v1)".
+ * @param entry the entry as the backend sent it
+ * @param i18n the translations
+ * @returns the title of the entry
+ */
+export function entryTitle(entry: ChallengeHistoryEntry, i18n: I18nPort): string {
+  const number = entry.versionNumber;
+  switch (entry.operation) {
+    case 'CREATE':
+      return i18n.t('quizHistory.titles.create', { number });
+    case 'EDIT_POINTS':
+      return i18n.t('quizHistory.titles.editPoints', { number });
+    case 'RESTORE':
+      return i18n.t('quizHistory.titles.restore', { number });
+    default:
+      return i18n.t('quizHistory.titles.other', {
+        operation: i18n.t(`quizHistory.operations.${entry.operation}`),
+        number,
+      });
+  }
+}
+
 /**
  * What a history entry says it changed, in the professor's words. A snapshot keeps the questions of
  * each version under new ids (every save copies them), so a question cannot be followed from one
  * version to the next: the questions are told by count, and the settings by their values.
  * @param entry the entry as the backend sent it
- * @param restoredVersion the version a restore went back to, when the history knows it
+ * @param restored the entry a restore went back to, when the history knows it
  * @param i18n the translations
  * @returns one sentence, or two when a save changed the questions and the settings
  */
 export function entryDetail(
   entry: ChallengeHistoryEntry,
-  restoredVersion: number | undefined,
+  restored: RestoredEntry | undefined,
   i18n: I18nPort,
 ): string {
   const { before, after } = entry.detail;
@@ -76,9 +133,12 @@ export function entryDetail(
       });
     }
     case 'RESTORE':
-      return restoredVersion === undefined
+      return restored === undefined
         ? i18n.t('quizHistory.restoreDetailUnknown')
-        : i18n.t('quizHistory.restoreDetail', { number: restoredVersion });
+        : i18n.t('quizHistory.restoreDetail', {
+            number: restored.versionNumber,
+            operation: i18n.t(`quizHistory.operations.${restored.operation}`),
+          });
     case 'EDIT_QUESTION_TEXT': {
       const edited = entry.detail['editedItemIds'];
       const count = Array.isArray(edited) ? edited.length : 0;

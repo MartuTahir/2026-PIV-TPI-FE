@@ -1787,7 +1787,8 @@ export class ComposeQuizPageComponent {
    * off, they go back to the automatic split.
    */
   onRandomDrawChange(value: boolean): void {
-    if (this.drawBlocked() !== null) return;
+    // The switch saying what it already is changes nothing: re-setting the draw would reset its amount.
+    if (this.drawBlocked() !== null || value === this.randomDraw()) return;
     this.randomDraw.set(value);
     if (value) {
       // Not clamped to the questions loaded so far: `drawAmount` does it, so questions added after
@@ -2090,18 +2091,8 @@ export class ComposeQuizPageComponent {
     // A question being written counts as unsaved work too, even before it is added to the quiz.
     if (!this.editorHasEdits()) {
       if (this.selected().length === 0) return true;
-      // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a
-      // new list, and the navigation and the random order are compared with what was loaded.
-      const seed = this.editSeed;
-      if (
-        this.selected() === seed?.selections &&
-        this.navigation() === seed.navigation &&
-        this.randomOrder() === seed.randomOrder &&
-        this.randomDraw() === (seed.drawCount !== null) &&
-        (!this.randomDraw() || this.drawAmount() === seed.drawCount)
-      ) {
-        return true;
-      }
+      // The quiz just as it was loaded to edit has nothing to lose.
+      if (this.editSeed && !this.compositionChanged(this.editSeed)) return true;
     }
     // HU51: only one dialog at a time. The editor is hidden, not closed, while the leave dialog is open
     // (`editorOpen`), so "Seguir editando" gives the question back as it was; leaving closes it.
@@ -2144,9 +2135,30 @@ export class ComposeQuizPageComponent {
   hasUnsavedComposition(): boolean {
     const seed = this.editSeed;
     if (!seed) return this.editorHasEdits() || this.selected().length > 0;
+    return this.editorHasEdits() || this.compositionChanged(seed);
+  }
+
+  /**
+   * Whether the composition differs from the quiz as it was loaded, compared by value: a list rebuilt
+   * with the same questions, points and settings is no change. The lock of each point is left out, since
+   * the draw locks them all while it is on.
+   * @param seed the quiz as it was loaded to edit
+   */
+  private compositionChanged(seed: QuizEditSeed): boolean {
+    const sameQuestions =
+      this.selected().length === seed.selections.length &&
+      this.selected().every((selection, index) => {
+        const saved = seed.selections[index];
+        return (
+          saved !== undefined &&
+          selection.kind === 'bank' &&
+          selection.key === saved.key &&
+          selection.item.itemVersionId === saved.item.itemVersionId &&
+          selection.pointsInput === saved.pointsInput
+        );
+      });
     return (
-      this.editorHasEdits() ||
-      this.selected() !== seed.selections ||
+      !sameQuestions ||
       this.navigation() !== seed.navigation ||
       this.randomOrder() !== seed.randomOrder ||
       this.randomDraw() !== (seed.drawCount !== null) ||
