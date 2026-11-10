@@ -381,6 +381,11 @@ export class StudentHomeComponent {
   protected readonly widgetLabels = computed<GenericWidgetLabels>(() => ({
     menu: (title: string): string => this.i18n.t(`${KEY}.widgets.menu`, { title }),
     resize: this.i18n.t(`${KEY}.widgets.resize`),
+    sizes: {
+      mini: this.i18n.t(`${KEY}.widgets.sizes.mini`),
+      medium: this.i18n.t(`${KEY}.widgets.sizes.medium`),
+      large: this.i18n.t(`${KEY}.widgets.sizes.large`),
+    },
     remove: this.i18n.t(`${KEY}.widgets.remove`),
   }));
 
