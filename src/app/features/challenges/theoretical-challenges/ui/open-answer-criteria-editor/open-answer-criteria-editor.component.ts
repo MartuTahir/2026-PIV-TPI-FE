@@ -17,6 +17,8 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericSelect,
+  GenericSelectOption,
   GenericStatusLabel,
   GenericTextarea,
   GenericTooltip,
@@ -34,6 +36,12 @@ import {
   weightsSumHundredths,
 } from '../../data-access/open-answer-criteria.rules';
 import {
+  formatWeight as formatChoiceWeight,
+  round2,
+  splitExactly,
+  weightChoices,
+} from '../../data-access/weight-choices';
+import {
   MAX_CRITERIA,
   MAX_GRADING_INSTRUCTIONS_LENGTH,
 } from '../../data-access/open-answer-rubric.models';
@@ -44,6 +52,12 @@ const CRITERIA_FIELD = 'criterion.criteria';
 
 /** The i18n branch of the codes the back sends for the criteria. */
 const ERRORS_KEY = 'theoryBank.errors.item.criterion.open_answer';
+
+/** A share as a select option: the stored number is the value, the number with its unit the label. */
+const weightOption = (value: number): GenericSelectOption => ({
+  value: String(value),
+  label: `${formatChoiceWeight(value)} %`,
+});
 
 let nextEditorId = 0;
 
@@ -66,6 +80,7 @@ let nextEditorId = 0;
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericSelect,
     GenericStatusLabel,
     GenericTextarea,
     GenericTooltip,
@@ -107,6 +122,14 @@ export class OpenAnswerCriteriaEditorComponent {
   protected readonly full = computed(() => this.criteria().length >= MAX_CRITERIA);
 
   private readonly sumHundredths = computed(() => weightsSumHundredths(this.criteria()));
+
+  /** The shares every weight select offers: one per row, above 0, the same for each row. */
+  private readonly weightValues = computed(() =>
+    weightChoices({ rows: this.criteria().length, allowNegative: false, current: null }).filter(
+      value => value > 0,
+    ),
+  );
+  private readonly weightBaseOptions = computed(() => this.weightValues().map(weightOption));
 
   /** Whether the weights add up to exactly 100, compared in hundredths. */
   protected readonly sumIsValid = computed(() => this.sumHundredths() === FULL_WEIGHT_HUNDREDTHS);
@@ -171,9 +194,28 @@ export class OpenAnswerCriteriaEditorComponent {
     return formatWeight(hundredths / 100, this.i18n.locale());
   }
 
-  /** The weight as the box shows it: empty when it is not a number. */
+  /** The weight as the select shows it: empty when it is not a number. */
   protected weightText(weight: number): string {
     return Number.isFinite(weight) ? String(weight) : '';
+  }
+
+  /**
+   * The choices of one row's weight select: the even shares of the rows and the row's own weight
+   * when the list does not have it (a share from an earlier split, or a value from the library).
+   * @param weight the weight the row holds
+   * @returns the options of the select, without 0 (a criterion weighs more than 0)
+   */
+  weightOptions(weight: number): GenericSelectOption[] {
+    if (!Number.isFinite(weight) || this.weightValues().includes(round2(weight))) {
+      return this.weightBaseOptions();
+    }
+    return weightChoices({
+      rows: this.criteria().length,
+      allowNegative: false,
+      current: weight,
+    })
+      .filter(value => value > 0)
+      .map(weightOption);
   }
 
   /** Adds a row (the first one when the rubric had none), with the weight still missing. */
@@ -187,16 +229,14 @@ export class OpenAnswerCriteriaEditorComponent {
     this.focusAfterRender('.criterion-row:last-child input');
   }
 
-  /** Gives every row a whole share of 100; the first rows take the remainder, one point each. */
+  /** Gives every row an even share of 100 in hundredths; the last rows take the leftover hundredths. */
   splitEvenly(): void {
     const rows = this.criteria();
     if (rows.length === 0) {
       return;
     }
-    const whole = FULL_WEIGHT_HUNDREDTHS / 100;
-    const share = Math.floor(whole / rows.length);
-    const remainder = whole - share * rows.length;
-    this.write(rows.map((row, i) => ({ ...row, weight: share + (i < remainder ? 1 : 0) })));
+    const shares = splitExactly(rows.length);
+    this.write(rows.map((row, i) => ({ ...row, weight: shares[i] })));
   }
 
   /**
