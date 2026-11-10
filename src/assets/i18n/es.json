@@ -16483,7 +16483,7 @@
       "shared": "Puesto compartido"
     },
     "podium3d": {
-      "stageLabel": "Podio 3D de los tres primeros puestos",
+      "stageLabel": "Podio 3D del ranking",
       "loading": "Preparando el podio…",
       "unavailable": "No pudimos mostrar la escena 3D en este navegador. Los puestos están en las tarjetas de abajo.",
       "openList": "Ver ranking completo",
