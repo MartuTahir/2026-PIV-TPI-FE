@@ -833,6 +833,12 @@
       "failedBody": "Não foi possível recuperar a consulta. Tente novamente para carregá-la.",
       "filename": "Consulta enviada.sql",
       "absent": "Nenhuma consulta enviada",
+      "forbidden": "Você não pode ver a consulta desta tentativa",
+      "forbiddenBody": "A tentativa não existe ou você não tem acesso ao envio.",
+      "conflict": "A consulta não está disponível nesta visualização",
+      "conflictBody": "A tentativa salvou o envio de outra forma. Recarregue a página; se o problema continuar, avise seu professor.",
+      "modeFailed": "Não foi possível ler como a tentativa foi resolvida",
+      "modeFailedBody": "Tente novamente para recarregar o envio.",
       "absentBody": "Esta tentativa não tem uma consulta SQL salva no momento do envio."
     },
     "tabs": {
