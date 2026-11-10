@@ -18094,7 +18094,7 @@
       "errors": {
         "INVALID_JSON": "The text is not valid JSON. Check commas, quotes and braces.",
         "INVALID_JSON_AT": "The text is not valid JSON at line {{ line }}, column {{ column }}. Check commas, quotes and braces.",
-        "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 512 KB.",
+        "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 1 MB.",
         "TOO_DEEP": "The document is nested too deeply.",
         "UNSUPPORTED_FORMAT": "The document format is not supported. Use \"format\": \"tpi.course-create/v1\".",
         "DUPLICATE_KEY": "The key \"{{ key }}\" appears more than once in the same object. Keep only one.",

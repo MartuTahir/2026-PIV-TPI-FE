@@ -18094,7 +18094,7 @@
       "errors": {
         "INVALID_JSON": "O texto não é um JSON válido. Verifique vírgulas, aspas e chaves.",
         "INVALID_JSON_AT": "O texto não é um JSON válido na linha {{ line }}, coluna {{ column }}. Verifique vírgulas, aspas e chaves.",
-        "DOCUMENT_TOO_LARGE": "O documento excede o tamanho máximo de 512 KB.",
+        "DOCUMENT_TOO_LARGE": "O documento excede o tamanho máximo de 1 MB.",
         "TOO_DEEP": "O documento tem níveis de aninhamento demais.",
         "UNSUPPORTED_FORMAT": "O formato do documento não é compatível. Use \"formato\": \"tpi.course-create/v1\".",
         "DUPLICATE_KEY": "A chave \"{{ key }}\" aparece mais de uma vez no mesmo objeto. Mantenha apenas uma.",
