@@ -20,7 +20,6 @@ describe('HelpManualPreviewModalComponent', () => {
     fixture.componentRef.setInput('pdfSource', null);
     fixture.componentRef.setInput('fileName', '');
     fixture.componentRef.setInput('audience', '');
-    fixture.componentRef.setInput('audienceCode', '');
     fixture.componentRef.setInput('fileSize', null);
     fixture.detectChanges();
   });
@@ -29,17 +28,44 @@ describe('HelpManualPreviewModalComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('título con el nombre del archivo y meta de audiencia, código y tamaño', () => {
+  it('título con el nombre del archivo y audiencia (una sola vez) y tamaño', () => {
     fixture.componentRef.setInput('fileName', 'manual-alumnos.pdf');
     fixture.componentRef.setInput('audience', 'Alumnos');
-    fixture.componentRef.setInput('audienceCode', 'STUDENT');
     fixture.componentRef.setInput('fileSize', 2_400_000);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     expect(root().textContent).toContain('Vista previa · manual-alumnos.pdf');
     expect(root().textContent).toContain('Alumnos');
-    expect(root().textContent).toContain('STUDENT');
+    expect(root().textContent?.match(/Alumnos/g)?.length).toBe(1);
     expect(root().textContent).toContain('2.3 MB');
+  });
+
+  function footerButtons(): string[] {
+    return Array.from(root().querySelectorAll('.preview-actions generic-button')).map(b =>
+      (b.textContent ?? '').trim(),
+    );
+  }
+
+  it('al crear ofrece Cancelar y Subir, sin botón Cerrar', () => {
+    fixture.componentRef.setInput('uploadable', true);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    expect(footerButtons()).toEqual(['Cancelar', 'Subir']);
+  });
+
+  it('sobre un manual guardado ofrece Borrar y Actualizar', () => {
+    fixture.componentRef.setInput('updatable', true);
+    fixture.componentRef.setInput('deletable', true);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    expect(footerButtons()).toEqual(['Borrar', 'Actualizar']);
+  });
+
+  it('sobre un manual activo ofrece solo Actualizar', () => {
+    fixture.componentRef.setInput('updatable', true);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    expect(footerButtons()).toEqual(['Actualizar']);
   });
 
   it('sin fuente de PDF muestra el estado no disponible', () => {

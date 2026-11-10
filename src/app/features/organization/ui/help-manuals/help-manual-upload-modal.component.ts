@@ -77,7 +77,7 @@ export class HelpManualUploadModalComponent {
   /** Emits the upload request (file + audience). */
   readonly uploadRequested = output<UploadHelpManualRequest>();
   /** Emits the chosen file so the screen previews it with its viewer. */
-  readonly previewRequested = output<File>();
+  readonly previewRequested = output<UploadHelpManualRequest>();
 
   readonly selectedAudience = signal<HelpManualAudience>('STUDENT');
   readonly selectedFile = signal<File | null>(null);
@@ -148,7 +148,7 @@ export class HelpManualUploadModalComponent {
   /** Opens the preview of the chosen file with the screen's viewer. */
   previewSelected(): void {
     const file = this.selectedFile();
-    if (file) this.previewRequested.emit(file);
+    if (file) this.previewRequested.emit({ file, audience: this.selectedAudience() });
   }
 
   /** Name and size of the chosen file, or null when there is none. */

@@ -15,15 +15,22 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericDropdown,
+  GenericCard,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
+  GenericViewToggle,
 } from '@2026-p4-fe/ui';
+import type { ViewMode } from '@2026-p4-fe/ui';
 import type { GenericMenuItem, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -36,6 +43,8 @@ import {
 import { HelpManualsService } from '../../data-access/help-manuals.service';
 import { HelpManualUploadModalComponent } from '../../ui/help-manuals/help-manual-upload-modal.component';
 import { HelpManualPreviewModalComponent } from '../../ui/help-manuals/help-manual-preview-modal.component';
+
+const VIEW_KEY = 'tpi.view.organization.helpManuals';
 
 /** Polling of the list while a manual indexes: first delay, longest delay and attempts allowed. */
 const POLL_BASE_MS = 3000;
@@ -60,10 +69,12 @@ const POLL_MAX_ATTEMPTS = 40;
     ErrorStateComponent,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericViewToggle,
     GenericDropdown,
     GenericBadge,
     HelpManualPreviewModalComponent,
@@ -113,7 +124,7 @@ export class HelpManualsPageComponent {
     { key: 'file', header: this.i18n.t('organization.helpManuals.table.file') },
     {
       key: 'actions',
-      header: this.i18n.t('organization.helpManuals.table.actions'),
+      header: '',
       align: 'right',
     },
   ]);
@@ -122,6 +133,14 @@ export class HelpManualsPageComponent {
   protected readonly rows = computed<GenericTableRow[]>(() =>
     HELP_MANUAL_AUDIENCES.map(audience => this.rowFor(audience)),
   );
+
+  /** Layout of the catalog (table or cards), remembered between visits. */
+  protected readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
+
+  protected onViewChange(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(VIEW_KEY, mode);
+  }
 
   /** While at least one row indexes, the list is read again: see `ensurePolling`. */
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -230,8 +249,12 @@ export class HelpManualsPageComponent {
             hint: null,
           }
         : {
-            label: this.i18n.t('organization.helpManuals.status.none'),
-            tone: 'neutral',
+            label: this.i18n.t(
+              failed
+                ? 'organization.helpManuals.status.failed'
+                : 'organization.helpManuals.status.none',
+            ),
+            tone: failed ? 'danger' : 'neutral',
             hint: failed?.failureReason ?? null,
           };
 
@@ -256,10 +279,11 @@ export class HelpManualsPageComponent {
 
   /** Opens the preview of the saved PDF of a row, requesting it from the backend as a blob. */
   openPreview(row: GenericTableRow): void {
+    this.previewUploadRequest.set(null);
+    this.previewRow.set(row);
     const id = row['fileManualId'] as string | null;
     this.previewFileName.set(row['fileName'] as string);
     this.previewAudience.set(row['audienceName'] as string);
-    this.previewAudienceCode.set(row['audienceCode'] as string);
     this.previewFileSize.set(row['fileSizeBytes'] as number | null);
     this.previewSource.set(null);
     this.previewError.set('');
@@ -282,11 +306,6 @@ export class HelpManualsPageComponent {
         if (httpStatusOf(error) === 404) this.manualsResource.reload();
       },
     });
-  }
-
-  /** Uploads again the manual of a row whose last attempt failed. */
-  reupload(row: GenericTableRow): void {
-    this.openUpload(this.manualForRow(row));
   }
 
   /** Opens the upload dialog with the audience of the row preselected. */
@@ -344,6 +363,30 @@ export class HelpManualsPageComponent {
     );
   });
 
+  /** Updates the saved manual being previewed: closes the preview and opens the upload dialog. */
+  protected onUpdateFromPreview(): void {
+    const row = this.previewRow();
+    if (!row) return;
+    this.previewOpen.set(false);
+    this.runMenu(row, { id: 'update', label: '' });
+  }
+
+  /** Deletes the failed manual being previewed: closes the preview and asks to confirm. */
+  protected onDeleteFromPreview(): void {
+    const row = this.previewRow();
+    if (!row) return;
+    this.previewOpen.set(false);
+    this.runMenu(row, { id: 'discard', label: '' });
+  }
+
+  /** Uploads the file being previewed: closes the preview and goes through the confirmation. */
+  protected onUploadFromPreview(): void {
+    const pending = this.previewUploadRequest();
+    if (!pending) return;
+    this.previewOpen.set(false);
+    this.onUploadRequested(pending);
+  }
+
   protected onUploadRequested(request: { file: File; audience: HelpManualAudience }): void {
     this.pendingUpload.set(request);
     this.confirmUploadOpen.set(true);
@@ -380,7 +423,11 @@ export class HelpManualsPageComponent {
   }
 
   /** Previews the chosen file with the screen's viewer (object URL). */
-  protected onPreviewFile(file: File): void {
+  protected onPreviewFile(request: { file: File; audience: HelpManualAudience }): void {
+    const file = request.file;
+    this.previewUploadRequest.set(request);
+    this.previewRow.set(null);
+    this.previewAudience.set(this.audienceName(request.audience));
     this.previewRequest++;
     this.previewLoading.set(false);
     this.previewError.set('');
@@ -393,10 +440,27 @@ export class HelpManualsPageComponent {
   // ── Preview dialog ─────────────────────────────────────────────────
 
   protected readonly previewOpen = signal(false);
+  /** The chosen file being previewed before upload; null when previewing a saved manual. */
+  protected readonly previewUploadRequest = signal<{
+    file: File;
+    audience: HelpManualAudience;
+  } | null>(null);
+  /** Row of the saved manual being previewed; null while previewing a chosen file. */
+  protected readonly previewRow = signal<GenericTableRow | null>(null);
+  protected readonly previewCanUpdate = computed(() => {
+    const row = this.previewRow();
+    return !!row && !!this.manualForRow(row);
+  });
+  protected readonly previewCanDelete = computed(() => {
+    const row = this.previewRow();
+    return !!row && !!this.failedForRow(row);
+  });
+  protected readonly previewActionsDisabled = computed(
+    () => this.previewRow()?.['indexing'] === true,
+  );
   protected readonly previewSource = signal<string | null>(null);
   protected readonly previewFileName = signal<string>('');
   protected readonly previewAudience = signal<string>('');
-  protected readonly previewAudienceCode = signal<string>('');
   protected readonly previewFileSize = signal<number | null>(null);
   protected readonly previewLoading = signal(false);
   protected readonly previewError = signal('');

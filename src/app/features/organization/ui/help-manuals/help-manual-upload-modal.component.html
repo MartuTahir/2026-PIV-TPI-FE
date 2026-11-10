@@ -38,14 +38,6 @@
           <span class="chosen-ready">{{ 'organization.helpManuals.upload.file.ready' | t }}</span>
           <div class="chosen-actions">
             <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="uploading()"
-              (click)="previewSelected()"
-            >
-              {{ 'organization.helpManuals.upload.file.preview' | t }}
-            </generic-button>
-            <generic-button
               variant="ghost"
               size="sm"
               [disabled]="uploading()"
@@ -83,6 +75,13 @@
   <div footer class="actions">
     <generic-button variant="ghost" [disabled]="uploading()" (click)="open.set(false)">
       {{ 'organization.helpManuals.upload.buttons.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="secondary"
+      [disabled]="uploading() || !selectedFile() || fileError()"
+      (click)="previewSelected()"
+    >
+      {{ 'organization.helpManuals.actions.preview' | t }}
     </generic-button>
     <generic-button
       variant="primary"

@@ -2,9 +2,20 @@
   [title]="'organization.helpManuals.title' | t"
   [subtitle]="'organization.helpManuals.subtitle' | t"
 >
-  <generic-button actions variant="primary" size="md" (click)="openUpload(null)">
-    {{ 'organization.helpManuals.actions.upload' | t }}
-  </generic-button>
+  <div actions class="head-tools">
+    <generic-view-toggle
+      [groupLabel]="'organization.helpManuals.view.label' | t"
+      [cardsLabel]="'organization.helpManuals.view.cards' | t"
+      [cardsTitle]="'organization.helpManuals.view.cardsTitle' | t"
+      [listLabel]="'organization.helpManuals.view.list' | t"
+      [listTitle]="'organization.helpManuals.view.listTitle' | t"
+      [mode]="view()"
+      (modeChange)="onViewChange($event)"
+    />
+    <generic-button variant="primary" size="md" (click)="openUpload(null)">
+      {{ 'organization.helpManuals.actions.upload' | t }}
+    </generic-button>
+  </div>
   @if (manualsResource.error()) {
     <app-error-state
       [title]="'organization.helpManuals.empty.title' | t"
@@ -27,78 +38,116 @@
         </generic-button>
       </generic-callout>
     }
-    <generic-table
-      [columns]="columns()"
-      [rows]="rows()"
-      [rowKey]="'audience'"
-      [searchable]="false"
-      [striped]="true"
-      [emptyMessage]="'organization.helpManuals.table.empty' | t"
-      [caption]="'organization.helpManuals.table.caption' | t"
-    >
-      <ng-template genericTableCell="audience" let-row>
-        <div class="audience-cell">
-          {{ row['audienceName'] }}
-          <code class="audience-code">{{ row['audienceCode'] }}</code>
-        </div>
-      </ng-template>
-      <ng-template genericTableCell="version" let-row>
-        {{ row['version'] }}
-      </ng-template>
-      <ng-template genericTableCell="status" let-row>
-        <div class="status-cell">
-          <generic-badge [tone]="row['statusTone']">{{ row['statusLabel'] }}</generic-badge>
-        </div>
-      </ng-template>
-      <ng-template genericTableCell="file" let-row>
-        <div class="file-row">
-          @if (row['hasFile']) {
-            <div class="file-cell">
+    @if (view() === 'list') {
+      <generic-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowKey]="'audience'"
+        [searchable]="false"
+        [striped]="true"
+        [emptyMessage]="'organization.helpManuals.table.empty' | t"
+        [caption]="'organization.helpManuals.table.caption' | t"
+      >
+        <ng-template genericTableCell="audience" let-row>
+          <div class="audience-cell">
+            {{ row['audienceName'] }}
+            <code class="audience-code">{{ row['audienceCode'] }}</code>
+          </div>
+        </ng-template>
+        <ng-template genericTableCell="version" let-row>
+          {{ row['version'] }}
+        </ng-template>
+        <ng-template genericTableCell="status" let-row>
+          <div class="status-cell">
+            <generic-badge [tone]="row['statusTone']">{{ row['statusLabel'] }}</generic-badge>
+          </div>
+        </ng-template>
+        <ng-template genericTableCell="file" let-row>
+          <div class="file-cell">
+            <span class="file-name-line">
               {{ row['fileName'] }}
+            </span>
+            @if (row['hasFile']) {
               <span class="file-size">{{ row['fileSize'] }}</span>
-            </div>
-          } @else {
-            {{ row['fileName'] }}
-          }
-          @if (row['failed']) {
-            <div class="file-error">
-              <div class="file-error-head">
-                <span class="file-error-text">
-                  {{ 'organization.helpManuals.file.loadError' | t }}
-                </span>
-                <generic-button variant="secondary" size="sm" (click)="reupload(row)">
-                  {{ 'organization.helpManuals.actions.reupload' | t }}
-                </generic-button>
+            }
+          </div>
+        </ng-template>
+        <!-- ui-review: las acciones dependen de cada fila (sin manual no hay ninguna; Borrar solo con un intento fallido) y el `actions` de la tabla es igual para todas las filas (UI-044) -->
+        <ng-template genericTableCell="actions" let-row>
+          <div class="actions-cell">
+            @if (row['hasFile']) {
+              <generic-button variant="secondary" (click)="openPreview(row)">
+                {{ 'organization.helpManuals.actions.preview' | t }}
+              </generic-button>
+            }
+            @if (menuItems(row).length) {
+              <generic-dropdown
+                [iconOnly]="true"
+                [label]="menuLabel(row)"
+                [menuLabel]="menuLabel(row)"
+                [items]="menuItems(row)"
+                align="right"
+                [disabled]="row['indexing']"
+                (itemSelect)="runMenu(row, $event)"
+              />
+            }
+          </div>
+        </ng-template>
+      </generic-table>
+    } @else {
+      <ul class="cards" [attr.aria-label]="'organization.helpManuals.table.caption' | t">
+        @for (row of rows(); track row['audience']) {
+          <li>
+            <generic-card [fill]="true" [stack]="true">
+              <div class="card-body">
+                <div class="card-head">
+                  <div class="audience-cell">
+                    <strong>{{ row['audienceName'] }}</strong>
+                    <code class="audience-code">{{ row['audienceCode'] }}</code>
+                  </div>
+                  <generic-badge [tone]="$any(row['statusTone'])">
+                    {{ row['statusLabel'] }}
+                  </generic-badge>
+                </div>
+                <dl class="card-facts">
+                  <div>
+                    <dt>{{ 'organization.helpManuals.table.version' | t }}</dt>
+                    <dd>{{ row['version'] }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ 'organization.helpManuals.table.file' | t }}</dt>
+                    <dd>
+                      {{ row['fileName'] }}
+                      @if (row['hasFile']) {
+                        <span class="file-size">{{ row['fileSize'] }}</span>
+                      }
+                    </dd>
+                  </div>
+                </dl>
+                <div class="actions-cell">
+                  @if (row['hasFile']) {
+                    <generic-button variant="secondary" (click)="openPreview(row)">
+                      {{ 'organization.helpManuals.actions.preview' | t }}
+                    </generic-button>
+                  }
+                  @if (menuItems(row).length) {
+                    <generic-dropdown
+                      [iconOnly]="true"
+                      [label]="menuLabel(row)"
+                      [menuLabel]="menuLabel(row)"
+                      [items]="menuItems(row)"
+                      align="right"
+                      [disabled]="row['indexing']"
+                      (itemSelect)="runMenu(row, $event)"
+                    />
+                  }
+                </div>
               </div>
-              @if (row['failureHint']) {
-                <p class="file-error-detail">{{ row['failureHint'] }}</p>
-              }
-            </div>
-          }
-        </div>
-      </ng-template>
-      <!-- ui-review: las acciones dependen de cada fila (sin manual no hay ninguna; Borrar solo con un intento fallido) y el `actions` de la tabla es igual para todas las filas (UI-044) -->
-      <ng-template genericTableCell="actions" let-row>
-        <div class="actions-cell">
-          @if (row['hasFile']) {
-            <generic-button variant="secondary" (click)="openPreview(row)">
-              {{ 'organization.helpManuals.actions.preview' | t }}
-            </generic-button>
-          }
-          @if (menuItems(row).length) {
-            <generic-dropdown
-              [iconOnly]="true"
-              [label]="menuLabel(row)"
-              [menuLabel]="menuLabel(row)"
-              [items]="menuItems(row)"
-              align="right"
-              [disabled]="row['indexing']"
-              (itemSelect)="runMenu(row, $event)"
-            />
-          }
-        </div>
-      </ng-template>
-    </generic-table>
+            </generic-card>
+          </li>
+        }
+      </ul>
+    }
   }
 </app-page>
 
@@ -110,8 +159,14 @@
     [errorMessage]="previewError()"
     [fileName]="previewFileName()"
     [audience]="previewAudience()"
-    [audienceCode]="previewAudienceCode()"
     [fileSize]="previewFileSize()"
+    [uploadable]="!!previewUploadRequest()"
+    [updatable]="previewCanUpdate()"
+    [deletable]="previewCanDelete()"
+    [actionsDisabled]="previewActionsDisabled()"
+    (uploadRequested)="onUploadFromPreview()"
+    (updateRequested)="onUpdateFromPreview()"
+    (deleteRequested)="onDeleteFromPreview()"
   />
 }
 

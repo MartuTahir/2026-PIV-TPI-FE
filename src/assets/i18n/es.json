@@ -35671,6 +35671,13 @@
       "navigation": {
         "helpManuals": "Manuales de ayuda"
       },
+      "view": {
+        "label": "Vista de los manuales",
+        "cards": "Tarjetas",
+        "cardsTitle": "Ver como tarjetas",
+        "list": "Tabla",
+        "listTitle": "Ver como tabla"
+      },
       "table": {
         "empty": "No hay manuales para mostrar.",
         "stalled": "La indexación está tardando más de lo esperado, así que dejamos de actualizar la lista sola.",
@@ -35678,8 +35685,7 @@
         "audience": "Audiencia",
         "version": "Versión",
         "status": "Estado",
-        "file": "Archivo",
-        "actions": "Acciones"
+        "file": "Archivo"
       },
       "audience": {
         "STUDENT": {
@@ -35709,6 +35715,7 @@
         "activeVersion": "v{{ version }}",
         "indexing": "Indexando…",
         "indexingTooltip": "Una versión se está indexando para esta audiencia. Mientras tanto sigue respondiendo la actual.",
+        "failed": "Error al cargar",
         "none": "Sin manual",
         "noneDescription": "Esta audiencia todavía no tiene ningún manual cargado.",
         "failedTooltip": "La versión activa se sigue usando. La última carga falló: {{ reason }}"
@@ -35725,8 +35732,7 @@
         "previewDisabled": "No hay archivo para previsualizar",
         "menu": "Acciones de {{ audience }}",
         "discard": "Borrar",
-        "update": "Actualizar",
-        "reupload": "Resubir"
+        "update": "Actualizar"
       },
       "empty": {
         "title": "No se pudieron cargar los manuales",
@@ -35747,7 +35753,6 @@
           "limit": "Límite: 25 MB.",
           "ready": "Listo para subir",
           "chooseAnother": "Elegir otro archivo",
-          "preview": "Vista previa del archivo",
           "errors": {
             "empty": "El archivo está vacío.",
             "invalidType": "El archivo tiene que ser un PDF.",
@@ -39748,13 +39753,6 @@
     "legend": "Te explico cómo usar la plataforma.",
     "author": "Ayuda",
     "emptyTitle": "¿Cómo usás la plataforma?",
-    "emptyBody": "Respondo con el manual de ayuda de la plataforma.",
-    "emptyBodyByRole": {
-      "STUDENT": "Respondo con el manual de ayuda para estudiantes: cómo moverte y cursar en la plataforma.",
-      "PROFESSOR": "Respondo con el manual de ayuda para docentes: cómo gestionar tus cursos en la plataforma.",
-      "GESTOR": "Respondo con el manual de ayuda para gestores: cómo administrar tu organización en la plataforma.",
-      "ADMIN": "Respondo con el manual de ayuda para administradores: cómo configurar y operar la plataforma."
-    },
     "placeholder": "Preguntá cómo hacer algo…",
     "failure": {
       "unavailable": "Ahora no puedo responderte desde acá. Probá de nuevo más tarde.",

@@ -7,6 +7,7 @@ import {
   inject,
   input,
   model,
+  output,
 } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
@@ -28,7 +29,7 @@ import { formatFileSize } from '../../data-access/help-manuals.models';
  * While the screen requests the file it shows a loading indicator, and if the request fails it
  * shows the message it received; with neither source nor error, the "preview unavailable" state.
  *
- * It closes with the close button, Escape or a click on the backdrop. The object URL is revoked
+ * It closes with the header close button, Escape or a click on the backdrop (no footer close). The object URL is revoked
  * when the source changes, when the dialog closes and when the component is destroyed (the
  * screen removes it from the page on close, so the last one is the one that always runs), so
  * the browser does not keep the blob in memory.
@@ -57,9 +58,8 @@ export class HelpManualPreviewModalComponent {
   readonly pdfSource = input<string | null>(null);
   /** File name: dialog heading and accessible name of the iframe. */
   readonly fileName = input<string>('');
-  /** Audience and its technical code, shown as meta under the title. */
+  /** Audience name, shown once as meta under the title. */
   readonly audience = input<string>('');
-  readonly audienceCode = input<string>('');
   readonly fileSize = input<number | null>(null);
   /** `true` while the screen requests the PDF of a saved manual. */
   readonly loading = input<boolean>(false);
@@ -67,6 +67,20 @@ export class HelpManualPreviewModalComponent {
   readonly errorMessage = input<string>('');
   /** Open/closed state of the dialog (bound from the screen). */
   readonly open = model<boolean>(false);
+  /** `true` when the file is a chosen one not uploaded yet: the footer then offers Cancel and Upload. */
+  readonly uploadable = input<boolean>(false);
+  /** Saved manual: the footer offers "Update" when this is `true`. */
+  readonly updatable = input<boolean>(false);
+  /** Saved manual: the footer offers "Delete" when this is `true` (only a failed attempt). */
+  readonly deletable = input<boolean>(false);
+  /** Disables the saved-manual actions (for example while a version is indexing). */
+  readonly actionsDisabled = input<boolean>(false);
+  /** Emits when the operator uploads the previewed file right from the preview. */
+  readonly uploadRequested = output<void>();
+  /** Emits when the operator asks to update the previewed saved manual. */
+  readonly updateRequested = output<void>();
+  /** Emits when the operator asks to delete the previewed saved manual. */
+  readonly deleteRequested = output<void>();
 
   /** The source the viewer is really showing; revoked on close, change or destroy. */
   private currentSource: string | null = null;

@@ -57,20 +57,12 @@ export class HelpAssistantStore implements AssistantHelpOffer, OnDestroy {
     author: this.i18n.t('helpAssistant.author'),
     icon: 'book',
     emptyTitle: this.i18n.t('helpAssistant.emptyTitle'),
-    emptyBody: this.emptyBody(),
+    emptyBody: '',
     examples: [],
     placeholder: this.i18n.t('helpAssistant.placeholder'),
     maxLength: HELP_CHAT_MAX_LENGTH,
     available: true,
   }));
-
-  /** What the help answers, in the words of the manual of this person's audience. */
-  private readonly emptyBody = computed(() => {
-    const role = this.auth.roles();
-    return role
-      ? this.i18n.t(`helpAssistant.emptyBodyByRole.${role}`)
-      : this.i18n.t('helpAssistant.emptyBody');
-  });
 
   readonly messages = computed<readonly AssistantChatMessage[]>(() =>
     this.chat.messages().map(message => ({

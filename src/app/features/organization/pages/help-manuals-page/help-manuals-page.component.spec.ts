@@ -153,19 +153,15 @@ describe('HelpManualsPageComponent', () => {
     expect(root().querySelector('generic-dropdown')).toBeNull();
   });
 
-  it('con un intento fallido muestra el error y deja resubir el manual', () => {
+  it('con un intento fallido marca el estado como error y no ofrece Resubir', () => {
     manualsValue([
       sampleManual('ADMIN', { status: 'FAILED', failureReason: 'Estructura inválida' }),
     ]);
-    expect(root().textContent).toContain('Error al cargar.');
-    expect(root().textContent).toContain('Estructura inválida');
-    const button = Array.from(root().querySelectorAll('generic-button')).find(b =>
+    expect(root().textContent).toContain('Error al cargar');
+    const reupload = Array.from(root().querySelectorAll('generic-button')).find(b =>
       b.textContent?.includes('Resubir'),
     );
-    button!.querySelector('button')!.click();
-    fixture.detectChanges();
-    expect(internals().uploadOpen()).toBe(true);
-    expect(internals().uploadAudience()).toBe('ADMIN');
+    expect(reupload).toBeUndefined();
   });
 
   it('muestra Indexando cuando hay una carga en curso', () => {

@@ -35671,6 +35671,13 @@
       "navigation": {
         "helpManuals": "Help manuals"
       },
+      "view": {
+        "label": "Manuals layout",
+        "cards": "Cards",
+        "cardsTitle": "View as cards",
+        "list": "Table",
+        "listTitle": "View as table"
+      },
       "table": {
         "empty": "There are no manuals to show.",
         "stalled": "Indexing is taking longer than expected, so the list stopped refreshing by itself.",
@@ -35678,8 +35685,7 @@
         "audience": "Audience",
         "version": "Version",
         "status": "Status",
-        "file": "File",
-        "actions": "Actions"
+        "file": "File"
       },
       "audience": {
         "STUDENT": {
@@ -35709,6 +35715,7 @@
         "activeVersion": "v{{ version }}",
         "indexing": "Indexing…",
         "indexingTooltip": "A version is being indexed for this audience. Meanwhile it keeps answering with the current one.",
+        "failed": "Upload failed",
         "none": "No manual",
         "noneDescription": "This audience has no manual uploaded yet.",
         "failedTooltip": "The active version is still in use. The last upload failed: {{ reason }}"
@@ -35725,8 +35732,7 @@
         "previewDisabled": "No file to preview",
         "menu": "Actions for {{ audience }}",
         "discard": "Delete",
-        "update": "Update",
-        "reupload": "Re-upload"
+        "update": "Update"
       },
       "empty": {
         "title": "We could not load the manuals",
@@ -35747,7 +35753,6 @@
           "limit": "Limit: 25 MB.",
           "ready": "Ready to upload",
           "chooseAnother": "Choose another file",
-          "preview": "Preview file",
           "errors": {
             "empty": "The file is empty.",
             "invalidType": "The file must be a PDF.",
@@ -39748,13 +39753,6 @@
     "legend": "I explain how to use the platform.",
     "author": "Help",
     "emptyTitle": "How do you use the platform?",
-    "emptyBody": "I answer from the platform help manual.",
-    "emptyBodyByRole": {
-      "STUDENT": "I answer from the student help manual: how to find your way around and study on the platform.",
-      "PROFESSOR": "I answer from the teacher help manual: how to manage your courses on the platform.",
-      "GESTOR": "I answer from the manager help manual: how to run your organization on the platform.",
-      "ADMIN": "I answer from the administrator help manual: how to configure and operate the platform."
-    },
     "placeholder": "Ask how to do something…",
     "failure": {
       "unavailable": "I cannot answer from here right now. Try again later.",

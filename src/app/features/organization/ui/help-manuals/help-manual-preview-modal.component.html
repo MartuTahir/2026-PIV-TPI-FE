@@ -8,10 +8,7 @@
   (openChange)="open.set($event)"
 >
   <div class="preview-head">
-    <p class="preview-meta">
-      {{ audience() }}
-      <span class="preview-code">{{ audienceCode() }}</span>
-    </p>
+    <p class="preview-meta">{{ audience() }}</p>
     @if (formattedSize() && formattedSize() !== '—') {
       <p class="preview-meta">{{ formattedSize() }}</p>
     }
@@ -44,9 +41,35 @@
   </div>
   <p class="preview-note">{{ 'organization.helpManuals.preview.note' | t }}</p>
 
-  <div footer class="preview-actions">
-    <generic-button variant="ghost" (click)="open.set(false)">
-      {{ 'common.actions.close' | t }}
-    </generic-button>
-  </div>
+  @if (uploadable() || updatable() || deletable()) {
+    <div footer class="preview-actions">
+      @if (uploadable()) {
+        <generic-button variant="ghost" (click)="open.set(false)">
+          {{ 'common.actions.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" (click)="uploadRequested.emit()">
+          {{ 'organization.helpManuals.upload.buttons.upload' | t }}
+        </generic-button>
+      } @else {
+        @if (deletable()) {
+          <generic-button
+            variant="danger"
+            [disabled]="actionsDisabled()"
+            (click)="deleteRequested.emit()"
+          >
+            {{ 'organization.helpManuals.actions.discard' | t }}
+          </generic-button>
+        }
+        @if (updatable()) {
+          <generic-button
+            variant="primary"
+            [disabled]="actionsDisabled()"
+            (click)="updateRequested.emit()"
+          >
+            {{ 'organization.helpManuals.actions.update' | t }}
+          </generic-button>
+        }
+      }
+    </div>
+  }
 </generic-modal>

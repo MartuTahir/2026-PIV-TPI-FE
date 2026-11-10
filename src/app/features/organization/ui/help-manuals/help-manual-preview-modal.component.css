@@ -13,11 +13,6 @@
   font-size: var(--fs-small);
 }
 
-.preview-code {
-  color: var(--tpi-text-secondary);
-  font-family: var(--font-mono);
-}
-
 .preview-stage {
   display: grid;
   gap: var(--space-3);
