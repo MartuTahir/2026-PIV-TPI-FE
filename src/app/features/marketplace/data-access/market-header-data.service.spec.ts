@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
+import { resetSessionState } from '../../../core/auth/session-reset';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../accounting/data-access/accounting.service';
@@ -159,5 +160,34 @@ describe('market assigned courses', () => {
 
     expect(service.accountOf('c-1')).toEqual(accountWith(40));
     expect(service.accountErrorOf('c-1')).toBe(false);
+  });
+
+  it('forgets the account when the session ends, until the next person reads their own', async () => {
+    service.openAccount('c-1');
+    await answerAccount(accountWith(40));
+
+    resetSessionState();
+    expect(service.accountOf('c-1')).toBeUndefined();
+    TestBed.tick();
+    http.expectNone(ACCOUNT_URL);
+
+    service.openAccount('c-1');
+    TestBed.tick();
+    expect(service.accountOf('c-1')).toBeUndefined();
+
+    http.expectOne(ACCOUNT_URL).flush(accountWith(90));
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.accountOf('c-1')).toEqual(accountWith(90));
+  });
+
+  it('sends nothing after the session ended while no course is open, even if the header polls', async () => {
+    service.openAccount('c-1');
+    await answerAccount(accountWith(40));
+
+    resetSessionState();
+    service.refreshOpenAccount();
+    TestBed.tick();
+
+    http.expectNone(ACCOUNT_URL);
   });
 });

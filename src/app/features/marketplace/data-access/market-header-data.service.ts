@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
+import { onSessionReset } from '../../../core/auth/session-reset';
 import { HttpGenericService, skipErrorToast, valueOr } from '../../../core/http';
 import { AccountingApiService } from '../../accounting/data-access/accounting-http/accounting-api.service';
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
@@ -54,6 +55,10 @@ export class MarketHeaderDataService {
     },
   });
   constructor() {
+    // Logging out does not reload the app: without this, the next person would see this account
+    // until their own read answers.
+    onSessionReset(() => this.openAccount(undefined));
+
     // The course header reads the all-courses balances: each read of this account (the header's
     // silent refresh too) carries lives released by an attempt or coins over to it.
     effect(() => {
