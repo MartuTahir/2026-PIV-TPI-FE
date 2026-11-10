@@ -198,7 +198,6 @@ import {
               [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
             >
               <span class="badge-content">
-                <generic-icon [name]="statusInfo().icon" [size]="14" />
                 <span class="badge-text">{{ statusInfo().label | t }}</span>
               </span>
             </generic-badge>

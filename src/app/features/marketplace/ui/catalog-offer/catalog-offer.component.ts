@@ -13,7 +13,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericIcon,
-  GenericIconName,
   GenericItemIcon,
   Tone,
   ViewMode,
@@ -28,12 +27,10 @@ import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d
 import { ItemArtComponent } from '../item-art/item-art.component';
 
 /** Shape and tone of the status next to its text, so the state is not told by colour alone. */
-const STATUS_MARKERS: Readonly<
-  Record<OfferPublicationState, { readonly icon: GenericIconName; readonly tone: Tone }>
-> = {
-  ACTIVE: { icon: 'check', tone: 'success' },
-  INACTIVE: { icon: 'minus', tone: 'neutral' },
-  EXPIRED: { icon: 'clock', tone: 'neutral' },
+const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: Tone }>> = {
+  ACTIVE: { tone: 'success' },
+  INACTIVE: { tone: 'neutral' },
+  EXPIRED: { tone: 'neutral' },
 };
 
 /**
@@ -216,7 +213,6 @@ const STATUS_MARKERS: Readonly<
         [paused]="offer().paused"
         [statusLabel]="shop() ? null : offer().statusLabel"
         [statusTone]="statusMarker().tone"
-        [statusIcon]="statusMarker().icon"
         [art3d]="art3d"
       >
         <dl facts class="info">
