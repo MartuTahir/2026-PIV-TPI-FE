@@ -14181,6 +14181,7 @@
           "subtitle": "As mudanças na configuração da sua organização: o que mudou, quem e quando.",
           "loadErrorTitle": "Não foi possível carregar a auditoria",
           "exportPartialTitle": "Exportação parcial",
+          "sortUnavailable": "A ordenação por nome não está disponível para um histórico grande. Reduza o período ou aplique filtros e tente novamente.",
           "exportErrorTitle": "Não foi possível exportar a auditoria",
           "noun": "registros",
           "navLabel": "Paginação de auditoria"
