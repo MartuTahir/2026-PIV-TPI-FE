@@ -145,6 +145,72 @@ describe('CoinAdjustmentPanelComponent', () => {
     expect(drafts[0].recipients).toEqual({ target: 'SINGLE', studentIds: ['u2'] });
   });
 
+  it('shows only the locked student, without a search or checkboxes, and sends to them', async () => {
+    await render(POLICY, ['u2']);
+    fixture.componentRef.setInput('students', [STUDENTS[1]]);
+    fixture.componentRef.setInput('locked', true);
+    fixture.detectChanges();
+    expect(host().querySelector('generic-search-field')).toBeNull();
+    expect(host().querySelector('generic-checkbox')).toBeNull();
+    expect(host().querySelector('.locked-student')?.textContent).toContain('Gómez, Luis');
+    expect(host().textContent).not.toContain('Pérez, Ana');
+    fill();
+    panel.submit();
+    expect(drafts[0].recipients).toEqual({ target: 'SINGLE', studentIds: ['u2'] });
+  });
+
+  it('never sends to a locked student with no active account, and says why', async () => {
+    await render(POLICY, ['u9']);
+    fixture.componentRef.setInput('students', []);
+    fixture.componentRef.setInput('locked', true);
+    fixture.detectChanges();
+    fill();
+    fixture.detectChanges();
+    expect(host().textContent).toContain('accounting.coinAdjustment.students.lockedEmpty');
+    expect(host().textContent).not.toContain('accounting.coinAdjustment.missing.students');
+    expect(panel.selectedCount()).toBe(0);
+    expect(panel.canSubmit()).toBe(false);
+    panel.submit();
+    expect(drafts).toEqual([]);
+  });
+
+  it('does not send while the list of the course is still loading', async () => {
+    await render(POLICY, ['u2']);
+    fixture.componentRef.setInput('rosterLoading', true);
+    fill();
+    fixture.detectChanges();
+    expect(panel.canSubmit()).toBe(false);
+    fixture.componentRef.setInput('rosterLoading', false);
+    fixture.detectChanges();
+    expect(panel.canSubmit()).toBe(true);
+  });
+
+  it('lists everything still missing right above the send button', async () => {
+    await render();
+    const missing = (): string[] =>
+      Array.from(host().querySelectorAll('.missing-list li')).map(
+        li => li.textContent?.trim() ?? '',
+      );
+    expect(missing()).toEqual([
+      'accounting.coinAdjustment.missing.concept',
+      'accounting.coinAdjustment.missing.amount',
+      'accounting.coinAdjustment.missing.students',
+    ]);
+    expect(host().querySelector('.missing + .actions')).not.toBeNull();
+    // The send button points at the list, so a screen reader hears why it is off.
+    expect(host().querySelector('.missing')?.id).toBe('coin-adjustment-missing');
+    expect(
+      host().querySelector('.actions [aria-describedby="coin-adjustment-missing"]'),
+    ).not.toBeNull();
+
+    fill();
+    panel.toggle('u1', true);
+    fixture.detectChanges();
+    expect(missing()).toEqual([]);
+    expect(host().querySelector('.missing')).toBeNull();
+    expect(panel.canSubmit()).toBe(true);
+  });
+
   it('keeps the preselected student while the list of the course loads', async () => {
     await TestBed.configureTestingModule({
       imports: [CoinAdjustmentPanelComponent],

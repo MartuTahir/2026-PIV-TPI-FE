@@ -7,8 +7,7 @@ import {
 
 /**
  * The transactions of any of several types, in the order of the list. None picked is every type.
- * "Ítems" shows only the item of a purchase when it is alone; beside another type that takes the
- * same transaction, the transaction shows whole.
+ * A transaction two types take shows once.
  */
 export function applyTypes(
   transactions: readonly StaffMovement[],
@@ -17,8 +16,7 @@ export function applyTypes(
 ): FilteredMovement[] {
   if (types.length <= 1) return applyFilter(transactions, types[0] ?? 'all', chestOrders);
   const shown = new Map<string, FilteredMovement>();
-  // A purchase whole before its item alone: the other types show every part.
-  for (const type of [...types].sort((a, b) => Number(a === 'items') - Number(b === 'items'))) {
+  for (const type of types) {
     for (const item of applyFilter(transactions, type, chestOrders)) {
       if (!shown.has(item.movement.id)) shown.set(item.movement.id, item);
     }
@@ -41,7 +39,7 @@ export const OPEN_AMOUNT_RANGE: AmountRange = { min: null, max: null };
 
 /**
  * Signed coins amount of a transaction: what its amount column shows.
- * Null when it moved no coins (e.g. an items-only view), or when the amount is unknown.
+ * Null when it moved no coins (e.g. a lost life), or when the amount is unknown.
  */
 export function coinsAmountOf(item: FilteredMovement): number | null {
   return item.amounts.find(part => part.resource === 'coins')?.amount ?? null;
@@ -96,4 +94,28 @@ export function amountRangeProblem(min: string, max: string): null | 'invalid' |
 export function amountRangeOf(min: string, max: string): AmountRange {
   if (amountRangeProblem(min, max)) return OPEN_AMOUNT_RANGE;
   return { min: parseAmountBound(min) ?? null, max: parseAmountBound(max) ?? null };
+}
+
+/** What the list filters on screen, taken at once so a read and its export agree. */
+export interface ListFilters {
+  types: readonly MovementFilter[];
+  direction: MovementDirection;
+  range: AmountRange;
+}
+
+/**
+ * The transactions the filters show, with the amounts each one shows: the type first (it decides
+ * which parts the amount column shows), then the direction and the amount of the coins. The list
+ * and its export go through here, so the file always has the rows the list would.
+ */
+export function applyListFilters(
+  transactions: readonly StaffMovement[],
+  filters: ListFilters,
+  chestOrders: ReadonlySet<string>,
+): FilteredMovement[] {
+  return applyDirectionAndAmount(
+    applyTypes(transactions, filters.types, chestOrders),
+    filters.direction,
+    filters.range,
+  );
 }

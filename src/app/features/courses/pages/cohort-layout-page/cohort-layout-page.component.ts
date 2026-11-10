@@ -18,6 +18,7 @@ import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxj
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
@@ -149,7 +150,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           </app-error-state>
         </div>
       } @else if (cohort(); as currentCohort) {
-        <!-- A global section shown for one course (Mercado) brings its own course switcher. -->
+        <!-- A global section shown for one course (Tienda) brings its own course switcher. -->
         @if (!outsideCourse()) {
           <app-cohort-professor-header
             [cohort]="currentCohort"
@@ -591,7 +592,9 @@ export class CohortLayoutPageComponent {
     if (!this.isStudent()) return null;
     const id = this.cohort()?.id;
     if (!id) return null;
-    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
+    const balance = valueOr(this.accounting.userAccounting, undefined)?.courses.find(
+      c => c.courseId === id,
+    );
     if (!balance) {
       return null;
     }
@@ -625,7 +628,7 @@ export class CohortLayoutPageComponent {
       }
     });
     // Whatever way the person came in (a switcher, the sidebar, a link), this is now the course
-    // opened last: the global sections (Recursos, the sidebar shortcuts) open it next time.
+    // opened last: the global sections (Billetera, the sidebar shortcuts) open it next time.
     effect(() => {
       const id = this.cohort()?.id;
       if (id) recordCourseAccess(id);

@@ -29,6 +29,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { RegionalFormatService } from '../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
+import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
 import { StudentAppeal } from '../../data-access/appeal.models';
 import { StudentAppealService } from '../../data-access/student-appeal.service';
@@ -47,7 +48,10 @@ import {
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
-import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
+import {
+  awaitsManualCorrection,
+  canRetryLifeOutcome,
+} from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
 
@@ -194,6 +198,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     GenericSubtitle,
     GenericTitle,
     QuestionAppealComponent,
+    TheoryQuestionAnswerComponent,
     TPipe,
   ],
   template: `
@@ -232,6 +237,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
           >
             <p>{{ 'theoretical.attempt.review.notSubmittedText' | t }}</p>
           </generic-callout>
+        } @else if (awaitingCorrection()) {
+          <!-- #2433: only the state, without the review, until the professor grades it. -->
+          @if (notice(); as shown) {
+            <generic-callout tone="info" [title]="shown.title | t">
+              <p>{{ shown.text | t }}</p>
+            </generic-callout>
+          }
         } @else if (!feedbackConfirmed()) {
           <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
             {{
@@ -277,7 +289,11 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                   | t: { correct: current.correctCount, total: current.questions.length }
               }}
             </p>
-            <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+            @if (current.correctionVisible) {
+              <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+            } @else {
+              <p class="muted">{{ 'theoretical.attempt.review.correctionHidden' | t }}</p>
+            }
           </section>
 
           @if (appealsFailed()) {
@@ -295,105 +311,128 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             </generic-callout>
           }
 
-          <ol class="questions" [attr.aria-label]="'theoretical.attempt.review.listLabel' | t">
-            @for (question of current.questions; track question.itemVersionId) {
-              <li class="question" [attr.data-outcome]="question.outcome">
-                <generic-card padding="md">
-                  <article
-                    class="question-card"
-                    [attr.aria-labelledby]="'review-q-' + question.position"
-                  >
-                    <header class="question-head">
-                      <h2 class="question-title" [id]="'review-q-' + question.position">
-                        {{
-                          'theoretical.attempt.review.question' | t: { number: question.position }
-                        }}
-                      </h2>
-                      <app-statement-view class="statement" [statement]="question.statement" />
-
-                      <div class="status">
-                        <generic-badge [tone]="tone(question.outcome)" size="sm">
-                          <span aria-hidden="true">{{ icon(question.outcome) }}</span>
-                          {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
-                        </generic-badge>
-                        <span class="points">
-                          @if (question.pointsObtained !== null) {
-                            {{
-                              'theoretical.attempt.review.points'
-                                | t
-                                  : {
-                                      obtained: question.pointsObtained,
-                                      possible: question.pointsPossible,
-                                    }
-                            }}
-                          } @else {
-                            {{
-                              'theoretical.attempt.review.pointsPending'
-                                | t: { possible: question.pointsPossible }
-                            }}
-                          }
-                        </span>
-                      </div>
-                    </header>
-
-                    @if (question.variables.length > 0) {
-                      <h3 class="part-title">{{ 'theoretical.attempt.review.variables' | t }}</h3>
-                      <ul class="variables">
-                        @for (variable of question.variables; track variable.name) {
-                          <li>
-                            <code>{{ variable.name }} = {{ variable.text }}</code>
-                          </li>
+          @if (current.correctionVisible) {
+            <ol class="questions" [attr.aria-label]="'theoretical.attempt.review.listLabel' | t">
+              @for (question of current.questions; track question.itemVersionId) {
+                <li class="question" [attr.data-outcome]="question.outcome">
+                  <generic-card padding="md">
+                    <article
+                      class="question-card"
+                      [attr.aria-labelledby]="'review-q-' + question.position"
+                    >
+                      <header class="question-head">
+                        <h2 class="question-title" [id]="'review-q-' + question.position">
+                          {{
+                            'theoretical.attempt.review.question' | t: { number: question.position }
+                          }}
+                        </h2>
+                        @if (!showsKeyView(question)) {
+                          <app-statement-view class="statement" [statement]="question.statement" />
                         }
-                      </ul>
-                    }
 
-                    <div class="answer-box">
-                      <h3 class="part-title">{{ 'theoretical.attempt.review.yourAnswer' | t }}</h3>
-                      @if (question.answered) {
-                        <ul class="answer">
-                          @for (line of question.lines; track $index) {
+                        <div class="status">
+                          <generic-badge [tone]="tone(question.outcome)" size="sm">
+                            <span aria-hidden="true">{{ icon(question.outcome) }}</span>
+                            {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                          </generic-badge>
+                          <span class="points">
+                            @if (question.pointsObtained !== null) {
+                              {{
+                                'theoretical.attempt.review.points'
+                                  | t
+                                    : {
+                                        obtained: question.pointsObtained,
+                                        possible: question.pointsPossible,
+                                      }
+                              }}
+                            } @else {
+                              {{
+                                'theoretical.attempt.review.pointsPending'
+                                  | t: { possible: question.pointsPossible }
+                              }}
+                            }
+                          </span>
+                        </div>
+                      </header>
+
+                      @if (question.variables.length > 0) {
+                        <h3 class="part-title">{{ 'theoretical.attempt.review.variables' | t }}</h3>
+                        <ul class="variables">
+                          @for (variable of question.variables; track variable.name) {
                             <li>
-                              @if (line.label !== null) {
-                                <span class="part-label">{{ line.label }}:</span>
-                              }
-                              {{ line.text }}
+                              <code>{{ variable.name }} = {{ variable.text }}</code>
                             </li>
                           }
                         </ul>
-                      } @else {
-                        <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
                       }
-                    </div>
-                    @if (question.outcome === 'pending') {
-                      <p class="muted">{{ 'theoretical.attempt.review.pendingNote' | t }}</p>
-                    }
-                    @if (question.aiAssisted) {
-                      <p class="ai-assisted">
-                        <generic-badge tone="neutral" appearance="outline" size="sm">
-                          {{ 'theoretical.attempt.review.aiAssisted' | t }}
-                        </generic-badge>
-                      </p>
-                    }
-                    @if (question.teacherFeedback; as feedback) {
-                      <h3 class="part-title">{{ 'theoretical.attempt.review.feedback' | t }}</h3>
-                      <p class="feedback">{{ feedback }}</p>
-                    }
-                    @if (isAppealable(question)) {
-                      <app-question-appeal
-                        class="appeal"
-                        [appeal]="appealOf(question)"
-                        [canAppeal]="canAppeal(question)"
-                        [scale]="current.scale === 10 ? 10 : 100"
-                        [busy]="appealing().has(question.itemVersionId)"
-                        [errorMessage]="appealErrors()[question.itemVersionId] ?? null"
-                        (appealed)="appeal(question, $event)"
-                      />
-                    }
-                  </article>
-                </generic-card>
-              </li>
-            }
-          </ol>
+
+                      @if (showsKeyView(question)) {
+                        <!-- The whole question with its options, the key marked, as the arcade shows it. -->
+                        <app-theory-question-answer
+                          [itemVersionId]="question.itemVersionId"
+                          [index]="question.position"
+                          [statement]="question.statement"
+                          [type]="question.type"
+                          [payload]="question.payload"
+                          [points]="question.points"
+                          [gradeScale]="current.scale === 10 ? 10 : 100"
+                          [disabled]="true"
+                          [toggleSelected]="true"
+                          [reveal]="question.answerKey"
+                          [response]="question.response"
+                        />
+                      } @else {
+                        <div class="answer-box">
+                          <h3 class="part-title">
+                            {{ 'theoretical.attempt.review.yourAnswer' | t }}
+                          </h3>
+                          @if (question.answered) {
+                            <ul class="answer">
+                              @for (line of question.lines; track $index) {
+                                <li>
+                                  @if (line.label !== null) {
+                                    <span class="part-label">{{ line.label }}:</span>
+                                  }
+                                  {{ line.text }}
+                                </li>
+                              }
+                            </ul>
+                          } @else {
+                            <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+                          }
+                        </div>
+                      }
+                      @if (question.outcome === 'pending') {
+                        <p class="muted">{{ 'theoretical.attempt.review.pendingNote' | t }}</p>
+                      }
+                      @if (question.aiAssisted) {
+                        <p class="ai-assisted">
+                          <generic-badge tone="neutral" appearance="outline" size="sm">
+                            {{ 'theoretical.attempt.review.aiAssisted' | t }}
+                          </generic-badge>
+                        </p>
+                      }
+                      @if (question.teacherFeedback; as feedback) {
+                        <h3 class="part-title">{{ 'theoretical.attempt.review.feedback' | t }}</h3>
+                        <p class="feedback">{{ feedback }}</p>
+                      }
+                      @if (isAppealable(question)) {
+                        <app-question-appeal
+                          class="appeal"
+                          [appeal]="appealOf(question)"
+                          [canAppeal]="canAppeal(question)"
+                          [scale]="current.scale === 10 ? 10 : 100"
+                          [busy]="appealing().has(question.itemVersionId)"
+                          [errorMessage]="appealErrors()[question.itemVersionId] ?? null"
+                          (appealed)="appeal(question, $event)"
+                        />
+                      }
+                    </article>
+                  </generic-card>
+                </li>
+              }
+            </ol>
+          }
         }
       }
     </main>
@@ -452,11 +491,24 @@ export class AttemptReviewPageComponent {
 
   /** Inside the result tabs of the attempt: no back link, no title and no breadcrumb of its own. */
   readonly embedded = input(false);
+  /**
+   * The attempt waits for a professor to grade its open answers (#2433). Motor answers the life
+   * outcome `PENDING` on purpose until then, which can take days, so the page does not ask it: it
+   * shows only the state notice of an attempt under review («En corrección»), which says the life,
+   * if one is at stake, stays reserved. The review itself stays hidden like any unconfirmed one:
+   * the back does not mask the points of a challenge whose results show after its close, so the
+   * page cannot open them before Motor confirms. Once graded, the wait for the lives comes back.
+   */
+  readonly awaitingCorrection = computed(() =>
+    awaitsManualCorrection(this.source()?.result, this.attemptId()),
+  );
+
   private readonly lifeOutcomeNonce = signal(0);
   readonly lifeOutcome = rxResource({
     params: () =>
       this.source()?.result.submitted &&
       this.source()?.result.attemptId === this.attemptId() &&
+      !this.awaitingCorrection() &&
       !isDevAttempt(this.attemptId())
         ? { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() }
         : undefined,
@@ -558,6 +610,19 @@ export class AttemptReviewPageComponent {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
     });
+  }
+
+  /**
+   * Whether a question is shown as the whole question with its options and the key marked. Only
+   * for the types the answer component reveals, and only once the key is known.
+   * @param question the question of the review
+   * @returns true when the key view replaces the "Tu respuesta" block
+   */
+  showsKeyView(question: ReviewQuestion): boolean {
+    return (
+      question.answerKey !== undefined &&
+      (question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE')
+    );
   }
 
   /**

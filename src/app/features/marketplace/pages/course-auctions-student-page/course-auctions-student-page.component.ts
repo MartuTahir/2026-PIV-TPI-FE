@@ -33,10 +33,15 @@ import { CourseAuctionsStudentService } from '../../data-access/course-auctions-
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { marketPageSizeOptions } from '../../data-access/market-page-size';
 import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 type ScopeFilter = 'ALL' | 'MINE';
@@ -74,20 +79,11 @@ const PAGE_SIZE = 3;
 const VIEW_PREF_KEY = 'tpi.view.marketplace.auctions-student';
 
 function readViewPref(): ViewMode {
-  try {
-    const val = localStorage.getItem(VIEW_PREF_KEY);
-    return val === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
+  return readPersistedViewMode(VIEW_PREF_KEY, 'cards');
 }
 
 function writeViewPref(view: ViewMode): void {
-  try {
-    localStorage.setItem(VIEW_PREF_KEY, view);
-  } catch {
-    // Ignore storage errors in restricted contexts
-  }
+  persistViewMode(VIEW_PREF_KEY, view);
 }
 
 /** The stages of an auction, in order, as the legend above the results names them. */
@@ -219,7 +215,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
 
           @if (auctionsResource.isLoading() && !auctionsResource.hasValue()) {
             <div class="loading-grid">
-              @for (item of loadingPlaceholders; track item) {
+              @for (item of loadingPlaceholders(); track item) {
                 <generic-skeleton variant="card" />
               }
             </div>
@@ -279,12 +275,14 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
               </div>
             }
 
-            @if (shown().length > 0) {
+            @if (shown().length > pageSizeOptions[0]) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   appAnnouncePagination
                   [page]="currentPage()"
-                  [pageSize]="pageSize"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="pageSizeOptions"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [total]="shown().length"
                   [noun]="'marketplace.studentAuctions.noun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
@@ -294,6 +292,7 @@ const STAGE_LEGEND = ['green', 'yellow', 'red', 'bordo', 'closed'] as const;
                   [nextLabel]="'common.pagination.next' | t"
                   [pageLabel]="'common.pagination.page' | t"
                   (pageChange)="page.set($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -318,9 +317,14 @@ export class CourseAuctionsStudentPageComponent {
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSizeOptions = marketPageSizeOptions(PAGE_SIZE);
+  /** The size picked in each view; the default until one is picked. */
+  private readonly pickedPageSize = signal<Partial<Record<ViewMode, number>>>({});
+  protected readonly pageSize = computed(() => this.pickedPageSize()[this.viewMode()] ?? PAGE_SIZE);
   protected readonly stageLegend = STAGE_LEGEND;
-  protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, i) => i);
+  protected readonly loadingPlaceholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, i) => i),
+  );
 
   protected readonly scope = signal<ScopeFilter>('ALL');
   protected readonly mode = signal<ModeFilter>('ALL');
@@ -428,14 +432,15 @@ export class CourseAuctionsStudentPageComponent {
   });
 
   protected readonly maxPage = computed(() =>
-    Math.max(0, Math.ceil(this.shown().length / this.pageSize) - 1),
+    Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1),
   );
 
   protected readonly currentPage = computed(() => Math.min(this.page(), this.maxPage()));
 
   protected readonly pageAuctions = computed(() => {
-    const start = this.currentPage() * this.pageSize;
-    return this.shown().slice(start, start + this.pageSize);
+    const size = this.pageSize();
+    const start = this.currentPage() * size;
+    return this.shown().slice(start, start + size);
   });
 
   /** Empty copy: the course has no auctions at all, or the filters hide the ones it has. */
@@ -556,6 +561,12 @@ export class CourseAuctionsStudentPageComponent {
 
   protected setSearch(val: string): void {
     this.search.set(val);
+    this.page.set(0);
+  }
+
+  protected setPageSize(size: number): void {
+    if (!this.pageSizeOptions.includes(size)) return;
+    this.pickedPageSize.update(picked => ({ ...picked, [this.viewMode()]: size }));
     this.page.set(0);
   }
 

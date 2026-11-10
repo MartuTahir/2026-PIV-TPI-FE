@@ -45,6 +45,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.marketplace.catalog';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { isLivesCapBlocked, livesCapOf } from '../../data-access/lives-cap';
@@ -58,6 +64,7 @@ import {
 } from '../../data-access/marketplace.models';
 import { MarketplaceService, StorefrontSort } from '../../data-access/marketplace.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
+import { marketPageSizeOptions } from '../../data-access/market-page-size';
 import {
   cancelOrderErrorMessage,
   purchaseErrorMessage,
@@ -119,7 +126,6 @@ export interface PurchaseView {
 const ALL_TYPES = 'ALL';
 /** Most offers the showcase shows (no pager); the full store has its own fixed layout. */
 const PAGE_SIZE = 6;
-const NO_PAGE_SIZE_CHOICES: number[] = [];
 /**
  * Fallback for the success step of the purchase confirmation: it normally closes when its check
  * animation ends (~2.5s), but without motion (reduced motion, hidden tab) it closes after this.
@@ -194,11 +200,18 @@ function showcaseLayout(
 }
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
-const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
+const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
 
-/** The order the server applies for each sort of the menu; `featured` is most purchased first. */
+/** The sorts of the menu, the same as the professor's catalog and in its order. */
+const SORT_VALUES = ['recent', 'sold', 'priceAsc', 'priceDesc', 'name'] as const;
+
+/**
+ * The order the server applies for each sort of the menu. "Más vendidas" is sent as `featured`:
+ * the server orders both the same (most purchased first), and every storefront accepts it.
+ */
 const SORT_PARAM: Record<string, StorefrontSort | undefined> = {
-  featured: 'featured',
+  recent: 'recent',
+  sold: 'featured',
   priceAsc: 'price_asc',
   priceDesc: 'price_desc',
   name: 'name',
@@ -513,13 +526,13 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 
                 @if (showcase()) {
                   <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
-                } @else if (total() > pageSize()) {
+                } @else if (total() > pageSizeOptions()[0]) {
                   <generic-pagination
                     appAnnouncePagination
                     [noun]="'marketplace.catalog.noun' | t"
                     [total]="total()"
                     [pageSize]="pageSize()"
-                    [pageSizeOptions]="noPageSizeChoices"
+                    [pageSizeOptions]="pageSizeOptions()"
                     [page]="page()"
                     [showingLabel]="'common.pagination.showing' | t"
                     [ofLabel]="'common.pagination.of' | t"
@@ -529,6 +542,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     [nextLabel]="'common.pagination.next' | t"
                     [pageLabel]="'common.pagination.page' | t"
                     (pageChange)="changePage($event)"
+                    (pageSizeChange)="setPageSize($event)"
                   />
                 } @else {
                   <!-- Keeps the pager's room, so the cards keep their size when everything fits one page. -->
@@ -638,16 +652,22 @@ export class CatalogPageComponent {
     ),
   );
 
-  /** Each type with how many published offers it has, whatever the other filters say. */
+  /**
+   * Each type with how many published offers it has, whatever the other filters say. AI credits
+   * only show once the course sells some (or the filter is on): Mercado sells them behind a flag.
+   */
   readonly typeOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
-    return TYPE_VALUES.map((value, index) => {
+    return TYPE_VALUES.flatMap((value, index) => {
       const total = this.typeTotals[index];
       const count = total.hasValue() ? total.value().page.totalElements : 0;
-      return {
-        value,
-        label: `${this.i18n.t(`marketplace.catalog.types.${value}`)} (${count})`,
-      };
+      if (value === 'AI_CREDITS' && count === 0 && this.typeFilter() !== value) return [];
+      return [
+        {
+          value,
+          label: `${this.i18n.t(`marketplace.catalog.types.${value}`)} (${count})`,
+        },
+      ];
     });
   });
   private readonly offersArea = viewChild<ElementRef<HTMLElement>>('offersArea');
@@ -675,24 +695,36 @@ export class CatalogPageComponent {
       ? fit
       : { cols: fit.cols, rows: Math.max(1, Math.ceil(limit / fit.cols)) };
   });
-  protected readonly pageSize = computed(
+  /** Offers per page the layout fits: the smallest choice of the pager, and the showcase's size. */
+  private readonly defaultPageSize = computed(
     () => this.showcaseLimit() ?? this.layout().cols * this.layout().rows,
+  );
+  readonly pageSizeOptions = computed(() => marketPageSizeOptions(this.defaultPageSize()));
+  /**
+   * Which choice of the pager the student picked in each view (the first one until then). The
+   * choice, not the size, is kept: the default follows the window, and so does what it multiplies.
+   */
+  private readonly pickedChoice = signal<Partial<Record<ViewMode, number>>>({});
+  protected readonly pageSize = computed(() =>
+    this.showcase()
+      ? this.defaultPageSize()
+      : this.pageSizeOptions()[this.pickedChoice()[this.view()] ?? 0],
   );
 
   readonly affordableOnly = perCourseState(this.courseId, false);
-  readonly sort = perCourseState(this.courseId, 'featured');
+  readonly sort = perCourseState<string>(this.courseId, 'sold');
   readonly sortOptions = computed((): GenericMenuItem[] => {
     this.i18n.lang();
-    return ['featured', 'priceAsc', 'priceDesc', 'name'].map(id => ({
+    return SORT_VALUES.map(id => ({
       id,
-      label: this.i18n.t(`marketplace.catalog.store.sort.${id}`),
+      label: this.i18n.t(`marketplace.professor.store.sort.${id}`),
     }));
   });
   /** The trigger names the order in use, so the menu needs no label above it. */
   readonly sortTrigger = computed(() => {
     this.i18n.lang();
     return this.i18n.t('marketplace.catalog.store.sortTrigger', {
-      sort: this.i18n.t(`marketplace.catalog.store.sort.${this.sort()}`),
+      sort: this.i18n.t(`marketplace.professor.store.sort.${this.sort()}`),
     });
   });
   /** What "Me alcanza" means in coins; empty while the balance is unknown. */
@@ -703,7 +735,6 @@ export class CatalogPageComponent {
       ? this.i18n.t('marketplace.catalog.store.affordableHint', { n: balance })
       : '';
   });
-  readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
 
   /** One card skeleton per offer the page will show: the fixed store layout or the showcase fit. */
   protected readonly loadingPlaceholders = computed(() =>
@@ -713,7 +744,7 @@ export class CatalogPageComponent {
   /** `ALL` or an item type; a plain string because the radio group binds one. */
   readonly typeFilter = perCourseState<string>(this.courseId, ALL_TYPES);
   readonly searchQuery = perCourseState(this.courseId, '');
-  readonly view = signal<ViewMode>('cards');
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   /** Cards view and the showcase widget draw `app-shop-card`; only the list view keeps `app-shop-offer-card`. */
   protected readonly usesShopCards = computed(() => this.showcase() || this.view() === 'cards');
 
@@ -725,10 +756,10 @@ export class CatalogPageComponent {
     () => this.searchQuery() !== '' || this.typeFilter() !== ALL_TYPES || this.affordableOnly(),
   );
 
-  /** Page the user asked for; the first one again whenever the course, filters, order or view change. */
+  /** Page the user asked for; the first one again whenever the course, filters, order, view or page size change. */
   readonly requestedPage = linkedSignal({
     source: () =>
-      `${this.courseId()}|${this.typeFilter()}|${this.appliedSearch()}|${this.affordableOnly()}|${this.sort()}|${this.view()}`,
+      `${this.courseId()}|${this.typeFilter()}|${this.appliedSearch()}|${this.affordableOnly()}|${this.sort()}|${this.view()}|${this.pageSize()}`,
     computation: () => 0,
   });
 
@@ -828,10 +859,17 @@ export class CatalogPageComponent {
     return { offer, view: this.purchaseViewFor(offer) };
   });
 
-  /** The tracking bar has an order to show; a confirmed one says nothing there (its success step does). */
+  /**
+   * The tracking bar has an order to show; a confirmed one says nothing there (its success step
+   * does), unless it bought AI credits that LLM has not delivered yet, or never will.
+   */
   protected readonly showsTrackedOrder = computed(() => {
     const event = this.tracking.event();
-    return !!event && event.status !== 'CONFIRMED';
+    return (
+      !!event &&
+      (event.status !== 'CONFIRMED' ||
+        (!!event.awaitsAiCredits && event.aiCreditsDelivery !== 'DELIVERED'))
+    );
   });
 
   readonly isCancellingOrder = signal(false);
@@ -841,6 +879,9 @@ export class CatalogPageComponent {
   private wasTrackingInterrupted = false;
 
   constructor() {
+    effect(() => {
+      persistViewMode(VIEW_KEY, this.view());
+    });
     clampToLastPage(
       this.requestedPage,
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
@@ -940,6 +981,11 @@ export class CatalogPageComponent {
     this.offersArea()?.nativeElement.focus({ preventScroll: true });
   }
 
+  setPageSize(size: number): void {
+    const choice = this.pageSizeOptions().indexOf(size);
+    if (choice >= 0) this.pickedChoice.update(picked => ({ ...picked, [this.view()]: choice }));
+  }
+
   clearFilters(): void {
     this.affordableOnly.set(false);
     this.typeFilter.set(ALL_TYPES);
@@ -1008,6 +1054,7 @@ export class CatalogPageComponent {
             offerId: offer.id,
             status: order.status as OrderStatus,
             createdAt: order.createdAt,
+            awaitsAiCredits: offer.itemType === 'AI_CREDITS',
           });
         },
         error: (error: unknown) => {

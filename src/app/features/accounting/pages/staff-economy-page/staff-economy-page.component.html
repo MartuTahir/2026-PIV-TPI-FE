@@ -14,14 +14,6 @@
             {{ 'accounting.coinAdjustment.open' | t }}
           </generic-button>
         }
-        <generic-button
-          variant="ghost"
-          iconOnly
-          [ariaLabel]="'accounting.staffEconomy.reload' | t"
-          (click)="reload()"
-        >
-          <generic-icon name="redo" [size]="16" />
-        </generic-button>
       </div>
     </div>
 
@@ -128,14 +120,20 @@
               </div>
             </div>
           </generic-popover>
+          <!-- The same size as "Limpiar filtros" beside it. -->
           <generic-button
             end
             variant="secondary"
-            size="md"
+            size="sm"
             [disabled]="!canExport()"
             (click)="exportCsv()"
           >
-            {{ 'accounting.staffEconomy.export.button' | t }}
+            {{
+              (exporting()
+                ? 'accounting.staffEconomy.export.busy'
+                : 'accounting.staffEconomy.export.button'
+              ) | t
+            }}
           </generic-button>
         </app-list-filter-bar>
 
@@ -187,10 +185,12 @@
           />
         }
 
-        <div [attr.aria-busy]="loading()">
+        <div class="list" [attr.aria-busy]="loading()">
           <p class="tpi-sr-only" role="status">
             @if (loading()) {
               {{ 'accounting.movements.loading' | t }}
+            } @else if (exporting()) {
+              {{ 'accounting.staffEconomy.export.busy' | t }}
             }
           </p>
           @if (rangeError()) {
@@ -209,7 +209,7 @@
             <div aria-hidden="true">
               <generic-skeleton variant="text" [lines]="pageSize" />
             </div>
-          } @else if (!rows().length) {
+          } @else if (!view().rows.length) {
             <generic-empty-state
               [title]="'accounting.movements.emptyTitle' | t"
               [description]="'accounting.movements.emptyDescription' | t"
@@ -221,13 +221,23 @@
               }
             </generic-empty-state>
           } @else {
-            <app-staff-movements-table
-              [movements]="rows()"
-              [challengeTitles]="challengeTitles()"
-              (opened)="onOpened($event)"
-              (studentPicked)="openHistory($event)"
-            />
-            @if (total() > pageSize) {
+            <!-- The rows shown stay, at full contrast and out of reach, until the next read
+                 arrives: the status above says it to a screen reader, the spinner to the eye. -->
+            <div class="table-wrap">
+              @if (loading()) {
+                <div class="busy" aria-hidden="true">
+                  <generic-spinner size="sm" [label]="'accounting.movements.loading' | t" />
+                </div>
+              }
+              <app-staff-movements-table
+                [inert]="loading()"
+                [movements]="view().rows"
+                [challengeTitles]="challengeTitles()"
+                (opened)="onOpened($event)"
+                (studentPicked)="openHistory($event)"
+              />
+            </div>
+            @if (view().total > pageSize) {
               <generic-pagination
                 appAnnouncePagination
                 class="pager"
@@ -242,7 +252,7 @@
                 [page]="shownPage()"
                 [pageSize]="pageSize"
                 [pageSizeOptions]="[]"
-                [total]="total()"
+                [total]="view().total"
                 (pageChange)="page.set($event)"
               />
             }
@@ -274,9 +284,9 @@
     (closed)="closeHistory()"
   >
     @if (historyStudent()) {
-      <div class="history" [attr.aria-busy]="history.isLoading()">
+      <div class="history" [attr.aria-busy]="historyLoading()">
         @if (canAdjust()) {
-          <!-- Straight to the adjustment, with this student already picked. -->
+          <!-- Straight to the adjustment, for this student only. -->
           <div class="history-actions">
             <generic-button variant="secondary" size="sm" (click)="adjustHistoryStudent()">
               <generic-icon name="coin" [size]="16" aria-hidden="true" />
@@ -285,10 +295,10 @@
           </div>
         }
         <p class="tpi-sr-only" role="status">
-          @if (history.isLoading()) {
+          @if (historyLoading()) {
             {{ 'accounting.movements.loading' | t }}
-          } @else if (history.hasValue()) {
-            {{ 'accounting.staffEconomy.history.count' | t: { count: historyTotal() } }}
+          } @else if (historyView().ready) {
+            {{ 'accounting.staffEconomy.history.count' | t: { count: historyView().total } }}
           }
         </p>
 
@@ -324,7 +334,7 @@
           <div aria-hidden="true">
             <generic-skeleton variant="text" [lines]="pageSize" />
           </div>
-        } @else if (!historyRows().length) {
+        } @else if (!historyView().rows.length) {
           <generic-empty-state
             [title]="'accounting.staffEconomy.history.emptyTitle' | t"
             [description]="'accounting.staffEconomy.history.emptyDescription' | t"
@@ -336,18 +346,26 @@
           <app-staff-economy-totals
             class="history-totals"
             [balance]="historyFigures().balance"
-            [movements]="historyTotal()"
+            [movements]="historyView().total"
             [earned]="historyFigures().earned"
             [spent]="historyFigures().spent"
           />
-          <app-staff-movements-table
-            idPrefix="history-"
-            [showStudent]="false"
-            [movements]="historyRows()"
-            [challengeTitles]="challengeTitles()"
-            (opened)="onOpened($event)"
-          />
-          @if (historyTotal() > pageSize) {
+          <div class="table-wrap">
+            @if (historyLoading()) {
+              <div class="busy" aria-hidden="true">
+                <generic-spinner size="sm" [label]="'accounting.movements.loading' | t" />
+              </div>
+            }
+            <app-staff-movements-table
+              [inert]="historyLoading()"
+              idPrefix="history-"
+              [showStudent]="false"
+              [movements]="historyView().rows"
+              [challengeTitles]="challengeTitles()"
+              (opened)="onOpened($event)"
+            />
+          </div>
+          @if (historyView().total > pageSize) {
             <generic-pagination
               appAnnouncePagination
               class="pager"
@@ -362,7 +380,7 @@
               [page]="historyShownPage()"
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
-              [total]="historyTotal()"
+              [total]="historyView().total"
               (pageChange)="historyPage.set($event)"
             />
           }
@@ -388,6 +406,7 @@
         <app-coin-adjustment-panel
           [policy]="policy"
           [preselected]="adjustPreselected()"
+          [locked]="adjustLocked()"
           [students]="adjustStudents()"
           [rosterLoading]="adjustListLoading()"
           [rosterFailed]="adjustListFailed()"

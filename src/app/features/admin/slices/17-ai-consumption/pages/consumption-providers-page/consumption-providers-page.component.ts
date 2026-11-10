@@ -33,6 +33,7 @@ import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/cons
 import {
   ConsumptionFilters,
   CredentialFunds,
+  CredentialsQuery,
   normalizeConsumptionFilters,
   ProviderConsumption,
 } from '../../data-access/ai-consumption.models';
@@ -52,6 +53,7 @@ import {
 } from '../../ui/key-funds-table/key-funds-table.component';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { readConfiguredDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** A provider as the table and the cards show it: every amount already formatted once. */
@@ -64,7 +66,7 @@ type SortDirection = 'asc' | 'desc';
 
 const DEFAULT_SORT = 'name-asc';
 
-/** How long the search waits before it writes the query to the URL (filtering is immediate). */
+/** How long the search waits before it updates the URL and the server-side credential query. */
 export const SEARCH_DEBOUNCE_MS = 350;
 
 /** Splits `funded-desc` into its field and direction; anything but `desc` is ascending. */
@@ -340,9 +342,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           (retry)="credentials.reload()"
         >
           <app-key-funds-table
-            [items]="filteredKeys()"
+            [items]="allKeys()"
+            [total]="credentials.value()?.page?.totalItems ?? allKeys().length"
+            [page]="credentials.value()?.page?.number ?? keyPage()"
+            [pageSize]="credentials.value()?.page?.size ?? keyPageSize()"
+            [sort]="keySort()"
+            [query]="credentialsQuery().q"
             [editable]="canEditFunds()"
             (loadRequest)="onKeyLoad($event)"
+            (pageChange)="onKeyPageChange($event)"
+            (pageSizeChange)="onKeyPageSizeChange($event)"
+            (sortChange)="onKeySortChange($event)"
           />
         </app-consumption-state>
       </section>
@@ -421,7 +431,7 @@ export class ConsumptionProvidersPageComponent {
         this.navigate({ status: null });
       }
     });
-    // The key filter is gone: an old bookmark's `?key=` must not ride along on every navigation.
+    // Drop obsolete key filter bookmarks; credential search now uses the shared `search` query.
     effect(() => {
       if (this.queryParamMap().has('key')) {
         this.navigate({ key: null });
@@ -454,10 +464,33 @@ export class ConsumptionProvidersPageComponent {
     normalizeConsumptionFilters({ from: this.from(), to: this.to(), includeNonAi: false }),
   );
 
-  /** Table by default; `view=cards` in the URL shows the cards. */
-  readonly viewMode = computed<ViewMode>(() =>
-    this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
-  );
+  readonly keyPage = computed(() => this.nonNegativeQueryInt('keys_page', 0));
+  readonly keyPageSize = computed(() => {
+    const size = this.nonNegativeQueryInt('keys_size', 10);
+    return [10, 12, 20].includes(size) ? size : 10;
+  });
+  readonly keySort = computed(() => {
+    const sort = this.queryParamMap().get('keys_sort') ?? 'key-asc';
+    return /^(key|funded|consumed|remaining|periodSpent|lastMovement)-(asc|desc)$/.test(sort)
+      ? sort
+      : 'key-asc';
+  });
+  readonly credentialsQuery = computed<CredentialsQuery>(() => ({
+    ...this.filters(),
+    page: this.keyPage(),
+    size: this.keyPageSize(),
+    q: (this.queryParamMap().get('search') ?? '').trim(),
+    sort: this.keySort(),
+  }));
+
+  /** Table by default; `view=cards` in the URL or user default preference when omitted. */
+  readonly viewMode = computed<ViewMode>(() => {
+    const fromUrl = this.queryParamMap().get('view');
+    if (fromUrl === 'cards' || fromUrl === 'list') {
+      return fromUrl;
+    }
+    return readConfiguredDefaultViewMode() ?? 'list';
+  });
 
   readonly query = this.service.providersResource(this.filters);
 
@@ -509,14 +542,14 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Global and course keys with their approximate balance. */
-  readonly credentials = this.service.credentialsResource(this.filters);
+  readonly credentials = this.service.credentialsResource(this.credentialsQuery);
 
   readonly credentialsProblem = computed<ConsumptionProblem | null>(() => {
     const error = this.credentials.error();
     return error ? toConsumptionProblem(error) : null;
   });
 
-  private readonly allKeys = computed<CredentialFunds[]>(() =>
+  readonly allKeys = computed<CredentialFunds[]>(() =>
     this.credentials.hasValue() ? (this.credentials.value()?.items ?? []) : [],
   );
 
@@ -524,24 +557,6 @@ export class ConsumptionProvidersPageComponent {
   readonly hasSeveralStatuses = computed(
     () => new Set(this.rawItems().map(provider => provider.liveStatus)).size > 1,
   );
-
-  /** The keys the search finds, by key name, provider name or protocol. */
-  readonly filteredKeys = computed<CredentialFunds[]>(() => {
-    const items = this.allKeys();
-    const search = this.searchTerm().trim().toLowerCase();
-    if (!search) {
-      return items;
-    }
-    const providerNames = new Map(
-      this.rawItems().map(p => [p.providerKey, p.displayName.toLowerCase()]),
-    );
-    return items.filter(
-      key =>
-        key.displayName.toLowerCase().includes(search) ||
-        key.providerKey.toLowerCase().includes(search) ||
-        (providerNames.get(key.providerKey) ?? '').includes(search),
-    );
-  });
 
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -618,7 +633,7 @@ export class ConsumptionProvidersPageComponent {
     this.navigate({ view: mode === 'cards' ? 'cards' : null });
   }
 
-  /** Filters on every keystroke; only the URL write waits for a pause in the typing. */
+  /** Providers filter immediately; the URL and server-side credential query update after a pause. */
   onSearchChange(search: string): void {
     this.searchTerm.set(search);
     this.cancelPendingSearch();
@@ -647,6 +662,18 @@ export class ConsumptionProvidersPageComponent {
   onPageSizeChange(size: number): void {
     this.pageSize.set(size);
     this.navigate({ page: null });
+  }
+
+  onKeyPageChange(page: number): void {
+    this.navigate({ keys_page: page > 0 ? String(page) : null });
+  }
+
+  onKeyPageSizeChange(size: number): void {
+    this.navigate({ keys_size: size === 10 ? null : String(size), keys_page: null });
+  }
+
+  onKeySortChange(sort: string): void {
+    this.navigate({ keys_sort: sort === 'key-asc' ? null : sort, keys_page: null });
   }
 
   /** A new start, never after today; the end moves with it when it would be left before. */
@@ -729,7 +756,7 @@ export class ConsumptionProvidersPageComponent {
       return;
     }
     this.appliedSearch = query;
-    this.navigate({ search: query || null, page: null });
+    this.navigate({ search: query || null, page: null, keys_page: null });
   }
 
   private cancelPendingSearch(): void {
@@ -745,6 +772,11 @@ export class ConsumptionProvidersPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  private nonNegativeQueryInt(name: string, fallback: number): number {
+    const value = Number.parseInt(this.queryParamMap().get(name) ?? '', 10);
+    return Number.isInteger(value) && value >= 0 ? value : fallback;
   }
 }
 

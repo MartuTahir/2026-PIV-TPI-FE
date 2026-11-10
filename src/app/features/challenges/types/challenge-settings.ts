@@ -36,6 +36,20 @@ export const ENGINE_MAX_XP = 100000;
 /** Product ceiling for challenge XP awards, including when the difficulty range is unavailable. */
 export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
 
+/**
+ * Highest AI help an exam attempt of the challenge may get (wire `assessment_ai_ceiling`). It is
+ * ordered `NONE < SOCRATIC_TUTOR < ASSISTED < AGENT`, and the node's own policy is capped by it.
+ */
+export type AssessmentAiCeiling = 'NONE' | 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT';
+
+/** Every exam AI ceiling a docent can choose, lowest first. */
+export const ASSESSMENT_AI_CEILINGS: readonly AssessmentAiCeiling[] = [
+  'NONE',
+  'SOCRATIC_TUTOR',
+  'ASSISTED',
+  'AGENT',
+];
+
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
   /** 1 to 100; only with ACCEPT_WITH_PENALTY. */
@@ -70,6 +84,11 @@ export interface ChallengeSettings {
   /** 0 to `MAX_ITEMS_PER_ATTEMPT`; null means no limit. */
   maxItemsPerAttempt: number | null;
   llmAllowed: boolean;
+  /**
+   * Exam AI ceiling. Required by the UI when `llmAllowed` is true (no default); `null` or absent
+   * when the AI is off. The engine reads an absent value on an AI challenge as `SOCRATIC_TUTOR`.
+   */
+  assessmentAiCeiling?: AssessmentAiCeiling | null;
   resultsVisibility: ChallengeResultsVisibility;
 }
 

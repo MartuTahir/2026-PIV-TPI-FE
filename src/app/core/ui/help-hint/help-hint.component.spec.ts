@@ -67,6 +67,7 @@ describe('HelpHintComponent', () => {
     cheer: vi.fn<HelpMascotStage['cheer']>(),
     speak: vi.fn<HelpMascotStage['speak']>(),
     poke: vi.fn<HelpMascotStage['poke']>(),
+    preload: vi.fn<HelpMascotStage['preload']>(() => Promise.resolve()),
     /** True while a mascot is on stage; a real stage stays inactive when it could not draw one. */
     active: true,
   };
@@ -622,7 +623,7 @@ describe('HelpHintComponent', () => {
     it('leaves room for it between the button and the pop', () => {
       create({ mascot: { kind: 'fox' } });
 
-      expect(gapOfPopover()).toBe(120);
+      expect(gapOfPopover()).toBe(160);
     });
 
     describe('distance between the button and the pop', () => {
@@ -656,7 +657,7 @@ describe('HelpHintComponent', () => {
 
         await open();
 
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
       });
 
       it('keeps it when only the other side has room, because the pop flips to it', async () => {
@@ -666,7 +667,7 @@ describe('HelpHintComponent', () => {
 
         await open();
 
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
       });
 
       it('does not push the pop away when there is no room on either side: it goes above or below', async () => {
@@ -708,7 +709,7 @@ describe('HelpHintComponent', () => {
         create({ mascot: { kind: 'fox' } });
         buttonAt(100, 124);
         await open();
-        expect(gapOfPopover()).toBe(120);
+        expect(gapOfPopover()).toBe(160);
 
         screenOf(500);
         window.dispatchEvent(new Event('resize'));
@@ -803,6 +804,84 @@ describe('HelpHintComponent', () => {
       expect(seconds).toBeLessThanOrEqual(2.4);
     });
 
+    describe('early load', () => {
+      const glyph = (): HTMLElement =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.glyph')!;
+
+      afterEach(() => {
+        Reflect.deleteProperty(window, 'requestIdleCallback');
+        Reflect.deleteProperty(window, 'cancelIdleCallback');
+      });
+
+      it('loads the mascot when the pointer reaches the "i"', () => {
+        create({ mascot: { kind: 'fox' } });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+
+        expect(stage.preload).toHaveBeenCalledTimes(1);
+        expect(stage.preload).toHaveBeenCalledWith('fox', undefined);
+      });
+
+      it('loads the mascot when the "i" gets the focus', () => {
+        create({ mascot: { kind: 'chicken', variant: 'B' } });
+
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(stage.preload).toHaveBeenCalledWith('chicken', 'B');
+      });
+
+      it('asks the stage once, however many times the pointer or the focus come', () => {
+        create({ mascot: { kind: 'fox' } });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        glyph().dispatchEvent(new Event('pointerenter'));
+
+        expect(stage.preload).toHaveBeenCalledTimes(1);
+      });
+
+      it('loads it by itself when the browser is idle, before anyone touches the "i"', () => {
+        Object.defineProperty(window, 'requestIdleCallback', {
+          configurable: true,
+          value: (callback: () => void): number => {
+            callback();
+            return 1;
+          },
+        });
+        Object.defineProperty(window, 'cancelIdleCallback', {
+          configurable: true,
+          value: (): void => undefined,
+        });
+
+        create({ mascot: { kind: 'fox' } });
+
+        expect(stage.preload).toHaveBeenCalledWith('fox', undefined);
+      });
+
+      it('loads nothing when there is no pet', () => {
+        create({ mascot: null });
+
+        glyph().dispatchEvent(new Event('pointerenter'));
+        glyph().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(stage.preload).not.toHaveBeenCalled();
+      });
+
+      it('loads nothing when there is no room beside the pop for the mascot', () => {
+        const original = window.innerWidth;
+        Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
+        try {
+          create({ mascot: { kind: 'fox' } });
+
+          glyph().dispatchEvent(new Event('pointerenter'));
+
+          expect(stage.preload).not.toHaveBeenCalled();
+        } finally {
+          Object.defineProperty(window, 'innerWidth', { value: original, configurable: true });
+        }
+      });
+    });
+
     describe('where it stands', () => {
       const rect = (left: number, width: number): DOMRect =>
         ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
@@ -816,21 +895,59 @@ describe('HelpHintComponent', () => {
       }
 
       it('stands between the button and the pop when the pop opens to the right', async () => {
+        // The column is 152 wide (92-244): the mascot takes 92-204, and 204-244 is left free.
         expect(await areaWith(rect(100, 24), rect(244, 360))).toEqual({
-          left: 132,
-          top: 200,
+          left: 92,
+          top: 180,
           width: 112,
-          height: 180,
+          height: 220,
         });
       });
 
       it('stands between them too when the pop flips to the left of the button', async () => {
+        // The column is 580-732: the free strip is next to the pop, so the mascot starts at 620.
         expect(await areaWith(rect(700, 24), rect(220, 360))).toEqual({
-          left: 580,
-          top: 200,
+          left: 620,
+          top: 180,
           width: 112,
-          height: 180,
+          height: 220,
         });
+      });
+
+      it('leaves a free strip between the mascot and the pop on either side', async () => {
+        const right = (await areaWith(rect(100, 24), rect(244, 360))) as {
+          left: number;
+          width: number;
+        };
+
+        expect(244 - (right.left + right.width)).toBe(40);
+      });
+
+      it('keeps its height with a tall pop, centred on it', async () => {
+        const tall = { ...rect(244, 360), top: 100, height: 400, bottom: 500 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), tall)) as { top: number; height: number };
+
+        expect(area.height).toBe(220);
+        expect(area.top).toBe(190);
+      });
+
+      it('keeps the same height with a short pop, centred on it', async () => {
+        const short = { ...rect(244, 360), top: 100, height: 240, bottom: 340 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), short)) as { top: number; height: number };
+
+        expect(area.height).toBe(220);
+        expect(area.top).toBe(110);
+      });
+
+      it('does not leave the screen when the pop is at the very top', async () => {
+        const atTop = { ...rect(244, 360), top: 0, height: 100, bottom: 100 } as DOMRect;
+
+        const area = (await areaWith(rect(100, 24), atTop)) as { top: number; height: number };
+
+        expect(area.top).toBe(0);
+        expect(area.height).toBe(220);
       });
 
       it('has no place when the pop opens above or below the button', async () => {
@@ -846,7 +963,7 @@ describe('HelpHintComponent', () => {
       const box = (left: number, width: number): DOMRect =>
         ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
 
-      /** Opens the help with the pop to the right of the button: the mascot stands at x 132-244. */
+      /** Opens the help with the pop to the right of the button: the mascot stands at x 92-204. */
       async function openBesideTheButton(mascot: HelpMascot | null): Promise<void> {
         create({ mascot });
         await open();

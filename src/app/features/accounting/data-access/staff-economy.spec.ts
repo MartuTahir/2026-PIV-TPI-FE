@@ -8,7 +8,7 @@ import {
   periodDays,
   applyFilter,
   chipOf,
-  salesWindow,
+  periodSalesWindow,
   toStaffMovements,
   withoutIds,
   type BackendStaffMovement,
@@ -17,6 +17,7 @@ import {
 
 const coinsRow = (
   over: Partial<NonNullable<BackendStaffMovement['coins']>>,
+  transactionRef: string | null = null,
 ): BackendStaffMovement => ({
   resource: 'COINS',
   studentId: 's1',
@@ -35,6 +36,7 @@ const coinsRow = (
   lives: null,
   item: null,
   requestedByRole: null,
+  transactionRef,
 });
 
 describe('toStaffMovements', () => {
@@ -277,27 +279,22 @@ describe('periodDays', () => {
   });
 });
 
-describe('salesWindow', () => {
-  it('covers every direct purchase, a day wider each way, whoever made it', () => {
-    const rows = toStaffMovements([
-      coinsRow({
-        movementType: 'DIRECT_PURCHASE_DEBIT',
-        sourceReferenceId: 'o1',
-        createdDatetime: '2026-10-12T15:00:00Z',
-      }),
-      coinsRow({
-        id: 'c2',
-        movementType: 'DIRECT_PURCHASE_DEBIT',
-        sourceReferenceId: 'o2',
-        createdDatetime: '2026-10-10T15:00:00Z',
-      }),
-      coinsRow({ id: 'c3', createdDatetime: '2026-01-01T15:00:00Z' }),
-    ]);
-    expect(salesWindow(rows)).toEqual({ from: '2026-10-09', to: '2026-10-13' });
+describe('periodSalesWindow', () => {
+  it('covers the days of the period, a day wider each way', () => {
+    expect(periodSalesWindow('2026-10-10', '2026-10-12')).toEqual({
+      from: '2026-10-09',
+      to: '2026-10-13',
+    });
+    // Across a month and a year.
+    expect(periodSalesWindow('2026-01-01', '2026-12-31')).toEqual({
+      from: '2025-12-31',
+      to: '2027-01-01',
+    });
   });
 
-  it('asks nothing without a direct purchase', () => {
-    expect(salesWindow(toStaffMovements([coinsRow({})]))).toBeUndefined();
+  it('leaves out a day the period does not set: the whole course reads every sale', () => {
+    expect(periodSalesWindow('', '2026-10-12')).toEqual({ to: '2026-10-13' });
+    expect(periodSalesWindow('', '')).toEqual({});
   });
 });
 
@@ -308,6 +305,7 @@ describe('joinStaffTransactions', () => {
     coins: null,
     lives: null,
     requestedByRole: null,
+    transactionRef: `order:${order.toLowerCase()}`,
     item: {
       id,
       itemInstanceId: `x-${id}`,
@@ -321,11 +319,10 @@ describe('joinStaffTransactions', () => {
       createdDatetime: '2026-10-08T21:47:01Z',
     },
   });
-  const debit = coinsRow({
-    movementType: 'DIRECT_PURCHASE_DEBIT',
-    amount: -50,
-    sourceReferenceId: 'ORDER-1',
-  });
+  const debit = coinsRow(
+    { movementType: 'DIRECT_PURCHASE_DEBIT', amount: -50, sourceReferenceId: 'ORDER-1' },
+    'order:order-1',
+  );
 
   it('shows a purchase and the units it gave as one row, headed by the debit', () => {
     const rows = joinStaffTransactions(
@@ -339,17 +336,17 @@ describe('joinStaffTransactions', () => {
   });
 
   it('joins a won auction too, and a life bought with its coins', () => {
-    const auction = coinsRow({
-      movementType: 'AUCTION_WIN_DEBIT',
-      amount: -80,
-      sourceReferenceId: 'o-2',
-    });
+    const auction = coinsRow(
+      { movementType: 'AUCTION_WIN_DEBIT', amount: -80, sourceReferenceId: 'o-2' },
+      'order:o-2',
+    );
     const lifeRow: BackendStaffMovement = {
       resource: 'LIVES',
       studentId: 's1',
       coins: null,
       item: null,
       requestedByRole: null,
+      transactionRef: 'order:o-3',
       lives: {
         id: 'l1',
         quantity: 1,
@@ -362,12 +359,10 @@ describe('joinStaffTransactions', () => {
         reversedByEntryId: null,
       },
     };
-    const lifeDebit = coinsRow({
-      id: 'c3',
-      movementType: 'DIRECT_PURCHASE_DEBIT',
-      amount: -30,
-      sourceReferenceId: 'o-3',
-    });
+    const lifeDebit = coinsRow(
+      { id: 'c3', movementType: 'DIRECT_PURCHASE_DEBIT', amount: -30, sourceReferenceId: 'o-3' },
+      'order:o-3',
+    );
     const rows = joinStaffTransactions(
       toStaffMovements([auction, itemRow('i1', 'o-2'), lifeDebit, lifeRow]),
     );
@@ -384,19 +379,135 @@ describe('joinStaffTransactions', () => {
     expect(rows.map(row => row.id)).toEqual(['coins-c1', 'items-i1', 'items-i2']);
   });
 
-  it('joins a chest with the coins it gave, headed by its debit, and calls it a chest', () => {
-    const prize = coinsRow({
-      id: 'c2',
-      movementType: 'CHEST_REWARD_CREDIT',
-      amount: 30,
-      sourceReferenceId: 'order-1',
-      createdDatetime: '2026-10-08T21:48:00Z',
-    });
+  // The prize of the chest minigame of the map, by attempt: Accounting joins it with nothing.
+  const mapChest = coinsRow({
+    id: 'c2',
+    movementType: 'CHEST_REWARD_CREDIT',
+    amount: 30,
+    sourceReferenceId: 'attempt-9',
+    createdDatetime: '2026-10-08T21:48:00Z',
+  });
+
+  it('leaves the prize of the map chest on its own row, under the chest chip', () => {
+    const rows = joinStaffTransactions(toStaffMovements([mapChest, debit]));
+    expect(rows.map(row => [row.id, row.legs?.length ?? 0])).toEqual([
+      ['coins-c2', 0],
+      ['coins-c1', 0],
+    ]);
+    expect(chipOf(rows[0], new Set()).label).toBe('chest');
+  });
+
+  it('joins a store chest with the coins it gave, under its debit, and calls it a chest', () => {
+    const prize = coinsRow(
+      {
+        id: 'c7',
+        movementType: 'CHEST_COIN_PRIZE_CREDIT',
+        amount: 30,
+        sourceReferenceId: 'ORDER-1',
+        createdDatetime: '2026-10-08T21:48:00Z',
+      },
+      'order:order-1',
+    );
     const rows = joinStaffTransactions(toStaffMovements([prize, debit]));
     expect(rows.map(row => [row.id, row.legs?.map(leg => leg.amount)])).toEqual([
       ['coins-c1', [30]],
     ]);
+    // The prize says it is a chest even when Mercado's sales could not be read.
     expect(chipOf(rows[0], new Set()).label).toBe('chest');
+  });
+
+  it('names a losing bid that pays as an auction', () => {
+    const [bid] = toStaffMovements([
+      coinsRow({ movementType: 'AUCTION_LOSING_BID_DEBIT', amount: -20 }, 'order:o-5'),
+    ]);
+    expect(bid.chip.label).toBe('auction');
+    expect(bid.titleKey).toBe('accounting.movements.kinds.coins.AUCTION_LOSING_BID_DEBIT');
+  });
+
+  it('joins by the transaction_ref of Accounting, not by the reference of each entry', () => {
+    const rows = joinStaffTransactions(
+      toStaffMovements([
+        coinsRow({ id: 'c5', sourceReferenceId: 'one' }, 'attempt:a-1'),
+        coinsRow({ id: 'c6', sourceReferenceId: 'other', amount: 5 }, 'attempt:a-1'),
+      ]),
+    );
+    // Two credits of the same transaction read as one, their amounts added.
+    expect(rows.map(row => [row.id, row.amount])).toEqual([['coins-c5', 155]]);
+  });
+
+  it('keeps each rectification of an attempt apart by its revision, whatever the time', () => {
+    const fix = (id: string, ref: string, at: string): BackendStaffMovement =>
+      coinsRow(
+        { id, movementType: 'CHALLENGE_ADJUSTMENT_CREDIT', amount: 10, createdDatetime: at },
+        ref,
+      );
+    const rows = joinStaffTransactions(
+      toStaffMovements([
+        fix('r2', 'fix:a-1:2', '2026-10-08T22:00:00Z'),
+        // The same revision an hour apart is still the same rectification.
+        fix('r1b', 'fix:a-1:1', '2026-10-08T21:50:00Z'),
+        fix('r1a', 'fix:a-1:1', '2026-10-08T20:50:00Z'),
+      ]),
+    );
+    expect(rows.map(row => [row.id, row.amount])).toEqual([
+      ['coins-r2', 10],
+      ['coins-r1b', 20],
+    ]);
+  });
+
+  it('works the reference out when a deploy without #481 does not send transaction_ref', () => {
+    /** The row as an older Accounting sends it: no `transaction_ref` at all. */
+    const legacy = ({ transactionRef: _ref, ...row }: BackendStaffMovement): BackendStaffMovement =>
+      row;
+    const rows = joinStaffTransactions(
+      toStaffMovements([legacy(itemRow('i1', 'order-1')), legacy(debit)]),
+    );
+    expect(rows.map(row => [row.id, row.legs?.map(leg => leg.resource)])).toEqual([
+      ['coins-c1', ['items']],
+    ]);
+  });
+
+  it('tells two rectifications apart by time when the reference has no revision', () => {
+    /** A rectification of attempt a-1 as an older Accounting sends it: no `transaction_ref`. */
+    const fix = (id: string, at: string): BackendStaffMovement => {
+      const { transactionRef: _ref, ...row } = coinsRow({
+        id,
+        movementType: 'CHALLENGE_ADJUSTMENT_CREDIT',
+        sourceReferenceId: 'a-1',
+        amount: 10,
+        createdDatetime: at,
+      });
+      return row;
+    };
+    const rows = joinStaffTransactions(
+      toStaffMovements([
+        fix('second', '2026-10-08T22:00:00Z'),
+        // An hour before: another rectification of the same attempt.
+        fix('first-b', '2026-10-08T21:00:30Z'),
+        fix('first-a', '2026-10-08T21:00:00Z'),
+      ]),
+    );
+    expect(rows.map(row => [row.id, row.amount])).toEqual([
+      ['coins-second', 10],
+      ['coins-first-b', 20],
+    ]);
+  });
+
+  it('reads the transaction_ref of Accounting in lower case', () => {
+    const rows = joinStaffTransactions(
+      toStaffMovements([{ ...itemRow('i1', 'order-1'), transactionRef: 'ORDER:ORDER-1' }, debit]),
+    );
+    expect(rows.map(row => row.id)).toEqual(['coins-c1']);
+  });
+
+  it('shows a movement without a transaction_ref as a row of its own', () => {
+    const rows = joinStaffTransactions(
+      toStaffMovements([
+        coinsRow({ id: 'm1', sourceReferenceId: 'same' }),
+        coinsRow({ id: 'm2', sourceReferenceId: 'same' }),
+      ]),
+    );
+    expect(rows.map(row => row.id)).toEqual(['coins-m1', 'coins-m2']);
   });
 
   describe('applyFilter', () => {
@@ -405,23 +516,25 @@ describe('joinStaffTransactions', () => {
         toStaffMovements([
           debit,
           itemRow('i1', 'order-1'),
-          coinsRow({
-            id: 'c4',
-            movementType: 'AUCTION_WIN_DEBIT',
-            amount: -9,
-            sourceReferenceId: 'o-4',
-          }),
+          coinsRow(
+            { id: 'c4', movementType: 'AUCTION_WIN_DEBIT', amount: -9, sourceReferenceId: 'o-4' },
+            'order:o-4',
+          ),
           itemRow('i4', 'o-4'),
+          mapChest,
         ]),
       );
 
-    it('shows under "Ítems" only the item of each order, not the coins it cost', () => {
+    it('shows under "Ítems" each order whole: the item and the coins it cost', () => {
       const shown = applyFilter(rows(), 'items', new Set());
       expect(
-        shown.map(({ movement, amounts }) => [movement.chip.label, amounts.map(a => a.resource)]),
+        shown.map(({ movement, amounts }) => [
+          movement.chip.label,
+          amounts.map(a => a.resource).sort(),
+        ]),
       ).toEqual([
-        ['purchase', ['items']],
-        ['auction', ['items']],
+        ['purchase', ['coins', 'items']],
+        ['auction', ['coins', 'items']],
       ]);
     });
 
@@ -432,7 +545,11 @@ describe('joinStaffTransactions', () => {
       expect(applyFilter(rows(), 'purchase', new Set(['order-1']))).toEqual([]);
       expect(
         applyFilter(rows(), 'chest', new Set(['order-1'])).map(({ movement }) => movement.id),
-      ).toEqual(['coins-c1']);
+      ).toEqual(['coins-c1', 'coins-c2']);
+      // The prize of the map chest is a chest too, whatever Mercado says.
+      expect(applyFilter(rows(), 'chest', new Set()).map(({ movement }) => movement.id)).toEqual([
+        'coins-c2',
+      ]);
       expect(applyFilter(rows(), 'auction', new Set()).map(({ movement }) => movement.id)).toEqual([
         'coins-c4',
       ]);

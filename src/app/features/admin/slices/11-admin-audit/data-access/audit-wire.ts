@@ -24,6 +24,7 @@ export function toAuditPage(body: unknown): AuditPage {
       : null,
     total: typeof page.total === 'number' ? page.total : null,
     nextOffset: typeof page.next_offset === 'number' ? page.next_offset : null,
+    sortApplied: page.sort_applied !== false,
   };
 }
 

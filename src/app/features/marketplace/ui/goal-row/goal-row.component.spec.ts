@@ -65,6 +65,41 @@ describe('GoalRowComponent', () => {
     expect(badges(root)).toEqual(['Abierta', 'Beneficio externo', 'Cuota fija']);
   });
 
+  it('renders reward item benefit with icon, name, summary and description in row', async () => {
+    const root = await render({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo protector',
+        customDescription: 'Protege contra fallas',
+        itemType: 'SHIELD',
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    });
+    expect(root.querySelector('.goal-benefit-row app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-row .name')?.textContent).toBe('Escudo protector');
+    expect(root.querySelector('.goal-benefit-row .summary')?.textContent).toContain('Cargas: 2');
+    expect(root.querySelector('.goal-benefit-row .description')?.textContent).toBe(
+      'Protege contra fallas',
+    );
+  });
+
+  it('renders external benefit with badge and description in row', async () => {
+    const root = await render({
+      benefitType: 'EXTERNAL',
+      externalBenefit: {
+        title: 'Punto extra en parcial',
+        description: 'Válido para el recuperatorio',
+      },
+    });
+    expect(root.querySelector('.goal-benefit-row app-market-benefit')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-row .name')?.textContent).toBe(
+      'Punto extra en parcial',
+    );
+    expect(root.querySelector('.goal-benefit-row .badge-row')?.textContent).toContain(
+      'Beneficio externo',
+    );
+  });
+
   it('makes the status stand out as the only solid chip, all of them compact', async () => {
     await render({ closesAt: '2026-11-01T14:00:00' });
 

@@ -35,15 +35,15 @@ describe('ManageMarketHeaderComponent', () => {
   it('links the four sections of the professor market, in order; the movements live in the sidebar', async () => {
     await render('store');
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
-      'Tienda',
-      'Metas colaborativas',
+      'Catálogo',
       'Subastas',
+      'Metas colaborativas',
       'Cofres',
     ]);
     expect(tabs().map(tab => tab.getAttribute('href'))).toEqual([
       '/courses/C1/market',
-      '/courses/C1/market/goals',
       '/courses/C1/market/auctions',
+      '/courses/C1/market/goals',
       '/courses/C1/market/chests',
     ]);
   });
@@ -55,7 +55,7 @@ describe('ManageMarketHeaderComponent', () => {
     expect(elementOf(fixture).querySelector('h1')?.textContent?.trim()).toBe(
       'Subastas · Programación II · Comisión 2',
     );
-    expect(textOf(fixture)).toContain('Mercado del curso');
+    expect(textOf(fixture)).toContain('Tienda del curso');
   });
 
   function heading(): string | undefined {
@@ -83,6 +83,6 @@ describe('ManageMarketHeaderComponent', () => {
     await render('store');
     fixture.componentRef.setInput('courseId', 'C 1');
     fixture.detectChanges();
-    expect(tabs()[1].getAttribute('href')).toBe('/courses/C%201/market/goals');
+    expect(tabs()[1].getAttribute('href')).toBe('/courses/C%201/market/auctions');
   });
 });

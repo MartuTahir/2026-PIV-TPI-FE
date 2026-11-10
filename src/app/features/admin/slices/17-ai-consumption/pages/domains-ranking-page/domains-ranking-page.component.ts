@@ -27,6 +27,7 @@ import {
   normalizeConsumptionFilters,
   withAllDomains,
 } from '../../data-access/ai-consumption.models';
+import { readConfiguredDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { domainLabel } from '../../data-access/ai-domain-labels';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
@@ -183,7 +184,10 @@ export class DomainsRankingPageComponent {
   readonly searchTerm = signal<string>(this.queryParamMap().get('q') ?? '');
   readonly viewMode = computed<ViewMode>(() => {
     const v = this.queryParamMap().get('view');
-    return v === 'cards' ? 'cards' : 'list';
+    if (v === 'cards' || v === 'list') {
+      return v;
+    }
+    return readConfiguredDefaultViewMode() ?? 'list';
   });
 
   readonly filters = computed<ConsumptionFilters>(() => {

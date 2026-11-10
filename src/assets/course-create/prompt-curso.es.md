@@ -50,6 +50,7 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
      - `persistencia` `h2` solo con el stack `spring-boot-jpa-h2`. Con `aspnet-core-efcore-sqlite` no va `h2`.
      - Un `frontend` distinto de `none` solo con `JAVA` o `CSHARP`.
    - Los stacks de C# existen: `aspnet-core` y `aspnet-core-efcore-sqlite`, con `lenguaje` `CSHARP` y la tecnología `csharp`.
+   - Los desafíos prácticos se crean solo si el curso tiene su organización de GitHub vinculada, algo que se hace desde la configuración del curso una vez creado; si no, quedan pendientes hasta vincularla y reintentar la importación.
 9. **Valores de desafío**: `dificultad` es `BASICA`, `MEDIA` o `AVANZADA`. `reintentos` es un entero mayor o igual que 0. `umbralAprobacion` está entre 0 y 100.
 10. **Cohorte**: `visibilidad` es `PUBLICA` o `PRIVADA`. `modalidad` es `PRESENCIAL`, `VIRTUAL` o `HIBRIDA`. `color` tiene la forma `#RRGGBB`. `profesores` son direcciones de correo. `iaHabilitada` es `true` o `false`.
 11. **Sin HTML**: ningún texto contiene etiquetas ni `<`. Escribe texto plano.

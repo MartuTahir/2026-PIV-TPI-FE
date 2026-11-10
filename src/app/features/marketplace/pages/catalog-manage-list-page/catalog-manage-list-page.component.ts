@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -35,14 +36,25 @@ import {
 } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
 import { sortCohortsForPicker } from '../../data-access/cohort-picker-order';
+import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
 import { VitrinaCardComponent } from '../../ui/vitrina-card';
 import { ShopCourseItemComponent } from '../shop-course-item/shop-course-item.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
+
+const VIEW_KEY = 'tpi.view.marketplace.cohorts';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** How the picker is used: managing a cohort's vitrina, or entering its market. */
 export type CohortCardMode = 'manage' | 'enter';
 
-const PAGE_SIZE = 10;
+/** Cohorts per page, in both views. */
+/** Rows per page in the list view. */
+const LIST_PAGE_SIZE = 10;
+/** The cohorts grid: 20rem tracks and 1.5rem gaps; the columns that fit set the page size (5 until measured). */
+const COHORTS_GRID: MarketGridTrack = { minTrackRem: 20, gap: 1.5, columns: 5 };
 
 /** Dictionary keys of the headings; the routes pass them as data and the page translates them. */
 export const DEFAULT_HEADING = 'marketplace.misc.list.defaultHeading';
@@ -136,7 +148,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               [attr.aria-label]="'marketplace.misc.list.loadingAria' | t: { noun: noun() }"
               aria-busy="true"
             >
-              @for (placeholder of skeletons; track placeholder) {
+              @for (placeholder of skeletons(); track placeholder) {
                 <generic-skeleton variant="card" aria-hidden="true" />
               }
             </div>
@@ -206,7 +218,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               }
             </div>
 
-            @if (totalPages() > 1) {
+            @if (totalElements() > pageSizeOptions()[0]) {
               <generic-pagination
                 appAnnouncePagination
                 class="pagination"
@@ -224,12 +236,13 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 [navLabel]="'marketplace.misc.list.paginationNav' | t"
                 [pageLabel]="'marketplace.misc.list.pageLabel' | t"
                 [total]="totalElements()"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="noPageSizeChoices"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions()"
                 [page]="page()"
                 [previousLabel]="'marketplace.misc.list.previousAria' | t"
                 [nextLabel]="'marketplace.misc.list.nextAria' | t"
                 (pageChange)="page.set($event)"
+                (pageSizeChange)="setPageSize($event)"
                 [showingLabel]="'common.pagination.showing' | t"
                 [ofLabel]="'common.pagination.of' | t"
                 [pageSizeLabel]="'common.pagination.pageSize' | t"
@@ -297,12 +310,18 @@ export class CatalogManageListPageComponent {
   /** Which cohorts a professor sees: the route's status decides where it starts. */
   readonly scope = linkedSignal<string>(() => (this.status() === 'ACTIVE' ? 'active' : 'all'));
 
-  readonly view = signal<ViewMode>('cards');
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
 
-  readonly pageSize = PAGE_SIZE;
+  constructor() {
+    effect(() => {
+      persistViewMode(VIEW_KEY, this.view());
+    });
+  }
 
-  /** The page size is fixed by the backend query, so the pager offers no choice. */
-  readonly noPageSizeChoices: number[] = [];
+  /** The cards page whole rows of the grid, the list ten rows; the pick survives a resize. */
+  private readonly sizing = injectMarketPageSizing(() => this.view(), LIST_PAGE_SIZE, COHORTS_GRID);
+  readonly pageSizeOptions = this.sizing.options;
+  readonly pageSize = this.sizing.size;
 
   readonly cohortStatus = computed<CohortStatus | 'ALL'>(() => {
     if (this.pickerMode() === 'enter') {
@@ -326,17 +345,20 @@ export class CatalogManageListPageComponent {
     );
   });
 
-  /** Current page; the first one again whenever the listed status changes. */
-  readonly page = linkedSignal({ source: this.cohortStatus, computation: () => 0 });
+  /** Current page; the first one again whenever the listed status or the page size changes. */
+  readonly page = linkedSignal({
+    source: () => `${this.cohortStatus()}|${this.pageSize()}`,
+    computation: () => 0,
+  });
 
   /** Placeholder cards shown while the first page loads, one per card of a page. */
-  readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  readonly skeletons = computed(() => Array.from({ length: this.pageSize() }, (_, index) => index));
 
   // Quiet: the page shows its own error state with a retry.
   private readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.cohortStatus(),
     () => this.page(),
-    () => PAGE_SIZE,
+    () => this.pageSize(),
     { quiet: true },
   );
 
@@ -418,6 +440,10 @@ export class CatalogManageListPageComponent {
       return undefined;
     }
     return this.summariesByCourse().get(cohortId) ?? null;
+  }
+
+  setPageSize(size: number): void {
+    this.sizing.pick(size);
   }
 
   reload(): void {

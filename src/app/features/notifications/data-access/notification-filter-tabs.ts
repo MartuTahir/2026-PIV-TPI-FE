@@ -60,7 +60,7 @@ export function tabForCategoryOrNull(code: string | null | undefined): Notificat
 
 /**
  * Same colours as the dots on "Preferencias por categoría", in that row order:
- * Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Comunidad, Sistema. The six accent
+ * Calificaciones, Desafíos, Alertas, Mensajes, Tienda, Comunidad, Sistema. The six accent
  * colours of the kit are taken, so Comunidad uses the text colour, which follows the theme.
  */
 const TAB_ACCENT: Readonly<Record<NotificationGroupId, string>> = {

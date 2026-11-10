@@ -34,7 +34,7 @@ import {
   courseImportIssueKey,
 } from '../../data-access/course-import/course-import.schema';
 
-type DrawerTab = 'load' | 'ai';
+type DrawerTab = 'load' | 'template' | 'ai';
 
 /** One row of the error list: the path the teacher wrote and the translated problem. */
 interface IssueRow {
@@ -86,6 +86,12 @@ export class CourseImportDrawerComponent {
   readonly readError = signal('');
   /** Text the AI tab says after a copy or a download. Also read by screen readers. */
   readonly feedback = signal('');
+  /** Prompt shown read-only in the AI tab; empty until the tab is first opened. */
+  readonly promptText = signal('');
+  private promptLang: CourseImportLanguage | null = null;
+  /** Template shown read-only in its tab; empty until the tab is first opened. */
+  readonly templateText = signal('');
+  private templateLang: CourseImportLanguage | null = null;
   /** Text the picked file held; a review of any other text is a review of pasted or edited text. */
   private fileText = '';
 
@@ -93,6 +99,7 @@ export class CourseImportDrawerComponent {
     this.i18n.lang();
     return [
       { id: 'load', label: this.i18n.t('courses.import.ui.tabs.load') },
+      { id: 'template', label: this.i18n.t('courses.import.ui.tabs.template') },
       { id: 'ai', label: this.i18n.t('courses.import.ui.tabs.ai') },
     ];
   });
@@ -104,6 +111,13 @@ export class CourseImportDrawerComponent {
   });
 
   readonly canApply = computed(() => this.result()?.ok === true);
+
+  /** The reviewed document has a practical, which the Motor creates only once GitHub is linked. */
+  readonly hasPractical = computed(() =>
+    (this.result()?.document?.units ?? []).some(unit =>
+      unit.challenges.some(challenge => challenge.type === 'PRACTICAL'),
+    ),
+  );
 
   /** Issues listed at most; a document with many broken units would otherwise flood the drawer. */
   private static readonly MAX_ISSUE_ROWS = 50;
@@ -186,7 +200,36 @@ export class CourseImportDrawerComponent {
   }
 
   selectTab(tab: string): void {
-    if (tab === 'load' || tab === 'ai') this.activeTab.set(tab);
+    if (tab !== 'load' && tab !== 'template' && tab !== 'ai') return;
+    this.activeTab.set(tab);
+    if (tab === 'ai') void this.loadPromptPreview();
+    if (tab === 'template') void this.loadTemplatePreview();
+  }
+
+  /** Reads the prompt once per language so the AI tab can show it before it is copied. */
+  private async loadPromptPreview(): Promise<void> {
+    const lang = this.assetLang();
+    if (this.promptLang === lang) return;
+    this.promptLang = lang;
+    const prompt = await this.readAsset(() => firstValueFrom(this.assets.prompt(lang)));
+    if (prompt === null) {
+      this.promptLang = null;
+      return this.failAsset();
+    }
+    this.promptText.set(prompt);
+  }
+
+  /** Reads the template once per language so its tab can show it before it is downloaded. */
+  private async loadTemplatePreview(): Promise<void> {
+    const lang = this.assetLang();
+    if (this.templateLang === lang) return;
+    this.templateLang = lang;
+    const template = await this.readAsset(() => firstValueFrom(this.assets.template(lang)));
+    if (template === null) {
+      this.templateLang = null;
+      return this.failAsset();
+    }
+    this.templateText.set(template);
   }
 
   close(): void {

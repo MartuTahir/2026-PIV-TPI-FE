@@ -16,9 +16,12 @@ import {
   parseAmountBound,
 } from './staff-filters';
 
+/** A coins row; a direct purchase carries the reference of its order, as Accounting sends it. */
 const coinsRow = (
   over: Partial<NonNullable<BackendStaffMovement['coins']>>,
 ): BackendStaffMovement => ({
+  transactionRef:
+    over.movementType === 'DIRECT_PURCHASE_DEBIT' ? `order:${over.sourceReferenceId}` : null,
   resource: 'COINS',
   studentId: 's1',
   coins: {
@@ -39,6 +42,7 @@ const coinsRow = (
 });
 
 const itemRow = (id: string, order: string): BackendStaffMovement => ({
+  transactionRef: `order:${order}`,
   resource: 'ITEMS',
   studentId: 's1',
   coins: null,
@@ -163,9 +167,8 @@ describe('applyDirectionAndAmount', () => {
     }
   });
 
-  it('leaves out item-only rows when filtering by direction or amount', () => {
-    // When "items" filter is applied, transactions that moved items show only the item in amounts
-    const itemOnly = applyFilter(
+  it('shows the coins a purchase cost under "Ítems", so its amount filters apply', () => {
+    const shown = applyFilter(
       joinStaffTransactions(
         toStaffMovements([
           coinsRow({
@@ -179,16 +182,13 @@ describe('applyDirectionAndAmount', () => {
       'items',
       new Set(),
     );
-    expect(itemOnly.length).toBe(1);
-    expect(coinsAmountOf(itemOnly[0])).toBeNull();
+    expect(shown.length).toBe(1);
+    expect(coinsAmountOf(shown[0])).toBe(-50);
 
-    // With no direction or amount filters, the row is preserved
-    expect(applyDirectionAndAmount(itemOnly, 'all', OPEN_AMOUNT_RANGE)).toEqual(itemOnly);
-
-    // With direction or amount filters, it is excluded
-    expect(applyDirectionAndAmount(itemOnly, 'debit', OPEN_AMOUNT_RANGE)).toEqual([]);
-    expect(applyDirectionAndAmount(itemOnly, 'credit', OPEN_AMOUNT_RANGE)).toEqual([]);
-    expect(applyDirectionAndAmount(itemOnly, 'all', { min: 10, max: null })).toEqual([]);
+    expect(applyDirectionAndAmount(shown, 'all', OPEN_AMOUNT_RANGE)).toEqual(shown);
+    expect(applyDirectionAndAmount(shown, 'debit', OPEN_AMOUNT_RANGE)).toEqual(shown);
+    expect(applyDirectionAndAmount(shown, 'credit', OPEN_AMOUNT_RANGE)).toEqual([]);
+    expect(applyDirectionAndAmount(shown, 'all', { min: 10, max: null })).toEqual(shown);
   });
 });
 

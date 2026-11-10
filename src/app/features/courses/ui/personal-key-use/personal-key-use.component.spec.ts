@@ -12,7 +12,7 @@ const row = (patch: Partial<PersonalKeyRow> = {}): PersonalKeyRow => ({
   use: 'tutor',
   state: 'platform',
   activation: null,
-  summary: 'Usa la IA de la plataforma.',
+  summary: 'Usa la IA de la organización.',
   failure: '',
   ...patch,
 });
@@ -54,7 +54,7 @@ describe('PersonalKeyUseComponent', () => {
   it('onThePlatform_theTagIsOnThePlatform_andMyKeyOffersToTurnOnOnlyOncePickedAModel', () => {
     const host = render({ options: OPTIONS, hasKeys: true });
 
-    expect(inUse(host)).toEqual(['IA de la plataforma']);
+    expect(inUse(host)).toEqual(['IA de la organización']);
     expect(host.querySelector('generic-select')).not.toBeNull();
     expect(buttons(host)).toEqual(['Usar mi key']);
     expect(host.querySelector('generic-button button')?.hasAttribute('disabled')).toBe(true);
@@ -68,7 +68,7 @@ describe('PersonalKeyUseComponent', () => {
     const host = render({ options: OPTIONS, hasKeys: true, picked: 'k1|llama' });
 
     // A model is picked but nothing was applied yet: the platform still answers.
-    expect(inUse(host)).toEqual(['IA de la plataforma']);
+    expect(inUse(host)).toEqual(['IA de la organización']);
 
     fixture.componentRef.setInput('row', row({ state: 'mine', summary: 'Usa tu key: Mi Groq' }));
     fixture.componentRef.setInput('current', 'k1|llama');
@@ -88,8 +88,8 @@ describe('PersonalKeyUseComponent', () => {
     fixture.componentRef.setInput('picked', 'k2|other');
     fixture.detectChanges();
 
-    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma', 'Cambiar modelo']);
-    click(host, 'Volver a la IA de la plataforma');
+    expect(buttons(host)).toEqual(['Volver a la IA de la organización', 'Cambiar modelo']);
+    click(host, 'Volver a la IA de la organización');
     expect(events).toEqual(['activate', 'deactivate']);
   });
 
@@ -102,11 +102,11 @@ describe('PersonalKeyUseComponent', () => {
       row: row({ state: 'mine', summary: 'Usa tu key: Mi Groq' }),
     });
 
-    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma']);
+    expect(buttons(host)).toEqual(['Volver a la IA de la organización']);
 
     fixture.componentRef.setInput('picked', 'k2|other');
     fixture.detectChanges();
-    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma', 'Cambiar modelo']);
+    expect(buttons(host)).toEqual(['Volver a la IA de la organización', 'Cambiar modelo']);
   });
 
   it('showsTheModelThePlatformRuns_orSaysTheAdministrationSetsIt', () => {
@@ -158,7 +158,7 @@ describe('PersonalKeyUseComponent', () => {
     expect(host.textContent).toContain('Tu key falló el');
     expect(host.textContent).toContain('Usa la key personal de otro docente del curso.');
     expect(inUse(host)).toEqual([]);
-    expect(buttons(host)).toContain('Volver a la IA de la plataforma');
+    expect(buttons(host)).toContain('Volver a la IA de la organización');
   });
 
   it('listsTheModelsTheCourseRunsWhenTheKeyFails_inOrder', () => {
@@ -242,7 +242,7 @@ describe('PersonalKeyUseComponent', () => {
       );
 
     // Cambiar modelo is the call to action: the way back is not a second one.
-    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma', 'Cambiar modelo']);
+    expect(buttons(host)).toEqual(['Volver a la IA de la organización', 'Cambiar modelo']);
     expect(fixture.componentInstance.showApply()).toBe(true);
     expect(variants().length).toBe(2);
 

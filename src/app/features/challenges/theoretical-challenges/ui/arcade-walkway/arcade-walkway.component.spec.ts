@@ -9,7 +9,8 @@ import {
 } from '../../data-access/attempt-settlement.service';
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
-import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
+import { StudentPet } from '../../data-access/student-pet';
+import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
 import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
@@ -872,6 +873,34 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.spriteStyle(character.idle)['--duration']).toBe('2s');
     });
 
+    it('reserves the celestial bull for the final meadow question', () => {
+      renderIn('MEADOW');
+      const character = walkway.character(many.length - 1);
+      expect(character.idle.image).toContain('celestial-bull-idle.png');
+      expect(character.portrait).toContain('celestial-bull.png');
+      expect(character.idle.frames).toBe(8);
+      expect(character.scale).toBe(0.55);
+      expect(walkway.spriteStyle(character.idle)['--duration']).toBe('2s');
+    });
+
+    it('uses the celestial bull only for the last question across meadow quiz lengths', () => {
+      renderIn('MEADOW');
+      for (const count of [1, 2, 3, 4, 5, 10]) {
+        const items = Array.from({ length: count }, (_, index) => ({
+          ...questions[0],
+          itemVersionId: index + 1,
+        }));
+        fixture.componentRef.setInput('questions', items);
+        fixture.detectChanges();
+        const characters = items.map((_, index) => walkway.character(index).idle.image);
+        expect(characters.at(-1)).toContain('celestial-bull-idle.png');
+        expect(characters.slice(0, -1).every(image => !image.includes('celestial-bull'))).toBe(
+          true,
+        );
+        if (count > 1) expect(characters[0]).toContain('fukasaku-idle.png');
+      }
+    });
+
     it('keeps the first meadow character compact and plays its gentle idle', () => {
       renderIn('MEADOW');
       const character = walkway.character(0);
@@ -922,7 +951,7 @@ describe('ArcadeWalkwayComponent', () => {
     });
 
     it('draws every pet roadmap offers', () => {
-      for (const kind of PET_KINDS) {
+      for (const kind of STUDENT_PET_IDS) {
         const image = renderWith({ kind }).querySelector<HTMLElement>('.player .sprite')?.style
           .backgroundImage;
         expect(image).toContain(PET_ART[kind]!.idle.image);
@@ -952,7 +981,7 @@ describe('ArcadeWalkwayComponent', () => {
       walkway = fixture.componentInstance;
       const host = fixture.nativeElement as HTMLElement;
       const variants: StudentPet[] = [
-        ...PET_KINDS.map(kind => ({ kind })),
+        ...STUDENT_PET_IDS.map(kind => ({ kind })),
         { kind: 'CHICKEN', color: 'B' },
         { kind: 'ROBOT', color: 'B' },
       ];

@@ -871,6 +871,72 @@ describe('TechnologySelectionStore', () => {
         http.match(URL);
       });
 
+      describe('the final check before creation', () => {
+        const check = async (answer: object): Promise<boolean | undefined> => {
+          let outcome: boolean | undefined;
+          store.revalidate().subscribe(value => (outcome = value));
+          const request = http.expectOne(URL);
+          pending = request.request.body as Record<string, unknown>;
+          request.flush(answer);
+          await settle();
+          return outcome;
+        };
+        let pending: Record<string, unknown> = {};
+
+        it('asks the resolver again with the chosen stack and accepts a resolved answer', async () => {
+          store.challengeType.set('ALGORITHMS');
+          await readStacks(BOTH);
+          store.toggle('java', true);
+          store.chooseStack('spring-boot');
+          await settle();
+          http.match(URL);
+
+          expect(await check(resolved(['java']))).toBe(true);
+          expect(pending).toEqual({
+            technologies: ['java'],
+            challenge_type: 'ALGORITHMS',
+            stack_id: 'spring-boot',
+          });
+        });
+
+        it('sends no stack when none was chosen', async () => {
+          store.toggle('java', true);
+          await settle();
+          http.match(URL);
+
+          expect(await check(resolved(['java']))).toBe(true);
+          expect('stack_id' in pending).toBe(false);
+        });
+
+        it('refuses what the resolver does not resolve', async () => {
+          store.toggle('java', true);
+          await settle();
+          http.match(URL);
+
+          expect(
+            await check({
+              catalog_version: 1,
+              selection: ['java'],
+              status: 'UNSUPPORTED',
+              unsupported_reason: 'stack_mismatch',
+              message: 'No',
+            }),
+          ).toBe(false);
+        });
+
+        it('refuses when the check itself fails', async () => {
+          store.toggle('java', true);
+          await settle();
+          http.match(URL);
+          let outcome: boolean | undefined;
+          store.revalidate().subscribe(value => (outcome = value));
+          http.expectOne(URL).flush('boom', { status: 500, statusText: 'Server error' });
+          await settle();
+
+          expect(outcome).toBe(false);
+        });
+      });
+
       it('keeps the stack that is chosen, so it can be changed', async () => {
         store.challengeType.set('ALGORITHMS');
         await readStacks(BOTH);
@@ -1147,6 +1213,40 @@ describe('TechnologySelectionStore', () => {
       await settlePick();
 
       expect(store.selection()).toEqual(['java']);
+    });
+
+    it('blocks the in-memory Spring stack for refactoring without ticking anything', async () => {
+      store.challengeType.set('REFACTORING');
+      await readStacks();
+
+      expect(store.stackBlocks()['spring-boot-jpa-h2']).toBe('CHALLENGE_TYPE_UNSUPPORTED');
+      store.chooseStack('spring-boot-jpa-h2');
+
+      expect(store.chosenStackId()).toBeNull();
+      expect(store.selection()).toEqual([]);
+    });
+
+    it('drops a previously chosen in-memory Spring stack when the type becomes refactoring', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
+      expect(store.chosenStackId()).toBe('spring-boot-jpa-h2');
+
+      store.challengeType.set('REFACTORING');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBeNull();
+      expect(store.stackBlocks()['spring-boot-jpa-h2']).toBe('CHALLENGE_TYPE_UNSUPPORTED');
+    });
+
+    it('restores the Spring stack without H2 for refactoring', async () => {
+      store.challengeType.set('REFACTORING');
+      await readStacks();
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
     });
 
     it('drops the database of the previous stack when switching to one without it', async () => {

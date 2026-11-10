@@ -1,6 +1,26 @@
 /** Page size of the users and access history: 10 rows, the default of every Backoffice table. */
 export const USERS_AUDIT_PAGE_SIZE = 10;
 
+/** Table column keys mapped to the users-service whole-history sort fields. */
+export const USERS_AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {
+  changedAt: 'changed_at',
+  actor: 'actor',
+  action: 'action',
+  kind: 'entity',
+  subject: 'subject',
+};
+
+/** Server action codes mapped to the existing translated action keys. */
+export const USER_AUDIT_ACTIONS = {
+  CREATED: 'created',
+  REMOVED: 'removed',
+  RESTORED: 'restored',
+  ROLE_CHANGED: 'roleChanged',
+  STATUS_CHANGED: 'statusChanged',
+  UNCHANGED: 'unchanged',
+  UPDATED: 'updated',
+} as const satisfies Readonly<Record<string, UserAuditAction>>;
+
 /**
  * Kinds of record an organization ADMIN can filter by, in the order the filter offers them. Each
  * one is a table of users-service with its own history, and it belongs to the organization.
@@ -38,6 +58,8 @@ export const USER_AUDIT_KINDS = [...ORGANIZATION_AUDIT_KINDS, ...PLATFORM_AUDIT_
 export interface UserAuditEntry {
   /** Stable id of the row on screen: kind, record and version (`current` for the newest state). */
   rowId: string;
+  /** Server-computed action; older responses omit it. */
+  action?: keyof typeof USER_AUDIT_ACTIONS;
   /** One of {@link USER_AUDIT_KINDS}, or a kind this screen does not know yet. */
   entityType: string;
   /** Id of the audited record: for `USER`, the affected account. */
@@ -79,6 +101,8 @@ export interface UserAuditQuery {
   account?: string;
   /** Rows per page; {@link USERS_AUDIT_PAGE_SIZE} when missing. */
   pageSize?: number;
+  /** Server field and direction; omitted for changed_at,desc. */
+  sort?: string;
 }
 
 /** An active account found by the people search, to filter the history by it. */
@@ -99,6 +123,7 @@ export const PEOPLE_PRELOAD_SIZE = 20;
 export interface UsersAuditParams {
   page: number;
   size: number;
+  sort?: string;
   entity?: string;
   entity_id?: string;
   actor?: string;

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { CHALLENGE_SETTINGS_DEFAULTS, ChallengeSettings } from '../../types/challenge-settings';
@@ -234,6 +235,24 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.thresholdHint()).toContain('Aprueba con 60 o más');
   });
 
+  it('says nothing about how the threshold approves while the typed value would be refused', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    for (const invalid of ['-5', '150', '60.5', '.', '']) {
+      component.approvalThreshold.set(invalid);
+      fixture.detectChanges();
+
+      expect(component.thresholdHint()).toBe('');
+      expect(root.querySelector('.threshold-hint')).toBeNull();
+    }
+
+    component.approvalThreshold.set('70');
+    fixture.detectChanges();
+
+    expect(component.thresholdHint()).toContain('Aprueba con más de 70');
+    expect(root.querySelector('.threshold-hint')).not.toBeNull();
+  });
+
   it('locks theoretical grading at automatic', () => {
     fixture.componentRef.setInput('type', 'THEORETICAL');
     component.updateGradingMode('MANUAL');
@@ -242,10 +261,65 @@ describe('ChallengeRulesCardComponent', () => {
   });
 
   it('allows empty settings without reporting an error', () => {
-    fixture.componentRef.setInput('settings', settings({ timeLimitMinutes: null }));
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ timeLimitMinutes: null, llmAllowed: false }),
+    );
 
     expect(component.errors()).toEqual({});
     expect(component.hasErrors()).toBe(false);
+  });
+
+  describe('exam AI ceiling', () => {
+    const cards = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
+
+    it('asks for the ceiling, with none chosen, once the challenge allows the AI', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.detectChanges();
+
+      expect(cards()).not.toBeNull();
+      expect(component.ceilingOptions().map(option => option.value)).toEqual([
+        'NONE',
+        'SOCRATIC_TUTOR',
+        'ASSISTED',
+        'AGENT',
+      ]);
+      expect(cards()?.querySelector('input:checked')).toBeNull();
+      expect(component.errors()['assessmentAiCeiling']).toBe(
+        es.challengeCreate.rules.aiCeilingRequired,
+      );
+      expect(component.hasErrors()).toBe(true);
+    });
+
+    it('is valid once a ceiling is chosen and writes it into the settings', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      fixture.detectChanges();
+
+      component.setCeiling('ASSISTED');
+
+      expect(component.settings().assessmentAiCeiling).toBe('ASSISTED');
+      expect(component.errors()['assessmentAiCeiling']).toBeUndefined();
+      expect(component.hasErrors()).toBe(false);
+    });
+
+    it('ignores a value that is not one of the four ceilings', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+
+      component.setCeiling('FULL');
+      component.setCeiling(undefined);
+
+      expect(component.settings().assessmentAiCeiling).toBeUndefined();
+    });
+
+    it('does not ask for it while the challenge does not allow the AI', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: false }));
+      fixture.detectChanges();
+
+      expect(cards()).toBeNull();
+      expect(component.errors()['assessmentAiCeiling']).toBeUndefined();
+    });
   });
 
   describe('AI usage block', () => {
