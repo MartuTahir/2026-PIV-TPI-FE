@@ -9,6 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import {
   GoalContributionResponse,
+  GoalContributorsSummary,
   GoalStudentView,
 } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
@@ -64,6 +65,8 @@ describe('GoalDetailStudentPageComponent', () => {
     return response;
   });
 
+  const summary = signal<GoalContributorsSummary | undefined>(undefined);
+  const summaryError = signal<unknown>(undefined);
   const native = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => native().textContent ?? '';
   const show = (patch: Partial<GoalStudentView>): void => {
@@ -73,6 +76,8 @@ describe('GoalDetailStudentPageComponent', () => {
 
   beforeEach(async () => {
     value.set(baseGoal);
+    summary.set(undefined);
+    summaryError.set(undefined);
     loading.set(false);
     hasValue.set(true);
     error.set(undefined);
@@ -91,6 +96,7 @@ describe('GoalDetailStudentPageComponent', () => {
           provide: CourseGoalsStudentService,
           useValue: {
             get: vi.fn().mockReturnValue({ value, isLoading: loading, hasValue, error, reload }),
+            contributorsSummary: vi.fn().mockReturnValue({ value: summary, error: summaryError }),
             contribute,
           },
         },
@@ -217,8 +223,45 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('Ya pagaste tu cuota.');
   });
 
-  it('never shows the contributors roster (D16)', () => {
+  it('never shows the professor contributors table', () => {
     expect(native().querySelector('generic-table, table')).toBeNull();
+  });
+
+  it('lists every contributor with name and amount (DEC-048)', () => {
+    summary.set({
+      goalId: 1,
+      contributors: [
+        {
+          displayName: 'Ana Pérez',
+          amount: 100,
+          isMe: false,
+          contributedAt: '2026-11-10T10:00:00',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const row = native().querySelector('app-goal-contributors .row');
+    expect(row?.textContent).toContain('Ana Pérez');
+    expect(row?.textContent).toContain('100');
+  });
+
+  it('keeps showing only the own contribution when the list fails', () => {
+    summary.set({
+      goalId: 1,
+      contributors: [
+        {
+          displayName: 'Ana Pérez',
+          amount: 100,
+          isMe: false,
+          contributedAt: '2026-11-10T10:00:00',
+        },
+      ],
+    });
+    summaryError.set(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(native().querySelector('app-goal-contributors')?.textContent).not.toContain('Ana Pérez');
   });
 
   it('tells a contributor of a funded item goal that they get the item', () => {

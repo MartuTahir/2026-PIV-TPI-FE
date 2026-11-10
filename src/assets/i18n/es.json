@@ -8104,6 +8104,7 @@
         "people": {
           "title": "Aportantes",
           "you": "Vos",
+          "unknownName": "Alumno sin nombre",
           "yourContribution": "Tu aporte",
           "yourPending": "Tu aporte en proceso",
           "noneYet": "Todavía no aportaste",
