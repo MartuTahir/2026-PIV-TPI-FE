@@ -18,8 +18,11 @@ export const MANAGE_MARKET_SECTION_PATHS: Readonly<Record<ManageMarketSection, s
   movements: 'movements',
 };
 
-/** The tabs of the header: the movements have their own entry in the shell sidebar instead. */
-const SECTIONS: readonly ManageMarketSection[] = ['store', 'goals', 'auctions', 'chests'];
+/**
+ * The tabs of the header, in the student market's order (without its showcase); the movements have
+ * their own entry in the shell sidebar instead.
+ */
+const SECTIONS: readonly ManageMarketSection[] = ['store', 'auctions', 'goals', 'chests'];
 
 /**
  * Header of the professor's course market, on one row: the title (left) and one tab per section

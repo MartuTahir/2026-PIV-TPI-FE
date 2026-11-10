@@ -125,7 +125,7 @@ export interface StudentRankingView extends RankingDataState {
   top3: RankingAnonRow[];
   bottom3: RankingAnonRow[];
   /** Cutoff rows, anonymous. null if the cohort has < 10 enrolled (RF-RNK-09). */
-  cutoffs: { p90: RankingAnonRow; p10: RankingAnonRow } | null;
+  cutoffs: { p90: RankingAnonRow | null; p10: RankingAnonRow } | null;
   /**
    * Full cohort, scrollable: each entry anonymized except the own row, which
    * comes identified and is highlighted inside the same list (RF-RNK-03).

@@ -217,16 +217,31 @@ generic-card:is([data-status='DEACTIVATED']) {
   color: var(--text-primary);
 }
 
+/* The sprites give way (and clip) before the counter: it never leaves the box. */
 .prize-icons {
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
   max-width: 100%;
+}
+
+.prize-sprites {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  min-width: 0;
   overflow: hidden;
 }
 
+.prize-sprites > * {
+  flex: none;
+}
+
 .more-prizes {
+  flex: none;
   color: var(--text-muted);
   font-size: var(--fs-small);
   font-weight: 700;

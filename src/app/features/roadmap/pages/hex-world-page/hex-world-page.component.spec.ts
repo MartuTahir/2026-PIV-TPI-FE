@@ -1131,6 +1131,7 @@ describe('PlayComponent', () => {
     fixture.detectChanges();
     await settle();
     expect(mockWorld3d.init).toHaveBeenCalledTimes(1);
+    const firstCanvas = mockWorld3d.init.mock.calls[0]?.[0] as HTMLCanvasElement;
 
     // A new biome (e.g. the teacher changed it, or `?biome=` preview) rebuilds the island once.
     fixture.componentRef.setInput('biome', 'lava');
@@ -1140,6 +1141,12 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
     expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
+    // The teardown loses the WebGL context of the canvas, so the new island gets a fresh one.
+    const nextCanvas = mockWorld3d.init.mock.calls[1]?.[0] as HTMLCanvasElement;
+    const host = fixture.nativeElement as HTMLElement;
+    expect(nextCanvas).not.toBe(firstCanvas);
+    expect(host.querySelectorAll('canvas.hex-canvas')).toHaveLength(1);
+    expect(host.contains(nextCanvas)).toBe(true);
   });
 
   it('retries a failed world build in place without reloading the document', async () => {

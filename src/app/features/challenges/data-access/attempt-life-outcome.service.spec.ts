@@ -5,11 +5,32 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AttemptLifeOutcomeState,
+  awaitsManualCorrection,
   canRetryLifeOutcome,
   isLifeOutcomeConfirmed,
   parseAttemptLifeOutcome,
 } from './attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from './attempt-life-outcome.service';
+
+describe('awaitsManualCorrection (#2433)', () => {
+  it('holds while the professor still has to grade this attempt', () => {
+    expect(awaitsManualCorrection({ attemptId: 'att-1', status: 'UNDER_REVIEW' }, 'att-1')).toBe(
+      true,
+    );
+  });
+
+  it('does not hold for the result of another attempt, even under review', () => {
+    expect(awaitsManualCorrection({ attemptId: 'att-2', status: 'UNDER_REVIEW' }, 'att-1')).toBe(
+      false,
+    );
+  });
+
+  it('does not hold once the attempt is graded, nor without a result', () => {
+    expect(awaitsManualCorrection({ attemptId: 'att-1', status: 'GRADED' }, 'att-1')).toBe(false);
+    expect(awaitsManualCorrection(null, 'att-1')).toBe(false);
+    expect(awaitsManualCorrection(undefined, 'att-1')).toBe(false);
+  });
+});
 
 describe('parseAttemptLifeOutcome', () => {
   it('keeps PENDING unconfirmed and preserves metadata', () => {

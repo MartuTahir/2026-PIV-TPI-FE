@@ -144,6 +144,11 @@ generic-card:is(
   line-clamp: 2;
 }
 
+/* The preview is a single card with nothing to line up with: a short name takes one line. */
+.lot-name.is-preview {
+  min-block-size: 0;
+}
+
 /* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
 .lot-link::after {
   content: '';
@@ -166,6 +171,15 @@ generic-card:is(
 }
 
 /* One line: the kind and the lot summary end in an ellipsis; the detail page shows them whole. */
+.lot-desc {
+  margin: 0;
+  overflow: hidden;
+  color: var(--tpi-text-muted);
+  font-size: var(--fs-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .lot-meta {
   margin: 0;
   overflow: hidden;

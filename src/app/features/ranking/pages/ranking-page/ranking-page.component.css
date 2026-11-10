@@ -591,22 +591,6 @@
   }
 }
 
-/* The plain page of every role but the student. */
-.standing-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--space-3);
-}
-
-.standing-summary generic-stat {
-  display: block;
-  min-width: 0;
-}
-
-.standing-summary ::ng-deep button {
-  width: 100%;
-}
-
 .who-name {
   color: var(--tpi-text);
   font-weight: 600;
