@@ -76,16 +76,17 @@ export class CohortGroupsService {
     cohortId: () => string | undefined,
     page: () => number,
     search: () => string,
-    options: { quiet?: boolean } = {},
+    options: { quiet?: boolean; size?: () => number } = {},
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
       const id = cohortId();
       if (!id) return undefined;
 
+      const size = options.size ? options.size() : PARTICIPANTS_PAGE_SIZE;
       const params = new URLSearchParams({
         role: 'STUDENT',
         page: page().toString(),
-        size: PARTICIPANTS_PAGE_SIZE.toString(),
+        size: size.toString(),
       });
       const query = search().trim();
       if (query) params.set('search', query);
