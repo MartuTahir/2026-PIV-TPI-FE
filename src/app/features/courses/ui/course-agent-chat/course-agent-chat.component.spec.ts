@@ -49,6 +49,8 @@ class AgentChatServiceStub {
     ],
   });
   readonly reload = vi.fn<() => void>();
+  /** The history request failed: `value()` throws, like the real resource. */
+  readonly chatFailed = signal(false);
   /** No sources by default: the chat then asks with all the material, as before sources. */
   readonly sourcesValue = signal<AgentChatSources | undefined>(undefined);
   readonly reloadSources = vi.fn<() => void>();
@@ -69,9 +71,14 @@ class AgentChatServiceStub {
   });
 
   chat(): HttpResourceRef<AgentChat | undefined> {
-    return { value: this.value, reload: this.reload } as unknown as HttpResourceRef<
-      AgentChat | undefined
-    >;
+    return {
+      value: computed(() => {
+        if (this.chatFailed()) throw new Error('Resource is in an error state');
+        return this.value();
+      }),
+      hasValue: () => !this.chatFailed() && this.value() !== undefined,
+      reload: this.reload,
+    } as unknown as HttpResourceRef<AgentChat | undefined>;
   }
 
   sources(): HttpResourceRef<AgentChatSources | undefined> {
@@ -155,6 +162,14 @@ describe('CourseAgentChatComponent', () => {
       fixture.destroy();
 
       expect(bubble().available()).toBe(false);
+    });
+
+    it('says there is no agent, without throwing, when the history could not be read', async () => {
+      service.chatFailed.set(true);
+      await render();
+
+      expect(bubble().available()).toBe(false);
+      expect(host.querySelector('.agent-chat-launcher')).toBeNull();
     });
 
     afterEach(() => sessionStorage.clear());

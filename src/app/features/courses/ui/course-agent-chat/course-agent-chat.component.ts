@@ -155,7 +155,8 @@ export class CourseAgentChatComponent {
 
   /** The course has an agent this student can use, whether or not they hid its bubble. */
   private readonly available = computed(
-    () => !this.forbidden() && this.chat.value()?.available === true,
+    // `value()` throws while the history failed (a 403 or a 5xx): read it without throwing.
+    () => !this.forbidden() && valueOr(this.chat, undefined)?.available === true,
   );
   readonly visible = computed(() => this.available() && !this.bubble.hidden());
   readonly creditsLink = computed(() => ['/courses', this.cohortId(), 'my-ai-credits']);
@@ -188,7 +189,7 @@ export class CourseAgentChatComponent {
       });
     });
     effect(() => {
-      const chat = this.chat.value();
+      const chat = valueOr(this.chat, undefined);
       if (chat) untracked(() => this.state.load(chat));
     });
     effect(() => {
