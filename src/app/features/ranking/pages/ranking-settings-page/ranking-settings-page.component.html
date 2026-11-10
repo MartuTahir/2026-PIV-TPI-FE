@@ -24,18 +24,6 @@
             (valueChange)="selectVisibility($event)"
           />
         </div>
-        <div class="option-field">
-          <strong>{{ 'ranking.settings.order' | t }}</strong>
-          <generic-segmented
-            [label]="'ranking.settings.order' | t"
-            [options]="[
-              { value: 'XP', label: ('ranking.order.xp' | t) },
-              { value: 'SCORE', label: ('ranking.order.score' | t) },
-            ]"
-            [value]="order()"
-            (valueChange)="selectOrder($event)"
-          />
-        </div>
       </div>
       <p class="option-description">
         {{
@@ -55,24 +43,29 @@
               <app-help-hint [topic]="previewHelp" />
             </div>
           </div>
-          @if (students().length) {
-            <generic-select
-              [label]="'ranking.settings.student' | t"
-              [options]="students()"
-              [value]="student()"
-              (valueChange)="student.set($event)"
-            />
-          }
-          @if (stored.error() || roster.error() || preview.error()) {
-            <p role="alert">{{ 'ranking.picker.errorBody' | t }}</p>
+          @if (stored.error()) {
+            <p role="alert">{{ 'ranking.settings.loadFailed' | t }}</p>
+          } @else if (roster.error()) {
+            <p role="alert">{{ 'ranking.settings.studentsLoadFailed' | t }}</p>
+          } @else if (exampleLookup.error()) {
+            <p role="alert">{{ 'ranking.settings.studentsLoadFailed' | t }}</p>
+          } @else if (preview.error()) {
+            <p role="alert">{{ 'ranking.settings.previewFailed' | t }}</p>
           } @else if (
-            stored.isLoading() || roster.isLoading() || (preview.isLoading() && !displayedPreview())
+            stored.isLoading() ||
+            roster.isLoading() ||
+            exampleLookup.isLoading() ||
+            (preview.isLoading() && !displayedPreview())
           ) {
             <p role="status">{{ 'ranking.page.loading' | t }}</p>
           } @else if (displayedPreview(); as view) {
             <p class="position-summary">
+              {{ 'ranking.settings.exampleStudent' | t }}
+              <strong>{{ exampleName() }}</strong>
+            </p>
+            <p class="position-summary">
               {{ 'ranking.page.meTitle.regular' | t }} ·
-              <strong>{{ view.me?.position }} / {{ view.totalEnrolled }}</strong>
+              <strong>{{ previewPosition() }} / {{ view.totalEnrolled }}</strong>
             </p>
             <generic-table
               [attr.aria-busy]="preview.isLoading()"
@@ -86,7 +79,7 @@
             >
               <ng-template genericTableSeparator let-row>
                 <span class="cut-rule" [class]="'cut-' + row['id']">
-                  <span>{{ row['label'] }} · {{ row['metric'] }}</span>
+                  <span>{{ row['label'] }}</span>
                 </span>
               </ng-template>
               <ng-template genericTableCell="name" let-row>

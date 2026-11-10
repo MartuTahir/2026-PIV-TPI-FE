@@ -36,7 +36,8 @@
 
 /* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
 .section-card {
-  --section-accent: var(--tpi-primary);
+  /* Without a chosen color the designs tint with a neutral. The inline binding overrides it. */
+  --section-accent: var(--tpi-text);
 
   /* How much of the color each design mixes in. A light background washes a tint out, so light
      uses about twice what dark needs; the dark theme puts back the values it was designed with. */

@@ -115,25 +115,42 @@
    item up. */
 .reward-layout {
   display: grid;
-  grid-template-columns: minmax(0, 44rem) 20rem;
-  justify-content: start;
-  gap: var(--space-4);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+  gap: var(--space-5);
+  align-items: stretch;
 }
 
+/* The reward card takes the whole height of the fields beside it, so no empty band is left under
+   it or to its right. */
 .reward-card-col {
-  position: sticky;
-  top: var(--space-4);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+}
+
+.reward-card-col > * {
+  flex: 1;
+}
+
+/* The icon tile sits in the box's top corner, beside the source choice (as in the offer form). */
+.nested-fields.has-aside {
+  position: relative;
+}
+
+.fields-aside {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+
+/* Leaves room for the 4rem icon tile plus a gap. */
+.has-aside > .control-group {
+  padding-right: calc(var(--space-7) + var(--space-5));
 }
 
 @media (width <= 61.25rem) {
   .reward-layout {
-    grid-template-columns: minmax(0, 44rem);
-  }
-
-  .reward-card-col {
-    position: static;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -197,7 +214,8 @@
 
 /* A long word breaks inside the card, so it grows instead of clipping it. */
 .reward-preview {
-  height: auto;
+  display: block;
+  height: 100%;
 }
 
 .reward-price {

@@ -22,6 +22,10 @@
 
 .time {
   display: grid;
+
+  /* One shrinkable track: the default `auto` track grows to the content and pushes it past the box. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border: var(--border-width) solid color-mix(in srgb, var(--sem) 60%, transparent);
@@ -35,10 +39,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
   gap: var(--space-2);
 }
 
+/* The stage badge drops to its own line when the countdown ("NN d NN h NN min") leaves no room. */
 .row.has-stage {
+  flex-wrap: wrap;
   justify-content: flex-start;
 }
 
@@ -51,6 +58,8 @@
 }
 
 .term {
+  flex: none;
+  white-space: nowrap;
   color: var(--text-muted);
   font-size: var(--fs-micro);
   font-weight: 400;
@@ -60,6 +69,7 @@
 .elapsed {
   display: block;
   width: 100%;
+  min-width: 0;
 }
 
 .ended {

@@ -52,25 +52,37 @@
   border: 0;
 }
 
-/* A pane with a control beside its title (the item icon): title and subtitle leave it room. */
-.offer-pane.has-aside {
-  position: relative;
+.name-field-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
 }
 
-/* Leaves room for the 4rem icon tile plus a gap. */
-.beside-aside {
-  padding-right: calc(var(--space-7) + var(--space-5));
+.name-input {
+  flex: 1;
+  min-width: 0;
 }
 
-/* The name field also runs beside the icon tile, so it stops before it like the title. */
-.has-aside .tpi-form-grid > :first-child {
-  margin-right: calc(var(--space-7) + var(--space-5));
+.name-icon {
+  flex: none;
+
+  /* Vertically align the 4rem icon slot with the name input bar below the label */
+  margin-top: var(--space-2);
+
+  /* Leaves room for the caption hanging below the slot */
+  padding-bottom: var(--space-3);
 }
 
-.pane-aside {
-  position: absolute;
-  top: var(--space-5);
-  right: var(--space-5);
+@media (width <= 25rem) {
+  .name-field-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .name-icon {
+    margin-top: 0;
+    align-self: flex-end;
+  }
 }
 
 /* Floated so the legend sits inside the pane instead of on the fieldset border. */
@@ -216,10 +228,6 @@ app-template-picker {
 
   .offer-actions {
     flex-wrap: wrap;
-  }
-
-  .pane-aside {
-    right: var(--space-4);
   }
 
   .footer-err {

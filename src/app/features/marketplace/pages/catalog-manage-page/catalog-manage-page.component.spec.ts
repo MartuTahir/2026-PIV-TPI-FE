@@ -407,6 +407,27 @@ describe('CatalogManagePageComponent', () => {
       expect((page() + 1) * pageSize()).toBeGreaterThan(firstShown);
     });
 
+    it('keeps the size picked in each view and starts again from the first page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(20)]);
+      await resize(588);
+      const page = fixture.componentInstance;
+      expect(page.pageSizeOptions()).toEqual([4, 8, 16]);
+      page.requestedPage.set(1);
+      await settle();
+
+      page.setPageSize(8);
+      await settle();
+      expect(page.pageSize()).toBe(8);
+      expect(page.page()).toBe(0);
+
+      page.view.set('list');
+      await settle();
+      expect(page.pageSize()).toBe(10);
+      page.view.set('cards');
+      await settle();
+      expect(page.pageSize()).toBe(8);
+    });
+
     it('does not reset a list page when only card columns change', async () => {
       await renderOffers([...managementOffers, ...extraShields(20)]);
       fixture.componentInstance.view.set('list');

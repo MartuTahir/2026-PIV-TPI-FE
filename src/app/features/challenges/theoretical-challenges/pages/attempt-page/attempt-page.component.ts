@@ -65,7 +65,10 @@ import { CohortGradesService } from '../../../../courses/data-access/cohort-grad
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
-import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
+import {
+  awaitsManualCorrection,
+  canRetryLifeOutcome,
+} from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -1405,6 +1408,10 @@ export class AttemptPageComponent {
       if (result.attemptId !== this.attemptId() || result.status === 'OPEN') {
         return undefined;
       }
+      // Nothing to ask Motor until the professor grades it: it answers PENDING all along (#2433).
+      if (awaitsManualCorrection(result, this.attemptId())) {
+        return undefined;
+      }
       return { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() };
     },
     stream: ({ params }) => this.lifeOutcomeService.resolve(params.attemptId),
@@ -1417,7 +1424,7 @@ export class AttemptPageComponent {
       // Motor decides the lives only once the professor grades, so it answers PENDING all along the
       // review: waiting for it would hide the "under review" state (and stall the arcade's ending)
       // until then. The gate applies again when the attempt turns GRADED.
-      (this.result()?.attemptId === this.attemptId() && this.result()?.status === 'UNDER_REVIEW') ||
+      awaitsManualCorrection(this.result(), this.attemptId()) ||
       (!this.lifeOutcome.isLoading() &&
         this.lifeOutcome.hasValue() &&
         this.lifeOutcome.value()?.kind === 'confirmed'),

@@ -111,6 +111,45 @@ describe('GoalDetailStudentPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('renders the market benefit component in the info card with configuration details', () => {
+    show({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo protector',
+        customDescription: 'Protege contra 2 fallas',
+        itemType: 'SHIELD',
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+        iconShape: 1,
+        iconVariant: 'default',
+      },
+    });
+
+    expect(native().querySelector('.info-card .benefit-section app-market-benefit')).toBeTruthy();
+    expect(native().querySelector('.info-card .name')?.textContent).toBe('Escudo protector');
+    expect(native().querySelector('.info-card .summary')?.textContent).toContain('Cargas: 2');
+    expect(native().querySelector('.info-card .description')?.textContent).toBe(
+      'Protege contra 2 fallas',
+    );
+  });
+
+  it('renders external benefit with badge and description in the info card', () => {
+    show({
+      benefitType: 'EXTERNAL',
+      externalBenefit: {
+        title: 'Punto adicional en examen',
+        description: 'Válido para la primera fecha',
+      },
+    });
+
+    expect(native().querySelector('.info-card .benefit-section app-market-benefit')).toBeTruthy();
+    expect(native().querySelector('.info-card .name')?.textContent).toBe(
+      'Punto adicional en examen',
+    );
+    expect(native().querySelector('.info-card .badge-row')?.textContent).toContain(
+      'Beneficio externo',
+    );
+  });
+
   it('shows the benefit, the confirmed progress and the time left', () => {
     expect(native().querySelector('h2.tpi-sr-only')?.textContent).toContain(
       'Escudo para el parcial',
