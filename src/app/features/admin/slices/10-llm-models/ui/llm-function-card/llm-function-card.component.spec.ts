@@ -1,5 +1,7 @@
-import { Component, signal, TemplateRef, viewChild } from '@angular/core';
+import { ApplicationRef, Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { of } from 'rxjs';
 
 import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
@@ -21,6 +23,7 @@ import {
 } from '../../data-access/function-models.models';
 import { FunctionChatState } from '../llm-chat-probe/llm-chat-probe.component';
 import { LlmFunctionCardComponent } from './llm-function-card.component';
+import { LlmFunctionPolicyComponent } from './llm-function-policy.component';
 
 const CHOICES = choicesOf(
   [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
@@ -762,8 +765,22 @@ describe('LlmFunctionCardComponent', () => {
       updatedAt: '2026-11-01T12:00:00Z',
       isDefault: false,
     } as const;
+    const IMPACT = {
+      function: 'MODERATOR',
+      mode: 'OFF',
+      coursesAffected: 12,
+      coursesWithoutTutor: 7,
+      dependentFunctions: [{ function: 'TUTOR', courses: 7 }],
+      teacherKeysAffected: 3,
+    };
+    let savePolicy: ReturnType<typeof vi.fn>;
 
-    function renderPolicy(extra: Record<string, unknown>, allowed = true): HTMLElement {
+    function renderPolicy(
+      extra: Record<string, unknown>,
+      allowed = true,
+      key: FunctionSpec['key'] = 'TUTOR',
+    ): HTMLElement {
+      savePolicy = vi.fn(() => of({ ...POLICY, function: key }));
       TestBed.configureTestingModule({
         imports: [LlmFunctionCardComponent],
         providers: [
@@ -771,6 +788,8 @@ describe('LlmFunctionCardComponent', () => {
           {
             provide: FunctionModelsService,
             useValue: {
+              savePolicy,
+              policyImpact: vi.fn(() => of(IMPACT)),
               policyHistoryResource: vi.fn(() => ({
                 value: (): never[] => [],
                 error: (): undefined => undefined,
@@ -784,7 +803,7 @@ describe('LlmFunctionCardComponent', () => {
       });
       fixture = TestBed.createComponent(LlmFunctionCardComponent);
       card = fixture.componentInstance;
-      fixture.componentRef.setInput('spec', spec('TUTOR'));
+      fixture.componentRef.setInput('spec', spec(key));
       fixture.componentRef.setInput('choices', CHOICES);
       for (const [name, value] of Object.entries(extra)) {
         fixture.componentRef.setInput(name, value);
@@ -795,6 +814,13 @@ describe('LlmFunctionCardComponent', () => {
     }
 
     const body = (): string => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
+    const dialogButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+        b.textContent?.includes(label),
+      );
+    const policySection = (): LlmFunctionPolicyComponent =>
+      fixture.debugElement.query(By.directive(LlmFunctionPolicyComponent))
+        .componentInstance as LlmFunctionPolicyComponent;
 
     it('showsThePolicySectionInTheDrawerWhenThePanelHandsOverThePolicy', () => {
       renderPolicy({ policy: POLICY });
@@ -821,13 +847,56 @@ describe('LlmFunctionCardComponent', () => {
       expect(body()).not.toContain('Modo de la función');
     });
 
-    it('confirmsTheChangeUntilTheImpactDialogExists', () => {
+    it('savingOpensTheImpactDialogAndSavesWithTheAcknowledgement', () => {
+      renderPolicy({ policy: { ...POLICY, function: 'MODERATOR' } }, true, 'MODERATOR');
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Sin presupuesto');
+
+      section.save();
+      TestBed.inject(ApplicationRef).tick();
+
+      expect(savePolicy).not.toHaveBeenCalled();
+      expect(dialogButton('Guardar el cambio')).toBeDefined();
+      Array.from(document.body.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+        .at(-1)!
+        .click();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(savePolicy).toHaveBeenCalledTimes(1);
+      const [fn, change] = savePolicy.mock.calls[0] as [
+        string,
+        { acknowledgeDependents?: boolean },
+      ];
+      expect(fn).toBe('MODERATOR');
+      expect(change.acknowledgeDependents).toBe(true);
+      expect(dialogButton('Guardar el cambio')).toBeUndefined();
+    });
+
+    it('cancellingTheImpactDialogSavesNothing', () => {
       renderPolicy({ policy: POLICY });
-      let decision: unknown;
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Motivo');
 
-      card.confirmChange('TUTOR', 'OFF').subscribe(value => (decision = value));
+      section.save();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Volver')!.click();
 
-      expect(decision).toEqual({ confirmed: true, acknowledgeDependents: false });
+      expect(savePolicy).not.toHaveBeenCalled();
+      expect(section.saving()).toBe(false);
+    });
+
+    it('confirmChangeOpensTheDialogForTheFunctionAndMode', () => {
+      renderPolicy({ policy: POLICY });
+      const results: unknown[] = [];
+
+      card.confirmChange('TUTOR', 'OFF').subscribe(value => results.push(value));
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(results).toEqual([{ confirmed: true, acknowledgeDependents: false }]);
     });
   });
 });

@@ -11,7 +11,9 @@ import {
   Component,
   computed,
   effect,
+  ApplicationRef,
   ElementRef,
+  EnvironmentInjector,
   inject,
   input,
   linkedSignal,
@@ -20,7 +22,7 @@ import {
   TemplateRef,
   viewChildren,
 } from '@angular/core';
-import { Observable, of } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import {
   type ButtonVariant,
@@ -58,6 +60,7 @@ import {
   FunctionChatState,
   LlmChatProbeComponent,
 } from '../llm-chat-probe/llm-chat-probe.component';
+import { openFunctionPolicyImpactDialog } from '../function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionPolicyComponent, PolicyChangeDecision } from './llm-function-policy.component';
 
 const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
@@ -129,6 +132,8 @@ export interface EvaluatorState {
 })
 export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly environment = inject(EnvironmentInjector);
+  private readonly appRef = inject(ApplicationRef);
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
 
   readonly spec = input.required<FunctionSpec>();
@@ -207,17 +212,17 @@ export class LlmFunctionCardComponent {
   readonly saving = signal(false);
 
   /**
-   * The only point the impact dialog plugs into: asked before a policy is saved. Until the dialog
-   * exists it confirms at once.
+   * The only point the impact dialog plugs into: asked before a policy is saved.
    *
    * @param fn the function being changed
    * @param mode the mode it moves to
    * @returns whether to save, and whether the admin acknowledged the dependent functions
    */
   readonly confirmChange = (
-    _fn: LlmFunction,
-    _mode: FunctionMode,
-  ): Observable<PolicyChangeDecision> => of({ confirmed: true, acknowledgeDependents: false });
+    fn: LlmFunction,
+    mode: FunctionMode,
+  ): Observable<PolicyChangeDecision> =>
+    openFunctionPolicyImpactDialog({ function: fn, mode }, this.environment, this.appRef);
 
   readonly key = computed(() => this.spec().key);
   readonly isTutor = computed(() => this.key() === 'TUTOR');
