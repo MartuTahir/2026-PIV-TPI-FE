@@ -3,12 +3,15 @@ import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewList } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityReviewPageComponent } from './integrity-review-page.component';
 
 describe('IntegrityReviewPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewPageComponent>;
+  /** The active course of the context: the last one the professor opened (null when none). */
+  const activeCourse = signal<{ id: string } | null>(null);
   const result = signal<IntegrityReviewList | undefined>({
     items: [
       {
@@ -49,12 +52,14 @@ describe('IntegrityReviewPageComponent', () => {
       id ? challengeTitles().get(id) : undefined,
   };
   beforeEach(() => {
+    activeCourse.set({ id: 'cohort-1' });
     TestBed.configureTestingModule({
       imports: [IntegrityReviewPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: IntegrityReviewService, useValue: service },
+        { provide: CohortContextFacade, useValue: { cohort: activeCourse } },
       ],
     });
     fixture = TestBed.createComponent(IntegrityReviewPageComponent);
@@ -128,10 +133,40 @@ describe('IntegrityReviewPageComponent', () => {
     expect(back?.textContent).toContain('Calificaciones');
   });
   it('shows the global tabs and asks for no course when opened on its own', () => {
+    activeCourse.set(null);
+    fixture.detectChanges();
+
     const root = fixture.nativeElement as HTMLElement;
     expect(cohortId()).toBe('');
     expect(root.querySelector('app-theory-nav')).not.toBeNull();
     expect(root.querySelector('app-back-link')).toBeNull();
+  });
+  it('asks for a course instead of saying there are no alerts when there is none to read', () => {
+    activeCourse.set(null);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Elegí un curso para revisar la integridad');
+    expect(text).not.toContain('No hay alertas abiertas');
+    expect(text).not.toContain('Ana Pérez');
+    expect(cohortId()).toBe('');
+    expect(service.cohortId()).toBe('');
+  });
+  it('lists the alerts of the active course of the context when the URL has no course', () => {
+    activeCourse.set({ id: 'cohort-7' });
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(service.cohortId()).toBe('cohort-7');
+    expect(root.textContent).not.toContain('Elegí un curso para revisar la integridad');
+    expect(root.textContent).toContain('Ana Pérez');
+  });
+  it('prefers the course in the URL over the active course of the context', async () => {
+    activeCourse.set({ id: 'cohort-7' });
+    await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9');
+    fixture.detectChanges();
+
+    expect(service.cohortId()).toBe('cohort-9');
   });
   it('shows the unavailable-student label when the name is null', () => {
     result.update(

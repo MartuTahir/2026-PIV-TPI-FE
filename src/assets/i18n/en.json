@@ -33667,6 +33667,8 @@
     "retry": "Retry",
     "emptyTitle": "There are no open alerts",
     "emptyDescription": "Attempts with alerts to review will appear here.",
+    "chooseCourseTitle": "Choose a course to review integrity",
+    "chooseCourseDescription": "Alerts are reviewed course by course. Open the review from a course to see its attempts.",
     "listLabel": "Attempts with integrity alerts",
     "openAlerts": {
       "one": "1 open alert",

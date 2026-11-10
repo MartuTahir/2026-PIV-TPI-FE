@@ -33667,6 +33667,8 @@
     "retry": "Reintentar",
     "emptyTitle": "No hay alertas abiertas",
     "emptyDescription": "Cuando un intento tenga alertas para revisar, va a aparecer acá.",
+    "chooseCourseTitle": "Elegí un curso para revisar la integridad",
+    "chooseCourseDescription": "Las alertas se revisan curso por curso. Abrí la revisión desde un curso para ver sus intentos.",
     "listLabel": "Intentos con alertas de integridad",
     "openAlerts": {
       "one": "1 alerta abierta",
