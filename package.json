@@ -12,6 +12,7 @@
     "test:e2e:parameters": "playwright test e2e/parameter-creation.spec.ts",
     "test:watch": "ng test",
     "test:desert-assets": "vitest run scripts/tests/gunslinger-assets.spec.mjs --environment node --maxWorkers=1",
+    "test:road-assets": "vitest run scripts/tests/road-assets.spec.mjs --environment node --maxWorkers=1",
     "lint": "ng lint",
     "auth": "node scripts/auth.mjs",
     "mock:auth": "node mock-server/server.mjs",

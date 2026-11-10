@@ -18009,6 +18009,7 @@
         },
         "tabs": {
           "load": "Load JSON",
+          "template": "Template",
           "ai": "With AI"
         },
         "load": {
@@ -18039,6 +18040,9 @@
           "stepTwo": "Download or copy the template so the assistant uses it as a model.",
           "stepThree": "Paste or load here the JSON it returns, in the Load JSON tab.",
           "copyPrompt": "Copy AI prompt",
+          "promptPreviewLabel": "Prompt preview (read-only)",
+          "templateDescription": "Fill in this template by hand or with an AI assistant, then load it in the Load JSON tab.",
+          "templatePreviewLabel": "Template preview (read-only)",
           "downloadTemplate": "Download template",
           "copyTemplate": "Copy template",
           "fallbackHint": "If the browser blocks the download, use Copy template.",
@@ -18049,6 +18053,9 @@
         },
         "modal": {
           "importButton": "Import JSON",
+          "reimportButton": "Change JSON file",
+          "promptTitle": "Create course from JSON file",
+          "promptDescription": "Load complete subjects, contents, and settings from a JSON template.",
           "removeImport": "Remove import",
           "filled": "{{ count }} fields filled in",
           "importedFrom": "Imported from “{{ name }}”. Review the data before creating the course.",
@@ -18739,6 +18746,7 @@
       "optionsLoadError": "The subject or professor list couldn't be loaded. Cloning the course doesn't need it.",
       "modeNew": "New from scratch",
       "modeClone": "Clone existing course",
+      "modeImport": "Import JSON",
       "modeLabel": "How to create the course",
       "originLabel": "Source course to clone *",
       "originPlaceholder": "Search course by name or subject...",
@@ -29017,6 +29025,10 @@
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
+      },
+      "warnings": {
+        "componentNotSelected": "Component “{{ component }}” was added, but it is not selected for evaluation, so it does not score. You can still save.",
+        "generic": "Component “{{ component }}” was added with a warning. You can still save."
       }
     },
     "compositionWarnings": {
