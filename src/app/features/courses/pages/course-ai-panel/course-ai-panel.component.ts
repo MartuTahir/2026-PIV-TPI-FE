@@ -12,6 +12,7 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map, Observable, of, switchMap } from 'rxjs';
 
@@ -24,7 +25,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { errorCode, userErrorMessage } from '../../../../core/http';
+import { errorBody, errorCode, userErrorMessage } from '../../../../core/http';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -35,6 +36,7 @@ import {
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import {
   choicesOf,
+  DEPLOYMENT_KIND_MISMATCH,
   holds,
   LlmFunction,
   ModelChoice,
@@ -50,6 +52,7 @@ import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-
 import {
   admitsPersonalModel,
   FUNCTION_OF_USE,
+  modelKindOfUse,
   noPersonalModelsKey,
   PERSONAL_KEY_USES,
   tutorFallbackOf,
@@ -120,6 +123,27 @@ export interface AiFunctionStatusView {
   readonly detail: string;
 }
 
+/** Number in a `params` entry, which may come as text. */
+function wholeNumber(value: unknown): number | null {
+  const number = typeof value === 'string' ? Number(value) : value;
+  return typeof number === 'number' && Number.isFinite(number) ? number : null;
+}
+
+/**
+ * @param failure a refused activation
+ * @returns the dimensions the model gave and the index needs when the refusal is about them
+ *   (`LLM_DEPLOYMENT_KIND_MISMATCH` with both counts), else null
+ */
+function dimensionsOf(failure: unknown): { expected: number; actual: number } | null {
+  if (errorCode(failure) !== DEPLOYMENT_KIND_MISMATCH) {
+    return null;
+  }
+  const params = errorBody(failure)?.['params'] as Record<string, unknown> | undefined;
+  const expected = wholeNumber(params?.['expectedDimensions'] ?? params?.['expected_dimensions']);
+  const actual = wholeNumber(params?.['actualDimensions'] ?? params?.['actual_dimensions']);
+  return expected !== null && actual !== null ? { expected, actual } : null;
+}
+
 /** Provider key of the embeddings that run inside llm-service. */
 const LOCAL_EMBEDDINGS = 'onnx-local';
 
@@ -136,6 +160,7 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
     GenericBadge,
     GenericButton,
     GenericCallout,
+    NgTemplateOutlet,
     PersonalKeyUseComponent,
     TPipe,
   ],
@@ -181,6 +206,17 @@ export class CourseAiPanelComponent {
     this.termsResource.error() ? null : (this.termsResource.value() ?? null),
   );
   readonly termsFailed = computed(() => !!this.termsResource.error());
+  /** What turning the embedding key on reindexes; only read while the teacher has keys. */
+  readonly estimateResource = this.models.embeddingReindexEstimateResource(
+    () => this.courseId(),
+    () => this.hasKeys(),
+  );
+  readonly estimate = computed(() =>
+    this.estimateResource.error() ? null : (this.estimateResource.value() ?? null),
+  );
+  readonly estimateFailed = computed(() => !!this.estimateResource.error());
+  /** The dimensions a refused embedding model gave, for the drawer to explain. */
+  readonly dimensionError = signal<{ expected: number; actual: number } | null>(null);
   /** Whoever manages the course may turn off a key somebody else turned on (the server decides). */
   readonly isManager = computed(() => this.tokenStore.hasAnyRole(['GESTOR']));
   /** Keys whose connection test is in flight: until it answers their recommendations are unknown. */
@@ -197,6 +233,16 @@ export class CourseAiPanelComponent {
       choice => choice.kind !== 'embedding' && choice.kind !== 'moderation',
     ),
   );
+  /** Embedding models of my keys (the embedding use takes those, not chat ones). */
+  readonly embeddingChoices = computed<ModelChoice[]>(() =>
+    choicesOf(this.chatCards(), this.discovered(), 'course').filter(
+      choice => choice.kind === 'embedding',
+    ),
+  );
+  /** The models of my keys a use takes, by their kind. */
+  private choicesOfUse(use: PersonalKeyUse): ModelChoice[] {
+    return modelKindOfUse(use) === 'embedding' ? this.embeddingChoices() : this.choices();
+  }
   readonly options = computed<GenericSelectOption[]>(() =>
     this.choices().map(choice => ({
       value: choice.ref,
@@ -213,7 +259,7 @@ export class CourseAiPanelComponent {
     return Object.fromEntries(
       USES.map(use => [
         use,
-        this.choices()
+        this.choicesOfUse(use)
           .filter(choice => admitsPersonalModel(use, choice, evaluatorModel))
           .map(choice => ({
             value: choice.ref,
@@ -344,7 +390,7 @@ export class CourseAiPanelComponent {
   runningOf(use: PersonalKeyUse): string {
     const current =
       this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId ?? null;
-    return this.choices().find(choice => holds(choice, current))?.ref ?? '';
+    return this.choicesOfUse(use).find(choice => holds(choice, current))?.ref ?? '';
   }
 
   /**
@@ -352,6 +398,9 @@ export class CourseAiPanelComponent {
    * @param ref selector value
    */
   pick(use: PersonalKeyUse, ref: string): void {
+    if (use === 'embedding') {
+      this.dimensionError.set(null);
+    }
     this.picked.update(current => ({ ...current, [use]: ref }));
   }
 
@@ -362,7 +411,7 @@ export class CourseAiPanelComponent {
    * @param options the terms version accepted, the optional student cap and the replace OK
    */
   activate(use: PersonalKeyUse, options: PersonalKeyActivationOptions): void {
-    const choice = this.choices().find(item => item.ref === this.pickedOf(use));
+    const choice = this.choicesOfUse(use).find(item => item.ref === this.pickedOf(use));
     if (!choice) {
       return;
     }
@@ -384,6 +433,7 @@ export class CourseAiPanelComponent {
           );
           this.activations.reload();
           this.cards.reload();
+          this.reloadEstimateOf(use);
           this.changed.emit();
         },
         error: (failure: unknown) => this.fail(use, failure),
@@ -410,6 +460,7 @@ export class CourseAiPanelComponent {
             this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
           );
           this.activations.reload();
+          this.reloadEstimateOf(use);
           this.changed.emit();
         },
         error: (failure: unknown) => this.fail(use, failure),
@@ -439,6 +490,18 @@ export class CourseAiPanelComponent {
         },
         error: (failure: unknown) => this.fail(use, failure),
       });
+  }
+
+  /** Retry after the reindexing estimate failed to load. */
+  retryEstimate(): void {
+    this.estimateResource.reload();
+  }
+
+  /** The index is tied to the model of the key: once it changes, the estimate is another one. */
+  private reloadEstimateOf(use: PersonalKeyUse): void {
+    if (use === 'embedding') {
+      this.estimateResource.reload();
+    }
   }
 
   /** Retry after the data terms failed to load. */
@@ -686,6 +749,12 @@ export class CourseAiPanelComponent {
   private fail(use: PersonalKeyUse, failure: unknown): void {
     this.setBusy(use, false);
     const code = errorCode(failure);
+    const dimensions = use === 'embedding' ? dimensionsOf(failure) : null;
+    if (dimensions) {
+      // The drawer explains which dimensions the model gave: no toast on top.
+      this.dimensionError.set(dimensions);
+      return;
+    }
     if (code && DRAWER_CODES.includes(code)) {
       // The drawer asks again, confirms the replacement or explains: no toast on top.
       this.setErrorCode(use, code);
@@ -707,6 +776,9 @@ export class CourseAiPanelComponent {
   }
 
   private setErrorCode(use: PersonalKeyUse, code: string | undefined): void {
+    if (use === 'embedding') {
+      this.dimensionError.set(null);
+    }
     this.errorCodes.update(current => ({ ...current, [use]: code }));
   }
 

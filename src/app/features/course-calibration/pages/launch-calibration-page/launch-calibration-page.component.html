@@ -108,6 +108,17 @@
         (valueChange)="modelId.set($event)"
         (retry)="models.reload()"
       />
+      <app-calibrate-with-key
+        [options]="personalOptions()"
+        [terms]="terms()"
+        [termsFailed]="termsFailed()"
+        [termsRefused]="termsRefused()"
+        [ready]="canLaunch() && !!rubricId() && !!casesId()"
+        [launching]="launching()"
+        [running]="launchingWithKey()"
+        (launchWithKey)="launchWithKey($event)"
+        (retryTerms)="retryTerms()"
+      />
       <div class="actions">
         <generic-button
           variant="secondary"

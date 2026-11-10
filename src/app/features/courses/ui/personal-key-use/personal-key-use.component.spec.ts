@@ -599,4 +599,97 @@ describe('PersonalKeyUseComponent', () => {
       );
     });
   });
+  describe('embedding use', () => {
+    const embeddingRow = row({ use: 'embedding' });
+    const base = {
+      row: embeddingRow,
+      options: OPTIONS,
+      hasKeys: true,
+      terms: TERMS,
+      picked: 'k1|llama',
+    };
+
+    it('showsTheReindexEstimateBeforeTheKeyCanBeTurnedOn', () => {
+      const host = render({
+        ...base,
+        estimate: { chunksToReindex: 1200, currentModel: 'onnx-local:bge-small' },
+      });
+
+      const estimate = host.querySelector('[data-part="estimate"]')?.textContent ?? '';
+      expect(estimate).toContain('Se reindexarán 1.200 fragmentos');
+      expect(estimate).toContain('onnx-local:bge-small');
+      expect(estimate).toContain('consume saldo de tu proveedor');
+      expect(estimate).toContain('el tutor busca por texto');
+      expect(host.textContent).toContain('768 dimensiones');
+    });
+
+    it('saysItIsAFirstIndexingWhenTheCourseHasNoIndexModel', () => {
+      const host = render({ ...base, estimate: { chunksToReindex: 30, currentModel: null } });
+
+      expect(host.querySelector('[data-part="estimate"]')?.textContent).toContain(
+        'Se indexarán 30 fragmentos',
+      );
+    });
+
+    it('doesNotLetTheKeyBeTurnedOnWithoutTheEstimate', () => {
+      const host = render({ ...base, estimate: null, estimateLoading: true });
+      acceptTerms(host);
+
+      expect(applyButton(host).disabled).toBe(true);
+    });
+
+    it('letsTheKeyBeTurnedOnOnceTheEstimateIsShownAndTheTermsAccepted', () => {
+      const host = render({ ...base, estimate: { chunksToReindex: 5, currentModel: null } });
+      const sent: PersonalKeyActivationOptions[] = [];
+      fixture.componentInstance.activate.subscribe(options => sent.push(options));
+
+      expect(applyButton(host).disabled).toBe(true);
+      acceptTerms(host);
+      applyButton(host).click();
+
+      expect(sent).toEqual([{ acceptTermsVersion: 'v2' }]);
+    });
+
+    it('retriesAnEstimateThatFailedAndBlocksTheKeyMeanwhile', () => {
+      const host = render({ ...base, estimate: null, estimateFailed: true });
+      let retried = 0;
+      fixture.componentInstance.retryEstimate.subscribe(() => retried++);
+
+      expect(host.querySelector('[data-part="estimate"]')).toBeNull();
+      expect(host.textContent).toContain('No se pudo calcular el reindexado');
+      click(host, 'Reintentar');
+      acceptTerms(host);
+
+      expect(retried).toBe(1);
+      expect(applyButton(host).disabled).toBe(true);
+    });
+
+    it('explainsAModelThatDoesNotGiveTheDimensionsTheIndexNeeds', () => {
+      const host = render({
+        ...base,
+        estimate: { chunksToReindex: 5, currentModel: null },
+        dimensionError: { expected: 768, actual: 1536 },
+      });
+
+      expect(host.querySelector('[data-part="dimensions"]')?.textContent).toContain(
+        'Ese modelo da vectores de 1536 dimensiones y el índice necesita 768',
+      );
+    });
+
+    it('takesNoPerStudentCap', () => {
+      const host = render({ ...base, estimate: { chunksToReindex: 5, currentModel: null } });
+
+      expect(host.querySelector('.cap')).toBeNull();
+    });
+
+    it('showsNothingOfTheEmbeddingForTheOtherUses', () => {
+      const host = render({
+        ...base,
+        row: row({ use: 'tutor' }),
+        estimate: { chunksToReindex: 5 },
+      });
+
+      expect(host.querySelector('.embedding')).toBeNull();
+    });
+  });
 });

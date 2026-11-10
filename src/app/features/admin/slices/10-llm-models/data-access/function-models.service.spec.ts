@@ -555,6 +555,31 @@ describe('FunctionModelsService', () => {
     expect(off.value()).toBeUndefined();
   });
 
+  it('embeddingReindexEstimateResource_readsTheEstimateQuietly_andOnlyWhenItIsAsked', async () => {
+    const off = TestBed.runInInjectionContext(() =>
+      service.embeddingReindexEstimateResource(
+        () => 'c 1',
+        () => false,
+      ),
+    );
+    const estimate = TestBed.runInInjectionContext(() =>
+      service.embeddingReindexEstimateResource(
+        () => 'c 1',
+        () => true,
+      ),
+    );
+    TestBed.tick();
+    const request = http.expectOne(
+      '/api/llm/courses/c%201/personal-keys/embedding/reindex-estimate',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ chunksToReindex: 42, currentModel: 'onnx-local:bge' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(estimate.value()).toEqual({ chunksToReindex: 42, currentModel: 'onnx-local:bge' });
+    expect(off.value()).toBeUndefined();
+  });
+
   it('personalKeyMutations_doNotToastUnknownProblemDetails', () => {
     const secret = 'SECRET: worker stack trace and SQL detail';
     let activationFailure: unknown;

@@ -21,6 +21,7 @@ import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data
 import {
   CourseAssignment,
   CourseDeployment,
+  EmbeddingReindexEstimate,
   PersonalKeyActivation,
   PersonalKeyActivationOptions,
   PersonalKeyTerms,
@@ -52,6 +53,7 @@ describe('CourseAiPanelComponent', () => {
   let assignments: FakeResource<readonly CourseAssignment[]>;
   let aiFunctions: FakeResource<readonly CourseAiFunction[]>;
   let terms: FakeResource<PersonalKeyTerms | undefined>;
+  let estimate: FakeResource<EmbeddingReindexEstimate | undefined>;
   let roles: string[];
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
@@ -71,6 +73,10 @@ describe('CourseAiPanelComponent', () => {
     aiFunctions = fakeResource<readonly CourseAiFunction[]>(functions);
     cards = fakeResource<readonly ProviderCard[]>(keys);
     terms = fakeResource<PersonalKeyTerms | undefined>({ version: 'v1', text: 'Terms' });
+    estimate = fakeResource<EmbeddingReindexEstimate | undefined>({
+      chunksToReindex: 1200,
+      currentModel: 'onnx-local:bge-small',
+    });
     assignments = fakeResource<readonly CourseAssignment[]>([]);
     deployments = fakeResource<readonly CourseDeployment[]>([]);
     providers = {
@@ -91,6 +97,7 @@ describe('CourseAiPanelComponent', () => {
       personalKeysResource: vi.fn(() => activations),
       courseAiFunctionsResource: vi.fn(() => aiFunctions),
       personalKeyTermsResource: vi.fn(() => terms),
+      embeddingReindexEstimateResource: vi.fn(() => estimate),
       updatePersonalKeyStudentCap: vi.fn(() => of({})),
       activatePersonalKey: vi.fn(() => of({})),
       deactivatePersonalKey: vi.fn(() => of(undefined)),
@@ -142,7 +149,7 @@ describe('CourseAiPanelComponent', () => {
       'Mi Groq · llama-3.3-70b-versatile',
       'Mi Groq · llama-3.1-8b-instant',
     ]);
-    expect(panel.rows().map(row => row.state)).toEqual(Array(8).fill('platform'));
+    expect(panel.rows().map(row => row.state)).toEqual(Array(9).fill('platform'));
     openKeyDrawers();
     expect(host.textContent).toContain('Generador teóricos');
     expect(host.textContent).toContain('Tutor');
@@ -777,7 +784,7 @@ describe('CourseAiPanelComponent', () => {
     expect(hints.some(step => step.includes('mismo modelo que ya calibró la administración'))).toBe(
       true,
     );
-    expect(host.querySelectorAll('app-personal-key-use').length).toBe(8);
+    expect(host.querySelectorAll('app-personal-key-use').length).toBe(9);
   });
 
   it('anActivationOfOneUseDoesNotChangeTheOthers', () => {
@@ -897,6 +904,86 @@ describe('CourseAiPanelComponent', () => {
       expect(text).toContain('No se pudo cargar el estado de la IA del curso.');
       expect(text).not.toContain('SECRET');
       expect(item('TUTOR', root)).toBeNull();
+    });
+  });
+  describe('embedding use', () => {
+    const mismatch = (params?: Record<string, unknown>): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          detail: 'd',
+          instance: '',
+          requestId: '',
+          code: 'LLM_DEPLOYMENT_KIND_MISMATCH',
+          ...(params ? { params } : {}),
+        },
+        null,
+      );
+
+    it('offersOnlyEmbeddingModelsOfMyKeysForTheEmbeddingUse', () => {
+      render();
+
+      expect(panel.optionsByUse().embedding.map(option => option.label)).toEqual([
+        'Mi Groq · nomic-embed',
+      ]);
+      expect(panel.optionsByUse().tutor.map(option => option.label)).not.toContain(
+        'Mi Groq · nomic-embed',
+      );
+      expect(panel.noModelsKey('embedding')).toBe('courses.aiSettings.personal.noEmbeddingModels');
+    });
+
+    it('readsTheEstimateOnlyWhenTheTeacherHasKeys', () => {
+      render([]);
+
+      const when = models['embeddingReindexEstimateResource'].mock.calls[0][1] as () => boolean;
+      expect(when()).toBe(false);
+    });
+
+    it('turnsTheEmbeddingKeyOnWithItsDeploymentAndTheTerms_andReadsTheEstimateAgain', () => {
+      render();
+      panel.pick('embedding', 'k1|nomic-embed');
+
+      panel.activate('embedding', OPTIONS);
+
+      expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'embedding', 'e1', OPTIONS);
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(estimate.reload).toHaveBeenCalled();
+    });
+
+    it('showsTheEstimateInItsOwnSectionBeforeTheKeyIsTurnedOn', () => {
+      const host = render();
+
+      const text = host.querySelector('[data-part="estimate"]')?.textContent ?? '';
+      expect(text).toContain('Se reindexarán 1.200 fragmentos');
+      expect(text).toContain('onnx-local:bge-small');
+    });
+
+    it('explainsAModelThatDoesNotGive768Dimensions_withoutAToast', () => {
+      render();
+      panel.pick('embedding', 'k1|nomic-embed');
+      models['activatePersonalKey'].mockReturnValue(
+        throwError(() => mismatch({ expectedDimensions: 768, actualDimensions: 1536 })),
+      );
+
+      panel.activate('embedding', OPTIONS);
+
+      expect(panel.dimensionError()).toEqual({ expected: 768, actual: 1536 });
+      expect(toast.error).not.toHaveBeenCalled();
+      panel.pick('embedding', 'k1|nomic-embed');
+      expect(panel.dimensionError()).toBeNull();
+    });
+
+    it('toastsAMismatchThatCarriesNoDimensions', () => {
+      render();
+      panel.pick('embedding', 'k1|nomic-embed');
+      models['activatePersonalKey'].mockReturnValue(throwError(() => mismatch()));
+
+      panel.activate('embedding', OPTIONS);
+
+      expect(panel.dimensionError()).toBeNull();
+      expect(toast.error).toHaveBeenCalled();
     });
   });
 });

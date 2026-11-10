@@ -16,6 +16,7 @@ import {
   ChatModerationChain,
   CourseAgentSetting,
   CourseAssignment,
+  EmbeddingReindexEstimate,
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
@@ -497,6 +498,26 @@ export class FunctionModelsService {
       },
       { defaultValue: [], parse: itemsOf<PersonalKeyActivation> },
     ) as HttpResourceRef<readonly PersonalKeyActivation[]>;
+  }
+
+  /**
+   * "Reindexar al activar": how many chunks the course would re-embed with the new embedding key.
+   * Quiet: the drawer says a failed read itself.
+   *
+   * @param courseId course (cohort) id
+   * @param when whether to fetch (only where the embedding use is on screen with keys)
+   * @returns the size of the index and the model it is tied to now
+   */
+  embeddingReindexEstimateResource(
+    courseId: () => string | undefined,
+    when: () => boolean,
+  ): HttpResourceRef<EmbeddingReindexEstimate | undefined> {
+    return this.http.resource<EmbeddingReindexEstimate>(() => {
+      const id = courseId();
+      return id && when()
+        ? { url: `${coursePath(id)}/personal-keys/embedding/reindex-estimate`, context: quiet() }
+        : undefined;
+    });
   }
 
   /**

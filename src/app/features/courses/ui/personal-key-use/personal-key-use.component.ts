@@ -34,6 +34,7 @@ import {
   PersonalKeyActivationOptions,
   PersonalKeyStudentCap,
   PersonalKeyTerms,
+  EmbeddingReindexEstimate,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 
@@ -105,11 +106,20 @@ export class PersonalKeyUseComponent {
   /** Contract code of the last refusal of this use (`LLM_PERSONAL_KEY_*`), or empty. */
   readonly errorCode = input<string | null>(null);
 
+  /** Embedding use: what turning the key on reindexes, or null while it is not known. */
+  readonly estimate = input<EmbeddingReindexEstimate | null>(null);
+  readonly estimateLoading = input(false);
+  /** True when the estimate could not be read: the key is not turned on without it. */
+  readonly estimateFailed = input(false);
+  /** Embedding use: the dimensions the refused model gave and the ones the index needs. */
+  readonly dimensionError = input<{ expected: number; actual: number } | null>(null);
+
   readonly pick = output<string>();
   /** The model is the picked one; this carries the terms accepted, the cap and the replace OK. */
   readonly activate = output<PersonalKeyActivationOptions>();
   readonly updateCap = output<PersonalKeyStudentCap>();
   readonly retryTerms = output<void>();
+  readonly retryEstimate = output<void>();
   readonly deactivate = output<void>();
   readonly probe = output<void>();
   readonly retryKeys = output<void>();
@@ -124,6 +134,21 @@ export class PersonalKeyUseComponent {
       this.row().state === 'mine' &&
       (!this.row().activation || this.row().activation?.status === 'ACTIVE'),
   );
+  /** The embedding use shows the cost of the reindexing before the key is turned on. */
+  readonly isEmbedding = computed(() => this.row().use === 'embedding');
+  readonly estimateText = computed(() => {
+    const estimate = this.estimate();
+    if (!estimate) {
+      return '';
+    }
+    const chunks = this.regionalFormat.number(estimate.chunksToReindex, '1.0-0');
+    return estimate.currentModel
+      ? this.i18n.t('courses.aiSettings.personal.embeddingEstimate', {
+          chunks,
+          model: estimate.currentModel,
+        })
+      : this.i18n.t('courses.aiSettings.personal.embeddingEstimateNoModel', { chunks });
+  });
   readonly hasModels = computed(() => this.options().length > 0);
 
   /** The button that turns my key on, or changes its model, is on screen. */
@@ -245,7 +270,12 @@ export class PersonalKeyUseComponent {
 
   /** The terms are on screen and accepted, so the key can be turned on. */
   readonly canApply = computed(
-    () => !!this.terms() && this.termsAccepted() && !this.capInvalid() && this.picked() !== '',
+    () =>
+      !!this.terms() &&
+      this.termsAccepted() &&
+      !this.capInvalid() &&
+      this.picked() !== '' &&
+      (!this.isEmbedding() || !!this.estimate()),
   );
 
   /** Somebody else's key is active in the course: replacing it is asked once, after the refusal. */

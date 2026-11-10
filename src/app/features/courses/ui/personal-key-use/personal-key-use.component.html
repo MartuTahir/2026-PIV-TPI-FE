@@ -126,6 +126,38 @@
       </generic-disclosure>
     }
 
+    @if (isEmbedding() && hasKeys() && hasModels()) {
+      <div class="embedding">
+        <p class="hint">{{ 'courses.aiSettings.personal.embeddingDimensions' | t }}</p>
+        @if (showApply()) {
+          @if (estimateFailed()) {
+            <generic-callout tone="warning" density="compact">
+              <p>{{ 'courses.aiSettings.personal.embeddingEstimateFailed' | t }}</p>
+              <generic-button action variant="ghost" size="sm" (click)="retryEstimate.emit()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (estimate()) {
+            <generic-callout tone="info" density="compact" data-part="estimate">
+              <p>{{ estimateText() }}</p>
+              <p>{{ 'courses.aiSettings.personal.embeddingReindex' | t }}</p>
+              <p>{{ 'courses.aiSettings.personal.embeddingLexical' | t }}</p>
+            </generic-callout>
+          } @else if (estimateLoading()) {
+            <generic-skeleton variant="card" />
+          }
+        }
+        @if (dimensionError(); as dimensions) {
+          <generic-callout tone="danger" density="compact" role="alert" data-part="dimensions">
+            {{
+              'courses.aiSettings.personal.embeddingDimensionsMismatch'
+                | t: { actual: dimensions.actual, expected: dimensions.expected }
+            }}
+          </generic-callout>
+        }
+      </div>
+    }
+
     @if (showApply()) {
       <section class="terms" [attr.aria-label]="'courses.aiSettings.personal.terms.title' | t">
         @if (termsFailed()) {
