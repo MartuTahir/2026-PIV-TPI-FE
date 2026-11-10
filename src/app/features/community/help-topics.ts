@@ -21,6 +21,7 @@ export const COMMUNITY_HELP_TOPICS: Readonly<
     id: 'community',
     titleKey: 'community.help.community.title',
     stepKeys: ['community.help.community.step1', 'community.help.community.step2'],
+    staffKey: 'community.help.community.staff',
   },
   reports: {
     id: 'reports',
@@ -30,6 +31,7 @@ export const COMMUNITY_HELP_TOPICS: Readonly<
       'community.help.reports.step2',
       'community.help.reports.step3',
     ],
+    staffKey: 'community.help.reports.staff',
   },
   audit: {
     id: 'audit',
@@ -39,6 +41,7 @@ export const COMMUNITY_HELP_TOPICS: Readonly<
       'community.help.audit.step2',
       'community.help.audit.step3',
     ],
+    staffKey: 'community.help.audit.staff',
   },
   moderators: {
     id: 'moderators',
@@ -48,6 +51,7 @@ export const COMMUNITY_HELP_TOPICS: Readonly<
       'community.help.moderators.step2',
       'community.help.moderators.step3',
     ],
+    staffKey: 'community.help.moderators.staff',
   },
   answers: {
     id: 'answers',

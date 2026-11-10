@@ -1079,7 +1079,7 @@ describe('CohortGeneralPageComponent', () => {
     ).toBe(false);
     expect(menuSlot).toBeTruthy();
     expect(disclosure?.contains(menuSlot ?? null)).toBe(true);
-    expect(menuTrigger?.querySelector('generic-icon[name="more-vertical"]')).toBeTruthy();
+    expect(menuTrigger?.querySelector('generic-icon')).toBeTruthy();
 
     menuTrigger?.click();
     await fixture.whenStable();

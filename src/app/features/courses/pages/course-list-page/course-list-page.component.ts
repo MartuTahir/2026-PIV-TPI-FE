@@ -331,7 +331,7 @@ const COHORTS_PAGE_SIZE = 8;
               @for (cohort of visibleCohorts(); track cohort.id) {
                 <generic-content-card
                   [headingLevel]="2"
-                  [title]="cohort.courseBaseName"
+                  [title]="nameOf(cohort)"
                   [subtitle]="periodOf(cohort)"
                   [color]="(cohortColor(cohort) | visionColor) ?? 'var(--tpi-primary)'"
                   cover
@@ -864,6 +864,10 @@ export class CourseListPageComponent implements LeaveConfirmable {
 
   protected cohortColor(cohort: CourseCohortItem): string {
     return readCohortSettings(cohort.settings).color;
+  }
+
+  protected nameOf(cohort: CourseCohortItem): string {
+    return cohortDisplayName(cohort);
   }
 
   protected periodOf(cohort: CourseCohortItem): string {

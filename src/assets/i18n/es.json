@@ -27,7 +27,8 @@
         "title": "Nombre del nodo",
         "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del curso.",
         "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
-        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
+        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo.",
+        "staff": "Lo que ven tus estudiantes en el mapa del curso. Cambiarlo solo afecta a este nodo, no renombra el desafío del catálogo; en un nodo de desafío arranca con su título."
       }
     },
     "sectionNodes": {
@@ -544,6 +545,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "No se pudo crear el repositorio porque falta su material o su sección. Creá el repositorio desde el curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "El desafío no quedó ubicado en el roadmap. Ubicalo desde el editor del roadmap del curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "El repositorio del práctico no se pudo generar. Escribí sus tests y su starter en el editor de plantillas.",
+      "COURSE_IMPORT_COURSE_GIT_MISSING": "El desafío práctico no se pudo crear porque el curso no tiene una organización de GitHub vinculada. Vinculala desde la configuración del curso y reintentá la importación.",
+      "COURSE_IMPORT_PROFESSOR_GIT_MISSING": "El desafío práctico no se pudo crear porque tu cuenta de GitHub no está vinculada o le falta el usuario o el correo de autor. Vinculala desde tu perfil y reintentá la importación.",
       "COURSE_IMPORT_INVALID": "El documento no es válido para crear el curso. Revisá los datos y volvé a intentar.",
       "COURSE_IMPORT_FORBIDDEN_FIELD": "El archivo incluye un dato que no se puede enviar, como una credencial. Quitalo y volvé a importar el archivo.",
       "COURSE_IMPORT_LIMIT_EXCEEDED": "El documento supera uno de los límites permitidos (unidades, secciones, materiales, desafíos o preguntas). Reducilo y volvé a intentar.",
@@ -867,13 +870,15 @@
         "title": "Cómo interpretar tu nota",
         "step1": "La nota del intento muestra el resultado después de la penalización por reintentos, cuando está disponible; si solo se conoce la nota original, se identifica como tal.",
         "step2": "La nota que cuenta para el desafío aparece en «Más detalles» y puede ser distinta de la del intento seleccionado.",
-        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada."
+        "step3": "La calidad técnica es otro indicador, de 0 a 100, cuyo desglose muestra el puntaje, el peso y el aporte de cada dimensión evaluada.",
+        "staff": "Nota del intento, con penalización por reintentos. La que cuenta para el desafío está en «Más detalles» y puede diferir. Calidad técnica: otro indicador (0 a 100)."
       },
       "review": {
         "title": "Qué muestra esta revisión",
         "step1": "Esta revisión corresponde al intento seleccionado y muestra su nota, veredicto y devolución cuando están disponibles.",
         "step2": "En «Tu entrega» podés consultar el código disponible y en «Más detalles», el desglose técnico, las pruebas y los criterios de evaluación informados.",
-        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota."
+        "step3": "Si el intento sigue pendiente o su resultado todavía no está publicado, se indica ese estado sin mostrar una nota.",
+        "staff": "Revisión del intento seleccionado: nota, veredicto y devolución. En «Tu entrega» está el código; en «Más detalles», el desglose técnico, las pruebas y los criterios."
       },
       "technicalRubric": {
         "title": "Rúbrica técnica",
@@ -884,7 +889,8 @@
         "title": "Evaluación del uso de IA",
         "step1": "Es la valoración del uso del tutor de IA durante este intento.",
         "step2": "Muestra el puntaje original y las explicaciones por criterio; si hubo una revisión docente, su puntaje aparece por separado.",
-        "step3": "No es la calidad técnica del código."
+        "step3": "No es la calidad técnica del código.",
+        "staff": "Valoración del uso del tutor de IA en este intento (puntaje y explicaciones por criterio; la revisión docente va aparte). No es la calidad técnica del código."
       }
     },
     "title": "Revisión del intento",
@@ -1864,7 +1870,8 @@
     "help": {
       "reviewMarks": {
         "step1": "Una marca documenta una revisión docente con motivo, gravedad y fundamento.",
-        "step2": "Al confirmarla, el alumno puede leer el fundamento; no modifica su nota."
+        "step2": "Al confirmarla, el alumno puede leer el fundamento; no modifica su nota.",
+        "staff": "Una marca documenta una revisión docente con motivo, gravedad y fundamento. Al confirmarla, el alumno puede leer el fundamento; no cambia su nota."
       },
       "reviewFields": {
         "motive": "La situación que querés documentar con la marca; la elegís vos, no el sistema.",
@@ -1875,7 +1882,8 @@
         "title": "Qué registra la evidencia",
         "step1": "La evidencia reúne los registros disponibles de la actividad durante este intento.",
         "step2": "Según la fuente, puede incluir cambios en archivos, actividad del editor y la terminal, ejecuciones, entregas e interacciones con el tutor, informados por el agente, el editor y los servicios de la plataforma.",
-        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida."
+        "step3": "Una interrupción, un pegado o una pérdida de foco no demuestran por sí solos una conducta indebida.",
+        "staff": "Registros de la actividad del intento: archivos, editor, terminal, ejecuciones, entregas y tutor. Un pegado o perder el foco no prueba por sí solo una conducta indebida."
       }
     },
     "telemetry": {
@@ -4090,7 +4098,8 @@
         "purpose": {
           "title": "Para qué sirven las insignias",
           "step1": "Las insignias reconocen lo que logran los alumnos en el curso: avanzar, jugar bien o completar ciertos nodos.",
-          "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas."
+          "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas.",
+          "staff": "Las insignias reconocen lo que logran los alumnos: avanzar, jugar bien o completar nodos. Desempatan en el ranking: con igual XP, gana quien tiene más."
         }
       },
       "categoryExplanation": {
@@ -5486,25 +5495,29 @@
         "title": "Contraseña",
         "step1": "Gestioná la contraseña de tu cuenta institucional.",
         "step2": "Es la clave con la que entrás a la plataforma con tu mail institucional.",
-        "step3": "Cambiala si sospechás que alguien más la conoce."
+        "step3": "Cambiala si sospechás que alguien más la conoce.",
+        "staff": "La contraseña de tu cuenta institucional, con la que entrás a la plataforma. Cambiala si sospechás que alguien más la conoce."
       },
       "google": {
         "title": "Cuenta de Google",
         "step1": "Vinculá tu cuenta de Google para entrar sin contraseña.",
         "step2": "Al vincularla te mandamos un código al correo institucional: ingresalo en la tarjeta y confirmá para terminar.",
-        "step3": "Una vez vinculada podés entrar con Continuar con Google. Ese correo también pasa a ser tu correo secundario."
+        "step3": "Una vez vinculada podés entrar con Continuar con Google. Ese correo también pasa a ser tu correo secundario.",
+        "staff": "Vinculá tu cuenta de Google para entrar sin contraseña; confirmás con un código enviado al correo institucional. El correo de Google pasa a ser tu secundario."
       },
       "secondaryEmail": {
         "title": "Correo secundario",
         "step1": "Agregá un correo de respaldo.",
         "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma. Si vinculás Google, su correo pasa a ser tu correo secundario.",
-        "step3": "Te mandamos un enlace o un código para verificarlo; hasta que lo uses queda Pendiente. Ya verificado, en el inicio de sesión podés pedir ahí el código y el restablecimiento si no entrás al institucional."
+        "step3": "Te mandamos un enlace o un código para verificarlo; hasta que lo uses queda Pendiente. Ya verificado, en el inicio de sesión podés pedir ahí el código y el restablecimiento si no entrás al institucional.",
+        "staff": "Un correo alternativo para recibir avisos de la plataforma. Se verifica con un enlace o código (hasta entonces, Pendiente) y sirve para recuperar el acceso."
       },
       "totp": {
         "title": "Verificación en dos pasos",
         "step1": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
         "step2": "Pide un código de tu app además de la contraseña al iniciar sesión, en lugar de enviarlo por correo.",
-        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app. Si te quedan pocos, generá códigos nuevos antes de quedarte sin ninguno."
+        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app. Si te quedan pocos, generá códigos nuevos antes de quedarte sin ninguno.",
+        "staff": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo. Guardá los códigos de recuperación por si perdés la app."
       },
       "sessions": {
         "title": "Sesiones activas",
@@ -5527,7 +5540,8 @@
       "signOut": {
         "title": "Cerrar sesión",
         "step1": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas.",
-        "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta."
+        "step2": "Tu progreso y tus monedas quedan guardados en tu cuenta.",
+        "staff": "Cerrá tu sesión en este dispositivo cuando uses computadoras públicas o compartidas."
       },
       "trustedDevices": {
         "title": "Dispositivos de confianza",
@@ -6427,30 +6441,35 @@
         "title": "Armado del cuestionario",
         "step1": "Es la evaluación teórica asociada al desafío de este nodo.",
         "step2": "Podés sumar preguntas existentes del banco, redactar preguntas nuevas o generarlas con IA.",
-        "step3": "Cada pregunta tiene su puntaje y el total debe sumar exactamente 100 puntos para poder guardar."
+        "step3": "Cada pregunta tiene su puntaje y el total debe sumar exactamente 100 puntos para poder guardar.",
+        "staff": "La evaluación teórica del desafío de este nodo: sumá preguntas del banco, redactá nuevas o generalas con IA. Cada una tiene puntaje y el total debe sumar 100."
       },
       "quizBankPicker": {
         "title": "Banco de preguntas",
         "step1": "Es el repositorio de preguntas teóricas reutilizables de la materia.",
         "step2": "Podés filtrar por tipo (múltiple opción, V/F, abierta) y categoría temática.",
-        "step3": "Marcá las casillas de varias preguntas para agregarlas juntas al cuestionario."
+        "step3": "Marcá las casillas de varias preguntas para agregarlas juntas al cuestionario.",
+        "staff": "Las preguntas teóricas reutilizables de la materia. Filtrá por tipo (múltiple opción, V/F, abierta) y categoría, y marcá varias para agregarlas juntas."
       },
       "quizNavigationMode": {
         "title": "Navegación entre preguntas",
         "step1": "Define cómo recorre el estudiante las preguntas durante su intento.",
         "step2": "En modo Libre, puede avanzar, retroceder y cambiar respuestas antes de entregar.",
-        "step3": "En modo Secuencial, cada respuesta queda fija al avanzar y no se puede volver atrás."
+        "step3": "En modo Secuencial, cada respuesta queda fija al avanzar y no se puede volver atrás.",
+        "staff": "Cómo recorre el estudiante las preguntas. En modo Libre puede avanzar, volver y cambiar respuestas; en Secuencial, cada respuesta queda fija al avanzar."
       },
       "quizRandomOrder": {
         "title": "Orden aleatorio",
         "step1": "Determina si la secuencia de preguntas cambia para cada alumno.",
         "step2": "Activado, cada intento genera y guarda un orden propio y aleatorio.",
-        "step3": "Desactivado, todos los alumnos ven las preguntas en el mismo orden en que las cargaste."
+        "step3": "Desactivado, todos los alumnos ven las preguntas en el mismo orden en que las cargaste.",
+        "staff": "Define si el orden de las preguntas cambia para cada alumno. Activado, cada intento tiene orden aleatorio; desactivado, todos ven el orden que cargaste."
       },
       "quizSplitPoints": {
         "title": "Repartir puntos",
         "step1": "Divide automáticamente los 100 puntos totales en partes iguales entre las preguntas del cuestionario.",
-        "step2": "Libera los puntajes que hayas fijado manualmente y ajusta decimales para completar el total."
+        "step2": "Libera los puntajes que hayas fijado manualmente y ajusta decimales para completar el total.",
+        "staff": "Divide los 100 puntos en partes iguales entre las preguntas, liberando los puntajes fijados a mano y ajustando decimales para completar el total."
       }
     }
   },
@@ -8940,7 +8959,8 @@
         "title": "Subastas del curso",
         "step1": "Ofertá monedas por ítems exclusivos antes de que cierre el tiempo.",
         "step2": "Cada puja retiene tus monedas temporalmente hasta que termine o te superen.",
-        "step3": "Quien tenga la mayor oferta al cierre del reloj se lleva el ítem."
+        "step3": "Quien tenga la mayor oferta al cierre del reloj se lleva el ítem.",
+        "staff": "Los estudiantes ofertan monedas por ítems exclusivos antes del cierre. Cada puja retiene sus monedas hasta que termine o los superen; gana la mayor oferta."
       },
       "communityGoals": {
         "title": "Metas del curso",
@@ -8958,19 +8978,22 @@
         "title": "Publicar ofertas en la tienda",
         "step1": "Configurá el precio en monedas y el stock disponible para los estudiantes de la comisión.",
         "step2": "Podés definir límites de compra por alumno y períodos de reposición automática.",
-        "step3": "Al publicarla, la oferta aparecerá inmediatamente disponible en la tienda del curso."
+        "step3": "Al publicarla, la oferta aparecerá inmediatamente disponible en la tienda del curso.",
+        "staff": "Configurá precio en monedas y stock, con límites de compra por alumno y reposición automática opcionales. Al publicarla, queda disponible en la tienda."
       },
       "manageAuctions": {
         "title": "Crear subastas de curso",
         "step1": "Elegí el ítem del catálogo a subastar y fijá el precio base para la primera puja.",
         "step2": "Establecé la fecha y hora de cierre; cada puja retiene las monedas del estudiante.",
-        "step3": "Al cumplirse el plazo, el mejor postor recibe el objeto automáticamente."
+        "step3": "Al cumplirse el plazo, el mejor postor recibe el objeto automáticamente.",
+        "staff": "Elegí el ítem a subastar, el precio base y la fecha y hora de cierre. Cada puja retiene las monedas del estudiante; al cierre, el mejor postor recibe el ítem."
       },
       "manageGoals": {
         "title": "Crear metas comunitarias",
         "step1": "Fijá el objetivo total en monedas y la recompensa que desbloqueará toda la comisión.",
         "step2": "Elegí si los aportes son libres o con montos fijos por estudiante hasta la fecha límite.",
-        "step3": "Si se alcanza la meta a tiempo, el beneficio se otorga a todos los alumnos del curso."
+        "step3": "Si se alcanza la meta a tiempo, el beneficio se otorga a todos los alumnos del curso.",
+        "staff": "Fijá el objetivo en monedas y la recompensa colectiva. Los aportes son libres o fijos hasta la fecha límite; si se alcanza a tiempo, todos reciben el beneficio."
       },
       "offerPick": {
         "title": "Elegí qué vas a vender",
@@ -10619,6 +10642,7 @@
     "role": {
       "BACKEND": "Se ejecuta como backend",
       "FRONTEND": "Se ejecuta como frontend",
+      "PERSISTENCE": "Guarda los datos en una base en memoria",
       "INLINE": "Se resuelve en el navegador"
     },
     "function": {
@@ -11091,7 +11115,8 @@
           "title": "Alertas y umbrales de monitoreo",
           "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
           "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Sin duración, la alerta se dispara en la primera medición fuera del rango. Con duración, se dispara recién cuando una medición posterior sigue fuera del rango y ya pasó ese tiempo desde la primera. Si el valor vuelve al rango, o si guardás, deshabilitás o eliminás el umbral, la cuenta empieza de nuevo.",
-          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
+          "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso.",
+          "staff": "Un umbral fija el rango aceptable de un indicador (por defecto, cada 15 min). La alerta está Activa mientras el valor esté fuera y pasa sola a Inactiva."
         }
       },
       "thresholdTable": {
@@ -11449,13 +11474,15 @@
           "title": "Reportes dinámicos",
           "step1": "Elegís período, métricas (las columnas) y curso; un administrador puede dejarlo en todos los cursos.",
           "step2": "Por defecto, el período va de 7 a 180 días contando inicio y fin, sin fechas futuras, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba.",
-          "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó."
+          "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó.",
+          "staff": "Elegís período, métricas (las columnas) y curso. El período va de 7 a 180 días (por defecto, 30), en hora de Córdoba. Una plantilla solo la ve quien la creó."
         },
         "surveyMetrics": {
           "title": "Métricas de encuesta",
           "step1": "Un curso muestra sus valores solo si su encuesta ya cerró y la respondió al menos el mínimo de personas (regla PAR-18). Si no, la celda queda en «—».",
           "step2": "El período del reporte no se aplica: se usa la encuesta cerrada de cada curso.",
-          "step3": "Sin agrupar, el total suma solo los cursos que muestran sus valores, no todos los cursos."
+          "step3": "Sin agrupar, el total suma solo los cursos que muestran sus valores, no todos los cursos.",
+          "staff": "Un curso muestra sus valores solo si su encuesta cerró y la respondió el mínimo de personas; si no, «—». El período del reporte no se aplica."
         }
       },
       "validation": {
@@ -11762,12 +11789,14 @@
           "title": "KPIs de satisfacción",
           "step1": "Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas; Detractores, con 1 o 2. Las de 3 estrellas solo cuentan en el total.",
           "step2": "Las abstenciones se cuentan aparte y no entran en los porcentajes; en Toda la plataforma solo se suman los cursos que muestran sus valores.",
-          "step3": "Las respuestas son anónimas y nunca se muestra quién respondió: un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada."
+          "step3": "Las respuestas son anónimas y nunca se muestra quién respondió: un curso oculta porcentajes, abstenciones y distribución con menos respuestas que el mínimo (5 por defecto) o sin la encuesta cerrada.",
+          "staff": "Satisfacción: respuestas de 4 o 5 estrellas; Detractores: 1 o 2. Las abstenciones no cuentan en los porcentajes. Anónimas; mínimo 5 por defecto."
         },
         "starDistribution": {
           "title": "Distribución por estrellas",
           "step1": "Muestra cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas.",
-          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos."
+          "step2": "Cuenta solo respuestas emitidas, sin abstenciones, y aparece cuando los porcentajes no están ocultos.",
+          "staff": "Cuántas respuestas recibió cada puntaje, de 1 a 5 estrellas, sin abstenciones. Aparece cuando los porcentajes no están ocultos."
         }
       }
     },
@@ -12165,53 +12194,62 @@
           "title": "Resumen del mes",
           "step1": "Cuánto gastó la IA en el mes elegido, cuánto queda del límite mensual y el saldo de los proveedores. Elegís el mes en curso o uno de los once anteriores. Los meses se miden en UTC.",
           "step2": "El mes en curso es parcial: cuenta desde el día 1 hasta hoy. Un mes cerrado cuenta todos sus días.",
-          "step3": "No se cuentan los cursos con la IA desactivada. Los importes son estimados: se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
+          "step3": "No se cuentan los cursos con la IA desactivada. Los importes son estimados: se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor.",
+          "staff": "Cuánto gastó la IA en el mes elegido, cuánto queda del límite mensual y el saldo de los proveedores. El mes en curso es parcial; importes estimados."
         },
         "monthMetrics": {
           "title": "Datos del mes",
           "step1": "Costo del mes es el gasto estimado de la IA y Llamadas, las veces que se la usó.",
           "step2": "Tokens de entrada son lo que se le envía al modelo; los de salida, lo que responde.",
-          "step3": "La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso."
+          "step3": "La proyección de cierre es lineal (costo ÷ días transcurridos × días del mes) y solo aparece en el mes en curso.",
+          "staff": "Costo del mes: gasto estimado de la IA. Llamadas: las veces que se usó. La proyección de cierre es lineal y solo aparece en el mes en curso."
         },
         "ceilingUsage": {
           "title": "Uso del límite mensual",
           "step1": "El límite mensual es el monto contra el que se mide el gasto de IA; llegar a él no corta el uso. El porcentaje puede pasar de 100 %.",
           "step2": "Uso normal, por debajo de 70 %; Atención, desde 70 %; Crítico, desde 90 %; Límite alcanzado o superado, desde 100 %.",
-          "step3": "La barra se llena como máximo hasta 100 %, aunque el uso sea mayor."
+          "step3": "La barra se llena como máximo hasta 100 %, aunque el uso sea mayor.",
+          "staff": "Monto contra el que se mide el gasto de IA; llegar a él no corta el uso. Atención desde 70 %, Crítico desde 90 %, Límite alcanzado desde 100 %."
         },
         "providersBalance": {
           "title": "Saldo total de proveedores",
           "step1": "Suma los proveedores que tuvieron uso. Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia.",
           "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
-          "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\". Los proveedores con uso y sin fondos declarados no suman a Aportado y se avisan aparte."
+          "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\". Los proveedores con uso y sin fondos declarados no suman a Aportado y se avisan aparte.",
+          "staff": "Suma de los proveedores con uso, acumulada (no del mes elegido). Aportado es lo declarado; Consumido, el gasto estimado; Restante, la diferencia."
         },
         "systems": {
           "title": "Sistemas",
           "step1": "Sistemas junta las métricas técnicas de la IA en el período: tokens por proveedor y por modelo, y la latencia de cada dominio. No muestra alumnos, docentes ni cursos.",
           "step2": "Los tokens suman los de entrada y salida de cada modelo en todos los dominios. Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
-          "step3": "p50 es la mediana del tiempo de las llamadas de un dominio y p95, el tiempo que no superó el 95 % de ellas, en milisegundos. Los dominios sin llamadas no aparecen."
+          "step3": "p50 es la mediana del tiempo de las llamadas de un dominio y p95, el tiempo que no superó el 95 % de ellas, en milisegundos. Los dominios sin llamadas no aparecen.",
+          "staff": "Métricas técnicas de la IA en el período: tokens por proveedor y modelo, y latencia por dominio. Desde y Hasta son días completos en UTC (por defecto, 7 días)."
         },
         "balanceByProvider": {
           "title": "Saldo por proveedor",
           "step1": "El saldo se lleva por key: lo cargado menos el costo de los tokens que usó. Cada proveedor suma sus keys globales y de curso, y % Consumido es Consumido sobre Aportado. El gasto del período es lo que gastó cada key entre las fechas elegidas (por defecto, el mes en curso), sumado por proveedor; no cambia el saldo.",
           "step2": "«Agregar saldo» suma un monto a la key; «Corregir saldo» fija lo que tiene ahora y el consumo se cuenta desde ahí. El consumo sin key no tiene saldo y se muestra aparte.",
-          "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
+          "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada.",
+          "staff": "Saldo por key: lo cargado menos el costo de los tokens usados. «Agregar saldo» suma un monto; «Corregir saldo» fija el actual. Los importes son estimados."
         },
         "courseUsage": {
           "title": "Consumo por curso",
           "step1": "Cuánto consume cada curso y cada profesor en el período.",
-          "step2": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
+          "step2": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor.",
+          "staff": "Cuánto consume cada curso y cada profesor en el período. Los costos se calculan con los tokens y la tabla de precios; pueden diferir de la factura."
         },
         "domainUsage": {
           "title": "Consumo por funcionalidad",
           "step1": "Una funcionalidad es la parte de la plataforma que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
           "step2": "Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
-          "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor."
+          "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor.",
+          "staff": "Funcionalidad: parte de la plataforma que usó la IA; Plataforma es el uso sin curso. Tasa de error es Errores ÷ Llamadas. Costos estimados."
         },
         "creditsCommitments": {
           "title": "Ajustes y compromisos pendientes",
           "step1": "Son importes que ya afectan a la bolsa de asistencia de estudiantes, pero no aparecen como asignaciones individuales.",
-          "step2": "Por ejemplo, reservas o diferencias de consumo reconocidas posteriormente."
+          "step2": "Por ejemplo, reservas o diferencias de consumo reconocidas posteriormente.",
+          "staff": "Importes que ya afectan a la bolsa de asistencia de estudiantes pero no aparecen como asignaciones individuales, como reservas o diferencias de consumo."
         },
         "estimated": {
           "title": "Importes estimados",
@@ -12222,18 +12260,21 @@
           "title": "Qué significa cada importe",
           "step1": "Disponible: lo que les queda a las cuentas para usar. Asignado: lo que recibieron.",
           "step2": "Consumido: lo ya cobrado por el uso de IA. Reservado: lo apartado mientras se resuelve una solicitud; todavía no es gasto.",
-          "step3": "Deuda: lo gastado por encima de lo asignado."
+          "step3": "Deuda: lo gastado por encima de lo asignado.",
+          "staff": "Disponible: lo que les queda. Asignado: lo recibido. Consumido: lo ya cobrado. Reservado: apartado, aún no es gasto. Deuda: gasto sobre lo asignado."
         },
         "creditsCourse": {
           "title": "Presupuesto para estudiantes",
           "step1": "ADMIN autoriza el presupuesto de asistencia con IA para los estudiantes de cada curso.",
-          "step2": "Los profesores distribuyen ese presupuesto como Créditos entre los alumnos del curso."
+          "step2": "Los profesores distribuyen ese presupuesto como Créditos entre los alumnos del curso.",
+          "staff": "ADMIN autoriza el presupuesto de asistencia con IA de cada curso; los profesores lo distribuyen como Créditos entre los alumnos."
         },
         "creditsUsage": {
           "title": "Uso de IA",
           "step1": "Los tokens son lo que procesaron y generaron los modelos; el costo físico es lo que registró el proveedor. Ninguno es un cargo en créditos.",
           "step2": "Un total incompleto muestra solo la parte conocida: lo que falta no es cero.",
-          "step3": "Cada intento es una llamada a un modelo; si falla, puede haber otro intento de respaldo."
+          "step3": "Cada intento es una llamada a un modelo; si falla, puede haber otro intento de respaldo.",
+          "staff": "Tokens: lo que procesaron y generaron los modelos; costo físico: lo que registró el proveedor. Ninguno es un cargo en créditos. Un total incompleto no es cero."
         }
       },
       "state": {
@@ -12661,6 +12702,7 @@
         "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan. El gasto del período es lo que usó cada key entre las fechas elegidas; cada proveedor suma el de sus keys.",
         "tableCaption": "Saldo aproximado de cada key global y de curso",
         "empty": "No hay keys globales ni de curso activas.",
+        "noResults": "No hay keys que coincidan con la búsqueda.",
         "notLoaded": "Sin cargar",
         "topUp": "Agregar saldo",
         "correct": "Corregir saldo",
@@ -13176,13 +13218,15 @@
             "title": "Monitor de datos",
             "step1": "Muestra los eventos que los demás sistemas de la plataforma le envían al Backoffice. Las cifras son del período elegido, salvo las marcadas como total.",
             "step2": "Un error es un evento que no se pudo guardar. Queda sin resolver hasta que el mismo evento llega bien, y ahí pasa a resuelto. Los repetidos se descartan y no son errores.",
-            "step3": "La tasa de error es el porcentaje de eventos del período que no se pudieron guardar; sin eventos muestra \"Sin datos\". La pantalla se actualiza sola cada 10 segundos."
+            "step3": "La tasa de error es el porcentaje de eventos del período que no se pudieron guardar; sin eventos muestra \"Sin datos\". La pantalla se actualiza sola cada 10 segundos.",
+            "staff": "Eventos que los demás sistemas envían al Backoffice, del período elegido. Un error es un evento que no se pudo guardar; queda sin resolver hasta que llega bien."
           },
           "sourceStates": {
             "title": "Estado de cada fuente",
             "step1": "Apagada: el Backoffice no recibe eventos de esa fuente. Sin conexión: debería recibirlos, pero no le están llegando.",
             "step2": "Con errores: tiene errores del período sin resolver. Funcionando: llegaron eventos y no hay errores pendientes.",
-            "step3": "Sin eventos: está conectada y sin errores, pero no envió nada en el período. No es un problema por sí solo."
+            "step3": "Sin eventos: está conectada y sin errores, pero no envió nada en el período. No es un problema por sí solo.",
+            "staff": "Apagada: no recibe eventos. Sin conexión: debería recibirlos y no llegan. Con errores: sin resolver. Funcionando: sin pendientes. Sin eventos: no envió nada."
           }
         },
         "health": {
@@ -13556,7 +13600,8 @@
               "title": "Historial de versiones",
               "step1": "Cada versión es un valor que se guardó para el parámetro; la de arriba, «Vigente», es la que se usa hoy.",
               "step2": "Cada versión indica cuándo y quién la cargó y el motivo. Cuando el valor se puede comparar, también muestra qué cambió respecto de la anterior.",
-              "step3": "La primera versión muestra el «Valor inicial»; las versiones no se editan ni se borran."
+              "step3": "La primera versión muestra el «Valor inicial»; las versiones no se editan ni se borran.",
+              "staff": "Cada versión es un valor guardado del parámetro; «Vigente» es la de hoy. Indica cuándo, quién y por qué. Las versiones no se editan ni se borran."
             }
           }
         },
@@ -13756,23 +13801,27 @@
             "title": "Parámetros globales",
             "step1": "Son las reglas configurables de la plataforma, como XP, vidas o intentos; cada una tiene su clave (por ejemplo, PAR-01).",
             "step2": "El Backoffice los administra y los demás módulos de la plataforma usan el valor vigente.",
-            "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado."
+            "step3": "Cada cambio crea una versión nueva y vale desde que se guarda: no recalcula lo ya registrado.",
+            "staff": "Las reglas configurables de la plataforma (XP, vidas, intentos), cada una con su clave. Cada cambio crea una versión y no recalcula lo ya registrado."
           },
           "validationRules": {
             "title": "Restricciones de validación",
             "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
-            "step2": "En los números se fija un mínimo y un máximo; en los textos, el largo y un patrón; en las listas, la cantidad de elementos; en los objetos, reglas en formato JSON; los sí/no no llevan restricciones."
+            "step2": "En los números se fija un mínimo y un máximo; en los textos, el largo y un patrón; en las listas, la cantidad de elementos; en los objetos, reglas en formato JSON; los sí/no no llevan restricciones.",
+            "staff": "Límites opcionales que el valor debe cumplir para guardarse: mínimo y máximo en números; largo y patrón en textos; cantidad en listas; JSON en objetos."
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
             "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
-            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
+            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran.",
+            "staff": "Se pueden sumar dificultades además de las de base (Fácil, Medio, Difícil), que no se eliminan. Los niveles van de 1 a 10; el nivel 1 arranca en 0 XP y no se cambia."
           },
           "systemCatalog": {
             "title": "Parámetros de sistema",
             "step1": "Ajustes internos de la plataforma y de los otros servicios, que ninguna cohorte puede cambiar.",
-            "step2": "Se crean solo desde la plataforma. Cada organización puede tener su propio valor, salvo los marcados como de plataforma."
+            "step2": "Se crean solo desde la plataforma. Cada organización puede tener su propio valor, salvo los marcados como de plataforma.",
+            "staff": "Ajustes internos de la plataforma y de otros servicios, que ninguna cohorte puede cambiar. Cada organización puede tener su valor, salvo los de plataforma."
           }
         },
         "restore": {
@@ -13817,31 +13866,36 @@
             "title": "Riesgo académico",
             "step1": "Evaluación del rendimiento y la actividad de los alumnos del curso seleccionado.",
             "step2": "Se agrupan en riesgo alto, medio o bajo según días de inactividad y desafíos no aprobados.",
-            "step3": "El botón lleva al panel docente para profundizar en la situación de cada estudiante."
+            "step3": "El botón lleva al panel docente para profundizar en la situación de cada estudiante.",
+            "staff": "Rendimiento y actividad de los alumnos del curso elegido, agrupados en riesgo alto, medio o bajo según días de inactividad y desafíos no aprobados."
           },
           "attentionQueue": {
             "title": "Alertas para atender",
             "step1": "Incidentes y eventos prioritarios que requieren la atención inmediata del administrador.",
             "step2": "Cada tarjeta detalla el indicador desalineado, el curso afectado y el nivel de urgencia.",
-            "step3": "El botón al lado de la urgencia redirige de forma directa a la sección para resolverlo."
+            "step3": "El botón al lado de la urgencia redirige de forma directa a la sección para resolverlo.",
+            "staff": "Incidentes prioritarios que requieren atención inmediata: cada tarjeta indica el indicador, el curso afectado y la urgencia, con un botón para resolverlo."
           },
           "recentChanges": {
             "title": "Últimos cambios",
             "step1": "Registro breve de los cambios más recientes en los parámetros de tu organización.",
             "step2": "Informa la fecha, hora y el tipo de acción o parámetro modificado.",
-            "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios."
+            "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios.",
+            "staff": "Cambios más recientes en los parámetros de tu organización, con fecha, hora y tipo de acción. «Ver auditoría» abre el historial completo."
           },
           "courseSatisfaction": {
             "title": "Satisfacción por curso",
             "step1": "Mide el porcentaje de respuestas positivas (4 y 5 estrellas) en encuestas de retroalimentación.",
             "step2": "Permite monitorear la percepción estudiantil sobre el dictado y contenidos de cada curso.",
-            "step3": "El botón 'Ver encuestas' conduce al tablero detallado de indicadores CSAT y detractores."
+            "step3": "El botón 'Ver encuestas' conduce al tablero detallado de indicadores CSAT y detractores.",
+            "staff": "Porcentaje de respuestas positivas (4 y 5 estrellas) en las encuestas de satisfacción de cada curso. «Ver encuestas» lleva al tablero de CSAT y detractores."
           },
           "dataFreshness": {
             "title": "Frescura de datos",
             "step1": "Muestra el estado de cada fuente con las mismas palabras que el monitor de datos: Funcionando, Sin eventos, Con errores, Sin conexión o Apagada, y cuándo llegó su último evento.",
             "step2": "«Datos al día» cuenta las fuentes que no tienen errores sin resolver ni están sin conexión. Una fuente sin eventos no es un problema por sí sola, y una apagada no se cuenta.",
-            "step3": "Las fuentes con errores o sin conexión también aparecen en «Para atender» y llevan al monitor de datos."
+            "step3": "Las fuentes con errores o sin conexión también aparecen en «Para atender» y llevan al monitor de datos.",
+            "staff": "Estado de cada fuente, con las mismas palabras que el monitor de datos, y cuándo llegó su último evento. «Datos al día» cuenta las fuentes sin errores sin resolver y con conexión."
           }
         },
         "title": "Resumen",
@@ -14076,13 +14130,15 @@
             "title": "Auditoría",
             "step1": "Por ahora solo registra los parámetros de tu organización: cada valor que se guardó en ella.",
             "step2": "«Actualización de parámetro» es cada valor que se guardó en tu organización.",
-            "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema»."
+            "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema».",
+            "staff": "Por ahora registra solo los parámetros de tu organización: cada valor guardado. Lo que escribe el sistema y no una persona figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
             "step1": "«Antes» es el valor anterior y «Después», el que quedó.",
             "step2": "Si el valor es un objeto, cada campo va en su fila y los que cambiaron dicen «Cambió».",
-            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, la tabla no tiene columna «Antes» y muestra solo el «Valor inicial»; en una actualización, un campo sin valor previo dice «Sin valor previo»."
+            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, la tabla no tiene columna «Antes» y muestra solo el «Valor inicial»; en una actualización, un campo sin valor previo dice «Sin valor previo».",
+            "staff": "«Antes» es el valor anterior y «Después», el que quedó. Un objeto va campo por campo («Cambió»). Sin valor anterior, solo se muestra el «Valor inicial»."
           }
         },
         "page": {
@@ -14570,6 +14626,7 @@
         "courseTitle": "Claves del curso",
         "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
         "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
+        "courseStaff": "Claves de API propias del curso: el proveedor le cobra a la cuenta del curso, y el consumo también descuenta del presupuesto de IA del curso.",
         "add": "Agregar proveedor",
         "insideService": "dentro de llm-service",
         "notConfigured": "sin configurar",
@@ -14597,12 +14654,14 @@
           "global": {
             "step1": "Un proveedor es la empresa que ofrece los modelos de IA que usa la plataforma, como OpenAI, Anthropic o Groq.",
             "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Modelos LLM, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
-            "step3": "Lo que configurás acá vale para toda la plataforma. Cada curso puede cargar sus propias claves desde su configuración."
+            "step3": "Lo que configurás acá vale para toda la plataforma. Cada curso puede cargar sus propias claves desde su configuración.",
+            "staff": "Empresa que ofrece los modelos de IA (OpenAI, Anthropic, Groq). Se conecta con su clave y vale para toda la plataforma; cada curso puede tener las suyas."
           },
           "vault": {
             "step1": "Las claves de los proveedores se guardan en un depósito seguro de la plataforma, separado del resto de los datos.",
             "step2": "Se cargan una sola vez. Después nadie puede volver a verlas completas, ni siquiera vos: solo se muestra una parte, por ejemplo gsk_…a91f.",
-            "step3": "Si el depósito no responde, podés seguir viendo los proveedores, pero no vas a poder agregar ni cambiar claves hasta que vuelva."
+            "step3": "Si el depósito no responde, podés seguir viendo los proveedores, pero no vas a poder agregar ni cambiar claves hasta que vuelva.",
+            "staff": "Las claves se guardan en un depósito seguro y no se vuelven a ver completas, ni por vos. Si el depósito no responde, no podés agregar ni cambiar claves."
           }
         },
         "view": {
@@ -14758,6 +14817,7 @@
         "mineTitle": "Mis claves",
         "mineLede": "Tus claves de API personales. Solo vos las ves y las administrás, y se usan únicamente en los cursos donde las actives.",
         "mineNote": "Si rotás una clave, cambia en todos los cursos donde está activada. Lo que gastes con tus claves no cuenta contra el presupuesto de IA del curso.",
+        "mineStaff": "Tus claves de API personales: solo vos las ves y se usan en los cursos donde las actives. Su gasto no cuenta contra el presupuesto de IA del curso.",
         "emptyMineTitle": "Todavía no cargaste claves",
         "emptyMine": "Cargá una clave tuya si querés que el proveedor le cobre a tu cuenta en los cursos donde la uses."
       },
@@ -15204,7 +15264,8 @@
           "title": "Panel docente",
           "step1": "El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.",
           "step2": "El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).",
-          "step3": "Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice \"Primera medición\"."
+          "step3": "Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice \"Primera medición\".",
+          "staff": "Alumnos del curso con su riesgo académico (sube con días sin actividad y desafíos fallidos). Evolución lo compara con la medición anterior."
         }
       },
       "actions": {
@@ -15624,17 +15685,20 @@
         "overview": {
           "title": "Configuración del sistema",
           "step1": "Son los ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y período de los reportes.",
-          "step2": "Solo un administrador puede cambiarlos, y los cambios se aplican apenas se guardan."
+          "step2": "Solo un administrador puede cambiarlos, y los cambios se aplican apenas se guardan.",
+          "staff": "Ajustes que valen para toda la plataforma: idioma, zona horaria, formatos y período de los reportes. Solo un administrador los cambia, y rigen al guardar."
         },
         "organization": {
           "title": "Organización",
           "step1": "El logotipo identifica a la organización en la barra lateral y en la barra superior; se aceptan archivos SVG, PNG o WebP de hasta 512 KB.",
-          "step2": "Los dominios institucionales son los correos que la plataforma acepta al registrarse; deben ser dominios válidos (por ejemplo, institucion.edu)."
+          "step2": "Los dominios institucionales son los correos que la plataforma acepta al registrarse; deben ser dominios válidos (por ejemplo, institucion.edu).",
+          "staff": "Logotipo: se ve en la barra lateral y la superior (SVG, PNG o WebP, hasta 512 KB). Dominios: los correos aceptados al registrarse; deben ser válidos."
         },
         "region": {
           "title": "Idioma y región",
           "step1": "El idioma predeterminado es el idioma en el que se abre la plataforma; cada persona puede cambiarlo y su elección queda guardada en su navegador.",
-          "step2": "La zona horaria oficial es la zona en la que la plataforma muestra las fechas y horas."
+          "step2": "La zona horaria oficial es la zona en la que la plataforma muestra las fechas y horas.",
+          "staff": "Idioma predeterminado: en el que se abre la plataforma (cada persona puede cambiarlo). Zona horaria oficial: la que usa para mostrar fechas y horas."
         },
         "formats": {
           "title": "Formatos",
@@ -15644,13 +15708,15 @@
         "reportPeriod": {
           "title": "Período de los reportes",
           "step1": "El período de un reporte es la cantidad de días que abarcan sus datos.",
-          "step2": "El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días."
+          "step2": "El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días.",
+          "staff": "Cantidad de días que abarcan los datos de un reporte. El mínimo no puede superar al período por defecto, ni este al máximo; cada uno va de 1 a 366 días."
         },
         "gitLink": {
           "title": "Vinculación de repositorios",
           "step1": "Define si cada estudiante tiene que vincular su cuenta de GitHub o Bitbucket para terminar el onboarding.",
           "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
-          "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
+          "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular.",
+          "staff": "Define si cada estudiante tiene que vincular su GitHub o Bitbucket para terminar el onboarding. Si la apagás, puede vincularla después desde el perfil."
         },
         "trustedDevices": {
           "title": "Dispositivos de confianza",
@@ -15667,7 +15733,8 @@
           "title": "Integración con GitHub",
           "step1": "La integración con GitHub conecta la instalación de la GitHub App de esta organización con Backoffice.",
           "step2": "Backoffice usa esa instalación para resolver las plantillas de desafíos de la institución.",
-          "step3": "Cada organización tiene su propia instalación; no se comparte con otras."
+          "step3": "Cada organización tiene su propia instalación; no se comparte con otras.",
+          "staff": "Conecta esta organización con GitHub para resolver las plantillas de desafíos de la institución. La conexión es propia: no se comparte con otras."
         }
       },
       "gitLink": {
@@ -15849,31 +15916,36 @@
           "title": "Dashboards generales",
           "step1": "Los dashboards consolidan los indicadores de la plataforma sobre cursos, usuarios y economía institucional.",
           "step2": "Podés acotar las métricas mediante el filtro de fechas para analizar un período específico.",
-          "step3": "Los datos se actualizan reactivamente integrando los servicios de catálogo, identidades y balances."
+          "step3": "Los datos se actualizan reactivamente integrando los servicios de catálogo, identidades y balances.",
+          "staff": "Consolida los indicadores de la plataforma sobre cursos, usuarios y economía institucional. El filtro de fechas acota las métricas a un período."
         },
         "coursesOverview": {
           "title": "Métricas de cursos",
           "step1": "Refleja el estado de los cursos y cohortes de la plataforma (activos, planificados y finalizados).",
           "step2": "Permite evaluar la distribución académica para planificar la oferta docente y cupos.",
-          "step3": "Los datos provienen del catálogo administrativo de cursos y se actualizan automáticamente."
+          "step3": "Los datos provienen del catálogo administrativo de cursos y se actualizan automáticamente.",
+          "staff": "Estado de los cursos y cohortes de la plataforma (activos, planificados y finalizados), para planificar la oferta docente y los cupos."
         },
         "usersOverview": {
           "title": "Métricas de usuarios",
           "step1": "Muestra el volumen total y activo de cuentas en la plataforma institucional.",
           "step2": "Desglosa la participación por roles (estudiantes, profesores, gestores) y estados de cuenta.",
-          "step3": "Los datos provienen del servicio central de identidades y usuarios."
+          "step3": "Los datos provienen del servicio central de identidades y usuarios.",
+          "staff": "Volumen total y activo de cuentas de la plataforma, desglosado por roles (estudiantes, profesores, gestores) y estados de cuenta."
         },
         "accountingOverview": {
           "title": "Métricas de economía",
           "step1": "Consolida la circulación total de monedas y el saldo de vidas asignadas en la plataforma.",
           "step2": "Compara los saldos por curso para supervisar la salud del modelo de recompensas.",
-          "step3": "Integra las transacciones del libro mayor y billeteras administrativas."
+          "step3": "Integra las transacciones del libro mayor y billeteras administrativas.",
+          "staff": "Circulación total de monedas y saldo de vidas asignadas en la plataforma. Compara los saldos por curso para supervisar el modelo de recompensas."
         },
         "marketOverview": {
           "title": "Métricas de la tienda",
           "step1": "Muestra las monedas gastadas en compras confirmadas, cuántas órdenes se confirmaron o fallaron y cuántos cursos vendieron algo en el período.",
           "step2": "Permite monitorear la tasa de éxito entre órdenes confirmadas y fallidas para detectar anomalías.",
-          "step3": "Los datos provienen del servicio central de la tienda y se actualizan con el rango seleccionado."
+          "step3": "Los datos provienen del servicio central de la tienda y se actualizan con el rango seleccionado.",
+          "staff": "Monedas gastadas en compras confirmadas, órdenes confirmadas o fallidas y cursos que vendieron algo en el período. Permite vigilar la tasa de éxito."
         }
       },
       "market": {
@@ -15995,7 +16067,8 @@
           "title": "Resumen académico",
           "step1": "Ofrece una vista consolidada y en tiempo real de los indicadores clave de desempeño académico de cada curso en el período seleccionado.",
           "step2": "Permite comparar tasas de aprobación, desaprobación, promoción, abandono y entregas tardías sin exponer datos individuales de estudiantes.",
-          "step3": "Los datos se sincronizan periódicamente mediante sondeo automático cada 5 segundos."
+          "step3": "Los datos se sincronizan periódicamente mediante sondeo automático cada 5 segundos.",
+          "staff": "Indicadores académicos por curso en el período: aprobación, desaprobación, promoción, abandono y entregas tardías, sin datos individuales."
         }
       }
     }
@@ -16489,7 +16562,8 @@
         "title": "Requisitos de promoción",
         "step1": "Ubicarse en el decil superior de XP del curso (zona P90). Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas, más ejercicios superados y quién llegó primero a ese XP, en ese orden.",
         "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
-        "step3": "No haber perdido vidas en los desafíos con límite de intentos."
+        "step3": "No haber perdido vidas en los desafíos con límite de intentos.",
+        "staff": "Estar en el decil superior de XP del curso, completar el 100 % de las actividades obligatorias y no haber perdido vidas en desafíos con límite de intentos."
       }
     },
     "cinematic": {
@@ -17344,7 +17418,8 @@
           "title": "Gastadas",
           "step1": "Son las monedas que los alumnos gastaron en el período elegido.",
           "step2": "Suman las compras en la tienda, las subastas ganadas y lo aportado a metas colectivas.",
-          "step3": "Si una compra se revierte, se descuenta de este total."
+          "step3": "Si una compra se revierte, se descuenta de este total.",
+          "staff": "Monedas que los alumnos gastaron en el período: compras en la tienda, subastas ganadas y aportes a metas colectivas. Lo revertido se descuenta."
         },
         "reserved": {
           "title": "Reservadas",
@@ -17793,8 +17868,10 @@
           "practicals": "Prácticos",
           "practicalsHint": "Cada práctico necesita sus tests y su starter. Escribilos en el editor de plantillas.",
           "practicalRepoMissing": "el repositorio no se pudo generar",
+          "practicalWaitingGit": "se crea cuando vincules GitHub",
           "github": "Repositorios de GitHub",
-          "roadmap": "Desafíos sin ubicar en el roadmap"
+          "roadmap": "Desafíos sin ubicar en el roadmap",
+          "git": "GitHub sin vincular"
         },
         "groups": {
           "course": "Curso",
@@ -17835,7 +17912,13 @@
           "roadmap": "Ubicá el desafío en el roadmap desde el editor del curso.",
           "blocked": "Se resuelve cuando se cree el elemento del que depende.",
           "retry": "Reintentá la importación para completar este paso.",
+          "courseGit": "Vinculá la organización de GitHub en la configuración del curso y tocá Reintentar.",
+          "professorGit": "Vinculá tu cuenta de GitHub desde tu perfil y tocá Reintentar.",
           "practicalInvalid": "Corregí el lenguaje, el frontend o el stack del práctico en el JSON y volvé a importarlo."
+        },
+        "links": {
+          "courseGit": "Vincular GitHub del curso",
+          "professorGit": "Vincular mi cuenta de GitHub"
         },
         "goToCourse": "Ir al curso",
         "leaveTitle": "¿Cerrar la importación?",
@@ -17853,6 +17936,7 @@
       },
       "ui": {
         "drawer": {
+          "practicalGitNote": "Los desafíos prácticos se crean cuando el curso tiene una organización de GitHub vinculada y tu cuenta de GitHub también lo está. Si falta alguna, quedan pendientes: vinculalas y reintentá la importación.",
           "title": "Importar curso desde JSON",
           "subtitle": "Completa el formulario con el contenido del archivo. Nada se crea hasta que confirmes el curso."
         },
@@ -18096,30 +18180,35 @@
         "title": "Restricciones de acceso",
         "step1": "Las restricciones de acceso son condiciones que el estudiante tiene que cumplir para entrar a esta sección; los docentes entran siempre.",
         "step2": "Elegís si tiene que cumplir todas o alcanza con una, y si la sección se le muestra bloqueada o se le oculta mientras no las cumpla.",
-        "step3": "Si no agregás condiciones, la sección queda disponible según su visibilidad."
+        "step3": "Si no agregás condiciones, la sección queda disponible según su visibilidad.",
+        "staff": "Condiciones que el estudiante tiene que cumplir para entrar a la sección; los docentes entran siempre. Sin condiciones, queda según su visibilidad."
       },
       "conditions": {
         "title": "Condiciones",
         "step1": "Cada condición es una fecha, un grupo o una sección previa, y podés agregar hasta 10.",
         "step2": "Con una fecha, la sección se habilita dentro de ese rango; con un grupo, solo entran los estudiantes de ese grupo.",
-        "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección."
+        "step3": "Con una sección previa, el estudiante tiene que haber completado antes esa otra sección.",
+        "staff": "Cada condición es una fecha, un grupo o una sección previa (hasta 10). Con una fecha se habilita en ese rango; con un grupo, solo entran sus estudiantes."
       },
       "importMetrics": {
         "title": "Métricas",
         "step1": "Procesados son las filas del archivo que tenían contenido, sin contar el encabezado ni las filas vacías.",
-        "step2": "Agregados son los emails que se sumaron al padrón; los duplicados y los rechazados no se cargan."
+        "step2": "Agregados son los emails que se sumaron al padrón; los duplicados y los rechazados no se cargan.",
+        "staff": "Procesados: filas con contenido, sin encabezado ni vacías. Agregados: emails sumados al padrón; duplicados y rechazados no se cargan."
       },
       "skippedRows": {
         "title": "Filas omitidas",
         "step1": "Las filas omitidas son las que no se sumaron al padrón, cada una con su número de fila en el archivo.",
         "step2": "Una fila es duplicada si el email ya estaba en el padrón o se repite en el archivo, y rechazada si el email está vacío o no es válido.",
-        "step3": "Corregí las filas rechazadas y volvé a subir solo esas."
+        "step3": "Corregí las filas rechazadas y volvé a subir solo esas.",
+        "staff": "Filas que no se sumaron al padrón, con su número. Duplicada: email repetido; rechazada: email vacío o inválido. Corregí las rechazadas y volvé a subirlas."
       },
       "cohortStatus": {
         "title": "Estado del curso",
         "step1": "El estado del curso indica en qué etapa está: Borrador, Activo o Archivado.",
         "step2": "Un curso en Borrador se prepara antes de empezar; al activarlo se genera su código de invitación y los alumnos pueden inscribirse.",
-        "step3": "Un curso Archivado queda en solo lectura: se puede consultar, pero ya no se modifica."
+        "step3": "Un curso Archivado queda en solo lectura: se puede consultar, pero ya no se modifica.",
+        "staff": "Etapa del curso: Borrador, Activo o Archivado. Al activarlo se genera el código de invitación; archivado queda en solo lectura."
       },
       "studentCohortStatus": {
         "title": "Estado de tu cursada",
@@ -18130,7 +18219,8 @@
         "title": "Visibilidad de las secciones",
         "step1": "Cada sección está Visible u Oculta: los alumnos solo ven las visibles y el equipo docente ve todas.",
         "step2": "Una sección nueva se crea oculta, salvo que actives «Visible para estudiantes» al crearla.",
-        "step3": "«Fuera del índice» solo cambia cómo se presenta la sección; no le quita el acceso a nadie."
+        "step3": "«Fuera del índice» solo cambia cómo se presenta la sección; no le quita el acceso a nadie.",
+        "staff": "Visible u Oculta: los alumnos ven solo las visibles, el equipo docente todas. Una sección nueva se crea oculta salvo que actives «Visible para estudiantes»."
       },
       "studentCourseContent": {
         "title": "Contenido del curso",
@@ -18148,54 +18238,63 @@
         "title": "Participantes",
         "step1": "Los participantes son las personas del curso, cada una con un rol: Gestor, Profesor, Profesor de solo lectura o Estudiante.",
         "step2": "El Gestor y el Profesor pueden modificar el curso; el Profesor de solo lectura y el Estudiante solo pueden consultarlo.",
-        "step3": "Un alumno Pendiente se inscribió con el código pero no figura en el padrón, y uno Inactivo fue dado de baja y su registro se conserva."
+        "step3": "Un alumno Pendiente se inscribió con el código pero no figura en el padrón, y uno Inactivo fue dado de baja y su registro se conserva.",
+        "staff": "Las personas del curso, cada una con un rol: Gestor, Profesor, Profesor de solo lectura o Estudiante. Gestor y Profesor pueden modificar el curso."
       },
       "invitationCode": {
         "title": "Código de invitación",
         "step1": "El código de invitación es el que el alumno ingresa, junto con su legajo, para inscribirse en el curso.",
         "step2": "Si figura en el padrón queda inscripto; si no, su inscripción queda Pendiente.",
-        "step3": "Si lo regenerás o lo personalizás, el código anterior deja de funcionar; los alumnos ya inscriptos no se ven afectados."
+        "step3": "Si lo regenerás o lo personalizás, el código anterior deja de funcionar; los alumnos ya inscriptos no se ven afectados.",
+        "staff": "Lo ingresa el alumno, con su legajo, para inscribirse. Si figura en el padrón queda inscripto; si no, Pendiente. Regenerarlo invalida el anterior."
       },
       "groups": {
         "title": "Grupos",
         "step1": "Un grupo reúne a alumnos de este curso, y un alumno puede estar en varios grupos.",
         "step2": "Sirve para restringir secciones: podés hacer que una sección solo la abran los alumnos de un grupo.",
-        "step3": "Solo se crean grupos con el curso activo, y no se puede eliminar un grupo que usa una restricción."
+        "step3": "Solo se crean grupos con el curso activo, y no se puede eliminar un grupo que usa una restricción.",
+        "staff": "Reúne alumnos de este curso (uno puede estar en varios) y sirve para restringir secciones. No se puede eliminar un grupo que usa una restricción."
       },
       "enrollment": {
         "title": "Inscripción",
         "step1": "El período de inscripción son las fechas en que un alumno puede inscribirse con el código de invitación.",
         "step2": "El cupo máximo limita cuántos alumnos ocupan lugar: cuentan los inscriptos y los pendientes.",
-        "step3": "Si dejás un campo vacío, ese límite no se aplica; el cupo no puede quedar por debajo de los alumnos que ya tiene el curso."
+        "step3": "Si dejás un campo vacío, ese límite no se aplica; el cupo no puede quedar por debajo de los alumnos que ya tiene el curso.",
+        "staff": "Período: fechas en que se puede inscribir con el código. Cupo máximo: cuentan inscriptos y pendientes. Un campo vacío no aplica ese límite."
       },
       "invitations": {
         "title": "Invitaciones",
         "step1": "La vigencia del link es cuántas horas sirve el link de invitación que reciben por email los alumnos del padrón; por defecto son 72.",
-        "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse."
+        "step2": "Los días para avisar al profesor son los que se esperan antes de mandarle un email con los invitados que todavía no terminaron de inscribirse.",
+        "staff": "Vigencia: horas que sirve el link de invitación por email (72 por defecto). Días para avisar: espera antes de avisar al profesor de los invitados sin terminar."
       },
       "archiveCohort": {
         "title": "Archivar curso",
         "step1": "Archivar cierra la cursada: el curso queda en solo lectura y no se puede deshacer.",
         "step2": "Un curso archivado se puede consultar, pero nadie puede modificarlo ni inscribirse con un código.",
-        "step3": "Un cuestionario bloqueante es uno que todos los alumnos tienen que entregar antes de poder archivar el curso."
+        "step3": "Un cuestionario bloqueante es uno que todos los alumnos tienen que entregar antes de poder archivar el curso.",
+        "staff": "Cierra la cursada: el curso queda en solo lectura y no se puede deshacer. Nadie puede modificarlo ni inscribirse con un código."
       },
       "attendancePercent": {
         "title": "Porcentaje de asistencia",
         "step1": "Se calcula dividiendo las clases en las que estuviste presente sobre el total de clases cerradas del curso.",
         "step2": "Cada clase cerrada en la que no figurás presente suma una falta.",
-        "step3": "Las clases con código QR empiezan a contar en tu porcentaje recién cuando el docente cierra la toma de asistencia."
+        "step3": "Las clases con código QR empiezan a contar en tu porcentaje recién cuando el docente cierra la toma de asistencia.",
+        "staff": "Clases con presente sobre el total de clases cerradas. Cada clase cerrada sin presente suma una falta. Las de QR cuentan al cerrarse la toma."
       },
       "attendanceStatuses": {
         "title": "Estados de asistencia",
         "step1": "En cada clase el alumno queda Presente o Ausente; si nadie lo marcó, cuenta como Ausente.",
         "step2": "Los demás estados, como «Llegó tarde», son etiquetas que acompañan la marca y no cambian las faltas ni el porcentaje.",
-        "step3": "Podés tener hasta 6 estados contando Presente y Ausente, que no se pueden quitar."
+        "step3": "Podés tener hasta 6 estados contando Presente y Ausente, que no se pueden quitar.",
+        "staff": "Cada alumno queda Presente o Ausente (sin marca, Ausente). Los demás estados, como «Llegó tarde», son etiquetas que no cambian faltas ni porcentaje."
       },
       "absenceAlert": {
         "title": "Alerta por faltas",
         "step1": "Un alumno queda en alerta cuando sus faltas llegan al límite del curso, medido en cantidad de faltas o en porcentaje de clases.",
         "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
-        "step3": "La observación que escribís en cada alerta la ve el alumno."
+        "step3": "La observación que escribís en cada alerta la ve el alumno.",
+        "staff": "Salta cuando las faltas llegan al límite del curso (cantidad o porcentaje); empieza en 3 y se cambia en la configuración. El alumno ve tu observación."
       },
       "studentAttendanceHistory": {
         "title": "Estados y alerta de faltas",
@@ -18207,19 +18306,22 @@
         "title": "Ranking de asistencias",
         "step1": "Ordena a los inscriptos de mayor a menor según su porcentaje de asistencia.",
         "step2": "Si empatás en porcentaje con otro compañero, comparten el puesto; quien todavía no tiene porcentaje va al final.",
-        "step3": "Solo entran en el cálculo las clases que ya fueron cerradas."
+        "step3": "Solo entran en el cálculo las clases que ya fueron cerradas.",
+        "staff": "Ordena a los inscriptos por porcentaje de asistencia, de mayor a menor. Los empates comparten puesto; solo cuentan las clases ya cerradas."
       },
       "qrAttendance": {
         "title": "Asistencia con QR",
         "step1": "Con el QR, cada alumno escanea el código proyectado y confirma desde su celular con su cuenta; recién ahí queda Presente.",
         "step2": "El código cambia cada pocos segundos y cada escaneo sirve para un solo alumno.",
-        "step3": "Si el docente ya le puso otra marca, confirmar no la cambia."
+        "step3": "Si el docente ya le puso otra marca, confirmar no la cambia.",
+        "staff": "El alumno escanea el código proyectado y confirma desde su celular; recién ahí queda Presente. Cambia cada pocos segundos y sirve para un solo alumno."
       },
       "suspicionAlerts": {
         "title": "Alertas de sospecha",
         "step1": "Las alertas de sospecha avisan si un alumno confirmó el QR desde otra red o desde un dispositivo poco habitual; nunca le impiden registrarse.",
         "step2": "Cada tipo tiene un nivel y lo podés ocultar; las alertas ocultas se siguen registrando.",
-        "step3": "«Confirmar presente» solo la da por revisada; «Pasar a ausente» le cambia la marca."
+        "step3": "«Confirmar presente» solo la da por revisada; «Pasar a ausente» le cambia la marca.",
+        "staff": "Avisan si confirmó el QR desde otra red o dispositivo inusual; no impiden registrarse. «Confirmar presente» la revisa; «Pasar a ausente» cambia la marca."
       },
       "studentCourses": {
         "title": "Tus cursos y modos de vista",
@@ -18231,7 +18333,8 @@
         "title": "Créditos disponibles",
         "step1": "Créditos que el alumno puede usar ahora.",
         "step2": "Ya descuentan lo consumido y lo reservado.",
-        "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa."
+        "step3": "Ver 0 no siempre significa que no pueda usar IA: se verifica cada vez que la usa.",
+        "staff": "Créditos que el alumno puede usar ahora, ya descontados lo consumido y lo reservado. Ver 0 no siempre significa que no pueda usar IA."
       },
       "aiReservedCredits": {
         "title": "Créditos reservados",
@@ -18242,13 +18345,15 @@
         "title": "Progreso del alumno",
         "step1": "Acá ves cómo va este alumno en el curso: su avance en el mapa, su nivel, sus monedas y vidas, su nota, su asistencia y su ranking.",
         "step2": "Cada sección se abre con la flecha y muestra una línea con lo principal; además tenés la asistencia clase por clase y sus entregas prácticas.",
-        "step3": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento."
+        "step3": "Solo el profesor del curso puede abrir la entrega y la evidencia de cada intento.",
+        "staff": "Cómo va este alumno en el curso: avance, nivel, monedas y vidas, nota, asistencia y ranking. Solo el profesor del curso abre la entrega y la evidencia."
       },
       "aiStudentCreditColumns": {
         "title": "Columnas de créditos por alumno",
         "step1": "Asignados: el total de créditos que recibió el alumno, recargas incluidas. Consumidos: lo que ya gastó usando IA.",
         "step2": "Disponibles: lo que todavía puede usar; ya descuenta lo consumido y lo reservado.",
-        "step3": "Estado: aparece solo si hay algo que atender. \"Bloqueado\" significa que no puede usar la IA hasta resolverlo; \"Se activa en su primer uso\" no lo frena."
+        "step3": "Estado: aparece solo si hay algo que atender. \"Bloqueado\" significa que no puede usar la IA hasta resolverlo; \"Se activa en su primer uso\" no lo frena.",
+        "staff": "Asignados: lo recibido, con recargas. Consumidos: lo gastado. Disponibles: lo que puede usar. «Bloqueado»: no puede usar IA hasta resolverlo."
       },
       "myAiCredits": {
         "title": "Tus créditos de IA",
@@ -18260,31 +18365,36 @@
         "title": "Resumen de la cohorte",
         "step1": "El Resumen junta los números de toda la cohorte en ocho bloques: matrícula, asistencia, avance, XP semanal, comunidad, riesgo académico, uso de IA y encuestas. Con los filtros podés ver la XP y la asistencia de un alumno en el período que elijas; el uso de IA también sigue ese período.",
         "step2": "Matrícula y asistencia las cuenta Cursos; el avance y la XP los calcula Roadmap; la actividad del foro, Comunidad; el riesgo y las encuestas, Backoffice, y el uso de IA, el servicio de IA. Cada bloque dice a qué fecha están los datos.",
-        "step3": "Si algo no se puede calcular o el grupo es muy chico, ves «No disponible» con el motivo: no significa que valga cero."
+        "step3": "Si algo no se puede calcular o el grupo es muy chico, ves «No disponible» con el motivo: no significa que valga cero.",
+        "staff": "Resume la cohorte en ocho bloques: matrícula, asistencia, avance, XP, comunidad, riesgo, uso de IA y encuestas. «No disponible» no significa cero."
       },
       "streakChanges": {
         "title": "Cómo se aplican los cambios",
         "step1": "Los cambios valen para los intentos que se corrijan desde que guardás; los premios ya pagados no cambian.",
         "step2": "Si dos docentes guardan a la vez, queda la última configuración guardada.",
-        "step3": "Los aumentos de XP de las dos rachas se suman: con 30 % y 20 %, un intento puede dar hasta 1,5 veces el XP del desafío."
+        "step3": "Los aumentos de XP de las dos rachas se suman: con 30 % y 20 %, un intento puede dar hasta 1,5 veces el XP del desafío.",
+        "staff": "Los cambios valen para los intentos que se corrijan desde que guardás; los premios ya pagados no cambian. Los aumentos de XP de las dos rachas se suman."
       },
       "streakDailyGoal": {
         "title": "Meta diaria",
         "step1": "Desafíos aprobados por día: cuántos desafíos distintos tiene que aprobar el alumno en un mismo día para cumplir la meta.",
         "step2": "Al cumplirla cobra el bono de XP y de monedas una sola vez ese día; podés dejar cualquiera de los dos en 0.",
-        "step3": "Por ejemplo, con 3 desafíos por día, el alumno cobra el bono al aprobar el tercer desafío distinto del día."
+        "step3": "Por ejemplo, con 3 desafíos por día, el alumno cobra el bono al aprobar el tercer desafío distinto del día.",
+        "staff": "Cuántos desafíos distintos tiene que aprobar el alumno en un mismo día para cumplir la meta. Al cumplirla cobra el bono de XP y de monedas una sola vez ese día."
       },
       "streakDailyStreak": {
         "title": "Racha de días",
         "step1": "Si en \"Cuándo cuenta un día\" elegís \"Cumplir la meta diaria ese día\", un día cuenta solo cuando el alumno aprueba los \"Desafíos aprobados por día\" de la meta, aunque la meta diaria esté desactivada.",
         "step2": "Una vez alcanzada la cantidad de días de \"Días mínimos para el bono\", cada día posterior que cuenta otorga el bono; el aumento de XP va aparte y no espera ese mínimo: se calcula con todos los días de la racha.",
-        "step3": "Por ejemplo, si el aumento sube cada 10 días seguidos, un 5 % por vez y con un tope de 30 %, el alumno gana +5 % de XP al llegar a 10 días, +10 % a los 20, y así hasta +30 % a los 60 días, donde se queda."
+        "step3": "Por ejemplo, si el aumento sube cada 10 días seguidos, un 5 % por vez y con un tope de 30 %, el alumno gana +5 % de XP al llegar a 10 días, +10 % a los 20, y así hasta +30 % a los 60 días, donde se queda.",
+        "staff": "Alcanzados los «Días mínimos para el bono», cada día que cuenta otorga el bono. El aumento de XP va aparte: se calcula con todos los días de la racha."
       },
       "streakChallengeStreak": {
         "title": "Racha de desafíos",
         "step1": "Suma uno por cada desafío distinto que el alumno aprueba y vuelve a cero apenas desaprueba un intento; no depende de los días, así que si un día no hace desafíos la racha no se corta.",
         "step2": "Una vez alcanzada la cantidad de desafíos de \"Desafíos consecutivos mínimos para el bono\", cada desafío aprobado después otorga el bono; el aumento de XP va aparte y no espera ese mínimo: se calcula con todos los desafíos de la racha.",
-        "step3": "Por ejemplo, si el aumento sube cada 5 desafíos aprobados seguidos, un 1 % por vez y con un tope de 20 %, el alumno gana +1 % de XP en el quinto desafío, +2 % en el décimo, y así hasta +20 % en el centésimo, donde se queda."
+        "step3": "Por ejemplo, si el aumento sube cada 5 desafíos aprobados seguidos, un 1 % por vez y con un tope de 20 %, el alumno gana +1 % de XP en el quinto desafío, +2 % en el décimo, y así hasta +20 % en el centésimo, donde se queda.",
+        "staff": "Suma uno por cada desafío distinto aprobado y vuelve a cero al desaprobar un intento; no depende de los días. Pasado el mínimo, otorga el bono."
       }
     },
     "common": {
@@ -19696,7 +19806,7 @@
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
       "design": "Diseño",
       "accentColor": "Color de la sección",
-      "accentColorReset": "Quitar el color de la sección",
+      "accentColorReset": "Quitar color",
       "collapsible": "Permitir plegar la sección",
       "collapsedByDefault": "Iniciar plegada",
       "showDescription": "Mostrar resumen",
@@ -23046,10 +23156,6 @@
         "enabled": "Activada",
         "disabled": "Desactivada",
         "enable": "Activar {{ name }}",
-        "save": "Guardar metas y rachas",
-        "saving": "Guardando metas y rachas…",
-        "saved": "Se guardó la configuración de metas y rachas.",
-        "discard": "Descartar cambios",
         "errorTitle": "No se pudo guardar o cargar la configuración"
       },
       "validation": {
@@ -24155,7 +24261,8 @@
     "help": {
       "title": "Corrección de preguntas abiertas",
       "step1": "Las respuestas abiertas están agrupadas por cuestionario. Al entrar se muestra una respuesta por vez, con su pregunta y los criterios de evaluación disponibles.",
-      "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas."
+      "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas.",
+      "staff": "Respuestas abiertas agrupadas por cuestionario; al entrar ves una por vez, con su pregunta y criterios. Las sugerencias de la IA solo las ves vos."
     },
     "title": "Corrección de preguntas abiertas",
     "expiredTitle": "Venció el plazo de corrección",
@@ -26709,13 +26816,15 @@
         "title": "Prerrequisitos de desbloqueo",
         "step1": "Los prerrequisitos son los nodos o unidades previas que el alumno debe completar antes de acceder a este contenido.",
         "step2": "Podés marcar elementos del mapa y definir si se exigen todos juntos o por caminos alternativos.",
-        "step3": "Si no asignás ningún requisito, el contenido queda desbloqueado automáticamente desde el inicio."
+        "step3": "Si no asignás ningún requisito, el contenido queda desbloqueado automáticamente desde el inicio.",
+        "staff": "Nodos o unidades que el alumno debe completar antes de acceder al contenido, todos o por caminos alternativos. Sin prerrequisitos, queda desbloqueado."
       },
       "combine": {
         "title": "Combinar condiciones",
         "step1": "Te permite armar estructuras lógicas avanzadas agrupando requisitos con operadores «Y» u «O».",
         "step2": "Es útil para crear bifurcaciones, por ejemplo exigir: Unidad 1 Y (Unidad 2 O Unidad 3).",
-        "step3": "Cada grupo creado puede incluir su propio requisito de nivel o experiencia mínima (XP)."
+        "step3": "Cada grupo creado puede incluir su propio requisito de nivel o experiencia mínima (XP).",
+        "staff": "Agrupa requisitos con «Y» u «O», por ejemplo: Unidad 1 Y (Unidad 2 O Unidad 3). Cada grupo puede tener su propio requisito de experiencia mínima (XP)."
       }
     }
   },
@@ -27272,13 +27381,15 @@
         "title": "Categorías",
         "step1": "Las categorías agrupan tus preguntas por tema. Cada pregunta puede tener hasta 20.",
         "step2": "Antes de escribir te mostramos las 4 que más usás. Escribí para buscar entre todas, sin importar tildes ni mayúsculas.",
-        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva."
+        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva.",
+        "staff": "Agrupan tus preguntas por tema (hasta 20 por pregunta). Escribí para buscar entre todas; cambiar solo las categorías no genera una versión nueva."
       },
       "draftVersion": {
         "title": "Versión",
         "step1": "Una versión es el conjunto de preguntas que generó la IA para este pedido.",
         "step2": "Para aprobarla no puede quedar ninguna pendiente y tiene que haber al menos una aprobada.",
-        "step3": "Una versión aprobada ya no cambia: para corregirla, abrí una versión nueva."
+        "step3": "Una versión aprobada ya no cambia: para corregirla, abrí una versión nueva.",
+        "staff": "Preguntas que generó la IA para este pedido. Para aprobarla no puede haber pendientes y debe haber una aprobada; aprobada, ya no cambia."
       },
       "draftImport": {
         "title": "Añadir al banco",
@@ -30712,25 +30823,29 @@
         "title": "Título del desafío",
         "step1": "El título del desafío es su nombre en el catálogo de desafíos.",
         "step2": "Un mismo desafío puede usarse en varios nodos y cursos, y cada nodo tiene su propio nombre.",
-        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre."
+        "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre.",
+        "staff": "Nombre del desafío en el catálogo; cada nodo tiene el suyo. Al crearlo, el nodo toma este título; al editar uno enlazado, el nodo conserva su nombre."
       },
       "catalog": {
         "title": "Catálogo de desafíos",
         "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
         "step2": "Un desafío empieza como borrador, necesita tener su contenido confirmado para publicarse y, si se elimina tras publicarse, pasa a archivado.",
-        "step3": "Desde las acciones de cada fila podés editarlo, consultar su historial de versiones, ver los intentos por cohorte o compartirlo en el catálogo compartido según su tipo y estado."
+        "step3": "Desde las acciones de cada fila podés editarlo, consultar su historial de versiones, ver los intentos por cohorte o compartirlo en el catálogo compartido según su tipo y estado.",
+        "staff": "Los desafíos teóricos y prácticos que gestionás. Empiezan como borrador, necesitan contenido confirmado para publicarse y, si se eliminan, pasan a archivado."
       },
       "challengeForm": {
         "title": "Formulario de creación del desafío",
         "step1": "Este formulario define las reglas generales, las fechas y los parámetros de evaluación de un desafío teórico o práctico.",
         "step2": "Al crearlo se guarda como borrador y, si luego editás un desafío existente, cada cambio confirmado genera una nueva versión.",
-        "step3": "Cuando un desafío está archivado o se abre en modo consulta, el formulario queda en solo lectura."
+        "step3": "Cuando un desafío está archivado o se abre en modo consulta, el formulario queda en solo lectura.",
+        "staff": "Define reglas generales, fechas y parámetros de evaluación del desafío. Se guarda como borrador; cada cambio confirmado en uno existente genera una versión."
       },
       "advancedSettings": {
         "title": "Configuración avanzada",
         "step1": "La configuración avanzada permite personalizar el tiempo por intento, la calificación, las recompensas, el uso de ítems, la asistencia de IA y la visibilidad de resultados.",
         "step2": "Todos estos bloques son opcionales: mientras no los modifiques, el desafío aplica los valores estándar de la plataforma.",
-        "step3": "Podés restablecer cualquier bloque a sus valores estándar de forma individual o desactivar el modo avanzado para volver todo al estándar."
+        "step3": "Podés restablecer cualquier bloque a sus valores estándar de forma individual o desactivar el modo avanzado para volver todo al estándar.",
+        "staff": "Personaliza tiempo por intento, calificación, recompensas, ítems, asistencia de IA y visibilidad. Es opcional: sin cambios, rige el estándar de la plataforma."
       },
       "myAttempts": {
         "title": "Mis intentos",
@@ -30742,19 +30857,22 @@
         "title": "Catálogo compartido",
         "step1": "El catálogo compartido reúne los desafíos que otros profesores publicaron para reutilizar en la plataforma, identificando su tipo y dificultad.",
         "step2": "Cada publicación muestra la versión congelada al momento de compartirse y permite abrir su vista previa de configuración y contenido según corresponda.",
-        "step3": "Al copiar un desafío se crea un borrador independiente en tu propio catálogo para que lo edites sin afectar el original."
+        "step3": "Al copiar un desafío se crea un borrador independiente en tu propio catálogo para que lo edites sin afectar el original.",
+        "staff": "Desafíos que otros profesores publicaron para reutilizar, en la versión congelada al compartirse. Al copiar uno se crea un borrador independiente en tu catálogo."
       },
       "marketplacePreviewQuestions": {
         "title": "Preguntas",
         "step1": "Son las preguntas visibles para el alumno en la versión compartida del desafío, con su tipo, puntaje y opciones.",
         "step2": "La vista previa muestra solo el enunciado y las opciones de respuesta, sin exponer las respuestas correctas.",
-        "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío."
+        "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío.",
+        "staff": "Preguntas que ve el alumno en la versión compartida, sin las respuestas correctas. Si el autor cambia el contenido, se ocultan hasta republicar."
       },
       "studentAttempts": {
         "title": "Intentos de alumnos",
         "step1": "Muestra el registro de todos los intentos iniciados y entregados por los estudiantes en este desafío.",
         "step2": "Detalla el resultado obtenido, el tiempo empleado, el número de intento y las fechas de apertura y entrega.",
-        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega."
+        "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega.",
+        "staff": "Registro de los intentos iniciados y entregados por los estudiantes: resultado, tiempo, número de intento y fechas. Se filtra por nombre o legajo y por estado."
       }
     }
   },
@@ -30788,46 +30906,54 @@
       "profile": {
         "title": "Perfil de ejecución",
         "step1": "El perfil es el entorno en el que se corren las pruebas de tu desafío.",
-        "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar."
+        "step2": "Define la imagen, los topes de tiempo y memoria y los tipos de prueba que podés agregar.",
+        "staff": "El entorno donde se corren las pruebas de tu desafío: define los topes de tiempo y memoria y los tipos de prueba que podés agregar."
       },
       "tests": {
         "title": "Pruebas",
         "step1": "Una prueba agrupa tests del desafío que se corrigen juntos y valen una parte de los 100 puntos.",
         "step2": "En cada entrega, el Sandbox corre las pruebas sobre el código del alumno y suma el puntaje que obtuvo en cada una.",
-        "step3": "Los pesos son relativos: el Sandbox los normaliza para que el total sea 100, así que no hace falta que sumen 100."
+        "step3": "Los pesos son relativos: el Sandbox los normaliza para que el total sea 100, así que no hace falta que sumen 100.",
+        "staff": "Una prueba agrupa tests del desafío que se corrigen juntos y valen parte de los 100 puntos. En cada entrega el Sandbox las corre y normaliza el puntaje a 100."
       },
       "scoring": {
         "title": "Modo de puntaje",
         "step1": "Proporcional: el alumno suma puntos según cuántos métodos de la prueba pasan. Si pasan 3 de 4, saca el 75 %.",
-        "step2": "Todo o nada: la prueba solo suma sus puntos si pasan todos los métodos."
+        "step2": "Todo o nada: la prueba solo suma sus puntos si pasan todos los métodos.",
+        "staff": "Proporcional: suma puntos según cuántos métodos de la prueba pasan (3 de 4 = 75 %). Todo o nada: solo suma sus puntos si pasan todos los métodos."
       },
       "visibility": {
         "title": "Qué ve el alumno",
         "step1": "Todo el detalle: ve cada método y si pasó o falló.",
         "step2": "Solo si pasó o falló: ve el resultado de la prueba, sin el detalle de cada método.",
-        "step3": "Solo el puntaje: ve cuántos puntos sacó. Sirve para pruebas que no querés que pueda adivinar."
+        "step3": "Solo el puntaje: ve cuántos puntos sacó. Sirve para pruebas que no querés que pueda adivinar.",
+        "staff": "Qué ve el alumno: el detalle de cada método, solo si la prueba pasó o falló, o solo el puntaje (útil para pruebas que no querés que pueda adivinar)."
       },
       "id": {
         "title": "ID",
         "step1": "El ID identifica la prueba en el grading.yml y en el resultado de cada entrega.",
-        "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo."
+        "step2": "Tiene que ser único entre las pruebas y usar solo letras, números, punto, guion o guion bajo.",
+        "staff": "Identifica la prueba en el grading.yml y en el resultado de cada entrega. Tiene que ser único y usar solo letras, números, punto, guion o guion bajo."
       },
       "classMethods": {
         "title": "Clase de test y métodos",
         "step1": "La clase de test es una clase de los tests privados de la plantilla del desafío.",
         "step2": "En «Métodos» indicás cuáles de esa clase cuentan para esta prueba.",
-        "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano."
+        "step3": "Si la clase no aparece en la lista, podés escribir su nombre a mano.",
+        "staff": "La clase de test es una de las pruebas privadas de la plantilla del desafío. En «Métodos» elegís cuáles cuentan; si no aparece en la lista, escribí su nombre."
       },
       "limits": {
         "title": "Límites de ejecución",
         "step1": "Son el tiempo y la memoria máximos que tiene cada corrida de las pruebas.",
-        "step2": "Elegí uno de los valores predefinidos o escribí el tuyo, hasta el tope que permite el perfil."
+        "step2": "Elegí uno de los valores predefinidos o escribí el tuyo, hasta el tope que permite el perfil.",
+        "staff": "El tiempo y la memoria máximos de cada corrida de las pruebas. Elegí un valor predefinido o escribí el tuyo, hasta el tope que permite el perfil."
       },
       "target": {
         "title": "Destino de ejecución",
         "step1": "Es el CI donde se corren las pruebas de este desafío: Jenkins o GitHub Actions.",
         "step2": "Si no elegís uno, se usa el destino por defecto.",
-        "step3": "Se puede cambiar hasta que haya entregas reales de alumnos; después queda fijo."
+        "step3": "Se puede cambiar hasta que haya entregas reales de alumnos; después queda fijo.",
+        "staff": "Dónde se corren las pruebas del desafío: Jenkins o GitHub Actions. Si no elegís, se usa el destino por defecto; se puede cambiar hasta que haya entregas reales."
       }
     },
     "timeout": "Límite de tiempo",
@@ -31695,13 +31821,15 @@
       "community": {
         "title": "Comunidad",
         "step1": "La comunidad de la cohorte es el espacio de intercambio y consulta entre alumnos y docentes del curso.",
-        "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia."
+        "step2": "Podés participar en los foros oficiales, hacer preguntas y compartir soluciones respetando las normas de convivencia.",
+        "staff": "El espacio de intercambio y consulta entre alumnos y docentes del curso: foros oficiales, preguntas y soluciones compartidas."
       },
       "moderators": {
         "title": "Moderadores",
         "step1": "Un moderador es un alumno de la cohorte al que el equipo docente le da permisos para ayudar a cuidar la comunidad.",
         "step2": "Puede ocultar y restaurar contenido, resolver reportes, cerrar preguntas, marcarlas como duplicadas y corregir títulos y etiquetas.",
-        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial."
+        "step3": "No puede asignar otros moderadores ni dar el sello oficial; su designación puede vencer o revocarse y queda en el historial.",
+        "staff": "Alumno de la cohorte al que el equipo docente da permisos para cuidar la comunidad: oculta contenido, resuelve reportes y cierra preguntas."
       },
       "answers": {
         "title": "Respuestas de la comunidad",
@@ -31721,13 +31849,15 @@
         "title": "Reportes",
         "step1": "Cada reporte señala una pregunta, respuesta o comentario que alguien de la cohorte considera inapropiado, con su motivo.",
         "step2": "La flecha a la izquierda de cada fila despliega el detalle: el contenido completo, la descripción del reporte, el estado, el autor y, si ya se decidió, quién lo revisó, cuándo y por qué.",
-        "step3": "Desde el menú ⋮ podés ver el hilo, ocultar el contenido, restaurarlo o rechazar el reporte; ocultar y restaurar quedan registrados en Auditoría."
+        "step3": "Desde el menú ⋮ podés ver el hilo, ocultar el contenido, restaurarlo o rechazar el reporte; ocultar y restaurar quedan registrados en Auditoría.",
+        "staff": "Cada reporte señala contenido inapropiado, con su motivo. Desde el menú ⋮ podés ver el hilo, ocultar o restaurar el contenido, o rechazar el reporte."
       },
       "audit": {
         "title": "Auditoría",
         "step1": "Cada acción de moderación sobre el contenido (ocultar, restaurar, cerrar, bloquear, destacar o editar) queda registrada y no se puede borrar.",
         "step2": "Muestra quién la hizo, con qué rol, si actuó como alumno moderador y el motivo que escribió.",
-        "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no."
+        "step3": "La ven docentes, gestores y administradores; los alumnos moderadores no.",
+        "staff": "Cada acción de moderación queda registrada y no se borra: quién la hizo, con qué rol y el motivo. La ven docentes, gestores y administradores."
       },
       "forums": {
         "title": "Gestión de foros",
@@ -38235,7 +38365,7 @@
           "csharp": "Lenguaje del servidor de .NET; puede llevar un frontend cuando la plataforma lo publica.",
           "angular": "Interfaz web en TypeScript; necesita un backend que la sirva.",
           "h2": "Base de datos en memoria para una aplicación Java.",
-          "sql-query": "Desafío de consulta: es la tecnología de la modalidad «Consulta SQL» y se elige sola."
+          "sql-query": "Desafío de consulta: es la tecnología de la modalidad «Consulta SQL» y se elige sin otras tecnologías."
         },
         "inlineTechnologies": {
           "default": "Lenguaje del archivo que el alumno lee; no se ejecuta.",
