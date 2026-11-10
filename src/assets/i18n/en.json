@@ -7073,7 +7073,7 @@
       "coinsMultiplierHint": "For example, 1.5 gives 50% more coins. Up to x10.",
       "pricePlaceholder": "E.g. {{ n }}",
       "tips": {
-        "where": "Which challenges the shield works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. No exams: any challenge that is not an exam.",
+        "where": "Which challenges the item works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. Exams are chosen separately.",
         "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By exam attempt: it multiplies in the next exams the student takes, as many as the attempts you set.",
         "rule": "Used up on every attempt: each exam taken uses one attempt, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
       }

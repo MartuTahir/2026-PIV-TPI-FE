@@ -7073,7 +7073,7 @@
       "coinsMultiplierHint": "Por ejemplo 1.5 da 50% más de monedas. Hasta x10.",
       "pricePlaceholder": "Ej. {{ n }}",
       "tips": {
-        "where": "En qué desafíos funciona el escudo. Todos los desafíos: teóricos y prácticos. Solo teóricos o Solo prácticos: únicamente ese tipo. Sin exámenes: en cualquier desafío que no sea un examen.",
+        "where": "En qué desafíos funciona el ítem. Todos los desafíos: teóricos y prácticos. Solo teóricos o Solo prácticos: únicamente ese tipo. Los exámenes se eligen aparte.",
         "boostMode": "Por tiempo: multiplica durante los minutos que configures, desde que el alumno lo activa. Por intento de examen: multiplica en los próximos exámenes que rinda, tantos como intentos configures.",
         "rule": "Se gasta en cada intento: cada examen que rinde descuenta un intento, apruebe o no. Solo se gasta si el alumno aprueba: si desaprueba, conserva el intento para el próximo."
       }
