@@ -332,6 +332,45 @@ function parseAmount(raw: string): number | undefined {
                     />
                   </div>
 
+                  @if (selectedTemplateItemType()) {
+                    <!-- The item is named and described first, then its mechanics. -->
+                    <div class="tip-field wide">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.customName' | t"
+                      />
+                      <generic-input
+                        [maxlength]="maxTitleLength"
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [labelHidden]="true"
+                        [placeholder]="rewardPreview()?.name ?? ''"
+                        [error]="fieldError('rewardCustomName')"
+                        [hint]="
+                          hasContributions()
+                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                            : ''
+                        "
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardCustomName"
+                      />
+                    </div>
+                    <generic-textarea
+                      [rows]="2"
+                      [maxLength]="maxDescriptionLength"
+                      [showCount]="true"
+                      [label]="'marketplace.goals.manage.form.customDescription' | t"
+                      [placeholder]="templateDescription()"
+                      [error]="fieldError('rewardCustomDescription')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.tips.customDescription' | t)
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardCustomDescription"
+                    />
+                  }
+
                   @if (selectedTemplateItemType() === 'SHIELD') {
                     <div class="tip-field">
                       <app-field-tip
@@ -447,44 +486,6 @@ function parseAmount(raw: string): number | undefined {
                       "
                       [disabled]="submitting() || hasContributions()"
                       [(checked)]="rewardUsableInExams"
-                    />
-                  }
-                  @if (selectedTemplateItemType()) {
-                    <!-- The whole item is set up here: its name and description too. -->
-                    <div class="tip-field">
-                      <app-field-tip
-                        [label]="'marketplace.goals.manage.form.customName' | t"
-                        [tip]="'marketplace.goals.manage.form.tips.customName' | t"
-                      />
-                      <generic-input
-                        [maxlength]="maxTitleLength"
-                        [label]="'marketplace.goals.manage.form.customName' | t"
-                        [labelHidden]="true"
-                        [placeholder]="rewardPreview()?.name ?? ''"
-                        [error]="fieldError('rewardCustomName')"
-                        [hint]="
-                          hasContributions()
-                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                            : ''
-                        "
-                        [disabled]="submitting() || hasContributions()"
-                        [(value)]="rewardCustomName"
-                      />
-                    </div>
-                    <generic-textarea
-                      [rows]="2"
-                      [maxLength]="maxDescriptionLength"
-                      [showCount]="true"
-                      [label]="'marketplace.goals.manage.form.customDescription' | t"
-                      [placeholder]="templateDescription()"
-                      [error]="fieldError('rewardCustomDescription')"
-                      [hint]="
-                        hasContributions()
-                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ('marketplace.goals.manage.form.tips.customDescription' | t)
-                      "
-                      [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardCustomDescription"
                     />
                   }
                 }
