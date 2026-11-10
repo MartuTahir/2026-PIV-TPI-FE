@@ -2459,8 +2459,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setNodeEvaluator(value: boolean): void {
+    // A theoretical challenge has no tutor role to inherit: only the corrector can be turned on.
+    const tutor: AiRole[] = this.type() === 'THEORETICAL' ? [] : ['TUTOR'];
     const roles = new Set(
-      this.nodeAiRoles() ?? (this.form.aiEvaluator() ? ['TUTOR', 'CORRECTOR'] : ['TUTOR']),
+      this.nodeAiRoles() ?? (this.form.aiEvaluator() ? [...tutor, 'CORRECTOR'] : tutor),
     );
     if (value) roles.add('CORRECTOR');
     else roles.delete('CORRECTOR');

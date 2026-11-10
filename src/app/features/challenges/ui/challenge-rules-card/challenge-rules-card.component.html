@@ -218,12 +218,14 @@
             role="group"
             [attr.aria-label]="'challengeCreate.rules.aiGroupLabel' | t"
           >
-            <generic-switch
-              [label]="'challengeCreate.rules.aiTutor' | t"
-              [checked]="aiUses().includes('tutor')"
-              [disabled]="aiDisabled() || fieldDisabled('ai')"
-              (checkedChange)="setAiUse('tutor', $event)"
-            />
+            @if (tutorAvailable()) {
+              <generic-switch
+                [label]="'challengeCreate.rules.aiTutor' | t"
+                [checked]="aiUses().includes('tutor')"
+                [disabled]="aiDisabled() || fieldDisabled('ai')"
+                (checkedChange)="setAiUse('tutor', $event)"
+              />
+            }
             <generic-switch
               [label]="'challengeCreate.rules.aiEvaluator' | t"
               [checked]="aiUses().includes('evaluator')"

@@ -260,6 +260,51 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().gradingMode).toBe('AUTOMATIC');
   });
 
+  describe('AI tutor in a theoretical challenge', () => {
+    const open = (): HTMLElement => {
+      fixture.componentRef.setInput('type', 'THEORETICAL');
+      fixture.componentRef.setInput('aiSwitches', true);
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.componentRef.setInput('evaluatorAvailable', true);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('offers only the evaluator, because the challenge has no tutor to turn on', () => {
+      const host = open();
+
+      expect(host.querySelectorAll('.ai-switches generic-switch').length).toBe(1);
+      expect(host.textContent).not.toContain('Tutor');
+    });
+
+    it('never keeps the tutor on, even if the settings arrive with it', () => {
+      fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
+      open();
+      TestBed.tick();
+
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiUses()).not.toContain('tutor');
+    });
+
+    it('ignores a request to turn the tutor on, and still lets the evaluator through', () => {
+      open();
+      component.setAiUses(['tutor', 'evaluator']);
+
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(true);
+    });
+
+    it('keeps the tutor for a practical challenge', () => {
+      fixture.componentRef.setInput('aiSwitches', true);
+      fixture.componentRef.setInput('aiPermission', 'allowed');
+      fixture.detectChanges();
+
+      expect(component.tutorAvailable()).toBe(true);
+      component.setAiUse('tutor', true);
+      expect(component.settings().llmAllowed).toBe(true);
+    });
+  });
+
   it('allows empty settings without reporting an error', () => {
     fixture.componentRef.setInput(
       'settings',
