@@ -406,7 +406,13 @@
                   <span class="summary-resource-label">
                     {{ 'attemptResult.reward.xpLabel' | t }}
                   </span>
-                  <span>{{ 'attemptResult.reward.xp.none' | t }}</span>
+                  <span>
+                    @if (current()?.rewardsSuppressionReason === 'ALREADY_APPROVED') {
+                      {{ 'attemptResult.reward.xp.alreadyApproved' | t }}
+                    } @else {
+                      {{ 'attemptResult.reward.xp.none' | t }}
+                    }
+                  </span>
                 </div>
               </div>
             }
