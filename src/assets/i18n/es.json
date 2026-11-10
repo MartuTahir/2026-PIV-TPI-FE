@@ -19805,7 +19805,7 @@
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
       "design": "Diseño",
       "accentColor": "Color de la sección",
-      "accentColorReset": "Quitar el color de la sección",
+      "accentColorReset": "Quitar color",
       "collapsible": "Permitir plegar la sección",
       "collapsedByDefault": "Iniciar plegada",
       "showDescription": "Mostrar resumen",
@@ -23155,10 +23155,6 @@
         "enabled": "Activada",
         "disabled": "Desactivada",
         "enable": "Activar {{ name }}",
-        "save": "Guardar metas y rachas",
-        "saving": "Guardando metas y rachas…",
-        "saved": "Se guardó la configuración de metas y rachas.",
-        "discard": "Descartar cambios",
         "errorTitle": "No se pudo guardar o cargar la configuración"
       },
       "validation": {

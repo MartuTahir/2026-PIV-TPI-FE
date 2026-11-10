@@ -19805,7 +19805,7 @@
       "presentationHint": "Look and behavior of the block inside the course.",
       "design": "Layout",
       "accentColor": "Section color",
-      "accentColorReset": "Remove the section color",
+      "accentColorReset": "Remove color",
       "collapsible": "Allow collapsing the section",
       "collapsedByDefault": "Start collapsed",
       "showDescription": "Show summary",
@@ -23155,10 +23155,6 @@
         "enabled": "Enabled",
         "disabled": "Disabled",
         "enable": "Enable {{ name }}",
-        "save": "Save goals and streaks",
-        "saving": "Saving goals and streaks…",
-        "saved": "Goal and streak settings saved.",
-        "discard": "Discard changes",
         "errorTitle": "Could not save or load streak settings"
       },
       "validation": {

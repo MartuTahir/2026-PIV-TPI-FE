@@ -5,7 +5,6 @@ import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -26,7 +25,6 @@ describe('CohortStreakSettingsPanelComponent', () => {
   let saveStreaks: ReturnType<typeof vi.fn>;
   let streakReload: ReturnType<typeof vi.fn>;
   let requestedIds: (string | undefined)[];
-  let mayConfigure: ReturnType<typeof signal<boolean>>;
 
   const cohort: CourseCohortDetail = {
     id: 'cohort-1',
@@ -65,18 +63,10 @@ describe('CohortStreakSettingsPanelComponent', () => {
     streakReload = vi.fn();
     saveStreaks = vi.fn(() => of(streakSettingsFixture()));
     requestedIds = [];
-    mayConfigure = signal(true);
     await TestBed.configureTestingModule({
       imports: [CohortStreakSettingsPanelComponent],
       providers: [
         provideSpanishI18n(),
-        {
-          provide: PermissionsService,
-          useValue: {
-            can: (capability: string): boolean =>
-              capability === 'configureCohortParameters' && mayConfigure(),
-          },
-        },
         {
           provide: CourseStreaksService,
           useValue: {
@@ -117,21 +107,27 @@ describe('CohortStreakSettingsPanelComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('saves the complete streak configuration and reports it', () => {
+  function saveDraft(): string[] {
+    const results: string[] = [];
+    component.saveDraft().subscribe(message => results.push(message));
+    return results;
+  }
+
+  it('saves the complete streak configuration when the save bar asks', () => {
     const settings = streakSettingsFixture();
     settings.dailyGoal.enabled = true;
     saveStreaks.mockReturnValueOnce(of(settings));
 
     editor()!.updateEnabled('dailyGoal', true);
     expect(component.dirty()).toBe(true);
-    editor()!.submit();
+    const results = saveDraft();
     fixture.detectChanges();
 
     expect(saveStreaks).toHaveBeenCalledWith('cohort-1', settings);
+    expect(results).toEqual(['']);
     expect(component.settings()).toEqual(settings);
     expect(editor()!.dirty()).toBe(false);
     expect(component.dirty()).toBe(false);
-    expect(text()).toContain(es.t('courses.streaks.settings.saved'));
   });
 
   it('reflects the complete settings returned by the server after a successful save', () => {
@@ -139,45 +135,53 @@ describe('CohortStreakSettingsPanelComponent', () => {
     saveStreaks.mockReturnValueOnce(of(savedSettings));
 
     editor()!.updateEnabled('dailyGoal', true);
-    editor()!.submit();
+    saveDraft();
     fixture.detectChanges();
 
     expect(component.settings()).toEqual(savedSettings);
     expect(editor()!.draft().timezone).toBe('UTC');
-    expect(component.saved()).toBe(true);
   });
 
-  it('clears the saved status as soon as the draft changes again', () => {
+  it('sends nothing while there are no changes', () => {
+    expect(saveDraft()).toEqual(['']);
+    expect(saveStreaks).not.toHaveBeenCalled();
+  });
+
+  it('discards the draft', () => {
     editor()!.updateEnabled('dailyGoal', true);
-    editor()!.submit();
-    fixture.detectChanges();
-    expect(component.saved()).toBe(true);
+    component.discard();
 
-    editor()!.updateEnabled('dailyGoal', false);
-    fixture.detectChanges();
-
-    expect(component.saved()).toBe(false);
-    expect(text()).not.toContain(es.t('courses.streaks.settings.saved'));
+    expect(component.dirty()).toBe(false);
   });
 
-  it('retains the draft after a failed save and maps 400, 403 and 404 safely', () => {
-    const settings = streakSettingsFixture();
+  it('reports an invalid draft and marks its fields', () => {
+    editor()!.updateNumber('dailyGoal', 'targetChallenges', '');
+    expect(component.invalid()).toBe(true);
+
+    component.showErrors();
+
+    expect(editor()!.submitted()).toBe(true);
+  });
+
+  it('keeps the draft after a failed save and maps 400, 403 and 404 safely', () => {
+    editor()!.updateEnabled('dailyGoal', true);
     for (const status of [400, 403, 404]) {
       saveStreaks.mockReturnValueOnce(
         throwError(
           () => new HttpErrorResponse({ status, error: { detail: 'Private backend detail' } }),
         ),
       );
-      component.save(settings);
+      const [message] = saveDraft();
       expect(component.saving()).toBe(false);
-      expect(component.mutationError()).toBe(
+      expect(message).toBe(
         es.t(
           `courses.streaks.errors.${status === 400 ? 'invalid' : status === 403 ? 'forbidden' : 'notFound'}`,
         ),
       );
-      expect(component.mutationError()).not.toContain('Private backend detail');
+      expect(message).not.toContain('Private backend detail');
     }
-    expect(component.settings()).toEqual(settings);
+    expect(component.dirty()).toBe(true);
+    expect(component.settings()).toEqual(streakSettingsFixture());
   });
 
   it('shows a failed load without reading an errored resource and offers a retry only when it helps', () => {
@@ -193,35 +197,23 @@ describe('CohortStreakSettingsPanelComponent', () => {
     expect(component.retryAllowed()).toBe(true);
   });
 
-  it('does not read the settings without permission to configure streaks', () => {
-    mayConfigure.set(false);
-    fixture = TestBed.createComponent(CohortStreakSettingsPanelComponent);
-    fixture.detectChanges();
-
-    expect(requestedIds.at(-1)).toBeUndefined();
-  });
-
-  it('shows the settings read-only to a professor without write access and explains why', () => {
+  it('shows the settings read-only to a professor without write access', () => {
     withMembership(false);
     fixture.detectChanges();
 
     expect(editor()!.readOnly()).toBe(true);
-    expect(text()).toContain(es.t('courses.settings.readOnlyAccess'));
   });
 
-  it('blocks writes for archived cohorts, read-only teachers, missing permission and invalid payloads', () => {
-    const settings = streakSettingsFixture();
+  it('blocks writes for archived cohorts, read-only teachers and invalid drafts', () => {
+    editor()!.updateEnabled('dailyGoal', true);
     facade.setCohort({ ...cohort, status: 'ARCHIVED' });
-    component.save(settings);
+    saveDraft();
     facade.setCohort(cohort);
     withMembership(false);
-    component.save(settings);
+    saveDraft();
     withMembership(true);
-    mayConfigure.set(false);
-    component.save(settings);
-    mayConfigure.set(true);
-    settings.dailyGoal.targetChallenges = 0;
-    component.save(settings);
+    editor()!.updateNumber('dailyGoal', 'targetChallenges', '');
+    saveDraft();
 
     expect(saveStreaks).not.toHaveBeenCalled();
   });
@@ -231,9 +223,9 @@ describe('CohortStreakSettingsPanelComponent', () => {
     saveStreaks.mockReturnValueOnce(pending);
 
     editor()!.updateEnabled('dailyGoal', true);
-    component.save(streakSettingsFixture());
+    saveDraft();
     fixture.detectChanges();
-    component.save(streakSettingsFixture());
+    saveDraft();
 
     expect(saveStreaks).toHaveBeenCalledTimes(1);
     expect(editor()!.saving()).toBe(true);
@@ -248,13 +240,12 @@ describe('CohortStreakSettingsPanelComponent', () => {
     const pending = new Subject<CohortStreakSettings>();
     saveStreaks.mockReturnValueOnce(pending);
 
-    component.save(streakSettingsFixture());
+    editor()!.updateEnabled('dailyGoal', true);
+    saveDraft();
     expect(pending.observed).toBe(true);
     fixture.destroy();
 
     expect(pending.observed).toBe(false);
-    pending.next({ ...streakSettingsFixture(), timezone: 'UTC' });
-    expect(component.saved()).toBe(false);
     expect(component.saving()).toBe(false);
   });
 
@@ -262,11 +253,12 @@ describe('CohortStreakSettingsPanelComponent', () => {
     const pending = new Subject<CohortStreakSettings>();
     saveStreaks.mockReturnValueOnce(pending);
 
-    component.save(streakSettingsFixture());
+    editor()!.updateEnabled('dailyGoal', true);
+    saveDraft();
     facade.setCohort({ ...cohort, id: 'cohort-2' });
     pending.next({ ...streakSettingsFixture(), timezone: 'UTC' });
     pending.complete();
 
-    expect(component.saved()).toBe(false);
+    expect(component.settings()?.timezone).not.toBe('UTC');
   });
 });
