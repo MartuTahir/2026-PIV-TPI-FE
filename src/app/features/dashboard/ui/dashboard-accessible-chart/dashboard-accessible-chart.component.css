@@ -43,7 +43,7 @@
 
 .horizontal-bar-item {
   display: grid;
-  grid-template-columns: minmax(4.5rem, 7.5rem) 1fr minmax(6.5rem, 8.5rem);
+  grid-template-columns: minmax(6.5rem, 11rem) 1fr minmax(3rem, auto);
   align-items: center;
   gap: var(--space-3);
 }

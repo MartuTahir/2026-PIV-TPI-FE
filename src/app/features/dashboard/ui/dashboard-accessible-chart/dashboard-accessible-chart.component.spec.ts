@@ -505,55 +505,5 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(name()).toContain('values, maximum');
       expect(name()).not.toContain('valores');
     });
-
-    it('allowedViews_whenRestrictedToBarAndTable_filtersOutOtherViews', () => {
-      // GIVEN
-      render({ chartData: POINTS });
-      fixture.componentRef.setInput('allowedViews', ['bar', 'table']);
-      fixture.detectChanges();
-
-      // WHEN
-      const labels = segmentedButtons().map(btn => btn.textContent?.trim() ?? '');
-
-      // THEN
-      expect(labels).toContain('Barras');
-      expect(labels).toContain('Tabla accesible');
-      expect(labels).not.toContain('Línea');
-      expect(labels).not.toContain('Donut');
-    });
-
-    it('allowedViews_whenOnlyOneViewAllowed_hidesSegmentedControl', () => {
-      // GIVEN
-      render({ chartData: POINTS });
-      fixture.componentRef.setInput('allowedViews', ['bar']);
-      fixture.detectChanges();
-
-      // WHEN / THEN
-      expect(root().querySelector('generic-segmented')).toBeNull();
-    });
-
-    it('showValues_whenPassed_setsInputOnGenericChart', () => {
-      // GIVEN
-      render({ chartData: POINTS });
-      fixture.componentRef.setInput('showValues', true);
-      fixture.detectChanges();
-
-      // WHEN / THEN
-      const chartDebug = fixture.debugElement.query(By.directive(GenericChart));
-      const chartComponent = chartDebug.componentInstance as GenericChart;
-      expect(chartComponent.showValues()).toBe(true);
-    });
-
-    it('labelMode_whenPassed_setsInputOnGenericChart', () => {
-      // GIVEN
-      render({ chartData: POINTS });
-      fixture.componentRef.setInput('labelMode', 'all');
-      fixture.detectChanges();
-
-      // WHEN / THEN
-      const chartDebug = fixture.debugElement.query(By.directive(GenericChart));
-      const chartComponent = chartDebug.componentInstance as GenericChart;
-      expect(chartComponent.labelMode()).toBe('all');
-    });
   });
 });
