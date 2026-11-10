@@ -4,44 +4,18 @@ import { Observable, catchError, defer, map, of } from 'rxjs';
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
+import {
+  STUDENT_PET_ENDPOINT,
+  normalizeStudentPetResponse,
+  type StudentPetColor,
+  type StudentPetId,
+  type StudentPetResponse,
+} from '../../../../core/roadmap/student-pet.contract';
 
-/**
- * The pets a student can have, the closed list of roadmap (Tema 10): the ids of
- * `GET /api/roadmap/.../students/me/pet`. The catalog belongs to roadmap: it
- * must match theirs. `DEMON` is the flying demon and `DEMON_WALK` the one that
- * walks; `OVNI` is the flying saucer and `ALIEN` the biped. Roadmap stores the id of its
- * 3D catalog (`ovni`, `demon_walk`...) and sends it in capitals.
- */
-export const PET_KINDS = [
-  'DRONE',
-  'CHICKEN',
-  'ROBOT',
-  'ROBOT_V2',
-  'PENGUIN',
-  'FOX',
-  'BAT',
-  'GHOST',
-  'DEMON',
-  'DEMON_WALK',
-  'ALIEN',
-  'OVNI',
-  'OWL',
-  'ALPAKING',
-  'DRAGON',
-  'CACTORO',
-  'NINJA',
-  'SNOWMAN',
-  'YETI',
-  'ZOMBIE',
-] as const;
-
-export type PetKind = (typeof PET_KINDS)[number];
+export type PetKind = StudentPetId;
 
 /** The only two variants roadmap admits, and only for the chicken and the robot. */
-export type PetColor = 'A' | 'B';
-
-/** The pets that have a variant to choose; the rest never carry a color. */
-const PETS_WITH_COLOR: readonly PetKind[] = ['CHICKEN', 'ROBOT'];
+export type PetColor = StudentPetColor;
 
 /** The student's pet: which one and, when it has variants, its color. */
 export interface StudentPet {
@@ -51,15 +25,6 @@ export interface StudentPet {
 
 /** The pet of a student who has not chosen one, as roadmap defaults it. */
 export const DEFAULT_PET: StudentPet = { kind: 'DRONE' };
-
-/**
- * The `data` of `GET /api/roadmap/courses/{courseId}/students/me/pet` and of the global one: Roadmap
- * wraps every successful response in `{ data, message, success, timestamp }`.
- */
-export interface StudentPetResponse {
-  pet: string | null;
-  color: string | null;
-}
 
 /**
  * The pet a test attempt plays with, from its `?devPet=` query: `PENGUIN`, `CHICKEN:B` for a
@@ -82,20 +47,6 @@ export const devPetFrom = (value: string | null): StudentPet | null => {
 export const coursePetEndpoint = (courseId: string): string =>
   `/roadmap/courses/${courseId}/students/me/pet`;
 
-/** API path of the student's most recently saved pet, for when the course is unknown. */
-export const GLOBAL_PET_ENDPOINT = '/roadmap/students/me/pet';
-
-/**
- * The id of a pet as the front compares it: trimmed and in capitals, so a stray space or the
- * lowercase of roadmap's 3D catalog (`demon_walk`) still finds its pet.
- * @param value the `pet` of the response
- * @returns the id; `UFO`, how the saucer was first called, is roadmap's `OVNI`
- */
-const petIdOf = (value: string | null | undefined): string | undefined => {
-  const id = value?.trim().toUpperCase();
-  return id === 'UFO' ? 'OVNI' : id;
-};
-
 /** What roadmap sends for a student who picked "Ninguna". */
 const NO_PET = 'NONE';
 
@@ -105,12 +56,8 @@ const NO_PET = 'NONE';
  * @returns the pet; the default one when there is none or its id is unknown
  */
 export const petFromResponse = (response: StudentPetResponse | null): StudentPet => {
-  const sent = petIdOf(response?.pet);
-  const kind = PET_KINDS.find(candidate => candidate === sent);
-  if (!kind) return DEFAULT_PET;
-  if (!PETS_WITH_COLOR.includes(kind)) return { kind };
-  // A pet with variants and no (or an unknown) color shows variant A.
-  return { kind, color: response?.color === 'B' ? 'B' : 'A' };
+  const pet = normalizeStudentPetResponse(response);
+  return pet ? { kind: pet.id, ...(pet.color ? { color: pet.color } : {}) } : DEFAULT_PET;
 };
 
 /**
@@ -136,7 +83,7 @@ export class StudentPetService {
   load(courseId: string | null): Observable<void> {
     return defer(() => {
       this.current.set(DEFAULT_PET);
-      const endpoint = courseId ? coursePetEndpoint(courseId) : GLOBAL_PET_ENDPOINT;
+      const endpoint = courseId ? coursePetEndpoint(courseId) : STUDENT_PET_ENDPOINT;
       // A failure plays the default pet (catchError below): no toast.
       return this.http
         .get<ApiResponse<StudentPetResponse>>(endpoint, { context: skipErrorToast() })
@@ -151,8 +98,8 @@ export class StudentPetService {
           map(response => {
             const data = response?.data ?? null;
             const pet = petFromResponse(data);
-            const sent = petIdOf(data?.pet);
-            if (sent && sent !== NO_PET && sent !== pet.kind) {
+            const sent = data?.pet?.trim();
+            if (sent && sent.toUpperCase() !== NO_PET && !normalizeStudentPetResponse(data)) {
               this.logger.warn('Roadmap sent a pet the arcade cannot draw: the default one plays', {
                 courseId,
                 pet: data?.pet,

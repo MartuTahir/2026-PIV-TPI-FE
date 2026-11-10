@@ -9,7 +9,8 @@ import {
 } from '../../data-access/attempt-settlement.service';
 import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
-import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
+import { StudentPet } from '../../data-access/student-pet';
+import { STUDENT_PET_IDS } from '../../../../../core/roadmap/student-pet.contract';
 import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
 import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
@@ -950,7 +951,7 @@ describe('ArcadeWalkwayComponent', () => {
     });
 
     it('draws every pet roadmap offers', () => {
-      for (const kind of PET_KINDS) {
+      for (const kind of STUDENT_PET_IDS) {
         const image = renderWith({ kind }).querySelector<HTMLElement>('.player .sprite')?.style
           .backgroundImage;
         expect(image).toContain(PET_ART[kind]!.idle.image);
@@ -980,7 +981,7 @@ describe('ArcadeWalkwayComponent', () => {
       walkway = fixture.componentInstance;
       const host = fixture.nativeElement as HTMLElement;
       const variants: StudentPet[] = [
-        ...PET_KINDS.map(kind => ({ kind })),
+        ...STUDENT_PET_IDS.map(kind => ({ kind })),
         { kind: 'CHICKEN', color: 'B' },
         { kind: 'ROBOT', color: 'B' },
       ];
