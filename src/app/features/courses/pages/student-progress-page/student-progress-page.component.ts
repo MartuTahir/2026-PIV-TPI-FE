@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { forkJoin, map, of } from 'rxjs';
 
@@ -38,7 +38,9 @@ import {
   dayInStudentZone,
   lastIsoWeeksRange,
   parseIsoWeek,
+  XpWeekRange,
 } from '../../data-access/cohort-xp-weeks';
+import { XpPeriodUnit, getQueryRangeForSelection } from '../../data-access/cohort-xp-filter';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { courseStreakBlocks } from '../../data-access/course-streaks.view';
@@ -72,6 +74,7 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
         [cohortStartDate]="cohortStartDate()"
         [chartType]="'bar-horizontal'"
         [forbidden]="xpForbidden()"
+        (filterRangeChange)="onXpFilterChange($event)"
         (retry)="xpRead.reload()"
       />
       <app-course-streak-progress
@@ -238,16 +241,26 @@ export class StudentProgressPageComponent {
     return this.facade.cohort()?.startDate;
   });
 
-  /** Weeks the personal XP series covers. */
+  /** Weeks the personal XP series covers for fixed weekly view and weekXp. */
   private readonly xpRange = lastIsoWeeksRange(dayInStudentZone());
 
-  /** Weekly XP of the student (Roadmap). */
+  /** Dynamic query range determined by the period and range filters. */
+  private readonly dynamicRange = signal<XpWeekRange>(
+    getQueryRangeForSelection('week', '1', dayInStudentZone()),
+  );
+
+  onXpFilterChange(event: { unit: XpPeriodUnit; target: string }): void {
+    const range = getQueryRangeForSelection(event.unit, event.target, dayInStudentZone());
+    this.dynamicRange.set(range);
+  }
+
+  /** Weekly XP of the student (Roadmap), driven by the selected filter range. */
   readonly xpRead = inject(CohortDashboardStudentService).xpTimelineResource(
     () => {
       const ref = this.progressRef();
       return ref ? { cohortId: ref.courseId, studentId: ref.studentId } : undefined;
     },
-    () => this.xpRange,
+    () => this.dynamicRange(),
   );
 
   /** A 4xx other than 403 (a student without an active enrolment) is an empty series, not a failure. */

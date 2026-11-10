@@ -1,4 +1,4 @@
-@if (state() === 'error') {
+@if (!showFilters() && state() === 'error') {
   @if (forbidden()) {
     <app-error-state
       [title]="'dashboards.course.summary.xp.forbidden.title' | t"
@@ -41,22 +41,25 @@
       </div>
     }
 
-    @if (drillDownYear(); as year) {
-      <div class="drilldown-bar">
-        <generic-button variant="secondary" size="sm" (clicked)="clearDrillDown()">
-          &larr; {{ 'dashboards.course.summary.xp.own.backToYears' | t }}
-        </generic-button>
-        <span class="drilldown-title">
-          {{ 'dashboards.course.summary.xp.own.drillDownCaption' | t: { year: '' + year } }}
-        </span>
-      </div>
-    }
-
-    @if (periodParams(); as period) {
+    @if (state() === 'error') {
+      @if (forbidden()) {
+        <app-error-state
+          [title]="'dashboards.course.summary.xp.forbidden.title' | t"
+          [description]="'dashboards.course.summary.xp.forbidden.description' | t"
+        />
+      } @else {
+        <app-error-state
+          [title]="'dashboards.course.summary.xp.error.title' | t"
+          [description]="'dashboards.course.summary.xp.error.description' | t"
+          [retryLabel]="'common.actions.retry' | t"
+          (retry)="retry.emit()"
+        />
+      }
+    } @else if (periodParams(); as period) {
       <p class="note">{{ periodKey() | t: period }}</p>
       @if (hasBeenOpened()) {
         <app-dashboard-accessible-chart
-          [chartType]="activeChartType()"
+          [chartType]="chartType()"
           [caption]="caption()"
           [chartData]="chartData()"
           [tableData]="tableData()"

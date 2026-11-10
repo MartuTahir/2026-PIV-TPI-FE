@@ -5,7 +5,6 @@ import {
   buildTargetOptions,
   getQueryRangeForSelection,
   thursdayOfIsoWeek,
-  transformTimelineForDrillDownYear,
   transformTimelineForPeriod,
 } from './cohort-xp-filter';
 
@@ -263,35 +262,6 @@ describe('cohort-xp-filter', () => {
         { label: '2025', xp: 1000 },
         { label: '2026', xp: 2500 },
       ]);
-    });
-  });
-
-  describe('transformTimelineForDrillDownYear', () => {
-    it('returns months of the selected year for drilldown', () => {
-      // GIVEN
-      const timeline: RoadmapXpTimeline = {
-        courseId: 'c1',
-        generatedAt: '',
-        granularity: 'week',
-        from: '2026-01-01',
-        to: '2026-11-10',
-        status: 'AVAILABLE',
-        points: [
-          { period: '2026-W10', xpTotal: 1200, activeStudents: null }, // March
-          { period: '2026-W11', xpTotal: 800, activeStudents: null }, // March
-          { period: '2026-W40', xpTotal: 3000, activeStudents: null }, // October
-        ],
-      };
-
-      // WHEN
-      const points = transformTimelineForDrillDownYear(timeline, 2026, 'es-AR');
-
-      // THEN: should have March (2000 xp) and October (3000 xp)
-      expect(points.length).toBe(2);
-      expect(points[0].xp).toBe(2000);
-      expect(points[0].label.toLowerCase()).toContain('mar');
-      expect(points[1].xp).toBe(3000);
-      expect(points[1].label.toLowerCase()).toContain('oct');
     });
   });
 });

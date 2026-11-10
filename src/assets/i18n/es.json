@@ -34100,11 +34100,9 @@
             "titleWeek": "Tu XP por semana",
             "titleMonth": "Tu XP por mes",
             "titleYear": "Tu XP por año",
-            "weekCaption": "Tu XP por semana en {{label}}",
-            "monthCaption": "Tu XP por mes en {{label}}",
-            "yearCaption": "Tu XP por año en {{label}}",
-            "drillDownCaption": "Evolución mensual de XP en {{ year }}",
-            "backToYears": "Volver a años"
+            "weekCaption": "Tu XP por semana en {{ label }}",
+            "monthCaption": "Tu XP por mes en {{ label }}",
+            "yearCaption": "Tu XP por año en {{ label }}"
           },
           "filters": {
             "unit": "Período",
@@ -34113,11 +34111,11 @@
             "unitMonth": "Mes",
             "unitYear": "Año",
             "lastOneWeek": "Última semana",
-            "lastWeeks": "Últimas {{count}} semanas",
+            "lastWeeks": "Últimas {{ count }} semanas",
             "lastOneMonth": "Último mes",
-            "lastMonths": "Últimos {{count}} meses",
+            "lastMonths": "Últimos {{ count }} meses",
             "lastOneYear": "Último año",
-            "lastYears": "Últimos {{count}} años"
+            "lastYears": "Últimos {{ count }} años"
           }
         },
         "error": {

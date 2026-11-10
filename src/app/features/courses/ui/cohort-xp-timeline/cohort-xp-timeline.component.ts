@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericChartPoint,
   GenericEmptyState,
   GenericSelect,
@@ -36,7 +35,6 @@ import {
   XpPeriodUnit,
   buildPeriodUnitOptions,
   buildTargetOptions,
-  transformTimelineForDrillDownYear,
   transformTimelineForPeriod,
 } from '../../data-access/cohort-xp-filter';
 import { dayInStudentZone, formatDayText } from '../../data-access/cohort-xp-weeks';
@@ -65,7 +63,6 @@ const CHART_HEIGHT = 280;
     CohortSummarySectionComponent,
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
-    GenericButton,
     GenericEmptyState,
     GenericSelect,
     GenericSkeleton,
@@ -120,16 +117,17 @@ export class CohortXpTimelineComponent {
   /** Dynamic filter target: selected count of weeks/months/years, defaulting to first option. */
   readonly selectedTarget = linkedSignal<GenericSelectOption[], string>({
     source: () => this.targetOptions(),
-    computation: opts => opts[0]?.value ?? '1',
+    computation: (opts, previous) => {
+      if (previous && opts.some(o => o.value === previous.value)) {
+        return previous.value;
+      }
+      return opts[0]?.value ?? '1';
+    },
   });
-
-  /** Selected year for drilldown from year bars to linear monthly progression. */
-  readonly drillDownYear = signal<number | null>(null);
 
   protected onUnitChange(unit: string): void {
     const validUnit = unit as XpPeriodUnit;
     this.periodUnit.set(validUnit);
-    this.drillDownYear.set(null);
     const opts = this.targetOptions();
     const target = opts[0]?.value ?? '1';
     this.selectedTarget.set(target);
@@ -138,16 +136,7 @@ export class CohortXpTimelineComponent {
 
   protected onTargetChange(target: string): void {
     this.selectedTarget.set(target);
-    this.drillDownYear.set(null);
     this.filterRangeChange.emit({ unit: this.periodUnit(), target });
-  }
-
-  clearDrillDown(): void {
-    this.drillDownYear.set(null);
-  }
-
-  setDrillDownYear(year: number): void {
-    this.drillDownYear.set(year);
   }
 
   /** The title names the student, so the series is never taken for the one of the cohort. */
@@ -170,14 +159,6 @@ export class CohortXpTimelineComponent {
 
   protected readonly chartHeight = CHART_HEIGHT;
 
-  /** Active chart type: changes to 'line' when drilling down into a year's monthly progression. */
-  protected readonly activeChartType = computed<'bar' | 'line' | 'donut' | 'bar-horizontal'>(() => {
-    if (this.drillDownYear() !== null) {
-      return 'line';
-    }
-    return this.chartType();
-  });
-
   protected readonly view = computed<XpTimelineView | null>(() => {
     const timeline = this.timeline();
     return timeline ? toXpTimelineView(timeline, this.i18n.locale()) : null;
@@ -196,11 +177,6 @@ export class CohortXpTimelineComponent {
   protected readonly chartData = computed<GenericChartPoint[]>(() => {
     const timeline = this.timeline();
     if (this.showFilters() && timeline?.status === 'AVAILABLE') {
-      const year = this.drillDownYear();
-      if (year !== null) {
-        const drilled = transformTimelineForDrillDownYear(timeline, year, this.i18n.locale());
-        return drilled.map(pt => ({ label: pt.label, value: Math.max(0, pt.xp) }));
-      }
       const transformed = transformTimelineForPeriod(
         timeline,
         this.periodUnit(),
@@ -260,11 +236,7 @@ export class CohortXpTimelineComponent {
   });
 
   protected readonly valueFormat = computed<(value: number) => string>(() => {
-    const isOwnProgress = this.own();
-    return (value: number): string => {
-      const num = this.regionalFormat.number(value);
-      return isOwnProgress ? `${num} exp` : num;
-    };
+    return (value: number): string => this.regionalFormat.number(value);
   });
 
   /** The period the series covers, written so nobody takes it for a filter of the whole tab. */
@@ -284,11 +256,8 @@ export class CohortXpTimelineComponent {
       return '';
     }
     if (this.showFilters()) {
-      const year = this.drillDownYear();
-      if (year !== null) {
-        return this.i18n.t(`${KEYS}.own.drillDownCaption`, { year });
-      }
-      const label = this.selectedTarget();
+      const selected = this.targetOptions().find(o => o.value === this.selectedTarget());
+      const label = selected?.label ?? this.selectedTarget();
       const u = this.periodUnit();
       if (u === 'year') {
         return this.i18n.t(`${KEYS}.own.yearCaption`, { label });

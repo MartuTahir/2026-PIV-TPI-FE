@@ -303,6 +303,9 @@ describe('CohortXpTimelineComponent', () => {
     fixture.componentRef.setInput('own', true);
     show({ state: 'ready', timeline: timeline() });
 
+    const emitted: { unit: string; target: string }[] = [];
+    fixture.componentInstance.filterRangeChange.subscribe(e => emitted.push(e));
+
     // WHEN
     await openSection();
 
@@ -311,31 +314,46 @@ describe('CohortXpTimelineComponent', () => {
     const targetSelect = el().querySelector('.xp-filter-target');
     expect(unitSelect).not.toBeNull();
     expect(targetSelect).not.toBeNull();
+
+    // WHEN: changing unit to month
+    (fixture.componentInstance as unknown as { onUnitChange: (u: string) => void }).onUnitChange(
+      'month',
+    );
+    fixture.detectChanges();
+
+    // THEN: should emit filterRangeChange with month unit
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].unit).toBe('month');
+    expect(fixture.componentInstance.periodUnit()).toBe('month');
+
+    // WHEN: changing target range
+    (
+      fixture.componentInstance as unknown as { onTargetChange: (t: string) => void }
+    ).onTargetChange('3');
+    fixture.detectChanges();
+
+    // THEN: should emit target change and caption should reflect the friendly label
+    expect(emitted.length).toBe(2);
+    expect(emitted[1]).toEqual({ unit: 'month', target: '3' });
+    expect(fixture.componentInstance.selectedTarget()).toBe('3');
+    const caption = (fixture.componentInstance as unknown as { caption: () => string }).caption();
+    expect(caption).toContain('Últimos 3 meses');
   });
 
-  it('drillDownYear_whenYearIsActive_showsBackToYearsButton', async () => {
-    // GIVEN
+  it('showFilters_whenError_keepsFiltersVisibleInDisclosure', async () => {
+    // GIVEN: filters enabled, but request failed
     fixture.componentRef.setInput('showFilters', true);
     fixture.componentRef.setInput('own', true);
-    show({ state: 'ready', timeline: timeline() });
+    show({ state: 'error' });
 
     // WHEN
     await openSection();
-    fixture.componentInstance.selectedTarget.set('2026');
-    fixture.componentInstance.drillDownYear.set(2026);
-    fixture.detectChanges();
 
-    // THEN
-    const backBtn = el().querySelector('.drilldown-bar generic-button');
-    expect(backBtn).not.toBeNull();
-    expect(el().querySelector('.drilldown-title')?.textContent).toContain('2026');
-
-    // WHEN: clicking clear drilldown
-    fixture.componentInstance.clearDrillDown();
-    fixture.detectChanges();
-
-    // THEN
-    expect(el().querySelector('.drilldown-bar')).toBeNull();
+    // THEN: disclosure is still mounted and filters remain visible alongside the error
+    expect(el().querySelector('generic-disclosure')).not.toBeNull();
+    expect(el().querySelector('.xp-filter-unit')).not.toBeNull();
+    expect(el().querySelector('.xp-filter-target')).not.toBeNull();
+    expect(el().querySelector('app-error-state')).not.toBeNull();
   });
 
   it('own_noData_explainsItToTheReader', () => {
