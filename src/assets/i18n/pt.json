@@ -39670,9 +39670,22 @@
     },
     "dataKeys": {
       "users": {
-        "profile": "Perfil, foto e preferências",
+        "profile": "Perfil e foto",
         "login_history": "Histórico de acessos",
-        "identity": "Nome, e-mail e matrícula"
+        "identity": "Nome, e-mail e matrícula",
+        "preferences": "Preferências",
+        "profile_history": "Histórico de mudanças do perfil",
+        "credentials": "Senha e chaves de acesso",
+        "sessions": "Sessões abertas",
+        "linked_accounts": "Contas vinculadas (Google, GitHub)",
+        "permissions": "Permissões e papéis",
+        "activity": "Atividade na plataforma",
+        "outbox": "Avisos pendentes de envio",
+        "processed_events": "Eventos já processados",
+        "data_requests": "Pedidos de dados pessoais",
+        "signup_requests": "Solicitações de cadastro",
+        "terms_acceptances": "Aceite dos termos e condições",
+        "audit_trails": "Registros de auditoria"
       },
       "community": {
         "posts": "Mensagens do fórum e do chat"
@@ -40151,7 +40164,7 @@
       "loadError": "Não conseguimos carregar os prazos.",
       "entries": "Prazos por tipo de dado",
       "days": "Dias",
-      "immediateLocked": "Apagado na hora: não pode ser alongado.",
+      "immediateLocked": "Apagado na hora: não pode ser alterado.",
       "status": {
         "DRAFT": "Rascunho",
         "APPROVED": "Aprovado",
@@ -40198,7 +40211,17 @@
       "columns": {
         "data": "Dado",
         "days": "Dias guardado"
-      }
+      },
+      "legend": {
+        "title": "O que significa cada tipo de dado?",
+        "A": "Apagado na hora: sai quando a pessoa encerra a conta. Não tem prazo e não pode ser alterado.",
+        "B": "Desvinculado e apagado ao vencer: é separado da pessoa e apagado passado o prazo, que conta desde que o dado foi registrado (ou desde o fim do curso, conforme o dado).",
+        "C": "Guardado bloqueado: a lei obriga a conservá-lo. Ninguém o usa e só é apagado quando o prazo vence, contado desde a formatura ou a baixa.",
+        "D": "Anonimizado: conservado só como estatística, sem nenhum dado da pessoa."
+      },
+      "floorLine": "Mínimo: {{ min }} · Recomendado: {{ recommended }}",
+      "floorMin": "Mínimo: {{ min }}",
+      "floorRecommended": "Recomendado: {{ recommended }}"
     },
     "calendar": {
       "lead": "Os dias que você carregar aqui não contam para os 5 dias úteis de resposta.",
@@ -40225,7 +40248,15 @@
       "save": "Salvar perfil",
       "saveMessage": "Estes dados são mostrados às pessoas onde exercem seus direitos.",
       "saved": "Salvamos o perfil.",
-      "preview": "Como as pessoas veem"
+      "preview": "Como as pessoas veem",
+      "roleHelp": {
+        "CONTROLLER": "Responsável pela base: a instituição decide quais dados são coletados e para quê, e responde perante a AAIP. É o normal para uma faculdade.",
+        "PROCESSOR": "Operador do tratamento: trata os dados em nome de outro responsável, que é quem decide. Por exemplo, quando um terceiro opera a plataforma para a instituição."
+      },
+      "empty": "O perfil de privacidade ainda não foi preenchido. Até que seja, as pessoas veem a base como não inscrita e sem responsável. Preencha os dados e salve.",
+      "missing": "Para salvar, preencha: {{ fields }}.",
+      "nothingToSave": "Não há mudanças para salvar.",
+      "required": "Preencha este dado."
     },
     "retention": {
       "holds": "Retenções ativas",
@@ -40598,6 +40629,13 @@
     "table": {
       "search": "Buscar…",
       "actions": "Ações"
+    },
+    "dataSections": {
+      "profile": "Perfil e preferências",
+      "security": "Segurança e acesso",
+      "activity": "Atividade",
+      "records": "Pedidos, registros e termos",
+      "other": "Outros serviços"
     }
   }
 }

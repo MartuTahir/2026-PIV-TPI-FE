@@ -1,52 +1,76 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericInput } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericInput, GenericTitle, type Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  DATA_SECTIONS,
+  dataKeyCategory,
+  dataKeyName,
+  dataKeySection,
+  formatDays,
+  isImmediate,
+} from '../../data-access/data-keys';
 import type { Floor, Term } from '../../data-access/privacy.models';
 import { validateTerms } from '../../data-access/retention-floors';
 
+const CATEGORY_TONES: Record<string, Tone> = {
+  A: 'neutral',
+  B: 'primary',
+  C: 'gold',
+  D: 'success',
+};
+
 /**
- * Edits the term (in days) of each data key of a retention template. The floors the platform
- * publishes are checked here too, so the editor says "not below 2 years" before sending; the back
- * end still decides. A term of category A is never edited: its immediate deletion is not optional.
+ * Edits the term (in days) of each datum of a retention template, grouped by section. Each datum
+ * says what happens to it (a named badge with the letter as detail) and the floor and the
+ * recommended term the platform publishes. The floors are checked here too; the back end still
+ * decides. A datum of category A is never edited, in any view: its immediate deletion is not
+ * optional.
  */
 @Component({
   selector: 'app-retention-entry-editor',
   standalone: true,
-  imports: [GenericBadge, GenericInput, TPipe],
+  imports: [GenericBadge, GenericInput, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="legend" aria-hidden="true">
-      <span>{{ 'privacy.templates.columns.data' | t }}</span>
-      <span>{{ 'privacy.templates.columns.days' | t }}</span>
-    </div>
-    <ul class="entries" [attr.aria-label]="'privacy.templates.entries' | t">
-      @for (entry of entries(); track entry.term.dataKey) {
-        <li class="entry">
-          <div class="name">
-            <strong>{{ entry.name }}</strong>
-            <generic-badge size="sm" tone="neutral">{{ entry.category }}</generic-badge>
-          </div>
-          @if (entry.locked) {
-            <span class="locked">{{ 'privacy.templates.immediateLocked' | t }}</span>
-          } @else {
-            <generic-input
-              type="number"
-              [label]="'privacy.templates.days' | t"
-              [labelHidden]="true"
-              [placeholder]="'privacy.terms.noLimit' | t"
-              [ariaLabel]="entry.name"
-              [disabled]="readonly()"
-              [value]="entry.value"
-              [error]="entry.error"
-              [hint]="entry.hint"
-              (valueChange)="change(entry.term, $event)"
-            />
+    @for (group of groups(); track group.section) {
+      <section class="group">
+        <generic-title [level]="3">{{ 'privacy.dataSections.' + group.section | t }}</generic-title>
+        <div class="legend" aria-hidden="true">
+          <span>{{ 'privacy.templates.columns.data' | t }}</span>
+          <span>{{ 'privacy.templates.columns.days' | t }}</span>
+        </div>
+        <div role="list" class="entries">
+          @for (entry of group.entries; track entry.term.dataKey) {
+            <div role="listitem" class="entry">
+              <div class="name">
+                <strong>{{ entry.name }}</strong>
+                <generic-badge size="sm" [tone]="entry.tone">
+                  {{ 'privacy.categories.' + entry.category + '.name' | t }} · {{ entry.category }}
+                </generic-badge>
+              </div>
+              @if (entry.locked) {
+                <span class="locked">{{ 'privacy.templates.immediateLocked' | t }}</span>
+              } @else {
+                <generic-input
+                  type="number"
+                  [label]="'privacy.templates.days' | t"
+                  [labelHidden]="true"
+                  [placeholder]="'privacy.terms.noLimit' | t"
+                  [ariaLabel]="entry.name"
+                  [disabled]="readonly()"
+                  [value]="entry.value"
+                  [error]="entry.error"
+                  [hint]="entry.hint"
+                  (valueChange)="change(entry.term, $event)"
+                />
+              }
+            </div>
           }
-        </li>
-      }
-    </ul>
+        </div>
+      </section>
+    }
   `,
   styleUrl: './retention-entry-editor.component.css',
 })
@@ -60,25 +84,50 @@ export class RetentionEntryEditorComponent {
 
   private readonly issues = computed(() => validateTerms(this.terms(), this.floors()));
 
-  protected readonly entries = computed(() => {
+  protected readonly groups = computed(() => {
     this.i18n.lang();
     const issues = this.issues();
-    return this.terms().map(term => {
+    const floors = new Map(this.floors().map(floor => [String(floor.category), floor]));
+    const entries = this.terms().map(term => {
       const issue = issues.find(item => item.dataKey === term.dataKey);
+      const category = dataKeyCategory(term);
+      const floor = floors.get(category);
+      const issueText = issue ? this.i18n.t(`privacy.templates.issues.${issue.issue}`) : '';
       return {
         term,
-        name: this.i18n.t(`privacy.dataKeys.${term.dataKey}`),
-        category: String(term.category ?? ''),
-        locked: term.category === 'A',
+        section: dataKeySection(term.dataKey),
+        name: dataKeyName(this.i18n, term.dataKey),
+        category,
+        tone: CATEGORY_TONES[category] ?? 'neutral',
+        locked: isImmediate(term),
         value: term.termDays == null ? '' : String(term.termDays),
-        error: issue?.blocking ? this.i18n.t(`privacy.templates.issues.${issue.issue}`) : '',
-        hint:
-          issue && !issue.blocking ? this.i18n.t(`privacy.templates.issues.${issue.issue}`) : '',
+        error: issue?.blocking ? issueText : '',
+        hint: [issue && !issue.blocking ? issueText : '', this.floorLine(floor)]
+          .filter(Boolean)
+          .join(' '),
       };
     });
+    return DATA_SECTIONS.map(section => ({
+      section,
+      entries: entries.filter(entry => entry.section === section),
+    })).filter(group => group.entries.length > 0);
   });
 
+  /** "Mínimo: 2 años · Recomendado: 5 años", with only what the platform published. */
+  private floorLine(floor: Floor | undefined): string {
+    if (!floor) return '';
+    const min = floor.minDays == null ? null : formatDays(this.i18n, floor.minDays);
+    const recommended =
+      floor.recommendedDays == null ? null : formatDays(this.i18n, floor.recommendedDays);
+    if (min && recommended) return this.i18n.t('privacy.templates.floorLine', { min, recommended });
+    if (min) return this.i18n.t('privacy.templates.floorMin', { min });
+    if (recommended) return this.i18n.t('privacy.templates.floorRecommended', { recommended });
+    return '';
+  }
+
   protected change(term: Term, raw: string): void {
+    // A is never edited, whatever the view asks for.
+    if (isImmediate(term)) return;
     const days = raw.trim() === '' ? null : Math.max(0, Math.trunc(Number(raw)));
     if (days !== null && Number.isNaN(days)) return;
     this.termsChange.emit(

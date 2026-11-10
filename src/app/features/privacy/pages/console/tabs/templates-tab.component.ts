@@ -30,6 +30,8 @@ import type { Floor, PrivacyScope, Term } from '../../../data-access/privacy.mod
 import { validateTerms } from '../../../data-access/retention-floors';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-editor/retention-entry-editor.component';
+import { dataKeyName } from '../../../data-access/data-keys';
+import { TermCategoriesLegendComponent } from '../../../ui/term-categories-legend/term-categories-legend.component';
 
 /**
  * Retention template of the institution (or of the platform): the published one, a draft with the
@@ -52,6 +54,7 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
     GenericTitle,
     RetentionEntryEditorComponent,
     TPipe,
+    TermCategoriesLegendComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -74,6 +77,8 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
           {{ 'privacy.templates.secondApproval' | t }}
         </generic-callout>
       }
+
+      <app-term-categories-legend />
 
       <app-retention-entry-editor
         [terms]="draft()"
@@ -185,19 +190,27 @@ import { RetentionEntryEditorComponent } from '../../../ui/retention-entry-edito
         <p class="lead">{{ 'privacy.templates.floors.lead' | t }}</p>
         @for (floor of floorDraft(); track floor.category) {
           <div class="floor">
-            <strong>{{ 'privacy.categories.' + floor.category + '.name' | t }}</strong>
-            <generic-input
-              type="number"
-              [label]="'privacy.templates.floors.min' | t"
-              [value]="text(floor.minDays)"
-              (valueChange)="setFloor(floor.category, 'minDays', $event)"
-            />
-            <generic-input
-              type="number"
-              [label]="'privacy.templates.floors.recommended' | t"
-              [value]="text(floor.recommendedDays)"
-              (valueChange)="setFloor(floor.category, 'recommendedDays', $event)"
-            />
+            <strong>
+              {{ 'privacy.categories.' + floor.category + '.name' | t }} · {{ floor.category }}
+            </strong>
+            @if (floor.category === 'A') {
+              <span class="locked floor-locked">
+                {{ 'privacy.templates.immediateLocked' | t }}
+              </span>
+            } @else {
+              <generic-input
+                type="number"
+                [label]="'privacy.templates.floors.min' | t"
+                [value]="text(floor.minDays)"
+                (valueChange)="setFloor(floor.category, 'minDays', $event)"
+              />
+              <generic-input
+                type="number"
+                [label]="'privacy.templates.floors.recommended' | t"
+                [value]="text(floor.recommendedDays)"
+                (valueChange)="setFloor(floor.category, 'recommendedDays', $event)"
+              />
+            }
           </div>
         }
         <div class="actions">
@@ -256,7 +269,7 @@ export class TemplatesTabComponent {
     this.i18n.lang();
     return Object.fromEntries(
       Object.entries(this.diff.value()?.changes ?? {}).map(([key, change]) => [
-        this.i18n.t(`privacy.dataKeys.${key}`),
+        dataKeyName(this.i18n, key),
         change[side],
       ]),
     );
@@ -298,7 +311,7 @@ export class TemplatesTabComponent {
   private toMap(terms: readonly Term[]): Record<string, number | null> {
     this.i18n.lang();
     return Object.fromEntries(
-      terms.map(term => [this.i18n.t(`privacy.dataKeys.${term.dataKey}`), term.termDays ?? null]),
+      terms.map(term => [dataKeyName(this.i18n, term.dataKey), term.termDays ?? null]),
     );
   }
 

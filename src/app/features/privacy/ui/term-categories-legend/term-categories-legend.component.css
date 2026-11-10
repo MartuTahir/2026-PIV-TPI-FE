@@ -1,0 +1,15 @@
+.kinds {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+
+.kind {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  justify-items: start;
+}
+
+.kind p {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}

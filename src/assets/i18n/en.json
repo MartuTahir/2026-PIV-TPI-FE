@@ -39670,9 +39670,22 @@
     },
     "dataKeys": {
       "users": {
-        "profile": "Profile, photo and preferences",
-        "login_history": "Login history",
-        "identity": "Name, e-mail and student ID"
+        "profile": "Profile and photo",
+        "login_history": "Sign-in history",
+        "identity": "Name, e-mail and student number",
+        "preferences": "Preferences",
+        "profile_history": "Profile change history",
+        "credentials": "Password and access keys",
+        "sessions": "Open sessions",
+        "linked_accounts": "Linked accounts (Google, GitHub)",
+        "permissions": "Permissions and roles",
+        "activity": "Activity on the platform",
+        "outbox": "Notices waiting to be sent",
+        "processed_events": "Events already processed",
+        "data_requests": "Personal data requests",
+        "signup_requests": "Sign-up requests",
+        "terms_acceptances": "Acceptance of the terms and conditions",
+        "audit_trails": "Audit records"
       },
       "community": {
         "posts": "Forum and chat messages"
@@ -40151,7 +40164,7 @@
       "loadError": "We could not load the terms.",
       "entries": "Terms by kind of data",
       "days": "Days",
-      "immediateLocked": "Deleted at once: it cannot be extended.",
+      "immediateLocked": "Erased at once: it cannot be changed.",
       "status": {
         "DRAFT": "Draft",
         "APPROVED": "Approved",
@@ -40198,7 +40211,17 @@
       "columns": {
         "data": "Data",
         "days": "Days kept"
-      }
+      },
+      "legend": {
+        "title": "What does each kind of data mean?",
+        "A": "Erased at once: it goes when the person closes their account. It has no term and cannot be changed.",
+        "B": "Separated and erased on expiry: it is detached from the person and erased once the term has passed; the term counts from when the datum was recorded (or from the end of the course, depending on the datum).",
+        "C": "Kept locked: the law requires keeping it. Nobody uses it and it is erased only when the term ends, counted from graduation or removal.",
+        "D": "Anonymized: kept only as statistics, with no data of the person."
+      },
+      "floorLine": "Minimum: {{ min }} · Recommended: {{ recommended }}",
+      "floorMin": "Minimum: {{ min }}",
+      "floorRecommended": "Recommended: {{ recommended }}"
     },
     "calendar": {
       "lead": "The days you add here do not count toward the 5 business days to answer.",
@@ -40225,7 +40248,15 @@
       "save": "Save profile",
       "saveMessage": "These data are shown to people where they exercise their rights.",
       "saved": "We saved the profile.",
-      "preview": "How people see it"
+      "preview": "How people see it",
+      "roleHelp": {
+        "CONTROLLER": "Controller of the database: the institution decides what data is collected and why, and answers to the AAIP. It is the normal case for a faculty.",
+        "PROCESSOR": "Processor: handles the data on behalf of another controller, who is the one who decides. For example, when a third party runs the platform for the institution."
+      },
+      "empty": "The privacy profile has not been filled in yet. Until it is, people see the database as not registered and with no controller. Fill in the data and save.",
+      "missing": "To save, fill in: {{ fields }}.",
+      "nothingToSave": "There are no changes to save.",
+      "required": "Fill in this field."
     },
     "retention": {
       "holds": "Active holds",
@@ -40598,6 +40629,13 @@
     "table": {
       "search": "Search…",
       "actions": "Actions"
+    },
+    "dataSections": {
+      "profile": "Profile and preferences",
+      "security": "Security and access",
+      "activity": "Activity",
+      "records": "Requests, records and terms",
+      "other": "Other services"
     }
   }
 }

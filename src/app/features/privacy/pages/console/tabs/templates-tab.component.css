@@ -68,3 +68,9 @@
 :host h4 {
   margin: 0;
 }
+
+.floor-locked {
+  grid-column: 2 / -1;
+  color: var(--tpi-text-secondary);
+  align-self: center;
+}

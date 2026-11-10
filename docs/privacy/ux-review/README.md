@@ -80,3 +80,12 @@ Captured with `PRIVACY_PLATFORM=1 npm run mock:auth` and `super@utn.edu.ar` / `s
 - The 14 tables with eight rows per page get their pager texts, the hidden range announcement, the search placeholder and the actions header from one place (`PrivacyPager`), with the `common.pagination.*` keys plus `privacy.pagination.noun` and `privacy.table.*`. Before, the kit spoke Spanish in English and Portuguese ("Paginación de", "Acciones", "Buscar…").
 - The inbox, the audit log and "Mis solicitudes" had a table plus a second, outside `generic-pagination`. They now use the table's own external pagination (`[total]`, `[page]`, `(pageChange)`), so there is one pager. Captures with more than eight rows in English and Portuguese: `after/pager-en-*.png` and `after/pager-pt-*.png`.
 - Portuguese retention: "Levantar" is now "Liberar" (and "Liberada").
+
+## Plazos, perfil and widths (round 3)
+
+`round2-before/` holds the previous state of "Plazos", "Perfil de privacidad" and the drawer; `after/` the new one.
+
+- **Perfil de privacidad:** the two roles are explained under the select in plain words; missing required fields show an inline error once touched, and the line next to the button says what is missing ("Para guardar completá: Responsable, Domicilio, Contacto") or that there is nothing to save; a callout says when the profile was never filled in. A null or empty GET no longer breaks the "changed" check. The form fills the row (no empty cell).
+- **Plazos:** every datum is named in es/en/pt (the 16 of users plus the other services) and a key with no text falls back to a readable name, never the raw key (`data-keys.spec.ts` walks the catalog). Data are grouped by section, each with a named badge and the letter as detail, the floor and the recommended term under each field, and a legend ("¿Qué significa cada tipo de dato?") that says from when each term counts.
+- **Category A is never edited.** The editor only locked A when the term arrived with `category: "A"`; a template whose terms came without the category (as users sends some) showed an editable box. The category now falls back to users' catalog, the editor ignores any change to A, and the platform floors show A as "Se borra al instante: no se puede cambiar" instead of two inputs. Whether the back end accepts a change to A was not tested here.
+- **Widths:** the lead of each tab and the profile form use the whole container (no `max-width`, no half-empty column).

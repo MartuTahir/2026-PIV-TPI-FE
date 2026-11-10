@@ -5,6 +5,5 @@
 
 .lead {
   margin: 0;
-  max-width: 70ch;
   color: var(--tpi-text-secondary);
 }

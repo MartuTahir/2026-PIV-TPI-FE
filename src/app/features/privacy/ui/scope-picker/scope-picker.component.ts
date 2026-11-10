@@ -4,6 +4,7 @@ import { GenericCheckbox } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Term } from '../../data-access/privacy.models';
+import { dataKeyName } from '../../data-access/data-keys';
 
 /**
  * Picks which data an erasure, objection or restriction reaches. No selection means "everything":
@@ -39,7 +40,7 @@ export class ScopePickerComponent {
     this.i18n.lang();
     return (this.terms() ?? []).map(term => ({
       key: term.dataKey,
-      label: this.i18n.t(`privacy.dataKeys.${term.dataKey}`),
+      label: dataKeyName(this.i18n, term.dataKey),
     }));
   });
 

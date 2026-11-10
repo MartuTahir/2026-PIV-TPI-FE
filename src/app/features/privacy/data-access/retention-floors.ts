@@ -1,4 +1,5 @@
 import type { Floor, Term } from './privacy.models';
+import { dataKeyCategory } from './data-keys';
 
 export type TermIssue = 'BELOW_FLOOR' | 'ZERO_NOT_ALLOWED' | 'BELOW_RECOMMENDED';
 
@@ -18,7 +19,7 @@ export function validateTerms(terms: readonly Term[], floors: readonly Floor[]):
   const byCategory = new Map(floors.map(floor => [String(floor.category), floor]));
   const issues: TermValidation[] = [];
   for (const term of terms) {
-    const category = String(term.category ?? '');
+    const category = dataKeyCategory(term);
     const days = term.termDays;
     if (days === null || days === undefined || category === 'A') continue;
     if ((category === 'B' || category === 'D') && days === 0) {

@@ -48,3 +48,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+.group {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+
+:host {
+  display: grid;
+  gap: var(--space-6, 1.5rem);
+}

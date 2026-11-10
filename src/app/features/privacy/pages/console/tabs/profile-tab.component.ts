@@ -11,6 +11,7 @@ import {
 
 import {
   GenericButton,
+  GenericCallout,
   GenericInput,
   GenericSelect,
   GenericTitle,
@@ -26,6 +27,36 @@ import type { PrivacyProfile, PrivacyScope } from '../../../data-access/privacy.
 import { AaipLegendComponent } from '../../../ui/aaip-legend/aaip-legend.component';
 import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/confirm-flow-dialog.component';
 
+type RequiredField = 'legalName' | 'address' | 'dataContact';
+const REQUIRED: readonly RequiredField[] = ['legalName', 'address', 'dataContact'];
+const FIELD_LABELS: Record<RequiredField, string> = {
+  legalName: 'legalName',
+  address: 'address',
+  dataContact: 'contact',
+};
+
+/** A profile with nothing in it: the GET answers null or an empty body before the first save. */
+function isEmptyProfile(profile: PrivacyProfile | null | undefined): boolean {
+  if (!profile) return true;
+  return !(
+    Boolean(profile.legalName?.trim()) ||
+    Boolean(profile.address?.trim()) ||
+    Boolean(profile.dataContact?.trim()) ||
+    profile.aaipRegistration?.trim()
+  );
+}
+
+/** The same profile always gives the same text, whatever is null, empty or missing. */
+function normalize(profile: PrivacyProfile | null | undefined): string {
+  return JSON.stringify([
+    profile?.role ?? 'CONTROLLER',
+    profile?.legalName?.trim() ?? '',
+    profile?.address?.trim() ?? '',
+    profile?.dataContact?.trim() ?? '',
+    profile?.aaipRegistration?.trim() ?? '',
+  ]);
+}
+
 /**
  * Privacy profile: who holds the database, where, how to reach them and the AAIP registration.
  * It feeds the legend people read where they exercise their rights. An empty registration is shown
@@ -39,6 +70,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
     ConfirmFlowDialogComponent,
     ErrorStateComponent,
     GenericButton,
+    GenericCallout,
     GenericInput,
     GenericSelect,
     GenericTitle,
@@ -53,6 +85,9 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
         (retry)="profile.reload()"
       />
     } @else {
+      @if (neverSaved()) {
+        <generic-callout tone="info">{{ 'privacy.profile.empty' | t }}</generic-callout>
+      }
       <div class="form">
         <generic-select
           [label]="'privacy.profile.role' | t"
@@ -65,13 +100,23 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
           [label]="'privacy.profile.legalName' | t"
           [required]="true"
           [disabled]="!canWrite()"
+          [error]="fieldError('legalName')"
           [value]="draft().legalName ?? ''"
           (valueChange)="patch({ legalName: $event })"
         />
+        <div role="list" class="role-help wide">
+          @for (option of ['CONTROLLER', 'PROCESSOR']; track option) {
+            <p role="listitem" [class.current]="(draft().role ?? 'CONTROLLER') === option">
+              {{ 'privacy.profile.roleHelp.' + option | t }}
+            </p>
+          }
+        </div>
         <generic-input
+          class="wide"
           [label]="'privacy.profile.address' | t"
           [required]="true"
           [disabled]="!canWrite()"
+          [error]="fieldError('address')"
           [value]="draft().address ?? ''"
           (valueChange)="patch({ address: $event })"
         />
@@ -79,6 +124,7 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
           [label]="'privacy.profile.contact' | t"
           [required]="true"
           [disabled]="!canWrite()"
+          [error]="fieldError('dataContact')"
           [hint]="'privacy.profile.contactHint' | t"
           [value]="draft().dataContact ?? ''"
           (valueChange)="patch({ dataContact: $event })"
@@ -92,6 +138,9 @@ import { ConfirmFlowDialogComponent } from '../../../ui/confirm-flow-dialog/conf
         />
       </div>
       <div class="actions">
+        @if (saveHint()) {
+          <p class="save-hint">{{ saveHint() }}</p>
+        }
         <generic-button
           variant="primary"
           [disabled]="!canWrite() || !valid() || !dirty()"
@@ -126,9 +175,39 @@ export class ProfileTabComponent {
     const draft = this.draft();
     return !!(draft.legalName?.trim() && draft.address?.trim() && draft.dataContact?.trim());
   });
-  protected readonly dirty = computed(
-    () => JSON.stringify(this.draft()) !== JSON.stringify(this.profile.value() ?? {}),
+  /** A profile that was never saved comes back empty or null: it is not "unchanged" nor an error. */
+  protected readonly neverSaved = computed(
+    () => this.profile.hasValue() && isEmptyProfile(this.profile.value()),
   );
+  protected readonly dirty = computed(
+    () => normalize(this.draft()) !== normalize(this.profile.value()),
+  );
+  private readonly touched = signal<ReadonlySet<string>>(new Set());
+  /** What still blocks the save, by name, so the button never goes grey without a reason. */
+  private readonly missing = computed(() => {
+    const draft = this.draft();
+    return REQUIRED.filter(field => !String(draft[field] ?? '').trim());
+  });
+  protected readonly saveHint = computed(() => {
+    this.i18n.lang();
+    if (!this.canWrite()) return '';
+    const missing = this.missing();
+    if (missing.length > 0) {
+      return this.i18n.t('privacy.profile.missing', {
+        fields: missing
+          .map(field => this.i18n.t(`privacy.profile.${FIELD_LABELS[field]}`))
+          .join(', '),
+      });
+    }
+    return this.dirty() ? '' : this.i18n.t('privacy.profile.nothingToSave');
+  });
+
+  protected fieldError(field: RequiredField): string {
+    this.i18n.lang();
+    return this.touched().has(field) && !String(this.draft()[field] ?? '').trim()
+      ? this.i18n.t('privacy.profile.required')
+      : '';
+  }
   protected readonly roleOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return ['CONTROLLER', 'PROCESSOR'].map(value => ({
@@ -145,6 +224,7 @@ export class ProfileTabComponent {
   }
 
   protected patch(patch: Partial<PrivacyProfile>): void {
+    this.touched.update(set => new Set([...set, ...Object.keys(patch)]));
     this.draft.update(draft => ({ ...draft, ...patch }));
   }
 

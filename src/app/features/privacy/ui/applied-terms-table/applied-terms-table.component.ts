@@ -5,6 +5,7 @@ import { GenericTable, type GenericTableColumn, type GenericTableRow } from '@20
 import { I18nPort } from '../../../../core/i18n';
 import type { Term } from '../../data-access/privacy.models';
 import { PrivacyPager } from '../../data-access/privacy-pager';
+import { dataKeyName } from '../../data-access/data-keys';
 
 /**
  * What happens to each data category with the terms of the institution: the table the person
@@ -59,7 +60,7 @@ export class AppliedTermsTableComponent {
       const days = term.termDays;
       return {
         id: term.dataKey,
-        data: this.i18n.t(`privacy.dataKeys.${term.dataKey}`),
+        data: dataKeyName(this.i18n, term.dataKey),
         category: category ? this.i18n.t(`privacy.categories.${category}.name`) : '',
         action: action ? this.i18n.t(`privacy.actions.${action}`) : '',
         term:
