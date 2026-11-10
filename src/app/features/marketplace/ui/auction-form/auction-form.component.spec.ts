@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { expect } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
@@ -187,6 +188,25 @@ describe('AuctionFormComponent', () => {
     expect(submitted.length).toBe(1);
     expect(submitted[0].launch).toBe('OPEN');
     expect(submitted[0].templateId).toBe('shield');
+  });
+
+  it('offers no lot icon until tpi-market stores it, and submits none', () => {
+    const form = fixture.componentInstance;
+    const pick = (id: string): void =>
+      (form as unknown as { pickTemplate(templateId: string): void }).pickTemplate(id);
+    pick('shield');
+    form.step.set(1);
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('app-item-icon-picker')).toBeNull();
+    form.patch({ launch: 'OPEN' });
+    form.step.set(3);
+    fixture.detectChanges();
+
+    button('Abrir subasta')?.click();
+
+    expect(submitted[0]).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
+    pick('boost_xp');
+    expect(form.value()).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
   });
 
   it('keeps the submit button busy while saving', () => {

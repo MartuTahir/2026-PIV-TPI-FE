@@ -149,6 +149,16 @@ export function auctionLotSummary(
     }
     return parts.join(' · ');
   }
+  if (lot?.itemType === 'LIFE') {
+    if (config.livesGranted != null) {
+      parts.push(
+        config.livesGranted === 1
+          ? i18n.t('marketplace.effect.livesOne', { n: 1 })
+          : i18n.t('marketplace.effect.livesMany', { n: config.livesGranted }),
+      );
+    }
+    return parts.join(' · ');
+  }
   if (config.multiplier != null) {
     parts.push(`x${number.format(config.multiplier)}`);
   }
@@ -210,6 +220,7 @@ export function formatAuctionDuration(i18n: I18nPort, minutes: number | null | u
 export interface AuctionCardView {
   readonly id: string;
   readonly name: string;
+  readonly description?: string | null;
   readonly itemKind: ItemKind;
   /** Icon frozen in the lot: shape (the kit `tier`) and colour. */
   readonly itemIcon: ItemIcon;
@@ -306,6 +317,7 @@ export function toAuctionCardView(
   return {
     id: auction.id,
     name: auctionLotName(i18n, auction.lot),
+    description: auction.lot?.description ?? null,
     itemKind: auctionItemKind(itemType),
     itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,

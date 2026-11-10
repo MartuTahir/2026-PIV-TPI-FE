@@ -85,7 +85,23 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--space-3);
+  gap: var(--space-4);
+}
+
+/* A pane with the item icon in its top corner: the first field stops before the tile. */
+.pane.has-aside {
+  position: relative;
+}
+
+.pane-aside {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* Leaves room for the 4rem icon tile plus a gap. */
+.has-aside .grid > :first-child {
+  margin-right: calc(var(--space-7) + var(--space-5));
 }
 
 .full {

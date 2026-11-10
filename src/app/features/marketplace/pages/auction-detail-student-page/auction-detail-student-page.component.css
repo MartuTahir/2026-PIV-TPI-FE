@@ -58,6 +58,12 @@
 }
 
 /* Info and clock share the row height: both cards stretch and fill it. */
+.benefit-header {
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
 .info-card {
   grid-area: info;
   align-self: stretch;

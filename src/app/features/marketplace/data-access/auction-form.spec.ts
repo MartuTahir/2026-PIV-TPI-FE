@@ -58,6 +58,28 @@ describe('auction-form', () => {
     });
   });
 
+  it('leaves the lot icon out of the request until tpi-market stores it, and reads a stored one', () => {
+    // tpi-market rejects icon fields in a lot (400), so they are not sent: LOT_ICON_CHOICE_AVAILABLE.
+    const picked: AuctionFormValue = { ...shield, iconShape: 3, iconVariant: 'emerald' };
+    expect(toLaunchRequest(picked).lot).not.toHaveProperty('iconShape');
+    expect(toLaunchRequest(picked).lot).not.toHaveProperty('iconVariant');
+    expect(toAuctionPatch(picked, 1, false).lot).not.toHaveProperty('iconShape');
+    const form = formFromAuction({
+      id: 'a1',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      version: 1,
+      lot: {
+        templateId: 'shield',
+        itemType: 'SHIELD',
+        iconShape: 3,
+        iconVariant: 'emerald',
+        configuration: { charges: 1 },
+      },
+    });
+    expect(form).toMatchObject({ iconShape: 3, iconVariant: 'emerald' });
+  });
+
   it('sends the chosen exam eligibility for a shield auction', () => {
     expect(toLaunchRequest({ ...shield, usableInExams: false }).lot.configuration).toEqual({
       charges: 2,

@@ -1,9 +1,7 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -50,6 +48,7 @@ import {
   mapOffer,
 } from '../../data-access/catalog-manage.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
+import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
@@ -64,17 +63,11 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-/** Rows of cards per page: a page fits on one screen. */
-const CARD_ROWS = 2;
 /** Rows per page in the list view. */
 const LIST_PAGE_SIZE = 10;
-/** Narrowest card track of the offers grid (18rem); the columns that fit set the page size. */
-const MIN_CARD_REM = 18;
-/** Columns assumed until the grid is measured (a wide window). */
-const DEFAULT_COLUMNS = 5;
+/** The offers grid: 18rem tracks; the columns that fit set the page size (5 until measured). */
+const OFFERS_GRID: MarketGridTrack = { minTrackRem: 18, gap: '--space-3', columns: 5 };
 const VIEW_KEY = 'tpi.view.marketplace.store';
-
-const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
 
@@ -292,14 +285,14 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSize()) {
+            @if (total() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.manage.noun' | t"
                   [total]="total()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="noPageSizeChoices"
+                  [pageSizeOptions]="pageSizeOptions()"
                   [page]="page()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -309,6 +302,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   (pageChange)="requestedPage.set($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -421,7 +415,6 @@ export class CatalogManagePageComponent {
   readonly now = signal(new Date());
 
   constructor() {
-    this.followColumns();
     clampToLastPage(
       this.requestedPage,
       () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
@@ -481,13 +474,10 @@ export class CatalogManagePageComponent {
       label: this.i18n.t(`marketplace.professor.store.sort.${value}`),
     }));
   });
-  readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
-  /** Card columns that fit the page width, measured from the grid's minimum track. */
-  private readonly columns = signal(DEFAULT_COLUMNS);
-  /** Two rows of cards (as many as fit side by side) or ten list rows per page. */
-  readonly pageSize = computed(() =>
-    this.view() === 'list' ? LIST_PAGE_SIZE : this.columns() * CARD_ROWS,
-  );
+  /** The cards page whole rows of the grid, the list ten rows; the pick survives a resize. */
+  private readonly sizing = injectMarketPageSizing(() => this.view(), LIST_PAGE_SIZE, OFFERS_GRID);
+  readonly pageSizeOptions = this.sizing.options;
+  readonly pageSize = this.sizing.size;
 
   /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
   protected readonly loadingPlaceholders = computed(() =>
@@ -574,6 +564,12 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(this.link(this.courseId(), 'publish'));
+  }
+
+  setPageSize(size: number): void {
+    if (!this.sizing.pick(size)) return;
+    // A chosen size starts again from the first page; a resize keeps the first offer in view.
+    this.requestedPage.set(0);
   }
 
   onViewChange(mode: ViewMode): void {
@@ -678,37 +674,6 @@ export class CatalogManagePageComponent {
         next.delete(offerId);
       }
       return next;
-    });
-  }
-
-  /**
-   * Keeps the columns in step with the width of the page: as many 18rem tracks (plus the gap)
-   * as fit, as the offers grid lays them out. Without ResizeObserver (tests) the default stays.
-   */
-  private followColumns(): void {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const destroyRef = inject(DestroyRef);
-    afterNextRender(() => {
-      if (typeof ResizeObserver === 'undefined') return;
-      const measure = (): void => {
-        const style = getComputedStyle(host);
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-        const gapValue = style.getPropertyValue('--space-3').trim();
-        const unit = gapValue.endsWith('rem')
-          ? rem
-          : gapValue.endsWith('em')
-            ? parseFloat(style.fontSize) || rem
-            : 1;
-        const parsedGap = parseFloat(gapValue) * unit;
-        const gap = Number.isFinite(parsedGap) ? parsedGap : 0.75 * rem;
-        const track = MIN_CARD_REM * rem;
-        const fit = Math.floor((host.clientWidth + gap) / (track + gap));
-        this.columns.set(Math.max(1, fit));
-      };
-      const observer = new ResizeObserver(measure);
-      observer.observe(host);
-      measure();
-      destroyRef.onDestroy(() => observer.disconnect());
     });
   }
 }

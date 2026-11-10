@@ -454,6 +454,29 @@ describe('AuctionsManagePageComponent', () => {
     expect(cards().length).toBe(2);
   });
 
+  it('pages by the size the professor picks, from the first page', async () => {
+    const many = Array.from({ length: 20 }, (_, index) => ({
+      ...DRAFTS.content[0],
+      id: `draft-${index}`,
+      lot: { ...DRAFTS.content[0].lot, name: `Borrador ${index}` },
+    }));
+    await render();
+    serve(many);
+    await rendered();
+    fixture.componentInstance.requestedPage.set(1);
+    await rendered();
+    serve(many);
+    await rendered();
+    expect(fixture.componentInstance.pageSizeOptions()).toEqual([8, 16, 32]);
+
+    fixture.componentInstance.setPageSize(16);
+    await rendered();
+    serve(many);
+    await rendered();
+    expect(fixture.componentInstance.requestedPage()).toBe(0);
+    expect(cards().length).toBe(16);
+  });
+
   it('shows the error state when the list fails, and retries', async () => {
     await render();
     serve(ALL, request => request.request.params.get('size') === '8');
