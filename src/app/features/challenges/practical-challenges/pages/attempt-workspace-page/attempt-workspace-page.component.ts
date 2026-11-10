@@ -91,16 +91,6 @@ const RESULT_POLL_DELAYS_MS = [3000, 3000, 5000, 5000, 5000, 10000] as const;
  */
 const RESULT_POLL_MAX_ATTEMPTS = 90;
 
-/**
- * Container page for HU04: opening a valid practical attempt.
- *
- * It validates the opening identifiers (`desafioId`, `alumnoId`, `intentoId`),
- * retrieves the attempt context (created upstream by Tema 03), the challenge
- * resource and the saved version of the attempt Git workspace, and drives the
- * workspace states. It also owns the local working copy: it detects unsaved
- * changes, persists a per-device draft and resolves the conflict between a
- * draft and the saved version before the student keeps working.
- */
 /** Neutral student messages of the per-function policy codes (ADR-032). */
 const TUTOR_POLICY_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   LLM_FUNCTION_OFF: 'courses.aiPolicy.student.off',
@@ -111,6 +101,16 @@ const TUTOR_POLICY_MESSAGE_KEYS: Readonly<Record<string, string>> = {
   LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.student.fallbackCapReached',
 };
 
+/**
+ * Container page for HU04: opening a valid practical attempt.
+ *
+ * It validates the opening identifiers (`desafioId`, `alumnoId`, `intentoId`),
+ * retrieves the attempt context (created upstream by Tema 03), the challenge
+ * resource and the saved version of the attempt Git workspace, and drives the
+ * workspace states. It also owns the local working copy: it detects unsaved
+ * changes, persists a per-device draft and resolves the conflict between a
+ * draft and the saved version before the student keeps working.
+ */
 @Component({
   selector: 'app-attempt-workspace-page',
   imports: [
