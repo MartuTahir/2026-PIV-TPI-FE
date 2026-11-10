@@ -16307,7 +16307,7 @@
       "shared": "Shared position"
     },
     "podium3d": {
-      "stageLabel": "3D podium of the top three places",
+      "stageLabel": "3D ranking podium",
       "loading": "Getting the podium ready…",
       "unavailable": "We could not show the 3D scene in this browser. The places are in the cards below.",
       "openList": "See the full ranking",
