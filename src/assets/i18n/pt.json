@@ -6944,7 +6944,7 @@
           "featured": "Destacados",
           "priceAsc": "Preço mais baixo",
           "priceDesc": "Preço mais alto",
-          "name": "Nome"
+          "name": "Alfabeticamente"
         },
         "sortTrigger": "Classificar: {{ sort }}",
         "affordableHint": "Só o que você pode pagar com suas {{ n }} moedas"
@@ -8094,7 +8094,7 @@
           "sold": "Mais vendidas",
           "priceAsc": "Preço mais baixo",
           "priceDesc": "Preço mais alto",
-          "name": "Nome"
+          "name": "Alfabeticamente"
         }
       },
       "goals": {

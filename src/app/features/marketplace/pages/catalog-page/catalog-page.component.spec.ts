@@ -841,6 +841,28 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       });
     });
 
+    it('asks for the size the student picks in each view, from the first page', () => {
+      mockValue.set(manyOffers(30));
+      fixture.detectChanges();
+      component.requestedPage.set(1);
+      fixture.detectChanges();
+
+      component.setPageSize(20);
+      fixture.detectChanges();
+      expect(asked()).toMatchObject({ page: 0, size: 20 });
+
+      component.view.set('list');
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(5);
+      component.setPageSize(10);
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(10);
+
+      component.view.set('cards');
+      fixture.detectChanges();
+      expect(asked()['size']).toBe(20);
+    });
+
     it('sends the chosen type, order and price ceiling', () => {
       mockValue.set(manyOffers(3));
       coins(500);

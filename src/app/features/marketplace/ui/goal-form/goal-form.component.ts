@@ -240,7 +240,20 @@ function parseAmount(raw: string): number | undefined {
           @if (benefitType() === 'ITEM') {
             <!-- The reward card builds up beside its fields, inside the step. -->
             <div class="reward-layout">
-              <div class="nested-fields">
+              <div class="nested-fields" [class.has-aside]="showIconPicker()">
+                <!-- A template item gets its icon picked in the box's corner, as in the offer form. -->
+                @if (showIconPicker()) {
+                  <app-item-icon-picker
+                    class="fields-aside"
+                    [kind]="iconKind()"
+                    [maxShape]="maxIconShape()"
+                    [variants]="iconVariants()"
+                    [shape]="iconShape()"
+                    [variant]="iconVariant()"
+                    (shapeSelect)="iconShape.set($event)"
+                    (variantSelect)="iconVariant.set($event)"
+                  />
+                }
                 <!-- One reward-level error for the whole source choice, linked to the group. -->
                 <div
                   role="group"
@@ -461,22 +474,6 @@ function parseAmount(raw: string): number | undefined {
                 }
               </div>
               <div class="reward-card-col">
-                <!-- A template item gets its icon picked beside its fields, as in the offer form. -->
-                @if (
-                  rewardItemSource() === 'template' &&
-                  selectedTemplateItemType() &&
-                  !hasContributions()
-                ) {
-                  <app-item-icon-picker
-                    [kind]="iconKind()"
-                    [maxShape]="maxIconShape()"
-                    [variants]="iconVariants()"
-                    [shape]="iconShape()"
-                    [variant]="iconVariant()"
-                    (shapeSelect)="iconShape.set($event)"
-                    (variantSelect)="iconVariant.set($event)"
-                  />
-                }
                 @if (rewardPreview(); as item) {
                   <app-market-item-card
                     class="reward-preview"
@@ -1103,6 +1100,13 @@ export class GoalFormComponent {
     source: this.selectedTemplateId,
     computation: () => 'default',
   });
+  /** The icon is picked only for a new template item: offers bring theirs, a locked reward keeps it. */
+  protected readonly showIconPicker = computed(
+    () =>
+      this.rewardItemSource() === 'template' &&
+      !!this.selectedTemplateItemType() &&
+      !this.hasContributions(),
+  );
   /** Kit sprite of the template's item type, whose shapes and colours the icon picker offers. */
   protected readonly iconKind = computed(
     () => TYPE_KINDS[this.selectedTemplateItemType() ?? 'SHIELD'],

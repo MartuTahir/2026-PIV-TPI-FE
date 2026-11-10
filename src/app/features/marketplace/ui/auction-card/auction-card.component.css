@@ -144,6 +144,11 @@ generic-card:is(
   line-clamp: 2;
 }
 
+/* The preview is a single card with nothing to line up with: a short name takes one line. */
+.lot-name.is-preview {
+  min-block-size: 0;
+}
+
 /* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
 .lot-link::after {
   content: '';

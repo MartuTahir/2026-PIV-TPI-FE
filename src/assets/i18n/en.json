@@ -6944,7 +6944,7 @@
           "featured": "Featured",
           "priceAsc": "Lowest price",
           "priceDesc": "Highest price",
-          "name": "Name"
+          "name": "Alphabetically"
         },
         "sortTrigger": "Sort: {{ sort }}",
         "affordableHint": "Only what you can pay with your {{ n }} coins"
@@ -8094,7 +8094,7 @@
           "sold": "Best selling",
           "priceAsc": "Lowest price",
           "priceDesc": "Highest price",
-          "name": "Name"
+          "name": "Alphabetically"
         }
       },
       "goals": {

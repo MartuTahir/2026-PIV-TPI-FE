@@ -230,8 +230,11 @@ function lotOf(value: AuctionFormValue): AuctionLaunchLot {
     templateId: value.templateId,
     ...(name ? { name } : {}),
     ...(description ? { description } : {}),
-    iconShape: value.iconShape,
-    iconVariant: value.iconVariant,
+    // ponytail: the untouched icon is left out, so a tpi-market without the lot icon fields (which
+    // rejects them) still opens the auction; drop the guard once every backend accepts them.
+    ...(value.iconShape !== 1 || value.iconVariant !== 'default'
+      ? { iconShape: value.iconShape, iconVariant: value.iconVariant }
+      : {}),
     configuration,
   };
 }

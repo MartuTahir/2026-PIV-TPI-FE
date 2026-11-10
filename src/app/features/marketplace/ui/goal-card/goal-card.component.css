@@ -181,12 +181,13 @@ generic-card:is(
   color: var(--tpi-text);
 }
 
+/* Always two lines (contributors, then the deadline): a deadline with "(quedan …)" no longer wraps
+   in some cards only, so the progress and the facts sit at the same height in every card. */
 .meta-row {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
   padding-top: var(--space-2);
@@ -247,6 +248,9 @@ generic-card:is(
   gap: var(--space-2);
   margin-top: auto;
   padding-top: var(--space-2);
+
+  /* Room for a small button even when there is none, so the cards above it keep one line. */
+  min-block-size: calc(2rem + var(--space-2));
 }
 
 /* Stretched link: one tab stop and one click target for the whole card, no click handler on a div. */
@@ -266,7 +270,9 @@ generic-card:is(
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Takes the card's spare height, so the progress, the facts and the actions line up across cards. */
 .goal-benefit-box {
+  flex: 1;
   padding: var(--space-2) 0;
   border-top: 1px solid var(--tpi-border);
 }

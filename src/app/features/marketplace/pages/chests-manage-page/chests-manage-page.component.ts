@@ -42,6 +42,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { SEARCH_DEBOUNCE_MS, lastLoaded } from '../../data-access/catalog-paging';
+import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { chestCountText } from '../../data-access/chest-count.text';
@@ -58,7 +59,10 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-row.component';
 
-const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
+/** Rows per page in the list view. */
+const LIST_PAGE_SIZE = 8;
+/** The chests grid: 20rem tracks; the columns that fit set the page size (3 until measured). */
+const CHESTS_GRID: MarketGridTrack = { minTrackRem: 20, gap: '--space-4', columns: 3 };
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
 
@@ -151,14 +155,21 @@ export class ChestsManagePageComponent {
   protected readonly searchTruncated = computed(
     () => this.searchQuery().trim().length > SEARCH_MAX_LENGTH,
   );
-  /** Another search starts again from the first page, in the same request. */
+  /** Another search or page size starts again from the first page, in the same request. */
   readonly page = linkedSignal<string, number>({
-    source: () => this.appliedSearch(),
+    source: () => `${this.appliedSearch()}|${this.pageSize()}`,
     computation: () => 0,
   });
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
 
-  protected readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
+  /** The cards page whole rows of the grid, the list eight rows; the pick survives a resize. */
+  private readonly sizing = injectMarketPageSizing(
+    () => this.viewMode(),
+    LIST_PAGE_SIZE,
+    CHESTS_GRID,
+  );
+  protected readonly pageSizeOptions = this.sizing.options;
+  protected readonly pageSize = this.sizing.size;
 
   // Chests resource
   readonly chestsResource = this.chestService.chests(() => this.courseId(), {
@@ -194,10 +205,6 @@ export class ChestsManagePageComponent {
 
   protected readonly totalElements = computed(() => {
     return this.loaded()?.page.totalElements ?? 0;
-  });
-
-  protected readonly totalPages = computed(() => {
-    return this.loaded()?.page.totalPages ?? 0;
   });
 
   protected readonly activeFiltersCount = computed(() => {
@@ -281,6 +288,11 @@ export class ChestsManagePageComponent {
   protected onStatusChange(status: string): void {
     this.selectedStatus.set(status as ChestStatus | 'ALL');
     this.page.set(0);
+  }
+
+  protected setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.sizing.pick(size);
   }
 
   protected onPageChange(newPage: number): void {

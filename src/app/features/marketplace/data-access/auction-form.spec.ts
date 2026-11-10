@@ -49,8 +49,6 @@ describe('auction-form', () => {
       lot: {
         templateId: 'shield',
         name: 'Escudo del final',
-        iconShape: 1,
-        iconVariant: 'default',
         configuration: {
           charges: 2,
           applicableChallenges: 'THEORETICAL_ONLY',
@@ -111,8 +109,6 @@ describe('auction-form', () => {
       durationMinutes: 120,
       lot: {
         templateId: 'boost_xp',
-        iconShape: 1,
-        iconVariant: 'default',
         configuration: {
           multiplier: 1.5,
           boostMode: 'PER_EXAM',
@@ -225,8 +221,6 @@ describe('auction-form', () => {
         templateId: 'shield',
         name: 'Escudo del final',
         description: null,
-        iconShape: 1,
-        iconVariant: 'default',
         configuration: {
           charges: 2,
           applicableChallenges: 'THEORETICAL_ONLY',

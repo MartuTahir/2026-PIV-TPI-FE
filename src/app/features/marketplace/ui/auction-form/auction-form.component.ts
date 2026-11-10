@@ -151,14 +151,21 @@ let nextLegendGroup = 0;
               </fieldset>
             }
             @case (1) {
-              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
+              <fieldset
+                class="pane"
+                tabindex="-1"
+                [class.has-aside]="!!value().itemType"
+                [attr.aria-labelledby]="legendId('2')"
+              >
                 <legend class="pane-title">
                   <span [id]="legendId('2')">{{ t('infoTitle') }}</span>
                   <app-help-hint [topic]="helpTopics.auctionInfo" />
                 </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
+                <!-- The icon tile sits in the pane's top corner, beside the title (as in the offer form). -->
                 @if (value().itemType; as itemType) {
                   <app-item-icon-picker
+                    class="pane-aside"
                     [kind]="itemKind()"
                     [maxShape]="maxIconShape(itemType)"
                     [variants]="iconVariants(itemType)"

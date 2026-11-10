@@ -110,3 +110,45 @@
   color: var(--tpi-text);
   margin: 0;
 }
+
+/* One line, no art and no description: name and summary side by side, cut with an ellipsis. */
+.is-inline .item-benefit,
+.is-inline .external-benefit {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.is-inline .info {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.is-inline .name,
+.is-inline .summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-small);
+}
+
+.is-inline .name {
+  flex: 0 1 auto;
+  overflow-wrap: normal;
+}
+
+.is-inline .summary {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--tpi-text-muted);
+  font-weight: 400;
+}
+
+.is-inline .summary::before {
+  content: '· ';
+}
+
+.is-inline .badge-row {
+  flex-shrink: 0;
+}

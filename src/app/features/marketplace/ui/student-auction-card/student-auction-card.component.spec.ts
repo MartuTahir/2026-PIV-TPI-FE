@@ -86,6 +86,9 @@ describe('StudentAuctionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('.lot-desc')?.textContent).toBe('Absorbe 2 fallos en desafíos.');
+    // The row grid places the text in the body next to the art, never inside the art column.
+    expect(host().querySelector('.body > .lot-desc')).not.toBeNull();
+    expect(host().querySelector('.art .lot-desc')).toBeNull();
     expect(host().querySelector('.lot-summary')?.textContent).toContain(
       'marketplace.professor.auctions.lot.charges',
     );

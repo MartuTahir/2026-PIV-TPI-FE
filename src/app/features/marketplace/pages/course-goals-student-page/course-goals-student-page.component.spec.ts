@@ -224,6 +224,23 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(document.activeElement).toBe(native().querySelector('.results[tabindex="-1"]'));
   });
 
+  it('asks for the size the student picks in each view, from the first page', () => {
+    value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 107));
+    fixture.detectChanges();
+    const goals = fixture.componentInstance;
+    expect(goals.pageSizeOptions).toEqual([3, 6, 12]);
+    goals.onPageChange(5);
+
+    goals.setPageSize(12);
+    expect(goals.query()).toMatchObject({ page: 0, size: 12 });
+
+    goals.onViewModeChange('list');
+    expect(goals.query().size).toBe(3);
+    goals.onViewModeChange('cards');
+    expect(goals.query().size).toBe(12);
+    localStorage.removeItem('tpi.view.marketplace.studentGoals');
+  });
+
   it('clamps the page only after a completed response reports fewer pages', () => {
     value.set(page([goal(1, 'OPEN')], 107));
     fixture.componentInstance.onPageChange(35);

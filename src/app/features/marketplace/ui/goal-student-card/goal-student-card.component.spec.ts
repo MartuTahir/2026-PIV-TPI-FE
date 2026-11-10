@@ -121,6 +121,29 @@ describe('GoalStudentCardComponent', () => {
     );
   });
 
+  it('shows the reward of an item as one compact line in row layout: no second icon, no description', () => {
+    fixture.componentRef.setInput('layout', 'row');
+    show({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo Base',
+        customDescription: 'Una descripcion muy larga que no debe verse en la fila',
+        itemType: 'SHIELD',
+        configuration: { charges: 1, applicableChallenges: 'ALL' },
+        iconShape: 2,
+        iconVariant: 'ruby',
+      },
+    });
+
+    const box = host().querySelector('.benefit-box');
+    expect(box?.querySelector('.benefit.is-inline')).toBeTruthy();
+    expect(box?.querySelector('app-item-art, generic-item-icon')).toBeNull();
+    expect(box?.querySelector('.description')).toBeNull();
+    expect(box?.querySelector('.info')?.getAttribute('title')).toContain('Escudo Base · Cargas: 1');
+    // The big art on the left is the only item icon of the row.
+    expect(host().querySelectorAll('app-item-art')).toHaveLength(1);
+  });
+
   it('lists the benefit in one line of the card from what the list sends', () => {
     expect(host().querySelector('.reward')?.textContent).toContain('Absorbe 2 fallos.');
 

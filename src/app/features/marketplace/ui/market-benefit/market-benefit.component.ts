@@ -18,29 +18,31 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
       <div class="benefit" [class]="'is-' + layout()">
         @if (b.type === 'ITEM') {
           <div class="item-benefit">
-            <div class="art" aria-hidden="true">
-              @if (use3d()) {
-                <app-item-icon-3d
-                  [kind]="b.itemKind"
-                  [tier]="b.itemIcon.shape"
-                  [variant]="b.itemIcon.variant"
-                  [size]="computedIconSize()"
-                />
-              } @else {
-                <app-item-art
-                  [kind]="b.itemKind"
-                  [tier]="b.itemIcon.shape"
-                  [color]="b.itemIcon.variant"
-                  [size]="computedIconSize()"
-                />
-              }
-            </div>
-            <div class="info">
+            @if (layout() !== 'inline') {
+              <div class="art" aria-hidden="true">
+                @if (use3d()) {
+                  <app-item-icon-3d
+                    [kind]="b.itemKind"
+                    [tier]="b.itemIcon.shape"
+                    [variant]="b.itemIcon.variant"
+                    [size]="computedIconSize()"
+                  />
+                } @else {
+                  <app-item-art
+                    [kind]="b.itemKind"
+                    [tier]="b.itemIcon.shape"
+                    [color]="b.itemIcon.variant"
+                    [size]="computedIconSize()"
+                  />
+                }
+              </div>
+            }
+            <div class="info" [attr.title]="inlineTitle()">
               <span class="name">{{ b.name }}</span>
               @if (b.summary) {
                 <span class="summary">{{ b.summary }}</span>
               }
-              @if (b.description) {
+              @if (b.description && layout() !== 'inline') {
                 <p class="description">{{ b.description }}</p>
               }
               @if (layout() === 'detail' && b.lines.length > 0) {
@@ -57,17 +59,19 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
           </div>
         } @else if (b.type === 'EXTERNAL') {
           <div class="external-benefit">
-            <div class="art" aria-hidden="true">
-              <generic-item-icon kind="trophy" [size]="computedIconSize()" />
-            </div>
-            <div class="info">
+            @if (layout() !== 'inline') {
+              <div class="art" aria-hidden="true">
+                <generic-item-icon kind="trophy" [size]="computedIconSize()" />
+              </div>
+            }
+            <div class="info" [attr.title]="inlineTitle()">
               <div class="badge-row">
                 <generic-badge tone="gold" appearance="soft" size="sm">
                   {{ b.badgeLabel }}
                 </generic-badge>
               </div>
               <span class="name">{{ b.title }}</span>
-              @if (b.description) {
+              @if (b.description && layout() !== 'inline') {
                 <p class="description">{{ b.description }}</p>
               }
             </div>
@@ -81,9 +85,17 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 })
 export class MarketBenefitComponent {
   readonly benefit = input<MarketBenefit | null | undefined>();
-  readonly layout = input<'card' | 'row' | 'detail'>('card');
+  /** `inline` is one line (no art, no description) for dense list rows. */
+  readonly layout = input<'card' | 'row' | 'detail' | 'inline'>('card');
   readonly use3d = input(false);
   readonly iconSize = input<number | undefined>(undefined);
+
+  /** Full text of the `inline` layout, as the native tooltip for when the line is cut. */
+  protected readonly inlineTitle = computed(() => {
+    const b = this.benefit();
+    if (this.layout() !== 'inline' || !b) return null;
+    return b.type === 'ITEM' ? [b.name, b.summary].filter(Boolean).join(' · ') : b.title;
+  });
 
   protected readonly computedIconSize = computed(() => {
     const custom = this.iconSize();

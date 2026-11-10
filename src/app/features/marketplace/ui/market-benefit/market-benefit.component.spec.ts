@@ -88,7 +88,31 @@ describe('MarketBenefitComponent', () => {
     );
   });
 
-  it('renders an external benefit with gold badge, trophy icon, title and description', () => {
+  it('renders one line in inline layout: name and summary, no art and no description', () => {
+    ref.setInput('benefit', {
+      type: 'ITEM',
+      name: 'Escudo Base',
+      description: 'Protege contra fallos',
+      itemType: 'SHIELD',
+      itemKind: 'shield',
+      itemIcon: { shape: 1, variant: 'default' },
+      summary: 'Cargas: 1 · Todos los desafíos',
+      lines: [],
+    } satisfies MarketBenefit);
+    ref.setInput('layout', 'inline');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.benefit.is-inline')).toBeTruthy();
+    expect(host.querySelector('.art')).toBeNull();
+    expect(host.querySelector('.description')).toBeNull();
+    expect(host.querySelector('.name')?.textContent).toBe('Escudo Base');
+    expect(host.querySelector('.info')?.getAttribute('title')).toBe(
+      'Escudo Base · Cargas: 1 · Todos los desafíos',
+    );
+  });
+
+  it('renders an external benefit with gold badge,trophy icon, title and description', () => {
     const externalBenefit: MarketBenefit = {
       type: 'EXTERNAL',
       title: 'Punto adicional en el trabajo práctico',
