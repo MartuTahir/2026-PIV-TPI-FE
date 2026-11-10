@@ -13,7 +13,7 @@ import {
   vi,
   type MockInstance,
 } from 'vitest';
-import { RoadmapStore, groupChoicesOf } from './roadmap.store';
+import { RoadmapStore, groupChoicesOf, nodeAiModeOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
