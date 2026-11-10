@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   FakeHttpResource,
@@ -38,8 +39,11 @@ describe('LlmModelsPageComponent', () => {
             overridesResource: resource,
             courseAssignmentsResource: resource,
             courseDeploymentsResource: resource,
+            fallbackUsageResource: resource,
+            policiesResource: resource,
           },
         },
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
         { provide: ToastService, useValue: {} },
         { provide: Router, useValue: { navigate } },
         { provide: ActivatedRoute, useValue: route },
