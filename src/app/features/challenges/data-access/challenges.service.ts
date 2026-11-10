@@ -44,6 +44,7 @@ import {
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
 import { ChallengePreview } from '../types/challenge-preview';
+import { withWritableSettings } from '../types/challenge-settings';
 
 /** Answer of the engine to a publication freeze; only the status is read. */
 interface PublicationFreezeResponse {
@@ -392,7 +393,7 @@ export class ChallengesService {
     payload: CreateChallengeRequest,
     options?: RequestOptions,
   ): Observable<Challenge> {
-    return this.httpService.post<Challenge>(this.endpoint, payload, options);
+    return this.httpService.post<Challenge>(this.endpoint, withWritableSettings(payload), options);
   }
 
   /** Motor provisions the workspace before returning the opened attempt. */
@@ -419,7 +420,11 @@ export class ChallengesService {
     payload: UpdateChallengeRequest,
     options?: RequestOptions,
   ): Observable<Challenge> {
-    return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload, options);
+    return this.httpService.put<Challenge>(
+      `${this.endpoint}/${id}`,
+      withWritableSettings(payload),
+      options,
+    );
   }
 
   /**

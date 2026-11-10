@@ -4036,7 +4036,7 @@
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
     "assessmentAiCeiling": "What it does: sets how far the AI may help only when this challenge is taken as an exam: No AI, Socratic tutor, Assisted or Agent. Outside an exam it has no effect. When: whenever the challenge allows AI; it is required and has no default. Watch out: it is not the AI mode of the node. The Tutor or Agent mode (and its level) is chosen on the roadmap node; the ceiling caps it in an exam, never raises it.",
-    "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes."
+    "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -4128,6 +4128,10 @@
     "visibility": {
       "title": "Visibility",
       "resultsVisibility": "When score and verdict are shown",
+      "retiredAfterClose": {
+        "title": "This challenge hides results until the due date",
+        "description": "It was saved with “After the due date”, which is no longer offered: students do not see their score or verdict until the deadline passes, and without a due date they never do. Saving any change switches it to “On correction”, so students will see their results as soon as they are corrected."
+      },
       "visibleBeforeOpen": "Visible before opening"
     },
     "options": {

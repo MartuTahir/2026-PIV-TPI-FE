@@ -155,6 +155,30 @@ export function resolveChallengeSettings(
 }
 
 /**
+ * Whether the settings still hold the retired `AFTER_CLOSE`, which hides the score and the verdict
+ * until the due date (forever without one). The next save turns it into `ON_CORRECTION`, so the
+ * settings surfaces warn the professor while it is loaded.
+ */
+export function hidesResultsUntilClose(
+  settings: Pick<ChallengeSettings, 'resultsVisibility'> | null | undefined,
+): boolean {
+  return settings?.resultsVisibility === 'AFTER_CLOSE';
+}
+
+/**
+ * The payload with its settings as the engine accepts them on write. The engine refuses any write
+ * that carries `AFTER_CLOSE`, even one that leaves it unchanged, so a version stored with it is
+ * sent as `ON_CORRECTION`. A payload without settings is returned as it is.
+ */
+export function withWritableSettings<Payload extends { settings?: ChallengeSettings }>(
+  payload: Payload,
+): Payload {
+  if (!payload.settings || !hidesResultsUntilClose(payload.settings)) return payload;
+  const [writable] = CHALLENGE_RESULTS_VISIBILITY_OPTIONS;
+  return { ...payload, settings: { ...payload.settings, resultsVisibility: writable } };
+}
+
+/**
  * Settings that differ from the engine defaults (or from `baseline`), so a form can say what changed.
  * The effect list is compared as a set: the order the professor ticked them in is not a change.
  */
