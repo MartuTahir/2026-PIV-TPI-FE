@@ -154,6 +154,7 @@
         [names]="names()"
         [resolving]="userLookup.pending()"
         (detailRequested)="showDetail($event)"
+        (sortRequested)="setSort($event)"
       />
       <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
       <!-- Always with entries, so the rows-per-page select stays in reach on the right. -->
