@@ -6132,7 +6132,7 @@
           "title": "Clássico"
         }
       },
-      "splitEvenlyTitle": "Redistribui o total em partes iguais e remove as pontuações fixas",
+      "splitEvenlyTitle": "Distribui o total em partes iguais dentro da tolerância de arredondamento e libera as pontuações fixas.",
       "automaticHint": "Pontuação automática: é distribuída sozinha. Toque para fixá-la",
       "fixedHint": "Pontuação fixa. Toque para devolvê-la à distribuição automática",
       "steps": {
@@ -6334,14 +6334,14 @@
       "missingPoints": "Falta a pontuação das perguntas {{ positions }}.",
       "invalidPoints": "A pontuação das perguntas {{ positions }} é inválida. Use até 3 algarismos inteiros e 2 casas decimais.",
       "positivePoints": "A pontuação das questões {{ positions }} deve ser maior que 0.",
-      "pointsMissing": "Faltam {{ amount }} pontos para atingir {{ total }}.",
-      "pointsOver": "A pontuação excede o total em {{ amount }} pontos; deve ser exatamente {{ total }}."
+      "pointsMissing": "Faltam {{ amount }} pontos para atingir {{ total }}; a diferença ultrapassa a tolerância de arredondamento permitida.",
+      "pointsOver": "A pontuação excede o total em {{ amount }} pontos e fica fora da tolerância de arredondamento permitida."
     },
     "save": {
       "errorTitle": "Não foi possível salvar",
       "genericError": "Não foi possível salvar o questionário. Tente novamente.",
       "needsCourse": "As perguntas novas são criadas no banco de um curso: abra o desafio a partir do curso para salvá-las.",
-      "totalMismatch": "As pontuações devem somar exatamente {{ total }}.",
+      "totalMismatch": "As pontuações devem ficar dentro da tolerância de arredondamento permitida para {{ total }}.",
       "backendMissing": "As pontuações somam {{ sum }} de {{ total }}: faltam {{ amount }}.",
       "backendOver": "As pontuações somam {{ sum }} de {{ total }}: sobram {{ amount }}.",
       "wizardArcade": "O questionário do mago exige o modo clássico. Escolha esse modo para continuar.",
@@ -6400,7 +6400,7 @@
     },
     "points": {
       "title": "Pontuação por pergunta",
-      "description": "Atribua a pontuação para cada pergunta. A soma deve atingir exatamente o total da escala.",
+      "description": "Atribua a pontuação de cada pergunta. A soma deve ficar dentro da tolerância de arredondamento permitida para esta escala.",
       "fieldLabel": "Pontuação da pergunta {{ position }}"
     },
     "review": {
@@ -6441,8 +6441,8 @@
         "title": "Criação do questionário",
         "step1": "É a avaliação teórica associada ao desafio deste nó.",
         "step2": "Você pode adicionar perguntas existentes do banco, redigir novas ou gerá-las com IA.",
-        "step3": "Cada pergunta tem uma pontuação e o total deve somar exatamente 100 pontos para salvar.",
-        "staff": "A avaliação teórica do desafio deste nó: adicione perguntas do banco, redija novas ou gere-as com IA. Cada uma tem pontuação e o total deve somar 100."
+        "step3": "Cada pergunta tem uma pontuação. A soma deve ficar dentro da tolerância de arredondamento permitida para salvar (por exemplo, 99,99 de 100 pode ser aceito).",
+        "staff": "A avaliação teórica do desafio deste nó: adicione perguntas do banco, redija novas ou gere-as com IA. Cada uma tem pontuação e a soma deve ficar dentro da tolerância de arredondamento permitida."
       },
       "quizBankPicker": {
         "title": "Banco de perguntas",
@@ -6468,8 +6468,8 @@
       "quizSplitPoints": {
         "title": "Distribuir pontos",
         "step1": "Divide automaticamente os 100 pontos totais em partes iguais entre as perguntas do questionário.",
-        "step2": "Libera as pontuações fixadas manualmente e ajusta decimais para completar o total.",
-        "staff": "Divide os 100 pontos em partes iguais entre as perguntas, liberando as pontuações fixadas à mão e ajustando decimais para completar o total."
+        "step2": "Libera as pontuações fixas e arredonda cada parte. Se necessário, distribui os centavos restantes para ficar dentro da tolerância permitida.",
+        "staff": "Distribui os 100 pontos igualmente entre as perguntas, libera as pontuações fixas e distribui centavos restantes se necessário para ficar dentro da tolerância permitida."
       }
     }
   },

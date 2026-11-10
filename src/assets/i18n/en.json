@@ -6132,7 +6132,7 @@
           "title": "Classic"
         }
       },
-      "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
+      "splitEvenlyTitle": "Splits the total evenly within the rounding tolerance and drops the fixed scores",
       "automaticHint": "Automatic score: it splits itself. Click to fix it",
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
@@ -6334,14 +6334,14 @@
       "missingPoints": "Questions {{positions}} are missing their scores.",
       "invalidPoints": "The points for questions {{ positions }} are invalid. Use up to 3 integer digits and 2 decimal places.",
       "positivePoints": "Questions {{positions}} must have a score greater than 0.",
-      "pointsMissing": "{{amount}} points are missing to reach {{total}}.",
-      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{total}}."
+      "pointsMissing": "{{amount}} points are missing to reach {{total}}; the difference is outside the allowed rounding tolerance.",
+      "pointsOver": "The score exceeds the total by {{amount}} points and is outside the allowed rounding tolerance."
     },
     "save": {
       "errorTitle": "Couldn't save",
       "genericError": "We could not save the quiz. Try again.",
       "needsCourse": "New questions are created in the bank of a course: open the challenge from its course to save them.",
-      "totalMismatch": "Scores must add up to exactly {{total}}.",
+      "totalMismatch": "Scores must be within the allowed rounding tolerance of {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "The wizard quiz requires classic mode. Select that mode to continue.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
@@ -6400,7 +6400,7 @@
     },
     "points": {
       "title": "Score per question",
-      "description": "Assign the score of each question. The sum must match the full score of the scale exactly.",
+      "description": "Assign the score of each question. The sum must be within this scale's allowed rounding tolerance.",
       "fieldLabel": "Score of question {{position}}"
     },
     "review": {
@@ -6441,8 +6441,8 @@
         "title": "Quiz builder",
         "step1": "This is the theoretical assessment linked to this node's challenge.",
         "step2": "You can add existing questions from the bank, write new ones, or generate them with AI.",
-        "step3": "Each question has a point value and the total must equal 100 points to save.",
-        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. Each has points and the total must be 100."
+        "step3": "Each question has a point value. The sum must be within the allowed rounding tolerance to save (for example, 99.99 of 100 may be accepted).",
+        "staff": "The theoretical assessment of this node's challenge: add bank questions, write new ones or generate them with AI. Each has points and the sum must be within the allowed rounding tolerance."
       },
       "quizBankPicker": {
         "title": "Question bank",
@@ -6468,8 +6468,8 @@
       "quizSplitPoints": {
         "title": "Distribute points",
         "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
-        "step2": "Releases any manually locked scores and rounds decimals to complete the total.",
-        "staff": "Splits the 100 points equally among the questions, releasing manually set scores and adjusting decimals to complete the total."
+        "step2": "Releases locked scores and rounds each share. If needed, it distributes leftover cents to stay within the allowed tolerance.",
+        "staff": "Splits the 100 points equally among the questions, releasing manually set scores and distributing leftover cents if needed to stay within the allowed tolerance."
       }
     }
   },
