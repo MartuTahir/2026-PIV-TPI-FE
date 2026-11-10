@@ -125,6 +125,7 @@ import {
   toCents,
 } from '../../data-access/quiz-points';
 import { statementText } from '../../data-access/statement-code';
+import { formatWeight } from '../../data-access/weight-choices';
 import {
   BANK_PAGE_SIZE,
   BankPage,
@@ -2762,7 +2763,12 @@ export class ComposeQuizPageComponent {
       options: options.map((text, index) => ({
         text,
         correct: correct(index),
-        mark: mode === 'WEIGHTED' ? `${weights[index] ?? 0} %` : correct(index) ? '✓' : '',
+        mark:
+          mode === 'WEIGHTED'
+            ? `${formatWeight(weights[index] ?? 0)} %`
+            : correct(index)
+              ? '✓'
+              : '',
       })),
     };
   }
