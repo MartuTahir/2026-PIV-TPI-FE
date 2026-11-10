@@ -1117,6 +1117,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
       return;
     }
+    if (practicalType === PracticalChallengeType.VirtualPeerCodeReview) {
+      // VPCR content is authored from the review page; it has no workspace repository to prepare.
+      void this.navigateToAuthoring(created);
+      return;
+    }
     this.preparingPractical.set(true);
     this.practicalAuthoring
       .ensureFromMotor(

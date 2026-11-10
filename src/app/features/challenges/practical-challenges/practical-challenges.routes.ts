@@ -40,6 +40,22 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     component: PracticalAttemptPageComponent,
   },
   {
+    path: 'attempts/:attemptId/review-challenge',
+    title: () => inject(I18nPort).t('vpcr.reviewTitle'),
+    loadComponent: () =>
+      import('./pages/review-attempt-page/review-attempt-page.component').then(
+        m => m.ReviewAttemptPageComponent,
+      ),
+  },
+  {
+    path: 'attempts/:attemptId/review-submission',
+    title: () => inject(I18nPort).t('vpcr.reviewTitle'),
+    loadComponent: () =>
+      import('./pages/review-attempt-page/review-attempt-page.component').then(
+        m => m.ReviewAttemptPageComponent,
+      ),
+  },
+  {
     path: 'attempts/:intentoId/evidence',
     title: () => inject(I18nPort).t('evidencePanel.summary.title'),
     canMatch: [permissionGuard('viewAttemptEvidence')],
@@ -66,6 +82,26 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/sokoban-play-page/sokoban-play-page.component').then(
         m => m.SokobanPlayPageComponent,
+      ),
+  },
+  {
+    path: 'review-authoring/:challengeId',
+    title: () => inject(I18nPort).t('vpcr.authoring.title'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
+        m => m.ReviewChallengeAuthoringPageComponent,
+      ),
+  },
+  {
+    path: 'challenges/:challengeId/review-content',
+    title: () => inject(I18nPort).t('vpcr.authoring.title'),
+    canMatch: [permissionGuard('authorChallenges')],
+    canDeactivate: [unsavedChangesGuard],
+    loadComponent: () =>
+      import('./pages/review-challenge-authoring-page/review-challenge-authoring-page.component').then(
+        m => m.ReviewChallengeAuthoringPageComponent,
       ),
   },
   {

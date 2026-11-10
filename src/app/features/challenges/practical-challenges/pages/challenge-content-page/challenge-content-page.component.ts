@@ -2184,8 +2184,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.redirectedToEditor = id;
       untracked(() => {
         const context = this.authoringContext();
+        const commands =
+          detail.type === ChallengeType.VirtualPeerCodeReview
+            ? ['/challenges/practical/review-authoring', id]
+            : ['/challenges/practical/edit', id];
         void this.leave.runUnguarded(() =>
-          this.router.navigate(['/challenges/practical/edit', id], {
+          this.router.navigate(commands, {
             replaceUrl: true,
             ...(Object.keys(context).length ? { queryParams: { ...context } } : {}),
           }),
