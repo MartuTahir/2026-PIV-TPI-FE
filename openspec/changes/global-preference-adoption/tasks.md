@@ -1,6 +1,7 @@
 # Implementation Tasks: Global View Mode and Pagination Page Size Preference Adoption
 
 ## Review Workload Forecast
+
 - **Estimated changed files**: ~40-50 files across feature domains.
 - **Estimated changed lines**: ~1,200 lines across the platform.
 - **400-line budget risk**: High (Approved strategy: `single-pr` with `size:exception` as requested by user).
@@ -9,6 +10,7 @@
 ---
 
 ## Phase 1: Admin / Backoffice Module (`features/admin`)
+
 - [x] 1.1 **Slice 06 (Ingestion Monitor)**:
   - Actualizar `ingestion-sources-table.component.ts`: adoptar `readPersistedViewMode` y `readPersistedPageSize`.
   - Actualizar specs y validar con vitest.
@@ -28,6 +30,7 @@
 ---
 
 ## Phase 2: Courses & Calibration Hub (`features/courses`, `features/course-calibration`)
+
 - [x] 2.1 **Course List & Subjects**:
   - Adoptar `readPersistedViewMode`, `readPersistedPageSize` y `buildPageSizeOptions` en `course-list-page.component.ts` y `subjects-page.component.ts`.
   - Actualizar specs unitarios.
@@ -43,6 +46,7 @@
 ---
 
 ## Phase 3: Challenges Module (`features/challenges`)
+
 - [x] 3.1 **Challenge Catalog & Marketplace**:
   - Adoptar en `challenge-library-page.component.ts`, `challenge-list-page.component.ts` y `challenge-marketplace-page.component.ts`.
   - Actualizar specs unitarios.
@@ -58,6 +62,7 @@
 ---
 
 ## Phase 4: Marketplace & Accounting (`features/marketplace`, `features/accounting`)
+
 - [x] 4.1 **Marketplace Catalogs & Auctions**:
   - Adoptar en `catalog-page.component.ts`, `catalog-manage-list-page.component.ts` y `auctions-manage-page.component.ts`.
   - Actualizar specs unitarios.
@@ -73,6 +78,7 @@
 ---
 
 ## Phase 5: Cross-Cutting & User Modules (`features/profile`, `features/ranking`, `features/notifications`, `features/organization`)
+
 - [x] 5.1 **Profile & Git Activity**:
   - Adoptar en `access-history-panel.component.ts`, `git-credentials-page.component.ts`, `git-activity-list.component.ts` y `git-group-picker.component.ts`.
   - Actualizar specs unitarios.
