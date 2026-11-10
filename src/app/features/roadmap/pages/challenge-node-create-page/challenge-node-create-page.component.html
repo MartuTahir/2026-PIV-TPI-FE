@@ -448,6 +448,45 @@
                   </div>
                 </div>
               }
+              <!-- How the AI helps is the node's own choice: asked whenever the node uses the AI. -->
+              @if (asksAiMode()) {
+                <generic-section-card
+                  class="cn-ai-mode"
+                  [title]="'entityEditor.overrides.groups.ai' | t"
+                  [headingLevel]="3"
+                >
+                  <div class="cn-stack" [attr.inert]="saving() ? '' : null">
+                    <generic-option-cards
+                      name="node-ai-mode"
+                      density="compact"
+                      [label]="'entityEditor.ai.modeLabel' | t"
+                      [options]="aiModeOptions()"
+                      [value]="aiMode() ?? undefined"
+                      (valueChange)="pickAiMode($event)"
+                    />
+                    @if (aiMode() === 'AGENT') {
+                      <generic-option-cards
+                        name="node-agent-level"
+                        density="compact"
+                        [label]="'entityEditor.ai.levelLabel' | t"
+                        [options]="agentLevelOptions()"
+                        [value]="agentLevelChoice()"
+                        (valueChange)="pickAgentLevel($event)"
+                      />
+                    }
+                    @if (aiChoiceIncomplete()) {
+                      <p class="cn-ai-choice-required" role="status">
+                        {{
+                          (aiMode() === null
+                            ? 'entityEditor.ai.modeRequired'
+                            : 'entityEditor.ai.levelRequired'
+                          ) | t
+                        }}
+                      </p>
+                    }
+                  </div>
+                </generic-section-card>
+              }
             }
 
             @case ('course') {

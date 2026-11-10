@@ -833,6 +833,12 @@
       "failedBody": "The query could not be retrieved. Retry to load it again.",
       "filename": "Submitted query.sql",
       "absent": "No submitted query",
+      "forbidden": "You cannot see this attempt's query",
+      "forbiddenBody": "The attempt does not exist or you do not have access to its submission.",
+      "conflict": "The query is not available in this view",
+      "conflictBody": "The attempt stored the submission another way. Reload the page; if it persists, tell your teacher.",
+      "modeFailed": "We could not read how the attempt was solved",
+      "modeFailedBody": "Retry to load the submission again.",
       "absentBody": "This attempt has no SQL query saved at submission."
     },
     "tabs": {
@@ -2331,6 +2337,41 @@
             "what": "The system recorded a signal this screen cannot describe yet.",
             "why": "It is shown so it does not go unnoticed.",
             "limit": "An automatic signal does not prove plagiarism or cheating."
+          },
+          "assistantCustomization": {
+            "what": "There are assistant customization files that do not come from the challenge template.",
+            "why": "Those files can change how the assistant answers.",
+            "limit": "It may be an innocent personal setting."
+          },
+          "delegatedStatement": {
+            "what": "The statement was pasted almost entirely into an AI request.",
+            "why": "Delegating the whole statement is different from asking about a doubt.",
+            "limit": "Sharing the statement to ask for an explanation is normal."
+          },
+          "aiRequestUnrecognizedClient": {
+            "what": "There was an AI request from a client the platform does not recognize.",
+            "why": "It could point to a tool other than the expected one.",
+            "limit": "It may be a new version of the client."
+          },
+          "agentRevertThenPaste": {
+            "what": "After undoing an agent change, the student pasted text from outside.",
+            "why": "It may be an attempt to replace what the agent wrote.",
+            "limit": "It may also be a way to fix things with other allowed material."
+          },
+          "lateAgentCompletion": {
+            "what": "Much of the code was applied by the agent near the end of the attempt.",
+            "why": "A late finish with lots of agent code deserves a look.",
+            "limit": "It may be a legitimate question at the end."
+          },
+          "agentTestLoop": {
+            "what": "The agent ran tests and fixed things many times in a row.",
+            "why": "A long loop says the agent solved it by trial and error.",
+            "limit": "It is a usual way to work with an agent."
+          },
+          "sharedPrompt": {
+            "what": "Another student of the same challenge made an almost identical AI request.",
+            "why": "Identical requests can come from a common source.",
+            "limit": "The statement can lead to the same question."
           }
         },
         "facts": {
@@ -2373,7 +2414,14 @@
           "linearAuthorship": "A lot of code added and almost nothing deleted",
           "firstRunSuccess": "A lot of code and the first run succeeds",
           "returnThenBurst": "Burst of writing after a long absence",
-          "unknown": "Other review signal"
+          "unknown": "Other review signal",
+          "assistantCustomization": "Assistant customization files in the workspace",
+          "delegatedStatement": "Statement delegated to the assistant",
+          "aiRequestUnrecognizedClient": "AI request from an unrecognized client",
+          "agentRevertThenPaste": "Reverted an agent change and pasted text",
+          "lateAgentCompletion": "The agent completed the work near the end",
+          "agentTestLoop": "Repeated test loop with the agent",
+          "sharedPrompt": "Same AI request as another student"
         }
       },
       "minuteHint": "0–59",
@@ -2682,6 +2730,38 @@
         "browserConsoleLog": {
           "name": "Preview console messages",
           "help": "The app reported the messages the student's page wrote to its console (for example with console.log), shortened, without secrets and grouped by repetition. It shows what the page printed; it does not show what the student typed in the developer tools and does not prove misuse by itself."
+        },
+        "aiPolicyDenied": {
+          "name": "Assistant request rejected by the policy",
+          "help": "The server rejected a request because the attempt policy does not allow it. It shows the recorded reason."
+        },
+        "aiToolCall": {
+          "name": "Agent tool called",
+          "help": "The agent asked to use a tool, for example to edit a file. It says whether it was allowed."
+        },
+        "aiTurnFinished": {
+          "name": "Agent turn finished",
+          "help": "An agent turn ended, with its steps, tokens and the reason it closed."
+        },
+        "agentEditApplied": {
+          "name": "Agent edit applied",
+          "help": "A change proposed by the agent appeared applied in the editor."
+        },
+        "agentEditReverted": {
+          "name": "Agent edit reverted",
+          "help": "The student undid a change the agent had applied."
+        },
+        "ideAiSettingsChanged": {
+          "name": "Editor AI setting changed",
+          "help": "An AI-related editor setting changed. The hash of the values is recorded, not the values."
+        },
+        "agentEditProposed": {
+          "name": "Edit proposed by the agent",
+          "help": "The agent proposed a change the student has not resolved yet."
+        },
+        "agentEditResolved": {
+          "name": "Agent edit resolved",
+          "help": "The student accepted, rejected or modified a change proposed by the agent."
         }
       },
       "values": {
@@ -2877,7 +2957,14 @@
         "sharedDevice": "Another student of the course worked from the same device.",
         "linearAuthorship": "A lot of code was added with almost nothing deleted.",
         "firstRunSuccess": "A lot of code written and the first run passes without failures.",
-        "returnThenBurst": "Typed a lot straight through, without pasting, after a long absence."
+        "returnThenBurst": "Typed a lot straight through, without pasting, after a long absence.",
+        "assistantCustomization": "Assistant customization files in the workspace",
+        "delegatedStatement": "Statement delegated to the assistant",
+        "aiRequestUnrecognizedClient": "AI request from an unrecognized client",
+        "agentRevertThenPaste": "Reverted an agent change and pasted text",
+        "lateAgentCompletion": "The agent completed the work near the end",
+        "agentTestLoop": "Repeated test loop with the agent",
+        "sharedPrompt": "Same AI request as another student"
       }
     },
     "gaps": {
@@ -3085,7 +3172,8 @@
           "testSummary": "Test summary",
           "testsPassed": "Passed",
           "testsFailed": "Failed",
-          "testsSkipped": "Skipped"
+          "testsSkipped": "Skipped",
+          "launchedBy": "Launched by"
         },
         "ai": {
           "interactionKey": "Interaction key",
@@ -3095,7 +3183,13 @@
           "request": {
             "clientRequestId": "Request id",
             "aiPolicy": "AI policy",
-            "contextDigest": "Context digest"
+            "contextDigest": "Context digest",
+            "attemptMode": "Attempt mode",
+            "hintStep": "Hint step",
+            "intentLabel": "Detected intent",
+            "client": "Client",
+            "initiator": "Started by",
+            "contextFiles": "Context files"
           },
           "response": {
             "state": "State",
@@ -3213,6 +3307,10 @@
           "student": "Student push",
           "autoPeriodic": "Periodic auto push",
           "submit": "Submission push"
+        },
+        "launcher": {
+          "STUDENT": "The student",
+          "AGENT": "The agent"
         }
       },
       "flagged": {
@@ -3400,6 +3498,89 @@
       "viewFlagged": "See only the flagged events",
       "filtering": "Showing only the {{ count }} events flagged with a signal.",
       "clear": "See all events"
+    },
+    "aiUsage": {
+      "title": "AI usage in the attempt",
+      "loadError": {
+        "title": "AI usage could not be loaded",
+        "description": "Try again in a few seconds."
+      },
+      "empty": {
+        "title": "No AI activity",
+        "description": "No assistant requests or edits were recorded in this attempt."
+      },
+      "stats": {
+        "label": "AI usage summary",
+        "messages": "Messages to the assistant",
+        "messagesHint": "Tutor {{ tutor }} · Ask {{ ask }} · Agent {{ agent }}",
+        "steps": "Steps",
+        "tokens": "Tokens",
+        "tokensHint": "In {{ prompt }} · Out {{ completion }}"
+      },
+      "indicators": {
+        "asksSolution": "Requests for the solution",
+        "reAsks": "Repeated questions",
+        "followedByEdit": "Requests followed by an edit",
+        "followedByRun": "Requests followed by a run",
+        "withoutActivity": "Requests with no activity after",
+        "finalSimilarity": "Similarity of the final code to the AI output"
+      },
+      "origin": {
+        "title": "Origin of the lines of the final code",
+        "lines": "{{ lines }} lines ({{ percent }} %)",
+        "note": "This is an estimate by time of appearance: it says how each line appeared, not who wrote it.",
+        "keys": {
+          "human": "Written by hand",
+          "agentApplied": "Applied by the agent",
+          "agentAppliedThenEdited": "Applied by the agent, then edited",
+          "aiPasted": "Pasted from the AI",
+          "unknown": "Undetermined"
+        }
+      },
+      "turns": {
+        "title": "Agent turns",
+        "item": "Turn at {{ time }} · {{ steps }} steps",
+        "reasons": {
+          "end": "finished",
+          "cap": "hit the cap",
+          "cancelled": "cancelled",
+          "error": "with an error"
+        }
+      },
+      "denials": "The attempt policy rejected {{ count }} assistant requests.",
+      "policy": {
+        "NONE": "No AI",
+        "SOCRATIC_TUTOR": "Socratic tutor",
+        "ASSISTED": "Assisted",
+        "AGENT": "Agent"
+      },
+      "mode": {
+        "PRACTICE": "Practice",
+        "ASSESSMENT": "Assessment"
+      }
+    },
+    "aiTurn": {
+      "loadError": {
+        "title": "The turn could not be loaded",
+        "description": "Try again in a few seconds."
+      },
+      "summary": "{{ steps }} steps · {{ tokens }} tokens · {{ reason }}",
+      "noSteps": "The turn recorded no steps.",
+      "step": "Step {{ index }}",
+      "lines": "+{{ added }} / −{{ removed }} lines",
+      "denied": "Not allowed",
+      "classification": {
+        "AGENT_APPLIED": "Applied and kept",
+        "AGENT_APPLIED_THEN_EDITED": "Applied, then edited",
+        "DISCARDED": "Discarded",
+        "HUMAN": "Written by hand",
+        "UNKNOWN": "Undetermined"
+      },
+      "decision": {
+        "ACCEPTED": "The student accepted it",
+        "REJECTED": "The student rejected it",
+        "MODIFIED": "The student modified it"
+      }
     }
   },
   "teacherCatalog": {
@@ -3853,6 +4034,7 @@
     "allowedItemEffects": "What it does: limits which item effects apply: Shield (absorbs a failure), XP booster (×1.5) and Coin booster (×2). When: allow only those that do not distort the assessment. Watch out: with none ticked, ALL are allowed.",
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
+    "assessmentAiCeiling": "What it does: sets how far the AI may help only when this challenge is taken as an exam: No AI, Socratic tutor, Assisted or Agent. Outside an exam it has no effect. When: whenever the challenge allows AI; it is required and has no default. Watch out: it is not the AI mode of the node. The Tutor or Agent mode (and its level) is chosen on the roadmap node; the ceiling caps it in an exam, never raises it.",
     "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes."
   },
   "challengeSettings": {
@@ -25609,6 +25791,30 @@
       "windowUntil": "Until {{ until }}"
     },
     "ai": {
+      "modeLabel": "How does the AI help? (required)",
+      "levelLabel": "How far does the agent go? (required)",
+      "modeRequired": "Choose how the AI helps to save the node.",
+      "levelRequired": "Choose the agent level to save the node.",
+      "mode": {
+        "TUTOR": {
+          "label": "Tutor",
+          "description": "Guides the student with questions and hints, without handing over solved code."
+        },
+        "AGENT": {
+          "label": "Agent",
+          "description": "A coding assistant inside the IDE, at the level you choose."
+        }
+      },
+      "level": {
+        "ASSISTED": {
+          "label": "Assisted",
+          "description": "Answers questions and can show code, but does not change the files."
+        },
+        "AGENTIC": {
+          "label": "Agentic",
+          "description": "Also edits the student's files on its own during the attempt."
+        }
+      },
       "rolesLabel": "Assistants this node may use",
       "roles": {
         "TUTOR": {
@@ -31568,7 +31774,18 @@
         "blocked": "I can't answer that question. Try writing it another way.",
         "failed": "I couldn't answer right now. Try again.",
         "you": "You",
-        "agent": "Agent"
+        "agent": "Agent",
+        "sources": {
+          "toggle": "Sources ({{ selected }} of {{ total }})",
+          "title": "Agent sources",
+          "all": "All",
+          "none": "None",
+          "noUnit": "Other sources",
+          "required": "Pick at least one source to ask the agent.",
+          "loading": "Loading your sources…",
+          "tooMany": "Pick up to {{ max }} sources to ask the agent, or tick them all.",
+          "unavailable": "We could not load your sources: the agent answers from all the course material."
+        }
       }
     }
   },
@@ -34915,6 +35132,26 @@
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",
       "aiEvaluator": "Evaluator",
+      "aiCeilingLabel": "AI ceiling in exams (required)",
+      "aiCeilingRequired": "Choose how far the AI may help in an exam of this challenge.",
+      "aiCeiling": {
+        "NONE": {
+          "label": "No AI",
+          "description": "In an exam the student works without any AI help."
+        },
+        "SOCRATIC_TUTOR": {
+          "label": "Socratic tutor",
+          "description": "Only the tutor with questions and hints, no solved code."
+        },
+        "ASSISTED": {
+          "label": "Assisted",
+          "description": "An assistant that answers questions and shows code, without editing files."
+        },
+        "AGENT": {
+          "label": "Agent",
+          "description": "Allows the agent mode, which also edits files, if the node enables it."
+        }
+      },
       "aiEvaluatorReason": {
         "theoretical": "In theoretical challenges AI only suggests grading for open answers.",
         "inlinePractical": "AI grading is only available in repository practical challenges.",
