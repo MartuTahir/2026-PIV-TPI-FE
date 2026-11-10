@@ -18,6 +18,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AppDateTimePipe } from '../../../../core/format';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 import type { ModeratorRow, ModeratorStatus } from '../../data-access/cohort-moderators.store';
+import { COMMUNITY_TABLE_PAGE_SIZES } from '../../data-access/community.models';
 
 /** Column and direction the table header asked for. */
 export interface ModeratorsTableSort {
@@ -91,6 +92,12 @@ export class ModeratorsHistoryTableComponent {
 
   /** Another page was picked in the pager. */
   readonly pageChange = output<number>();
+
+  /** Another page size was picked in the pager. */
+  readonly pageSizeChange = output<number>();
+
+  /** Sizes the pager offers; the kit select takes a mutable array. */
+  protected readonly pageSizeOptions = [...COMMUNITY_TABLE_PAGE_SIZES];
 
   /** Same order as the other tabs: date, person, detail, status, more detail, reason, actions. */
   protected readonly columns = computed<GenericTableColumn[]>(() => {

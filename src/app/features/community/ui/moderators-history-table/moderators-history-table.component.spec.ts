@@ -257,6 +257,33 @@ describe('ModeratorsHistoryTableComponent', () => {
     expect(pages).toEqual([1]);
   });
 
+  function sizeSelect(): HTMLSelectElement {
+    const select = host.querySelector<HTMLSelectElement>('generic-pagination.pagination select');
+    if (!select) throw new Error('Page size select not rendered');
+    return select;
+  }
+
+  it('offers 10, 12 and 20 moderators per page, with the current size selected', () => {
+    fixture.componentRef.setInput('total', 23);
+    render([row()]);
+
+    expect([...sizeSelect().options].map(option => option.value)).toEqual(['10', '12', '20']);
+    expect(sizeSelect().value).toBe('10');
+    expect(sizeSelect().getAttribute('aria-label')).toBe('common.pagination.pageSize');
+  });
+
+  it('passes the page size picked in the pager on', () => {
+    const sizes: number[] = [];
+    fixture.componentInstance.pageSizeChange.subscribe(size => sizes.push(size));
+    fixture.componentRef.setInput('total', 23);
+    render([row()]);
+
+    sizeSelect().value = '20';
+    sizeSelect().dispatchEvent(new Event('change'));
+
+    expect(sizes).toEqual([20]);
+  });
+
   it('shows a busy skeleton while loading and no table', () => {
     render([], true, true);
 

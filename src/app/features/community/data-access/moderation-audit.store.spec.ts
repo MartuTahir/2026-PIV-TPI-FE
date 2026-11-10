@@ -184,6 +184,27 @@ describe('ModerationAuditStore', () => {
     expect(q?.page).toBe(2);
   });
 
+  it('asks for the first page with the new size via setPageSize', () => {
+    store.selectPage(3);
+    store.setPageSize(20);
+
+    expect(store.pageSize()).toBe(20);
+    expect(store.page()).toBe(0);
+
+    const q = capturedQuery?.();
+    expect(q?.page).toBe(0);
+    expect(q?.size).toBe(20);
+  });
+
+  it('ignores the size already active, keeping the page', () => {
+    store.selectPage(3);
+    store.setPageSize(10);
+
+    const q = capturedQuery?.();
+    expect(q?.page).toBe(3);
+    expect(q?.size).toBe(10);
+  });
+
   it('applies action filter and resets page to 0', () => {
     store.selectPage(3);
     store.filterByAction('HIDE_CONTENT');
