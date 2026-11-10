@@ -4029,7 +4029,7 @@
     "maxItemsPerAttempt": "O que faz: quantos itens o aluno pode reservar por tentativa (0 a 3). Quando: para limitar o impacto dos itens. Vazio = sem limite próprio. Atenção: 0 equivale, na prática, a não permitir itens.",
     "llmAllowed": "O que faz: permite que o desafio tenha uma variante gerada com um modelo de linguagem (LLM). Quando: para prática adaptada. Atenção: a variante depende do serviço de IA e sua experiência é calculada pela complexidade.",
     "resultsVisibility": "O que faz: quando os alunos veem sua nota e veredicto: Ao corrigir (assim que é corrigido) ou Depois da data limite. Quando: Depois da data limite evita que circulem resultados antes que todos entreguem. Atenção: com essa opção ninguém vê a nota até vencer o prazo.",
-    "assessmentAiCeiling": "O que faz: define até onde a IA pode ajudar quando este desafio é feito como avaliação: Sem IA, Tutor socrático, Assistido ou Agente. Quando: ao permitir IA no desafio; é obrigatório e não tem valor padrão. Atenção: o nó do roadmap escolhe a própria política e o teto a limita, nunca a amplia."
+    "assessmentAiCeiling": "O que faz: define até onde a IA pode ajudar somente quando este desafio é feito como avaliação: Sem IA, Tutor socrático, Assistido ou Agente. Fora de uma avaliação não tem efeito. Quando: ao permitir IA no desafio; é obrigatório e não tem valor padrão. Atenção: não é o modo de IA do nó. O modo Tutor ou Agente (e o seu nível) é escolhido no nó do roadmap; o teto o limita em uma avaliação, nunca o amplia."
   },
   "challengeSettings": {
     "singleAttempt": {
