@@ -265,6 +265,24 @@ export class UsersAuditPanelComponent {
     customRangeErrorParams(this.rangeError(), this.reportLimits()),
   );
 
+  /** Data identity excludes the page and order, so those loads keep the sorted header mounted. */
+  private readonly dataScope = computed(() => ({
+    scope: this.scope(),
+    kinds: this.kinds(),
+    period: this.period(),
+    from: this.customFrom(),
+    to: this.customTo(),
+    actor: this.actorId(),
+    account: this.accountId(),
+    pageSize: this.pageSize(),
+  }));
+
+  /** Unspecified means newest first; reset when a view or filter rebuilds the header. */
+  readonly sort = linkedSignal<unknown, string | undefined>({
+    source: () => ({ data: this.dataScope(), view: this.view(), search: this.search() }),
+    computation: () => undefined,
+  });
+
   /** The request of the tab; none while the custom range is invalid, so nothing wrong is asked. */
   readonly query = computed<UserAuditQuery | undefined>(() => {
     if (this.rangeError() !== '') {
@@ -281,6 +299,7 @@ export class UsersAuditPanelComponent {
       pageSize: this.pageSize(),
       actor: this.actorId(),
       account: this.accountId(),
+      sort: this.sort(),
     };
   });
 
@@ -289,10 +308,10 @@ export class UsersAuditPanelComponent {
   /**
    * The last page read for the query on screen. A failed refresh leaves the resource in error,
    * where it holds no value; this keeps the rows already read so the failure can show inline above
-   * them. A new query drops it: the rows of another filter must never sit under this one.
+   * them. New filters drop it; a page or sort keeps it so the header retains its direction.
    */
-  private readonly lastPage = linkedSignal<UserAuditQuery | undefined, UserAuditPage | undefined>({
-    source: () => this.query(),
+  private readonly lastPage = linkedSignal<unknown, UserAuditPage | undefined>({
+    source: this.dataScope,
     computation: () => undefined,
   });
 
@@ -432,6 +451,12 @@ export class UsersAuditPanelComponent {
       resolving: this.userLookup.pending(),
     });
   });
+
+  /** Requests whole-history ordering and starts on the first page, closing any open detail. */
+  setSort(sort: string): void {
+    this.sort.set(sort);
+    this.restart();
+  }
 
   /** A new filter starts from the first page and closes the open detail. */
   setKinds(kinds: string[]): void {

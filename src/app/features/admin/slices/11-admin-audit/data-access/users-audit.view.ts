@@ -1,4 +1,9 @@
-import { UserAuditAction, UserAuditEntry, UserAuditPage } from './users-audit.models';
+import {
+  USER_AUDIT_ACTIONS,
+  UserAuditAction,
+  UserAuditEntry,
+  UserAuditPage,
+} from './users-audit.models';
 import { isPlainObject } from './audit-diff.view';
 import { isUuid } from './audit-entry.view';
 
@@ -94,10 +99,12 @@ function toUserAuditEntry(wire: Record<string, unknown>): UserAuditEntry {
   const entityId = textOf(wire['entity_id']) || null;
   const version = typeof wire['version'] === 'number' ? wire['version'] : null;
   const changedFields = wire['changed_fields'];
+  const action = wire['action'];
   return {
     rowId: `${entityType}:${entityId ?? ''}:${version ?? 'current'}`,
     entityType,
     entityId,
+    ...(isActionCode(action) ? { action } : {}),
     version,
     changedAt: textOf(wire['changed_at']),
     actorUser: textOf(wire['actor_user']) || null,
@@ -113,11 +120,15 @@ function toUserAuditEntry(wire: Record<string, unknown>): UserAuditEntry {
 /**
  * What an entry did. The first state of a record is its creation; setting or clearing the deletion
  * instant is a removal or a restore; a role or a state change is named as such; a write that changed
- * no audited column says so instead of looking like a change.
+ * no audited column says so instead of looking like a change. The server action is authoritative;
+ * this derivation is only for older responses without it.
  *
  * @param entry audit entry
  */
 export function userAuditAction(entry: UserAuditEntry): UserAuditAction {
+  if (entry.action !== undefined) {
+    return USER_AUDIT_ACTIONS[entry.action];
+  }
   const changed = entry.changedFields;
   if (changed === null) {
     return 'created';
@@ -240,6 +251,10 @@ function pick(
   fields: readonly string[],
 ): Record<string, unknown> {
   return Object.fromEntries(fields.map(field => [field, snapshot[field] ?? null]));
+}
+
+function isActionCode(value: unknown): value is keyof typeof USER_AUDIT_ACTIONS {
+  return typeof value === 'string' && Object.hasOwn(USER_AUDIT_ACTIONS, value);
 }
 
 function textOf(value: unknown): string {
