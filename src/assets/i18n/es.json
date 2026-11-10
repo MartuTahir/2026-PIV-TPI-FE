@@ -10081,6 +10081,12 @@
         "next": "Siguiente",
         "submit": "Entregar"
       },
+      "forwardSkip": {
+        "title": "¿Avanzar sin responder?",
+        "note": "Si avanzás no vas a poder volver a esta pregunta.",
+        "confirm": "Avanzar igual",
+        "keep": "Seguir respondiendo"
+      },
       "confirm": {
         "title": "¿Seguro que querés entregar?",
         "note": "No se puede revertir: después no vas a poder cambiar las respuestas.",
@@ -10126,6 +10132,7 @@
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
+        "correctionHidden": "El profesor no habilitó la corrección de este desafío.",
         "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
         "feedback": "Devolución de tu docente",
         "outcome": {
