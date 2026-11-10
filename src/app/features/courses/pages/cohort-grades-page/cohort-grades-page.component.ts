@@ -444,7 +444,7 @@ export class CohortGradesPageComponent {
     const index = this.selectedStudentIndex();
     if (index < 0) return -1;
     const displayedPage = this.response()?.pagination.page ?? this.page();
-    return displayedPage * this.pageSize + index;
+    return displayedPage * this.pageSize() + index;
   });
 
   readonly hasPreviousStudent = computed(
@@ -651,7 +651,7 @@ export class CohortGradesPageComponent {
           .prefetchGradebookPage({
             cohortId: cId,
             page: p + 1,
-            size: this.pageSize,
+            size: this.pageSize(),
             search: untracked(this.debouncedSearch).trim() || undefined,
             groupId: untracked(this.groupId).trim() || undefined,
           })

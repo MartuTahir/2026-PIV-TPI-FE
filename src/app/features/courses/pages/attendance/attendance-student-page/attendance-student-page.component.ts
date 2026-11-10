@@ -154,7 +154,7 @@ const PAGE_SIZE = 10;
             [rows]="pageRows()"
             [caption]="'courses.attendance.mine.title' | t"
             [searchable]="false"
-            [pageSize]="pageSize"
+            [pageSize]="pageSize()"
           >
             <ng-template genericTableCell="status" let-row>
               @if (classOf(row.id); as item) {

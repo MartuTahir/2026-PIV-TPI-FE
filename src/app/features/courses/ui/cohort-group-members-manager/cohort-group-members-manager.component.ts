@@ -384,7 +384,7 @@ export class CohortGroupMembersManagerComponent {
   readonly search = input('');
   readonly page = input(0);
   readonly pageSize = input(10);
-  readonly pageSizeOptions = input<readonly number[]>([10, 20, 50]);
+  readonly pageSizeOptions = input<number[]>([10, 20, 50]);
   readonly totalPages = input(0);
   readonly totalElements = input(0);
   readonly canWrite = input(false);
