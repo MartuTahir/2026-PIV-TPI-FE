@@ -6762,8 +6762,8 @@
       "whenApplies": "Quando se aplica",
       "duringOne": "Durante {{ n }} minuto desde que você o ativa",
       "duringMany": "Durante {{ n }} minutos desde que você o ativa",
-      "nextExam": "Na sua próxima tentativa de exame",
-      "nextExams": "Nas suas próximas {{ n }} tentativas de exame",
+      "nextExam": "Na sua próxima tentativa",
+      "nextExams": "Nas suas próximas {{ n }} tentativas",
       "consumptionLabel": "Consumo",
       "lives": "Vidas",
       "livesOne": "Dá {{ n }} vida extra",
@@ -6859,7 +6859,7 @@
       },
       "boostMode": {
         "TTL": "Por tempo (duração)",
-        "PER_EXAM": "Por tentativa de exame"
+        "PER_EXAM": "Por tentativas"
       },
       "consumption": {
         "ALWAYS_CONSUME": "É gasto em cada tentativa",
@@ -6952,7 +6952,7 @@
       "allChallenges": "Todos os desafios",
       "byTime": "Por tempo",
       "byTimeMinutes": "Por tempo ({{ minutes }} min)",
-      "perExam": "Por exame",
+      "perExam": "Por tentativas",
       "unspecified": "Não especificado",
       "summaryShield": "Absorve até {{ n }} falha(s) de teste",
       "summaryBoost": "Multiplicador de {{ target }} x{{ factor }}{{ mode }}",
@@ -6998,8 +6998,8 @@
         "aiCreditsInvalid": "Os créditos precisam ser um múltiplo de {{ step }}, até {{ max }}.",
         "multiplierMax": "O multiplicador pode ser até x{{ max }}, com até 2 casas decimais."
       },
-      "perExamAttemptsOne": "Por exame ({{ n }} tentativa)",
-      "perExamAttemptsMany": "Por exame ({{ n }} tentativas)",
+      "perExamAttemptsOne": "Por tentativas ({{ n }} tentativa)",
+      "perExamAttemptsMany": "Por tentativas ({{ n }} tentativas)",
       "duration": {
         "title": "Duração da postagem",
         "days": "Dias",
@@ -7073,9 +7073,9 @@
       "coinsMultiplierHint": "Por exemplo, 1.5 dá 50% mais de moedas. Até x10.",
       "pricePlaceholder": "Ex. {{ n }}",
       "tips": {
-        "where": "Em quais desafios o escudo funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Sem exames: em qualquer desafio que não seja um exame.",
-        "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o ativa. Por tentativa de exame: multiplica nos próximos exames que o aluno fizer, tantos quanto as tentativas configuradas.",
-        "rule": "É gasto em cada tentativa: cada exame feito desconta uma tentativa, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
+        "where": "Em quais desafios o item funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Os exames são escolhidos à parte.",
+        "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o ativa. Por tentativas: multiplica nas próximas tentativas do aluno, nos desafios em que se aplica, tantas quanto você configurar.",
+        "rule": "É gasto em cada tentativa: cada tentativa concluída desconta uma, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
       }
     },
     "errors": {
@@ -7837,7 +7837,7 @@
           "goalAlreadyPublished": "A meta coletiva já está publicada.",
           "goalAlreadyFunded": "A meta coletiva já atingiu seu objetivo de arrecadação.",
           "goalDurationExceeded": "O prazo ultrapassa a duração máxima permitida (2 meses).",
-          "rewardItemTypeNotAllowed": "Só são permitidos itens do tipo escudo ou potenciador por prova.",
+          "rewardItemTypeNotAllowed": "Só são permitidos itens do tipo escudo ou potenciador por tentativas.",
           "contributionInProgress": "Há uma contribuição em andamento para este aluno.",
           "contributionAboveStudentMax": "A contribuição ultrapassa o teto máximo acumulado por aluno.",
           "fixedContributionAlreadyMade": "O aluno já fez sua contribuição de cota fixa.",
@@ -7903,7 +7903,7 @@
           "rewardItemSource": "Origem do item de recompensa",
           "fromOffer": "Da oferta existente",
           "fromTemplate": "Do modelo base",
-          "noEligibleOffers": "Não há ofertas de escudos ou boosts por prova disponíveis na vitrine.",
+          "noEligibleOffers": "Não há ofertas de escudos ou boosts por tentativas disponíveis na vitrine.",
           "selectOffer": "Selecionar oferta da vitrine",
           "offerStatus": {
             "INACTIVE": "pausada",
@@ -7997,7 +7997,7 @@
             "selectTemplate": "O tipo de item do qual você parte. Abaixo você ajusta a mecânica, o nome e a descrição; ele não é publicado na loja.",
             "charges": "Quantas falhas o escudo absorve antes de se gastar. Cada falha coberta não desconta uma vida do aluno.",
             "multiplier": "Por quanto é multiplicado o que o aluno ganha. Por exemplo, 2 duplica o XP ou as moedas desse exame.",
-            "attempts": "Em quantas tentativas de exame o potenciador funciona antes de acabar.",
+            "attempts": "Em quantas tentativas o potenciador funciona antes de acabar.",
             "customName": "O nome com que o aluno vê o item no inventário. Vazio: usa o do modelo.",
             "customDescription": "O que o item faz, com suas palavras. Vazio: usa a descrição do modelo.",
             "fromOffer": "Copia um item que você já vende na vitrine, com a configuração dele.",
@@ -8040,7 +8040,7 @@
         "rewardItemRequired": "Você deve configurar um item de recompensa.",
         "rewardItemSourceRequired": "Escolha uma oferta existente ou um template base.",
         "rewardItemMutualExclusive": "Escolha uma oferta ou um template, mas não ambos.",
-        "rewardItemTypeNotAllowed": "Só são permitidos escudos ou potenciadores por prova.",
+        "rewardItemTypeNotAllowed": "Só são permitidos escudos ou potenciadores por tentativas.",
         "rewardCustomNameRequired": "O nome do item é obrigatório.",
         "rewardCustomNameTooLong": "O nome do item não pode exceder 150 caracteres.",
         "rewardCustomDescriptionTooLong": "A descrição do item não pode exceder 500 caracteres.",
@@ -8570,7 +8570,7 @@
           "multiplierHint": "De x1,10 a x10.",
           "boostMode": "Como entregar",
           "boostTtl": "Por tempo",
-          "boostPerExam": "Por tentativa de exame",
+          "boostPerExam": "Por tentativas",
           "boostDuration": "Duração do potenciador (minutos)",
           "attempts": "Tentativas",
           "consumption": "Consumo",
@@ -8716,7 +8716,7 @@
           "TTL_BOOST": "boost por tempo",
           "INCOMPLETE": "configuração incompleta"
         },
-        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por prova, não boosts por tempo.",
+        "noEligible": "Nenhuma oferta do curso pode ser prêmio: os baús entregam escudos, vidas e boosts por tentativas, não boosts por tempo.",
         "createOffer": "Criar uma oferta",
         "loadFailedTitle": "Não foi possível carregar as ofertas do curso"
       },
@@ -10950,7 +10950,8 @@
     },
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requer {{ technology }}: o desafio já está montado com outra tecnologia.",
-      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu."
+      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu.",
+      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING não aceita um stack com H2 em memória."
     }
   },
   "teachingDestination": {
@@ -29557,6 +29558,8 @@
       "previewLoadFailed": "Não foi possível ler o resultado do teste do rascunho. Teste novamente.",
       "previewRequestFailed": "Não foi possível solicitar o teste do rascunho. Tente novamente.",
       "previewRejected": "O rascunho foi rejeitado. Verifique se ele tem código, o teste privado, tests/grading.yml e tests/refactoring.yml, e os caminhos e limites dos arquivos. Nada foi salvo.",
+      "previewMissingDescriptor": "O rascunho precisa do descritor do projeto em {{ path }} para ser testado.",
+      "previewMissingPrivateTest": "O rascunho precisa de pelo menos um teste privado em {{ path }} para ser testado.",
       "previewUnsafePath": "O arquivo {{ path }} não tem um caminho seguro para o teste do rascunho. Revise o nome e a localização.",
       "previewTestPath": "O arquivo {{ path }} está dentro de uma pasta tests, que o backend reserva para os testes. Mova-o para fora de tests/ antes de testar o rascunho.",
       "previewBaselineNotReady": "Primeiro salve o conteúdo do desafio, incluindo os testes privados, para poder testar o rascunho.",

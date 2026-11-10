@@ -117,6 +117,8 @@ export function mapConfiguration(
         durationMinutes: raw.durationMinutes,
         attempts: raw.attempts,
         consumptionRule: raw.consumptionRule,
+        applicableChallenges: raw.applicableChallenges ?? 'ALL',
+        usableInExams: raw.usableInExams ?? true,
       };
     case 'AI_CREDITS':
       return { itemType, creditsQuantity: raw.creditsQuantity ?? 0 };
