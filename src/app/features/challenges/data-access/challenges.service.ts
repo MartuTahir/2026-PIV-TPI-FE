@@ -70,13 +70,15 @@ const FREEZE_NOT_APPLICABLE_CODES: ReadonlySet<string> = new Set([
  * Whether publishing a challenge of this type asks the engine for a publication freeze first. Only a
  * practical challenge is frozen: the engine requires the freeze for that type alone
  * (`ChallengeLifecycle.requirePublishable`) and refuses it for any other with
- * `ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL` (#2431). An unknown type still asks, and that answer, like
- * the one of a deployment with the switch off, keeps meaning "nothing to freeze".
+ * `ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL` (#2431). Only a theoretical challenge skips it: the type
+ * comes from the back unchecked, so an unknown or unexpected value (none, a new type, other casing)
+ * still asks, and that answer, like the one of a deployment with the switch off, keeps meaning
+ * "nothing to freeze". Skipping the freeze of a practical one is the mistake that matters.
  * @param type the type of the challenge, when the caller knows it
- * @returns false only for a type known not to be practical
+ * @returns false only for a theoretical challenge
  */
 export function publicationNeedsFreeze(type: ChallengeType | undefined): boolean {
-  return type === undefined || type === 'PRACTICAL';
+  return type !== 'THEORETICAL';
 }
 
 /** Raised while the engine has not confirmed a freeze yet, so the ask is repeated. */

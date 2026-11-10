@@ -21,6 +21,7 @@ import {
   ChallengeLookup,
   ChallengeQueryFilters,
   ChallengeResponse,
+  ChallengeType,
   ChallengeVersion,
   CreateChallengeRequest,
   StartAttemptRequest,
@@ -195,10 +196,18 @@ describe('ChallengesService · wire format through caseConverterInterceptor', ()
         httpTesting.expectOne(STATUS).flush({ id: 'c1', status: 'PUBLISHED' });
       });
 
-      it('asks for the freeze only when the type is practical or unknown', () => {
+      it('skips the freeze only for a theoretical challenge', () => {
         expect(publicationNeedsFreeze('PRACTICAL')).toBe(true);
         expect(publicationNeedsFreeze(undefined)).toBe(true);
         expect(publicationNeedsFreeze('THEORETICAL')).toBe(false);
+      });
+
+      it('still asks for the freeze when the back sends a type it does not know', () => {
+        // The type is not checked on the way in: a practical one under another spelling, or a new
+        // type, must not publish without its freeze.
+        for (const unexpected of ['practical', 'PRACTICAL_V2', '']) {
+          expect(publicationNeedsFreeze(unexpected as ChallengeType)).toBe(true);
+        }
       });
     });
   });
