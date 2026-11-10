@@ -1,7 +1,7 @@
 import { GenericStatusTone, Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../core/i18n';
-import { OrderStatusEvent, isFinalOrderStatus } from './order-status.models';
+import { OrderStatusEvent, isAwaitingAiCredits, isFinalOrderStatus } from './order-status.models';
 
 /** Student-facing description of an order status, ready to render. */
 export interface OrderStatusView {
@@ -97,6 +97,32 @@ const SETTLED_UNCREDITED_VIEW: OrderStatusView = {
   busy: false,
 };
 
+/** Texts of the AI credits views are dictionary keys already (no Spanish source string). */
+const AI_KEY = 'marketplace.orderStatus.aiCredits';
+
+/** Coins charged; LLM is adding the credits in the background (B8). */
+const AI_CREDITS_DELIVERING_VIEW: OrderStatusView = {
+  badgeTone: 'primary',
+  calloutTone: 'info',
+  label: `${AI_KEY}.deliveringLabel`,
+  title: `${AI_KEY}.deliveringTitle`,
+  detail: `${AI_KEY}.deliveringDetail`,
+  busy: true,
+};
+
+/**
+ * Coins charged and Mercado gave up delivering the credits. The refund needs LLM to close the order
+ * first (tpi-llm#434), so the copy promises a review, never an automatic refund.
+ */
+const AI_CREDITS_FAILED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: `${AI_KEY}.failedLabel`,
+  title: `${AI_KEY}.failedTitle`,
+  detail: `${AI_KEY}.failedDetail`,
+  busy: false,
+};
+
 const STATUS_TEXT_KEYS: Record<string, string> = {
   'En proceso': 'marketplace.orderStatus.processingLabel',
   'Compra en proceso': 'marketplace.orderStatus.processingTitle',
@@ -128,6 +154,7 @@ const FAILURE_DETAILS: Record<string, string> = {
   ITEM_PROVISION_FAILED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
   ITEM_PROVISION_FAILED_FUNDS_RELEASED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
   HOLD_NOT_SETTLED: 'La compra no se completó y no se descontaron monedas.',
+  AI_CREDITS_UNAVAILABLE: `${AI_KEY}.unavailableDetail`,
 };
 
 function failureDetail(reason: string | undefined): string {
@@ -145,6 +172,16 @@ function failureDetail(reason: string | undefined): string {
  * active language.
  */
 export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView | null {
+  if (isAwaitingAiCredits(event)) {
+    return AI_CREDITS_DELIVERING_VIEW;
+  }
+  if (
+    event.status === 'CONFIRMED' &&
+    event.awaitsAiCredits &&
+    event.aiCreditsDelivery === 'FAILED'
+  ) {
+    return AI_CREDITS_FAILED_VIEW;
+  }
   if (event.status === 'CONFIRMED') {
     return null;
   }
@@ -199,13 +236,17 @@ export function translateOrderStatus(
   event: OrderStatusEvent,
   includeConfirmed = false,
 ): OrderStatusView | null {
-  if (includeConfirmed && event.status === 'CONFIRMED') {
+  if (includeConfirmed && event.status === 'CONFIRMED' && !describeOrderStatus(event)) {
     return {
       badgeTone: 'success',
       calloutTone: 'success',
       label: i18n.t('marketplace.orderStatus.confirmedLabel'),
       title: i18n.t('marketplace.orderStatus.confirmedTitle'),
-      detail: i18n.t('marketplace.orderStatus.confirmedDetail'),
+      detail: i18n.t(
+        event.awaitsAiCredits
+          ? `${AI_KEY}.confirmedDetail`
+          : 'marketplace.orderStatus.confirmedDetail',
+      ),
       busy: false,
     };
   }
@@ -214,7 +255,11 @@ export function translateOrderStatus(
     return null;
   }
   const translate = (text: string): string =>
-    Object.hasOwn(STATUS_TEXT_KEYS, text) ? i18n.t(STATUS_TEXT_KEYS[text]) : text;
+    Object.hasOwn(STATUS_TEXT_KEYS, text)
+      ? i18n.t(STATUS_TEXT_KEYS[text])
+      : text.startsWith(`${AI_KEY}.`)
+        ? i18n.t(text)
+        : text;
   return {
     ...view,
     label: translate(view.label),

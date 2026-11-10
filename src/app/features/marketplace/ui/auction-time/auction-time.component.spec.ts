@@ -54,6 +54,18 @@ describe('AuctionTimeComponent', () => {
     expect(bar.value()).toBe(50);
   });
 
+  it('keeps the countdown, the stage badge and the bar inside the one boxed element', () => {
+    fixture.componentRef.setInput('showStage', true);
+    const host = show(auction({ endsAt: at(30 * 24 * HOUR) }));
+    const box = host.querySelector('.time');
+
+    expect(box?.querySelector('app-countdown')).toBeTruthy();
+    expect(box?.querySelector('.stage')).toBeTruthy();
+    expect(box?.querySelector('generic-progress')).toBeTruthy();
+    // The badge shares the row with the countdown, which wraps it instead of overflowing.
+    expect(box?.querySelector('.row.has-stage > .stage')).toBeTruthy();
+  });
+
   it('says the auction ended instead of counting down', () => {
     const host = show(auction({ endsAt: at(-HOUR) }));
 

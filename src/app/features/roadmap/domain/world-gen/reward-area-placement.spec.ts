@@ -11,7 +11,7 @@ describe('reward area placement', () => {
         q: spawn.q + dq * (i + 2),
         r: spawn.r + dr * (i + 2),
       }));
-      const input = { walkable, occupied, spawn, marketDoor: spawn, surface: 'wood' as const };
+      const input = { walkable, occupied, spawn, marketDoor: spawn };
       const area = placeRewardChestArea(input);
       expect(placeRewardChestArea(input)).toEqual(area);
       const existing = new Set([...walkable, ...occupied].map(t => key(t.q, t.r)));
