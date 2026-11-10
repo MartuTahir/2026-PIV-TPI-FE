@@ -853,6 +853,14 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
   });
 
+  it('turns on only the corrector of a theoretical node, never the tutor', async () => {
+    await edit({ ...base, type: 'theoretical-challenge', usesAi: true });
+
+    page.setNodeEvaluator(true);
+
+    expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
+  });
+
   it('holds the save on «Reglas» while the AI is on and no mode is chosen', async () => {
     await edit({ ...base, usesAi: false });
     expect(page.asksAiMode()).toBe(false);
