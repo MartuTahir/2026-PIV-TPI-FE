@@ -9,7 +9,7 @@ import { AgentCitation } from '../../../shared/agent/agent.models';
 export const AGENT_CHAT_MAX_LENGTH = 600;
 
 /** The most `documentIds` a question takes: the backend answers 400 over it (`CHAT_MAX_SOURCES`). */
-export const AGENT_CHAT_MAX_SOURCES = 200;
+export const AGENT_CHAT_MAX_SOURCES = 1000;
 
 /** What the agent answered with: the course material, a course topic, small talk or off topic. */
 export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic';

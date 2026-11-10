@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { AgentChatMessage } from '../../data-access/agent-chat.models';
+import { AGENT_CHAT_MAX_SOURCES, AgentChatMessage } from '../../data-access/agent-chat.models';
 import { AgentChatState, agentChatFailure } from './course-agent-chat.state';
 
 const message = (id: string, role: 'student' | 'agent'): AgentChatMessage => ({
@@ -303,7 +303,7 @@ describe('agentChatFailure', () => {
 
     it('holds the question back with more ticked sources than a question takes', () => {
       const chat = state();
-      const many = Array.from({ length: 202 }, (_, i) => ({
+      const many = Array.from({ length: AGENT_CHAT_MAX_SOURCES + 2 }, (_, i) => ({
         id: `d${i}`,
         name: `${i}.pdf`,
         unit: null,
@@ -319,7 +319,7 @@ describe('agentChatFailure', () => {
       expect(chat.tooManySources()).toBe(false);
       chat.setSource('d1', false);
       chat.setSource('d2', false);
-      expect(chat.documentIds()).toHaveLength(200);
+      expect(chat.documentIds()).toHaveLength(AGENT_CHAT_MAX_SOURCES);
       expect(chat.canSend()).toBe(true);
     });
 
