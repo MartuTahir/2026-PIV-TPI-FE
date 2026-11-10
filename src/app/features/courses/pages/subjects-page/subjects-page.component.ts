@@ -32,6 +32,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { formatIsoDay } from '../../../../core/format';
+import { readPersistedPageSize } from '../../../../core/utils/persisted-page-size.util';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -59,6 +60,8 @@ import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/co
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 /** Subjects per page. */
 const PAGE_SIZE = 10;
+
+export const SUBJECTS_PAGE_SIZE_KEY = 'tpi.subjects.pageSize';
 
 /** Badge tone and label of each course status inside a subject. */
 const COURSE_STATUS_TONES: Readonly<Record<string, 'success' | 'gold' | 'neutral'>> = {
@@ -171,7 +174,7 @@ export class SubjectsPageComponent {
   readonly filteredOut = computed(() => this.subjects().length > 0 && this.total() === 0);
   readonly hasFilters = computed(() => this.query().trim() !== '' || this.status() !== 'ACTIVE');
 
-  readonly pageSize = PAGE_SIZE;
+  readonly pageSize = readPersistedPageSize(SUBJECTS_PAGE_SIZE_KEY, PAGE_SIZE);
   /**
    * Back to the first page when the search or the filter changes; otherwise the page is kept,
    * clamped to the last one when subjects leave the list.

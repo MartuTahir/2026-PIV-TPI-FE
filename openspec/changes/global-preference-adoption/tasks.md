@@ -28,16 +28,16 @@
 ---
 
 ## Phase 2: Courses & Calibration Hub (`features/courses`, `features/course-calibration`)
-- [ ] 2.1 **Course List & Subjects**:
+- [x] 2.1 **Course List & Subjects**:
   - Adoptar `readPersistedViewMode`, `readPersistedPageSize` y `buildPageSizeOptions` en `course-list-page.component.ts` y `subjects-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 2.2 **Cohort Attempts & Grades**:
+- [x] 2.2 **Cohort Attempts & Grades**:
   - Adoptar en `cohort-attempts-page.component.ts` y `cohort-grades-toolbar.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 2.3 **Course AI Models, Credit History & Calibration**:
+- [x] 2.3 **Course AI Models, Credit History & Calibration**:
   - Adoptar en `course-ai-models.component.ts`, `course-credit-history.component.ts` y `calibration-hub-page.component.ts`.
   - Actualizar specs unitarios.
-- [ ] 2.4 **Phase 2 Verification**:
+- [x] 2.4 **Phase 2 Verification**:
   - Ejecutar `npm run check:fast` y tests de `courses` y `course-calibration`.
 
 ---

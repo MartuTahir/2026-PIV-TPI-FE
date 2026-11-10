@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { readPersistedPageSize } from '../../../../core/utils/persisted-page-size.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -54,6 +55,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
 /** Runs per page of the history. */
 export const HISTORY_PAGE_SIZE = 20;
+export const CALIBRATION_HISTORY_PAGE_SIZE_KEY = 'tpi.calibration.history.pageSize';
 
 /** State filters of the history, offered while the whole history fits on one page. */
 export const HISTORY_FILTERS = ['ALL', 'QUEUED', 'RUNNING', 'PASSED', 'FAILED'] as const;
@@ -106,7 +108,7 @@ export class CalibrationHistoryPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly pageSize = HISTORY_PAGE_SIZE;
+  readonly pageSize = readPersistedPageSize(CALIBRATION_HISTORY_PAGE_SIZE_KEY, HISTORY_PAGE_SIZE);
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());
   /**

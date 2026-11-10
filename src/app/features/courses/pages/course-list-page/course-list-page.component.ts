@@ -844,7 +844,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   // Toolbar state
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
-  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
+  readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY));
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();

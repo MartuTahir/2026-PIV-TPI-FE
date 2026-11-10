@@ -35,7 +35,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import {
   persistViewMode,
   readPersistedViewMode,
-} from '../../../challenges/utils/persisted-view-mode.util';
+} from '../../../../core/utils/persisted-view-mode.util';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
