@@ -31985,7 +31985,9 @@
       }
     },
     "markdown": {
-      "opensInNewTab": "(se abre en una pestaña nueva)"
+      "opensInNewTab": "(se abre en una pestaña nueva)",
+      "table": "Tabla",
+      "footnotes": "Notas al pie"
     },
     "title": "Comunidad",
     "composer": {
@@ -32990,6 +32992,7 @@
         "success": "Comentario publicado.",
         "errors": {
           "required": "Escribí un comentario antes de enviarlo.",
+          "tooLong": "El comentario no puede superar los 1000 caracteres.",
           "submitFailed": "No se pudo publicar el comentario. Probá de nuevo en unos minutos.",
           "locked": "La publicación está cerrada y no admite comentarios.",
           "readOnly": "La comunidad está en modo solo lectura.",
@@ -33237,25 +33240,31 @@
       }
     },
     "richEditor": {
-      "toolbar": {
-        "label": "Formato del texto",
-        "bold": "Negrita",
-        "italic": "Cursiva",
-        "code": "Código en línea",
-        "link": "Enlace",
-        "list": "Lista con viñetas",
-        "heading": "Título",
-        "quote": "Cita",
-        "codeBlock": "Bloque de código",
-        "linkUrl": "Dirección del enlace",
-        "linkApply": "Aplicar",
-        "linkCancel": "Cancelar",
-        "linkInvalid": "Ingresá una dirección válida que empiece con http://, https:// o mailto:"
+      "tabs": {
+        "write": "Escribir",
+        "preview": "Vista previa",
+        "emptyPreview": "No hay nada para previsualizar"
       },
       "counter": {
         "count": "{used} de {max} caracteres",
         "limit": "Límite de caracteres alcanzado",
         "nearLimit": "Te acercás al límite de caracteres"
+      },
+      "toolbar": {
+        "label": "Formato del texto",
+        "bold": "Negrita (Ctrl+B)",
+        "italic": "Cursiva (Ctrl+I)",
+        "code": "Código",
+        "link": "Enlace (Ctrl+K)",
+        "list": "Lista",
+        "heading": "Título",
+        "quote": "Cita"
+      },
+      "format": {
+        "label": "Formato del contenido",
+        "markdown": "Markdown",
+        "html": "HTML",
+        "htmlHint": "Solo se muestra un subconjunto seguro de HTML: sin estilos, las imágenes se convierten en enlaces y no se ejecutan scripts."
       }
     }
   },
