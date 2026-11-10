@@ -1,23 +1,66 @@
-import { vi } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { persistViewMode, readPersistedViewMode } from './persisted-view-mode.util';
+import {
+  DEFAULT_VIEW_MODE_STORAGE_KEY,
+  persistDefaultViewMode,
+  persistViewMode,
+  readDefaultViewMode,
+  readPersistedViewMode,
+} from './persisted-view-mode.util';
 
 const KEY = 'tpi.test.view-mode';
 
 describe('persisted view mode', () => {
   beforeEach(() => {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(DEFAULT_VIEW_MODE_STORAGE_KEY);
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.removeItem(KEY);
+    localStorage.removeItem(DEFAULT_VIEW_MODE_STORAGE_KEY);
+  });
+
+  describe('readDefaultViewMode and persistDefaultViewMode', () => {
+    it('defaults to cards when nothing is set', () => {
+      expect(readDefaultViewMode()).toBe('cards');
+    });
+
+    it('persists and retrieves the default view mode', () => {
+      persistDefaultViewMode('list');
+      expect(readDefaultViewMode()).toBe('list');
+
+      persistDefaultViewMode('cards');
+      expect(readDefaultViewMode()).toBe('cards');
+    });
+
+    it('falls back to cards if an invalid value is in storage', () => {
+      localStorage.setItem(DEFAULT_VIEW_MODE_STORAGE_KEY, 'invalid');
+      expect(readDefaultViewMode()).toBe('cards');
+    });
+
+    it('does not throw when storage write fails', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      });
+
+      expect(() => persistDefaultViewMode('list')).not.toThrow();
+    });
   });
 
   describe('readPersistedViewMode', () => {
     it('uses the fallback on a first visit', () => {
       expect(readPersistedViewMode(KEY, 'list')).toBe('list');
       expect(readPersistedViewMode(KEY, 'cards')).toBe('cards');
+    });
+
+    it('falls back to default view mode when no fallback is given', () => {
+      expect(readPersistedViewMode(KEY)).toBe('cards');
+
+      persistDefaultViewMode('list');
+      expect(readPersistedViewMode(KEY)).toBe('list');
     });
 
     it('returns what the screen remembered, whatever the fallback is', () => {
