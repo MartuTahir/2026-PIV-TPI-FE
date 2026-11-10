@@ -121,6 +121,7 @@ import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roa
 export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 
 const PAGE_SIZE = 10;
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
 const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
@@ -696,7 +697,8 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = signal(PAGE_SIZE);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
   private readonly configuredStudentView = computed(() => {
     const view = this.view();
     return view?.role === 'STUDENT' && view.visibility ? view : null;
@@ -707,7 +709,7 @@ export class RankingPageComponent {
   protected goToMyPosition(): void {
     const index = this.filteredLines().findIndex(line => line.isMe);
     if (index < 0) return;
-    this.page.set(Math.floor(index / this.pageSize));
+    this.page.set(Math.floor(index / this.pageSize()));
     afterNextRender(
       () => {
         const target = this.document.getElementById('ranking-my-row');
@@ -1302,13 +1304,13 @@ export class RankingPageComponent {
    */
   protected readonly pageRows = computed(() => {
     const all = this.filteredLines();
-    const start = this.page() * PAGE_SIZE;
+    const start = this.page() * this.pageSize();
     const marks =
       this.zonesActive() &&
       !this.narrowed() &&
       this.isDefaultSort() &&
       this.currentOrder() === this.officialOrder();
-    return all.slice(start, start + PAGE_SIZE).map((line, i) => {
+    return all.slice(start, start + this.pageSize()).map((line, i) => {
       const prev = all[start + i - 1];
       let cut: Zone | null = null;
       if (marks && prev) {
@@ -1683,21 +1685,6 @@ export class RankingPageComponent {
     return {
       success: this.i18n.t(STATE_LABEL.promo),
       danger: this.i18n.t(STATE_LABEL.risk),
-    };
-  });
-
-  protected readonly paginationLabels = computed(() => {
-    this.i18n.lang();
-    const t = (key: string): string => this.i18n.t(key);
-    return {
-      noun: t('ranking.page.noun'),
-      showingLabel: t('common.pagination.showing'),
-      ofLabel: t('common.pagination.of'),
-      pageSizeLabel: t('common.pagination.pageSize'),
-      navLabel: t('common.pagination.nav'),
-      previousLabel: t('common.pagination.previous'),
-      nextLabel: t('common.pagination.next'),
-      pageLabel: t('common.pagination.page'),
     };
   });
 

@@ -565,6 +565,37 @@ describe('RankingPageComponent', () => {
       expect(table?.querySelectorAll(DATA_ROWS)).toHaveLength(3);
     });
 
+    it('shows the page-size selector in the complete view even with fewer than ten students', () => {
+      const me = row(2);
+      const el = student({
+        me,
+        visibility: 'FULL',
+        totalEnrolled: 3,
+        list: [anon(1), me, anon(3)],
+      });
+      const pager = el.querySelector('generic-pagination');
+      const size = pager?.querySelector<HTMLSelectElement>('.tpi-pager-size select');
+
+      expect(pager).not.toBeNull();
+      expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
+      expect(size?.value).toBe('10');
+    });
+
+    it('shows more classmates when the student selects a larger page size', () => {
+      const me = row(4);
+      const list = Array.from({ length: 25 }, (_, i) => (i === 3 ? me : anon(i + 1)));
+      const el = student({ me, visibility: 'FULL', totalEnrolled: 25, list });
+      const visibleRows = (): number =>
+        el.querySelectorAll(`generic-table.student-table ${DATA_ROWS}`).length;
+      const size = el.querySelector<HTMLSelectElement>('.pagination .tpi-pager-size select');
+
+      expect(visibleRows()).toBe(10);
+      size!.value = '20';
+      size!.dispatchEvent(new Event('change'));
+      TestBed.inject(ApplicationRef).tick();
+      expect(visibleRows()).toBe(20);
+    });
+
     it('tones the candidates, the rows at risk and the own row, with a hidden word for each', () => {
       const me = row(15);
       const el = student({
@@ -2065,7 +2096,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     expect(el.querySelector('generic-pagination')).not.toBeNull();
   });
 
-  it('pages the staff table with its integrated full-width pagination', () => {
+  it('pages the staff table with one full-width pagination and selectable size', () => {
     const { fixture, el } = createWithFilter({ groups: GROUPS });
     const rows = (): Element[] => [
       ...el.querySelectorAll(`generic-table.staff-table ${DATA_ROWS}`),
@@ -2073,12 +2104,27 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
     expect(rows()).toHaveLength(10);
     expect(cellText(rows()[0].querySelector('td'))).toBe('1');
-    expect(el.querySelector('generic-table.staff-table generic-pagination')).not.toBeNull();
+    expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
+    const size = el.querySelector<HTMLSelectElement>('.pagination .tpi-pager-size select');
+    expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
+
+    size!.value = '20';
+    size!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(20);
+    expect(internals(fixture.componentInstance).page()).toBe(0);
 
     internals(fixture.componentInstance).page.set(1);
     fixture.detectChanges();
-    expect(rows()).toHaveLength(10);
-    expect(cellText(rows()[0].querySelector('td'))).toBe('11');
+    expect(rows()).toHaveLength(5);
+    expect(cellText(rows()[0].querySelector('td'))).toBe('21');
+  });
+
+  it('keeps the staff pager visible with fewer than ten students', () => {
+    const el = create(staffOf(3));
+    expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
+    expect(el.querySelector('.pagination generic-pagination')).not.toBeNull();
+    expect(el.querySelector('.pagination .tpi-pager-size select')).not.toBeNull();
   });
 
   it('removes query param group when switching back to "Todo el curso"', () => {

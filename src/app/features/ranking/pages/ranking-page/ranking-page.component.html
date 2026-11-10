@@ -435,7 +435,7 @@
           ></generic-empty-state>
         } @else {
           @if (staff()) {
-            <!-- The plain page of every role but the student: one table, with the cutoffs in it. -->
+            <!-- The page's pager owns navigation; the table displays only its current rows. -->
             <generic-table
               class="staff-table"
               rowKey="key"
@@ -444,10 +444,7 @@
               [columns]="staffColumns()"
               [rows]="tableRows()"
               [searchable]="false"
-              [pageSize]="pageSize"
-              [total]="filteredLines().length"
-              [(page)]="page"
-              [paginationLabels]="paginationLabels()"
+              [pageSize]="tableRows().length"
               [rowTone]="staffRowTone"
               [rowToneLabels]="rowToneLabels()"
               [separatorRow]="isCutRow"
@@ -611,14 +608,14 @@
             </generic-table>
           }
 
-          @if (!staff() && filteredLines().length > pageSize) {
+          @if (staff() || fullStudentRanking()) {
             <div class="pagination">
               <generic-pagination
                 appAnnouncePagination
                 [(page)]="page"
                 [total]="filteredLines().length"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [(pageSize)]="pageSize"
+                [pageSizeOptions]="pageSizeOptions"
                 [noun]="'ranking.page.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
                 [ofLabel]="'common.pagination.of' | t"
