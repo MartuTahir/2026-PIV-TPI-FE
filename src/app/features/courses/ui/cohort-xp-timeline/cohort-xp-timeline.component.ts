@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
@@ -12,6 +11,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericButton,
   GenericChartPoint,
   GenericEmptyState,
   GenericSelect,
@@ -28,7 +28,6 @@ import { BlockState } from '../../../../core/utils/block-state';
 import {
   DashboardAccessibleChartComponent,
   DashboardAccessibleChartTableData,
-  DashboardChartView,
 } from '../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
 import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
@@ -37,9 +36,10 @@ import {
   XpPeriodUnit,
   buildPeriodUnitOptions,
   buildTargetOptions,
+  transformTimelineForDrillDownYear,
   transformTimelineForPeriod,
 } from '../../data-access/cohort-xp-filter';
-import { formatDayText, dayInStudentZone } from '../../data-access/cohort-xp-weeks';
+import { dayInStudentZone, formatDayText } from '../../data-access/cohort-xp-weeks';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
@@ -65,6 +65,7 @@ const CHART_HEIGHT = 280;
     CohortSummarySectionComponent,
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
+    GenericButton,
     GenericEmptyState,
     GenericSelect,
     GenericSkeleton,
@@ -95,6 +96,8 @@ export class CohortXpTimelineComponent {
   readonly startOpen = input(false);
   /** Whether to show dynamic period/date filters (e.g. for student progress). */
   readonly showFilters = input(false);
+  /** Optional initial chart type; defaults to 'line' for staff / standard views. */
+  readonly chartType = input<'bar' | 'line' | 'donut' | 'bar-horizontal'>('line');
   /** Optional cohort start date for bounding past filter options. */
   readonly cohortStartDate = input<string | undefined>(undefined);
   readonly retry = output<void>();
@@ -102,8 +105,6 @@ export class CohortXpTimelineComponent {
 
   /** Dynamic filter period unit: week, month, year. */
   readonly periodUnit = signal<XpPeriodUnit>('week');
-  /** Dynamic filter target: selected year, month or week monday. */
-  readonly selectedTarget = signal<string>('');
 
   protected readonly unitOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -116,33 +117,37 @@ export class CohortXpTimelineComponent {
     return buildTargetOptions(this.periodUnit(), today, this.cohortStartDate(), this.i18n);
   });
 
-  /**
-   * Initializes the selected target with the first option when options are ready
-   * and selectedTarget is empty or no longer valid.
-   */
-  readonly initSelectedTarget = effect(() => {
-    if (this.showFilters()) {
-      const opts = this.targetOptions();
-      const current = this.selectedTarget();
-      if (opts.length > 0 && (!current || !opts.some(o => o.value === current))) {
-        this.selectedTarget.set(opts[0].value);
-      }
-    }
+  /** Dynamic filter target: selected count of weeks/months/years, defaulting to first option. */
+  readonly selectedTarget = linkedSignal<GenericSelectOption[], string>({
+    source: () => this.targetOptions(),
+    computation: opts => opts[0]?.value ?? '1',
   });
+
+  /** Selected year for drilldown from year bars to linear monthly progression. */
+  readonly drillDownYear = signal<number | null>(null);
 
   protected onUnitChange(unit: string): void {
     const validUnit = unit as XpPeriodUnit;
     this.periodUnit.set(validUnit);
+    this.drillDownYear.set(null);
     const opts = this.targetOptions();
-    if (opts.length > 0) {
-      this.selectedTarget.set(opts[0].value);
-      this.filterRangeChange.emit({ unit: validUnit, target: opts[0].value });
-    }
+    const target = opts[0]?.value ?? '1';
+    this.selectedTarget.set(target);
+    this.filterRangeChange.emit({ unit: validUnit, target });
   }
 
   protected onTargetChange(target: string): void {
     this.selectedTarget.set(target);
+    this.drillDownYear.set(null);
     this.filterRangeChange.emit({ unit: this.periodUnit(), target });
+  }
+
+  clearDrillDown(): void {
+    this.drillDownYear.set(null);
+  }
+
+  setDrillDownYear(year: number): void {
+    this.drillDownYear.set(year);
   }
 
   /** The title names the student, so the series is never taken for the one of the cohort. */
@@ -165,11 +170,13 @@ export class CohortXpTimelineComponent {
 
   protected readonly chartHeight = CHART_HEIGHT;
 
-  /**
-   * Allowed views: default to bar and table, but pages (like student progress) can restrict views.
-   */
-  readonly allowedViews = input<readonly DashboardChartView[]>(['bar', 'table']);
-  readonly chartType = input<'bar' | 'line' | 'donut' | 'bar-horizontal'>('bar');
+  /** Active chart type: changes to 'line' when drilling down into a year's monthly progression. */
+  protected readonly activeChartType = computed<'bar' | 'line' | 'donut' | 'bar-horizontal'>(() => {
+    if (this.drillDownYear() !== null) {
+      return 'line';
+    }
+    return this.chartType();
+  });
 
   protected readonly view = computed<XpTimelineView | null>(() => {
     const timeline = this.timeline();
@@ -189,16 +196,17 @@ export class CohortXpTimelineComponent {
   protected readonly chartData = computed<GenericChartPoint[]>(() => {
     const timeline = this.timeline();
     if (this.showFilters() && timeline?.status === 'AVAILABLE') {
+      const year = this.drillDownYear();
+      if (year !== null) {
+        const drilled = transformTimelineForDrillDownYear(timeline, year, this.i18n.locale());
+        return drilled.map(pt => ({ label: pt.label, value: Math.max(0, pt.xp) }));
+      }
       const transformed = transformTimelineForPeriod(
         timeline,
         this.periodUnit(),
-        this.selectedTarget(),
-        this.i18n,
         this.i18n.locale(),
       );
-      if (transformed.length > 0) {
-        return transformed.map(pt => ({ label: pt.label, value: Math.max(0, pt.xp) }));
-      }
+      return transformed.map(pt => ({ label: pt.label, value: Math.max(0, pt.xp) }));
     }
     const view = this.view();
     return view?.kind === 'ready'
@@ -212,8 +220,22 @@ export class CohortXpTimelineComponent {
     return view?.kind === 'ready' && view.rows.some(row => row.xp < 0);
   });
 
-  /** The same weeks as the chart, with the week range and the active students beside the XP. */
+  /** The same points as the chart, with the week range and the active students beside the XP. */
   protected readonly tableData = computed<DashboardAccessibleChartTableData | null>(() => {
+    const timeline = this.timeline();
+    if (this.showFilters() && timeline?.status === 'AVAILABLE') {
+      const points = this.chartData();
+      const columns: GenericTableColumn[] = [
+        { key: 'period', header: this.i18n.t(`${KEYS}.weekColumn`) },
+        { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
+      ];
+      const rows: GenericTableRow[] = points.map(pt => ({
+        period: pt.label,
+        xp: this.valueFormat()(pt.value),
+      }));
+      return { columns, rows };
+    }
+
     const view = this.view();
     if (view?.kind !== 'ready') {
       return null;
@@ -238,15 +260,16 @@ export class CohortXpTimelineComponent {
   });
 
   protected readonly valueFormat = computed<(value: number) => string>(() => {
-    return (value: number): string => `${this.regionalFormat.number(value)} exp`;
+    const isOwnProgress = this.own();
+    return (value: number): string => {
+      const num = this.regionalFormat.number(value);
+      return isOwnProgress ? `${num} exp` : num;
+    };
   });
 
   /** The period the series covers, written so nobody takes it for a filter of the whole tab. */
   protected readonly periodParams = computed<{ weeks: number; to: string } | null>(() => {
     const timeline = this.timeline();
-    if (this.showFilters() && timeline?.status === 'AVAILABLE') {
-      return { weeks: 1, to: formatDayText(timeline.to, this.i18n.locale()) };
-    }
     const view = this.view();
     if (!timeline || view?.kind !== 'ready') {
       return null;
@@ -260,10 +283,13 @@ export class CohortXpTimelineComponent {
     if (!params) {
       return '';
     }
-    if (this.own() && this.showFilters()) {
+    if (this.showFilters()) {
+      const year = this.drillDownYear();
+      if (year !== null) {
+        return this.i18n.t(`${KEYS}.own.drillDownCaption`, { year });
+      }
+      const label = this.selectedTarget();
       const u = this.periodUnit();
-      const targetOpt = this.targetOptions().find(o => o.value === this.selectedTarget());
-      const label = targetOpt ? targetOpt.label : this.selectedTarget();
       if (u === 'year') {
         return this.i18n.t(`${KEYS}.own.yearCaption`, { label });
       }
@@ -302,119 +328,10 @@ export class CohortXpTimelineComponent {
   /** Keep the chart mounted after the first opening so closing the section does not reset it. */
   protected readonly hasBeenOpened = signal(false);
 
-  /** Active custom tooltip data: position and formatted text ("24 Nov - 1500 exp"). */
-  protected readonly activeTooltip = signal<{ x: number; y: number; text: string } | null>(null);
-
-  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
-
   readonly rememberFirstOpening = effect(() => {
     if (this.open()) {
       this.hasBeenOpened.set(true);
     }
-  });
-
-  /**
-   * Effect that sets up custom tooltip listeners and fixes SVG titles and aspect ratio
-   * without modifying the upstream UI Kit components.
-   */
-  readonly setupChartEnhancements = effect(onCleanup => {
-    if (!this.hasBeenOpened()) {
-      return;
-    }
-
-    const host: HTMLElement = this.elementRef.nativeElement;
-    let removeListeners: (() => void) | null = null;
-
-    const timeoutId: ReturnType<typeof setTimeout> = setTimeout(() => {
-      const svg = host.querySelector<SVGElement>('.tpi-chart svg');
-      if (svg) {
-        svg.setAttribute('preserveAspectRatio', 'none');
-      }
-
-      const bars = host.querySelectorAll<SVGRectElement>('.tpi-chart-bar');
-      const valueTexts = host.querySelectorAll<SVGTextElement>('.tpi-chart-value');
-      const chartPoints = this.chartData();
-      const cleanups: (() => void)[] = [];
-
-      bars.forEach((bar: SVGRectElement, index: number): void => {
-        const point = chartPoints[index];
-        const formattedXp = point ? this.regionalFormat.number(point.value) : '';
-        const customText = point ? `${point.label} - ${formattedXp} exp` : '';
-
-        // Increase separation between bars by slimming width to 50% and recentering
-        const originalWidth = parseFloat(bar.getAttribute('width') ?? '0');
-        const originalX = parseFloat(bar.getAttribute('x') ?? '0');
-        if (originalWidth > 0) {
-          const newWidth = originalWidth * 0.5;
-          const deltaX = (originalWidth - newWidth) / 2;
-          const newX = originalX + deltaX;
-          bar.setAttribute('width', newWidth.toFixed(2));
-          bar.setAttribute('x', newX.toFixed(2));
-          bar.setAttribute('rx', '3');
-
-          // Ensure the value text displays ONLY the number and is exactly centered and above the bar
-          const valEl = valueTexts[index];
-          if (valEl) {
-            const centerX = newX + newWidth / 2;
-            valEl.setAttribute('x', centerX.toFixed(2));
-            if (formattedXp) {
-              valEl.textContent = formattedXp;
-            }
-          }
-        }
-
-        // Remove native SVG title so the browser does not show the default unformatted tooltip
-        const titleEl = bar.querySelector<SVGTitleElement>('title');
-        if (titleEl) {
-          titleEl.remove();
-        }
-
-        const onMouseEnter = (e: MouseEvent): void => {
-          const wrapper = host.querySelector<HTMLElement>('.chart-wrapper');
-          if (!wrapper || !customText) return;
-          const rect = wrapper.getBoundingClientRect();
-          this.activeTooltip.set({
-            x: e.clientX - rect.left,
-            y: e.clientY - rect.top - 36,
-            text: customText,
-          });
-        };
-
-        const onMouseMove = (e: MouseEvent): void => {
-          const wrapper = host.querySelector<HTMLElement>('.chart-wrapper');
-          if (!wrapper || !customText) return;
-          const rect = wrapper.getBoundingClientRect();
-          this.activeTooltip.set({
-            x: e.clientX - rect.left,
-            y: e.clientY - rect.top - 36,
-            text: customText,
-          });
-        };
-
-        const onMouseLeave = (): void => {
-          this.activeTooltip.set(null);
-        };
-
-        bar.addEventListener('mouseenter', onMouseEnter);
-        bar.addEventListener('mousemove', onMouseMove);
-        bar.addEventListener('mouseleave', onMouseLeave);
-
-        cleanups.push(() => {
-          bar.removeEventListener('mouseenter', onMouseEnter);
-          bar.removeEventListener('mousemove', onMouseMove);
-          bar.removeEventListener('mouseleave', onMouseLeave);
-        });
-      });
-
-      removeListeners = (): void => cleanups.forEach(c => c());
-    }, 150);
-
-    onCleanup(() => {
-      clearTimeout(timeoutId);
-      if (removeListeners) {
-        removeListeners();
-      }
-    });
   });
 
   /** The line under the title while the section is closed: the weeks, or why there are none. */

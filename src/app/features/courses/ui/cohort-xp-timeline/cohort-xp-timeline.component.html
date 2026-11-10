@@ -32,7 +32,7 @@
         />
         <generic-select
           class="xp-filter-target"
-          [label]="'dashboards.course.summary.xp.filters.date' | t"
+          [label]="'dashboards.course.summary.xp.filters.range' | t"
           [labelHidden]="true"
           [options]="targetOptions()"
           [value]="selectedTarget()"
@@ -40,31 +40,29 @@
         />
       </div>
     }
+
+    @if (drillDownYear(); as year) {
+      <div class="drilldown-bar">
+        <generic-button variant="secondary" size="sm" (clicked)="clearDrillDown()">
+          &larr; {{ 'dashboards.course.summary.xp.own.backToYears' | t }}
+        </generic-button>
+        <span class="drilldown-title">
+          {{ 'dashboards.course.summary.xp.own.drillDownCaption' | t: { year: '' + year } }}
+        </span>
+      </div>
+    }
+
     @if (periodParams(); as period) {
       <p class="note">{{ periodKey() | t: period }}</p>
       @if (hasBeenOpened()) {
-        <div class="chart-wrapper">
-          <app-dashboard-accessible-chart
-            [chartType]="chartType()"
-            [allowedViews]="allowedViews()"
-            [showValues]="true"
-            [labelMode]="'rotate'"
-            [caption]="caption()"
-            [chartData]="chartData()"
-            [tableData]="tableData()"
-            [valueFormat]="valueFormat()"
-            [height]="chartHeight"
-          />
-          @if (activeTooltip(); as tooltip) {
-            <div
-              class="custom-chart-tooltip"
-              [style.left.px]="tooltip.x"
-              [style.top.px]="tooltip.y"
-            >
-              {{ tooltip.text }}
-            </div>
-          }
-        </div>
+        <app-dashboard-accessible-chart
+          [chartType]="activeChartType()"
+          [caption]="caption()"
+          [chartData]="chartData()"
+          [tableData]="tableData()"
+          [valueFormat]="valueFormat()"
+          [height]="chartHeight"
+        />
       }
     } @else if (emptyKey(); as reason) {
       <generic-empty-state

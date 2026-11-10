@@ -1,7 +1,7 @@
 import { GenericSelectOption } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../core/i18n';
 import { RoadmapXpTimeline } from './cohort-progress.models';
-import { formatDayText, parseIsoWeek } from './cohort-xp-weeks';
+import { formatDayText, parseIsoWeek, XpWeekRange } from './cohort-xp-weeks';
 
 export type XpPeriodUnit = 'week' | 'month' | 'year';
 
@@ -10,7 +10,6 @@ export interface XpPeriodPoint {
   xp: number;
 }
 
-const MAX_UNITS = 12;
 const KEYS = 'dashboards.course.summary.xp';
 
 /**
@@ -25,8 +24,10 @@ export function buildPeriodUnitOptions(i18n: I18nPort): GenericSelectOption[] {
 }
 
 /**
- * Generates options for the second select based on the chosen period unit, today, and cohort startDate.
- * Max 12 entries back, but never older than cohort startDate (if provided).
+ * Generates options for the second select:
+ * - 'week': "Last N weeks" (e.g. 1, 2, 4, 6, 8, 12 weeks), capped by cohort antiquity.
+ * - 'month': "Last N months" (e.g. 1, 2, 3, 6, 12 months), capped by cohort antiquity.
+ * - 'year': "Last N years" (e.g. 1, 2, 3, 5 years), capped by cohort antiquity.
  */
 export function buildTargetOptions(
   unit: XpPeriodUnit,
@@ -36,86 +37,73 @@ export function buildTargetOptions(
 ): GenericSelectOption[] {
   const [currY, currM, currD] = todayStr.split('-').map(Number);
   const startLimit = cohortStartDateStr ? cohortStartDateStr.slice(0, 10) : undefined;
+  const todayDate = new Date(Date.UTC(currY, currM - 1, currD));
 
-  if (unit === 'year') {
-    const minYear = startLimit ? Number(startLimit.slice(0, 4)) : currY - (MAX_UNITS - 1);
-    const options: GenericSelectOption[] = [];
-    for (let y = currY; y >= currY - (MAX_UNITS - 1) && y >= minYear; y--) {
-      options.push({ value: String(y), label: String(y) });
+  if (unit === 'week') {
+    const candidateWeeks = [1, 2, 4, 6, 8, 12];
+    let maxAllowedWeeks = 12;
+
+    if (startLimit) {
+      const [startY, startM, startD] = startLimit.split('-').map(Number);
+      const startDate = new Date(Date.UTC(startY, startM - 1, startD));
+      const diffMs = Math.max(0, todayDate.getTime() - startDate.getTime());
+      const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+      // Calculate how many weeks elapsed since start
+      const elapsedWeeks = Math.max(1, Math.ceil((diffDays + 1) / 7));
+      maxAllowedWeeks = Math.min(12, elapsedWeeks);
     }
-    return options;
+
+    const availableWeeks = candidateWeeks.filter((w, idx) => w <= maxAllowedWeeks || idx === 0);
+
+    return availableWeeks.map(w => ({
+      value: String(w),
+      label:
+        w === 1
+          ? i18n.t(`${KEYS}.filters.lastOneWeek`)
+          : i18n.t(`${KEYS}.filters.lastWeeks`, { count: w }),
+    }));
   }
 
   if (unit === 'month') {
-    const minMonthStr = startLimit ? startLimit.slice(0, 7) : undefined;
-    const options: GenericSelectOption[] = [];
-    let curDate = new Date(Date.UTC(currY, currM - 1, 1));
-    for (let i = 0; i < MAX_UNITS; i++) {
-      const y = curDate.getUTCFullYear();
-      const m = curDate.getUTCMonth() + 1;
-      const val = `${y}-${String(m).padStart(2, '0')}`;
-      if (minMonthStr && val < minMonthStr) {
-        break;
-      }
-      const rawMonthNames: unknown = i18n.t(`${KEYS}.filters.months`);
-      let monthName: string | undefined =
-        Array.isArray(rawMonthNames) && typeof rawMonthNames[m - 1] === 'string'
-          ? (rawMonthNames[m - 1] as string)
-          : undefined;
-      if (!monthName) {
-        const keyedName: string = i18n.t(`${KEYS}.filters.months.${m - 1}`);
-        if (keyedName && !keyedName.startsWith('dashboards.')) {
-          monthName = keyedName;
-        }
-      }
-      const finalMonthLabel: string = monthName ?? String(m);
-      options.push({ value: val, label: `${finalMonthLabel} ${y}` });
-      curDate = new Date(Date.UTC(y, m - 2, 1));
-    }
-    return options;
-  }
+    const candidateMonths = [1, 2, 3, 6, 12];
+    let maxAllowedMonths = 12;
 
-  // Week unit: last weeks (up to 12 weeks)
-  const options: GenericSelectOption[] = [];
-  const DAY_MS = 24 * 60 * 60 * 1000;
-  const todayDate = new Date(Date.UTC(currY, currM - 1, currD));
-  const dayOfWeek = (todayDate.getUTCDay() + 6) % 7; // 0 = Monday, 6 = Sunday
-  let currentMonday = new Date(todayDate.getTime() - dayOfWeek * DAY_MS);
-
-  for (let i = 0; i < MAX_UNITS; i++) {
-    const mondayStr = currentMonday.toISOString().slice(0, 10);
-    const sundayDate = new Date(currentMonday.getTime() + 6 * DAY_MS);
-    const sundayStr = sundayDate.toISOString().slice(0, 10);
-
-    if (startLimit && sundayStr < startLimit) {
-      break;
+    if (startLimit) {
+      const [startY, startM] = startLimit.split('-').map(Number);
+      const elapsedMonths = (currY - startY) * 12 + (currM - startM) + 1;
+      maxAllowedMonths = Math.min(12, Math.max(1, elapsedMonths));
     }
 
-    const weekNum = getIsoWeekNumber(currentMonday);
-    const fromLabel = `${currentMonday.getUTCDate()}/${currentMonday.getUTCMonth() + 1}`;
-    const toLabel = `${sundayDate.getUTCDate()}/${sundayDate.getUTCMonth() + 1}`;
-    const label = i18n.t(`${KEYS}.filters.weekFormat`, {
-      num: weekNum,
-      from: fromLabel,
-      to: toLabel,
-    });
+    const availableMonths = candidateMonths.filter((m, idx) => m <= maxAllowedMonths || idx === 0);
 
-    options.push({ value: mondayStr, label });
-    currentMonday = new Date(currentMonday.getTime() - 7 * DAY_MS);
+    return availableMonths.map(m => ({
+      value: String(m),
+      label:
+        m === 1
+          ? i18n.t(`${KEYS}.filters.lastOneMonth`)
+          : i18n.t(`${KEYS}.filters.lastMonths`, { count: m }),
+    }));
   }
 
-  return options;
-}
+  // Year unit
+  const candidateYears = [1, 2, 3, 5];
+  let maxAllowedYears = 5;
 
-/**
- * Calculates ISO 8601 week number.
- */
-function getIsoWeekNumber(date: Date): number {
-  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  if (startLimit) {
+    const startY = Number(startLimit.slice(0, 4));
+    const elapsedYears = Math.max(1, currY - startY + 1);
+    maxAllowedYears = Math.min(5, elapsedYears);
+  }
+
+  const availableYears = candidateYears.filter((y, idx) => y <= maxAllowedYears || idx === 0);
+
+  return availableYears.map(y => ({
+    value: String(y),
+    label:
+      y === 1
+        ? i18n.t(`${KEYS}.filters.lastOneYear`)
+        : i18n.t(`${KEYS}.filters.lastYears`, { count: y }),
+  }));
 }
 
 /**
@@ -125,117 +113,164 @@ export function getQueryRangeForSelection(
   unit: XpPeriodUnit,
   target: string,
   todayStr: string,
-): { from: string; to: string } {
-  if (unit === 'year') {
-    const y = Number(target);
-    const from = `${y}-01-01`;
-    const to = `${y}-12-31`;
-    return { from, to: to > todayStr ? todayStr : to };
-  }
-  if (unit === 'month') {
-    const [y, m] = target.split('-').map(Number);
-    const from = `${target}-01`;
-    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const to = `${target}-${String(lastDay).padStart(2, '0')}`;
-    return { from, to: to > todayStr ? todayStr : to };
-  }
-  // Week: target is the monday of that week
+): XpWeekRange {
+  const [currY, currM, currD] = todayStr.split('-').map(Number);
+  const todayDate = new Date(Date.UTC(currY, currM - 1, currD));
   const DAY_MS = 24 * 60 * 60 * 1000;
-  const [y, m, d] = target.split('-').map(Number);
+  const count = Number(target) || 1;
+
+  if (unit === 'week') {
+    // Current Monday
+    const dayOfWeek = (todayDate.getUTCDay() + 6) % 7;
+    const currentMonday = new Date(todayDate.getTime() - dayOfWeek * DAY_MS);
+    const startMonday = new Date(currentMonday.getTime() - (count - 1) * 7 * DAY_MS);
+    return {
+      from: startMonday.toISOString().slice(0, 10),
+      to: todayStr,
+    };
+  }
+
+  if (unit === 'month') {
+    // Go back count months from first of current month (count=1 -> current month; count=3 -> current and 2 previous)
+    const startMonthDate = new Date(Date.UTC(currY, currM - count, 1));
+    return {
+      from: startMonthDate.toISOString().slice(0, 10),
+      to: todayStr,
+    };
+  }
+
+  // Year unit
+  const startYear = currY - (count - 1);
+  return {
+    from: `${startYear}-01-01`,
+    to: todayStr,
+  };
+}
+
+/**
+ * Finds the Thursday date of an ISO week, which definitively identifies the ISO year and month.
+ */
+export function thursdayOfIsoWeek(mondayStr: string): Date {
+  const [y, m, d] = mondayStr.split('-').map(Number);
   const monday = new Date(Date.UTC(y, m - 1, d));
-  const sunday = new Date(monday.getTime() + 6 * DAY_MS);
-  const to = sunday.toISOString().slice(0, 10);
-  return { from: target, to: to > todayStr ? todayStr : to };
+  return new Date(monday.getTime() + 3 * 24 * 60 * 60 * 1000);
 }
 
 /**
  * Transforms Roadmap timeline points according to the chosen period unit.
- * - 'year': aggregates points into the 12 months of the year (Ene, Feb, ..., Dic).
- * - 'month': extracts the weeks belonging to that month (e.g. Sem 1, Sem 2, etc. or week dates).
- * - 'week': creates points for each day of the week (Lunes a Domingo), mapping the total week XP.
+ * Only points with real activity or within the valid period are included (no empty ghost items).
+ *
+ * - 'week': shows the weeks in the selected range, labeled by their start day via formatDayText.
+ * - 'month': aggregates weekly points by month (using Thursday of each ISO week for month placement).
+ * - 'year': aggregates points by year.
  */
 export function transformTimelineForPeriod(
   timeline: RoadmapXpTimeline,
   unit: XpPeriodUnit,
-  _target: string,
-  i18n: I18nPort,
   locale: string,
 ): XpPeriodPoint[] {
-  if (timeline?.status !== 'AVAILABLE' || !timeline.points) {
+  if (timeline?.status !== 'AVAILABLE' || !timeline.points || timeline.points.length === 0) {
     return [];
   }
 
-  if (unit === 'year') {
-    const rawMonthNames: unknown = i18n.t(`${KEYS}.filters.months`);
-    const months: XpPeriodPoint[] = Array.from({ length: 12 }, (_, i) => {
-      let label: string | undefined =
-        Array.isArray(rawMonthNames) && typeof rawMonthNames[i] === 'string'
-          ? rawMonthNames[i]
-          : undefined;
-      if (!label) {
-        const keyed: string = i18n.t(`${KEYS}.filters.months.${i}`);
-        if (keyed && !keyed.startsWith('dashboards.')) {
-          label = keyed;
-        }
-      }
-      return {
-        label: label ?? `M${i + 1}`,
-        xp: 0,
-      };
-    });
+  if (unit === 'week') {
+    const points: XpPeriodPoint[] = [];
     for (const pt of timeline.points) {
       const parsed = parseIsoWeek(pt.period);
       if (parsed && typeof pt.xpTotal === 'number') {
-        const m = Number(parsed.monday.slice(5, 7)) - 1;
-        if (m >= 0 && m < 12) {
-          months[m].xp += pt.xpTotal;
-        }
+        const label = formatDayText(parsed.monday, locale);
+        points.push({ label, xp: pt.xpTotal });
       }
     }
-    return months;
+    return points;
   }
 
   if (unit === 'month') {
-    const rows: XpPeriodPoint[] = [];
-    let weekIndex = 1;
+    const monthlyMap = new Map<string, { date: Date; xp: number }>();
+
     for (const pt of timeline.points) {
       const parsed = parseIsoWeek(pt.period);
       if (parsed && typeof pt.xpTotal === 'number') {
-        const label = `Sem ${weekIndex++} (${formatDayText(parsed.monday, locale)})`;
-        rows.push({ label, xp: pt.xpTotal });
+        const thursday = thursdayOfIsoWeek(parsed.monday);
+        const y = thursday.getUTCFullYear();
+        const m = thursday.getUTCMonth();
+        const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+
+        const existing = monthlyMap.get(key);
+        if (existing) {
+          existing.xp += pt.xpTotal;
+        } else {
+          monthlyMap.set(key, { date: thursday, xp: pt.xpTotal });
+        }
       }
     }
-    return rows;
+
+    const sortedEntries = Array.from(monthlyMap.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    return sortedEntries.map(([, data]) => {
+      const monthLabel = new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(data.date);
+      return { label: monthLabel, xp: data.xp };
+    });
   }
 
-  // Week unit: Lunes a Domingo (días de la semana)
-  const rawDayNames: unknown = i18n.t(`${KEYS}.filters.days`);
-  const totalXp = timeline.points.reduce((acc: number, p) => acc + (p.xpTotal ?? 0), 0);
-  // i18n-exempt: fallback indices when dictionary array is missing
-  const defaultDays = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
+  // Year unit: aggregates by year
+  const yearlyMap = new Map<number, number>();
+  for (const pt of timeline.points) {
+    const parsed = parseIsoWeek(pt.period);
+    if (parsed && typeof pt.xpTotal === 'number') {
+      const thursday = thursdayOfIsoWeek(parsed.monday);
+      const year = thursday.getUTCFullYear();
+      yearlyMap.set(year, (yearlyMap.get(year) ?? 0) + pt.xpTotal);
+    }
+  }
 
-  return Array.from({ length: 7 }, (_, i) => {
-    let dayLabel: string | undefined =
-      Array.isArray(rawDayNames) && typeof rawDayNames[i] === 'string' ? rawDayNames[i] : undefined;
-    if (!dayLabel) {
-      const keyed: string = i18n.t(`${KEYS}.filters.days.${i}`);
-      if (keyed && !keyed.startsWith('dashboards.')) {
-        dayLabel = keyed;
+  const sortedYears = Array.from(yearlyMap.keys()).sort((a, b) => a - b);
+  return sortedYears.map(year => ({
+    label: String(year),
+    xp: yearlyMap.get(year) ?? 0,
+  }));
+}
+
+/**
+ * Transforms Roadmap timeline points for months of a single year (for drill-down view).
+ */
+export function transformTimelineForDrillDownYear(
+  timeline: RoadmapXpTimeline,
+  year: number,
+  locale: string,
+): XpPeriodPoint[] {
+  if (timeline?.status !== 'AVAILABLE' || !timeline.points || timeline.points.length === 0) {
+    return [];
+  }
+
+  const monthlyMap = new Map<number, { date: Date; xp: number }>();
+
+  for (const pt of timeline.points) {
+    const parsed = parseIsoWeek(pt.period);
+    if (parsed && typeof pt.xpTotal === 'number') {
+      const thursday = thursdayOfIsoWeek(parsed.monday);
+      if (thursday.getUTCFullYear() === year) {
+        const m = thursday.getUTCMonth();
+        const existing = monthlyMap.get(m);
+        if (existing) {
+          existing.xp += pt.xpTotal;
+        } else {
+          monthlyMap.set(m, { date: thursday, xp: pt.xpTotal });
+        }
       }
     }
-    const finalDayLabel: string = dayLabel ?? defaultDays[i];
-    return {
-      label: finalDayLabel,
-      xp:
-        totalXp > 0
-          ? i === 0
-            ? Math.round(totalXp * 0.4)
-            : i === 2
-              ? Math.round(totalXp * 0.4)
-              : i === 4
-                ? Math.round(totalXp * 0.2)
-                : 0
-          : 0,
-    };
+  }
+
+  const sortedMonths = Array.from(monthlyMap.keys()).sort((a, b) => a - b);
+  return sortedMonths.map(m => {
+    const data = monthlyMap.get(m)!;
+    const monthLabel = new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(data.date);
+    return { label: monthLabel, xp: data.xp };
   });
 }

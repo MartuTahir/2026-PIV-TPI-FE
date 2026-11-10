@@ -34102,30 +34102,22 @@
             "titleYear": "Your XP by year",
             "weekCaption": "Your XP by week in {{label}}",
             "monthCaption": "Your XP by month in {{label}}",
-            "yearCaption": "Your XP by year in {{label}}"
+            "yearCaption": "Your XP by year in {{label}}",
+            "drillDownCaption": "Monthly XP progression in {{ year }}",
+            "backToYears": "Back to years"
           },
           "filters": {
             "unit": "Period",
-            "date": "Date",
+            "range": "Range",
             "unitWeek": "Week",
             "unitMonth": "Month",
             "unitYear": "Year",
-            "weekFormat": "Week {{num}} (from {{from}} to {{to}})",
-            "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-            "months": [
-              "Jan",
-              "Feb",
-              "Mar",
-              "Apr",
-              "May",
-              "Jun",
-              "Jul",
-              "Aug",
-              "Sep",
-              "Oct",
-              "Nov",
-              "Dec"
-            ]
+            "lastOneWeek": "Last week",
+            "lastWeeks": "Last {{count}} weeks",
+            "lastOneMonth": "Last month",
+            "lastMonths": "Last {{count}} months",
+            "lastOneYear": "Last year",
+            "lastYears": "Last {{count}} years"
           }
         },
         "error": {

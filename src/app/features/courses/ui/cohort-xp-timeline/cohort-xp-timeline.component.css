@@ -12,34 +12,6 @@
   margin-block: var(--space-3) 0;
 }
 
-:host ::ng-deep .tpi-chart-value {
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  fill: var(--tpi-text);
-  letter-spacing: -0.02em;
-  text-anchor: middle;
-  dominant-baseline: auto;
-}
-
-:host ::ng-deep .tpi-chart-label {
-  font-size: var(--fs-micro);
-  fill: var(--tpi-text-secondary);
-}
-
-:host ::ng-deep .tpi-chart-bar {
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-}
-
-:host ::ng-deep .tpi-chart-bar:hover {
-  opacity: 0.8;
-}
-
-.chart-wrapper {
-  position: relative;
-  width: 100%;
-}
-
 .xp-timeline-actions {
   display: flex;
   align-items: center;
@@ -49,46 +21,24 @@
 
 .xp-filter-unit,
 .xp-filter-target {
-  min-width: 130px;
+  min-width: 140px;
 }
 
-:host ::ng-deep .tpi-chart {
-  width: 100%;
-  padding-block: var(--space-4);
-  padding-inline: 0;
+.drilldown-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: 0 var(--space-3);
 }
 
-:host ::ng-deep .tpi-chart svg {
-  width: 100%;
-  overflow: visible;
-}
-
-:host ::ng-deep .dashboard-horizontal-chart {
-  width: 100%;
-}
-
-:host ::ng-deep .tpi-chart figcaption,
-:host ::ng-deep .horizontal-bars-caption {
-  display: none;
-}
-
-:host ::ng-deep .dashboard-chart {
-  width: 100%;
-  scrollbar-width: thin;
-}
-
-.custom-chart-tooltip {
-  position: absolute;
-  pointer-events: none;
-  transform: translate(-50%, -100%);
-  z-index: 100;
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-small);
+.drilldown-title {
   font-weight: 600;
-  white-space: nowrap;
-  transition: opacity 0.1s ease;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+}
+
+/* Scoped specifically to student progress horizontal chart */
+:host-context(.student-progress-xp) :host ::ng-deep .horizontal-bar-item {
+  grid-template-columns: minmax(4.5rem, 8rem) 1fr minmax(6rem, 8.5rem);
+  gap: var(--space-3);
 }

@@ -104,36 +104,6 @@ describe('CohortXpTimelineComponent', () => {
     expect(figure?.outerHTML ?? '').toContain('XP generada por semana en las últimas 2 semanas');
   });
 
-  it('ready_available_usesBarChartTypeAndOnlyAllowsBarAndTableViewsByDefault', async () => {
-    // GIVEN
-    show({ state: 'ready', timeline: timeline() });
-
-    // WHEN
-    await openSection();
-
-    // THEN: by default only Barras and Tabla are available
-    const segmentedButtons = Array.from(
-      el().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
-    ).map(btn => btn.textContent?.trim() ?? '');
-    expect(segmentedButtons).toContain('Barras');
-    expect(segmentedButtons).toContain('Tabla accesible');
-    expect(segmentedButtons).not.toContain('Línea');
-    expect(segmentedButtons).not.toContain('Donut');
-  });
-
-  it('ready_available_whenRestrictedToBar_hidesSegmentedControlAndTable', async () => {
-    // GIVEN
-    fixture.componentRef.setInput('allowedViews', ['bar']);
-    show({ state: 'ready', timeline: timeline() });
-
-    // WHEN
-    await openSection();
-
-    // THEN
-    expect(el().querySelector('generic-segmented')).toBeNull();
-    expect(el().querySelector('generic-table')).toBeNull();
-  });
-
   it('ready_available_givesTheTableTheWeekRangeTheXpAndTheActiveStudents', async () => {
     // GIVEN
     show({ state: 'ready', timeline: timeline() });
@@ -325,6 +295,47 @@ describe('CohortXpTimelineComponent', () => {
     const figure = el().querySelector('generic-chart, figure')?.outerHTML ?? '';
     expect(figure).toContain('Tu XP por semana en las últimas 2 semanas');
     expect(figure).not.toContain('XP generada por semana');
+  });
+
+  it('showFilters_rendersUnitAndTargetSelects_andEmitsChanges', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    show({ state: 'ready', timeline: timeline() });
+
+    // WHEN
+    await openSection();
+
+    // THEN: selects should be present in disclosureActions
+    const unitSelect = el().querySelector('.xp-filter-unit');
+    const targetSelect = el().querySelector('.xp-filter-target');
+    expect(unitSelect).not.toBeNull();
+    expect(targetSelect).not.toBeNull();
+  });
+
+  it('drillDownYear_whenYearIsActive_showsBackToYearsButton', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('showFilters', true);
+    fixture.componentRef.setInput('own', true);
+    show({ state: 'ready', timeline: timeline() });
+
+    // WHEN
+    await openSection();
+    fixture.componentInstance.selectedTarget.set('2026');
+    fixture.componentInstance.drillDownYear.set(2026);
+    fixture.detectChanges();
+
+    // THEN
+    const backBtn = el().querySelector('.drilldown-bar generic-button');
+    expect(backBtn).not.toBeNull();
+    expect(el().querySelector('.drilldown-title')?.textContent).toContain('2026');
+
+    // WHEN: clicking clear drilldown
+    fixture.componentInstance.clearDrillDown();
+    fixture.detectChanges();
+
+    // THEN
+    expect(el().querySelector('.drilldown-bar')).toBeNull();
   });
 
   it('own_noData_explainsItToTheReader', () => {
