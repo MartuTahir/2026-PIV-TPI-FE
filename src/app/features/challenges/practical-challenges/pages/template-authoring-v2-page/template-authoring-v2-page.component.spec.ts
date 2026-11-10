@@ -75,6 +75,11 @@ import {
 } from '../../data-access/practical-authoring-recovery.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import {
+  buildCsharpRefactoringSample,
+  CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
+  CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH,
+} from '../../data-access/sample-refactoring-csharp.fixture';
+import {
   BUG_FIXING_SAMPLE_MAIN_PATH,
   buildBugFixingSample,
 } from '../../data-access/sample-bug-fixing.fixture';
@@ -5192,7 +5197,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).not.toBeNull();
   });
 
-  it('offers no AI criteria when the Evaluator was left unchecked at creation', () => {
+  it('still offers the evaluator control when the Evaluator was left unchecked at creation', () => {
     params.next(
       convertToParamMap({
         origin: 'course',
@@ -5204,7 +5209,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
 
-    expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    // The hint is not persisted, so it must not stop the teacher from enabling the AI evaluator later.
+    expect(fixture.componentInstance.rubricAiEnabled()).not.toBe(false);
     // The Tutor and the copilot are separate choices and stay on offer.
     expect(fixture.componentInstance.copilotOffered()).toBe(true);
   });
@@ -5284,7 +5290,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.activeTab()).toBe('content');
   });
 
-  it('infers directories from folder context and always creates at root from toolbar actions', () => {
+  it('creates a file from the toolbar button inside the selected folder', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'tests/.gitkeep', content: '' }]);
+    const page = fixture.componentInstance;
+    page.selectedFolder.set('tests');
+    const newFileButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.explorer-actions button[aria-label="Crear archivo"]',
+    )!;
+    newFileButton.click();
+    page.newName.set('refactoring.yml');
+    page.createEntry();
+    expect(page.selectedPath()).toBe('tests/refactoring.yml');
+  });
+
+  it('infers directories from folder context and creates at root when no folder is given', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'main/java/.gitkeep', content: '' }]);
     const page = fixture.componentInstance;
@@ -6422,6 +6442,65 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(component.selectedPath()).toBe(REFACTORING_SAMPLE_MAIN_PATH);
       expect(api.clearRefactoringPreview).toHaveBeenCalled();
       expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('loads the C# refactoring sample for a C# refactoring challenge, and offers none for other C# types', async () => {
+      challenge.language = 'CSHARP';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([], { type: 'REFACTORING' });
+        const readme = TestBed.inject(I18nPort).t(
+          'practicalAuthoringV2.loadSample.refactoringReadmeCsharp',
+        );
+
+        const component = fixture.componentInstance;
+        expect(component.sampleAvailable()).toBe(true);
+        await component.loadSample();
+
+        expect(readme).not.toBe('practicalAuthoringV2.loadSample.refactoringReadmeCsharp');
+        expect(component.draftFiles()).toEqual(buildCsharpRefactoringSample(readme));
+        expect(component.selectedPath()).toBe(CSHARP_REFACTORING_SAMPLE_MAIN_PATH);
+        expect(api.clearRefactoringPreview).toHaveBeenCalled();
+        fixture.destroy();
+
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([], { type: 'BUG_FIXING' });
+        expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+      } finally {
+        challenge.language = 'JAVA';
+      }
+    });
+
+    it('keeps the C# build files when the refactoring sample is loaded', async () => {
+      challenge.language = 'CSHARP';
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(
+          [
+            { path: 'global.json', content: '{"sdk":{"version":"10.0.401"}}' },
+            { path: 'NuGet.Config', content: '<configuration/>' },
+            { path: 'src/Exercise/packages.lock.json', content: '{}' },
+            { path: 'visible/packages.lock.json', content: '{}' },
+            { path: 'tests/hidden/packages.lock.json', content: '{}' },
+            { path: 'src/Exercise/Solution.cs', content: 'class Solution {}' },
+          ],
+          { type: 'REFACTORING' },
+        );
+
+        const component = fixture.componentInstance;
+        await component.loadSample();
+
+        const paths = component.draftFiles().map(file => file.path);
+        expect(paths).toContain('global.json');
+        expect(paths).toContain('NuGet.Config');
+        expect(paths).toContain('src/Exercise/packages.lock.json');
+        expect(paths).toContain('visible/packages.lock.json');
+        expect(paths).toContain('tests/hidden/packages.lock.json');
+        expect(paths).not.toContain('src/Exercise/Solution.cs');
+        expect(paths).toContain(CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH);
+      } finally {
+        challenge.language = 'JAVA';
+      }
     });
 
     describe('TypeScript samples', () => {

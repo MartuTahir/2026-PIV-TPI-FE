@@ -1767,6 +1767,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- Saving.
   readonly saving = signal(false);
+  /** Navigations the route guard held while a save was running; they settle when it ends. */
+  private readonly saveWaiters: (() => void)[] = [];
+  private readonly releaseSaveWaiters = effect(() => {
+    if (this.saving()) return;
+    for (const resolve of this.saveWaiters.splice(0)) resolve();
+  });
   readonly pendingTurnOff = signal(false);
   private openingPractical = false;
   /**
@@ -2492,6 +2498,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const key = ICON_KEYS.find(candidate => candidate === value);
     if (key) this.iconKey.set(key);
   }
+
+  /**
+   * The current step holds values the engine would refuse, so "Next" stays off. The content step is
+   * left out: its own warning explains what is missing and needs the click to appear.
+   */
+  readonly nextBlocked = computed(() => {
+    const current = this.step();
+    return current !== 'content' && current !== 'review' && !this.stepValid(current);
+  });
 
   /** Jumps to a step the stepper offers (reached and not locked). */
   goTo(index: number): void {
@@ -3349,9 +3364,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     void this.router.navigateByUrl(this.backLink());
   }
 
-  /** Asked by the route guard: a draft holds the navigation and opens the confirmation. */
-  canLeave(targetUrl: string): boolean {
-    if (this.leaveConfirmed || !this.hasUnsavedChanges()) return true;
+  /**
+   * Asked by the route guard: a draft holds the navigation and opens the confirmation. While a save
+   * is running the navigation is held until it settles, without asking: leaving would cancel the
+   * publish and the node enabling that follow the save, and the node would stay hidden for the
+   * students. The save flow navigates on success; a held navigation is released when it ends.
+   */
+  canLeave(targetUrl: string): boolean | Promise<boolean> {
+    if (this.leaveConfirmed) return true;
+    if (this.saving()) {
+      return new Promise<boolean>(resolve => this.saveWaiters.push(() => resolve(false)));
+    }
+    if (!this.hasUnsavedChanges()) return true;
     if (!this.pendingNavigation()) this.pendingNavigation.set({ url: targetUrl });
     return false;
   }
@@ -3372,7 +3396,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.hasUnsavedChanges()) return;
+    if (!this.hasUnsavedChanges() && !this.saving()) return;
     event.preventDefault();
     event.returnValue = '';
   }

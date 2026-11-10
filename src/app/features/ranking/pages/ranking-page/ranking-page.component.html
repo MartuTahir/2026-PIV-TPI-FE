@@ -132,7 +132,7 @@
       <ng-container [ngTemplateOutlet]="pageHeader" />
     }
 
-    <!-- Toolbar: Search + Standing filter + Group filter + Cards/List view toggle. It stays on
+    <!-- Toolbar: Search + Group filter + Cards/List view toggle. It stays on
        screen while the ranking loads or fails, so the filters do not jump (T-45.9). -->
     @if (courseId()) {
       <!-- Staff search by name or file number; a student sees the others anonymous (RF-RNK-03). -->
@@ -181,14 +181,6 @@
               (valueChange)="selectedRoadmapId.set($event)"
             />
           }
-          <!-- Staff only, and only for whoever picks it: the course order (students) stays. -->
-          @if (staff()) {
-            <app-ranking-order-selector
-              class="filter-select"
-              [currentOrder]="currentOrder()"
-              (orderSelected)="onOrderSelected($event)"
-            />
-          }
           @if (staff()) {
             <generic-button
               class="clear-filters"
@@ -211,16 +203,6 @@
               [value]="groupsMode() ? 'groups' : 'students'"
               (valueChange)="onGroupsMode($event)"
             />
-          }
-          @if (!isStudent() && sceneAvailable() && !immersive()) {
-            <generic-button
-              class="scene-btn"
-              variant="secondary"
-              size="sm"
-              (click)="setScene(true)"
-            >
-              {{ 'ranking.podium3d.sceneView' | t }}
-            </generic-button>
           }
           @if (staff()) {
             <generic-button
@@ -424,13 +406,6 @@
                         }
                       </span>
                     }
-                    @if (meZoneGap(); as zoneGap) {
-                      <span class="me-gap">
-                        {{ 'ranking.page.zoneGap.behind' | t: { xp: zoneGap } }}
-                      </span>
-                    } @else if (meZoneGap() === 0) {
-                      <span class="me-gap">{{ 'ranking.page.zoneGap.level' | t }}</span>
-                    }
                   </div>
                   <div class="me-meter">
                     <generic-progress
@@ -453,44 +428,6 @@
           <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
         }
 
-        <!-- How the course is split, and the filter by standing: pressing a stat narrows the table.
-           Staff only: a student's list is anonymous and trimmed, so a count would not match it. -->
-        @if (staff() && zonesActive()) {
-          <div
-            class="standing-summary"
-            role="group"
-            [attr.aria-label]="'ranking.page.summary.label' | t"
-          >
-            <generic-stat
-              [pressable]="true"
-              tone="success"
-              icon="trophy"
-              [label]="'ranking.page.summary.promo' | t"
-              [value]="standingCounts().promo"
-              [pressed]="standingFilter() === 'promo'"
-              (pressedChange)="pressStanding('promo', $event)"
-            />
-            <generic-stat
-              [pressable]="true"
-              tone="primary"
-              icon="users"
-              [label]="'ranking.page.summary.regular' | t"
-              [value]="standingCounts().regular"
-              [pressed]="standingFilter() === 'regular'"
-              (pressedChange)="pressStanding('regular', $event)"
-            />
-            <generic-stat
-              [pressable]="true"
-              tone="danger"
-              icon="alert"
-              [label]="'ranking.page.summary.free' | t"
-              [value]="standingCounts().risk"
-              [pressed]="standingFilter() === 'risk'"
-              (pressedChange)="pressStanding('risk', $event)"
-            />
-          </div>
-        }
-
         @if (filteredLines().length === 0) {
           <generic-empty-state
             [title]="'ranking.page.emptyFiltered.title' | t"
@@ -498,7 +435,7 @@
           ></generic-empty-state>
         } @else {
           @if (staff()) {
-            <!-- The plain page of every role but the student: one table, with the cutoffs in it. -->
+            <!-- The page's pager owns navigation; the table displays only its current rows. -->
             <generic-table
               class="staff-table"
               rowKey="key"
@@ -507,10 +444,7 @@
               [columns]="staffColumns()"
               [rows]="tableRows()"
               [searchable]="false"
-              [pageSize]="pageSize"
-              [total]="filteredLines().length"
-              [(page)]="page"
-              [paginationLabels]="paginationLabels()"
+              [pageSize]="tableRows().length"
               [rowTone]="staffRowTone"
               [rowToneLabels]="rowToneLabels()"
               [separatorRow]="isCutRow"
@@ -520,7 +454,13 @@
             >
               <ng-template genericTableSeparator let-row>
                 <span class="cut-rule" [class]="'cut-' + row['cut']">
-                  {{ 'ranking.page.cut.' + row['cut'] | t }}
+                  {{
+                    row['cut'] === 'p90'
+                      ? ('ranking.page.cut.p90Position'
+                        | t: { position: row['cutPlace'], total: total() })
+                      : ('ranking.page.cut.p10Position'
+                        | t: { position: row['cutPlace'], total: total() })
+                  }}
                 </span>
               </ng-template>
               <ng-template genericTableCell="name" let-row>
@@ -529,16 +469,18 @@
                 <span class="who">
                   <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
                   <span class="who-text">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="link"
-                      class="who-open"
-                      [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
-                      (click)="openDetail(line)"
-                    >
-                      <span class="who-name">{{ line.label }}</span>
-                    </button>
+                    <generic-tooltip [text]="'ranking.page.requirements.open' | t">
+                      <button
+                        type="button"
+                        genericButton
+                        variant="link"
+                        class="who-open"
+                        [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
+                        (click)="openDetail(line)"
+                      >
+                        <span class="who-name">{{ line.label }}</span>
+                      </button>
+                    </generic-tooltip>
                     @if (line.tiebreakKey; as key) {
                       <span class="tiebreak">{{ key | t }}</span>
                     }
@@ -556,8 +498,9 @@
                 {{ row['mandatory'] }} %
               </ng-template>
               <ng-template genericTableCell="standing" let-row>
-                <generic-badge [tone]="standingTone(lineOf(row).standing)" size="sm">
-                  {{ stateKey(lineOf(row).standing) | t }}
+                @let line = lineOf(row);
+                <generic-badge [tone]="standingTone(line.standing)" size="sm">
+                  {{ stateKey(line.standing) | t }}
                 </generic-badge>
               </ng-template>
             </generic-table>
@@ -586,15 +529,13 @@
               <ng-template genericTableSeparator let-row>
                 @if (row['cut']) {
                   <span class="cut-rule" [class]="'cut-' + row['cut']">
-                    {{ 'ranking.page.cut.' + row['cut'] | t }}
-                    @if (row['cutoffValue'] !== null) {
-                      ·
-                      {{
-                        currentOrder() === 'SCORE'
-                          ? ('ranking.page.meScore' | t: { score: row['cutoffValue'] })
-                          : ('ranking.page.meXp' | t: { xp: row['cutoffValue'] })
-                      }}
-                    }
+                    {{
+                      row['cut'] === 'p90'
+                        ? ('ranking.page.cut.p90Position'
+                          | t: { position: row['cutPlace'], total: total() })
+                        : ('ranking.page.cut.p10Position'
+                          | t: { position: row['cutPlace'], total: total() })
+                    }}
                   </span>
                 } @else {
                   <span class="rank-gap" aria-hidden="true"></span>
@@ -638,38 +579,43 @@
                 }
               </ng-template>
               <ng-template genericTableCell="standing" let-row>
-                @switch (row['standing']) {
-                  @case ('promo') {
-                    <generic-badge tone="success" size="sm">
-                      <span aria-hidden="true">★</span>
-                      {{ 'ranking.page.state.promo' | t }}
-                    </generic-badge>
-                  }
-                  @case ('risk') {
-                    <generic-badge tone="danger" size="sm">
-                      <span aria-hidden="true">▲</span>
-                      {{ 'ranking.page.state.risk' | t }}
-                    </generic-badge>
-                  }
-                  @default {
-                    <generic-badge tone="neutral" size="sm">
-                      <span aria-hidden="true">●</span>
-                      {{ 'ranking.page.state.regular' | t }}
-                    </generic-badge>
+                @if (row['hidden']) {
+                  <span aria-hidden="true">—</span>
+                  <span class="visually-hidden">{{ 'ranking.page.hidden.data' | t }}</span>
+                } @else {
+                  @switch (row['standing']) {
+                    @case ('promo') {
+                      <generic-badge tone="success" size="sm">
+                        <span aria-hidden="true">★</span>
+                        {{ 'ranking.page.state.promo' | t }}
+                      </generic-badge>
+                    }
+                    @case ('risk') {
+                      <generic-badge tone="danger" size="sm">
+                        <span aria-hidden="true">▲</span>
+                        {{ 'ranking.page.state.risk' | t }}
+                      </generic-badge>
+                    }
+                    @default {
+                      <generic-badge tone="neutral" size="sm">
+                        <span aria-hidden="true">●</span>
+                        {{ 'ranking.page.state.regular' | t }}
+                      </generic-badge>
+                    }
                   }
                 }
               </ng-template>
             </generic-table>
           }
 
-          @if (!staff() && filteredLines().length > pageSize) {
+          @if (staff() || fullStudentRanking()) {
             <div class="pagination">
               <generic-pagination
                 appAnnouncePagination
                 [(page)]="page"
                 [total]="filteredLines().length"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [(pageSize)]="pageSize"
+                [pageSizeOptions]="pageSizeOptions"
                 [noun]="'ranking.page.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
                 [ofLabel]="'common.pagination.of' | t"
@@ -722,6 +668,7 @@
           class="character-parchment"
           [row]="sel"
           [cinematic]="true"
+          [courseId]="courseId()"
           [total]="total()"
           [gap]="selectedGap()"
           [streak]="selectedStreakInput()"
@@ -741,6 +688,7 @@
       >
         <app-ranking-detail
           [row]="sel"
+          [courseId]="courseId()"
           [total]="total()"
           [gap]="selectedGap()"
           [streak]="selectedStreakInput()"

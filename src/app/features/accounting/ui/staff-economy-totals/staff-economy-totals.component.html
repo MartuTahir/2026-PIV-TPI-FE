@@ -9,8 +9,19 @@
     </generic-button>
   </generic-callout>
 } @else {
-  <!-- Each stat reads its label before its value: "Movimientos 237, Acreditados +21.050…". -->
+  <!-- Each stat reads its label before its value: "Movimientos 237, Acreditados +21.050…", after
+       the balance when there is one. -->
   <ul class="totals">
+    @if (balance() !== undefined) {
+      <li>
+        <generic-stat
+          layout="inline"
+          appearance="plain"
+          [label]="'accounting.staffEconomy.totals.balance' | t"
+          [value]="count(balance() ?? null)"
+        />
+      </li>
+    }
     <li>
       <generic-stat
         layout="inline"

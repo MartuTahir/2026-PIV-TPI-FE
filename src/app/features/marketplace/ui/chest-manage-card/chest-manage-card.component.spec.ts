@@ -89,6 +89,24 @@ describe('ChestManageCardComponent', () => {
     expect(host().textContent).toContain('2 premios');
   });
 
+  it('keeps the "+N" counter in the prizes box, outside the sprites that can clip', () => {
+    const prizes = Array.from({ length: 6 }, (_, index) => ({
+      ...MOCK_CHEST.prizes[0],
+      prizeId: index + 1,
+      position: index,
+    }));
+    fixture.componentRef.setInput('chest', { ...MOCK_CHEST, prizes });
+    fixture.detectChanges();
+
+    const box = host().querySelector('.prizes-value');
+    const sprites = box?.querySelector('.prize-sprites');
+    const more = box?.querySelector('.more-prizes');
+    expect(sprites?.querySelectorAll('app-item-art').length).toBe(4);
+    expect(more?.textContent?.trim()).toBe('+2');
+    expect(box?.contains(more ?? null)).toBe(true);
+    expect(sprites?.contains(more ?? null)).toBe(false);
+  });
+
   it('shows no warnings badge when the chest has no warnings', () => {
     expect(host().textContent).not.toContain('aviso');
   });

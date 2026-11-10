@@ -60,12 +60,16 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
 
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
 /** Backoffice lists page short so the professor does not scroll: about 6 cards or 8 rows. */
-const PAGE_SIZE: Record<ViewMode, number> = { cards: 6, list: 8 };
+/** Rows per page in the list view. */
+const LIST_PAGE_SIZE = 8;
+/** The goals grid: 20rem tracks; the columns that fit set the page size (3 until measured). */
+const GOALS_GRID: MarketGridTrack = { minTrackRem: 20, gap: '--space-3', columns: 3 };
 const CLOCK_TICK_MS = 30_000;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
@@ -279,7 +283,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               }
             }
 
-            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSize()) {
+            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -291,11 +295,12 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   [nextLabel]="'common.pagination.next' | t"
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [pageSizeOptions]="noPageSizeChoices"
+                  [pageSizeOptions]="pageSizeOptions()"
                   [total]="listTotal()"
                   [pageSize]="pageSize()"
                   [page]="shownPage()"
                   (pageChange)="onPageChange($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -374,8 +379,14 @@ export class CourseGoalsManagePageComponent {
 
   readonly selectedStatus = signal<string>('ALL');
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(VIEW_STORAGE_KEY, 'cards'));
-  /** The cards and the rows page by different sizes. */
-  readonly pageSize = computed(() => PAGE_SIZE[this.viewMode()]);
+  /** The cards page whole rows of the grid, the list eight rows; the pick survives a resize. */
+  private readonly sizing = injectMarketPageSizing(
+    () => this.viewMode(),
+    LIST_PAGE_SIZE,
+    GOALS_GRID,
+  );
+  readonly pageSizeOptions = this.sizing.options;
+  readonly pageSize = this.sizing.size;
   /**
    * Another course, filter or view (whose page size differs) starts again from the first page in
    * the same request, so it never asks for a page past the end of the new result.
@@ -391,8 +402,6 @@ export class CourseGoalsManagePageComponent {
       ].join('|'),
     computation: () => 0,
   });
-  /** The page size is fixed by the backend query: the pager offers no size choice. */
-  readonly noPageSizeChoices: number[] = [];
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
   /** One skeleton per goal of a page, shaped like the view. */
@@ -495,6 +504,11 @@ export class CourseGoalsManagePageComponent {
   private reloadGoals(): void {
     this.goalsResource.reload();
     this.benefitCounts.forEach(resource => resource.reload());
+  }
+
+  setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.sizing.pick(size);
   }
 
   onPageChange(page: number): void {

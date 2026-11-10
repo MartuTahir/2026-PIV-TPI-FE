@@ -266,7 +266,7 @@ describe('CatalogManagePageComponent', () => {
 
     await settle();
 
-    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda · Programación IV');
+    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Catálogo · Programación IV');
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
 
     TestBed.resetTestingModule();
@@ -280,7 +280,7 @@ describe('CatalogManagePageComponent', () => {
     await renderAs('PROFESSOR');
     await settle();
 
-    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda · Curso');
+    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Catálogo · Curso');
   });
 
   it('has no back link of its own: the breadcrumb goes up to the vitrinas list', async () => {
@@ -407,6 +407,27 @@ describe('CatalogManagePageComponent', () => {
       expect((page() + 1) * pageSize()).toBeGreaterThan(firstShown);
     });
 
+    it('keeps the size picked in each view and starts again from the first page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(20)]);
+      await resize(588);
+      const page = fixture.componentInstance;
+      expect(page.pageSizeOptions()).toEqual([4, 8, 16]);
+      page.requestedPage.set(1);
+      await settle();
+
+      page.setPageSize(8);
+      await settle();
+      expect(page.pageSize()).toBe(8);
+      expect(page.page()).toBe(0);
+
+      page.view.set('list');
+      await settle();
+      expect(page.pageSize()).toBe(10);
+      page.view.set('cards');
+      await settle();
+      expect(page.pageSize()).toBe(8);
+    });
+
     it('does not reset a list page when only card columns change', async () => {
       await renderOffers([...managementOffers, ...extraShields(20)]);
       fixture.componentInstance.view.set('list');
@@ -431,11 +452,11 @@ describe('CatalogManagePageComponent', () => {
   }
 
   describe('section', () => {
-    it('sits under the market header with Tienda as the current section', async () => {
+    it('sits under the market header with Catálogo as the current section', async () => {
       await renderOffers();
 
       const current = element().querySelector('app-manage-market-header a[aria-current="page"]');
-      expect(current?.textContent?.trim()).toBe('Tienda');
+      expect(current?.textContent?.trim()).toBe('Catálogo');
       expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
         '/courses/C1/market/goals',
       );

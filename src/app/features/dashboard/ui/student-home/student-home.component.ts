@@ -63,6 +63,7 @@ import { CourseCohortItem } from '../../../courses/data-access/course-cohort.mod
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import {
   StudentCourse,
+  courseCategoryOf,
   hasXpMetrics,
   toStudentCourse,
   xpPercent,
@@ -80,8 +81,6 @@ import {
 
 const STORAGE_FEATURE = 'student-home';
 const LAYOUT_KEY = 'widgets';
-/** Course colours of the kit (`--category-1` to `--category-8`). */
-const CATEGORIES = 8;
 const KEY = 'homeSummary.student';
 
 /** Where the "see all" action of each widget goes; attendance has no page across courses. */
@@ -204,9 +203,9 @@ export class StudentHomeComponent {
     });
   }
 
-  /** Colour of a course: the one it was given, or a kit category by position. */
-  protected categoryOf(index: number): number {
-    return (index % CATEGORIES) + 1;
+  /** Kit category of a course, fixed by its id so it matches "Mis cursos". */
+  protected categoryOf(courseId: string): number {
+    return courseCategoryOf(courseId);
   }
 
   protected courseHref(course: StudentCourse): string {
@@ -491,7 +490,7 @@ export class StudentHomeComponent {
   });
   protected readonly attendance = computed<GenericAttendanceItem[]>(() => {
     if (!this.attendanceHistory.hasValue()) return [];
-    return this.courses().flatMap((course, index) => {
+    return this.courses().flatMap(course => {
       const entry = (this.attendanceHistory.value() ?? []).find(item => item?.id === course.id);
       const percent = entry ? attendancePercent(entry.history) : null;
       if (!entry || percent === null) return [];
@@ -504,7 +503,7 @@ export class StudentHomeComponent {
             absences: entry.history.absences,
             classes: entry.history.classesGiven,
           }),
-          category: this.categoryOf(index),
+          category: this.categoryOf(course.id),
         },
       ];
     });
@@ -547,14 +546,14 @@ export class StudentHomeComponent {
   });
   protected readonly backpack = computed<GenericBackpackGroup[]>(() => {
     if (!this.inventories.hasValue()) return [];
-    return this.courses().flatMap((course, index) => {
+    return this.courses().flatMap(course => {
       const entry = (this.inventories.value() ?? []).find(item => item?.id === course.id);
       return entry?.items.length
         ? [
             {
               id: course.id,
               course: course.name,
-              category: this.categoryOf(index),
+              category: this.categoryOf(course.id),
               items: entry.items,
             },
           ]

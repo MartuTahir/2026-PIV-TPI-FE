@@ -2,6 +2,8 @@ import { Injectable, NgZone, inject } from '@angular/core';
 import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
+import { RewardChestAura } from './reward-chest-aura';
+import { RewardChestDeck } from './reward-chest-deck';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
@@ -969,6 +971,11 @@ export class World3dService {
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
   private rewardChest: RewardChest | null = null;
+  private rewardChestAura: RewardChestAura | null = null;
+  private rewardChestAvailable = false;
+  private rewardDeck: RewardChestDeck | null = null;
+  private rewardChestGeneration = 0;
+  private motionPreference: MediaQueryList | null = null;
   private lastNearRewardChest = false;
   /** Portals to the unit's zones on this island (HU-58), by zone id. */
   private readonly portals = new Map<
@@ -1234,29 +1241,85 @@ export class World3dService {
     this.rewardChest?.reset();
   }
 
+  /** Cached even before the GLB loads; proximity never controls readiness. */
+  setRewardChestAvailable(available: boolean): void {
+    this.rewardChestAvailable = available;
+    this.rewardChestAura?.setState(available, this.effectsOn, this.reducedMotion);
+  }
+
+  private disposeRewardChest(): void {
+    this.rewardChestGeneration++;
+    const chest = this.rewardChest;
+    const aura = this.rewardChestAura;
+    this.rewardChest = null;
+    this.rewardChestAura = null;
+    chest?.dispose();
+    aura?.dispose();
+  }
+
+  private updateRewardChest(dt: number): void {
+    const reducedMotion = this.motionPreference?.matches ?? prefersReducedMotion();
+    if (reducedMotion !== this.reducedMotion) {
+      this.reducedMotion = reducedMotion;
+      this.setRewardChestAvailable(this.rewardChestAvailable);
+    }
+    this.rewardChest?.update(dt);
+    this.rewardChestAura?.update(dt);
+  }
+
+  private disposeRewardDeck(): void {
+    this.rewardDeck?.dispose();
+    this.rewardDeck = null;
+  }
+
+  private buildRewardDeck(layout: WorldLayout): void {
+    this.disposeRewardDeck();
+    const area = layout.rewardChestArea;
+    if (!area || area.surface === 'clearing') return;
+    this.rewardDeck = new RewardChestDeck(
+      area,
+      (q, r) => this.ax(q, r),
+      this.sx,
+      this.sz,
+      this.tileTop,
+      BIOME_STYLE[this.biome].sand,
+    );
+    this.scene.add(this.rewardDeck.root);
+  }
+
   /** Plays the victory opening animation of the reward chest. */
   revealRewardChest(): void {
     this.rewardChest?.reveal(this.reducedMotion);
   }
 
-  /** Beside the approach tile: the same accessible position across every island biome. */
+  /** Uses the reserved clearing; older layout fixtures retain their market approach fallback. */
   private async addRewardChest(market: ModulePlaced): Promise<void> {
     const scene = this.scene;
+    const layout = this.layout;
+    this.disposeRewardChest();
+    const generation = this.rewardChestGeneration;
     try {
       const [model, clips] = await Promise.all([
         this.assets.load(REWARD_CHEST_MODEL),
         this.assets.loadClips(REWARD_CHEST_MODEL),
       ]);
-      if (this.isDestroyed || this.scene !== scene) return;
-      // A rebuild must not leave the previous chest (and its mixer) behind in the scene.
-      this.rewardChest?.dispose();
-      this.rewardChest = null;
-      // Beside the approach tile: the same accessible position across every island biome.
-      const [x, z] = this.ax(market.q, market.r + 1, 0.4);
+      if (
+        this.isDestroyed ||
+        this.scene !== scene ||
+        this.layout !== layout ||
+        generation !== this.rewardChestGeneration
+      )
+        return;
+      const spot = layout?.rewardChestArea?.chest;
+      const [x, z] = spot ? this.ax(spot.q, spot.r) : this.ax(market.q, market.r + 1, 0.4);
       model.position.set(x, this.tileTop + 0.02, z);
       model.scale.setScalar(0.8);
       scene.add(model);
       this.rewardChest = new RewardChest(model, clips);
+      this.rewardChestAura = new RewardChestAura();
+      this.rewardChestAura.root.position.set(x, this.tileTop + 0.04, z);
+      scene.add(this.rewardChestAura.root);
+      this.setRewardChestAvailable(this.rewardChestAvailable);
     } catch (error) {
       if (!this.isDestroyed) this.logger.warn('Failed to load the reward chest', error);
     }
@@ -1582,6 +1645,7 @@ export class World3dService {
   /** Biome effects (snowfall / tumbleweeds / smoke, volcanoes, fauna and embers): visible or not. */
   setEffectsEnabled(on: boolean): void {
     this.effectsOn = on;
+    this.setRewardChestAvailable(this.rewardChestAvailable);
     if (this.snow) this.snow.visible = on;
     if (this.petals) this.petals.visible = on;
     if (this.embers) this.embers.visible = on;
@@ -2409,6 +2473,8 @@ export class World3dService {
     callbacks: WorldCallbacks,
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
+    this.disposeRewardChest();
+    this.disposeRewardDeck();
     this.layout = layout;
     this.nodeBarriers.dispose();
     this.barrierTargets.clear();
@@ -2432,7 +2498,8 @@ export class World3dService {
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
-    this.reducedMotion = prefersReducedMotion();
+    this.motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+    this.reducedMotion = this.motionPreference?.matches ?? prefersReducedMotion();
     this.tumbleweeds = [];
     this.magmaMats = [];
     this.neonGlow = [];
@@ -2669,7 +2736,13 @@ export class World3dService {
       tick();
     }
 
+    const rewardConnectionKeys = new Set(
+      layout.rewardChestArea && layout.rewardChestArea.surface !== 'clearing'
+        ? layout.rewardChestArea.connection.map(t => `${t.q},${t.r}`)
+        : [],
+    );
     for (const t of layout.roads) {
+      if (rewardConnectionKeys.has(`${t.q},${t.r}`)) continue;
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(t.model);
       m.position.set(x, tinted ? 0.02 : 0, z);
@@ -2853,6 +2926,7 @@ export class World3dService {
     this.nodeMarksSettleAt = performance.now() + 4000;
     void this.syncNodeMarks();
 
+    this.buildRewardDeck(layout);
     // One chest per world, loaded off the placement path so the GLB does not delay the modules.
     if (chestMarket) void this.addRewardChest(chestMarket);
 
@@ -3963,7 +4037,15 @@ export class World3dService {
     const gen = ++this.professorGen;
     if (!this.scene || !this.layout || professors.length === 0) return;
 
-    const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
+    const reserved = new Set(
+      [
+        ...(this.layout.rewardChestArea?.tiles ?? []),
+        ...(this.layout.rewardChestArea?.connection ?? []),
+      ].map(t => `${t.q},${t.r}`),
+    );
+    const walkableTiles = [...this.layout.tiles, ...this.layout.roads].filter(
+      t => !reserved.has(`${t.q},${t.r}`),
+    );
     if (walkableTiles.length === 0) return;
 
     const roadMap = new Map<string, Placed>();
@@ -4382,7 +4464,7 @@ export class World3dService {
 
       const dt = Math.min(this.clock.getDelta(), 0.05);
       const t = this.clock.elapsedTime;
-      this.rewardChest?.update(dt);
+      this.updateRewardChest(dt);
 
       const char = this.charController?.char;
       const cam = this.camController?.camera;
@@ -6681,9 +6763,17 @@ export class World3dService {
     }
 
     // Kraken arms emerging from the open water, spread along the coast.
-    const arms = Math.min(3, coast.length);
+    // Their tall silhouettes sway well beyond the base tile: keep the entire reward approach clear.
+    const rewardPoints = [
+      ...(layout.rewardChestArea?.tiles ?? []),
+      ...(layout.rewardChestArea?.connection ?? []),
+    ].map(t => this.ax(t.q, t.r));
+    const armCoast = coast.filter(spot =>
+      rewardPoints.every(([x, z]) => Math.hypot(spot.wx - x, spot.wz - z) > this.sx * 4),
+    );
+    const arms = Math.min(3, armCoast.length);
     for (let i = 0; i < arms; i++) {
-      const spot = coast[Math.floor((i * coast.length) / arms)];
+      const spot = armCoast[Math.floor((i * armCoast.length) / arms)];
       const arm = await this.assets.load(PIRATE_TENTACLE);
       arm.scale.multiplyScalar(PIRATE_SCALE[PIRATE_TENTACLE] ?? PIRATE_DEFAULT_SCALE);
       arm.rotation.y = Math.random() * Math.PI * 2;
@@ -7172,8 +7262,10 @@ export class World3dService {
   destroy(): void {
     this.setSelectedNode(null);
     this.isDestroyed = true;
-    this.rewardChest?.dispose();
-    this.rewardChest = null;
+    this.disposeRewardChest();
+    this.motionPreference = null;
+    this.rewardChestAvailable = false;
+    this.disposeRewardDeck();
     this.lastNearRewardChest = false;
     cancelAnimationFrame(this.raf);
 
@@ -7374,6 +7466,17 @@ export class World3dService {
     const obstacles = structures
       .map(object => new THREE.Box3().setFromObject(object))
       .filter(box => !box.isEmpty());
+    // Background ponds, wildlife and snow props also respect the reserved approach.
+    const area = this.layout?.rewardChestArea;
+    for (const tile of [...(area?.tiles ?? []), ...(area?.connection ?? [])]) {
+      const [x, z] = this.ax(tile.q, tile.r);
+      obstacles.push(
+        new THREE.Box3(
+          new THREE.Vector3(x - this.sx * 0.6, -1, z - this.sz * 0.6),
+          new THREE.Vector3(x + this.sx * 0.6, 3, z + this.sz * 0.6),
+        ),
+      );
+    }
     try {
       this.snowScenery = buildSnowScenery(cx, cz, radius, obstacles);
       this.scene.add(this.snowScenery.group);

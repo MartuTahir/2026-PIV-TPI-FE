@@ -1,5 +1,5 @@
 import { itemIconColorOf } from '../../data-access/item-icon';
-import { itemSpriteMarkup, parsePixelRuns, tintRamp } from './item-sprite';
+import { isTintableKind, itemSpriteMarkup, parsePixelRuns, tintRamp } from './item-sprite';
 
 describe('item sprite colours', () => {
   it('reads a stored free tint in lower case and drops anything else to default', () => {
@@ -34,6 +34,18 @@ describe('chest in a free tint', () => {
     expect(tinted).not.toBe(plain);
     expect(tinted).not.toBe(itemSpriteMarkup('chest', 1, 'azure') ?? '');
     // Same artwork: only fills change, never the shapes.
+    expect(tinted.replace(/#[0-9a-f]{6}/gi, '')).toBe(plain.replace(/#[0-9a-f]{6}/gi, ''));
+  });
+});
+
+describe('AI token in a free tint', () => {
+  it('recolours the token like a chest, keeping its white glyph and its shape', () => {
+    const plain = itemSpriteMarkup('ai-token', 1, 'default') ?? '';
+    const tinted = itemSpriteMarkup('ai-token', 1, '#e03131') ?? '';
+
+    expect(isTintableKind('ai-token')).toBe(true);
+    expect(tinted).not.toBe(plain);
+    expect(tinted).toContain('#ffffff');
     expect(tinted.replace(/#[0-9a-f]{6}/gi, '')).toBe(plain.replace(/#[0-9a-f]{6}/gi, ''));
   });
 });

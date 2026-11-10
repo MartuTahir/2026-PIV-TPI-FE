@@ -103,6 +103,22 @@ describe('CatalogManageListPageComponent', () => {
     expect(getMyCohortsResource.mock.calls[0]?.[3]).toEqual({ quiet: true });
   });
 
+  it('asks for the size picked in each view, from the first page', () => {
+    const page = fixture.componentInstance;
+    const sizeNow = (): number => (getMyCohortsResource.mock.calls[0]?.[2] as () => number)();
+    expect(page.pageSizeOptions()).toEqual([10, 20, 40]);
+    page.page.set(2);
+
+    page.setPageSize(20);
+    expect(sizeNow()).toBe(20);
+    expect(page.page()).toBe(0);
+
+    page.view.set('list');
+    expect(sizeNow()).toBe(10);
+    page.view.set('cards');
+    expect(sizeNow()).toBe(20);
+  });
+
   it('respects an explicit status input when provided', () => {
     fixture.componentRef.setInput('status', 'ACTIVE');
     fixture.detectChanges();
@@ -453,11 +469,11 @@ describe('CatalogManageListPageComponent', () => {
   it('shows the management heading by default and the one given by the route data', () => {
     expect(element().querySelector('generic-title, h1')?.textContent).toContain('Vitrinas');
 
-    fixture.componentRef.setInput('heading', 'Mercado');
+    fixture.componentRef.setInput('heading', 'Tienda');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
     fixture.detectChanges();
 
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Mercado');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
     expect(element().querySelector('.page-subtitle')?.textContent).toContain(
       'Elegí una cohorte para abrir su vitrina.',
     );

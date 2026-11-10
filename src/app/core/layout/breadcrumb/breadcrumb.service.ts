@@ -103,7 +103,7 @@ export class BreadcrumbService {
     const items = [...menu.primary, ...menu.secondary];
     const path = stripOrganizationRoutePrefix(url);
     // A page of a course belongs to the courses in the trail, whatever menu item lights up for it
-    // (Mi progreso, Mercado, Calificaciones...): the course layout names the course and the section.
+    // (Mi progreso, Tienda, Calificaciones...): the course layout names the course and the section.
     // Outside the courses, an item that stands for a course section is a shortcut: it lights up on
     // the pages it also matches (/attempts, /marketplace), but it is not their section in the trail.
     const ownsPath = (item: NavItem): boolean =>

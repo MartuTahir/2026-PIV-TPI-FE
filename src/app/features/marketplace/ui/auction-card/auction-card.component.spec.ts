@@ -50,6 +50,17 @@ describe('AuctionCardComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('renders lot description when present', async () => {
+    const root = await render({
+      lot: {
+        itemType: 'SHIELD',
+        name: 'Escudo del final',
+        description: 'Absorbe fallos en el examen final',
+      },
+    });
+    expect(root.querySelector('.lot-desc')?.textContent).toBe('Absorbe fallos en el examen final');
+  });
+
   it('draws compact chips, like the other market cards', async () => {
     await render();
 

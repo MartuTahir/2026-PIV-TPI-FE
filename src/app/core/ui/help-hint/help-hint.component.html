@@ -18,7 +18,13 @@
     [(open)]="open"
     (closed)="onClosed()"
   >
-    <span popoverTrigger class="glyph" [class.open]="open()">
+    <span
+      popoverTrigger
+      class="glyph"
+      [class.open]="open()"
+      (pointerenter)="warmUp()"
+      (focusin)="warmUp()"
+    >
       <generic-status-icon tone="info" [size]="iconSize()" />
     </span>
 
