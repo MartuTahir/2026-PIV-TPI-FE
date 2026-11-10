@@ -1099,12 +1099,10 @@ export class RankingPageComponent {
         return { ...line, percentile, standing: standingOf(row), row };
       });
     }
-    const available = Math.min(
-      Math.max(1, Math.floor(total / 10)),
-      lines.filter(line => meetsPromotionRequirements(line.row)).length,
-    );
+    // Same rule as the partial list above: the official place decides the tenth, and only rows that
+    // meet the promotion requirements keep P90. Eligibility never moves a row in the order.
     return consecutiveCourseRows(lines, total).map(({ row: line, place, zone, percentile }) => {
-      if (zone === 'p90' && place > available) zone = 'none';
+      if (zone === 'p90' && !meetsPromotionRequirements(line.row)) zone = 'none';
       if (activeCutoffs(total) && zone !== 'p90') percentile = Math.min(percentile, 89);
       const row = { ...line.row, zone, percentile };
       return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
@@ -1123,13 +1121,7 @@ export class RankingPageComponent {
     const order = this.currentOrder();
     if (order === this.officialOrder()) {
       return [...lines]
-        .sort(
-          (a, b) =>
-            (this.zonesActive() && lines.length === this.total()
-              ? Number(meetsPromotionRequirements(b.row)) -
-                Number(meetsPromotionRequirements(a.row))
-              : 0) || a.position - b.position,
-        )
+        .sort((a, b) => a.position - b.position)
         .map((line, i) => {
           const position = lines.length < this.total() ? Math.max(i + 1, line.position) : i + 1;
           const tiebreak = line.row.tiebreak === 'shared' ? null : (line.row.tiebreak ?? null);

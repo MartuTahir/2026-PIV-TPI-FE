@@ -42,13 +42,18 @@ export function meetsPromotionRequirements(
   row: Pick<RankingRow, 'lostLives' | 'mandatoryPassedPct'> &
     Partial<Pick<RankingRow, 'mandatoryTotal'>>,
 ): boolean {
-  return row.lostLives === 0 && row.mandatoryPassedPct >= 100 && row.mandatoryTotal !== 0;
+  return (
+    (row.lostLives === null || row.lostLives === 0) &&
+    row.mandatoryPassedPct >= 100 &&
+    row.mandatoryTotal !== 0
+  );
 }
 
 /**
  * Promotion candidate (RF-RNK-05): P90 **and** never lost a life **and** 100 % of
  * mandatory items passed.
- * An unavailable historical count does not prove that no life was lost.
+ * Without lost-lives data (`null`) the lives are not held against the row: an absent count means
+ * the source did not send it, not that a life was lost.
  */
 export function isCandidatePromotion(row: PromotionData): boolean {
   return row.zone === 'p90' && meetsPromotionRequirements(row);

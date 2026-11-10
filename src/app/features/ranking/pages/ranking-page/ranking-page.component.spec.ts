@@ -237,7 +237,7 @@ describe('RankingPageComponent', () => {
     ]);
   });
 
-  it('places an eligible student above an ineligible student with more XP', () => {
+  it('keeps the official order and only denies P90 to an ineligible student', () => {
     const rows = Array.from({ length: 10 }, (_, i) =>
       row(i + 1, i === 0 ? { mandatoryPassedPct: 7, lostLives: 10 } : {}),
     );
@@ -246,10 +246,10 @@ describe('RankingPageComponent', () => {
       'generic-table.staff-table tbody tr:not(.tpi-table-separator-row)',
     );
 
-    expect(first?.textContent).toContain('Ana N2');
-    expect(first?.querySelector('generic-badge')?.textContent?.trim()).toBe('Candidato');
-    expect(el.textContent).toContain('Ana N1');
-    expect(first?.querySelector('.p90-unmet')).toBeNull();
+    // Eligibility never reorders the course: place 1 stays first, but it is not a candidate.
+    expect(first?.textContent).toContain('Ana N1');
+    expect(first?.textContent).not.toContain('Candidato');
+    expect(el.textContent).toContain('Ana N2');
     expect(el.querySelectorAll('generic-table.staff-table tbody button.who-open')).toHaveLength(10);
   });
 
@@ -574,7 +574,7 @@ describe('RankingPageComponent', () => {
         list: [anon(1), me, anon(3)],
       });
       const pager = el.querySelector('generic-pagination');
-      const size = pager?.querySelector<HTMLSelectElement>('.tpi-pager-size select');
+      const size = pager?.querySelector<HTMLSelectElement>('select.tpi-pager-size');
 
       expect(pager).not.toBeNull();
       expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
@@ -587,7 +587,7 @@ describe('RankingPageComponent', () => {
       const el = student({ me, visibility: 'FULL', totalEnrolled: 25, list });
       const visibleRows = (): number =>
         el.querySelectorAll(`generic-table.student-table ${DATA_ROWS}`).length;
-      const size = el.querySelector<HTMLSelectElement>('.pagination .tpi-pager-size select');
+      const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
 
       expect(visibleRows()).toBe(10);
       size!.value = '20';
@@ -1088,7 +1088,6 @@ describe('RankingPageComponent', () => {
       expect(el.hasAttribute('data-shell-mode')).toBe(false);
       expect(el.querySelector('app-ranking-podium-3d')).toBeNull();
       expect(toggle(el)).toBeNull();
-      expect(el.querySelector('.scene-btn')).toBeNull();
       expect(panel(el).hasAttribute('inert')).toBe(false);
       expect(el.querySelectorAll('.rank-card-item, tbody tr').length).toBeGreaterThan(0);
     });
@@ -2105,7 +2104,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     expect(rows()).toHaveLength(10);
     expect(cellText(rows()[0].querySelector('td'))).toBe('1');
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
-    const size = el.querySelector<HTMLSelectElement>('.pagination .tpi-pager-size select');
+    const size = el.querySelector<HTMLSelectElement>('.pagination select.tpi-pager-size');
     expect([...size!.options].map(option => option.value)).toEqual(['10', '20', '50', '100']);
 
     size!.value = '20';
@@ -2124,7 +2123,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     const el = create(staffOf(3));
     expect(el.querySelector('generic-table.staff-table generic-pagination')).toBeNull();
     expect(el.querySelector('.pagination generic-pagination')).not.toBeNull();
-    expect(el.querySelector('.pagination .tpi-pager-size select')).not.toBeNull();
+    expect(el.querySelector('.pagination select.tpi-pager-size')).not.toBeNull();
   });
 
   it('removes query param group when switching back to "Todo el curso"', () => {

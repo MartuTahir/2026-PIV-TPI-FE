@@ -204,6 +204,16 @@
               (valueChange)="onGroupsMode($event)"
             />
           }
+          @if (!isStudent() && sceneAvailable() && !immersive()) {
+            <generic-button
+              class="scene-btn"
+              variant="secondary"
+              size="sm"
+              (click)="setScene(true)"
+            >
+              {{ 'ranking.podium3d.sceneView' | t }}
+            </generic-button>
+          }
           @if (staff()) {
             <generic-button
               class="export-btn"

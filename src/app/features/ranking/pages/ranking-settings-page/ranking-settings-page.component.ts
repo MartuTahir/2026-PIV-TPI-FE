@@ -101,7 +101,7 @@ export class RankingSettingsPageComponent {
         .pipe(map(response => response.data)),
   });
   private readonly draft = linkedSignal(() =>
-    this.stored.hasValue() ? { ...this.stored.value(), order: 'XP' as const } : undefined,
+    this.stored.hasValue() ? { ...this.stored.value() } : undefined,
   );
   protected readonly visibility = computed(() => this.draft()?.visibility ?? 'COMPACT');
   protected readonly published = computed(() => this.visibility() === 'FULL');

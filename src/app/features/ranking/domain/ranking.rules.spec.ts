@@ -50,10 +50,10 @@ describe('promotion candidate / regularity risk', () => {
     expect(isCandidatePromotion(row({ zone: 'p90', lostLives: 1, mandatoryPassedPct: 100 }))).toBe(
       false,
     );
-    // Without the historical lives count, eligibility cannot be confirmed.
+    // Without the lives count they are not held against the row: absent is not "lost".
     expect(
       isCandidatePromotion(row({ zone: 'p90', lostLives: null, mandatoryPassedPct: 100 })),
-    ).toBe(false);
+    ).toBe(true);
     expect(isCandidatePromotion(row({ zone: 'none', lostLives: 0, mandatoryPassedPct: 100 }))).toBe(
       false,
     );

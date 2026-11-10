@@ -406,11 +406,11 @@ describe('toRankingView — staff view', () => {
 });
 
 describe('mapped rows against the ranking rules', () => {
-  it('does not certify a P90 candidate while historical lost lives are unavailable', () => {
+  it('does not hold unavailable historical lost lives against a P90 candidate', () => {
     const top = row(1, { zone: 'p90' });
     const view = toRankingView(studentView({ list: [top, own(2)] }), SELF) as StudentRankingView;
 
-    expect(isCandidatePromotion(view.list[0])).toBe(false);
+    expect(isCandidatePromotion(view.list[0])).toBe(true);
   });
 
   it('a P10 row with pending mandatory challenges is at risk', () => {
