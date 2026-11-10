@@ -29,6 +29,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericStatusIcon,
+  GenericSwitch,
   GenericStepper,
   GenericStep,
   GenericDataList,
@@ -126,6 +127,7 @@ function parseAmount(raw: string): number | undefined {
     GenericRadioGroup,
     GenericSegmented,
     GenericSelect,
+    GenericSwitch,
     GenericTextarea,
     GenericStepper,
     GenericDataList,
@@ -330,6 +332,45 @@ function parseAmount(raw: string): number | undefined {
                     />
                   </div>
 
+                  @if (selectedTemplateItemType()) {
+                    <!-- The item is named and described first, then its mechanics. -->
+                    <div class="tip-field wide">
+                      <app-field-tip
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [tip]="'marketplace.goals.manage.form.tips.customName' | t"
+                      />
+                      <generic-input
+                        [maxlength]="maxTitleLength"
+                        [label]="'marketplace.goals.manage.form.customName' | t"
+                        [labelHidden]="true"
+                        [placeholder]="rewardPreview()?.name ?? ''"
+                        [error]="fieldError('rewardCustomName')"
+                        [hint]="
+                          hasContributions()
+                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                            : ''
+                        "
+                        [disabled]="submitting() || hasContributions()"
+                        [(value)]="rewardCustomName"
+                      />
+                    </div>
+                    <generic-textarea
+                      [rows]="2"
+                      [maxLength]="maxDescriptionLength"
+                      [showCount]="true"
+                      [label]="'marketplace.goals.manage.form.customDescription' | t"
+                      [placeholder]="templateDescription()"
+                      [error]="fieldError('rewardCustomDescription')"
+                      [hint]="
+                        hasContributions()
+                          ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                          : ('marketplace.goals.manage.form.tips.customDescription' | t)
+                      "
+                      [disabled]="submitting() || hasContributions()"
+                      [(value)]="rewardCustomDescription"
+                    />
+                  }
+
                   @if (selectedTemplateItemType() === 'SHIELD') {
                     <div class="tip-field">
                       <app-field-tip
@@ -353,19 +394,6 @@ function parseAmount(raw: string): number | undefined {
                         "
                         [disabled]="submitting() || hasContributions()"
                         [(value)]="rewardChargesStr"
-                      />
-                    </div>
-                    <div class="tip-field">
-                      <app-field-tip
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [tip]="'marketplace.offerForm.tips.where' | t"
-                      />
-                      <generic-select
-                        [label]="'marketplace.offerForm.whereTerm' | t"
-                        [labelHidden]="true"
-                        [options]="appliesOptions()"
-                        [disabled]="submitting() || hasContributions()"
-                        [(value)]="rewardApplies"
                       />
                     </div>
                   } @else if (
@@ -434,42 +462,30 @@ function parseAmount(raw: string): number | undefined {
                       />
                     </div>
                   }
-                  @if (selectedTemplateItemType()) {
-                    <!-- The whole item is set up here: its name and description too. -->
+                  @if (rewardHasChallengeScope()) {
+                    <!-- Shields and boosts both choose where they apply and whether in exams. -->
                     <div class="tip-field">
                       <app-field-tip
-                        [label]="'marketplace.goals.manage.form.customName' | t"
-                        [tip]="'marketplace.goals.manage.form.tips.customName' | t"
+                        [label]="'marketplace.offerForm.whereTerm' | t"
+                        [tip]="'marketplace.offerForm.tips.where' | t"
                       />
-                      <generic-input
-                        [maxlength]="maxTitleLength"
-                        [label]="'marketplace.goals.manage.form.customName' | t"
+                      <generic-select
+                        [label]="'marketplace.offerForm.whereTerm' | t"
                         [labelHidden]="true"
-                        [placeholder]="rewardPreview()?.name ?? ''"
-                        [error]="fieldError('rewardCustomName')"
-                        [hint]="
-                          hasContributions()
-                            ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                            : ''
-                        "
+                        [options]="appliesOptions()"
                         [disabled]="submitting() || hasContributions()"
-                        [(value)]="rewardCustomName"
+                        [(value)]="rewardApplies"
                       />
                     </div>
-                    <generic-textarea
-                      [rows]="2"
-                      [maxLength]="maxDescriptionLength"
-                      [showCount]="true"
-                      [label]="'marketplace.goals.manage.form.customDescription' | t"
-                      [placeholder]="templateDescription()"
-                      [error]="fieldError('rewardCustomDescription')"
+                    <generic-switch
+                      [label]="'marketplace.offerForm.usableInExamsTerm' | t"
                       [hint]="
                         hasContributions()
                           ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                          : ('marketplace.goals.manage.form.tips.customDescription' | t)
+                          : ('marketplace.offerForm.usableInExamsHint' | t)
                       "
                       [disabled]="submitting() || hasContributions()"
-                      [(value)]="rewardCustomDescription"
+                      [(checked)]="rewardUsableInExams"
                     />
                   }
                 }
@@ -1061,6 +1077,7 @@ export class GoalFormComponent {
           {
             charges: Number(this.rewardChargesStr()) || null,
             applicableChallenges: this.rewardApplies() as ApplicableChallenges,
+            usableInExams: this.rewardUsableInExams(),
             multiplier: Number(this.rewardMultiplierStr().replace(',', '.')) || null,
             boostMode: 'PER_EXAM',
             attempts: Number(this.rewardAttemptsStr()) || null,
@@ -1092,8 +1109,35 @@ export class GoalFormComponent {
   readonly rewardChargesStr = signal('1');
   readonly rewardMultiplierStr = signal('2');
   readonly rewardAttemptsStr = signal('1');
-  readonly rewardApplies = signal<string>('ALL');
   readonly rewardConsumption = signal<string>('ALWAYS_CONSUME');
+
+  /**
+   * Challenges a template shield or boost applies to. Starts from the template's default (all
+   * challenges when it has none) whenever the template changes; a loaded goal sets its own value.
+   */
+  readonly rewardApplies = linkedSignal<string, string>({
+    source: this.selectedTemplateId,
+    computation: templateId =>
+      untracked(
+        () =>
+          this.eligibleTemplates().find(t => t.templateId === templateId)?.defaultConfiguration
+            .applicableChallenges ?? 'ALL',
+      ),
+  });
+
+  /**
+   * Whether a template shield or boost also works in exams. Starts from the template's default
+   * (allowed when it has none) whenever the template changes; a loaded goal sets its own value.
+   */
+  readonly rewardUsableInExams = linkedSignal<string, boolean>({
+    source: this.selectedTemplateId,
+    computation: templateId =>
+      untracked(
+        () =>
+          this.eligibleTemplates().find(t => t.templateId === templateId)?.defaultConfiguration
+            .usableInExams ?? true,
+      ),
+  });
 
   /** Picked icon shape of a template item (the kit `tier`); back to 1 whenever the template changes. */
   readonly iconShape = linkedSignal<string, number>({
@@ -1274,6 +1318,7 @@ export class GoalFormComponent {
       this.rewardMultiplierStr(),
       this.rewardAttemptsStr(),
       this.rewardApplies(),
+      this.rewardUsableInExams(),
       this.rewardConsumption(),
       this.iconShape(),
       this.iconVariant(),
@@ -1366,6 +1411,7 @@ export class GoalFormComponent {
                 this.rewardAttemptsStr.set(String(cfg.attempts));
               }
               if (cfg.applicableChallenges) this.rewardApplies.set(cfg.applicableChallenges);
+              if (cfg.usableInExams != null) this.rewardUsableInExams.set(cfg.usableInExams);
               if (cfg.consumptionRule) this.rewardConsumption.set(cfg.consumptionRule);
             }
           }
@@ -1381,6 +1427,12 @@ export class GoalFormComponent {
   readonly selectedTemplateItemType = computed((): ItemType | undefined => {
     const tpl = this.eligibleTemplates().find(t => t.templateId === this.selectedTemplateId());
     return tpl?.itemType;
+  });
+
+  /** Shields and XP/coin boosts choose the challenges they apply to; lives do not. */
+  readonly rewardHasChallengeScope = computed(() => {
+    const type = this.selectedTemplateItemType();
+    return type === 'SHIELD' || type === 'BOOST_XP' || type === 'BOOST_COINS';
   });
 
   /** An empty custom description is saved as the template's, so the field shows it as a hint. */
@@ -1611,8 +1663,7 @@ export class GoalFormComponent {
             ? Number(this.rewardAttemptsStr()) || undefined
             : undefined,
         boostMode: existingCfg?.boostMode ?? 'PER_EXAM',
-        usableInExams:
-          existingCfg?.usableInExams ?? tpl?.defaultConfiguration.usableInExams ?? true,
+        usableInExams: this.rewardUsableInExams(),
         consumptionRule: this.rewardConsumption() as ConsumptionRule,
         applicableChallenges: this.rewardApplies() as ApplicableChallenges,
         durationMinutes: existingCfg?.durationMinutes,
@@ -1646,6 +1697,7 @@ export class GoalFormComponent {
       const icon = itemIconOf(itemType, orig, cfg);
       if (icon.shape !== this.iconShape() || icon.variant !== this.iconVariant()) return false;
       if ((cfg?.applicableChallenges ?? 'ALL') !== this.rewardApplies()) return false;
+      if ((cfg?.usableInExams ?? true) !== this.rewardUsableInExams()) return false;
       if ((cfg?.consumptionRule ?? 'ALWAYS_CONSUME') !== this.rewardConsumption()) return false;
       if (itemType === 'SHIELD') {
         const charges = cfg?.charges != null ? String(cfg.charges) : '';

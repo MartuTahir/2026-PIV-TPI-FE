@@ -112,7 +112,7 @@ describe('offer effect texts', () => {
 
       expect(values(boost)).toEqual([
         'Multiplica por 1,5 las monedas que ganás',
-        'En tus próximos 3 intentos de examen',
+        'En tus próximos 3 intentos',
       ]);
     });
 
@@ -122,7 +122,7 @@ describe('offer effect texts', () => {
         configuration: { boostMode: 'PER_EXAM', attempts: 1 },
       });
 
-      expect(values(boost)).toEqual(['En tu próximo intento de examen']);
+      expect(values(boost)).toEqual(['En tu próximo intento']);
     });
 
     it('explains when the boost is consumed', () => {
@@ -157,6 +157,24 @@ describe('offer effect texts', () => {
 
       expect(labelOf({ boostMode: 'TTL', durationMinutes: 60 })).toBe('Cuándo aplica');
       expect(labelOf({ boostMode: 'PER_EXAM', attempts: 3 })).toBe('Cuándo aplica');
+    });
+
+    it('explains where the boost works and whether it is allowed in exams, like a shield', () => {
+      const boost = offer({
+        itemType: 'BOOST_COINS',
+        configuration: {
+          multiplier: 2,
+          boostMode: 'PER_EXAM',
+          attempts: 2,
+          applicableChallenges: 'PRACTICAL_ONLY',
+          usableInExams: false,
+        },
+      });
+
+      expect(describeOfferEffect(i18n, boost).slice(-2)).toEqual([
+        { label: 'Dónde sirve', value: 'Sirve solo en ejercicios prácticos de programación' },
+        { label: 'Uso en exámenes', value: 'No se permite en exámenes' },
+      ]);
     });
   });
 
