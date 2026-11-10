@@ -285,6 +285,22 @@ describe('TheoryBankPageComponent', () => {
       ]);
     });
 
+    it('puts a "Generar con IA" shortcut in the bar, to the same generator as the menu (H-48)', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+      const router = TestBed.inject(Router);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const shortcut = [...host().querySelectorAll('button')].find(
+        button => button.textContent?.trim() === 'Generar con IA',
+      );
+
+      expect(shortcut).toBeDefined();
+      shortcut!.click();
+      expect(navigateByUrl).toHaveBeenCalledWith(
+        '/challenges/theoretical/generator?course=course-1',
+      );
+    });
+
     it('only offers writing it by hand in a course without AI', () => {
       courseCohort.set({ id: 'course-1', aiEnabled: false });
       render();
@@ -1415,7 +1431,7 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
-    it('puts "Nueva pregunta" first, then "Importar/Exportar" and "Categorías"', () => {
+    it('puts "Nueva pregunta" first, then "Importar/Exportar", "Generar con IA" and "Categorías"', () => {
       render();
       const actions = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1423,7 +1439,12 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(action => action.textContent?.trim());
 
-      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar', 'Categorías']);
+      expect(actions).toEqual([
+        'Nueva pregunta',
+        'Importar/Exportar',
+        'Generar con IA',
+        'Categorías',
+      ]);
     });
 
     it('opens the categories as a dialog', () => {

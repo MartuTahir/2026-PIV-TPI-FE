@@ -37,6 +37,17 @@ describe('CategoryChecklistComponent', () => {
     expect(trigger()).toBe('Angular – signals, Lógica');
   });
 
+  it('hides its visible label when a heading above it already names the field (H-07), keeping it for screen readers', () => {
+    const visibleLabel = element.querySelector('.field-label') as HTMLElement;
+    expect(visibleLabel.classList.contains('tpi-sr-only')).toBe(false);
+
+    fixture.componentRef.setInput('showLabel', false);
+    fixture.detectChanges();
+
+    expect(visibleLabel.classList.contains('tpi-sr-only')).toBe(true);
+    expect(visibleLabel.textContent?.trim()).toBe('Categoría');
+  });
+
   it('finds a category by typing, with no regard for accents, case or dashes', () => {
     (checklist as unknown as { query: { set(value: string): void } }).query.set('logica');
     expect(

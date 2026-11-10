@@ -488,6 +488,14 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
   });
 
+  it('says that the types only JSON imports are not in the template (H-47)', () => {
+    render();
+
+    expect(pageText()).toContain(
+      'Completar, ordenar, relacionar, calculadas y completar huecos solo se importan por JSON',
+    );
+  });
+
   it.each(['xlsx', 'csv'] as const)(
     'downloads the %s template and saves it with the name of the backend',
     format => {

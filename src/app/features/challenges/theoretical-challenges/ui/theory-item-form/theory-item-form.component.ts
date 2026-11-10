@@ -438,8 +438,9 @@ const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): 
 };
 
 /**
- * Splits a pool (100 by default) evenly among some positions of a list, with two decimals as the
- * button "Repartir" does: three get 33.33 each (99.99 in all, within the tolerance).
+ * Splits a pool among some positions of a list. A pool of 100 is split exactly (three get
+ * 33.33333, 33.33333 and 33.33334, which add up to 100); another pool is split down to five
+ * decimals, so its shares can miss it by a few units of the fifth decimal.
  * @param weights   the current weights, one per option
  * @param positions the zero-based positions that share the pool
  * @param pool      what is shared, in percent
@@ -447,7 +448,7 @@ const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): 
  */
 const splitAmong = (weights: number[], positions: number[], pool = 100): number[] => {
   const next = [...weights];
-  const shares = splitPool(pool, positions.length);
+  const shares = pool === 100 ? splitExactly(positions.length) : splitPool(pool, positions.length);
   positions.forEach((index, position) => {
     next[index] = shares[position];
   });
@@ -1986,7 +1987,15 @@ export class TheoryItemFormComponent {
   validationError(): string | null {
     switch (this.type()) {
       case 'MULTIPLE_CHOICE':
+        // An empty option is named as empty, never as repeated (the backend would say "repeated").
+        if (this.mcOptions().some(option => option.trim() === '')) {
+          return this.i18n.t('theoryForm.problem.optionsEmpty');
+        }
         return this.scoringProblems().join(' ') || null;
+      case 'MISSING_WORD':
+        return this.mwGaps().some(gap => gap.options.some(option => option.trim() === ''))
+          ? this.i18n.t('theoryForm.problem.mwOptionsEmpty')
+          : null;
       case 'CLOZE':
         return this.clozeProblems().join(' ') || null;
       case 'CALCULATED':

@@ -278,6 +278,18 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             >
               {{ 'theoryBankUi.import.open' | t }}
             </a>
+            <!-- H-48: the generator is one click away too; the same route as the "Nueva pregunta" menu. -->
+            @if (offersGenerator()) {
+              <button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="openGenerator()"
+              >
+                {{ 'theoryBankUi.generate' | t }}
+              </button>
+            }
             <!-- HU110: the categories are the course's; the bank without a course has none. -->
             <button
               genericButton
@@ -699,10 +711,15 @@ export class TheoryBankPageComponent implements OnInit {
    */
   protected createQuestion(item: GenericMenuItem): void {
     if (item.id === NEW_QUESTION_WITH_AI) {
-      void this.router.navigateByUrl(generatorUrl(this.cohortId()));
+      this.openGenerator();
       return;
     }
     void this.router.navigate(this.newQuestionLink());
+  }
+
+  /** H-48: opens the generator of this course, the same place the "Nueva pregunta" menu leads to. */
+  protected openGenerator(): void {
+    void this.router.navigateByUrl(generatorUrl(this.cohortId()));
   }
 
   /**
