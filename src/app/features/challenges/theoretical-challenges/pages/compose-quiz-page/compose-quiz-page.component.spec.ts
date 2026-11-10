@@ -994,9 +994,9 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-10', '40,5');
       expect(points()).toEqual(['40,5', '19,83', '19,83', '19,83']);
 
-      // Editing the fixed score moves only the others; 35 + 3 x 21,67 is 100,01, inside the tolerance.
+      // Editing the fixed score distributes the remainder without letting the rounded shares exceed 100.
       page.setSelectionPoints('bank-10', '35');
-      expect(points()).toEqual(['35', '21,67', '21,67', '21,67']);
+      expect(points()).toEqual(['35', '21,67', '21,67', '21,66']);
 
       // Removing a question keeps the fixed score as well.
       page.removeSelection('bank-50');
@@ -1075,7 +1075,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.problem()?.position).toBe(1);
     });
 
-    it('lets the quiz be saved when the points pass the total by less than the tolerance', async () => {
+    it('rejects an overshoot even when it is within the rounding tolerance', async () => {
       await start();
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
@@ -1083,9 +1083,9 @@ describe('ComposeQuizPageComponent', () => {
       page.setSelectionPoints('bank-20', '50,00');
       fixture.detectChanges();
 
-      expect(page.totalLabel()).toBe('100,00');
-      expect(page.problem()).toBeNull();
-      expect(page.canSave()).toBe(true);
+      expect(page.totalLabel()).toBe('100,01');
+      expect(page.problem()?.text).toContain('supera el total');
+      expect(page.canSave()).toBe(false);
     });
 
     it('tells the footer why the quiz cannot be saved and where to look', async () => {

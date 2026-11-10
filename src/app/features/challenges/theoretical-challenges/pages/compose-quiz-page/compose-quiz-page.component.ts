@@ -119,6 +119,7 @@ import {
   toStoredCents,
 } from '../../data-access/grade-scale';
 import {
+  FULL_SCORE_CENTS,
   isWithinSumTolerance,
   POINTS_PATTERN,
   rebalancePoints,
@@ -1148,8 +1149,8 @@ export class ComposeQuizPageComponent {
       : this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   /**
-   * What the footer shows as the sum. Within the tolerance it reads as the full score ("100,00"),
-   * not as the cent or two the rounding leaves (33,33 x 3): the backend normalises the grade.
+   * What the footer shows as the sum. A small rounding shortfall reads as the full score ("100,00");
+   * the save request assigns the residual cent to the final question.
    */
   readonly totalLabel = computed(() =>
     this.sumWithinTolerance()
@@ -2858,7 +2859,7 @@ export class ComposeQuizPageComponent {
     // final item. Overages remain invalid in `contentProblem` and are never normalized silently.
     if (!pool && request.length > 0) {
       const totalCents = request.reduce((sum, item) => sum + Math.round(item.points * 100), 0);
-      const residual = 10000 - totalCents;
+      const residual = FULL_SCORE_CENTS - totalCents;
       if (residual > 0 && residual <= sumToleranceCents(request.length)) {
         const last = request.length - 1;
         const finalItem = request[last];

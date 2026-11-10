@@ -6315,7 +6315,7 @@
           "title": "Clásico"
         }
       },
-      "splitEvenlyTitle": "Reparte el total en partes iguales dentro del margen de redondeo y libera los puntajes que habías fijado.",
+      "splitEvenlyTitle": "Reparte el total en partes iguales y libera los puntajes que habías fijado.",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -6518,13 +6518,13 @@
       "invalidPoints": "El puntaje de las preguntas {{ positions }} no es válido. Usá hasta 3 cifras enteras y 2 decimales.",
       "positivePoints": "El puntaje de las preguntas {{positions}} tiene que ser mayor a 0.",
       "pointsMissing": "Faltan {{amount}} puntos para llegar a {{total}}; la diferencia supera el margen de redondeo permitido.",
-      "pointsOver": "El puntaje supera el total por {{amount}} puntos y queda fuera del margen de redondeo permitido."
+      "pointsOver": "El puntaje supera el total por {{amount}} puntos. Reducilo para poder guardar."
     },
     "save": {
       "errorTitle": "No se pudo guardar",
       "genericError": "No pudimos guardar el cuestionario. Volvé a intentar.",
       "needsCourse": "Las preguntas nuevas se crean en el banco de un curso: abrí el desafío desde su curso para guardarlas.",
-      "totalMismatch": "Los puntajes tienen que quedar dentro del margen de redondeo permitido para {{total}}.",
+      "totalMismatch": "Los puntajes deben sumar {{total}}. Se admite un faltante pequeño por redondeo, que se ajusta al guardar; no se admite superar el total.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
       "wizardArcade": "El cuestionario del mago requiere el modo clásico. Elegí ese modo para continuar.",
@@ -6583,7 +6583,7 @@
     },
     "points": {
       "title": "Puntaje por pregunta",
-      "description": "Asigná el puntaje de cada pregunta. La suma debe quedar dentro del margen de redondeo permitido para esta escala.",
+      "description": "Asigná el puntaje de cada pregunta. Se admite un faltante pequeño por redondeo y se ajusta al guardar; la suma no puede superar el total.",
       "fieldLabel": "Puntaje de la pregunta {{position}}"
     },
     "review": {
@@ -6624,8 +6624,8 @@
         "title": "Armado del cuestionario",
         "step1": "Es la evaluación teórica asociada al desafío de este nodo.",
         "step2": "Podés sumar preguntas existentes del banco, redactar preguntas nuevas o generarlas con IA.",
-        "step3": "Cada pregunta tiene su puntaje. La suma debe quedar dentro del margen de redondeo permitido para guardar (por ejemplo, 99,99 de 100 puede aceptarse).",
-        "staff": "La evaluación teórica del desafío de este nodo: sumá preguntas del banco, redactá nuevas o generalas con IA. Cada una tiene puntaje y la suma debe quedar dentro del margen de redondeo permitido."
+        "step3": "Cada pregunta tiene su puntaje. Se admite un faltante pequeño por redondeo y se ajusta al guardar (por ejemplo, 99,99 de 100); no se admite superar 100.",
+        "staff": "La evaluación teórica del desafío de este nodo: sumá preguntas del banco, redactá nuevas o generalas con IA. Se admite un faltante pequeño por redondeo, que se ajusta al guardar; no se admite superar el total."
       },
       "quizBankPicker": {
         "title": "Banco de preguntas",
@@ -6651,8 +6651,8 @@
       "quizSplitPoints": {
         "title": "Repartir puntos",
         "step1": "Divide automáticamente los 100 puntos totales en partes iguales entre las preguntas del cuestionario.",
-        "step2": "Libera los puntajes fijados y redondea cada parte. Si hace falta, reparte los centavos restantes para quedar dentro del margen permitido.",
-        "staff": "Divide los 100 puntos en partes iguales entre las preguntas, liberando los puntajes fijados a mano y repartiendo centavos si hace falta para quedar dentro del margen permitido."
+        "step2": "Libera los puntajes fijados y redondea cada parte. Si hace falta, reparte los centavos restantes para sumar 100.",
+        "staff": "Divide los 100 puntos en partes iguales entre las preguntas, libera los puntajes fijados a mano y reparte los centavos restantes para sumar 100."
       }
     }
   },

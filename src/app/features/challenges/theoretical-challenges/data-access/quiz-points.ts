@@ -32,11 +32,11 @@ const fixedCents = (raw: string): number => {
   return cents > 0 ? cents : 0;
 };
 
-/** Most the points of a quiz may drift from the full score: 0,05, in cents. */
+/** Maximum accepted rounding shortfall from the full score: 0,05 points, in cents. */
 const MAX_SUM_TOLERANCE_CENTS = 5;
 
 /** The full score the tolerance is measured on, in cents. */
-const FULL_SCORE_CENTS = 10000;
+export const FULL_SCORE_CENTS = 10000;
 
 /**
  * How far the points of N questions may stay from the full score, in cents on 100: 0,005 per
@@ -69,8 +69,8 @@ export const isWithinSumTolerance = (
 
 /**
  * Splits what the fixed questions leave of the full score between the automatic ones, each one
- * getting the same amount rounded to the cent. The total is not forced to the full score: the
- * rounding can leave it a cent or two off, which the tolerance accepts (33,33 x 3 is 99,99).
+ * getting the same amount rounded to the cent. The editor accepts a small shortfall (33,33 x 3 is
+ * 99,99), then adds its residual cent to the final question in the save request.
  * Fixed values are never touched. With nothing left, the automatic questions get 0 and the quiz
  * reports it.
  * @param entries the questions, in order
