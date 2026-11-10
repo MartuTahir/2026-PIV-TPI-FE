@@ -17,6 +17,7 @@ import {
 } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import {
   concatMap,
   from,
@@ -31,6 +32,7 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericChatMessage,
   GenericEmptyState,
@@ -165,6 +167,7 @@ interface OpenFunctionChat {
     CdkDropList,
     ChatModerationCardComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
@@ -173,6 +176,7 @@ interface OpenFunctionChat {
     GenericTitle,
     GenericViewToggle,
     LlmFunctionCardComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './llm-functions-panel.component.html',
@@ -393,6 +397,20 @@ export class LlmFunctionsPanelComponent {
           this.evaluatorCandidate.error(),
           ...this.singles().map(single => single.error()),
         ].some(error => !!error && !isUnassigned(error)),
+  );
+
+  /**
+   * The organization has no provider key: llm-service never lends it the key of another one, so
+   * none of its functions has AI until an admin adds one. Only once the keys were read, never
+   * while they load or when the read failed (that is the load error), and never for a course,
+   * which uses the keys of its organization when it has none of its own.
+   */
+  readonly organizationWithoutAi = computed(
+    () =>
+      this.isGlobal() &&
+      !this.cards.isLoading() &&
+      this.cards.hasValue() &&
+      this.cardList().length === 0,
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {

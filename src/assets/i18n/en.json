@@ -567,7 +567,8 @@
       "ROADMAP_RULE_SELF_REFERENCE": "The rule requires an element from this same section. Remove it and save again.",
       "ROADMAP_RULE_OPTIONAL_PREREQUISITE": "The rule requires an optional node that the learner can skip. Remove it and save again.",
       "ROADMAP_SECTION_PREREQUISITE_CONTAINMENT": "A section cannot require its containing section or one of its subsections.",
-      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction."
+      "MARKET_AUCTION_BID_STUDENT_EXCLUDED": "You withdrew your bid and can no longer bid in this auction.",
+      "LLM_MODEL_NOT_ASSIGNED": "Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -14999,6 +15000,11 @@
         "errors": {
           "evaluatorGone": "That model is no longer available in your organization. We refreshed the screen: pick another one.",
           "evaluatorChanged": "The evaluator changed while you were choosing. We refreshed the screen: check which one is in use and try again."
+        },
+        "noAi": {
+          "title": "Your organization has no AI configured",
+          "body": "Each organization uses only its own keys. Until you add a provider key, the tutor, the grading and the other features of your organization do not use AI.",
+          "action": "Add a provider"
         }
       }
     },

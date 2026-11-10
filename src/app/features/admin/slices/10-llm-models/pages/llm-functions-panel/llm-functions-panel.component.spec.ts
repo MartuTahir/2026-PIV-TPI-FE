@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
@@ -146,6 +147,7 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [LlmFunctionsPanelComponent],
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
@@ -169,6 +171,47 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
   }
+
+  describe('anOrganizationWithoutProviders', () => {
+    it('saysItHasNoAiConfiguredAndLinksToTheProviders', () => {
+      const host = render(GLOBAL_SCOPE, []);
+      fixture.detectChanges();
+
+      expect(panel.organizationWithoutAi()).toBe(true);
+      const notice = host.querySelector('.no-ai');
+      expect(notice?.textContent).toContain('Tu organización no tiene IA configurada');
+      expect(notice?.querySelector('a')?.getAttribute('href')).toBe('/admin/llm/providers');
+    });
+
+    it('saysNothingWhileTheProvidersLoad', () => {
+      render(GLOBAL_SCOPE, []);
+      resources['cards'].value.set(undefined);
+      resources['cards'].isLoading.set(true);
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+    });
+
+    it('saysNothingWhenTheProvidersCannotBeRead', () => {
+      render(GLOBAL_SCOPE, []);
+      resources['cards'].error.set(problem(503));
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+    });
+
+    it('saysNothingWhenItHasAProvider', () => {
+      const host = render();
+      fixture.detectChanges();
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+      expect(host.querySelector('.no-ai')).toBeNull();
+    });
+
+    it('aCourseWithoutKeysOfItsOwnIsNotAnOrganizationWithoutAi', () => {
+      render(COURSE, []);
+
+      expect(panel.organizationWithoutAi()).toBe(false);
+    });
+  });
 
   it('thePlatformEvaluatorIsReadOnlyWithoutTheCatalogWriteCode', () => {
     canWriteCatalog = false;
