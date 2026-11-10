@@ -31,7 +31,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -111,6 +111,10 @@ export interface PendingCorrection extends ScoreCorrection {
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class CalibrationRunPageComponent implements LeaveConfirmable {
+  protected readonly pageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'courses.calibration.run.metrics',
+  );
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Texts of the built-in pager in the active language. */

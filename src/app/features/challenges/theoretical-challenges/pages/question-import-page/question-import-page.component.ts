@@ -109,9 +109,15 @@ export const OPEN_EXISTING_ACTION = 'open';
 export class QuestionImportPageComponent {
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Rows per page of the duplicates table. */
-  protected readonly duplicatesPageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly duplicatesPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'challenges.questionImport.duplicates',
+  );
   /** Rows per page of the errors table. */
-  protected readonly errorsPageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly errorsPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'challenges.questionImport.errors',
+  );
 
   private readonly imports = inject(QuestionFileImportService);
   private readonly exports = inject(QuestionFileExportService);

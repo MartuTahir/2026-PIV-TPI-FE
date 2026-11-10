@@ -66,6 +66,7 @@
         [rows]="assignmentRows()"
         rowKey="id"
         [searchable]="false"
+        [(pageSize)]="assignmentsPageSize"
         [pageSizeOptions]="pageSizeOptions"
         allowCustomPageSize
         [paginationLabels]="paginationLabels()"
@@ -114,6 +115,7 @@
         [rows]="pendingRows()"
         rowKey="id"
         [searchable]="false"
+        [(pageSize)]="pendingPageSize"
         [pageSizeOptions]="pageSizeOptions"
         allowCustomPageSize
         [paginationLabels]="paginationLabels()"

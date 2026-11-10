@@ -533,12 +533,6 @@ export class CohortGradesPageComponent {
       this.gradesService.resetGradebookCaches();
     });
 
-    // A new page size always goes back to the first page.
-    effect(() => {
-      this.pageSize();
-      untracked(() => this.page.set(0));
-    });
-
     // Reset page, close drawer and clear cache when groupId changes
     effect(() => {
       const current = this.groupId();
@@ -898,6 +892,15 @@ export class CohortGradesPageComponent {
     this.selectedStudentId.set(null);
     this.lastSelectedStudent.set(null);
     this.page.set(newPage);
+    this.shouldFocusResultsAfterLoad.set(true);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pendingDrawerSelection.set(null);
+    this.selectedStudentId.set(null);
+    this.lastSelectedStudent.set(null);
+    this.pageSize.set(newSize);
+    this.page.set(0);
     this.shouldFocusResultsAfterLoad.set(true);
   }
 

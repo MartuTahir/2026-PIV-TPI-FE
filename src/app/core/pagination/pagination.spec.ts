@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -6,10 +7,12 @@ import {
   PAGE_SIZE_OPTIONS,
   fromUrlPage,
   lastPageIndex,
+  normalizePageSizePath,
   pageState,
   parsePageSize,
   persistPageSize,
   persistedPageSize,
+  persistedViewPageSize,
   readPersistedPageSize,
   toSpringPage,
   toUrlPage,
@@ -189,5 +192,69 @@ describe('persistedPageSize', () => {
 
     localStorage.setItem('tpi.pageSize.custom.table', '999');
     expect(readPersistedPageSize(PAGE_SIZE.list, 'custom.table')).toBe(10);
+  });
+
+  it('normalizes dynamic route segments and skips root path when no key is provided', () => {
+    expect(normalizePageSizePath('/o/tup/courses/cohort-1/attempts')).toBe('/courses/:id/attempts');
+    expect(
+      normalizePageSizePath('/o/utn/challenges/550e8400-e29b-41d4-a716-446655440000/submissions'),
+    ).toBe('/challenges/:id/submissions');
+    expect(normalizePageSizePath('/o/tup')).toBe('/');
+    expect(normalizePageSizePath('/')).toBe('/');
+
+    window.history.replaceState({}, '', '/');
+    const rootSize = persistedPageSize(PAGE_SIZE.list);
+    rootSize.set(25);
+    expect(localStorage.length).toBe(0);
+
+    window.history.replaceState({}, '', '/o/tup/courses/cohort-1/attempts');
+    const firstCohort = persistedPageSize(PAGE_SIZE.dense);
+    firstCohort.set(50);
+
+    window.history.replaceState({}, '', '/o/tup/courses/cohort-2/attempts');
+    const secondCohort = persistedPageSize(PAGE_SIZE.dense);
+    expect(secondCohort()).toBe(50);
+    window.history.replaceState({}, '', '/');
+  });
+});
+
+describe('persistedViewPageSize', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('isolates cards and list sizes when an explicit key is provided', () => {
+    const view = signal<'cards' | 'list'>('cards');
+    const size = persistedViewPageSize(view, 'courses.list');
+
+    expect(size()).toBe(PAGE_SIZE.cards);
+    size.set(24);
+    expect(size()).toBe(24);
+
+    view.set('list');
+    expect(size()).toBe(PAGE_SIZE.list);
+    size.set(50);
+    expect(size()).toBe(50);
+
+    view.set('cards');
+    expect(size()).toBe(24);
+  });
+
+  it('isolates cards and list sizes on the same route when no explicit key is provided', () => {
+    window.history.replaceState({}, '', '/o/tup/marketplace');
+    const view = signal<'cards' | 'list'>('cards');
+    const size = persistedViewPageSize(view);
+
+    size.set(48);
+    expect(size()).toBe(48);
+
+    view.set('list');
+    expect(size()).toBe(PAGE_SIZE.list);
+    size.set(20);
+
+    view.set('cards');
+    expect(size()).toBe(48);
+    window.history.replaceState({}, '', '/');
   });
 });

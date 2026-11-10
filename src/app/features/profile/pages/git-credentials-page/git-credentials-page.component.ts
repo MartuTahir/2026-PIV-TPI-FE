@@ -172,8 +172,8 @@ export class GitCredentialsPageComponent {
 
   readonly skeletons = Array.from({ length: PAGE_SIZE.list }, (_, index) => index);
   readonly tab = signal<string>('credentials');
-  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
-  readonly groupsPageSize = persistedPageSize(PAGE_SIZE.list);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'profile.gitCredentials.tokens');
+  readonly groupsPageSize = persistedPageSize(PAGE_SIZE.list, 'profile.gitCredentials.groups');
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   readonly searchDraft = signal('');

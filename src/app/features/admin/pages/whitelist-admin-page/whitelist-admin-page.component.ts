@@ -118,9 +118,12 @@ export class WhitelistAdminPageComponent {
 
   protected readonly skeletonLines = SKELETON_LINES;
   /** Rows per page of the server-paged enabled list. */
-  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'admin.whitelist.enabled');
   /** Rows per page of the client-paged request tables (pending and resolved). */
-  protected readonly requestsPageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly requestsPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'admin.whitelist.requests',
+  );
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   protected readonly view = signal<WhitelistView>('enabled');

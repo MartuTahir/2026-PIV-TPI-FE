@@ -24,7 +24,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CourseEvaluationStatusService } from '../../data-access/course-calibration-api';
 
@@ -58,6 +58,14 @@ const DAY_MS = 24 * HOUR_MS;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CalibrationAssignmentsPageComponent {
+  protected readonly assignmentsPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'courses.calibration.assignments.assigned',
+  );
+  protected readonly pendingPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'courses.calibration.assignments.pending',
+  );
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Texts of the built-in pager in the active language. */

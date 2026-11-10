@@ -112,10 +112,11 @@
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
-            [(pageSize)]="pageSize"
+            [pageSize]="pageSize()"
             [pageSizeOptions]="pageSizeOptions"
             allowCustomPageSize
             (pageChange)="onPageChange($event)"
+            (pageSizeChange)="onPageSizeChange($event)"
             [total]="totalElements()"
             [noun]="'courses.grades.pagination.noun' | t"
             [showingLabel]="'common.pagination.showing' | t"

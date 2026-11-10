@@ -240,8 +240,8 @@ export class LlmProvidersPanelComponent {
     return [...this.cardList()].sort((a, b) => rank(a) - rank(b));
   });
   /** Rows per page chosen in each view: cards are taller than rows, so each keeps its own. */
-  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards);
-  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list);
+  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards, 'admin.llmProviders.cards');
+  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.llmProviders.list');
   readonly pageSize = computed(() =>
     this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
   );

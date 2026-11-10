@@ -191,7 +191,7 @@ export class AlertsPageComponent {
     },
   );
   readonly manualPage = signal(0);
-  readonly manualPageSize = persistedPageSize(PAGE_SIZE.list);
+  readonly manualPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.alerts.manual');
   /**
    * Backend order of the manual history picked with a column arrow; none is newest first. It
    * starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot draw

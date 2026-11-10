@@ -121,8 +121,14 @@ export class GoalContributorsTableComponent {
 
   readonly activeTab = signal<string>('contributors');
 
-  protected readonly contributorsPageSize = persistedPageSize(PAGE_SIZE.dense);
-  protected readonly nonContributorsPageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly contributorsPageSize = persistedPageSize(
+    PAGE_SIZE.dense,
+    'marketplace.goal.contributors',
+  );
+  protected readonly nonContributorsPageSize = persistedPageSize(
+    PAGE_SIZE.dense,
+    'marketplace.goal.nonContributors',
+  );
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** The kit pager in the active language, as the auction bids table has it. */

@@ -31,7 +31,7 @@ import {
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   failureAnswer,
@@ -80,6 +80,7 @@ interface PendingDelete {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoldenSetVersionsTabComponent {
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'courses.calibration.goldenSets');
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Texts of the built-in pager in the active language. */

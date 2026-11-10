@@ -31,7 +31,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { AUTHORING_LIMITS } from '../../../data-access/rubric-authoring.models';
 import { failureAnswer, VersionState } from '../../../data-access/calibration.models';
 import { isNameTaken } from '../../../data-access/authoring-criteria';
@@ -75,6 +75,7 @@ export function versionTone(state: VersionState): 'success' | 'neutral' {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RubricVersionsTabComponent {
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'courses.calibration.rubrics');
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Texts of the built-in pager in the active language. */

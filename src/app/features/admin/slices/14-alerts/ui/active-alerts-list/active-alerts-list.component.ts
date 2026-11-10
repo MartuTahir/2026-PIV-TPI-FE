@@ -168,8 +168,8 @@ export class ActiveAlertsListComponent {
   readonly mode = signal<ViewMode>(savedView());
 
   /** Alerts per page chosen in each view: cards are taller than rows, so each view keeps its own. */
-  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards);
-  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list);
+  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards, 'admin.alerts.active.cards');
+  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.alerts.active.list');
   readonly pageSize = computed(() =>
     this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
   );

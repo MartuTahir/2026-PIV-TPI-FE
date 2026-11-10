@@ -12,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import { AlertThreshold } from '../../data-access/alerts.models';
 
@@ -32,6 +33,8 @@ const KEYS = 'admin.alerts.thresholdTable';
 })
 export class AlertThresholdTableComponent {
   private readonly i18n = inject(I18nPort);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'admin.alerts.thresholds');
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** Configured alert thresholds list. */
   readonly thresholds = input<AlertThreshold[]>([]);

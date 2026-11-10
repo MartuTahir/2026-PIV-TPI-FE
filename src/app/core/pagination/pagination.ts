@@ -44,16 +44,32 @@ export function parsePageSize(raw: unknown, fallback: number): number {
     : fallback;
 }
 
-function isUnitTestWithoutKey(key?: string): boolean {
-  return (
-    !key && typeof (globalThis as { __vitest_worker__?: unknown }).__vitest_worker__ !== 'undefined'
+const UUID_SEGMENT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Normalizes a route pathname so dynamic entity identifiers (`/o/:orgSlug`, numeric IDs, UUIDs,
+ * or slugged IDs with digits like `cohort-1`) collapse to a canonical template path.
+ *
+ * @param pathname raw `location.pathname`
+ * @returns canonical path (e.g. `/courses/:id/attempts`), or `'/'` when at root
+ */
+export function normalizePageSizePath(pathname: string): string {
+  const stripped = pathname.replace(/^\/o\/[^/]+(?=\/|$)/, '') || '/';
+  const segments = stripped.split('/').filter(Boolean);
+  if (segments.length === 0) return '/';
+  const normalized = segments.map(segment =>
+    /\d/.test(segment) || UUID_SEGMENT_RE.test(segment) ? ':id' : segment,
   );
+  return `/${normalized.join('/')}`;
 }
 
-function resolvePageSizeStorageKey(fallback: number, key?: string): string {
-  if (key)
+function resolvePageSizeStorageKey(fallback: number, key?: string): string | null {
+  if (key) {
     return key.startsWith(PAGE_SIZE_STORAGE_PREFIX) ? key : `${PAGE_SIZE_STORAGE_PREFIX}.${key}`;
-  const path = typeof location !== 'undefined' && location.pathname ? location.pathname : 'default';
+  }
+  if (typeof location === 'undefined' || !location.pathname) return null;
+  const path = normalizePageSizePath(location.pathname);
+  if (path === '/') return null;
   return `${PAGE_SIZE_STORAGE_PREFIX}:${path}:${fallback}`;
 }
 
@@ -62,12 +78,13 @@ function resolvePageSizeStorageKey(fallback: number, key?: string): string {
  * `fallback` when none was saved or the stored value is outside `1..MAX_PAGE_SIZE`.
  *
  * @param fallback default size of the list (`PAGE_SIZE.list`, `PAGE_SIZE.dense` or `PAGE_SIZE.cards`)
- * @param key optional storage key suffix (defaults to the current pathname + fallback)
+ * @param key optional storage key suffix (defaults to the normalized pathname + fallback)
  */
 export function readPersistedPageSize(fallback: number, key?: string): number {
-  if (isUnitTestWithoutKey(key)) return fallback;
+  const storageKey = resolvePageSizeStorageKey(fallback, key);
+  if (!storageKey) return fallback;
   try {
-    const stored = localStorage.getItem(resolvePageSizeStorageKey(fallback, key));
+    const stored = localStorage.getItem(storageKey);
     return parsePageSize(stored, fallback);
   } catch {
     return fallback;
@@ -86,11 +103,12 @@ export function persistPageSize(
   fallback: number = PAGE_SIZE.list,
   key?: string,
 ): void {
-  if (isUnitTestWithoutKey(key)) return;
+  const storageKey = resolvePageSizeStorageKey(fallback, key);
+  if (!storageKey) return;
   const valid = parsePageSize(size, 0);
   if (valid === 0) return;
   try {
-    localStorage.setItem(resolvePageSizeStorageKey(fallback, key), String(valid));
+    localStorage.setItem(storageKey, String(valid));
   } catch {
     // Persistence is optional (e.g. private browsing or quota exceeded).
   }
@@ -129,13 +147,14 @@ export function persistedViewPageSize(
   key?: string,
 ): WritableSignal<number> {
   const fallbackOf = (): number => (view() === 'list' ? PAGE_SIZE.list : PAGE_SIZE.cards);
-  const inner = linkedSignal<number>(() => readPersistedPageSize(fallbackOf(), key));
+  const keyOf = (): string | undefined => (key ? `${key}.${view()}` : undefined);
+  const inner = linkedSignal<number>(() => readPersistedPageSize(fallbackOf(), keyOf()));
   const originalSet = inner.set.bind(inner);
   inner.set = (value: number): void => {
     const fallback = fallbackOf();
     const next = parsePageSize(value, fallback);
     originalSet(next);
-    persistPageSize(next, fallback, key);
+    persistPageSize(next, fallback, keyOf());
   };
   inner.update = (updater: (value: number) => number): void => {
     inner.set(updater(inner()));

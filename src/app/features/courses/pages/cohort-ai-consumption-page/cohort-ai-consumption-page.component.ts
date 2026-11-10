@@ -115,8 +115,8 @@ export class CohortAiConsumptionPageComponent {
   readonly analyticsError = computed(() => this.summary.error() ?? this.domains.error());
   readonly analyticsLoading = computed(() => this.summary.isLoading() || this.domains.isLoading());
   readonly skeletonRows = [0, 1, 2];
-  readonly domainPageSize = persistedPageSize(PAGE_SIZE.dense);
-  readonly providerPageSize = persistedPageSize(PAGE_SIZE.dense);
+  readonly domainPageSize = persistedPageSize(PAGE_SIZE.dense, 'courses.aiConsumption.domains');
+  readonly providerPageSize = persistedPageSize(PAGE_SIZE.dense, 'courses.aiConsumption.providers');
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly domainColumns = computed(() =>
     ['domain', 'calls', 'cost'].map(key => ({

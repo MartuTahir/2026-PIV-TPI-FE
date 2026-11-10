@@ -16,7 +16,9 @@
     [columns]="columns()"
     [rows]="rows()"
     [searchable]="false"
-    [pageSize]="10"
+    [(pageSize)]="pageSize"
+    [pageSizeOptions]="pageSizeOptions"
+    allowCustomPageSize
     [emptyMessage]="'admin.alerts.thresholdTable.emptyTitle' | t"
     [caption]="'admin.alerts.thresholdsCaption' | t"
     [actionsHeader]="'admin.alerts.thresholdTable.actions' | t"

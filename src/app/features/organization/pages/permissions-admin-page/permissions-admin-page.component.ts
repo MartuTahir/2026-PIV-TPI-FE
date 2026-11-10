@@ -172,7 +172,10 @@ export class PermissionsAdminPageComponent {
     this.scope === 'platform' ? 'PLATFORM_SUPER_ADMIN' : 'STUDENT',
   );
   protected readonly detailPack = signal<PermissionPack | null>(null);
-  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    `organization.permissions.${this.scope}`,
+  );
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   protected readonly editingPackId = signal<string | null>(null);
