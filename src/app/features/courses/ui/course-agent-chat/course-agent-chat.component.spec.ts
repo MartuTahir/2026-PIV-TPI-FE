@@ -1208,6 +1208,23 @@ describe('CourseAgentChatComponent', () => {
       expect(service.ask).not.toHaveBeenCalled();
     });
 
+    it('reads the stored choice once per course, whatever the list goes through', async () => {
+      localStorage.setItem('agent-chat-sources-unselected:c1', JSON.stringify(['d2']));
+      const read = vi.spyOn(Storage.prototype, 'getItem');
+      service.sourcesError.set(new HttpErrorResponse({ status: 403 }));
+      service.sourcesStatus.set('error');
+      await open();
+      service.sourcesError.set(undefined);
+      service.sourcesValue.set(sources);
+      service.sourcesStatus.set('resolved');
+      await render();
+
+      const reads = read.mock.calls.filter(([key]) => key === 'agent-chat-sources-unselected:c1');
+      read.mockRestore();
+      expect(reads).toHaveLength(1);
+      expect([...fixture.componentInstance.state.unselected()]).toEqual(['d2']);
+    });
+
     it('does not carry the choice to another course', async () => {
       await withSources();
       toggle().click();

@@ -123,6 +123,8 @@ export class CourseAgentChatComponent {
   readonly sourcesOpen = signal(false);
   /** The remembered choice of this course was already read: a reload keeps the one in memory. */
   private sourcesSeeded = false;
+  /** The choice stored for this course, read once: the list and its failure both ask for it. */
+  private storedChoice: readonly string[] | undefined;
   readonly sourceGroups = computed(() => groupSourcesByUnit(this.state.sources()));
   /** The server answered 403: this person is not an active student of the course. */
   private readonly forbidden = signal(false);
@@ -184,6 +186,7 @@ export class CourseAgentChatComponent {
         this.state.reset();
         // The next list of this course reads its remembered choice again: reset emptied it.
         this.sourcesSeeded = false;
+        this.storedChoice = undefined;
         this.forbidden.set(false);
         this.sourcesOpen.set(false);
       });
@@ -200,7 +203,7 @@ export class CourseAgentChatComponent {
         const cohortId = this.cohortId();
         this.state.loadSources(
           sources.items,
-          this.sourcesSeeded ? undefined : loadUnselectedSources(cohortId),
+          this.sourcesSeeded ? undefined : this.storedUnselected(),
         );
         this.sourcesSeeded = true;
         // The pruned choice goes back, so a source that is gone does not stay stored.
@@ -388,9 +391,15 @@ export class CourseAgentChatComponent {
   private sourcesFailed(status: number | null): boolean {
     if (status === 404) return false;
     if (status === 401 || status === 403) {
-      return loadUnselectedSources(this.cohortId()).length > 0;
+      return this.storedUnselected().length > 0;
     }
     return true;
+  }
+
+  /** The sources the student had unticked in this course, read from storage once per course. */
+  private storedUnselected(): readonly string[] {
+    this.storedChoice ??= loadUnselectedSources(this.cohortId());
+    return this.storedChoice;
   }
 
   /** Ticks or unticks a source, and remembers it for this course. */
