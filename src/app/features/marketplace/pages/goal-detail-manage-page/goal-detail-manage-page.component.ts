@@ -220,7 +220,7 @@ const CLOCK_TICK_MS = 30_000;
                 @if (benefit(); as b) {
                   <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
                   @if (g.rewardItem?.configuration?.charges; as charges) {
-                    <span class="reward-meta visually-hidden">
+                    <span class="reward-meta tpi-sr-only">
                       {{
                         (charges === 1
                           ? 'marketplace.goals.manage.units.chargesCountOne'
