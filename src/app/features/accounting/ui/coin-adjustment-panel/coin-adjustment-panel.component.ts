@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericAvatar,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
@@ -66,6 +67,7 @@ export interface SkippedStudent {
   selector: 'app-coin-adjustment-panel',
   imports: [
     AppNumberPipe,
+    GenericAvatar,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -126,6 +128,11 @@ export class CoinAdjustmentPanelComponent {
   protected readonly skippedOpen = linkedSignal({ source: this.skipped, computation: () => false });
   /** Students already picked when the panel opens, e.g. the one whose history it came from. */
   readonly preselected = input<readonly string[]>([]);
+  /**
+   * The adjustment is for the preselected students and nobody else, e.g. the one whose history it
+   * came from: the host passes only them as `students`, shown without a search or a checkbox.
+   */
+  readonly locked = input(false);
 
   readonly mode = model<CoinAdjustmentMode>('credit');
 
@@ -207,7 +214,10 @@ export class CoinAdjustmentPanelComponent {
   protected readonly search = signal('');
   /** A search is on: the list shows its results and "select all" steps aside. */
   protected readonly searching = computed(() => !!foldText(this.search()));
-  /** Starts with the students the host picked (one, from their history); the person changes it. */
+  /**
+   * Starts with the students the host picked (one, from their history); the person changes it,
+   * unless the list is locked.
+   */
   private readonly selected = linkedSignal<ReadonlySet<string>>(() => new Set(this.preselected()));
 
   protected readonly visible = computed(() => {
@@ -220,7 +230,19 @@ export class CoinAdjustmentPanelComponent {
     );
   });
 
-  protected readonly selectedCount = computed(() => this.selected().size);
+  /**
+   * The selected students the adjustment can reach: once the list is read, only those in it. A
+   * preselected student with no active account in the course (their history still lists them) is
+   * never counted or sent, whatever the selection holds.
+   */
+  private readonly picked = computed<ReadonlySet<string>>(() => {
+    const selected = this.selected();
+    if (this.rosterLoading() || this.rosterFailed()) return selected;
+    const ids = new Set(this.students().map(student => student.userId));
+    return new Set([...selected].filter(id => ids.has(id)));
+  });
+
+  protected readonly selectedCount = computed(() => this.picked().size);
 
   protected readonly allSelected = computed(() => {
     const students = this.students();
@@ -304,15 +326,18 @@ export class CoinAdjustmentPanelComponent {
       : '',
   );
 
-  /** What is still missing to send, in the order of the form; empty when it is complete. */
-  protected readonly missingKey = computed(() => {
-    if (!this.concept()) return 'accounting.coinAdjustment.missing.concept';
-    if (this.needsDescription() && !this.description().trim()) {
-      return 'accounting.coinAdjustment.missing.description';
-    }
-    if (this.amount() === null) return 'accounting.coinAdjustment.missing.amount';
-    if (this.selectedCount() === 0) return 'accounting.coinAdjustment.missing.students';
-    return '';
+  /**
+   * Everything still missing to send, in the order of the form; empty when it is complete. It is
+   * listed right above the send button, so the person knows what turns it on.
+   */
+  protected readonly missingKeys = computed(() => {
+    const keys: string[] = [];
+    if (!this.concept()) keys.push('concept');
+    if (this.needsDescription() && !this.description().trim()) keys.push('description');
+    if (this.amount() === null) keys.push('amount');
+    // Locked, nobody can be picked: the list says why its student cannot get the adjustment.
+    if (this.selectedCount() === 0 && !this.locked()) keys.push('students');
+    return keys.map(key => `accounting.coinAdjustment.missing.${key}`);
   });
 
   /** Amount × selected students: the cap is per student, not on this total. */
@@ -322,7 +347,14 @@ export class CoinAdjustmentPanelComponent {
   });
 
   protected readonly canSubmit = computed(
-    () => !this.busy() && !this.missingKey() && !this.recipientsProblem(),
+    () =>
+      !this.busy() &&
+      // Nobody is sent to until the list says who has an active account.
+      !this.rosterLoading() &&
+      !this.rosterFailed() &&
+      this.selectedCount() > 0 &&
+      !this.missingKeys().length &&
+      !this.recipientsProblem(),
   );
 
   constructor() {
@@ -361,7 +393,7 @@ export class CoinAdjustmentPanelComponent {
     if (!this.canSubmit() || amount === null || !concept) return;
     this.submitted.emit({
       mode: this.mode(),
-      recipients: coinGrantRecipients(this.selected()),
+      recipients: coinGrantRecipients(this.picked()),
       amount,
       concept,
       ...(concept.requiresReason ? { reason: this.description().trim() } : {}),

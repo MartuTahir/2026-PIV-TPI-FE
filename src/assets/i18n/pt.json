@@ -17579,7 +17579,6 @@
         "days7": "Últimos 7 dias",
         "days30": "Últimos 30 dias"
       },
-      "reload": "Atualizar",
       "filtersLabel": "Filtros dos movimentos",
       "searchPlaceholder": "Buscar aluno por nome…",
       "filter": {
@@ -17602,7 +17601,8 @@
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Mostramos apenas as {{ count }} transações mais recentes do período. Escolha um período mais curto para ver o resto.",
       "history": {
-        "open": "Ver todas as movimentações de {{ student }}",
+        "open": "Ver histórico",
+        "openLabel": "Ver o histórico de {{ student }}",
         "subtitle": "Todas as suas movimentações no curso",
         "subtitleWithNumber": "Matrícula {{ number }} · todas as suas movimentações no curso",
         "count": "Movimentos: {{ count }}",
@@ -17616,6 +17616,10 @@
       "tableCaption": "Movimentos do curso",
       "legajo": "Matrícula {{ number }}",
       "balanceNone": "Sem saldo de coins",
+      "amountNone": {
+        "in": "Não entrou nada",
+        "out": "Não saiu nada"
+      },
       "totals": {
         "balance": "Saldo",
         "movements": "Movimentos",
@@ -17630,6 +17634,8 @@
         "type": "Tipo",
         "detail": "Detalhe",
         "amount": "Valor",
+        "in": "Entrada",
+        "out": "Saída",
         "movement": "Movimento",
         "balance": "Saldo"
       },
@@ -17668,8 +17674,10 @@
           "ADMIN": "Administrador",
           "GESTOR": "Gestor"
         },
-        "balanceAfter": "Saldo depois",
         "livesAfter": "Vidas depois",
+        "chest": "Baú",
+        "obtained": "Item obtido",
+        "unchanged": "Sem alteração",
         "active": "Vigente",
         "madeBy": "Feito por"
       },
@@ -17779,6 +17787,7 @@
         "loading": "Carregando os alunos do curso…",
         "loadFailed": "Não conseguimos carregar os alunos do curso.",
         "empty": "O curso não tem alunos com a conta ativa.",
+        "lockedEmpty": "Este aluno não tem a conta ativa no curso, então não é possível fazer um ajuste para ele.",
         "noMatch": "Nenhum aluno corresponde à busca.",
         "required": "Revise os alunos escolhidos: devem ser alunos do curso.",
         "singleNotAllowed": "Escolher um só aluno não está habilitado: escolha pelo menos dois.",
@@ -17806,10 +17815,11 @@
         }
       },
       "missing": {
-        "concept": "Escolha um motivo para continuar.",
-        "description": "Escreva a descrição do motivo para continuar.",
-        "amount": "Escreva um valor válido para continuar.",
-        "students": "Escolha pelo menos um aluno para continuar."
+        "title": "Para habilitar «{{ action }}» falta:",
+        "concept": "Escolher um motivo.",
+        "description": "Escrever a descrição do motivo.",
+        "amount": "Escrever um valor válido.",
+        "students": "Escolher pelo menos um aluno."
       },
       "summary": {
         "selected": "{{ count }} alunos selecionados",

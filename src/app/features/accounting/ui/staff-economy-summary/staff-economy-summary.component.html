@@ -11,7 +11,8 @@
           [open]="openCard() === card.key"
           (openChange)="toggle(card.key, $event)"
         >
-          <span disclosureLead class="dot" aria-hidden="true"></span>
+          <!-- Decorative: the title names the resource. -->
+          <generic-item-icon disclosureLead [kind]="card.art" [size]="20" aria-hidden="true" />
           @if (openCard() !== card.key) {
             <span disclosureStats class="main-figure" [class]="card.rows[0].tone ?? ''">
               {{ figure(card.rows[0]) }}
