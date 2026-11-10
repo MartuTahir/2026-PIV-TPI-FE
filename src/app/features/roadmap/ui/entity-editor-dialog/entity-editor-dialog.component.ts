@@ -117,6 +117,12 @@ import {
   AI_ROLES,
   ITEM_EFFECTS,
   type AiRole,
+  AGENT_LEVELS,
+  AI_MODES,
+  type AgentLevel,
+  type AiMode,
+  isAgentLevel,
+  isAiMode,
   type LivesPolicy,
   type MaterialChoices,
   type NodeEditLogEntry,
@@ -336,6 +342,12 @@ export interface EditorResult {
    */
   usesAi?: boolean | null;
   /**
+   * How the AI helps, saved with `usesAi` by the same endpoint: required when `usesAi` is true,
+   * `null` otherwise. `agentLevel` is only set with the `AGENT` mode.
+   */
+  aiMode?: AiMode | null;
+  agentLevel?: AgentLevel | null;
+  /**
    * Assistants of the node, saved with the node body. `null` gives the challenge's own back and an
    * empty list allows none; absent leaves the node as it is.
    */
@@ -477,6 +489,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeUnavailable = input(false);
   /** Who is editing the node: the quiz questions of a challenge are offered only to its author. */
   readonly currentUserId = input<string | null>(null);
+  /** How the saved node uses the AI (backend `ai_mode`); absent on a node saved before the modes. */
+  readonly initialAiMode = input<AiMode | null>(null);
+  /** How far the saved node's agent goes (backend `agent_level`). */
+  readonly initialAgentLevel = input<AgentLevel | null>(null);
   /** An administrator manages every challenge, as in the catalog. */
   readonly isAdmin = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
@@ -798,6 +814,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
   /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
   readonly usesAi = signal(false);
+  /** Chosen way the AI helps; `undefined` until the docent picks one (no preselection). */
+  readonly aiModeChoice = signal<string | undefined>(undefined);
+  /** Chosen level of the agent; `undefined` until the docent picks one. */
+  readonly agentLevelChoice = signal<string | undefined>(undefined);
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
@@ -1554,6 +1574,11 @@ export class EntityEditorDialogComponent implements OnInit {
       savedPolicy === 'RECOVERY' || savedPolicy === 'LLM' ? savedPolicy : 'STANDARD',
     );
     this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
+    this.setAiChoicesFrom(
+      this.initialUsesAi() === true,
+      this.initialAiMode(),
+      this.initialAgentLevel(),
+    );
     this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
     // The assistants have their own origin: a node can inherit the flag from its challenge and
     // still override which assistants it asks for. `null`/`undefined` means no override.
@@ -1747,7 +1772,10 @@ export class EntityEditorDialogComponent implements OnInit {
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
         const allowed = aiEnabled && initialUsesAi === true;
-        if (this.usesAi() !== allowed) this.usesAi.set(allowed);
+        if (this.usesAi() !== allowed) {
+          this.usesAi.set(allowed);
+          this.setAiChoicesFrom(allowed, this.initialAiMode(), this.initialAgentLevel());
+        }
       });
     });
     // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
@@ -2592,6 +2620,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!this.title().trim() || this.titleError()) return false;
     if (this.descriptionError()) return false;
     if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
+    if (this.aiChoiceIncomplete()) return false;
     if (this.kind() !== 'node') return true;
     if (this.supportsChallengeConfig()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
@@ -3586,6 +3615,7 @@ export class EntityEditorDialogComponent implements OnInit {
     localDateTimeToIso(isoToLocalDateTime(this.initialAvailableFrom())) ?? '',
     localDateTimeToIso(isoToLocalDateTime(this.initialAvailableUntil())) ?? '',
     this.initialUsesAi(),
+    this.savedAiChoice(),
     this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
   ]);
@@ -3607,6 +3637,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.availableFromIso() ?? '',
     this.availableUntilIso() ?? '',
     this.aiOrigin() === 'own' ? this.usesAi() : null,
+    this.aiOrigin() === 'own' && this.usesAi() ? this.currentAiChoice() : null,
     this.aiRolesOrigin() === 'own' ? this.aiRoles().slice().sort().join(',') : null,
     this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
   ]);
@@ -3692,6 +3723,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.aiOrigin.set('own');
     this.aiRolesOrigin.set('own');
     this.usesAi.set(false);
+    this.aiModeChoice.set(undefined);
+    this.agentLevelChoice.set(undefined);
     this.aiRoles.set([]);
     this.itemEffects.set([]);
   }
@@ -3720,6 +3753,96 @@ export class EntityEditorDialogComponent implements OnInit {
       { value: 'markdown', label: this.i18n.t('courses.sectionEditor.formatOptions.MARKDOWN') },
     ];
   });
+
+  /** The way the AI helps that the docent picked, or `null` while there is none. */
+  readonly aiMode = computed<AiMode | null>(() => {
+    const value = this.aiModeChoice();
+    return isAiMode(value) ? value : null;
+  });
+
+  /** The level of the agent that the docent picked, or `null` while there is none. */
+  readonly agentLevel = computed<AgentLevel | null>(() => {
+    const value = this.agentLevelChoice();
+    return this.aiMode() === 'AGENT' && isAgentLevel(value) ? value : null;
+  });
+
+  /** Whether the AI section asks how the AI helps: the node uses it and the course allows it. */
+  readonly asksAiMode = computed(
+    () => this.supportsAiConfig() && this.aiAllowed() && this.usesAi(),
+  );
+
+  /** Whether the AI choice is half done: a node that uses the AI needs a mode (and a level). */
+  readonly aiChoiceIncomplete = computed(
+    () =>
+      this.asksAiMode() &&
+      (this.aiMode() === null || (this.aiMode() === 'AGENT' && this.agentLevel() === null)),
+  );
+
+  /** Whether the result carries the mode: a practical challenge in a course that allows the AI. */
+  private aiResultActive(): boolean {
+    return this.supportsAiConfig() && this.aiAllowed() && this.aiOrigin() === 'own';
+  }
+
+  /** The mode and level as the dirty check reads them. */
+  private currentAiChoice(): string {
+    return `${this.aiMode() ?? ''}:${this.agentLevel() ?? ''}`;
+  }
+
+  /** The saved mode and level, read the same way as {@link currentAiChoice}. */
+  private savedAiChoice(): string | null {
+    if (this.initialUsesAi() !== true) return null;
+    const mode = this.initialAiMode() ?? 'TUTOR';
+    return `${mode}:${mode === 'AGENT' ? (this.initialAgentLevel() ?? '') : ''}`;
+  }
+
+  /**
+   * Fills the choice from a saved node. A node that uses the AI and has no mode was saved before
+   * the modes existed: it was the tutor, which is what the backend backfills too. A new node has
+   * no choice at all.
+   */
+  private setAiChoicesFrom(usesAi: boolean, mode: AiMode | null, level: AgentLevel | null): void {
+    if (!usesAi) {
+      this.aiModeChoice.set(undefined);
+      this.agentLevelChoice.set(undefined);
+      return;
+    }
+    const effective = mode ?? 'TUTOR';
+    this.aiModeChoice.set(effective);
+    this.agentLevelChoice.set(effective === 'AGENT' ? (level ?? undefined) : undefined);
+  }
+
+  /** Cards of the «How does the AI help?» choice. */
+  readonly aiModeOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return AI_MODES.map(mode => ({
+      value: mode,
+      title: this.i18n.t(`entityEditor.ai.mode.${mode}.label`),
+      description: this.i18n.t(`entityEditor.ai.mode.${mode}.description`),
+    }));
+  });
+
+  /** Cards of the agent level choice. */
+  readonly agentLevelOptions = computed<GenericOptionCard[]>(() => {
+    this.i18n.lang();
+    return AGENT_LEVELS.map(level => ({
+      value: level,
+      title: this.i18n.t(`entityEditor.ai.level.${level}.label`),
+      description: this.i18n.t(`entityEditor.ai.level.${level}.description`),
+    }));
+  });
+
+  /** Picks how the AI helps; leaving the agent drops its level. */
+  pickAiMode(value: string | undefined): void {
+    this.aiModeChoice.set(value);
+    if (value !== 'AGENT') this.agentLevelChoice.set(undefined);
+    this.markOwn('ai');
+  }
+
+  /** Picks how far the agent goes. */
+  pickAgentLevel(value: string | undefined): void {
+    this.agentLevelChoice.set(value);
+    this.markOwn('ai');
+  }
 
   /** Whether the course allows the AI on this node: the switch is off and locked when it does not. */
   readonly aiAllowed = computed(() => this.aiEnabled());
@@ -4317,6 +4440,9 @@ export class EntityEditorDialogComponent implements OnInit {
             ? this.usesAi()
             : null
           : undefined,
+      // How the AI helps travels with the flag; only a node that uses it carries a mode.
+      aiMode: this.aiResultActive() ? (this.aiMode() ?? null) : undefined,
+      agentLevel: this.aiResultActive() ? (this.agentLevel() ?? null) : undefined,
       // Always explicit for a practical challenge: `null` inherits the challenge's assistants and
       // `[]` allows none. The assistants have their own origin, so a node that inherits the flag
       // keeps the override it already saved instead of erasing it. A theoretical challenge never

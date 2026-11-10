@@ -314,7 +314,7 @@ describe('marketErrorMessage for goals', () => {
 
     expect(
       marketErrorMessage(i18n, apiError('reward-item-type-not-allowed', 400, ''), 'fallback'),
-    ).toBe('Solo se permiten ítems tipo escudo o potenciador por examen.');
+    ).toBe('Solo se permiten ítems tipo escudo o potenciador por intentos.');
   });
 });
 

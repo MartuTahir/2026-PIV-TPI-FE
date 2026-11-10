@@ -36,6 +36,7 @@ import {
   type ItemEffect,
   MaterialSection,
   NewActivity,
+  NodeAiMode,
   NewSection,
   NodeDetail,
   NodeEditLogEntry,
@@ -1025,9 +1026,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     courseCohortId: string,
     nodeId: string,
     usesAi: boolean | null,
+    mode?: NodeAiMode,
   ): Observable<Activity> {
     void courseCohortId;
-    const body: BackendAiUsageRequest = { usesAi };
+    const body: BackendAiUsageRequest = {
+      usesAi,
+      aiMode: usesAi ? (mode?.aiMode ?? null) : null,
+      agentLevel: usesAi && mode?.aiMode === 'AGENT' ? (mode.agentLevel ?? null) : null,
+    };
     return this.http
       .patch<ApiResponse<BackendNodeResponse>>(
         `${ROADMAP_API_PREFIX}/nodes/${nodeId}/ai`,

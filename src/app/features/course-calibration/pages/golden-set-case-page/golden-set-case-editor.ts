@@ -28,6 +28,7 @@ import {
   GoldenSetCaseInput,
   GoldenSetDetail,
   isDimension,
+  isNotFound,
   TranscriptRole,
 } from '../../data-access/calibration.models';
 import { CalibrationResource } from '../../data-access/course-calibration-api';
@@ -46,6 +47,7 @@ type Section = 'conversation' | 'context' | 'scores';
 
 const GENERIC_ERROR = 'courses.calibration.caseEditor.errors.generic';
 const CONFLICT_ERROR = 'courses.calibration.caseEditor.errors.conflict';
+const GONE_ERROR = 'courses.calibration.caseEditor.errors.gone';
 
 /**
  * The form of a Golden Set case, shared by the course editor and the institutional one: the
@@ -82,7 +84,15 @@ export abstract class GoldenSetCaseEditor {
   readonly loaded = computed<GoldenSetCase | undefined>(() =>
     this.detail.value()?.cases.find(item => item.id === this.caseId()),
   );
-  readonly notFound = computed(() => !this.isNew() && !!this.detail.value() && !this.loaded());
+  /**
+   * The case is not in its version, or the version itself is unknown: llm-service answers 404 for a
+   * version that is gone and for one of another organization alike.
+   */
+  readonly notFound = computed(
+    () =>
+      (!this.isNew() && !!this.detail.value() && !this.loaded()) ||
+      (!this.detail.value() && isNotFound(this.detail.error())),
+  );
 
   private nextKey = 0;
   readonly messages = signal<DraftMessage[]>([this.message('STUDENT', '')]);
@@ -264,7 +274,13 @@ export abstract class GoldenSetCaseEditor {
           this.reveal(`score.${field}`);
           return;
         }
-        this.saveErrorKey.set(answer?.status === 409 ? CONFLICT_ERROR : GENERIC_ERROR);
+        this.saveErrorKey.set(
+          answer?.status === 409
+            ? CONFLICT_ERROR
+            : answer?.status === 404
+              ? GONE_ERROR
+              : GENERIC_ERROR,
+        );
         this.saveError.set(true);
       },
     });
