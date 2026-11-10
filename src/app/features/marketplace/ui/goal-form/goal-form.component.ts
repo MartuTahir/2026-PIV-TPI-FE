@@ -52,6 +52,7 @@ import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { goalClosingDate } from '../../data-access/goal-manage-display';
 import {
   itemIconOf,
+  LOT_ICON_CHOICE_AVAILABLE,
   MAX_ICON_SHAPE,
   pickableIconVariants,
   type ItemIconColor,
@@ -1107,6 +1108,7 @@ export class GoalFormComponent {
   /** The icon is picked only for a new template item: offers bring theirs, a locked reward keeps it. */
   protected readonly showIconPicker = computed(
     () =>
+      LOT_ICON_CHOICE_AVAILABLE &&
       this.rewardItemSource() === 'template' &&
       !!this.selectedTemplateItemType() &&
       !this.hasContributions(),
@@ -1616,8 +1618,10 @@ export class GoalFormComponent {
         durationMinutes: existingCfg?.durationMinutes,
         livesGranted: existingCfg?.livesGranted,
       },
-      iconShape: this.iconShape(),
-      iconVariant: this.iconVariant(),
+      // tpi-market ignores the reward icon until it stores it (LOT_ICON_CHOICE_AVAILABLE).
+      ...(LOT_ICON_CHOICE_AVAILABLE
+        ? { iconShape: this.iconShape(), iconVariant: this.iconVariant() }
+        : {}),
     };
   }
 

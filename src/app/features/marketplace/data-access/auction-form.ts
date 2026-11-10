@@ -12,7 +12,7 @@ import {
   AuctionResponse,
 } from './auction-manage.models';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
-import { type ItemIconColor, itemIconOf } from './item-icon';
+import { LOT_ICON_CHOICE_AVAILABLE, type ItemIconColor, itemIconOf } from './item-icon';
 import {
   isBoostMultiplierWithinCap,
   MAX_AUCTION_AMOUNT,
@@ -230,9 +230,8 @@ function lotOf(value: AuctionFormValue): AuctionLaunchLot {
     templateId: value.templateId,
     ...(name ? { name } : {}),
     ...(description ? { description } : {}),
-    // ponytail: the untouched icon is left out, so a tpi-market without the lot icon fields (which
-    // rejects them) still opens the auction; drop the guard once every backend accepts them.
-    ...(value.iconShape !== 1 || value.iconVariant !== 'default'
+    // tpi-market rejects the lot icon fields until it stores them (LOT_ICON_CHOICE_AVAILABLE).
+    ...(LOT_ICON_CHOICE_AVAILABLE && (value.iconShape !== 1 || value.iconVariant !== 'default')
       ? { iconShape: value.iconShape, iconVariant: value.iconVariant }
       : {}),
     configuration,

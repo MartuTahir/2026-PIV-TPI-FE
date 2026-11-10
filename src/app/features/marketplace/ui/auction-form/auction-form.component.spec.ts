@@ -190,21 +190,21 @@ describe('AuctionFormComponent', () => {
     expect(submitted[0].templateId).toBe('shield');
   });
 
-  it('submits the icon picked for the lot, back to the default when the template changes', () => {
+  it('offers no lot icon until tpi-market stores it, and submits none', () => {
     const form = fixture.componentInstance;
     const pick = (id: string): void =>
       (form as unknown as { pickTemplate(templateId: string): void }).pickTemplate(id);
     pick('shield');
     form.step.set(1);
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('app-item-icon-picker')).not.toBeNull();
-    form.patch({ iconShape: 3, iconVariant: 'emerald', launch: 'OPEN' });
+    expect(elementOf(fixture).querySelector('app-item-icon-picker')).toBeNull();
+    form.patch({ launch: 'OPEN' });
     form.step.set(3);
     fixture.detectChanges();
 
     button('Abrir subasta')?.click();
 
-    expect(submitted[0]).toEqual(expect.objectContaining({ iconShape: 3, iconVariant: 'emerald' }));
+    expect(submitted[0]).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
     pick('boost_xp');
     expect(form.value()).toEqual(expect.objectContaining({ iconShape: 1, iconVariant: 'default' }));
   });

@@ -480,7 +480,7 @@ describe('GoalFormComponent', () => {
       expect(emitted!.rewardItem).toMatchObject({ customDescription: templateDescription });
     });
 
-    it('sends the icon picked for a template item, back to the default when the template changes', () => {
+    it('sends no icon for a template item until tpi-market stores it, and resets it with the template', () => {
       let emitted: GoalCreateRequest | null = null;
       component.saveDraft.subscribe(request => (emitted = request));
       component.title.set('Meta con escudo');
@@ -494,7 +494,12 @@ describe('GoalFormComponent', () => {
 
       component.submitCreate(false);
 
-      expect(emitted!.rewardItem).toMatchObject({ iconShape: 3, iconVariant: 'emerald' });
+      // tpi-market ignores the reward icon, so it is neither offered nor sent.
+      expect(emitted!.rewardItem).not.toHaveProperty('iconShape');
+      expect(emitted!.rewardItem).not.toHaveProperty('iconVariant');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-item-icon-picker'),
+      ).toBeNull();
       component.selectedTemplateId.set('tpl-boost-exam');
       expect(component.iconShape()).toBe(1);
       expect(component.iconVariant()).toBe('default');

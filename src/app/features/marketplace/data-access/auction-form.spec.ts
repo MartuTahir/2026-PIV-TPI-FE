@@ -58,13 +58,12 @@ describe('auction-form', () => {
     });
   });
 
-  it('sends the icon picked for the lot and reads it back from a saved draft', () => {
+  it('leaves the lot icon out of the request until tpi-market stores it, and reads a stored one', () => {
+    // tpi-market rejects icon fields in a lot (400), so they are not sent: LOT_ICON_CHOICE_AVAILABLE.
     const picked: AuctionFormValue = { ...shield, iconShape: 3, iconVariant: 'emerald' };
-    expect(toLaunchRequest(picked).lot).toMatchObject({ iconShape: 3, iconVariant: 'emerald' });
-    expect(toAuctionPatch(picked, 1, false).lot).toMatchObject({
-      iconShape: 3,
-      iconVariant: 'emerald',
-    });
+    expect(toLaunchRequest(picked).lot).not.toHaveProperty('iconShape');
+    expect(toLaunchRequest(picked).lot).not.toHaveProperty('iconVariant');
+    expect(toAuctionPatch(picked, 1, false).lot).not.toHaveProperty('iconShape');
     const form = formFromAuction({
       id: 'a1',
       status: 'DRAFT',

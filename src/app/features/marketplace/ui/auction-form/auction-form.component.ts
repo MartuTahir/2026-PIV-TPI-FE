@@ -37,7 +37,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ItemType } from '../../data-access/catalog-manage.models';
-import { MAX_ICON_SHAPE, pickableIconVariants } from '../../data-access/item-icon';
+import {
+  LOT_ICON_CHOICE_AVAILABLE,
+  MAX_ICON_SHAPE,
+  pickableIconVariants,
+} from '../../data-access/item-icon';
 import {
   AUCTION_FORM_STEPS,
   AuctionFormErrors,
@@ -163,7 +167,7 @@ let nextLegendGroup = 0;
                 </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
                 <!-- The icon tile sits in the pane's top corner, beside the title (as in the offer form). -->
-                @if (value().itemType; as itemType) {
+                @if (iconChoice && value().itemType; as itemType) {
                   <app-item-icon-picker
                     class="pane-aside"
                     [kind]="itemKind()"
@@ -557,6 +561,9 @@ export class AuctionFormComponent {
 
   /** Kit sprite of the picked template's item type, whose shapes and colours the picker offers. */
   protected readonly itemKind = computed(() => auctionItemKind(this.value().itemType || undefined));
+  /** Whether the lot icon can be picked; off until tpi-market stores it. */
+  protected readonly iconChoice = LOT_ICON_CHOICE_AVAILABLE;
+
   protected maxIconShape(itemType: ItemType): number {
     return MAX_ICON_SHAPE[itemType];
   }
