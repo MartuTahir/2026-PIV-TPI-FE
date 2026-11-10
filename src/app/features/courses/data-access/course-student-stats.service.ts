@@ -2,6 +2,7 @@ import { Injectable, computed, inject, resource } from '@angular/core';
 import { firstValueFrom, forkJoin, map } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { valueOr } from '../../../core/http';
 import { AccountingService } from '../../accounting/data-access/accounting.service';
 import {
   CourseRoadmapProgressService,
@@ -28,7 +29,7 @@ export class CourseStudentStatsService {
       if (!user || (user.role ?? '').toUpperCase() !== 'STUDENT') {
         return undefined;
       }
-      const accountingData = this.accounting.userAccounting.value();
+      const accountingData = valueOr(this.accounting.userAccounting, undefined);
       const cohortIds = accountingData?.courses.map(c => c.courseId) ?? [];
       return {
         cohortIds,
@@ -72,9 +73,9 @@ export class CourseStudentStatsService {
 
   /** Map of combined stats (lives, coins, XP, level) keyed by cohortId. */
   readonly statsByCourse = computed(() => {
-    const accountingData = this.accounting.userAccounting.value();
+    const accountingData = valueOr(this.accounting.userAccounting, undefined);
     const courses = accountingData?.courses ?? [];
-    const roadmapMap = this.studentXpResource.value();
+    const roadmapMap = valueOr(this.studentXpResource, undefined);
 
     const mapResult = new Map<string, StudentCourseStats>();
     for (const course of courses) {

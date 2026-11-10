@@ -6,6 +6,7 @@ import {
   differenceByCriterion,
   differenceTone,
   runStatus,
+  startingCasesId,
 } from './calibration-history-view';
 import { GoldenSetVersion, HistoryRun, RunMetric } from './calibration.models';
 
@@ -98,5 +99,19 @@ describe('calibration history in plain words', () => {
       set('e', 5, {}),
     ];
     expect(casesForRubric(sets, 'r1').map(item => item.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('startingCasesId', () => {
+  const sets = [{ id: 'g2' }, { id: 'g1' }];
+
+  it('keeps the saved cases while they are offered, even when a newer set exists', () => {
+    expect(startingCasesId(sets, 'g1')).toBe('g1');
+  });
+
+  it('falls back to the first set when none is saved or the saved one is not offered', () => {
+    expect(startingCasesId(sets, null)).toBe('g2');
+    expect(startingCasesId(sets, 'g9')).toBe('g2');
+    expect(startingCasesId([], 'g1')).toBe('');
   });
 });

@@ -47,6 +47,8 @@ export class TestTotalsComponent {
   readonly overlapCount = input(0);
   /** Tests the Sandbox flagged with at least one error in the last invalid answer. */
   readonly errorCardCount = input(0);
+  /** Tests with a local validation error (weight below 1, empty name, ...), before any Sandbox answer. */
+  readonly localErrorCount = input(0);
 
   /** Weight of each card in order, computed by {@link splitEvenly}. */
   readonly split = output<number[]>();
@@ -69,7 +71,8 @@ export class TestTotalsComponent {
       case 'validating':
         return this.i18n.t(`${prefix}Validating`);
       case 'valid':
-        return this.i18n.t(`${prefix}Ok`);
+        // The Sandbox only sees what the form can serialize; local errors must not read as "no errors".
+        return this.i18n.t(this.localErrorCount() > 0 ? `${prefix}LocalErrors` : `${prefix}Ok`);
       case 'invalid': {
         const count = this.errorCardCount();
         const base =

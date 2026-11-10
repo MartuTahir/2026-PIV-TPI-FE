@@ -6,6 +6,7 @@ import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { httpStatusOf } from '../../../core/models/problem-details.model';
+import { isStudentExcludedError } from './market-api-error';
 import {
   AuctionBidRequest,
   AuctionBidResponse,
@@ -104,7 +105,7 @@ export class CourseAuctionsStudentService {
     const requests = auctionIds.map(id =>
       this.getOwnBid(courseId, id).pipe(
         map(bid => ({ id, bid, error: false })),
-        catchError(() => of({ id, bid: null, error: true })),
+        catchError((err: unknown) => of({ id, bid: null, error: !isStudentExcludedError(err) })),
       ),
     );
     return forkJoin(requests).pipe(

@@ -36,7 +36,7 @@ const POLICY: CoinGrantPolicy = {
 /** The panel through its protected API, as the template drives it. */
 interface PanelApi {
   search: { set(value: string): void };
-  amountText: { set(value: string): void };
+  amountText: { (): string; set(value: string): void };
   description: { set(value: string): void };
   conceptCode(): string;
   pickConcept(code: string): void;
@@ -80,7 +80,7 @@ describe('CoinAdjustmentPanelComponent', () => {
     fixture.detectChanges();
   }
 
-  function fill(amount = '50,50', concept = 'CLASS_PARTICIPATION'): void {
+  function fill(amount = '50', concept = 'CLASS_PARTICIPATION'): void {
     panel.pickConcept(concept);
     panel.amountText.set(amount);
   }
@@ -113,7 +113,7 @@ describe('CoinAdjustmentPanelComponent', () => {
     expect(drafts[0].recipients).toEqual({ target: 'SELECTED', studentIds: ['u1', 'u2', 'u3'] });
     expect([drafts[0].mode, drafts[0].amount, drafts[0].concept.code, drafts[0].reason]).toEqual([
       'credit',
-      50.5,
+      50,
       'CLASS_PARTICIPATION',
       undefined,
     ]);
@@ -201,11 +201,11 @@ describe('CoinAdjustmentPanelComponent', () => {
     panel.toggleAll(true);
     fill('100');
     expect(panel.canSubmit()).toBe(true);
-    fill('100,5');
+    fill('101');
     expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.tooLarge');
     expect(panel.canSubmit()).toBe(false);
-    fill('1,234');
-    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.decimals');
+    fill('1,5');
+    expect(panel.amountError()).toBe('accounting.coinAdjustment.amount.errors.format');
   });
 
   it('blocks a selection the policy does not allow', async () => {
@@ -225,5 +225,116 @@ describe('CoinAdjustmentPanelComponent', () => {
     ]);
     fixture.detectChanges();
     expect(host().querySelector('.skipped')?.textContent).toContain('Gómez, Luis');
+  });
+
+  it('keeps who was left out folded under the arrow until it is opened', async () => {
+    await render();
+    fixture.componentRef.setInput('skipped', [
+      { id: 'u2', name: 'Gómez, Luis', reasonKey: 'accounting.coinAdjustment.skipped.reason.x' },
+    ]);
+    fixture.detectChanges();
+    const list = (): HTMLElement => host().querySelector<HTMLElement>('.skipped')!;
+    const arrow = host().querySelector<HTMLButtonElement>('.skipped-toggle')!;
+    expect(list().hidden).toBe(true);
+    expect(arrow.getAttribute('aria-expanded')).toBe('false');
+    expect(arrow.getAttribute('aria-controls')).toBe(list().id);
+
+    arrow.click();
+    fixture.detectChanges();
+    expect(list().hidden).toBe(false);
+    expect(arrow.getAttribute('aria-expanded')).toBe('true');
+    expect(arrow.getAttribute('aria-label')).toBe('accounting.coinAdjustment.skipped.hide');
+
+    // Another answer starts folded again.
+    fixture.componentRef.setInput('skipped', [
+      { id: 'u3', name: 'Ruiz, Ana', reasonKey: 'accounting.coinAdjustment.skipped.reason.x' },
+    ]);
+    fixture.detectChanges();
+    expect(list().hidden).toBe(true);
+  });
+
+  it('keeps a refused movement on its own tab', async () => {
+    await render();
+    fixture.componentRef.setInput('failure', { kind: 'noEligible' });
+    fixture.componentRef.setInput('skipped', [
+      { id: 'u2', name: 'Gómez, Luis', reasonKey: 'accounting.coinAdjustment.skipped.reason.x' },
+    ]);
+    fixture.componentRef.setInput('resultMode', 'debit');
+    fixture.componentInstance.mode.set('debit');
+    fixture.detectChanges();
+    const text = (): string => host().querySelector('.result')?.textContent ?? '';
+    expect(text()).toContain('accounting.coinAdjustment.skipped.title');
+    expect(host().querySelector('.skipped-toggle')).not.toBeNull();
+
+    fixture.componentInstance.mode.set('credit');
+    fixture.detectChanges();
+    expect(text()).not.toContain('accounting.coinAdjustment.skipped.title');
+    expect(host().querySelector('.skipped-toggle')).toBeNull();
+
+    fixture.componentInstance.mode.set('debit');
+    fixture.detectChanges();
+    expect(text()).toContain('accounting.coinAdjustment.skipped.title');
+  });
+
+  it('never says "nobody could get it": the list of who and why says it', async () => {
+    await render();
+    fixture.componentRef.setInput('failure', { kind: 'noEligible' });
+    fixture.componentRef.setInput('skipped', [
+      { id: 'u2', name: 'Gómez, Luis', reasonKey: 'accounting.coinAdjustment.skipped.reason.x' },
+    ]);
+    fixture.detectChanges();
+    const text = host().querySelector('.result')?.textContent ?? '';
+    expect(text).not.toContain('accounting.coinAdjustment.errors.noEligible');
+    expect(text).toContain('accounting.coinAdjustment.skipped.title');
+  });
+
+  it('does not take a key that goes over the cap of the policy', async () => {
+    await render();
+    const input = host().querySelector<HTMLInputElement>('generic-input input[type="number"]')!;
+    const type = (value: string): void => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    type('99');
+    expect(panel.amountText()).toBe('99');
+    type('999');
+    expect(panel.amountText()).toBe('99');
+    expect(input.value).toBe('99');
+    type('100');
+    expect(panel.amountText()).toBe('100');
+  });
+
+  it('types the amount in a number field', async () => {
+    await render();
+    const amount = [...host().querySelectorAll('generic-input input')].find(
+      input => input.getAttribute('type') === 'number',
+    );
+    expect(amount).toBeTruthy();
+  });
+
+  it('takes only whole coins over 0 while typing', async () => {
+    await render();
+    const input = host().querySelector<HTMLInputElement>('generic-input input[type="number"]')!;
+    const type = (value: string): void => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const key = (value: string): boolean => {
+      const event = new KeyboardEvent('keydown', { key: value, cancelable: true, bubbles: true });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(['.', ',', '-', 'e'].map(key)).toEqual([true, true, true, true]);
+    expect(key('5')).toBe(false);
+
+    type('0');
+    expect(panel.amountText()).toBe('');
+    type('5');
+    expect(panel.amountText()).toBe('5');
+    type('5.5');
+    expect(panel.amountText()).toBe('5');
+    expect(input.value).toBe('5');
   });
 });

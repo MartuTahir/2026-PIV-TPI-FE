@@ -3,405 +3,154 @@
   gap: var(--space-6);
 }
 
-.hero {
+.block {
   display: grid;
-  grid-template-columns: 12.5rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-6);
-}
-
-.hero.first {
-  grid-template-columns: 21rem minmax(0, 1fr);
-}
-
-/* Without a mascot the bubble takes the whole row and loses the tail that pointed at it. */
-.hero.no-mascot,
-.hero.first.no-mascot {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* Softer than on the sign-in screen: here the message has to lead, not the robot. */
-.robot {
-  width: 100%;
-  filter: saturate(0.55);
-  opacity: 0.8;
-}
-
-.bubble {
-  position: relative;
-  padding: var(--space-5);
-  background: var(--tpi-surface);
-  border: var(--border-width) solid var(--tpi-border);
-  border-radius: var(--radius-card);
-}
-
-/* The tail that makes it read as the robot speaking. */
-.bubble::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: -0.5625rem;
-  width: 1rem;
-  height: 1rem;
-  background: var(--tpi-surface);
-  border-bottom: var(--border-width) solid var(--tpi-border);
-  border-left: var(--border-width) solid var(--tpi-border);
-  rotate: 45deg;
-  translate: 0 -50%;
-}
-
-/* No robot to point at: the tail goes too. */
-.no-mascot .bubble::before {
-  display: none;
-}
-
-/* Two lines at most: a long challenge name cannot push the page down. */
-.bubble h1 {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  margin: 0 0 var(--space-1);
-  font-size: var(--fs-display);
-  line-height: 1.15;
-  text-wrap: balance;
-}
-
-.bubble p {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--tpi-text-secondary);
-}
-
-.bubble .step {
-  margin-bottom: var(--space-1);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-primary);
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.actions.spread {
-  justify-content: space-between;
-}
-
-.xp {
-  flex: 1;
+  gap: var(--space-4);
   min-width: 0;
-}
-
-.sheet {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-6);
-}
-
-.sheet:not(:has(aside)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* Both columns share the sheet's rows, so the headings of each pair line up across them. */
-.main,
-aside {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  gap: var(--space-6);
-  min-width: 0;
-}
-
-aside {
-  padding-left: var(--space-6);
-  border-left: var(--border-width) solid var(--tpi-border);
-}
-
-/* Small laptops: the side column would squeeze the bars, so it goes below, side by side. */
-@media (width <= 1200px) {
-  .sheet {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .main {
-    grid-row: auto;
-    grid-template-rows: none;
-  }
-
-  aside {
-    grid-row: auto;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    grid-template-rows: none;
-    padding-top: var(--space-6);
-    padding-left: 0;
-    border-top: var(--border-width) solid var(--tpi-border);
-    border-left: 0;
-  }
 }
 
 .head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  min-height: 2.5rem;
-  padding-bottom: var(--space-2);
-  border-bottom: 2px solid var(--tpi-border);
-}
-
-h2 {
-  margin: 0;
-  font-size: var(--fs-h2);
-}
-
-.levels,
-.rows,
-.facts {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.levels {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.levels li {
-  display: grid;
-  grid-template-columns: minmax(10rem, 16rem) minmax(0, 1fr) auto;
-  align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
-.course {
-  display: grid;
-  min-width: 0;
-}
-
-.course small,
-.facts small {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.left {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  white-space: nowrap;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.near-text {
-  font-weight: 600;
-  color: var(--tpi-success);
-}
-
-.left strong {
-  font-size: var(--fs-lead);
-}
-
-.left.near {
-  font-weight: 600;
-  color: var(--tpi-success);
-}
-
-.rows li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-block: var(--space-3);
-  border-bottom: var(--border-width) solid var(--tpi-border);
-}
-
-.score {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: none;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.verdict {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
-
-.verdict.passed {
-  color: var(--tpi-success);
-}
-
-.verdict.failed {
-  color: var(--tpi-danger);
-}
-
-.facts {
-  display: grid;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.facts li {
-  display: grid;
-}
-
-.facts a,
-.rows a {
-  color: var(--tpi-text);
-  text-decoration: none;
-}
-
-.facts a:hover,
-.rows a:hover {
-  color: var(--tpi-primary);
-}
-
-.facts a:focus-visible,
-.rows a:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 2px;
-}
-
-.shelf {
-  display: grid;
-  gap: var(--space-3);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.shelf li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.medal {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  object-fit: contain;
-}
-
-.clip {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Accent link without underline: the client does not want underlined links. */
-.more {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 1.5rem;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-primary);
-  text-decoration: none;
-}
-
-.more:hover {
-  color: var(--tpi-text);
-}
-
-.more:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 2px;
-}
-
-/* Arcade: a stepped shine over the filled part, on the course closest to the next level. */
-.bar {
+/* Course row: cards at the kit's suggested 22rem width, scrolled sideways by the arrows. */
+.courses {
   position: relative;
-  display: block;
   min-width: 0;
 }
 
-/* TODO(ui-kit): GenericProgress has no segments that stretch; its bar needs 80px at least. */
-.blocks {
+/* With arrows, the row leaves them a gutter inside the content area, away from the page edges. */
+.courses:has(.arrow) {
+  padding-inline: calc(var(--space-6) + var(--space-3));
+}
+
+.track {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-auto-flow: column;
+  grid-auto-columns: min(22rem, 85%);
+  gap: var(--space-5);
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-3);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
 
-.block {
-  height: 0.875rem;
-  background: var(--bg-surface-alt);
-  border: var(--border-width) solid var(--tpi-border);
+.track::-webkit-scrollbar {
+  display: none;
 }
 
-.block.on {
-  background: var(--accent-primary-fill);
-  border-color: transparent;
+/* The level box text takes the course colour too, not only the card tint and bar. */
+.track > li {
+  --accent-primary-text: var(--accent-primary-fill);
+
+  min-width: 0;
+  scroll-snap-align: start;
 }
 
-.near .block.on {
-  background: var(--accent-success-fill);
+/*
+ * Every card is the same size: the row is as tall as its tallest card, and the grid host makes the
+ * kit's inner card stretch to that height, so a long course name does not leave the rest shorter.
+ * TODO(ui-kit#425): drop the host override once the card fills its container itself.
+ */
+.track generic-course-card,
+.track generic-skeleton {
+  display: grid;
+  height: 100%;
 }
 
-.bar.shine::after {
-  content: '';
+/* The arrows sit in the gutter on each side of the row. */
+.arrow {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--filled);
-  pointer-events: none;
-  backdrop-filter: brightness(1.7);
-  mask-image: linear-gradient(90deg, transparent 42%, currentcolor 50%, transparent 58%);
-  mask-size: 300% 100%;
-  animation: shine 4s steps(28) 1s infinite;
+  top: 50%;
+  z-index: 1;
+  translate: 0 -50%;
 }
 
-@keyframes shine {
-  0% {
-    mask-position: 130% 0;
-  }
+/* Kept focusable at its end so keyboard focus never drops to the page. */
+.arrow[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
 
-  45%,
-  100% {
-    mask-position: -30% 0;
+.arrow.previous {
+  left: 0;
+}
+
+.arrow.previous generic-icon {
+  rotate: 180deg;
+}
+
+.arrow.next {
+  right: 0;
+}
+
+/*
+ * Draggable slot around each widget. The slot is the grid item now, so it takes the spans the kit
+ * gives a widget: 1, 2 or 4 columns, and the full row once the grid drops to one column.
+ */
+.slot {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-column: span 1;
+  cursor: grab;
+}
+
+.slot[data-size='medium'] {
+  grid-column: span 2;
+}
+
+.slot[data-size='large'] {
+  grid-column: 1 / -1;
+}
+
+@container (width <= 45rem) {
+  .slot {
+    grid-column: 1 / -1;
   }
+}
+
+/*
+ * Mouse and touch drag the whole widget; the grip is for the keyboard only. It stays in the tab
+ * order but is invisible until it has keyboard focus, on the top edge clear of the title and menu.
+ */
+.grip {
+  position: absolute;
+  top: var(--space-1);
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.grip:focus-visible {
+  opacity: 1;
+}
+
+.slot.cdk-drag-preview {
+  box-shadow: var(--shadow-card);
+  cursor: grabbing;
+}
+
+.slot.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.slot.cdk-drag-animating,
+.cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
+  transition: transform var(--duration-fast) ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar.shine::after {
-    animation: none;
+  .slot.cdk-drag-animating,
+  .cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
+    transition: none;
   }
-}
-
-.rows li:last-child {
-  border-bottom: 0;
-}
-
-/* Short screens drop the last item of each list instead of scrolling. */
-@media (height <= 820px) {
-  .levels li:nth-child(3),
-  .rows li:nth-child(3),
-  .facts li:nth-child(4),
-  .shelf li:nth-child(4) {
-    display: none;
-  }
-
-  .rows li:nth-child(2) {
-    border-bottom: 0;
-  }
-}
-
-.loading {
-  display: grid;
-  gap: var(--space-4);
 }

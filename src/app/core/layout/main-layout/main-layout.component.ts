@@ -257,9 +257,6 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         max-width: 1600px;
         margin: 0 auto;
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
-
-        /* Only the content takes part in the page-change zoom (styles.css); the shell stays put. */
-        view-transition-name: shell-content;
       }
 
       /* Challenge authoring uses the available viewport instead of the shell's reading width. */

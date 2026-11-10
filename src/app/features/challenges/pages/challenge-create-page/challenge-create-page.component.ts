@@ -81,7 +81,7 @@ import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/chall
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import { ChallengeImportExportDrawerComponent } from '../../ui/challenge-import-export-drawer/challenge-import-export-drawer.component';
 import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
-import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from '../../utils/challenge-html.util';
+import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import { readChallengeFromState } from '../../utils/challenge-navigation.util';
 import {
   ChallengeFormField,
@@ -153,6 +153,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly languageCatalog = this.form.languageCatalog;
   readonly languageOptions = this.form.languageOptions;
   readonly practicalTypeOptions = this.form.practicalTypeOptions;
+  readonly chooseModality = this.form.chooseModality;
   readonly practicalTypeHint = this.form.practicalTypeHint;
   /** The technologies picked and the backend's answer; the language and frontend follow it. */
   readonly selection = this.form.selection;
@@ -822,7 +823,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       if (!challenge || this.loadedChallengeId() === id) return;
 
       this.title.set(challenge.title);
-      this.description.set(normalizeDescription(challenge.description));
+      this.description.set(challenge.description);
       this.type.set(challenge.type);
       this.difficulty.set(challenge.difficulty);
       this.retries.set(String(challenge.retries));
@@ -1037,10 +1038,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const difficulty = params.get('difficulty');
     this.entryValues = {
       title: this.authoringContext().title ?? '',
-      description: normalizeDescription((params.get('description') ?? '').trim()).slice(
-        0,
-        DESCRIPTION_HTML_MAX_LENGTH,
-      ),
+      description: (params.get('description') ?? '').trim().slice(0, DESCRIPTION_HTML_MAX_LENGTH),
       difficulty:
         difficulty === 'BASIC' || difficulty === 'MEDIUM' || difficulty === 'ADVANCED'
           ? difficulty

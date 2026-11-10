@@ -28,21 +28,25 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
       'admin.settings.help.organizationGit.step2',
       'admin.settings.help.organizationGit.step3',
     ],
+    staffKey: 'admin.settings.help.organizationGit.staff',
   },
   overview: {
     id: 'overview',
     titleKey: 'admin.settings.help.overview.title',
     stepKeys: ['admin.settings.help.overview.step1', 'admin.settings.help.overview.step2'],
+    staffKey: 'admin.settings.help.overview.staff',
   },
   organization: {
     id: 'organization',
     titleKey: 'admin.settings.help.organization.title',
     stepKeys: ['admin.settings.help.organization.step1', 'admin.settings.help.organization.step2'],
+    staffKey: 'admin.settings.help.organization.staff',
   },
   region: {
     id: 'region',
     titleKey: 'admin.settings.help.region.title',
     stepKeys: ['admin.settings.help.region.step1', 'admin.settings.help.region.step2'],
+    staffKey: 'admin.settings.help.region.staff',
   },
   formats: {
     id: 'formats',
@@ -53,6 +57,7 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
     id: 'reportPeriod',
     titleKey: 'admin.settings.help.reportPeriod.title',
     stepKeys: ['admin.settings.help.reportPeriod.step1', 'admin.settings.help.reportPeriod.step2'],
+    staffKey: 'admin.settings.help.reportPeriod.staff',
   },
   trustedDevices: {
     id: 'trustedDevices',
@@ -71,5 +76,6 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
       'admin.settings.help.gitLink.step2',
       'admin.settings.help.gitLink.step3',
     ],
+    staffKey: 'admin.settings.help.gitLink.staff',
   },
 };

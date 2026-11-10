@@ -65,7 +65,10 @@ import { CohortGradesService } from '../../../../courses/data-access/cohort-grad
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
-import { canRetryLifeOutcome } from '../../../data-access/attempt-life-outcome.models';
+import {
+  awaitsManualCorrection,
+  canRetryLifeOutcome,
+} from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -644,6 +647,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             </generic-button>
           </generic-callout>
         }
+        <!-- The arcade has no detail under the scene: a grade whose lives could not be confirmed
+             says so here, with the retry, instead of leaving the player still at the end. -->
+        @if (arcadeLifeWait()) {
+          <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+        }
         @if (shownArcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Entregar" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
@@ -689,7 +697,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                    the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
                 @if (returnLink) {
-                  <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
+                  <generic-button
+                    class="scene-back"
+                    variant="ghost"
+                    size="sm"
+                    (click)="backToRoadmap()"
+                  >
                     {{ backLabelKey | t }}
                   </generic-button>
                 }
@@ -912,6 +925,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         color: var(--sign-paper-ink, var(--tpi-text));
         filter: drop-shadow(0 1px 0 var(--sign-edge, var(--tpi-bg)))
           drop-shadow(0 0 2px var(--tpi-overlay));
+      }
+
+      /* The way back wears the kit's hover look at rest: a bare outline does not read over the sky. */
+      .scene-controls .scene-back ::ng-deep button.tpi-btn {
+        background: var(--bg-surface-alt);
+        border-color: var(--border-highlight);
       }
 
       /* The small buttons have their own surface, since the scene behind them is a picture. */
@@ -1389,6 +1408,10 @@ export class AttemptPageComponent {
       if (result.attemptId !== this.attemptId() || result.status === 'OPEN') {
         return undefined;
       }
+      // Nothing to ask Motor until the professor grades it: it answers PENDING all along (#2433).
+      if (awaitsManualCorrection(result, this.attemptId())) {
+        return undefined;
+      }
       return { attemptId: this.attemptId(), nonce: this.lifeOutcomeNonce() };
     },
     stream: ({ params }) => this.lifeOutcomeService.resolve(params.attemptId),
@@ -1398,6 +1421,10 @@ export class AttemptPageComponent {
       this.dev() ||
       !this.result() ||
       (this.result()?.attemptId === this.attemptId() && this.result()?.status === 'OPEN') ||
+      // Motor decides the lives only once the professor grades, so it answers PENDING all along the
+      // review: waiting for it would hide the "under review" state (and stall the arcade's ending)
+      // until then. The gate applies again when the attempt turns GRADED.
+      awaitsManualCorrection(this.result(), this.attemptId()) ||
       (!this.lifeOutcome.isLoading() &&
         this.lifeOutcome.hasValue() &&
         this.lifeOutcome.value()?.kind === 'confirmed'),
@@ -1973,6 +2000,20 @@ export class AttemptPageComponent {
     const scale = gradeScaleOf(result.gradeScale);
     return `${formatInScale(result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
   });
+
+  /**
+   * Whether the arcade shows the wait for the lives over its scene: a delivered grade whose life
+   * outcome ended unconfirmed (timeout, error, unavailable). Until then the walkway gets no outcomes
+   * and its ending does not start, and the arcade has no detail under the scene to say why.
+   */
+  readonly arcadeLifeWait = computed(
+    () =>
+      this.shownArcade() &&
+      this.delivery() === 'idle' &&
+      this.result()?.status === 'GRADED' &&
+      !this.feedbackConfirmed() &&
+      !this.lifeOutcome.isLoading(),
+  );
 
   /**
    * The result to show under the arcade walkway: once submitted, after the student

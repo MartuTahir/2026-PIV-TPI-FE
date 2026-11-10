@@ -116,13 +116,28 @@
   font-size: var(--fs-ui);
 }
 
+/* The sprites give way (and clip) before the counter: it never leaves the row. */
 .prize-icons {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+}
+
+.prize-sprites {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.prize-sprites > * {
+  flex: none;
 }
 
 .more-prizes {
+  flex: none;
   font-weight: 700;
 }
 

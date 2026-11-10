@@ -180,6 +180,7 @@ h1 {
   border: 0;
 }
 
+/* Summary of the goal: benefit, amounts and deadline, each in its own box. */
 .remaining-time {
   font-weight: 600;
   color: var(--accent-gold-fill);
@@ -201,15 +202,6 @@ h1 {
   padding: var(--space-4);
   background: var(--bg-surface-alt);
   border: var(--border-width) solid var(--tpi-border);
-  border-radius: var(--radius-control);
-}
-
-.reward-art {
-  display: grid;
-  flex: none;
-  place-items: center;
-  padding: var(--space-3);
-  background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
   border-radius: var(--radius-control);
 }
 

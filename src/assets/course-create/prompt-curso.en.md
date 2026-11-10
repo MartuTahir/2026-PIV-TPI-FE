@@ -50,6 +50,7 @@ You will create a JSON file that describes a complete course for the TPI platfor
      - `persistence` `h2` only with the `spring-boot-jpa-h2` stack. `aspnet-core-efcore-sqlite` never goes with `h2`.
      - A `frontend` other than `none` only with `JAVA` or `CSHARP`.
    - The C# stacks exist: `aspnet-core` and `aspnet-core-efcore-sqlite`, with `language` `CSHARP` and the technology `csharp`.
+   - Practical challenges are only created if the course has its GitHub organization linked, which is done from the course settings after the course is created; otherwise they stay pending until it is linked and the import is retried.
 9. **Challenge values**: `difficulty` is `BASIC`, `MEDIUM` or `ADVANCED`. `retries` is an integer at least 0. `approvalThreshold` is between 0 and 100.
 10. **Cohort**: `visibility` is `PUBLIC` or `PRIVATE`. `modality` is `PRESENTIAL`, `VIRTUAL` or `HYBRID`. `color` has the form `#RRGGBB`. `professors` are email addresses. `aiEnabled` is `true` or `false`.
 11. **No HTML**: no text contains tags or a `<` character. Write plain text.

@@ -85,13 +85,24 @@ h3 {
 }
 
 /* Art band: the item over a tint of the stage colour. */
+
+/* An inset tile with rounded corners: it never covers the card frame or its top accent. */
 .art {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   height: 7.5rem;
-  border-bottom: var(--border-width) solid var(--border-subtle);
+  overflow: hidden;
+  margin: var(--space-2);
+  border-radius: var(--tpi-radius-md);
   background: color-mix(in srgb, var(--sem) 16%, var(--bg-surface-alt));
+}
+
+.art > app-item-art,
+.art > generic-item-icon {
+  flex: none;
+  max-width: 100%;
 }
 
 :host([data-stage='closed']) .art generic-item-icon {
@@ -194,6 +205,23 @@ h3 {
   gap: var(--space-3);
 }
 
+.lot-summary,
+.rules-summary {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--tpi-primary);
+}
+
+.lot-desc {
+  margin: 0;
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .rules-desc {
   color: var(--text-secondary);
   font-size: var(--fs-small);
@@ -205,10 +233,10 @@ h3 {
   justify-content: flex-end;
 }
 
-/* Three stacked rows on the left (badges, name, facts) beside the art; time and actions span them. */
+/* Five stacked rows on the left (badges, name, summary, description, facts) beside the art; time and actions span them. */
 .auction.is-row {
   display: grid;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: repeat(5, auto);
   grid-template-columns: 6rem minmax(0, 1fr) minmax(16rem, 24rem) auto;
   align-content: center;
   column-gap: var(--space-4);
@@ -221,8 +249,6 @@ h3 {
   align-self: stretch;
   height: auto;
   min-height: 5.5rem;
-  border-right: var(--border-width) solid var(--border-subtle);
-  border-bottom: 0;
 }
 
 .is-row .body {
@@ -231,6 +257,8 @@ h3 {
 
 .is-row .badges,
 .is-row .name,
+.is-row .lot-summary,
+.is-row .lot-desc,
 .is-row .facts {
   grid-column: 2;
 }
@@ -289,9 +317,5 @@ h3 {
 
   .is-row .actions {
     padding-bottom: var(--space-3);
-  }
-
-  .is-row .art {
-    grid-row: 1 / span 3;
   }
 }

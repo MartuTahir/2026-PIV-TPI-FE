@@ -66,8 +66,13 @@ import { notificationVisual } from '../../data-access/notification-visual';
 export class NotificationIconComponent {
   /** Category code of the notice; unknown codes show the bell. */
   readonly category = input<string | null | undefined>(null);
+  /** Event type and parameters used to select community visuals. */
+  readonly notificationType = input<string | null | undefined>(null);
+  readonly params = input<Readonly<Record<string, unknown>> | null | undefined>(null);
   /** `sm` in the bell panel, `md` in the history. */
   readonly size = input<'sm' | 'md'>('sm');
 
-  protected readonly visual = computed(() => notificationVisual(this.category()));
+  protected readonly visual = computed(() =>
+    notificationVisual(this.category(), this.notificationType(), this.params()),
+  );
 }

@@ -18,6 +18,7 @@ import { catchError, filter, finalize, forkJoin, map, of, throwError } from 'rxj
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { withoutOrganizationPrefix } from '../../../../core/organization/organization-route.util';
@@ -27,7 +28,17 @@ import { navigationForRole, primaryRole } from '../../../../core/layout/navigati
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { RegionalFormatService } from '../../../../core/format';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
+import {
+  CourseSwitcherComponent,
+  SwitchableCourse,
+} from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { courseSwitcherNames } from '../../../accounting/pages/accounting-page/course-switcher-names';
 import { agentChatVisibleAt } from '../../data-access/agent-chat.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -35,6 +46,7 @@ import {
   isMembershipAccessDenied,
 } from '../../data-access/cohort-membership.guard';
 import { CohortMembershipService } from '../../data-access/cohort-membership.service';
+import { recordCourseAccess } from '../../data-access/course-access.util';
 import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -95,6 +107,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     GenericPageLoading,
     ErrorStateComponent,
     CourseAgentChatComponent,
+    CourseSwitcherComponent,
     TPipe,
   ],
   template: `
@@ -137,35 +150,39 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           </app-error-state>
         </div>
       } @else if (cohort(); as currentCohort) {
-        <app-cohort-professor-header
-          [cohort]="currentCohort"
-          [currentUser]="currentUser()"
-          [studentStats]="studentStats()"
-          [canWrite]="canWrite()"
-          [isStudent]="isStudent()"
-          [isGestor]="canAssignProfessors()"
-          [isArchived]="isArchived()"
-          [hasGitOrganization]="hasGitOrganization()"
-          [questionBankOpen]="questionBankOpen()"
-          [compact]="compactHeader()"
-          (assignProfessors)="openAssignModal()"
-          (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
-          (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
-          (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
-          (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
-          (openRoadmap)="openRoadmap(currentCohort.id)"
-        />
+        <!-- A global section shown for one course (Tienda) brings its own course switcher. -->
+        @if (!outsideCourse()) {
+          <app-cohort-professor-header
+            [cohort]="currentCohort"
+            [currentUser]="currentUser()"
+            [studentStats]="studentStats()"
+            [canWrite]="canWrite()"
+            [isStudent]="isStudent()"
+            [isGestor]="canAssignProfessors()"
+            [isArchived]="isArchived()"
+            [hasGitOrganization]="hasGitOrganization()"
+            [questionBankOpen]="questionBankOpen()"
+            [canOpenQuestionBank]="canOpenQuestionBank()"
+            [compact]="compactHeader()"
+            (assignProfessors)="openAssignModal()"
+            (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
+            (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
+            (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
+            (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
+            (openRoadmap)="openRoadmap(currentCohort.id)"
+          />
 
-        <app-cohort-professor-nav
-          [cohortId]="currentCohort.id"
-          [canWrite]="canWrite()"
-          [isStudent]="isStudent()"
-          [aiEnabled]="currentCohort.aiEnabled === true"
-          [hiddenTabs]="hiddenTabs()"
-          [isArchived]="isArchived()"
-          [canViewDashboard]="canViewDashboard()"
-          [canViewTeacherPanel]="canViewTeacherPanel()"
-        />
+          <app-cohort-professor-nav
+            [cohortId]="currentCohort.id"
+            [canWrite]="canWrite()"
+            [isStudent]="isStudent()"
+            [aiEnabled]="currentCohort.aiEnabled === true"
+            [hiddenTabs]="hiddenTabs()"
+            [isArchived]="isArchived()"
+            [canViewDashboard]="canViewDashboard()"
+            [canViewTeacherPanel]="canViewTeacherPanel()"
+          />
+        }
 
         <main
           class="cohort-main-body"
@@ -174,6 +191,19 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [class.has-agent-chat]="showAgentChat()"
         >
           <div class="cohort-inner-content">
+            @if (switcherSection(); as section) {
+              <!-- Only once the courses are known, so it never jumps from text to a dropdown. -->
+              @if (!switcherCohorts.isLoading()) {
+                <div class="course-switcher-row">
+                  <app-course-switcher
+                    [courses]="switcherCourses()"
+                    [courseId]="currentCohort.id"
+                    [currentName]="switcherName()"
+                    (courseChange)="switchCourse($event, section)"
+                  />
+                </div>
+              }
+            }
             @if (isArchived()) {
               <generic-callout
                 class="cohort-banner"
@@ -225,6 +255,11 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       min-height: 100vh;
       background: var(--tpi-bg);
       color: var(--tpi-text);
+    }
+
+    .course-switcher-row {
+      display: flex;
+      margin-bottom: var(--space-3);
     }
 
     .cohort-layout-wrapper {
@@ -360,6 +395,8 @@ export class CohortLayoutPageComponent {
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
   readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
+  /** #204: the bank entry uses the same capability as its route. */
+  readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;
   /**
    * The read-only notice follows the role, not `canWrite()`: that one is also false while the
@@ -376,12 +413,64 @@ export class CohortLayoutPageComponent {
     ),
     { initialValue: this.router.url },
   );
-  /** The tab on screen asked for the small course header (route data `compactCourseHeader`). */
-  readonly compactHeader = computed(() => {
+  /** The deepest route on screen, read again on every navigation. */
+  private readonly leaf = computed(() => {
     this.url();
     let route = this.router.routerState.snapshot.root;
     while (route.firstChild) route = route.firstChild;
-    return route.data['compactCourseHeader'] === true;
+    return route;
+  });
+  /** The tab on screen asked for the small course header (route data `compactCourseHeader`). */
+  readonly compactHeader = computed(() => this.leaf().data['compactCourseHeader'] === true);
+  /**
+   * A flag of any route on screen: a route under a page with a component (Mi progreso's tabs)
+   * does not inherit the data of the section it belongs to.
+   */
+  private sectionData(key: string): unknown {
+    return this.leaf()
+      .pathFromRoot.map(route => route.data[key] as unknown)
+      .reverse()
+      .find(value => value !== undefined);
+  }
+  /**
+   * A global section on screen (route data `outsideCourse`): no course header and no tabs. Its
+   * course is picked with a switcher instead: the market draws its own, the others (route data
+   * `courseSwitcherSection`) get this layout's, which opens the same section of the picked course.
+   * Only for the student: the professor reaches the same routes (Comunidad) as tabs of the course.
+   * The role of the session, as the sidebar reads it: known from the start, so the course header
+   * never shows for a moment while the membership loads.
+   */
+  readonly outsideCourse = computed(
+    () =>
+      primaryRole(this.tokenStore.roles()) === 'STUDENT' &&
+      this.sectionData('outsideCourse') === true,
+  );
+  protected readonly switcherSection = computed(() =>
+    this.outsideCourse()
+      ? (this.sectionData('courseSwitcherSection') as string | undefined)
+      : undefined,
+  );
+  /** The active courses of the person, read only while a switcher is on screen. */
+  protected readonly switcherCohorts = inject(CoursesService).getMyActiveCohortsResource(
+    () => !!this.switcherSection(),
+  );
+  private readonly regionalFormat = inject(RegionalFormatService);
+  /** The courses of the switcher, named apart when two share a subject (as the crumbs do). */
+  protected readonly switcherCourses = computed((): SwitchableCourse[] =>
+    courseSwitcherNames(
+      this.i18n,
+      this.regionalFormat,
+      (this.switcherCohorts.value()?.content ?? []).map(cohort => ({
+        courseId: cohort.id,
+        courseName: cohortDisplayName(cohort),
+        startDate: cohort.startDate,
+        endDate: cohort.endDate,
+      })),
+    ),
+  );
+  protected readonly switcherName = computed(() => {
+    const current = this.cohort();
+    return current ? cohortDisplayName(current) : '';
   });
   /** Whether the course's question bank list is on screen (not the editor of one of its questions). */
   readonly questionBankOpen = computed(() =>
@@ -503,7 +592,9 @@ export class CohortLayoutPageComponent {
     if (!this.isStudent()) return null;
     const id = this.cohort()?.id;
     if (!id) return null;
-    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
+    const balance = valueOr(this.accounting.userAccounting, undefined)?.courses.find(
+      c => c.courseId === id,
+    );
     if (!balance) {
       return null;
     }
@@ -519,22 +610,41 @@ export class CohortLayoutPageComponent {
   constructor() {
     // The panel of this page shows the lives: returning from the world must not show the old ones.
     afterNextRender(() => this.accounting.refresh());
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      const cohort = this.cohort();
-      return cohort
-        ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
-        : [];
-    }, 'before');
+    // A global section shown for one course leaves the course out of the trail: it starts at the
+    // section (the routes, or the market header, name it), in place of Mis cursos.
+    inject(BreadcrumbService).bindPageCrumbs(
+      () => {
+        const cohort = this.cohort();
+        return cohort && !this.outsideCourse()
+          ? [{ label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }]
+          : [];
+      },
+      () => (this.outsideCourse() ? 'section' : 'before'),
+    );
     effect(() => {
       const id = this.cohortId() ?? this.courseId();
       if (id && !this.facade.hasMembershipErrorFor(id)) {
         this.facade.loadCohort(id);
       }
     });
+    // Whatever way the person came in (a switcher, the sidebar, a link), this is now the course
+    // opened last: the global sections (Billetera, the sidebar shortcuts) open it next time.
+    effect(() => {
+      const id = this.cohort()?.id;
+      if (id) recordCourseAccess(id);
+    });
   }
 
   reload(): void {
     this.facade.reload();
+  }
+
+  /** The same global section, of another course of the person. */
+  protected switchCourse(courseId: string, section: string): void {
+    const path = `/courses/${encodeURIComponent(courseId)}/${section}`;
+    void this.router.navigateByUrl(
+      scopeOrganizationPath(organizationPathPrefix(this.router.url), path),
+    );
   }
 
   /** Retries the failed membership check without restarting the session or auto-retrying. */
