@@ -63,13 +63,13 @@
                     </div>
                   }
                 </dl>
-                @if (itemsAllowed() || llmAllowed()) {
+                @if (itemsAllowed() || llmHelperKey()) {
                   <ul class="helpers">
                     @if (itemsAllowed()) {
                       <li data-helper="items">{{ 'courses.challengeIntro.itemsAllowed' | t }}</li>
                     }
-                    @if (llmAllowed()) {
-                      <li data-helper="llm">{{ 'courses.challengeIntro.llmAllowed' | t }}</li>
+                    @if (llmHelperKey(); as llmKey) {
+                      <li data-helper="llm">{{ llmKey | t }}</li>
                     }
                   </ul>
                 }

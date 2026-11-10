@@ -20,6 +20,8 @@ import {
 import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
+import { ChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
 import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -46,6 +48,9 @@ const INTRO: ChallengeIntro = {
   itemsAllowed: true,
   llmAllowed: false,
 };
+
+const practicalKind = signal<{ type: ChallengeType } | undefined>(undefined);
+const practicalKindLoading = signal(false);
 
 const own = (
   changes: Partial<CourseGradeChallenge> = {},
@@ -136,12 +141,20 @@ describe('ChallengeIntroPageComponent', () => {
     fixture.detectChanges();
   };
 
+  const setKind = (type: ChallengeType | undefined, loading = false): void => {
+    practicalKind.set(type ? { type } : undefined);
+    practicalKindLoading.set(loading);
+    fixture.detectChanges();
+  };
+
   const setIntro = (changes: Partial<ChallengeIntro>): void => {
     intro.set({ ...INTRO, ...changes });
     fixture.detectChanges();
   };
 
   beforeEach(async () => {
+    practicalKind.set(undefined);
+    practicalKindLoading.set(false);
     intro.set(INTRO);
     introError.set(undefined);
     history.set(undefined);
@@ -203,6 +216,17 @@ describe('ChallengeIntroPageComponent', () => {
           },
         },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
+        {
+          provide: PracticalChallengesService,
+          useValue: {
+            challengeContextResource: () => ({
+              hasValue: () => practicalKind() !== undefined,
+              value: practicalKind,
+              isLoading: practicalKindLoading,
+              error: signal(undefined),
+            }),
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeIntroPageComponent);
@@ -361,6 +385,59 @@ describe('ChallengeIntroPageComponent', () => {
       expect(fact('time')).toBe('20 min');
       expect(root().querySelector('[data-helper="items"]')).toBeNull();
       expect(root().querySelector('[data-helper="llm"]')).not.toBeNull();
+    });
+
+    describe('AI line', () => {
+      const helper = (): string | null =>
+        root().querySelector('[data-helper="llm"]')?.textContent?.trim() ?? null;
+
+      it('keeps the generic line when the challenge allows AI and the node sets no level', () => {
+        setIntro({ llmAllowed: true });
+        expect(helper()).toBe('Podés usar el asistente de IA.');
+      });
+
+      it.each([
+        ['TUTOR', undefined, 'tutor de IA'],
+        [undefined, undefined, 'tutor de IA'],
+        ['AGENT', 'ASSISTED', 'asistente de IA, que responde consultas'],
+        ['AGENT', 'AGENTIC', 'agente de IA'],
+      ])('names the node level (%s / %s)', (mode, level, text) => {
+        fixture.componentRef.setInput('nodeUsesAi', 'true');
+        if (mode) fixture.componentRef.setInput('nodeAiMode', mode);
+        if (level) fixture.componentRef.setInput('nodeAgentLevel', level);
+        fixture.detectChanges();
+        expect(helper()).toContain(text);
+      });
+
+      it('shows no AI line when the node turns the AI off', () => {
+        setIntro({ llmAllowed: true });
+        fixture.componentRef.setInput('nodeUsesAi', 'false');
+        fixture.detectChanges();
+        expect(helper()).toBeNull();
+      });
+
+      it('does not promise AI on an SQL query, which has no tutor or assistant', () => {
+        fixture.componentRef.setInput('nodeUsesAi', 'true');
+        fixture.componentRef.setInput('nodeAiMode', 'AGENT');
+        fixture.componentRef.setInput('nodeAgentLevel', 'ASSISTED');
+        fixture.detectChanges();
+        setKind(ChallengeType.SqlQuery);
+        expect(helper()).toBeNull();
+      });
+
+      it('keeps the AI line for another practical challenge kind', () => {
+        fixture.componentRef.setInput('nodeUsesAi', 'true');
+        fixture.detectChanges();
+        setKind(ChallengeType.AlgorithmsWithAutomaticTests);
+        expect(helper()).toContain('tutor de IA');
+      });
+
+      it('waits for the challenge kind before showing the line', () => {
+        fixture.componentRef.setInput('nodeUsesAi', 'true');
+        fixture.detectChanges();
+        setKind(undefined, true);
+        expect(helper()).toBeNull();
+      });
     });
 
     it('reads a node time limit of zero as no limit, not as the challenge value', () => {

@@ -47,6 +47,8 @@ import {
   correctionBlocksNewAttempt,
   runningAttemptOf,
 } from '../../data-access/attempt-budget';
+import { PracticalChallengesService } from '../../../challenges/practical-challenges/data-access/practical-challenges.service';
+import { ChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -124,6 +126,9 @@ export class ChallengeIntroPageComponent {
   readonly nodeTimeLimitMinutes = input<string>();
   readonly nodeUsesAi = input<string>();
   readonly nodeAiRoles = input<string>();
+  /** How the node's AI helps (`TUTOR` / `AGENT`) and, for an agent, its level; absent when unset. */
+  readonly nodeAiMode = input<string>();
+  readonly nodeAgentLevel = input<string>();
   readonly nodeDifficulty = input<string>();
   /** Item effects the node allows, comma-separated; absent when the node does not restrict them. */
   readonly itemEffects = input<string>();
@@ -139,6 +144,24 @@ export class ChallengeIntroPageComponent {
   private readonly history = inject(CohortGradesService).ownBreakdown(this.cohortId);
 
   readonly data = computed(() => (this.intro.hasValue() ? (this.intro.value() ?? null) : null));
+
+  /**
+   * The introduction does not say which kind of practical challenge it is, so it reads the
+   * challenge detail (the same read the attempt screens use) to know whether it is an SQL query,
+   * whose native workspace has no tutor or assistant. Idle for any other challenge kind.
+   */
+  private readonly practicalKindSource = inject(
+    PracticalChallengesService,
+  ).challengeContextResource(() =>
+    this.data()?.type === 'PRACTICAL' ? this.challengeId() : undefined,
+  );
+
+  /** Whether the challenge is an SQL query, which offers no AI inside the attempt. */
+  private readonly isSqlQuery = computed(
+    () =>
+      this.practicalKindSource.hasValue() &&
+      this.practicalKindSource.value()?.type === ChallengeType.SqlQuery,
+  );
 
   readonly state = computed<'loading' | 'error' | 'ready'>(() => {
     if (this.intro.error()) return 'error';
@@ -349,6 +372,21 @@ export class ChallengeIntroPageComponent {
     if (roles?.length === 0) return false;
     if (override === true) return true;
     return this.data()?.llmAllowed === true;
+  });
+
+  /**
+   * Dictionary key of the AI line the intro shows, or null when the attempt offers no AI. It names
+   * the level the node sets (tutor, assistant or agent) and falls back to the generic line when
+   * the node sets none. An SQL query has no tutor or assistant in its workspace, and the line also
+   * waits for the kind of challenge, so it never promises an AI that then disappears.
+   */
+  readonly llmHelperKey = computed<string | null>(() => {
+    if (!this.llmAllowed()) return null;
+    if (this.practicalKindSource.isLoading() || this.isSqlQuery()) return null;
+    if (triState(this.nodeUsesAi()) !== true) return 'courses.challengeIntro.llmAllowed';
+    const prefix = 'courses.challengeIntro.llm';
+    if (this.nodeAiMode() !== 'AGENT') return prefix + 'Tutor';
+    return prefix + (this.nodeAgentLevel() === 'AGENTIC' ? 'Agentic' : 'Assisted');
   });
 
   /** Time limit the node overrides, or the challenge's own one. */
