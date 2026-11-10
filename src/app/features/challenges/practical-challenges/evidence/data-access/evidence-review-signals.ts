@@ -22,7 +22,20 @@ const SIGNAL_KEYS: Readonly<Record<string, string>> = {
   LINEAR_AUTHORSHIP: 'linearAuthorship',
   FIRST_RUN_SUCCESS: 'firstRunSuccess',
   RETURN_THEN_BURST: 'returnThenBurst',
+  COPILOT_CUSTOMIZATION_IN_WORKSPACE: 'assistantCustomization',
+  ASSISTANT_CUSTOMIZATION_IN_WORKSPACE: 'assistantCustomization',
+  DELEGATED_STATEMENT: 'delegatedStatement',
+  AI_REQUEST_UNRECOGNIZED_CLIENT: 'aiRequestUnrecognizedClient',
+  AGENT_REVERT_THEN_PASTE: 'agentRevertThenPaste',
+  LATE_AGENT_COMPLETION: 'lateAgentCompletion',
+  AGENT_TEST_LOOP: 'agentTestLoop',
+  SHARED_PROMPT: 'sharedPrompt',
 };
+
+/** Whether this screen has a name and an explanation for the code; an unknown one is shown as sent. */
+export function isKnownEvidenceSignal(code: string): boolean {
+  return Object.hasOwn(SIGNAL_KEYS, code);
+}
 
 /** The translation key suffix of a signal code; an unknown code has the human fallback `unknown`. */
 export function evidenceSignalLabelKey(code: string): string {
