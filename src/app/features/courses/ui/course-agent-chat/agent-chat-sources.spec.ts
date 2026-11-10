@@ -32,7 +32,7 @@ const blocked = {
 };
 
 describe('agent chat sources', () => {
-  it('groups consecutive sources of the same unit, in the order they come', () => {
+  it('groups the sources by unit, in the order each unit first comes', () => {
     const groups = groupSourcesByUnit([
       { id: 'a', name: 'a.pdf', unit: 'Unidad 1' },
       { id: 'b', name: 'b.pdf', unit: 'Unidad 1' },
@@ -46,6 +46,16 @@ describe('agent chat sources', () => {
       [null, ['d']],
     ]);
     expect(groupSourcesByUnit([])).toEqual([]);
+    // A unit that comes back later joins its group: no unit is listed twice.
+    const mixed = groupSourcesByUnit([
+      { id: 'a', name: 'a.pdf', unit: 'Unidad 1' },
+      { id: 'b', name: 'b.pdf', unit: 'Unidad 2' },
+      { id: 'c', name: 'c.pdf', unit: 'Unidad 1' },
+    ]);
+    expect(mixed.map(group => [group.unit, group.sources.map(source => source.id)])).toEqual([
+      ['Unidad 1', ['a', 'c']],
+      ['Unidad 2', ['b']],
+    ]);
     const missing = [{ id: 'e', name: 'e.pdf' }] as unknown as Parameters<
       typeof groupSourcesByUnit
     >[0];

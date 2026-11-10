@@ -9,19 +9,20 @@ export interface AgentChatSourceGroup {
 const UNSELECTED_KEY = 'agent-chat-sources-unselected';
 
 /**
- * Groups the sources by unit, keeping the order the server sends (unit in course order, then
- * name). Only consecutive sources share a group, so that order is never broken.
+ * Groups the sources by unit, in the order each unit first shows up (the server sends them by
+ * unit in course order, then by name). A unit that comes back later joins its group, so no unit
+ * is ever listed twice.
  */
 export function groupSourcesByUnit(sources: readonly AgentChatSource[]): AgentChatSourceGroup[] {
-  const groups: { unit: string | null; sources: AgentChatSource[] }[] = [];
+  const groups = new Map<string | null, AgentChatSource[]>();
   for (const source of sources) {
     // The server may leave out a missing unit: it is the same as `null`.
     const unit = source.unit ?? null;
-    const last = groups.at(-1);
-    if (last?.unit === unit) last.sources.push(source);
-    else groups.push({ unit, sources: [source] });
+    const group = groups.get(unit);
+    if (group) group.push(source);
+    else groups.set(unit, [source]);
   }
-  return groups;
+  return [...groups].map(([unit, list]) => ({ unit, sources: list }));
 }
 
 /** The sources the student unticked in a course, so a reload does not tick them again. */
