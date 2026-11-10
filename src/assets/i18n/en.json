@@ -10092,6 +10092,7 @@
       },
       "sent": {
         "sending": "Submitting your attempt…",
+        "sendingTitle": "Submitting…",
         "waitingItems": "Checking what happened to your items…",
         "seeResult": "See the result without waiting",
         "title": "Submitted!",
