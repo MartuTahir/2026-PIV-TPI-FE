@@ -121,14 +121,16 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             <dd class="prizes-value">
               <!-- The sprites repeat what the count says, with the icon the professor chose. -->
               <span class="prize-icons" aria-hidden="true">
-                @for (prize of prizeIcons().icons; track prize.key) {
-                  <app-item-art
-                    [kind]="prize.kind"
-                    [tier]="prize.icon.shape"
-                    [color]="prize.icon.variant"
-                    [size]="24"
-                  />
-                }
+                <span class="prize-sprites">
+                  @for (prize of prizeIcons().icons; track prize.key) {
+                    <app-item-art
+                      [kind]="prize.kind"
+                      [tier]="prize.icon.shape"
+                      [color]="prize.icon.variant"
+                      [size]="20"
+                    />
+                  }
+                </span>
                 @if (prizeIcons().hidden > 0) {
                   <span class="more-prizes">+{{ prizeIcons().hidden }}</span>
                 }

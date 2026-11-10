@@ -11,6 +11,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChildren,
 } from '@angular/core';
 
@@ -28,7 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { isItemTint, type ItemIconColor } from '../../data-access/item-icon';
+import { isItemTint, type ItemIconColor, type ItemTint } from '../../data-access/item-icon';
 import { ItemArtComponent } from '../item-art/item-art.component';
 
 /** How long the pointer rests on a shape before its name shows; the kit's tooltip has no delay. */
@@ -42,6 +43,9 @@ const ARROW_STEPS: Readonly<Record<string, number>> = {
 };
 
 let nextPickerId = 0;
+
+/** Least time between two free colours handed to the form while the palette is dragged. */
+export const TINT_EMIT_MS = 150;
 
 /**
  * Icon choice of an item: a slot tile showing the current icon opens a popover anchored to it with
@@ -90,7 +94,12 @@ let nextPickerId = 0;
     >
       <span popoverTrigger class="icon-slot">
         <span class="slot-art">
-          <app-item-art [kind]="kindOf(shape())" [tier]="shape()" [color]="variant()" [size]="40" />
+          <app-item-art
+            [kind]="kindOf(shape())"
+            [tier]="shape()"
+            [color]="shownColor()"
+            [size]="40"
+          />
         </span>
         <span class="slot-edit" aria-hidden="true">
           <generic-icon name="edit" [size]="11" />
@@ -148,7 +157,7 @@ let nextPickerId = 0;
                   <app-item-art
                     [kind]="kindOf(option)"
                     [tier]="option"
-                    [color]="variant()"
+                    [color]="shownColor()"
                     [size]="40"
                   />
                 </span>
@@ -181,7 +190,7 @@ let nextPickerId = 0;
               [class.is-selected]="option === variant()"
               [attr.aria-checked]="option === variant()"
               [tabindex]="option === variantTabStop() ? 0 : -1"
-              (click)="variantSelect.emit(option)"
+              (click)="selectVariant(option)"
               (keydown)="onVariantKeydown($event, index)"
             >
               <span class="choice-art">
@@ -229,7 +238,14 @@ export class ItemIconPickerComponent {
   private tipTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.tipTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.tipTimer);
+      clearTimeout(this.tintTimer);
+    });
+    // A kit palette picked (here or by the form) ends the colour being mixed.
+    effect(() => {
+      if (!isItemTint(this.variant())) untracked(() => this.cancelTint());
+    });
     effect(() => {
       if (!this.tips().some(tip => tip.visible())) this.tipShape.set(null);
     });
@@ -283,9 +299,19 @@ export class ItemIconPickerComponent {
   protected readonly variantTabStop = computed(
     () => this.variants().find(option => option === this.variant()) ?? this.variants()[0],
   );
+  /**
+   * The free colour being mixed, ahead of the one the form holds. Dragging the palette changes it
+   * on every pointer move; the form, whose preview rebuilds the 3D item for each colour, only hears
+   * about it every {@link TINT_EMIT_MS} (and once more with the last one), so the drag never stalls.
+   */
+  private readonly draftTint = signal<ItemTint | null>(null);
+  private tintTimer: ReturnType<typeof setTimeout> | undefined;
+  private pendingTint: ItemTint | null = null;
+  /** Colour the picker draws: the one being mixed, else the picked one. */
+  protected readonly shownColor = computed<ItemIconColor>(() => this.draftTint() ?? this.variant());
   /** The free colour shown by the palette picker; empty while a kit palette is picked. */
   protected readonly tintValue = computed(() => {
-    const variant = this.variant();
+    const variant = this.shownColor();
     return isItemTint(variant) ? variant : '';
   });
   /** Spoken name of the picked colour, for the slot's label. */
@@ -348,7 +374,37 @@ export class ItemIconPickerComponent {
 
   /** A valid colour from the palette picker becomes the item's colour; a half-typed hex waits. */
   protected onTint(hex: string): void {
-    if (isItemTint(hex)) this.variantSelect.emit(hex.toLowerCase() as ItemIconColor);
+    if (!isItemTint(hex)) return;
+    const tint = hex.toLowerCase() as ItemTint;
+    this.draftTint.set(tint);
+    this.pendingTint = tint;
+    if (this.tintTimer === undefined) this.flushTint();
+  }
+
+  /** Hands the latest mixed colour to the form, then waits before the next one. */
+  private flushTint(): void {
+    const tint = this.pendingTint;
+    this.pendingTint = null;
+    if (tint === null) {
+      // The drag rested: the form holds the last colour, so the picker draws from it again.
+      this.tintTimer = undefined;
+      this.draftTint.set(null);
+      return;
+    }
+    this.variantSelect.emit(tint);
+    this.tintTimer = setTimeout(() => this.flushTint(), TINT_EMIT_MS);
+  }
+
+  private cancelTint(): void {
+    clearTimeout(this.tintTimer);
+    this.tintTimer = undefined;
+    this.pendingTint = null;
+    this.draftTint.set(null);
+  }
+
+  protected selectVariant(option: ItemIconColor): void {
+    this.cancelTint();
+    this.variantSelect.emit(option);
   }
 
   protected kindOf(shape: number): ItemKind {
@@ -365,7 +421,7 @@ export class ItemIconPickerComponent {
   protected onVariantKeydown(event: KeyboardEvent, index: number): void {
     const next = arrowTarget(event, index, this.variants().length);
     if (next === null) return;
-    this.variantSelect.emit(this.variants()[next]);
+    this.selectVariant(this.variants()[next]);
     focusRadio(event, next);
   }
 }

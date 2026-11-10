@@ -386,6 +386,8 @@ export class AdminAuditPageComponent {
   );
 
   readonly entries = computed(() => this.loadedPage()?.items ?? []);
+  /** Only an explicit backend fallback needs a notice; older backends omit the flag. */
+  readonly sortUnavailable = computed(() => this.loadedPage()?.sortApplied === false);
   readonly total = computed(() => this.loadedPage()?.total ?? null);
   readonly nextOffset = computed(() => this.loadedPage()?.nextOffset ?? null);
 

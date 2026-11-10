@@ -575,6 +575,98 @@ describe('CourseImportOrchestrator', () => {
     },
   );
 
+  it('keeps a practical pending as COURSE_IMPORT_COURSE_GIT_MISSING when its course has no Git organization', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (
+        request.method === 'POST' &&
+        pathOf(request) === '/engine-challenge/challenges' &&
+        bodyTitle(request) === 'Practico'
+      ) {
+        return refused(422, {
+          code: 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED',
+          detail: 'The course must link a Git organization',
+        });
+      }
+      return happyRoute(request);
+    });
+
+    expect(log.some(entry => entry.line.startsWith('POST /practical-challenge'))).toBe(false);
+    expect(bodyOf(stepPath('challenge:p1'))).toEqual({
+      service: 'engine',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_COURSE_GIT_MISSING',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'challenge:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_COURSE_GIT_MISSING',
+    });
+    expect(statusOf(last, 'challenge:p1')?.errorDetail).toBeUndefined();
+    expect(statusOf(last, 'practical:p1')?.status).toBe('blocked');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
+    expect(last.phase).not.toBe('interrupted');
+  });
+
+  it('keeps a practical pending as COURSE_IMPORT_PROFESSOR_GIT_MISSING when the professor account is not linked', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (
+        request.method === 'POST' &&
+        pathOf(request) === '/engine-challenge/challenges' &&
+        bodyTitle(request) === 'Practico'
+      ) {
+        return refused(422, {
+          code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED',
+          detail: 'The professor must link a Git account',
+        });
+      }
+      return happyRoute(request);
+    });
+
+    expect(bodyOf(stepPath('challenge:p1'))).toEqual({
+      service: 'engine',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'challenge:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+    expect(statusOf(last, 'challenge:p1')?.errorDetail).toBeUndefined();
+    expect(statusOf(last, 'practical:p1')?.status).toBe('blocked');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
+    expect(last.phase).not.toBe('interrupted');
+  });
+
+  it('keeps a practical pending as COURSE_IMPORT_PROFESSOR_GIT_MISSING when Practical refuses the professor account', () => {
+    const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+    serve(request => {
+      if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
+        return refused(422, { code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED' });
+      }
+      return happyRoute(request);
+    });
+
+    expect(bodyOf(stepPath('practical:p1'))).toEqual({
+      service: 'practical',
+      status: 'PENDING',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+
+    const last = lastOf(states);
+    expect(statusOf(last, 'practical:p1')).toMatchObject({
+      status: 'pending',
+      errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
+    });
+    expect(statusOf(last, 'practical:p1')?.errorDetail).toBeUndefined();
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(last.phase).not.toBe('interrupted');
+  });
+
   it('keeps a practical challenge pending on a refusal and still places its node', () => {
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {

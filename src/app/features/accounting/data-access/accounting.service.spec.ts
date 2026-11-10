@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -122,6 +122,43 @@ describe('AccountingService', () => {
     await new Promise(resolve => setTimeout(resolve));
 
     expect(getMyCohorts).not.toHaveBeenCalled();
+  });
+
+  it('reads the balances again on refresh after a failed read, so one failure does not last the session', async () => {
+    const getMyCohorts = vi
+      .fn<() => Observable<BackendMyCohort[]>>()
+      .mockReturnValueOnce(unavailable())
+      .mockReturnValue(of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
+    expect(service.userAccounting.error()).toBeDefined();
+
+    service.refresh();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyCohorts).toHaveBeenCalledTimes(2);
+    expect(service.userAccounting.hasValue()).toBe(true);
+    expect(service.userAccounting.error()).toBeUndefined();
+  });
+
+  it('does not start a second request on refresh while a retry is on its way', async () => {
+    const retry = new Subject<BackendMyCohort[]>();
+    const getMyCohorts = vi
+      .fn<() => Observable<BackendMyCohort[]>>()
+      .mockReturnValueOnce(unavailable())
+      .mockReturnValue(retry);
+    const service = await load(getMyCohorts);
+    service.refresh();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(getMyCohorts).toHaveBeenCalledTimes(2);
+
+    service.refresh();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyCohorts).toHaveBeenCalledTimes(2);
+    expect(service.userAccounting.isLoading()).toBe(true);
   });
 
   it('reads the balance of every active cohort', async () => {

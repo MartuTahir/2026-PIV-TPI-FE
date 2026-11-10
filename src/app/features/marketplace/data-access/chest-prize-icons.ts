@@ -13,8 +13,11 @@ export interface ChestPrizeIcon {
   readonly icon: ItemIcon;
 }
 
-/** Sprites a chest card or row shows at most; the rest is a "+N". */
-export const CHEST_PRIZE_ICON_LIMIT = 5;
+/**
+ * Sprites a chest card or row shows at most; the rest is a "+N". Four, so that the sprites and
+ * the counter fit the narrow prizes box of a card.
+ */
+export const CHEST_PRIZE_ICON_LIMIT = 4;
 
 /**
  * Sprites of the first prizes of a chest, in their order, with the icon each offer stored. A

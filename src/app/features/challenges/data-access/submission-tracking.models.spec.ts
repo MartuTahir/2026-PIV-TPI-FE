@@ -68,6 +68,7 @@ const snapshot = (overrides: Partial<TrackingSnapshot> = {}): TrackingSnapshot =
     },
   ],
   rosterUnavailable: false,
+  names: new Map(),
   ...overrides,
 });
 
@@ -79,6 +80,19 @@ describe('submission tracking projection', () => {
       studentNumber: '40510',
       enrolled: true,
     });
+  });
+  it('names a student from the participants list when the enrollment has no legajo', () => {
+    const rows = trackingRows(
+      snapshot({
+        enrollments: [enrollment({ studentNumber: undefined })],
+        names: new Map([['student-1', 'Ana Perez']]),
+      }),
+    );
+    expect(rows[0]).toMatchObject({ name: 'Ana Perez', studentNumber: null });
+  });
+  it('prefers the participants name over the roster one', () => {
+    const rows = trackingRows(snapshot({ names: new Map([['student-1', 'Ana Perez']]) }));
+    expect(rows[0].name).toBe('Ana Perez');
   });
   it('keeps real ids and null values when names or student numbers are missing', () => {
     const rows = trackingRows(

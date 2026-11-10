@@ -316,29 +316,32 @@ describe('AdminAuditTableComponent', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('entries', [entry]);
 
-    // THEN: a column computed on screen would order only the page on screen, so it does not sort
+    // THEN: only columns with a backend order are sortable; the change remains display-only.
     const sortable = component
       .columns()
       .filter(column => column.sortable)
       .map(column => column.key);
-    expect(sortable).toEqual(['occurredAt', 'resource']);
+    expect(sortable).toEqual(['occurredAt', 'actor', 'action', 'resource']);
+    expect(component.columns().find(column => column.key === 'change')?.sortable).toBeFalsy();
   });
 
-  it('template_computedColumns_renderNoSortButton', () => {
+  it('template_backendSortableColumns_renderSortButtons', () => {
     // GIVEN
     fixture.componentRef.setInput('entries', [entry]);
 
     // WHEN
     fixture.detectChanges();
 
-    // THEN: only the date and the record headers sort; the others are plain headers
+    // THEN: date, responsible, event and record headers sort; change and actions do not.
     const headers = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('thead th'),
     );
     const sortableHeaders = headers.filter(th => th.querySelector('button') !== null);
-    expect(sortableHeaders.length).toBe(2);
-    expect(sortableHeaders[0].textContent).toContain('Fecha y hora');
-    expect(sortableHeaders[1].textContent).toContain(component.columns()[3].header);
+    expect(sortableHeaders.length).toBe(4);
+    const expectedHeaders = component.columns().filter(column => column.sortable);
+    sortableHeaders.forEach((header, index) => {
+      expect(header.textContent).toContain(expectedHeaders[index].header);
+    });
   });
 
   it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
@@ -375,6 +378,14 @@ describe('AdminAuditTableComponent', () => {
     table.triggerEventHandler('sortChange', { key: 'resource', direction: 'asc' });
     table.triggerEventHandler('sortChange', { key: 'resource', direction: 'desc' });
     table.triggerEventHandler('sortChange', { key: 'actor', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'actor', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'action', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'action', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'kind', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'kind', direction: 'desc' });
+    table.triggerEventHandler('sortChange', { key: 'change', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'actor_id', direction: 'asc' });
+    table.triggerEventHandler('sortChange', { key: 'unknown', direction: 'desc' });
 
     // THEN: a column the backend cannot order asks nothing
     expect(requested).toEqual([
@@ -384,6 +395,12 @@ describe('AdminAuditTableComponent', () => {
       'occurred_at,desc',
       'entity_name,asc',
       'entity_name,desc',
+      'actor_name,asc',
+      'actor_name,desc',
+      'event_type,asc',
+      'event_type,desc',
+      'entity_type,asc',
+      'entity_type,desc',
     ]);
   });
 

@@ -106,6 +106,8 @@ export interface SelectionRequest {
   readonly challengeType?: string;
   readonly executionFunction?: ExecutionFunction;
   readonly compositionVersion?: number;
+  /** Web stack the author chose; the resolver judges the pick with it (`stack_id`). */
+  readonly stackId?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

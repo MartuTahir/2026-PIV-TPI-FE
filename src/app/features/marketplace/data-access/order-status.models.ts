@@ -26,6 +26,12 @@ export type OrderStatus =
   (typeof IN_PROGRESS_ORDER_STATUSES)[number] | (typeof FINAL_ORDER_STATUSES)[number];
 
 /**
+ * Delivery of the credits of an AI credits order (tpi-market `AiCreditDeliveryStatus`). The order is
+ * `CONFIRMED` once the coins are charged; LLM adds the credits afterwards, in the background.
+ */
+export type AiCreditsDeliveryStatus = 'NOT_REQUESTED' | 'PENDING' | 'DELIVERED' | 'FAILED';
+
+/**
  * Message pushed by `GET /api/market/orders/stream/{orderId}` (tpi-market `OrderStatusEventDto`),
  * already converted to camelCase. `reason` and `message` are only present for rejected, expired
  * and cancelled orders.
@@ -38,6 +44,10 @@ export interface OrderStatusEvent {
   readonly createdAt: string;
   readonly reason?: string;
   readonly message?: string;
+  /** The order buys AI credits: a confirmed order still waits for LLM to deliver them. */
+  readonly awaitsAiCredits?: boolean;
+  /** Delivery of those credits, from the order detail (the stream does not carry it). */
+  readonly aiCreditsDelivery?: AiCreditsDeliveryStatus;
 }
 
 const ORDER_STATUSES: readonly string[] = [...IN_PROGRESS_ORDER_STATUSES, ...FINAL_ORDER_STATUSES];
@@ -68,6 +78,31 @@ export const CANCELLABLE_ORDER_STATUSES = [
 ] as const;
 
 export type CancellableOrderStatus = (typeof CANCELLABLE_ORDER_STATUSES)[number];
+
+/**
+ * Whether a confirmed AI credits order is still waiting for LLM to deliver its credits. A delivery
+ * that failed is an ending too: Mercado gave up and the order waits for a manual review.
+ * @param event the latest order status event
+ * @returns true while the credits are on their way
+ */
+export function isAwaitingAiCredits(event: OrderStatusEvent): boolean {
+  return (
+    event.status === 'CONFIRMED' &&
+    !!event.awaitsAiCredits &&
+    event.aiCreditsDelivery !== 'DELIVERED' &&
+    event.aiCreditsDelivery !== 'FAILED'
+  );
+}
+
+/**
+ * Whether nothing else will happen to the order: it reached a final status and, when it buys AI
+ * credits, their delivery ended too.
+ * @param event the latest order status event
+ * @returns true once the tracker can stop
+ */
+export function isSettledOrder(event: OrderStatusEvent): boolean {
+  return isFinalOrderStatus(event.status) && !isAwaitingAiCredits(event);
+}
 
 /** An order stops being "in progress" once it is confirmed, rejected, cancelled, expired or settled without credit. */
 export function isFinalOrderStatus(status: OrderStatus): boolean {

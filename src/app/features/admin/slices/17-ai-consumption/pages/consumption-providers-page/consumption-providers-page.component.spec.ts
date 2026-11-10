@@ -11,6 +11,7 @@ import {
   ConsumptionFilters,
   CredentialFunds,
   CredentialsConsumption,
+  CredentialsQuery,
   ProvidersConsumption,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
@@ -110,7 +111,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     reload: ReturnType<typeof vi.fn>;
   };
   let providersFilters: (() => ConsumptionFilters | undefined) | undefined;
-  let keysFilters: (() => ConsumptionFilters | undefined) | undefined;
+  let keysFilters: (() => CredentialsQuery | undefined) | undefined;
   let canEditFunds = true;
 
   const createComponent = async (
@@ -431,7 +432,7 @@ describe('ConsumptionProvidersPageComponent', () => {
 
       const expected = { from: '2026-10-01', to: '2026-10-23', includeNonAi: false };
       expect(providersFilters?.()).toEqual(expected);
-      expect(keysFilters?.()).toEqual(expected);
+      expect(keysFilters?.()).toEqual({ ...expected, page: 0, size: 10, q: '', sort: 'key-asc' });
       expect(component.from()).toBe('2026-10-01');
       expect(component.to()).toBe('2026-10-23');
     } finally {
@@ -447,7 +448,15 @@ describe('ConsumptionProvidersPageComponent', () => {
       to: '2026-09-30',
       includeNonAi: false,
     });
-    expect(keysFilters?.()).toEqual(providersFilters?.());
+    expect(keysFilters?.()).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      includeNonAi: false,
+      page: 0,
+      size: 10,
+      q: '',
+      sort: 'key-asc',
+    });
   });
 
   it('period_inTheUrlThatIsNotADay_fallsBackToTheDefault', async () => {
@@ -518,16 +527,19 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(keys.querySelectorAll('.amount.spent').length).toBe(2);
   });
 
-  it('keys_searched_filtersTheKeysByTheirProviderToo', async () => {
+  it('keys_searchUsesTheServerQueryForTheProviderName', async () => {
     await createComponent();
+    component = await harness.navigateByUrl(
+      `${PAGE_URL}?search=anthropic`,
+      ConsumptionProvidersPageComponent,
+    );
+    expect(component.credentialsQuery().q).toBe('anthropic');
 
-    component.onSearchChange('anthropic');
-    await harness.fixture.whenStable();
-
-    expect(component.filteredKeys()).toEqual([COURSE_KEY]);
-
-    component.onSearchChange('groq');
-    expect(component.filteredKeys()).toEqual([GROQ_A]);
+    component = await harness.navigateByUrl(
+      `${PAGE_URL}?search=groq`,
+      ConsumptionProvidersPageComponent,
+    );
+    expect(component.credentialsQuery().q).toBe('groq');
   });
 
   it('keyLoad_picked_opensTheKeyFormOnTheAdminApi', async () => {

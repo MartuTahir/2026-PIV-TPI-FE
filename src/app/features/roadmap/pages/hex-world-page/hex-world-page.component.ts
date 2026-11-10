@@ -393,6 +393,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly professorCharacterService = inject(ProfessorCharacterService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
+  /** The fresh canvas a rebuild swapped in for the template's one, which then holds a lost context. */
+  private freshCanvas: HTMLCanvasElement | null = null;
 
   readonly aid = signal('');
   protected readonly courseProfessors = signal<ProfessorCharacter[]>([]);
@@ -1621,12 +1623,29 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // The ring and the camera trip belong to the world that is going away.
     this.cancelCelebrations();
     this.world3d.destroy();
+    this.replaceCanvas();
     // Going through a portal rebuilds the world: the portal just crossed is not near anymore
     this.nearPortal.set(null);
     this.worldReady.set(false);
     this.loading.set(true);
     this.error.set('');
     void this.initWorld();
+  }
+
+  /** Canvas the world is drawn on. */
+  private worldCanvas(): HTMLCanvasElement {
+    return this.freshCanvas ?? this.cv().nativeElement;
+  }
+
+  /**
+   * Swaps the canvas for a fresh copy: the teardown forces the loss of its WebGL context, and a
+   * canvas only hands that lost context back, so the next renderer could not start on it.
+   */
+  private replaceCanvas(): void {
+    const current = this.worldCanvas();
+    const fresh = current.cloneNode(false) as HTMLCanvasElement;
+    current.replaceWith(fresh);
+    this.freshCanvas = fresh;
   }
 
   /** Route id/section/biome/roadmap the world is drawn from, with the snapshot as fallback. */
@@ -1717,7 +1736,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     void completeWorldInitialization(
       this.world3d.init(
-        this.cv().nativeElement,
+        this.worldCanvas(),
         this.layout,
         avatarSpec,
         {

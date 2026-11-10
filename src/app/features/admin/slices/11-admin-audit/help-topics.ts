@@ -16,6 +16,7 @@ export const ADMIN_AUDIT_HELP_TOPICS: Readonly<Record<'overview' | 'beforeAfter'
       'admin.backoffice.audit.help.overview.step2',
       'admin.backoffice.audit.help.overview.step3',
     ],
+    staffKey: 'admin.backoffice.audit.help.overview.staff',
   },
   beforeAfter: {
     id: 'beforeAfter',
@@ -25,5 +26,6 @@ export const ADMIN_AUDIT_HELP_TOPICS: Readonly<Record<'overview' | 'beforeAfter'
       'admin.backoffice.audit.help.beforeAfter.step2',
       'admin.backoffice.audit.help.beforeAfter.step3',
     ],
+    staffKey: 'admin.backoffice.audit.help.beforeAfter.staff',
   },
 };

@@ -8,16 +8,20 @@ import {
   provideRouter,
 } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { CohortParticipant } from '../../../../../courses/data-access/cohort-participant.models';
+import { CohortRosterService } from '../../../../../courses/data-access/cohort-roster.service';
 
 import {
   CreateRetestRequest,
   RetestBatch,
   RetestCandidate,
+  RetestItem,
   RetestSummary,
 } from '../../data-access/challenge-retest.models';
 import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
@@ -79,6 +83,39 @@ const batch = (overrides: Partial<RetestBatch> = {}): RetestBatch => ({
   ...overrides,
 });
 
+/**
+ * A batch as the deployed backend sends an open one: `confirmed_at` and `confirmed_by_user_id` are absent
+ * instead of null, and so is every other nullable field it omits.
+ */
+const wireOpenBatch = (overrides: Partial<RetestBatch> = {}): RetestBatch => {
+  const value = { ...batch(overrides) } as Record<string, unknown>;
+  if (value['confirmedAt'] == null) {
+    delete value['confirmedAt'];
+  }
+  if (value['confirmedByUserId'] == null) {
+    delete value['confirmedByUserId'];
+  }
+  return value as unknown as RetestBatch;
+};
+
+const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
+  attemptId: 'attempt-1',
+  gradingKind: 'ENGINE',
+  status: 'DISPATCHED',
+  reasonCode: null,
+  previousQuality: 60,
+  previousRevision: 1,
+  runStatus: 'COMPLETED',
+  proposedQuality: 80,
+  change: 'UP',
+  regradeId: null,
+  adjustmentId: null,
+  aiState: null,
+  aiCalls: null,
+  failureDetail: null,
+  ...overrides,
+});
+
 /** The protected members the specs drive, as the template does. */
 interface PageInternals {
   readonly reason: { set(value: string): void };
@@ -91,6 +128,10 @@ interface PageInternals {
   readonly loadFailed: () => boolean;
   readonly candidates: () => readonly RetestCandidate[];
   readonly reasonError: () => string;
+  readonly confirmResult: () => string;
+  readonly selectedCount: () => string;
+  readonly liveStatus: () => string;
+  readonly batches: () => readonly RetestBatch[];
   loadCandidates(): void;
   selectOutdated(): void;
   clearSelection(): void;
@@ -98,6 +139,8 @@ interface PageInternals {
   authorizeAi(): void;
   retryItem(attemptId: string): void;
   confirm(): void;
+  openFromList(batchId: string): void;
+  backToCandidates(): void;
 }
 
 describe('ChallengeRetestPageComponent', () => {
@@ -175,6 +218,17 @@ describe('ChallengeRetestPageComponent', () => {
         provideSpanishI18n(),
         { provide: ChallengeRetestService, useValue: service },
         { provide: ToastService, useValue: toast },
+        {
+          provide: RegionalFormatService,
+          useValue: {
+            date: (): string => '30/10/2026',
+            dateTime: (): string => '30/10/2026 09:00',
+          },
+        },
+        {
+          provide: CohortRosterService,
+          useValue: { students: vi.fn((): Observable<CohortParticipant[]> => of([])) },
+        },
       ],
     });
     router = TestBed.inject(Router);
@@ -219,6 +273,16 @@ describe('ChallengeRetestPageComponent', () => {
 
     page.clearSelection();
     expect(page.selected().size).toBe(0);
+  });
+
+  it('counts the selection in the singular and in the plural', () => {
+    create();
+    page.selectOutdated();
+    expect(page.selectedCount()).toBe('1 elegido');
+
+    page.rubricCurrent.set(true);
+    page.selectOutdated();
+    expect(page.selectedCount()).toBe('2 elegidos');
   });
 
   it('does not ask for a batch without a reason', () => {
@@ -318,6 +382,68 @@ describe('ChallengeRetestPageComponent', () => {
     expect(service.batch.mock.calls.length).toBe(readsWhenFinished);
   });
 
+  it('keeps polling an open batch that arrived without confirmed_at while the AI is scoring', async () => {
+    const aiRunning = wireOpenBatch({
+      summary: summary({ finished: true }),
+      items: [item({ aiState: 'RUNNING' })],
+    });
+    const finished = wireOpenBatch({ summary: summary({ finished: true }) });
+    service.batch.mockReturnValueOnce(of(aiRunning)).mockReturnValue(of(finished));
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.batch).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(service.batch).toHaveBeenCalledTimes(2);
+    expect(page.batch()?.summary?.finished).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(POLL_MS * 4);
+    expect(service.batch).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows "sin nota nueva" while the AI scores and the new grade when it finishes', async () => {
+    const aiRunning = wireOpenBatch({
+      summary: summary({ finished: true }),
+      items: [
+        item({
+          attemptId: 'a1',
+          aiState: 'RUNNING',
+          proposedQuality: null,
+          change: 'UNKNOWN',
+        }),
+      ],
+    });
+    const scored = wireOpenBatch({
+      summary: summary({ finished: true }),
+      items: [
+        item({
+          attemptId: 'a1',
+          aiState: 'READY',
+          proposedQuality: 33.89,
+          change: 'DOWN',
+        }),
+      ],
+    });
+    service.batch.mockReturnValueOnce(of(aiRunning)).mockReturnValue(of(scored));
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text()).toContain('Sin nota nueva');
+
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    fixture.detectChanges();
+
+    expect(text()).toContain('33.89');
+    expect(text()).not.toContain('Sin nota nueva');
+  });
+
   it('authorizes the AI spend of the batch and watches it while the AI scores', () => {
     create();
     page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 3, finished: false }) }));
@@ -347,7 +473,52 @@ describe('ChallengeRetestPageComponent', () => {
       excludedAttemptIds: ['a2'],
     });
     expect(page.batch()?.confirmedAt).toBe('2026-10-30T13:00:00Z');
-    expect(toast.success).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('No hay notas nuevas para aplicar.');
+  });
+
+  it('never says that grades were applied when the confirmed batch changed nothing', () => {
+    create();
+    page.batch.set(
+      batch({
+        confirmedAt: '2026-10-30T13:00:00Z',
+        items: [
+          item({ status: 'UNCHANGED' }),
+          item({ attemptId: 'attempt-2', status: 'UNCHANGED' }),
+        ],
+      }),
+    );
+
+    expect(page.confirmResult()).toBe('2 intentos quedan sin cambios.');
+  });
+
+  it('counts an applied grade in the singular and says that students already see the revision', () => {
+    create();
+    page.batch.set(
+      batch({ confirmedAt: '2026-10-30T13:00:00Z', items: [item({ status: 'APPLIED' })] }),
+    );
+
+    expect(page.confirmResult()).toContain('Se aplicó 1 nota nueva.');
+    expect(page.confirmResult()).toContain('Los alumnos ya ven que sus notas fueron revisadas.');
+  });
+
+  it('uses the confirmed counters of the summary when the backend sends them', () => {
+    create();
+    page.batch.set(
+      batch({
+        confirmedAt: '2026-10-30T13:00:00Z',
+        summary: summary({
+          applied: 2,
+          unchangedConfirmed: 1,
+          excluded: 0,
+          superseded: 0,
+          conflict: 0,
+        }),
+        items: null,
+      }),
+    );
+
+    expect(page.confirmResult()).toContain('Se aplicaron 2 notas nuevas.');
+    expect(page.confirmResult()).toContain('1 intento queda sin cambios.');
   });
 
   it('shows a failed confirmation without losing the batch', () => {
@@ -390,6 +561,25 @@ describe('ChallengeRetestPageComponent', () => {
     expect(page.batch()?.batchId).toBe('batch-2');
   });
 
+  it('recovers the newest open batch when the wire omits confirmed_at, as the deployed backend sends it', () => {
+    service.batches.mockReturnValue(
+      of({
+        batches: [
+          wireOpenBatch({ batchId: 'batch-2' }),
+          batch({ batchId: 'batch-1', confirmedAt: '2026-10-30T13:00:00Z' }),
+        ],
+      }),
+    );
+    service.batch.mockImplementation((_challenge: string, id: string) =>
+      of(wireOpenBatch({ batchId: id })),
+    );
+
+    create();
+
+    expect(service.batch).toHaveBeenCalledWith(CHALLENGE, 'batch-2');
+    expect(page.batch()?.batchId).toBe('batch-2');
+  });
+
   it('does not reopen a batch that was already confirmed', () => {
     service.batches.mockReturnValue(
       of({ batches: [batch({ confirmedAt: '2026-10-30T13:00:00Z' })] }),
@@ -399,6 +589,129 @@ describe('ChallengeRetestPageComponent', () => {
 
     expect(service.batch).not.toHaveBeenCalled();
     expect(page.batch()).toBeNull();
+  });
+
+  it('lists the batches of the challenge and goes back to the attempts without losing the open one', () => {
+    service.batches.mockReturnValue(
+      of({
+        batches: [
+          batch({ batchId: 'batch-2' }),
+          batch({ batchId: 'batch-1', confirmedAt: '2026-10-30T13:00:00Z' }),
+        ],
+      }),
+    );
+    service.batch.mockImplementation((_challenge: string, id: string) =>
+      of(batch({ batchId: id })),
+    );
+    create();
+    expect(page.batches().length).toBe(2);
+    expect(page.batch()?.batchId).toBe('batch-2');
+
+    page.backToCandidates();
+
+    expect(page.batch()).toBeNull();
+    expect(page.batches().length).toBe(2);
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { batch: null },
+        queryParamsHandling: 'merge',
+      }),
+    );
+  });
+
+  it('opens another batch of the list and keeps it in the URL', () => {
+    service.batches.mockReturnValue(
+      of({
+        batches: [
+          batch({ batchId: 'batch-1' }),
+          batch({ batchId: 'batch-2', confirmedAt: '2026-10-30T13:00:00Z' }),
+        ],
+      }),
+    );
+    service.batch.mockImplementation((_challenge: string, id: string) =>
+      of(batch({ batchId: id })),
+    );
+    create();
+
+    page.openFromList('batch-2');
+
+    expect(service.batch).toHaveBeenCalledWith(CHALLENGE, 'batch-2');
+    expect(page.batch()?.batchId).toBe('batch-2');
+    expect(router.navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { batch: 'batch-2' } }),
+    );
+  });
+
+  it('announces each phase of the batch in a polite live region, not the polled counts', () => {
+    create();
+    page.batch.set(batch({ summary: summary({ running: 1, finished: false }) }));
+    fixture.detectChanges();
+    const region = (fixture.nativeElement as HTMLElement).querySelector(
+      'p.tpi-sr-only[role="status"]',
+    );
+
+    expect(region).not.toBeNull();
+    expect(region?.textContent).toContain('Corrigiendo los intentos');
+    expect(page.liveStatus()).toContain('Corrigiendo los intentos');
+
+    page.batch.set(batch({ items: [item({ aiState: 'RUNNING' })] }));
+    expect(page.liveStatus()).toContain('La IA está puntuando');
+
+    page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }));
+    expect(page.liveStatus()).toContain('La IA espera tu autorización');
+
+    page.batch.set(batch());
+    expect(page.liveStatus()).toContain('El lote terminó');
+
+    page.batch.set(
+      batch({ confirmedAt: '2026-10-30T13:00:00Z', items: [item({ status: 'UNCHANGED' })] }),
+    );
+    expect(page.liveStatus()).toBe(page.confirmResult());
+    expect(page.liveStatus()).toContain('sin cambios');
+  });
+
+  it('moves the focus to the batch heading after asking for a batch', async () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('retest-batch-heading');
+  });
+
+  it('moves the focus to the attempts heading after going back from a batch', async () => {
+    create();
+    page.batch.set(batch());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    page.backToCandidates();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('retest-candidates-heading');
+  });
+
+  it('moves the focus to the batch heading after confirming', async () => {
+    create();
+    page.batch.set(batch());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    page.confirm();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(document.activeElement?.id).toBe('retest-batch-heading');
   });
 
   it('keeps the batch in the URL after asking for it', () => {
