@@ -164,6 +164,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       navigation: 'FREE',
       level_kind: 'WALKWAY',
       shuffle_questions: false,
+      show_correction: true,
     });
     req.flush({
       content_id: 'c-1',
