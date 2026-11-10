@@ -29510,6 +29510,13 @@
       "cancel": "Keep editing"
     },
     "saved": "Changes saved",
+    "afterCommit": {
+      "title": "Changes saved",
+      "subtitle": "The submission commit was recorded.",
+      "body": "Do you want to keep editing or go back to «Content»?",
+      "stay": "Keep editing",
+      "leave": "Leave"
+    },
     "saveError": "Could not save changes",
     "rubricSaveBlocked": "Fix the rubric problems before it can be saved.",
     "savedFilesRubricPending": "The files were saved. The rubric still has pending changes.",

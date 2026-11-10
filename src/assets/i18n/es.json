@@ -29510,6 +29510,13 @@
       "cancel": "Seguir editando"
     },
     "saved": "Cambios guardados",
+    "afterCommit": {
+      "title": "Cambios guardados",
+      "subtitle": "El commit de la entrega quedó registrado.",
+      "body": "¿Querés seguir editando o volver a «Contenido»?",
+      "stay": "Seguir editando",
+      "leave": "Salir"
+    },
     "saveError": "No se pudieron guardar los cambios",
     "rubricSaveBlocked": "Corregí los problemas de la rúbrica para poder guardarla.",
     "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",

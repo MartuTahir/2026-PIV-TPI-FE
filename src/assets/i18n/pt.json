@@ -29659,6 +29659,13 @@
       "cancel": "Continuar editando"
     },
     "saved": "Alterações salvas",
+    "afterCommit": {
+      "title": "Alterações salvas",
+      "subtitle": "O commit do envio foi registrado.",
+      "body": "Você quer continuar editando ou voltar a «Conteúdo»?",
+      "stay": "Continuar editando",
+      "leave": "Sair"
+    },
     "saveError": "Não foi possível salvar as alterações",
     "rubricSaveBlocked": "Corrija os problemas com a rubrica para poder salvá-la.",
     "savedFilesRubricPending": "Os arquivos foram salvos. A rubrica continua com alterações pendentes.",

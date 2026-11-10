@@ -41,6 +41,7 @@ import {
   GenericInput,
   GenericMenuItem,
   GenericConfirmModal,
+  GenericModal,
   GenericPopover,
   GenericSelect,
   GenericSelectOption,
@@ -53,6 +54,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { valueOr } from '../../../../../core/http/safe-resource';
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
@@ -350,6 +352,8 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
     GenericStatusIcon,
     GenericInput,
     GenericConfirmModal,
+    GenericModal,
+    OverlayFocusDirective,
     GenericPopover,
     GenericSelect,
     GenericTextarea,
@@ -643,17 +647,21 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                       </generic-popover>
                     </div>
                   } @else {
-                    <generic-tooltip position="bottom" [text]="exitHint()">
-                      <generic-button
-                        data-testid="exit-without-saving"
-                        variant="ghost"
-                        size="md"
-                        [disabled]="headerSaving()"
-                        (click)="cancelHeader()"
-                      >
-                        {{ exitLabel() }}
-                      </generic-button>
-                    </generic-tooltip>
+                    <!-- Opened from «Contenido»: the way out is the dialog a save shows, not a
+                         second button for the same destination. -->
+                    @if (!opensFromContent()) {
+                      <generic-tooltip position="bottom" [text]="exitHint()">
+                        <generic-button
+                          data-testid="exit-without-saving"
+                          variant="ghost"
+                          size="md"
+                          [disabled]="headerSaving()"
+                          (click)="cancelHeader()"
+                        >
+                          {{ exitLabel() }}
+                        </generic-button>
+                      </generic-tooltip>
+                    }
                   }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
@@ -1520,6 +1528,43 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
             <p>{{ 'practicalAuthoringV2.unsavedLeave.warning.' + leaveScope() | t }}</p>
           </generic-confirm-modal>
         }
+        @if (postCommitOpen()) {
+          <!-- A landed commit asks where to go next; staying is the safe default (initial focus
+               and Escape), and leaving is the same destination the removed button had. -->
+          <generic-modal
+            size="sm"
+            [open]="true"
+            [title]="'practicalAuthoringV2.afterCommit.title' | t"
+            [subtitle]="'practicalAuthoringV2.afterCommit.subtitle' | t"
+            [closeLabel]="'practicalAuthoringV2.afterCommit.stay' | t"
+            (closed)="keepEditing()"
+          >
+            <p>{{ 'practicalAuthoringV2.afterCommit.body' | t }}</p>
+            <div footer class="after-commit-actions">
+              <button
+                genericButton
+                cdkFocusInitial
+                data-testid="after-commit-stay"
+                variant="secondary"
+                size="md"
+                type="button"
+                (click)="keepEditing()"
+              >
+                {{ 'practicalAuthoringV2.afterCommit.stay' | t }}
+              </button>
+              <button
+                genericButton
+                data-testid="after-commit-leave"
+                variant="primary"
+                size="md"
+                type="button"
+                (click)="leaveAfterCommit()"
+              >
+                {{ 'practicalAuthoringV2.afterCommit.leave' | t }}
+              </button>
+            </div>
+          </generic-modal>
+        }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
         <app-git-local-clone
           [open]="cloneDrawerOpen()"
@@ -1666,6 +1711,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   /**
+   * Whether the challenge was opened from «Contenido», which is the flow that leaves through the
+   * dialog a landed commit shows instead of a second button for the same destination.
+   */
+  readonly opensFromContent = computed(() => this.authoringContext().returnTo === 'content');
+
+  /**
    * What the exit button says and promises, from where it leaves to: the course that opened the
    * editor (the safe return URL) or, opened on its own, the basic data of the challenge. The button closes
    * the editor, and with unsaved changes the confirmation is asked first.
@@ -1747,6 +1798,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
   /** The URL a held-back departure was heading to. */
   readonly pendingLeave = signal<{ url: string } | null>(null);
+  /** The dialog a landed commit shows, asking whether to keep editing or leave. */
+  readonly postCommitOpen = signal(false);
+  /** Set when the commit was requested from the header, so only that save asks afterwards. */
+  private askExitAfterCommit = false;
   /** What the header exit is about to discard while its confirmation is open. */
   readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
   /** Drawer that generates the one-use local clone command. */
@@ -4588,6 +4643,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.discardTarget.set(null);
   }
 
+  /** Closes the post-commit dialog and stays in the editor, exactly as it was. */
+  keepEditing(): void {
+    this.postCommitOpen.set(false);
+  }
+
+  /**
+   * Leaves through the destination the removed «Volver a Contenido» button had, after a landed
+   * commit. A pending prompt keeps holding the exit, as it does everywhere else.
+   */
+  leaveAfterCommit(): void {
+    this.postCommitOpen.set(false);
+    if (this.exitBlocked()) {
+      this.exitHelpOpen.set(true);
+      return;
+    }
+    this.leaveToBackTarget();
+  }
+
   /**
    * Leaves with the same destination and history state the header back link used, without the
    * leave guard asking again after the page already confirmed the departure.
@@ -4743,6 +4816,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.clearPendingSave();
     this.commitMessageError.set(null);
     this.savePromptOpen.set(false);
+    this.askExitAfterCommit = true;
     this.saveWithMessage(message, onSettled);
   }
 
@@ -6370,7 +6444,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   private settleSave(saved: boolean, onSettled?: (saved: boolean) => void): void {
     this.saving.set(false);
+    const asked = this.askExitAfterCommit;
+    this.askExitAfterCommit = false;
     onSettled?.(saved);
+    // Only a landed commit asks; a failure keeps its own error and never shows the dialog.
+    if (saved && asked) this.postCommitOpen.set(true);
   }
 
   /** Whether the failure is the stable Git-authoring refusal the professor can fix from the profile. */

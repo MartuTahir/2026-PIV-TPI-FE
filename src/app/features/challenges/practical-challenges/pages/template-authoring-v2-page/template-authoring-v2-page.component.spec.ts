@@ -2029,6 +2029,109 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
+  describe('a save opened from Contenido', () => {
+    const openFromContent = (): void => {
+      params.next(
+        convertToParamMap({
+          origin: 'course',
+          courseCohortId: COHORT_ID,
+          sectionId: SECTION_ID,
+          returnUrl: RETURN_URL,
+          nodeUnitId: 'unit-7',
+          returnTo: 'content',
+        }),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const button = (testId: string): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
+
+    it('hides the back-to-content button the dialog replaces', async () => {
+      openFromContent();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.opensFromContent()).toBe(true);
+      expect(button('exit-without-saving')).toBeNull();
+    });
+
+    it('asks whether to stay or leave once the commit lands', () => {
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      // The commit landed: nothing is dirty, so leaving needs no confirmation; the dialog asks.
+      expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+      expect(fixture.componentInstance.postCommitOpen()).toBe(true);
+      expect(button('after-commit-stay')).not.toBeNull();
+      expect(button('after-commit-leave')).not.toBeNull();
+    });
+
+    it('keeps editing, with the editor exactly as it was, when staying', () => {
+      const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      button('after-commit-stay')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.draftFiles()).toEqual([
+        { path: 'Main.java', content: 'class Main { int answer = 42; }' },
+      ]);
+    });
+
+    it('closes the dialog on Escape, as staying does', () => {
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+    });
+
+    it('leaves to Contenido, the destination the removed button had, when leaving', () => {
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      button('after-commit-leave')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(navigateByUrl.mock.calls[0][0].toString()).toBe(
+        `${RETURN_URL}?editedChallenge=challenge-1`,
+      );
+    });
+
+    it('shows no dialog when the commit fails, only the error as before', () => {
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('down')));
+      openFromContent();
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.postCommitOpen()).toBe(false);
+      expect(button('after-commit-leave')).toBeNull();
+      expect(fixture.componentInstance.saveError()).toBeTruthy();
+    });
+  });
+
   describe('commit message before a file save', () => {
     const popoverPanel = (): HTMLElement | null =>
       document.body.querySelector<HTMLElement>('.tpi-popover-panel[role="dialog"]');
