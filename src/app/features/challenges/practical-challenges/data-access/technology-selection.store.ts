@@ -2,7 +2,7 @@ import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -368,6 +368,36 @@ export class TechnologySelectionStore {
         })
         .pipe(map(value => ({ request: params, result: parseSelectionResolution(value) }))),
   });
+
+  /**
+   * Asks the resolver once more for the pick on screen, now with the chosen stack, so creation
+   * does not start for a combination the backend would refuse. A failed request is a refusal:
+   * nothing is created on an answer that was not obtained.
+   * @returns whether the backend resolved exactly the pick, with no question left
+   */
+  revalidate(): Observable<boolean> {
+    const request = this.request();
+    if (!request) return of(false);
+    const stackId = this.chosenStackId();
+    const requested = this.requested();
+    return this.http
+      .post<unknown>(
+        COMPOSITION_ENDPOINT,
+        { ...request, ...(stackId ? { stackId } : {}) },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .pipe(
+        map(value => {
+          const answer = parseSelectionResolution(value);
+          return (
+            answer.status === 'RESOLVED' &&
+            answer.questions.length === 0 &&
+            answer.selection.join() === requested.join()
+          );
+        }),
+        catchError(() => of(false)),
+      );
+  }
 
   /** The backend's answer for the current request; undefined while it is asked or has failed. */
   readonly result = computed<SelectionResolution | undefined>(() => {

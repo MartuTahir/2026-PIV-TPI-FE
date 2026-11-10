@@ -172,6 +172,33 @@ describe('CourseImportDrawerComponent', () => {
     expect(component.fileName()).toBe('');
   });
 
+  it('shows the prompt read-only when the AI tab opens', async () => {
+    setup();
+
+    component.selectTab('ai');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const preview = root().querySelector('[role="tabpanel"]:not([hidden]) pre.preview');
+    expect(preview?.textContent?.trim()).toBe(PROMPT);
+    expect(root().querySelector('textarea.preview')).toBeNull();
+  });
+
+  it('puts the template tab between Load JSON and With AI, with a read-only preview', async () => {
+    setup();
+
+    expect(component.tabs().map(tab => tab.id)).toEqual(['load', 'template', 'ai']);
+
+    component.selectTab('template');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const panel = root().querySelector('[role="tabpanel"]:not([hidden])');
+    expect(panel?.querySelector('pre.preview')?.textContent?.trim()).toBe(TEMPLATE);
+    expect(panel?.querySelector('#downloadTemplate')).not.toBeNull();
+    expect(panel?.querySelector('#copyTemplate')).not.toBeNull();
+  });
+
   it('copies the prompt with the clipboard', async () => {
     setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

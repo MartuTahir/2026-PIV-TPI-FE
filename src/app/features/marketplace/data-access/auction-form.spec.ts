@@ -113,9 +113,57 @@ describe('auction-form', () => {
           boostMode: 'PER_EXAM',
           attempts: 1,
           consumptionRule: 'CONSUME_ON_PASS_ONLY',
+          applicableChallenges: 'ALL',
+          usableInExams: true,
         },
       },
     });
+  });
+
+  it('sends where a booster applies and whether it works in exams', () => {
+    expect(
+      toLaunchRequest({
+        ...emptyAuctionForm(),
+        templateId: 'boost_coins',
+        itemType: 'BOOST_COINS',
+        multiplier: '2',
+        boostMode: 'TTL',
+        boostDuration: '60',
+        applies: 'PRACTICAL_ONLY',
+        usableInExams: false,
+        closes: closesIn(120),
+      }).lot.configuration,
+    ).toEqual({
+      multiplier: 2,
+      boostMode: 'TTL',
+      durationMinutes: 60,
+      applicableChallenges: 'PRACTICAL_ONLY',
+      usableInExams: false,
+    });
+  });
+
+  it('reads back where a saved booster lot applies and its exam flag', () => {
+    const form = formFromAuction({
+      id: 'a2',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      durationMinutes: 1440,
+      lot: {
+        templateId: 'boost_xp',
+        itemType: 'BOOST_XP',
+        configuration: {
+          multiplier: 1.5,
+          boostMode: 'PER_EXAM',
+          attempts: 2,
+          consumptionRule: 'ALWAYS_CONSUME',
+          applicableChallenges: 'THEORETICAL_ONLY',
+          usableInExams: false,
+        },
+      },
+    });
+
+    expect(form.applies).toBe('THEORETICAL_ONLY');
+    expect(form.usableInExams).toBe(false);
   });
 
   it('checks each step: template, mechanics, rules and opening', () => {

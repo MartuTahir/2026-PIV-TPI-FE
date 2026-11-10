@@ -31,7 +31,7 @@ describe('calibration models', () => {
   it('says where a model comes from when the server does, and nothing when it does not', () => {
     const labels = {
       COURSE_ASSIGNED: 'asignado al curso',
-      PLATFORM_ACTIVE: 'en uso en la plataforma',
+      PLATFORM_ACTIVE: 'en uso en tu organización',
       CANDIDATE: 'candidato',
     } as const;
     const model = { id: 'd1', provider_key: 'openai', model_id: 'gpt-b' };
@@ -39,7 +39,7 @@ describe('calibration models', () => {
       'openai · gpt-b — asignado al curso',
     );
     expect(modelOptionLabel({ ...model, source: 'PLATFORM_ACTIVE' }, labels)).toBe(
-      'openai · gpt-b — en uso en la plataforma',
+      'openai · gpt-b — en uso en tu organización',
     );
     expect(modelOptionLabel({ ...model, source: 'CANDIDATE' }, labels)).toBe(
       'openai · gpt-b — candidato',

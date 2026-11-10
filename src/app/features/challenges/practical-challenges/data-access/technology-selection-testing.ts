@@ -1,5 +1,7 @@
 import { Provider, computed, inject, signal } from '@angular/core';
 
+import { Observable, of } from 'rxjs';
+
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
 import { StackBlockCode, TechnologyBlockCode } from './selection-compatibility';
@@ -92,6 +94,15 @@ export class FakeTechnologySelectionStore {
   readonly toggles: { id: string; checked: boolean }[] = [];
   readonly answers: ExecutionFunction[] = [];
   retries = 0;
+  /** What a final check before creation answers; a spec sets it to refuse. */
+  revalidation: Observable<boolean> = of(true);
+  /** How many times a screen asked for the final check. */
+  revalidations = 0;
+
+  revalidate(): Observable<boolean> {
+    this.revalidations += 1;
+    return this.revalidation;
+  }
 
   disabledReason(option: TechnologyOption): string | null {
     return unavailableReasonOf(option);

@@ -4,9 +4,26 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
+import { resetSessionState } from '../../../core/auth/session-reset';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../accounting/data-access/accounting.service';
 import { MarketHeaderDataService } from './market-header-data.service';
+
+const ACCOUNT_URL = '/api/accounting/courses/c-1/accounts/me';
+
+function accountWith(availableBalance: number): BackendAccountState {
+  return {
+    availableBalance,
+    totalBalance: availableBalance,
+    reservedBalance: 0,
+    currentLives: 3,
+    maxLives: 3,
+    reservedLives: 0,
+    totalLivesLost: 0,
+    isActive: true,
+  };
+}
 
 describe('market assigned courses', () => {
   const user = signal<{ id: string } | null>(null);
@@ -36,6 +53,19 @@ describe('market assigned courses', () => {
     service = TestBed.inject(MarketHeaderDataService);
   });
   afterEach(() => http.verify());
+
+  async function answerAccount(account: BackendAccountState): Promise<void> {
+    TestBed.tick();
+    http.expectOne(ACCOUNT_URL).flush(account);
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
+  async function failAccount(status: number): Promise<void> {
+    TestBed.tick();
+    http.expectOne(ACCOUNT_URL).flush(null, { status, statusText: 'Failure' });
+    await TestBed.inject(ApplicationRef).whenStable();
+  }
+
   it('does not query without a session', () => {
     TestBed.tick();
     http.expectNone(() => true);
@@ -107,5 +137,57 @@ describe('market assigned courses', () => {
     service.refreshOpenAccount();
     expect(accountReloadSpy).toHaveBeenCalledOnce();
     expect(reloadUserAccounting).not.toHaveBeenCalled();
+  });
+
+  it.each([404, 503])(
+    'gives no account instead of throwing when the read answers %i',
+    async status => {
+      service.openAccount('c-1');
+      await failAccount(status);
+
+      expect(service.accountOf('c-1')).toBeUndefined();
+      expect(service.accountErrorOf('c-1')).toBe(true);
+    },
+  );
+
+  it('gives the account again after a successful retry', async () => {
+    service.openAccount('c-1');
+    await failAccount(503);
+
+    service.refreshOpenAccount();
+    expect(service.accountOf('c-1')).toBeUndefined();
+    await answerAccount(accountWith(40));
+
+    expect(service.accountOf('c-1')).toEqual(accountWith(40));
+    expect(service.accountErrorOf('c-1')).toBe(false);
+  });
+
+  it('forgets the account when the session ends, until the next person reads their own', async () => {
+    service.openAccount('c-1');
+    await answerAccount(accountWith(40));
+
+    resetSessionState();
+    expect(service.accountOf('c-1')).toBeUndefined();
+    TestBed.tick();
+    http.expectNone(ACCOUNT_URL);
+
+    service.openAccount('c-1');
+    TestBed.tick();
+    expect(service.accountOf('c-1')).toBeUndefined();
+
+    http.expectOne(ACCOUNT_URL).flush(accountWith(90));
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(service.accountOf('c-1')).toEqual(accountWith(90));
+  });
+
+  it('sends nothing after the session ended while no course is open, even if the header polls', async () => {
+    service.openAccount('c-1');
+    await answerAccount(accountWith(40));
+
+    resetSessionState();
+    service.refreshOpenAccount();
+    TestBed.tick();
+
+    http.expectNone(ACCOUNT_URL);
   });
 });
