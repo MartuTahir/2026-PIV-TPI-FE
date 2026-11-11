@@ -70,6 +70,7 @@ const OPTIONAL_FUNCTIONS: readonly LlmFunction[] = [
   'AUTHORING',
   'OPEN_ANSWER_GRADER',
   'AGENT',
+  'CODE_AGENT',
 ];
 
 /** One function of the course with how it stands, ready for its read-only card. */

@@ -101,6 +101,23 @@ describe('CourseAiModelsComponent', () => {
     ]);
   });
 
+  it('showsTheCodeAgentOnlyWhenTheCourseBringsIt', () => {
+    const models = render();
+    fixture.componentRef.setInput('assignments', [
+      ...ASSIGNMENTS,
+      { ...ASSIGNMENTS[0], function: 'CODE_AGENT' as const },
+    ]);
+    fixture.detectChanges();
+
+    expect(models.cards().map(card => card.spec.key)).toEqual([
+      'TUTOR',
+      'CODE_AGENT',
+      'MODERATOR',
+      'EVALUATOR',
+      'GENERATOR',
+    ]);
+  });
+
   it('movesACardWithTheKeyboardHandleAndKeepsTheOrder', () => {
     const models = render();
 

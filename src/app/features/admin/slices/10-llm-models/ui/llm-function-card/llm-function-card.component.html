@@ -109,7 +109,7 @@
           } @else if (inheritsFrom()) {
             <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
           } @else {
-            <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
+            <span class="muted-empty">{{ unassignedKey() | t }}</span>
           }
         </div>
         <div class="meta-row">
@@ -190,7 +190,7 @@
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
     }
     <!-- With the key controls in the drawer their tags say what answers: this box would repeat it. -->
-    @if (((isCourse() && !isTutor()) || readOnly()) && !(readOnly() && drawerExtra())) {
+    @if (((isCourse() && !hasChain()) || readOnly()) && !(readOnly() && drawerExtra())) {
       <div class="active-card">
         <div class="active-card-content">
           <div class="active-card-meta">
@@ -288,7 +288,7 @@
         </div>
       </div>
     }
-    @if (!isTutor() || readOnly()) {
+    @if (!hasChain() || readOnly()) {
       @if (isEvaluator() && !isCourse() && evaluator()?.candidateId; as candidateId) {
         <generic-callout
           tone="warning"
@@ -337,7 +337,7 @@
     }
 
     @if (showSelectors()) {
-      @if (isTutor()) {
+      @if (hasChain()) {
         <div class="pipeline">
           <div class="pipeline-header">
             <span class="pipeline-title">{{ 'admin.llm.functions.pipelineTitle' | t }}</span>

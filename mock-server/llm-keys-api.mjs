@@ -598,40 +598,56 @@ export function registerLlmKeysMock(app, { requireSession }) {
     state.global[fn] = { principal: req.body.model_deployment_id, backups: [] };
     return send(res, 200, { model_deployment_id: req.body.model_deployment_id });
   };
-  app.get(
-    '/api/llm/model-assignments/tutor/candidates',
-    route((req, res) => {
-      const a = state.global.TUTOR;
-      send(res, 200, {
-        function: 'TUTOR',
-        enabled: true,
-        principal_model_deployment_id: a.principal,
-        backups: a.backups.map((id, i) => ({ model_deployment_id: id, priority: i + 1 })),
-      });
-    }),
-  );
-  app.put(
-    '/api/llm/model-assignments/tutor/candidates',
-    route((req, res) => {
-      const ids = [
-        req.body.principal_model_deployment_id,
-        ...req.body.backups.map(b => b.model_deployment_id),
-      ];
-      const providers = ids.map(id => deployment(id)?.credential.id);
-      if (providers.some(p => !p))
-        return problem(res, 400, 'validation_error', 'Modelo desconocido.');
-      if (new Set(providers).size !== providers.length) {
-        return problem(
-          res,
-          400,
-          'validation_error',
-          'El principal y los respaldos tienen que ser de proveedores distintos.',
-        );
-      }
-      state.global.TUTOR = { principal: ids[0], backups: ids.slice(1) };
-      return send(res, 200, { function: 'TUTOR', enabled: true, ...req.body });
-    }),
-  );
+  // The Tutor and the Code agent chain a principal and backups. The Code agent has no seed and no
+  // inheritance: without a chain its read answers 404 `LLM_MODEL_NOT_ASSIGNED` (disabled).
+  for (const fn of ['TUTOR', 'CODE_AGENT']) {
+    const path = `/api/llm/model-assignments/${fn.toLowerCase()}/candidates`;
+    app.get(
+      path,
+      route((req, res) => {
+        const a = state.global[fn];
+        if (!a) {
+          return problem(
+            res,
+            404,
+            'LLM_MODEL_NOT_ASSIGNED',
+            'La función no tiene modelo asignado.',
+            {
+              code: 'LLM_MODEL_NOT_ASSIGNED',
+            },
+          );
+        }
+        send(res, 200, {
+          function: fn,
+          enabled: true,
+          principal_model_deployment_id: a.principal,
+          backups: a.backups.map((id, i) => ({ model_deployment_id: id, priority: i + 1 })),
+        });
+      }),
+    );
+    app.put(
+      path,
+      route((req, res) => {
+        const ids = [
+          req.body.principal_model_deployment_id,
+          ...req.body.backups.map(b => b.model_deployment_id),
+        ];
+        const providers = ids.map(id => deployment(id)?.credential.id);
+        if (providers.some(p => !p))
+          return problem(res, 400, 'validation_error', 'Modelo desconocido.');
+        if (new Set(providers).size !== providers.length) {
+          return problem(
+            res,
+            400,
+            'validation_error',
+            'El principal y los respaldos tienen que ser de proveedores distintos.',
+          );
+        }
+        state.global[fn] = { principal: ids[0], backups: ids.slice(1) };
+        return send(res, 200, { function: fn, enabled: true, ...req.body });
+      }),
+    );
+  }
   // Chat moderation (OpenAPI 4.6.0): a principal that decides and at most one backup, both
   // moderation classifiers of different kinds. Without an assignment the server configuration rules.
   // Safeguard (Groq) and omni-moderation (OpenAI) are the two kinds of classifier.
@@ -853,6 +869,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
   // Course assignments.
   const FUNCTIONS = [
     'TUTOR',
+    'CODE_AGENT',
     'MODERATOR',
     'EVALUATOR',
     'PRACTICAL_GRADER',
@@ -910,8 +927,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
       if (scenario !== 'admin') return adminOnly(res);
       const fn = req.params.fn.toUpperCase();
       const backups = (req.body.backups ?? []).map(b => b.model_deployment_id);
-      if (fn !== 'TUTOR' && backups.length)
-        return problem(res, 400, 'validation_error', 'Solo el tutor admite respaldos.');
+      if (fn !== 'TUTOR' && fn !== 'CODE_AGENT' && backups.length)
+        return problem(
+          res,
+          400,
+          'validation_error',
+          'Solo el tutor y el agente de código admiten respaldos.',
+        );
       courseState(req.params.courseId)[fn] = {
         principal: req.body.principal_model_deployment_id,
         backups,

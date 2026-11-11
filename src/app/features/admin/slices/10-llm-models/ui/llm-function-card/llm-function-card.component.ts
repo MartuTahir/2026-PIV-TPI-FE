@@ -65,6 +65,7 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
   AUTHORING: 'authoring',
   OPEN_ANSWER_GRADER: 'openAnswerGrader',
   AGENT: 'agent',
+  CODE_AGENT: 'codeAgent',
   EMBEDDING: 'embedding',
 };
 
@@ -194,7 +195,8 @@ export class LlmFunctionCardComponent {
   readonly saving = signal(false);
 
   readonly key = computed(() => this.spec().key);
-  readonly isTutor = computed(() => this.key() === 'TUTOR');
+  /** Tutor and Code agent: principal plus failover backups. */
+  readonly hasChain = computed(() => this.key() === 'TUTOR' || this.key() === 'CODE_AGENT');
   readonly isEvaluator = computed(() => this.key() === 'EVALUATOR');
   readonly isEmbedding = computed(() => this.key() === 'EMBEDDING');
   readonly isCourse = computed(() => this.scopeKind() === 'course');
@@ -259,7 +261,7 @@ export class LlmFunctionCardComponent {
     if (!draft.principal) {
       return 'missing';
     }
-    return this.isTutor() ? tutorProblem(draft, this.choices()) : null;
+    return this.hasChain() ? tutorProblem(draft, this.choices()) : null;
   });
 
   readonly principalDisplayLabel = computed(() => {
@@ -347,7 +349,7 @@ export class LlmFunctionCardComponent {
   /** Labels of the selectors: principal, then "Respaldo N". */
   readonly slots = computed(() => {
     const draft = this.draft();
-    const first = this.isTutor()
+    const first = this.hasChain()
       ? 'admin.llm.functions.principal'
       : this.isEvaluator() && !this.isCourse()
         ? 'admin.llm.functions.changeTo'
@@ -369,6 +371,13 @@ export class LlmFunctionCardComponent {
       })),
     ];
   });
+
+  /** The Code agent without a model is disabled; it never falls back to the Tutor's. */
+  readonly unassignedKey = computed(() =>
+    this.key() === 'CODE_AGENT'
+      ? 'admin.llm.functions.CODE_AGENT.unassigned'
+      : 'admin.llm.functions.noModelAssigned',
+  );
 
   readonly pickedRef = computed(() => this.draft().principal);
 
@@ -394,7 +403,7 @@ export class LlmFunctionCardComponent {
         // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
         return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
       }
-      return this.i18n.t('admin.llm.functions.noModelAssigned');
+      return this.i18n.t(this.unassignedKey());
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;
