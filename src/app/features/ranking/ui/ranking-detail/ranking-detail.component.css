@@ -37,20 +37,16 @@
 }
 
 .rk-detail-file,
-.rk-detail-position {
+.rk-detail-position,
+.rk-detail-next {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-small);
   color: var(--text-muted);
 }
 
-.rk-detail-position strong {
+.rk-detail-position strong,
+.rk-detail-next strong {
   color: var(--text-primary);
-}
-
-.rk-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-2);
 }
 
 .rk-detail-label {
@@ -58,93 +54,53 @@
   color: var(--text-muted);
 }
 
-/* Lives and streak are drawn (hearts, flame), so each sits in a stat-like cell of its own. */
-.rk-detail-lives {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--border-subtle);
-}
-
-.rk-detail-lives-label {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-/* Hearts of the kit and "3/5", as on the course card. */
-.rk-detail-hearts {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.rk-detail-lives-value {
-  font-size: var(--fs-h3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Streak HUD (T-73.3): it is a flame plus its text, so it sits in a stat-like cell. */
-.rk-detail-streak {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--border-subtle);
-}
-
-.rk-detail-streak-label {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-/* Loading/error state of the streak: the same muted text as the label, so no data is faked. */
-.rk-detail-streak-state {
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.rk-detail-closing {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: var(--border-width) solid var(--border-subtle);
+.rk-detail-closing generic-card {
+  display: block;
 }
 
 .rk-detail-closing-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2) var(--space-3);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--border-subtle);
 }
 
-/* Condition first, state after, in two columns shared by every row: the state column takes the
-   widest badge, so all the states line up whatever the state or the language. */
+.rk-detail-provisional {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.rk-detail-reason {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
 .rk-detail-checklist {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
 
 .rk-detail-checklist li {
   display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-
-  /* The badge sits on the first line of the condition, also when it has a detail line below. */
-  align-items: first baseline;
-}
-
-.rk-detail-checklist li > generic-badge {
-  justify-self: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
 }
 
 .rk-detail-check-text {
   display: grid;
+  gap: var(--space-1);
 }
 
 .rk-detail-check-text small {
@@ -152,10 +108,72 @@
   color: var(--text-muted);
 }
 
+.rk-detail-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.rk-detail-xp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+}
+
+.rk-detail-xp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rk-detail-xp-value {
+  font-size: var(--fs-h2);
+}
+
+.rk-detail-xp generic-progress {
+  display: block;
+}
+
+.rk-detail-xp small,
+.rk-detail-streak-state {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.rk-detail-hearts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rk-detail-streak {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+@media (width <= 30rem) {
+  .rk-detail-checklist li {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}
+
 .rk-detail-badges {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
 }
 
 /* Character inspection sign: ink on the parchment of the host, ruled like the rows of the board.

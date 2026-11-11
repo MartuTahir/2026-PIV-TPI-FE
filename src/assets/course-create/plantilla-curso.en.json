@@ -22,7 +22,6 @@
     "color": "#1E88E5",
     "tags": ["web", "angular", "spring-boot"],
     "visibility": "PRIVATE",
-    "gitOrganization": "tpi-programacion-iv",
     "aiEnabled": true,
     "professors": ["docente@example.edu"]
   },

@@ -45,6 +45,19 @@
             <span class="no-courses-label">{{ 'studentAttempts.noCoursesAssigned' | t }}</span>
           }
         </span>
+        @if (selectedCourseId() && canViewTracking()) {
+          <!-- Annulling or freeing a stuck attempt lives in the submissions tracking of the same course. -->
+          <a
+            genericButton
+            variant="secondary"
+            size="sm"
+            class="tracking-link"
+            [routerLink]="['/challenges', challengeId(), 'tracking']"
+            [queryParams]="{ cohortId: selectedCourseId() }"
+          >
+            {{ 'studentAttempts.manageInTracking' | t }}
+          </a>
+        }
       </div>
     </div>
   </div>
@@ -237,14 +250,16 @@
       </generic-table>
     </div>
 
-    @if (totalAttempts() > pageSize()) {
+    @if (totalAttempts() > pageSizeOptions[0]) {
       <div class="pagination">
         <generic-pagination
           appAnnouncePagination
           class="pager"
           [page]="page()"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
+          (pageSizeChange)="onPageSizeChange($event)"
           [total]="totalAttempts()"
           [noun]="'studentAttempts.noun' | t"
           [showingLabel]="'common.pagination.showing' | t"

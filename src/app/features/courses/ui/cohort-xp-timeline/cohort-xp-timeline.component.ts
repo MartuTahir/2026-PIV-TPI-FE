@@ -13,6 +13,8 @@ import {
 import {
   GenericChartPoint,
   GenericEmptyState,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericTableColumn,
   GenericTableRow,
@@ -29,7 +31,13 @@ import {
 import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
 import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
 import { XpTimelineView, toXpTimelineView } from '../../data-access/cohort-progress.view';
-import { formatDayText } from '../../data-access/cohort-xp-weeks';
+import {
+  XpPeriodUnit,
+  buildPeriodUnitOptions,
+  buildTargetOptions,
+  transformTimelineForPeriod,
+} from '../../data-access/cohort-xp-filter';
+import { dayInStudentZone, formatDayText } from '../../data-access/cohort-xp-weeks';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
@@ -56,6 +64,7 @@ const CHART_HEIGHT = 280;
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
     GenericEmptyState,
+    GenericSelect,
     GenericSkeleton,
     TPipe,
   ],
@@ -82,12 +91,76 @@ export class CohortXpTimelineComponent {
   readonly own = input(false);
   /** Whether the section is open when it first draws; it stays closed by default. */
   readonly startOpen = input(false);
+  /** Whether to show dynamic period/date filters (e.g. for student progress). */
+  readonly showFilters = input(false);
+  /** Optional initial chart type; defaults to 'line' for staff / standard views. */
+  readonly chartType = input<'bar' | 'line' | 'donut' | 'bar-horizontal'>('line');
+  /** Optional cohort start date for bounding past filter options. */
+  readonly cohortStartDate = input<string | undefined>(undefined);
   readonly retry = output<void>();
+  readonly filterRangeChange = output<{ unit: XpPeriodUnit; target: string }>();
+
+  /**
+   * The effective chart type: switches to 'line' when year is selected in dynamic filter view
+   * to show the annual monthly progression, while keeping the base chartType ('bar-horizontal')
+   * for weeks and months.
+   */
+  protected readonly activeChartType = computed<'bar' | 'line' | 'donut' | 'bar-horizontal'>(() => {
+    if (this.showFilters() && this.periodUnit() === 'year') {
+      return 'line';
+    }
+    return this.chartType();
+  });
+
+  /** Dynamic filter period unit: week, month, year. */
+  readonly periodUnit = signal<XpPeriodUnit>('week');
+
+  protected readonly unitOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return buildPeriodUnitOptions(this.i18n);
+  });
+
+  protected readonly targetOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const today = dayInStudentZone();
+    return buildTargetOptions(this.periodUnit(), today, this.cohortStartDate(), this.i18n);
+  });
+
+  /** Dynamic filter target: selected count of weeks/months/years, defaulting to first option. */
+  readonly selectedTarget = linkedSignal<GenericSelectOption[], string>({
+    source: () => this.targetOptions(),
+    computation: (opts, previous) => {
+      if (previous && opts.some(o => o.value === previous.value)) {
+        return previous.value;
+      }
+      return opts[0]?.value ?? '1';
+    },
+  });
+
+  protected onUnitChange(unit: string): void {
+    const validUnit = unit as XpPeriodUnit;
+    this.periodUnit.set(validUnit);
+    const opts = this.targetOptions();
+    const target = opts[0]?.value ?? '1';
+    this.selectedTarget.set(target);
+    this.filterRangeChange.emit({ unit: validUnit, target });
+  }
+
+  protected onTargetChange(target: string): void {
+    this.selectedTarget.set(target);
+    this.filterRangeChange.emit({ unit: this.periodUnit(), target });
+  }
 
   /** The title names the student, so the series is never taken for the one of the cohort. */
   protected readonly title = computed<string>(() => {
     this.i18n.lang();
     if (this.own()) {
+      if (this.showFilters()) {
+        const u = this.periodUnit();
+        if (u === 'year') return this.i18n.t(`${KEYS}.own.titleYear`);
+        if (u === 'month') return this.i18n.t(`${KEYS}.own.titleMonth`);
+        return this.i18n.t(`${KEYS}.own.titleWeek`);
+      }
       return this.i18n.t(`${KEYS}.own.title`);
     }
     const student = this.student();
@@ -114,6 +187,15 @@ export class CohortXpTimelineComponent {
    * at 0; the table keeps the real value and the caption says so.
    */
   protected readonly chartData = computed<GenericChartPoint[]>(() => {
+    const timeline = this.timeline();
+    if (this.showFilters() && timeline?.status === 'AVAILABLE') {
+      const transformed = transformTimelineForPeriod(
+        timeline,
+        this.periodUnit(),
+        this.i18n.locale(),
+      );
+      return transformed.map(pt => ({ label: pt.label, value: Math.max(0, pt.xp) }));
+    }
     const view = this.view();
     return view?.kind === 'ready'
       ? view.rows.map(row => ({ label: row.label, value: Math.max(0, row.xp) }))
@@ -126,8 +208,22 @@ export class CohortXpTimelineComponent {
     return view?.kind === 'ready' && view.rows.some(row => row.xp < 0);
   });
 
-  /** The same weeks as the chart, with the week range and the active students beside the XP. */
+  /** The same points as the chart, with the week range and the active students beside the XP. */
   protected readonly tableData = computed<DashboardAccessibleChartTableData | null>(() => {
+    const timeline = this.timeline();
+    if (this.showFilters() && timeline?.status === 'AVAILABLE') {
+      const points = this.chartData();
+      const columns: GenericTableColumn[] = [
+        { key: 'period', header: this.i18n.t(`${KEYS}.weekColumn`) },
+        { key: 'xp', header: this.i18n.t(`${KEYS}.xpColumn`), align: 'right' },
+      ];
+      const rows: GenericTableRow[] = points.map(pt => ({
+        period: pt.label,
+        xp: this.valueFormat()(pt.value),
+      }));
+      return { columns, rows };
+    }
+
     const view = this.view();
     if (view?.kind !== 'ready') {
       return null;
@@ -170,6 +266,18 @@ export class CohortXpTimelineComponent {
     const student = this.student();
     if (!params) {
       return '';
+    }
+    if (this.showFilters()) {
+      const selected = this.targetOptions().find(o => o.value === this.selectedTarget());
+      const label = selected?.label ?? this.selectedTarget();
+      const u = this.periodUnit();
+      if (u === 'year') {
+        return this.i18n.t(`${KEYS}.own.yearCaption`, { label });
+      }
+      if (u === 'month') {
+        return this.i18n.t(`${KEYS}.own.monthCaption`, { label });
+      }
+      return this.i18n.t(`${KEYS}.own.weekCaption`, { label });
     }
     const caption = this.own()
       ? this.i18n.t(`${KEYS}.own.caption`, params)

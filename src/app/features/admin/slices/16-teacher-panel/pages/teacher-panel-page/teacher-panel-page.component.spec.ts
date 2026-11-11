@@ -215,6 +215,8 @@ describe('TeacherPanelPageComponent', () => {
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TeacherPanelPageComponent);
+    // Most scenarios below are built around ten rows per page; the default has its own test.
+    fixture.componentInstance.pageSize.set(10);
   });
 
   afterEach(() => {
@@ -1122,12 +1124,13 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual(['Rojo, Rosa']);
   });
 
-  it('should have pageSize fixed to ten', () => {
+  it('should default to twenty rows per page, the dense profile', () => {
     // THEN
-    expect(fixture.componentInstance.pageSize).toBe(10);
+    const fresh = TestBed.createComponent(TeacherPanelPageComponent);
+    expect(fresh.componentInstance.pageSize()).toBe(20);
   });
 
-  it('should hide pagination controls when there are ten or fewer students', async () => {
+  it('should keep the rows-per-page footer when ten or fewer students fit one page', async () => {
     // GIVEN: exactly 10 students
     const tenStudents = Array.from({ length: 10 }, (_, index) =>
       student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
@@ -1142,8 +1145,8 @@ describe('TeacherPanelPageComponent', () => {
       }),
     );
 
-    // THEN: exactly 1 page means no pagination controls are rendered
-    expect(element().querySelector('generic-pagination')).toBeNull();
+    // THEN: the table keeps its footer, so the user can still change the rows per page
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('should render pagination controls when there are more than ten students', async () => {
@@ -2252,6 +2255,7 @@ describe('TeacherPanelPageComponent', () => {
       fixture.destroy();
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       fixture = TestBed.createComponent(TeacherPanelPageComponent);
+      fixture.componentInstance.pageSize.set(10);
       dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
       dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
       fixture.detectChanges();

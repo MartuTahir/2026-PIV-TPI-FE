@@ -25,11 +25,11 @@ import {
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
-  COURSE_CREDIT_TABLE_PAGE_SIZE,
   canRetryCourseCredits,
   searchableCreditName,
   maintainCourseCreditPage,
@@ -103,7 +103,8 @@ export class CourseAiActivityComponent {
   /** Course students, listed even when they have no AI records in the period. */
   readonly rosterStudents = input<{ id: string; name: string }[]>([]);
 
-  readonly pageSize = COURSE_CREDIT_TABLE_PAGE_SIZE;
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly search = signal('');
   readonly page = signal(0);
   readonly sort = signal<{ key: SortKey; direction: 'asc' | 'desc' }>({
@@ -199,10 +200,10 @@ export class CourseAiActivityComponent {
   });
   /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
   readonly rows = computed<SpendRow[]>(() => {
-    const start = this.page() * this.pageSize;
+    const start = this.page() * this.pageSize();
     const desc = this.sort().direction === 'desc';
     return this.filtered()
-      .slice(start, start + this.pageSize)
+      .slice(start, start + this.pageSize())
       .map((row, index, page) => ({
         ...row,
         costRank: desc ? page.length - index : index,

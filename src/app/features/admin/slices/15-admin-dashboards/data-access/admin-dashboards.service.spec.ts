@@ -22,6 +22,7 @@ import { AdminUsersService } from '../../../data-access/admin-users.service';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import {
   ADMIN_ACCOUNTING_SOURCE,
+  AccountingMetricsData,
   AdminAccountingSource,
   CourseCohortsSummaryDto,
   MarketCourseSalesSummaryDto,
@@ -609,6 +610,29 @@ describe('AdminDashboardsService', () => {
       expect(failure?.message).toBe('Participants down');
     });
   });
+
+  it.each([
+    ['platform', undefined],
+    ['course', 'c1'],
+  ])(
+    'getAccountingMetrics_%sSourceAnswersOk_doesNotCallTheFallback',
+    (_scope: string, courseId: string | undefined) => {
+      // GIVEN the accounting source answers on its first call (default mock)
+      let received: AccountingMetricsData | undefined;
+
+      // WHEN
+      service.getAccountingMetrics('2026-10-18', '2026-10-25', courseId).subscribe(metrics => {
+        received = metrics;
+      });
+
+      // THEN its figures are used and no course economy summary is requested
+      expect(received?.totalCoins).toBe(150);
+      const economyCalls = mockHttp.get.mock.calls.filter(call =>
+        String(call[0]).includes('/economy/summary'),
+      );
+      expect(economyCalls).toEqual([]);
+    },
+  );
 
   it('should pass courseId parameter to accounting source when courseId is provided', () => {
     service.getAccountingMetrics('2026-10-18', '2026-10-25', 'c1').subscribe();

@@ -69,8 +69,8 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
-const PAGE_SIZE = 8;
 const VIEW_KEY = 'tpi.view.marketplace.auctions';
 /** Minutes between the time options of the schedule dialog. */
 const SCHEDULE_MINUTE_STEP = 5;
@@ -154,7 +154,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
         @if (loadingFirstTime()) {
           <div aria-busy="true">
             <div class="auctions-grid" aria-hidden="true" [attr.data-view]="view()">
-              @for (placeholder of placeholders; track placeholder) {
+              @for (placeholder of placeholders(); track placeholder) {
                 @if (view() === 'list') {
                   <generic-skeleton variant="text" [lines]="2" />
                 } @else {
@@ -287,14 +287,15 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
               </ul>
             }
 
-            @if (total() > pageSize) {
+            @if (total() > pageSizeOptions()[0]) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.professor.auctions.noun' | t"
                   [total]="total()"
-                  [pageSize]="pageSize"
-                  [pageSizeOptions]="[]"
+                  [pageSize]="pageSize()"
+                  [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="requestedPage()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -304,6 +305,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   (pageChange)="requestedPage.set($event)"
+                  (pageSizeChange)="setPageSize($event)"
                 />
               </div>
             }
@@ -425,9 +427,15 @@ export class AuctionsManagePageComponent {
   readonly sort = signal<AuctionSort>('schedule');
   /** Cards by default; the choice is remembered for the next visit. */
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
-  readonly pageSize = PAGE_SIZE;
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
   /** One skeleton per auction of a page, shaped like the view. */
-  protected readonly placeholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  protected readonly placeholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
 
   private readonly appliedSearch = debouncedTerm(() => this.searchQuery());
   private readonly statusParam = (): AuctionStatusGroup | undefined =>
@@ -437,7 +445,7 @@ export class AuctionsManagePageComponent {
 
   readonly requestedPage = linkedSignal({
     source: () =>
-      `${this.courseId()}|${this.statusFilter()}|${this.modeFilter()}|${this.appliedSearch()}|${this.sort()}`,
+      `${this.courseId()}|${this.statusFilter()}|${this.modeFilter()}|${this.appliedSearch()}|${this.sort()}|${this.pageSize()}`,
     computation: () => 0,
   });
 
@@ -448,7 +456,7 @@ export class AuctionsManagePageComponent {
     q: () => this.appliedSearch(),
     sort: () => DRAFT_SORT[this.sort()],
     page: () => this.requestedPage(),
-    size: () => PAGE_SIZE,
+    size: () => this.pageSize(),
   });
   /** Kept while the next page loads, so the list does not flash to skeletons. */
   private readonly loaded = lastLoaded(this.list, this.courseId);
@@ -562,7 +570,7 @@ export class AuctionsManagePageComponent {
     clampToLastPage(
       this.requestedPage,
       () => (this.list.hasValue() ? this.list.value()?.page.totalElements : undefined),
-      () => PAGE_SIZE,
+      () => this.pageSize(),
     );
   }
 
@@ -618,6 +626,11 @@ export class AuctionsManagePageComponent {
 
   detailLink(id: string): readonly unknown[] {
     return this.link(this.courseId(), 'auctions', id);
+  }
+
+  setPageSize(size: number): void {
+    // The page goes back to the first one by itself: the page size is part of its source.
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {

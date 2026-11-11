@@ -211,9 +211,9 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(fixture.componentInstance.pendingTone({ pending: 0 })).toBe('neutral');
   });
 
-  it('pages the challenges ten at a time', () => {
+  it('pages the challenges twenty at a time', () => {
     const base = snapshot();
-    const columns = Array.from({ length: 12 }, (_, i) => ({
+    const columns = Array.from({ length: 24 }, (_, i) => ({
       ...base.columns[0],
       challengeId: 'c' + i,
       title: 'Challenge ' + i,
@@ -222,7 +222,7 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('resolved');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(10);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length).toBe(20);
   });
 
   it('says so when the course has no challenges', () => {

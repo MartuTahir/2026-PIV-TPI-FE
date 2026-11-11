@@ -609,12 +609,29 @@
             <generic-skeleton variant="text" [lines]="6" />
           }
         </section>
-      } @else if (codeOpen() && isSqlReview()) {
+      } @else if (codeOpen() && sqlModePending()) {
+        <!-- The attempt says where its SQL answer lives; until then, neither block nor error. -->
+        <section [attr.aria-busy]="true" aria-live="polite">
+          <p class="tpi-sr-only" role="status">{{ 'practicalReview.sql.loading' | t }}</p>
+          <generic-skeleton variant="text" [lines]="4" />
+        </section>
+      } @else if (codeOpen() && sqlModeFailure() === 'forbidden') {
+        <generic-callout tone="info" [title]="'practicalReview.sql.forbidden' | t">
+          {{ 'practicalReview.sql.forbiddenBody' | t }}
+        </generic-callout>
+      } @else if (codeOpen() && sqlModeFailure() === 'retry') {
+        <generic-callout tone="danger" [title]="'practicalReview.sql.modeFailed' | t">
+          {{ 'practicalReview.sql.modeFailedBody' | t }}
+          <generic-button action variant="secondary" size="sm" (click)="retrySqlMode()">
+            {{ 'practicalReview.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (codeOpen() && sqlInlineDelivery()) {
         <section [attr.aria-busy]="sqlAnswerResource.isLoading()" aria-live="polite">
           @if (sqlAnswerResource.isLoading()) {
             <p class="tpi-sr-only" role="status">{{ 'practicalReview.sql.loading' | t }}</p>
             <generic-skeleton variant="text" [lines]="4" />
-          } @else if (sqlAnswerResource.error()) {
+          } @else if (sqlFailure() === 'retry') {
             <generic-callout tone="danger" [title]="'practicalReview.sql.failed' | t">
               {{ 'practicalReview.sql.failedBody' | t }}
               <generic-button
@@ -625,6 +642,14 @@
               >
                 {{ 'practicalReview.retry' | t }}
               </generic-button>
+            </generic-callout>
+          } @else if (sqlFailure() === 'forbidden') {
+            <generic-callout tone="info" [title]="'practicalReview.sql.forbidden' | t">
+              {{ 'practicalReview.sql.forbiddenBody' | t }}
+            </generic-callout>
+          } @else if (sqlFailure() === 'conflict') {
+            <generic-callout tone="info" [title]="'practicalReview.sql.conflict' | t">
+              {{ 'practicalReview.sql.conflictBody' | t }}
             </generic-callout>
           } @else if (submittedSql(); as sql) {
             <generic-code-block
@@ -640,6 +665,11 @@
             />
           }
         </section>
+      } @else if (codeOpen() && sqlGitWithoutDelivery()) {
+        <generic-empty-state
+          [title]="'practicalReview.sql.absent' | t"
+          [description]="'practicalReview.sql.absentBody' | t"
+        />
       } @else if (codeOpen()) {
         <app-submission-code-viewer
           [(view)]="codeView"

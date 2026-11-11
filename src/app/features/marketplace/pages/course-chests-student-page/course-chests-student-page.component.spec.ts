@@ -273,6 +273,32 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(root.querySelector('.picker-view')).toBeTruthy();
   });
 
+  it('pages the picker by the size the student picks, from the first page', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const cards = (): number => root.querySelectorAll('app-chest-card').length;
+    chestsSignal.set(
+      Array.from({ length: 30 }, (_, i) => ({ ...mockChests[0], chestId: 100 + i })),
+    );
+    fixture.detectChanges();
+    expect(cards()).toBe(12);
+    component.onPageChange(2);
+
+    component.setPageSize(24);
+    fixture.detectChanges();
+
+    expect((component as unknown as { page(): number }).page()).toBe(0);
+    expect(cards()).toBe(24);
+  });
+
+  it('accepts a typed page size like 35 and keeps the size on 0, 101 or 2.5', () => {
+    const paging = component as unknown as { pageSize(): number };
+    component.setPageSize(35);
+    expect(paging.pageSize()).toBe(35);
+
+    for (const bad of [0, 101, 2.5]) component.setPageSize(bad);
+    expect(paging.pageSize()).toBe(35);
+  });
+
   it('disables purchase and warns if balance is insufficient', () => {
     // Chest 2 costs 500, wallet has 300
     component.selectChest(mockChests[1]);

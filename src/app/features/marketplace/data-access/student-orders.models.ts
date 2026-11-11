@@ -1,4 +1,4 @@
-import { OrderStatus, OrderStatusEvent } from './order-status.models';
+import { AiCreditsDeliveryStatus, OrderStatus, OrderStatusEvent } from './order-status.models';
 import type { StoredItemIcon } from './item-icon';
 import type { MarketplaceItemType } from './marketplace.models';
 
@@ -13,6 +13,12 @@ export interface StudentOrdersPage {
   };
 }
 
+/** Package and delivery of an AI credits order (tpi-market `OrderAiCreditsDto`). */
+export interface StudentOrderAiCredits {
+  readonly creditsQuantity?: number | null;
+  readonly deliveryStatus?: AiCreditsDeliveryStatus | null;
+}
+
 /** An order of the student; its icon is the one copied from the offer when buying. */
 export interface StudentOrder extends StoredItemIcon {
   readonly orderId: number | string;
@@ -25,6 +31,8 @@ export interface StudentOrder extends StoredItemIcon {
   readonly failureReason?: string | null;
   readonly settlementMark?: 'SETTLED_UNCREDITED' | null;
   readonly cancellationReason?: string | null;
+  /** Only on AI credits orders. */
+  readonly aiCredits?: StudentOrderAiCredits | null;
 }
 
 export interface StudentOrderDetail extends StudentOrder {
@@ -44,5 +52,7 @@ export function toOrderStatusEvent(order: StudentOrder, courseId: string): Order
         ? 'INSUFFICIENT_FUNDS'
         : (order.cancellationReason ?? undefined),
     message: order.failureReason ?? undefined,
+    awaitsAiCredits: order.itemType === 'AI_CREDITS' || order.aiCredits != null,
+    aiCreditsDelivery: order.aiCredits?.deliveryStatus ?? undefined,
   };
 }

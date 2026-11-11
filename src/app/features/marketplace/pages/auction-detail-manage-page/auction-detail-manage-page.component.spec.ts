@@ -173,6 +173,18 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(text()).toContain('Programación II');
   });
 
+  it('renders lot description and detailed configuration parameters', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    const element = elementOf(fixture);
+    expect(element.querySelector('.lot-info')?.textContent).toContain(
+      'Absorbe 2 fallos en exámenes teóricos.',
+    );
+    expect(element.querySelectorAll('.lot-config-dl .config-entry').length).toBe(3);
+  });
+
   it('lists who bid, how much and when, in the order the backend sends (newest first)', async () => {
     await render(false, {
       content: [

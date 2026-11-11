@@ -75,6 +75,7 @@ import {
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../core/pagination';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   bankUrl,
@@ -119,9 +120,6 @@ export const CAPACITY_DELAY_MS = 200;
 
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
-
-/** Page sizes offered in the table view; cards keep their viewport-based capacity. */
-export const LIST_PAGE_SIZE_OPTIONS = [8, 10, 20] as const;
 
 /** UI preference: the view of the bank the professor chose last (`list-views` skill). */
 export const VIEW_KEY = 'tpi.view.challenges.questionBank';
@@ -470,6 +468,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  allowCustomPageSize
                   (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
@@ -731,7 +730,7 @@ export class TheoryBankPageComponent implements OnInit {
   readonly listPageSizeSelected = signal(false);
   /** Keep the auto-fit size available until the professor chooses a stable table size. */
   readonly listPageSizeOptions = computed(() =>
-    [...new Set([...LIST_PAGE_SIZE_OPTIONS, this.listPageSize()])].sort(
+    [...new Set([...PAGE_SIZE_OPTIONS.list, this.listPageSize()])].sort(
       (left, right) => left - right,
     ),
   );
@@ -981,11 +980,12 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Changes the table page size and returns to its first page. */
   onListPageSizeChange(size: number): void {
-    if (!this.listPageSizeOptions().includes(size)) return;
+    const valid = parsePageSize(size, this.listPageSize());
+    if (valid === this.listPageSize()) return;
     clearTimeout(this.capacityTimer);
-    this.listPageSize.set(size);
+    this.listPageSize.set(valid);
     this.listPageSizeSelected.set(true);
-    this.service.setPageSize(size);
+    this.service.setPageSize(valid);
     this.service.goToPage(0);
     this.results()?.nativeElement.focus();
   }

@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 
 /** Display contract shared by the history page and its presentational table. */
 export interface ChallengeHistoryRow {
@@ -29,7 +30,9 @@ export interface ChallengeHistoryRow {
       <generic-table
         [columns]="columns()"
         [rows]="rows()"
-        [pageSize]="pageSize()"
+        [(pageSize)]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         [searchable]="false"
         [caption]="'challengeHistory.title' | t"
       >
@@ -74,7 +77,8 @@ export class ChallengeHistoryTableComponent {
   readonly versions = input.required<readonly ChallengeHistoryRow[]>();
   readonly detail = output<string>();
   readonly rows = computed(() => this.versions().map(version => ({ ...version, action: '' })));
-  readonly pageSize = computed(() => Math.max(1, this.versions().length));
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return ['version', 'date', 'author', 'summary', 'action'].map(key => ({

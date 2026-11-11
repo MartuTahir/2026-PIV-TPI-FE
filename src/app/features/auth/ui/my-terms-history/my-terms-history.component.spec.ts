@@ -133,7 +133,7 @@ describe('MyTermsHistoryComponent', () => {
   });
 
   it('hides the pager until there is more than a page, and counts the events meanwhile', async () => {
-    const events = Array.from({ length: 10 }, (_, i) => ({
+    const events = Array.from({ length: 20 }, (_, i) => ({
       versionCode: 'v1.0.' + i,
       eventType: 'ACCEPTED' as const,
       occurredAt: '2026-10-21T10:00:00Z',
@@ -163,13 +163,13 @@ describe('MyTermsHistoryComponent', () => {
   });
 
   it('shows the pager once the events do not fit on a page', async () => {
-    const events = Array.from({ length: 10 }, (_, i) => ({
+    const events = Array.from({ length: 20 }, (_, i) => ({
       versionCode: 'v1.0.' + i,
       eventType: 'ACCEPTED' as const,
       occurredAt: '2026-10-21T10:00:00Z',
     }));
     const fixture = await createFixture(
-      fakeResource({ value: { ...eventsPage(events), totalElements: 11, totalPages: 2 } }),
+      fakeResource({ value: { ...eventsPage(events), totalElements: 21, totalPages: 2 } }),
     );
     fixture.detectChanges();
 

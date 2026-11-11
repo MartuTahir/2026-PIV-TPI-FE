@@ -67,7 +67,7 @@ export class UsersAuditService {
    * export. It stops at {@link MAX_EXPORT_ROWS} entries or when the history ends.
    *
    * @param query filters on screen; its page is ignored
-   * @returns the entries, newest first, and whether the cap cut them short
+   * @returns the entries in the requested order and whether the cap cut them short
    */
   fetchForExport(
     query: UserAuditQuery,
@@ -183,6 +183,9 @@ export function buildUsersAuditParams(query: UserAuditQuery): UsersAuditParams {
   };
   if (query.kinds.length > 0) {
     params.entity = query.kinds.join(',');
+  }
+  if (query.sort) {
+    params.sort = query.sort;
   }
   if (query.actor) {
     params.actor = query.actor;

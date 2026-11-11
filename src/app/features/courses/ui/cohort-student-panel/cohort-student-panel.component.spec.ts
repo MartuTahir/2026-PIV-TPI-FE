@@ -9,6 +9,7 @@ import {
   provideSystemSettingsTesting,
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 import { PracticalEnvironmentService } from '../../../challenges/practical-challenges/data-access/practical-environment.service';
 import { AgentChatBubbleService } from '../course-agent-chat/agent-chat-bubble.service';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
@@ -113,9 +114,82 @@ describe('CohortStudentPanelComponent', () => {
     const lives = host().querySelector('.hud-item');
     const hearts = lives?.querySelector('.hud-hearts');
 
-    expect(lives?.querySelector('.hud-reserved')?.textContent).toContain('1');
+    expect(lives?.querySelector('.hud-reserved')?.textContent).toContain('Reservadas: 1');
     // Its own row: the panel top-aligns the items, so the stats beside it do not move.
     expect(hearts?.querySelector('.hud-reserved')).toBeNull();
+  });
+
+  describe('lives held by unresolved attempts (#2434)', () => {
+    function reservedLine(): string {
+      return host().querySelector('.hud-reserved')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    }
+
+    /** Opens the tooltip of the lives as a pointer does and reads its bubble. */
+    function livesTooltip(): string {
+      const item = host().querySelector('generic-tooltip.hud-item');
+      item?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+      fixture.detectChanges();
+      const text = tooltipOf(item)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      item?.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+      fixture.detectChanges();
+      return text;
+    }
+
+    it('says there are no free lives when every life is held, not only «3/3»', () => {
+      fixture.componentRef.setInput('stats', { ...stats, lives: 3, maxLives: 3, reservedLives: 3 });
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('3/3');
+      expect(reservedLine()).toContain('Libres: 0 · Reservadas: 3');
+    });
+
+    it('counts the free lives as the current ones minus the held ones', () => {
+      fixture.componentRef.setInput('stats', { ...stats, lives: 3, maxLives: 5, reservedLives: 1 });
+      fixture.detectChanges();
+
+      expect(reservedLine()).toContain('Libres: 2 · Reservadas: 1');
+    });
+
+    it('never shows negative free lives when the holds outnumber the current lives', () => {
+      fixture.componentRef.setInput('stats', { ...stats, lives: 1, maxLives: 3, reservedLives: 2 });
+      fixture.detectChanges();
+
+      expect(reservedLine()).toContain('Libres: 0 · Reservadas: 2');
+    });
+
+    it('explains the held lives in the tooltip only while there are some', () => {
+      fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+      fixture.detectChanges();
+      expect(livesTooltip()).toContain('esperando la corrección del profesor');
+
+      fixture.componentRef.setInput('stats', stats);
+      fixture.detectChanges();
+      expect(livesTooltip()).toBe('Vidas disponibles para intentar desafíos del curso');
+      expect(host().querySelector('.hud-reserved')).toBeNull();
+    });
+
+    it('says why with a help button that keyboard and touch reach, not only the tooltip', () => {
+      fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+      fixture.detectChanges();
+
+      const help = host().querySelector<HTMLButtonElement>(
+        '.hud-reserved app-help-hint button[aria-haspopup]',
+      );
+      expect(help?.getAttribute('aria-label')).toBe('Ayuda: Vidas');
+      expect(help?.tabIndex).toBe(0);
+    });
+
+    it('keeps the help button out of the tooltip, so focusing it opens one bubble only', () => {
+      fixture.componentRef.setInput('stats', { ...stats, reservedLives: 1 });
+      fixture.detectChanges();
+
+      const help = host().querySelector<HTMLButtonElement>('.hud-reserved app-help-hint button');
+      // The tooltip opens on any focus inside it and describes what got the focus.
+      expect(help?.closest('generic-tooltip')).toBeNull();
+      help?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(tooltipOf(help)).toBeNull();
+    });
   });
 
   it('keeps the links while the course economy has not answered yet', () => {

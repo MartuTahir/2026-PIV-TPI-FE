@@ -577,6 +577,7 @@ describe('CohortSettingsFormComponent', () => {
       'schedule',
       'enrollment',
       'links',
+      'streaks',
       'integrations',
       'danger',
     ]);

@@ -275,7 +275,9 @@
               [columns]="columns()"
               [rows]="tableRows()"
               [searchable]="false"
-              [pageSize]="tablePageSize"
+              [(pageSize)]="tablePageSize"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               rowKey="id"
               [caption]="'challengeVariants.recalculation.result.caption' | t"
               [emptyMessage]="'challengeVariants.recalculation.result.empty' | t"

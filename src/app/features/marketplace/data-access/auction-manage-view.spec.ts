@@ -157,6 +157,43 @@ describe('auction-manage-view', () => {
       ).toBe('x2 · Por intento: 1 · Solo si aprueba');
     });
 
+    it('says where a booster applies and whether it works in exams', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'BOOST_XP',
+          configuration: {
+            multiplier: 1.5,
+            boostMode: 'TTL',
+            durationMinutes: 60,
+            applicableChallenges: 'PRACTICAL_ONLY',
+            usableInExams: false,
+          },
+        }),
+      ).toBe(
+        [
+          'x1,5',
+          'Por tiempo: 60 min',
+          i18n.t('marketplace.professor.auctions.lot.applies.PRACTICAL_ONLY'),
+          i18n.t('marketplace.effect.usableInExams.no'),
+        ].join(' · '),
+      );
+    });
+
+    it('says the lives granted for a life item', () => {
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'LIFE',
+          configuration: { livesGranted: 1 },
+        }),
+      ).toBe('Te da 1 vida extra');
+      expect(
+        auctionLotSummary(i18n, {
+          itemType: 'LIFE',
+          configuration: { livesGranted: 3 },
+        }),
+      ).toBe('Te da 3 vidas extra');
+    });
+
     it('says nothing for a lot without configuration', () => {
       expect(auctionLotSummary(i18n, undefined)).toBe('');
     });
@@ -393,6 +430,22 @@ describe('auction-manage-view', () => {
       );
       expect(named({ templateId: 't', itemType: 'SHIELD', name: '  ' })).toBe('Escudo');
       expect(named(undefined)).toBe('Lote sin nombre');
+    });
+
+    it('populates lot description from auction lot', () => {
+      const view = toAuctionCardView(
+        i18n,
+        format,
+        auction({
+          lot: {
+            templateId: 't',
+            itemType: 'SHIELD',
+            name: 'Escudo',
+            description: 'Protege contra fallas',
+          },
+        }),
+      );
+      expect(view.description).toBe('Protege contra fallas');
     });
 
     it('never falls back to the internal template id for the lot name', () => {
