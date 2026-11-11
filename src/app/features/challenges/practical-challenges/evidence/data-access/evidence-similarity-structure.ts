@@ -14,25 +14,33 @@ const isLetter = (char: string): boolean => /[\p{L}_$]/u.test(char);
 const isDigit = (char: string): boolean => /\d/.test(char);
 const isWordChar = (char: string): boolean => /[\p{L}\d_$]/u.test(char);
 
+/** Markup and style sheets: the comparison keeps their names and values, so only the exact text matches. */
+const LITERAL_EXTENSIONS: ReadonlySet<string> = new Set(['html', 'css', 'scss']);
+
 /**
  * What the comparison actually sees of a piece of code: names, texts and numbers collapse into `id`, `str` and
- * `num`, comments and spacing vanish, and keywords and symbols stay. Two snippets that differ in text but read
- * the same here are the ones it calls similar. It mirrors the backend tokenizer closely enough to explain a
- * match; the backend result is the one that counts.
+ * `num`, comments and spacing vanish, and keywords and symbols stay. Markup and style sheets keep their names,
+ * texts and numbers instead, as the comparison does. Two snippets that differ in text but read the same here are
+ * the ones it calls similar. It mirrors the backend tokenizer closely enough to explain a match; the backend
+ * result is the one that counts.
  * @param text the snippet
- * @param file the file it comes from, whose extension picks the comment style
- * @returns the normalized tokens
+ * @param file the file it comes from, whose extension picks the comment style and whether names are kept
+ * @returns the tokens
  */
 export function similarityTokens(text: string, file: string): readonly string[] {
   const extension = file.includes('.') ? file.slice(file.lastIndexOf('.') + 1).toLowerCase() : '';
   const hash = ['py', 'rb', 'sh'].includes(extension);
   const dash = extension === 'sql';
+  const literal = LITERAL_EXTENSIONS.has(extension);
   const tokens: string[] = [];
   let index = 0;
   while (index < text.length) {
     const char = text[index];
     if (/\s/.test(char)) {
       index += 1;
+    } else if (extension === 'html' && text.startsWith('<!--', index)) {
+      const end = text.indexOf('-->', index + 4);
+      index = end < 0 ? text.length : end + 3;
     } else if (
       (hash && char === '#') ||
       (dash && text.startsWith('--', index)) ||
@@ -46,16 +54,17 @@ export function similarityTokens(text: string, file: string): readonly string[] 
     } else if (char === '"' || char === "'" || char === '`') {
       let end = index + 1;
       while (end < text.length && text[end] !== char) end += text[end] === '\\' ? 2 : 1;
-      tokens.push('str');
+      tokens.push(literal ? text.slice(index, end + 1) : 'str');
       index = end + 1;
     } else if (isDigit(char)) {
+      const start = index;
       while (index < text.length && isWordChar(text[index])) index += 1;
-      tokens.push('num');
+      tokens.push(literal ? text.slice(start, index) : 'num');
     } else if (isLetter(char)) {
       const start = index;
       while (index < text.length && isWordChar(text[index])) index += 1;
       const word = text.slice(start, index).toLowerCase();
-      tokens.push(KEYWORDS.has(word) ? word : 'id');
+      tokens.push(literal || KEYWORDS.has(word) ? word : 'id');
     } else {
       tokens.push(char);
       index += 1;

@@ -3407,15 +3407,20 @@
           "noText": "O texto deste trecho não está disponível.",
           "lines": "{{ file }}, linhas {{ from }} a {{ to }}",
           "otherStudent": "Outro aluno do curso",
-          "matched": "O que coincide para o comparador (nomes, textos e números contam igual):"
+          "matched": "O que coincide para o comparador (no código, nomes, textos e números contam igual; em HTML e CSS, só o texto exato):",
+          "level": {
+            "MEDIUM": "Vale a pena olhar",
+            "HIGH": "Abrir primeiro"
+          }
         },
         "how": {
           "title": "O que realmente compara",
-          "normalized": "Antes de comparar, o código é normalizado: nomes de variáveis, textos e números contam como iguais, e comentários e formatação são ignorados.",
-          "structure": "O que sobra é a estrutura: palavras-chave e símbolos, como chaves, dois-pontos e ponto e vírgula. Por isso dois blocos podem parecer semelhantes mesmo com texto diferente, por exemplo duas listas de variáveis CSS.",
-          "starter": "O que veio no código inicial do desafio é descartado, porque todos o receberam.",
-          "score": "A porcentagem é a proporção de impressões dessa estrutura que as duas entregas têm em comum (coeficiente de Dice). Cada fragmento é uma zona onde coincidem.",
-          "limit": "Áreas de HTML e CSS costumam coincidir pela forma e não por cópia: leia o fragmento antes de dar peso. Não prova quem copiou de quem."
+          "normalized": "Antes de comparar, o código é normalizado: nomes de variáveis, textos e números contam como iguais, e comentários, formatação e imports são ignorados. HTML e CSS não são normalizados: neles só conta o texto exato.",
+          "structure": "Só contam os trechos longos que coincidem na mesma ordem, de umas três linhas ou mais. Coincidências curtas aparecem entre quaisquer duas soluções do mesmo exercício e não são contadas.",
+          "starter": "O que veio no código inicial que o aluno recebeu é descartado, assim como os arquivos que uma ferramenta escreve, como os testes de exemplo de um gerador ou as migrações.",
+          "common": "Também é ignorado o que boa parte do curso escreveu: se muitos alunos têm o mesmo trecho, é o que o exercício pede e não uma cópia.",
+          "score": "A porcentagem é a parte do código próprio da entrega menor que aparece na outra. A partir de 40 % vale a pena olhar e a partir de 70 % convém abri-la primeiro. Cada trecho é uma zona onde coincidem.",
+          "limit": "Não prova quem copiou de quem: as duas entregas podem vir de uma fonte comum, como um exemplo da disciplina. Leia os trechos antes de dar peso."
         }
       },
       "provenance": {

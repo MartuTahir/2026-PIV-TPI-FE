@@ -3407,15 +3407,20 @@
           "noText": "The text of this fragment is not available.",
           "lines": "{{ file }}, lines {{ from }} to {{ to }}",
           "otherStudent": "Another student of the course",
-          "matched": "What matches for the comparison (names, texts and numbers count the same):"
+          "matched": "What matches for the comparison (in code, names, texts and numbers count the same; in HTML and CSS, only the exact text):",
+          "level": {
+            "MEDIUM": "Worth a look",
+            "HIGH": "Open first"
+          }
         },
         "how": {
           "title": "What it really compares",
-          "normalized": "Before comparing, the code is normalized: variable names, strings and numbers count as the same, and comments and formatting are ignored.",
-          "structure": "What is left is the structure: keywords and symbols such as braces, colons and semicolons. That is why two blocks can look alike even when the text differs, for example two lists of CSS variables.",
-          "starter": "What came in the starter code of the challenge is dropped, because everyone received it.",
-          "score": "The percentage is the share of fingerprints of that structure that the two submissions have in common (Dice coefficient). Each fragment is a place where they coincide.",
-          "limit": "HTML and CSS areas often coincide by shape and not by copying: read the fragment before giving it weight. It does not prove who copied from whom."
+          "normalized": "Before comparing, the code is normalized: variable names, strings and numbers count as the same, and comments, formatting and imports are ignored. HTML and CSS are not normalized: there only the exact text counts.",
+          "structure": "Only long stretches that match in the same order count, about three lines or more. Short coincidences appear between any two solutions of the same exercise and are not counted.",
+          "starter": "What came in the starter code the student received is dropped, and so are the files a tool writes, such as the sample tests of a generator or migrations.",
+          "common": "What much of the course wrote is ignored too: when many students have the same stretch, it is what the exercise asks for, not a copy.",
+          "score": "The percentage is the share of the smaller submission's own code that appears in the other. From 40% it is worth a look and from 70% it should be opened first. Each fragment is a place where they coincide.",
+          "limit": "It does not prove who copied from whom: both submissions may come from a common source, such as an example from the course. Read the fragments before giving it weight."
         }
       },
       "provenance": {

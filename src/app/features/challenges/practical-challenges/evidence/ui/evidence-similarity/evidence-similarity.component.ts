@@ -133,6 +133,11 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
                         | t: { percent: percent(pair.score) }
                     }}
                   </generic-badge>
+                  @if (pair.level === 'MEDIUM' || pair.level === 'HIGH') {
+                    <generic-badge [tone]="pair.level === 'HIGH' ? 'danger' : 'warning'">
+                      {{ 'evidencePanel.integrity.similarity.pair.level.' + pair.level | t }}
+                    </generic-badge>
+                  }
                 </header>
                 <p class="similarity__meta">
                   {{
@@ -338,7 +343,14 @@ export class EvidenceSimilarityComponent {
   /** The course of the attempt, to put the name of the other student instead of an id. */
   readonly cohortId = input<string | null>(null);
 
-  protected readonly howKeys = ['normalized', 'structure', 'starter', 'score', 'limit'] as const;
+  protected readonly howKeys = [
+    'normalized',
+    'structure',
+    'starter',
+    'common',
+    'score',
+    'limit',
+  ] as const;
   private readonly students = inject(EvidenceStudentService);
 
   /** The students of the course by id; empty when the roster is not readable for this teacher. */
