@@ -141,6 +141,17 @@ describe('CoinGrantsAuditPanelComponent', () => {
     expect(params['course_id']).toBeUndefined();
   });
 
+  it('remembers the rows per page across reloads and asks that many rows', async () => {
+    entriesRequest().flush(PAGE);
+    await settle();
+
+    panel().setPageSize(50);
+    await settle();
+
+    expect(paramsOf(entriesRequest())['size']).toBe('50');
+    expect(localStorage.getItem('tpi.pageSize.admin.audit.coinGrants')).toBe('50');
+  });
+
   it('lists what Accounting answers', async () => {
     entriesRequest().flush(PAGE);
     await settle();
