@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { type Mock, vi } from 'vitest';
 
@@ -77,10 +78,102 @@ describe('LlmFunctionPolicyComponent', () => {
   it('offersTheThreeModesForAFunction', () => {
     const host = render('TUTOR');
 
-    expect(host.querySelectorAll('input[type="radio"][name="policy-mode-TUTOR"]').length).toBe(3);
-    expect(text(host)).toContain('La organización');
-    expect(text(host)).toContain('Solo con key del docente');
+    expect(host.querySelector('generic-segmented')).not.toBeNull();
+    expect(text(host)).toContain('Paga la organización.');
+    expect(text(host)).toContain('Organización');
+    expect(text(host)).toContain('Docente');
     expect(text(host)).toContain('Apagada');
+  });
+
+  it('theSegmentedControlChangesTheModeAndExplainsIt', () => {
+    const host = render('TUTOR');
+
+    fixture.debugElement
+      .query(By.css('generic-segmented'))
+      .triggerEventHandler('valueChange', 'OFF');
+    fixture.detectChanges();
+
+    expect(cmp.mode()).toBe('OFF');
+    expect(text(host)).toContain('Nadie puede usarla, ni con key propia.');
+  });
+
+  it('theFallbackSwitchShowsTheCapOnlyWhileItIsOn', () => {
+    const host = render('TUTOR');
+    expect(host.querySelector('.cap-row')).not.toBeNull();
+
+    fixture.debugElement
+      .query(By.css('generic-switch'))
+      .triggerEventHandler('checkedChange', false);
+    fixture.detectChanges();
+    expect(cmp.fallbackYes()).toBe(false);
+    expect(host.querySelector('.cap-row')).toBeNull();
+
+    cmp.onMode('OFF');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-switch')).toBeNull();
+  });
+
+  it('theReasonAppearsOnlyWithAChange', () => {
+    const host = render('TUTOR');
+    expect(host.querySelector('.reason-block')).toBeNull();
+
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    expect(host.querySelector('.reason-block')).not.toBeNull();
+
+    cmp.onMode('ORGANIZATION');
+    fixture.detectChanges();
+    expect(host.querySelector('.reason-block')).toBeNull();
+  });
+
+  it('theCalibrationNoteOnlyAppearsForTheTeacherMode', () => {
+    const host = render('EVALUATOR');
+    expect(text(host)).not.toContain('la calibración del curso corre');
+
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    expect(text(host)).toContain('la calibración del curso corre');
+  });
+
+  it('resetFormPutsTheStoredValuesBack', () => {
+    render('TUTOR');
+
+    cmp.onMode('OFF');
+    cmp.reason.set('Motivo');
+    expect(cmp.dirty()).toBe(true);
+
+    cmp.resetForm();
+
+    expect(cmp.dirty()).toBe(false);
+    expect(cmp.reason()).toBe('');
+  });
+
+  it('reportsTheOutcomeOfASaveSoTheDrawerCanSaveTheModelNext', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'OFF' })));
+    render('TUTOR');
+    const outcomes: boolean[] = [];
+    cmp.saveDone.subscribe(value => outcomes.push(value));
+
+    cmp.onMode('OFF');
+    cmp.reason.set('Motivo');
+    cmp.save();
+
+    expect(outcomes).toEqual([true]);
+  });
+
+  it('reportsARefusedSaveAsNotSaved', () => {
+    render('MODERATOR');
+    fixture.componentRef.setInput('confirmChange', () =>
+      of({ confirmed: false, acknowledgeDependents: false }),
+    );
+    const outcomes: boolean[] = [];
+    cmp.saveDone.subscribe(value => outcomes.push(value));
+
+    cmp.onMode('OFF');
+    cmp.reason.set('Motivo');
+    cmp.save();
+
+    expect(outcomes).toEqual([false]);
   });
 
   it('agentInheritsFromTheTutorAndHasNoSelector', () => {
@@ -131,12 +224,13 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Ahora');
     cmp.onMode('ORGANIZATION');
     fixture.detectChanges();
-    expect(text(host)).toContain('Volver a «La organización» rige de inmediato.');
+    expect(cmp.effectiveLine()).toBe('Rige de inmediato.');
   });
 
   it('refusesToSaveWithoutAReason', () => {
     const host = render('TUTOR');
 
+    cmp.onMode('OFF');
     cmp.save();
     fixture.detectChanges();
 
@@ -263,18 +357,15 @@ describe('LlmFunctionPolicyComponent', () => {
 
   it('loadsTheHistoryOnlyOnceItIsOpened', () => {
     const host = render('TUTOR');
-    const toggle = [...host.querySelectorAll('generic-button button')].find(b =>
-      b.textContent?.includes('Historial de cambios'),
-    ) as HTMLButtonElement;
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(cmp.historyOpen()).toBe(false);
     const when = models.policyHistoryResource.mock.calls[0][1];
     expect(when()).toBe(false);
 
-    toggle.click();
+    cmp.toggleHistory();
     fixture.detectChanges();
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(cmp.historyOpen()).toBe(true);
     expect(when()).toBe(true);
     expect(text(host)).toContain('Todavía no hay cambios registrados.');
   });

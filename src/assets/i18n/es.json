@@ -12317,8 +12317,8 @@
         "tutor": "Tutor",
         "agent": "Agente",
         "personalizedChallenge": "Desafíos personalizados",
-        "evaluator": "Evaluador Tutor",
-        "rag": "RAG",
+        "evaluator": "Evaluador de la conversación",
+        "rag": "Búsqueda en el material",
         "moderation": "Clasificador del tutor",
         "generator": "Generador teóricos",
         "authoring": "Generador prácticos",
@@ -14869,8 +14869,8 @@
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluador Tutor",
-          "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          "name": "Evaluador de la conversación",
+          "description": "Al cerrar un intento de práctico, pone nota a cómo trabajó el alumno con el tutor, según la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
         "PRACTICAL_GRADER": {
           "name": "Evaluador Práctico",
@@ -14893,8 +14893,8 @@
           "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
-          "name": "RAG",
-          "description": "Vectoriza los documentos del curso para que el tutor los encuentre (RAG)."
+          "name": "Búsqueda en el material",
+          "description": "Prepara los documentos del curso para que el tutor los encuentre."
         },
         "active": "Activo",
         "unsaved": "Sin guardar",
@@ -15007,7 +15007,9 @@
         "primaryModel": "Modelo principal",
         "noBackups": "Sin respaldos",
         "backupCountOne": "1 respaldo",
-        "backupCountMany": "{{ count }} respaldos"
+        "backupCountMany": "{{ count }} respaldos",
+        "modelBlock": "Modelo",
+        "cancel": "Cancelar"
       },
       "policy": {
         "title": "Modo de la función",
@@ -15054,15 +15056,17 @@
           "title": "Respaldo con la key de la organización",
           "yes": "Sí, usar la key de la organización como respaldo",
           "no": "No, cortar la función si la key del docente falla",
-          "help": "Rige en «La organización» y en «Solo con key del docente». Sin respaldo, si la key del docente falla la función se corta."
+          "help": "Rige en «La organización» y en «Solo con key del docente». Sin respaldo, si la key del docente falla la función se corta.",
+          "label": "Si la key del docente falla, usar la de la organización"
         },
         "cap": {
           "title": "Tope del respaldo",
-          "amount": "Tope en USD por curso",
+          "amount": "Tope por curso",
           "period": "Período del tope",
           "none": "Sin tope",
           "help": "Opcional. Al llegar al tope, el respaldo se corta hasta el próximo período.",
-          "invalid": "Ingresá un monto mayor a cero o dejá el tope vacío."
+          "invalid": "Ingresá un monto mayor a cero o dejá el tope vacío.",
+          "by": "por"
         },
         "period": {
           "MONTH": "Mes",
@@ -15070,8 +15074,8 @@
           "COURSE": "Todo el curso"
         },
         "hold": {
-          "label": "Horas de retención",
-          "help": "Cuánto esperan los trabajos asíncronos (correcciones) cuando no hay key ni respaldo. Pasado ese plazo pasan a corrección manual. Por defecto, 72.",
+          "label": "Correcciones en espera",
+          "help": "Pasado este plazo pasan a corrección manual (por defecto 72 h)",
           "invalid": "Ingresá un número entero de horas, mayor a cero."
         },
         "reason": {
@@ -15128,7 +15132,8 @@
           },
           "by": "Por {{ user }} el {{ date }}",
           "effective": "Rige desde el {{ date }}",
-          "reason": "Motivo: {{ reason }}"
+          "reason": "Motivo: {{ reason }}",
+          "open": "Ver historial"
         },
         "fallbackUsage": {
           "title": "Uso del respaldo de la organización",
@@ -15147,6 +15152,43 @@
           "empty": "No hubo uso de respaldo en el rango elegido.",
           "loadError": "No se pudo cargar el informe de uso del respaldo.",
           "capReached": "Tope alcanzado"
+        },
+        "segment": {
+          "label": "¿Quién paga?",
+          "ORGANIZATION": "Organización",
+          "TEACHER_KEY_ONLY": "Docente",
+          "OFF": "Apagada",
+          "line": {
+            "ORGANIZATION": "Paga la organización. Si un docente activa su key, se usa la suya.",
+            "TEACHER_KEY_ONLY": "Funciona solo en los cursos donde un docente activó su key.",
+            "OFF": "Nadie puede usarla, ni con key propia."
+          }
+        },
+        "short": {
+          "ORGANIZATION": "Organización",
+          "TEACHER_KEY_ONLY": "Key del docente",
+          "OFF": "Apagada"
+        },
+        "periodShort": {
+          "MONTH": "mes",
+          "WEEK": "semana",
+          "COURSE": "curso"
+        },
+        "status": {
+          "cap": "tope {{ amount }} USD/{{ period }}",
+          "noCap": "sin tope",
+          "fallbackYes": "respaldo sí",
+          "fallbackNo": "respaldo no",
+          "pending": "pasa a {{ mode }} el {{ date }}",
+          "pendingChip": "Pasa a {{ mode }} el {{ date }}",
+          "cardFallbackOrg": "respaldo org",
+          "cardNoFallback": "sin respaldo"
+        },
+        "advanced": "Avanzado",
+        "effectiveLine": {
+          "immediate": "Rige de inmediato.",
+          "immediateNotice": "Rige de inmediato. Los docentes reciben un aviso.",
+          "on": "Rige el {{ date }}. Los docentes reciben un aviso."
         }
       }
     },

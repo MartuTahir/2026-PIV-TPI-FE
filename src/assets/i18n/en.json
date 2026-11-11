@@ -12317,8 +12317,8 @@
         "tutor": "Tutor",
         "agent": "Agent",
         "personalizedChallenge": "Personalized challenges",
-        "evaluator": "Tutor evaluator",
-        "rag": "RAG",
+        "evaluator": "Conversation evaluator",
+        "rag": "Material search",
         "moderation": "Tutor classifier",
         "generator": "Theory generator",
         "authoring": "Practical generator",
@@ -14869,8 +14869,8 @@
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
-          "name": "Tutor evaluator",
-          "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
+          "name": "Conversation evaluator",
+          "description": "When a practical attempt closes, it grades how the student worked with the tutor, according to the rubric. A new model has to pass calibration before it is activated."
         },
         "PRACTICAL_GRADER": {
           "name": "Practical evaluator",
@@ -14893,8 +14893,8 @@
           "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
         },
         "EMBEDDING": {
-          "name": "RAG",
-          "description": "Vectorizes the course documents so the tutor can find them (RAG)."
+          "name": "Material search",
+          "description": "Prepares the course documents so the tutor can find them."
         },
         "active": "Active",
         "unsaved": "Unsaved",
@@ -15007,7 +15007,9 @@
         "primaryModel": "Primary model",
         "noBackups": "No backups",
         "backupCountOne": "1 backup",
-        "backupCountMany": "{{ count }} backups"
+        "backupCountMany": "{{ count }} backups",
+        "modelBlock": "Model",
+        "cancel": "Cancel"
       },
       "policy": {
         "title": "Function mode",
@@ -15054,15 +15056,17 @@
           "title": "Backup with the organization key",
           "yes": "Yes, use the organization's key as a backup",
           "no": "No, stop the function if the teacher's key fails",
-          "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops."
+          "help": "It applies in \"Organization\" and in \"Teacher key only\". Without a backup, if the teacher key fails the function stops.",
+          "label": "If the teacher key fails, use the organization key"
         },
         "cap": {
           "title": "Backup cap",
-          "amount": "Cap in USD per course",
+          "amount": "Cap per course",
           "period": "Cap period",
           "none": "No cap",
           "help": "Optional. When the cap is reached, the backup stops until the next period.",
-          "invalid": "Enter an amount greater than zero or leave the cap empty."
+          "invalid": "Enter an amount greater than zero or leave the cap empty.",
+          "by": "per"
         },
         "period": {
           "MONTH": "Month",
@@ -15070,8 +15074,8 @@
           "COURSE": "Whole course"
         },
         "hold": {
-          "label": "Hold hours",
-          "help": "How long asynchronous jobs (gradings) wait when there is no key or backup. After that they go to manual grading. 72 by default.",
+          "label": "Corrections on hold",
+          "help": "After this period they go to manual grading (72 h by default)",
           "invalid": "Enter a whole number of hours, greater than zero."
         },
         "reason": {
@@ -15128,7 +15132,8 @@
           },
           "by": "By {{ user }} on {{ date }}",
           "effective": "Effective from {{ date }}",
-          "reason": "Reason: {{ reason }}"
+          "reason": "Reason: {{ reason }}",
+          "open": "View history"
         },
         "fallbackUsage": {
           "title": "Organization backup usage",
@@ -15147,6 +15152,43 @@
           "empty": "There was no backup usage in the chosen range.",
           "loadError": "The backup usage report could not be loaded.",
           "capReached": "Cap reached"
+        },
+        "segment": {
+          "label": "Who pays?",
+          "ORGANIZATION": "Organization",
+          "TEACHER_KEY_ONLY": "Teacher",
+          "OFF": "Off",
+          "line": {
+            "ORGANIZATION": "The organization pays. If a teacher activates their key, theirs is used.",
+            "TEACHER_KEY_ONLY": "It only works in the courses where a teacher activated their key.",
+            "OFF": "Nobody can use it, not even with their own key."
+          }
+        },
+        "short": {
+          "ORGANIZATION": "Organization",
+          "TEACHER_KEY_ONLY": "Teacher key",
+          "OFF": "Off"
+        },
+        "periodShort": {
+          "MONTH": "month",
+          "WEEK": "week",
+          "COURSE": "course"
+        },
+        "status": {
+          "cap": "cap {{ amount }} USD/{{ period }}",
+          "noCap": "no cap",
+          "fallbackYes": "fallback yes",
+          "fallbackNo": "fallback no",
+          "pending": "changes to {{ mode }} on {{ date }}",
+          "pendingChip": "Changes to {{ mode }} on {{ date }}",
+          "cardFallbackOrg": "organization fallback",
+          "cardNoFallback": "no fallback"
+        },
+        "advanced": "Advanced",
+        "effectiveLine": {
+          "immediate": "Takes effect immediately.",
+          "immediateNotice": "Takes effect immediately. The teachers get a notice.",
+          "on": "Takes effect on {{ date }}. The teachers get a notice."
         }
       }
     },

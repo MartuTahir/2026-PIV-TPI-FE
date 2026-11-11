@@ -702,3 +702,44 @@ generic-select {
 .inherit-note {
   margin: var(--space-2) 0 0;
 }
+
+/* The mode of the function, as text with an icon, under the model of a platform card. */
+.policy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.policy-badge {
+  max-width: 100%;
+}
+
+/* The function is off: its model is still named, but it reads as not in use. */
+.model-row.dimmed .model-name,
+.model-row.dimmed .provider-badge {
+  color: var(--tpi-text-secondary);
+  opacity: 0.7;
+}
+
+/* One line in the drawer, under the title: mode, fallback and cap as they are saved. */
+.policy-status-line {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.history-btn {
+  margin-inline-start: auto;
+}
+
+/* The model block: the model in use and the one to switch to, one section. */
+.model-block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.block-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+}

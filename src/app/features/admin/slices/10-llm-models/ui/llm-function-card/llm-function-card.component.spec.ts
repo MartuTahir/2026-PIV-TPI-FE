@@ -825,7 +825,7 @@ describe('LlmFunctionCardComponent', () => {
     it('showsThePolicySectionInTheDrawerWhenThePanelHandsOverThePolicy', () => {
       renderPolicy({ policy: POLICY });
 
-      expect(body()).toContain('Modo de la función');
+      expect(body()).toContain('Paga la organización.');
       expect(document.querySelector('app-llm-function-policy')).not.toBeNull();
     });
 
@@ -844,7 +844,7 @@ describe('LlmFunctionCardComponent', () => {
     it('hidesThePolicyWithoutManageAiModels', () => {
       renderPolicy({ policy: POLICY }, false);
 
-      expect(body()).not.toContain('Modo de la función');
+      expect(body()).not.toContain('Paga la organización.');
     });
 
     it('savingOpensTheImpactDialogAndSavesWithTheAcknowledgement', () => {
@@ -897,6 +897,121 @@ describe('LlmFunctionCardComponent', () => {
       dialogButton('Guardar el cambio')!.click();
 
       expect(results).toEqual([{ confirmed: true, acknowledgeDependents: false }]);
+    });
+
+    it('theDrawerReadsStatusThenModelThenWhoPays', () => {
+      renderPolicy({ policy: POLICY });
+      const status = document.querySelector('.policy-status-line');
+      const model = document.querySelector('.model-block');
+      const policy = document.querySelector('app-llm-function-policy');
+
+      expect(status?.textContent?.trim()).toBe('Organización · respaldo sí · sin tope');
+      expect(
+        status && model && status.compareDocumentPosition(model) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        model && policy && model.compareDocumentPosition(policy) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('theHistoryButtonSitsOnTheDrawerTitle', () => {
+      renderPolicy({ policy: POLICY });
+      const button = document.querySelector('.history-btn');
+
+      expect(button?.textContent?.trim()).toBe('Ver historial');
+      expect(document.querySelector('.drawer-title-row')?.contains(button ?? null)).toBe(true);
+    });
+
+    it('theSaveIsOffWithoutChangesAndOnWithOne', () => {
+      renderPolicy({ policy: POLICY });
+      const saveButton = (): HTMLButtonElement | undefined =>
+        Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+          b => b.textContent?.trim() === 'Guardar',
+        );
+
+      expect(saveButton()?.disabled).toBe(true);
+
+      policySection().onMode('OFF');
+      fixture.detectChanges();
+
+      expect(saveButton()?.disabled).toBe(false);
+    });
+
+    it('theDrawerSavesThePolicyAndClosesWhenOnlyThePolicyChanged', () => {
+      renderPolicy({ policy: POLICY });
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Sin presupuesto');
+
+      card.save();
+      TestBed.inject(ApplicationRef).tick();
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(savePolicy).toHaveBeenCalledTimes(1);
+      expect(card.drawerOpen()).toBe(false);
+    });
+
+    it('theModelWaitsForThePolicyWhenBothChanged', () => {
+      renderPolicy({ policy: POLICY });
+      const order: string[] = [];
+      savePolicy.mockImplementation(() => {
+        order.push('policy');
+        return of({ ...POLICY });
+      });
+      card.saveRequested.subscribe(() => order.push('model'));
+      card.pick(0, CHOICES[0].ref);
+      const section = policySection();
+      section.onMode('OFF');
+      section.reason.set('Motivo');
+
+      card.save();
+      TestBed.inject(ApplicationRef).tick();
+      expect(order).toEqual([]);
+
+      dialogButton('Guardar el cambio')!.click();
+
+      expect(order).toEqual(['policy', 'model']);
+    });
+
+    it('aCardSaysItsModeInWordsWithTheCapAndNoFallback', () => {
+      const host = renderPolicy({
+        policy: {
+          ...POLICY,
+          mode: 'TEACHER_KEY_ONLY',
+          fallbackToOrganization: false,
+          fallbackCapUsd: 50,
+          fallbackCapPeriod: 'WEEK',
+        },
+      });
+
+      expect(text(host)).toContain('Key del docente · sin respaldo · tope 50 USD/semana');
+    });
+
+    it('anOffFunctionSaysOffAndDimsItsModel', () => {
+      const host = renderPolicy({
+        policy: { ...POLICY, mode: 'OFF', fallbackToOrganization: false },
+      });
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('Apagada');
+      expect(host.querySelector('.model-row.dimmed')).not.toBeNull();
+    });
+
+    it('aScheduledChangeAddsAChipWithItsDate', () => {
+      const host = renderPolicy({
+        policy: {
+          ...POLICY,
+          pendingMode: 'OFF',
+          pendingEffectiveAt: '2026-11-18T12:00:00Z',
+        },
+      });
+
+      expect(text(host)).toContain('Pasa a Apagada el 18/11');
+    });
+
+    it('aFunctionWithoutAPolicySaysOrganization', () => {
+      const host = render('TUTOR');
+
+      expect(host.querySelector('.policy-line')?.textContent).toContain('Organización');
     });
   });
 });

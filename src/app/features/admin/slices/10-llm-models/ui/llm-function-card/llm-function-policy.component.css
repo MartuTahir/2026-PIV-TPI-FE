@@ -9,13 +9,6 @@
   border-top: 1px solid var(--tpi-border);
 }
 
-.policy-title {
-  margin: 0;
-  font-size: var(--fs-h3);
-  color: var(--tpi-text);
-}
-
-.policy-lede,
 .policy-meta,
 .policy-help,
 .pending-body,
@@ -30,15 +23,26 @@
   gap: var(--space-2);
 }
 
-.policy-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--space-3);
+/* The cap reads as one line: amount, "por", period. Wraps only on narrow drawers. */
+.cap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
 }
 
-.policy-actions {
-  display: flex;
-  justify-content: flex-end;
+.cap-by {
+  padding-bottom: var(--space-2);
+  color: var(--tpi-text-secondary);
+}
+
+.reason-block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.effective-line {
+  margin: 0;
 }
 
 .policy-history {

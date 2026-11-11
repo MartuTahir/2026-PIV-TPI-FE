@@ -36,6 +36,7 @@ describe('LlmModelsPageComponent', () => {
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
             overridesResource: resource,
+            policiesResource: resource,
             courseAssignmentsResource: resource,
             courseDeploymentsResource: resource,
           },

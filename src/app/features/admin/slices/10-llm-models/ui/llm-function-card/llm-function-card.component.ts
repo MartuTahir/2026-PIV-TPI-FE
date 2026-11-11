@@ -20,6 +20,7 @@ import {
   output,
   signal,
   TemplateRef,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -62,6 +63,12 @@ import {
 } from '../llm-chat-probe/llm-chat-probe.component';
 import { openFunctionPolicyImpactDialog } from '../function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionPolicyComponent, PolicyChangeDecision } from './llm-function-policy.component';
+import {
+  cardBadge,
+  drawerStatus,
+  PolicyBadge,
+  summarizePolicy,
+} from './llm-function-policy-summary';
 
 const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
   TUTOR: 'tutor',
@@ -210,6 +217,10 @@ export class LlmFunctionCardComponent {
   readonly drawerHelpOpen = signal(false);
   readonly pipelineHelpOpen = signal(false);
   readonly saving = signal(false);
+  /** The policy is being saved: the model waits for it (the policy goes first). */
+  readonly policySaving = signal(false);
+  /** The policy section of the drawer: its form is read and saved from here. */
+  readonly policyForm = viewChild(LlmFunctionPolicyComponent);
 
   /**
    * The only point the impact dialog plugs into: asked before a policy is saved.
@@ -289,6 +300,35 @@ export class LlmFunctionCardComponent {
 
   readonly dirty = computed(() => !sameDraft(this.draft(), this.savedValue()));
 
+  /** The policy form has a change that is not stored yet. */
+  readonly policyDirty = computed(() => this.policyForm()?.dirty() ?? false);
+  /** Either the model or the policy has a change: the drawer asks before it closes. */
+  readonly hasChanges = computed(() => this.dirty() || this.policyDirty());
+  /** The one Save of the drawer: the policy first, then the model. */
+  readonly canSave = computed(
+    () =>
+      this.hasChanges() &&
+      !this.busy() &&
+      !this.saving() &&
+      !this.policySaving() &&
+      !(this.dirty() && this.problem() !== null),
+  );
+
+  /** The stored policy, read as a summary for the card line and the drawer status. */
+  readonly policySummary = computed(() => summarizePolicy(this.policy()));
+  private readonly translate = (key: string, params?: Record<string, string | number>): string =>
+    this.i18n.t(key, params);
+  /** The card line: the mode, the fallback and the cap, with the scheduled change as a chip. */
+  readonly policyBadge = computed<PolicyBadge>(() =>
+    cardBadge(this.policySummary(), this.translate),
+  );
+  /** The drawer's status line: "Organización · respaldo sí · sin tope". */
+  readonly policyLine = computed(() => drawerStatus(this.policySummary(), this.translate));
+  /** The history button sits on the title, for whoever manages the policy and is not the Agent. */
+  readonly showHistoryButton = computed(
+    () => this.showPolicy() && this.key() !== 'AGENT' && !!this.policyForm()?.canManage(),
+  );
+
   readonly problem = computed(() => {
     const draft = this.draft();
     if (!draft.principal) {
@@ -365,7 +405,7 @@ export class LlmFunctionCardComponent {
   });
 
   readonly saveLabel = computed(() => {
-    if (this.busy()) {
+    if (this.busy() || this.policySaving()) {
       return this.i18n.t('admin.llm.functions.saving');
     }
     return this.i18n.t(
@@ -628,7 +668,7 @@ export class LlmFunctionCardComponent {
    * changes that were not saved, so they are never dropped without a word.
    */
   requestClose(): void {
-    if (!this.busy() && !this.saving() && this.dirty()) {
+    if (!this.busy() && !this.saving() && !this.policySaving() && this.hasChanges()) {
       // The kit drawer closes itself on X, Esc and the backdrop: it stays for the question.
       this.drawerOpen.set(true);
       this.confirmingDiscard.set(true);
@@ -676,13 +716,45 @@ export class LlmFunctionCardComponent {
   discard(): void {
     this.draft.set(this.savedValue());
     this.customizing.set(false);
+    this.policyForm()?.resetForm();
   }
 
+  /**
+   * The drawer's one Save. A changed policy goes first: its impact dialog may refuse, and then the
+   * model waits. The model is saved (`saveRequested`) once the policy is stored, if it changed too.
+   */
   save(): void {
-    if (!this.problem() && !this.busy()) {
+    if (!this.canSave()) {
+      return;
+    }
+    const form = this.policyForm();
+    if (this.policyDirty() && form) {
+      this.policySaving.set(true);
+      form.save();
+      return;
+    }
+    this.saving.set(true);
+    this.saveRequested.emit(this.draft());
+  }
+
+  /**
+   * The end of the policy save: `saved` is false when the policy was not stored, which keeps the
+   * drawer open with its changes. Otherwise the model goes next, or the drawer closes when only the
+   * policy changed.
+   *
+   * @param saved whether the policy was stored
+   */
+  onPolicySaveDone(saved: boolean): void {
+    this.policySaving.set(false);
+    if (!saved) {
+      return;
+    }
+    if (this.dirty() && !this.problem()) {
       this.saving.set(true);
       this.saveRequested.emit(this.draft());
+      return;
     }
+    this.closeDrawer();
   }
 
   personalize(): void {
