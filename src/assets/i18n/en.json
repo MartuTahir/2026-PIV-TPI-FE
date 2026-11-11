@@ -117,6 +117,11 @@
       "action": "Back to start"
     },
     "byCode": {
+      "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "The save is still in progress. Wait a few seconds and try again.",
+      "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "That save operation was already sent with different content. Reload the template and save again.",
+      "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "A previous save with this operation did not finish successfully. Reload the template and save again.",
+      "GRADING_COMPONENT_STACK_REQUIRED": "A component selected for grading has no stack, so it would run a different language than the challenge. Choose a stack for that component and try again.",
+      "GRADING_COMPONENT_STACKS_NOT_DISPATCHED": "While components use different profiles, grading does not yet send a stack per component. Use the same profile in every selected component or leave only one selected.",
       "PAYLOAD_TOO_LARGE": "What you sent exceeds the maximum allowed size. Reduce it and try again.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
@@ -29325,12 +29330,20 @@
         "stackUnavailable": "The chosen stack is not available right now, so this component cannot be generated. It cannot be fixed from this dialog: try again later or choose another stack.",
         "multiServiceUnavailable": "This composition already has another HTTP service, and the component you are adding would be one too. Remove the second service or change its function, then try again.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
+        "rootMoved": "The original project was moved to its own folder so the new component can sit next to it. Review the moved files and save to apply the change.",
+        "rootMoveUnsaved": "Some files of the original project have no saved content yet, so the project cannot be moved. Save your draft first and add the component again.",
+        "rootPathConflict": "The original project cannot move to its own folder because that folder already exists. Rename or remove it and try again.",
+        "gradingStackRequired": "A component selected for grading has no stack, so it would run a different language than the challenge. Your draft was not changed; choose a stack for that component and try again.",
+        "gradingStacksNotDispatched": "The components use different profiles and grading does not yet send a stack per component. Your draft was not changed; use the same profile in the selected components or leave only one selected.",
+        "gradingRejected": "Adding this component would leave the grading setup invalid. Your draft was not changed; review the grading file and try again.",
+        "compositionRejected": "Adding this component would leave the composition invalid. Your draft was not changed; check the values and try again.",
         "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
         "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
         "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
       },
       "warnings": {
         "componentNotSelected": "Component “{{ component }}” was added, but it is not selected for evaluation, so it does not score. You can still save.",
+        "rootMoveBinaryLeft": "Some binary files of the original project were not moved and stayed in place. Review them before saving.",
         "generic": "Component “{{ component }}” was added with a warning. You can still save."
       }
     },
@@ -29340,6 +29353,7 @@
       "unknownComponent": "a selected component"
     },
     "validatingSave": "Validating and saving…",
+    "retryingSave": "Retrying the save…",
     "commitMessageLabel": "Commit message (required)",
     "commitMessageRequired": "Write a message for the commit.",
     "send": "Send",
