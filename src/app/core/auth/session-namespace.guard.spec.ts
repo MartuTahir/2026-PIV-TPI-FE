@@ -229,4 +229,21 @@ describe('session namespace navigation (#2366)', () => {
     expect(store.isAuthenticated()).toBe(true);
     expect(store.sessionHint('organization')).toBe('signed-in');
   });
+
+  it('keeps the platform hint when organization refresh discovers a suspended account', async () => {
+    localStorage.setItem('fu-session-hint:organization', '1');
+    localStorage.setItem('fu-session-hint:platform', '1');
+    await router.navigateByUrl('/platform/login');
+    const navigation = router.navigateByUrl('/o/academy/dashboard');
+    await Promise.resolve();
+    await Promise.resolve();
+    http.expectOne(API.me).flush({}, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne(API.refresh).flush({ expiresIn: 900 });
+    http.expectOne(API.me).flush({ ...organizationMe, accountStatus: 'SUSPENDED' });
+    await navigation;
+    expect(router.url).toContain('/o/academy/login');
+    expect(store.isAuthenticated()).toBe(false);
+    expect(store.sessionHint('organization')).toBe('signed-out');
+    expect(store.sessionHint('platform')).toBe('signed-in');
+  });
 });

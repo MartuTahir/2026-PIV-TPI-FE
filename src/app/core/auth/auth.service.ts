@@ -282,7 +282,7 @@ export class AuthService {
         // The backend refuses tokens to a suspended account, but `GET /me` skips the account gate:
         // a suspension landing right after the token is never stored as a session.
         if (me.accountStatus === 'SUSPENDED') {
-          this.clearLocalSession();
+          this.clearLocalSession({ namespace: options.namespace });
           return throwError(
             () =>
               new ApiError(
