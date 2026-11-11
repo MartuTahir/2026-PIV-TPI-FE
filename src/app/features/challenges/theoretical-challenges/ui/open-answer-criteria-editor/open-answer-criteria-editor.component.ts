@@ -36,11 +36,11 @@ import {
   weightsSumHundredths,
 } from '../../data-access/open-answer-criteria.rules';
 import {
-  formatWeight as formatChoiceWeight,
-  round2,
-  splitExactly,
-  weightChoices,
-} from '../../data-access/weight-choices';
+  criterionWeightChoices,
+  roundCriterionWeight,
+  splitCriterionWeights,
+} from '../../data-access/criterion-weights';
+import { formatWeight as formatChoiceWeight } from '../../data-access/weight-choices';
 import {
   MAX_CRITERIA,
   MAX_GRADING_INSTRUCTIONS_LENGTH,
@@ -125,9 +125,7 @@ export class OpenAnswerCriteriaEditorComponent {
 
   /** The shares every weight select offers: one per row, above 0, the same for each row. */
   private readonly weightValues = computed(() =>
-    weightChoices({ rows: this.criteria().length, allowNegative: false, current: null }).filter(
-      value => value > 0,
-    ),
+    criterionWeightChoices({ rows: this.criteria().length, current: null }),
   );
   private readonly weightBaseOptions = computed(() => this.weightValues().map(weightOption));
 
@@ -206,16 +204,12 @@ export class OpenAnswerCriteriaEditorComponent {
    * @returns the options of the select, without 0 (a criterion weighs more than 0)
    */
   weightOptions(weight: number): GenericSelectOption[] {
-    if (!Number.isFinite(weight) || this.weightValues().includes(round2(weight))) {
+    if (!Number.isFinite(weight) || this.weightValues().includes(roundCriterionWeight(weight))) {
       return this.weightBaseOptions();
     }
-    return weightChoices({
-      rows: this.criteria().length,
-      allowNegative: false,
-      current: weight,
-    })
-      .filter(value => value > 0)
-      .map(weightOption);
+    return criterionWeightChoices({ rows: this.criteria().length, current: weight }).map(
+      weightOption,
+    );
   }
 
   /** Adds a row (the first one when the rubric had none), with the weight still missing. */
@@ -235,7 +229,7 @@ export class OpenAnswerCriteriaEditorComponent {
     if (rows.length === 0) {
       return;
     }
-    const shares = splitExactly(rows.length);
+    const shares = splitCriterionWeights(rows.length);
     this.write(rows.map((row, i) => ({ ...row, weight: shares[i] })));
   }
 

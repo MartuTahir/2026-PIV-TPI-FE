@@ -198,7 +198,12 @@ describe('practical-challenge wire contract (snake_case)', () => {
     expect(syncRequest.request.urlWithParams).toBe(
       '/api/practical-challenge/challenges/challenge-1/template/sync',
     );
-    expect(syncRequest.request.body).toEqual({
+    const sentBody = syncRequest.request.body as Record<string, unknown>;
+    // Every save carries its own idempotency key, repeated verbatim if the save is repeated.
+    expect(typeof sentBody['operation_id']).toBe('string');
+    expect((sentBody['operation_id'] as string).length).toBeGreaterThan(0);
+    const { operation_id: _operationId, ...withoutOperation } = sentBody;
+    expect(withoutOperation).toEqual({
       files: [{ path: 'a.java', content: 'x' }],
       deleted_paths: ['old.java'],
       expected_refs: [
@@ -207,7 +212,6 @@ describe('practical-challenge wire contract (snake_case)', () => {
       ],
       commit_message: 'Fix the starter',
     });
-    const sentBody = syncRequest.request.body as Record<string, unknown>;
     expect('commitMessage' in sentBody).toBe(false);
     expect('message' in sentBody).toBe(false);
     syncRequest.flush({

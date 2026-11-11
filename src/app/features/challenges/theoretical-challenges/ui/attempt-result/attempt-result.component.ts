@@ -32,6 +32,14 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
     @if (notice(); as current) {
       <generic-callout [tone]="current.tone" [title]="current.title">
         <p>{{ current.message }}</p>
+        @if (reviewCounts(); as counts) {
+          @if (counts.score) {
+            <p class="review-counts">{{ counts.score }}</p>
+          }
+          @if (counts.pending) {
+            <p class="review-counts">{{ counts.pending }}</p>
+          }
+        }
       </generic-callout>
     }
   `,
@@ -49,6 +57,35 @@ export class AttemptResultComponent {
    * not wait for the student: the notice says the engine hands in or closes the attempt.
    */
   readonly onTimeLimit = input<StudentContent['onTimeLimit']>(null);
+
+  /**
+   * For an attempt under review, the same count the arcade's finish sign gives (`arcadeWalkway`
+   * keys): the closed answers graded right, and the open ones the professor still grades. A
+   * question awaiting the professor has no points yet; the others count as closed.
+   */
+  readonly reviewCounts = computed(() => {
+    this.i18n.lang();
+    const result = this.result();
+    if (result.status !== 'UNDER_REVIEW') return null;
+    const closed = result.items.filter(item => item.pointsObtained !== null);
+    const pending = result.items.length - closed.length;
+    const correct = closed.filter(
+      item => item.pointsPossible > 0 && (item.pointsObtained ?? 0) >= item.pointsPossible,
+    ).length;
+    return {
+      score:
+        closed.length > 0
+          ? this.i18n.t('arcadeWalkway.finishScore', { correct, total: closed.length })
+          : null,
+      pending:
+        pending > 0
+          ? this.i18n.t(
+              pending === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany',
+              { count: pending },
+            )
+          : null,
+    };
+  });
 
   /** The notice of a state without a grade, or null when there is none to show. */
   readonly notice = computed(() => {

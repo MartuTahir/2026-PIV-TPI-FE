@@ -3143,6 +3143,15 @@ describe('ArcadeWalkwayComponent', () => {
         expect(bubbles(host)).toContain('…');
       });
 
+      it('gives the status line the same count as the sign, not the total with the open answer (H-26)', () => {
+        const host = renderUnderReview();
+
+        expect(host.querySelector('.tour-status')?.textContent).toContain(
+          '¡Cuestionario entregado! 1 de 2 correctas. Falta corregir 1 respuesta abierta',
+        );
+        expect(host.querySelector('.tour-status')?.textContent).not.toContain('1 de 3');
+      });
+
       it('always offers the way out: the course when the attempt knows it, else the home', () => {
         const without = renderUnderReview(false);
         expect(without.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');

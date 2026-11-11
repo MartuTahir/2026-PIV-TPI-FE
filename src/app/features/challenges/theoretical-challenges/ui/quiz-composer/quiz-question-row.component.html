@@ -47,6 +47,10 @@
     @if (customOpen()) {
       <div #customField class="points-custom" (focusout)="onCustomFocusOut()">
         <generic-input
+          #customField
+          (keydown.enter)="confirmCustom()"
+          (keydown.escape)="cancelCustom()"
+          (focusout)="onCustomFocusOut()"
           [label]="'myQuiz.composer.customPointsLabel' | t"
           [(value)]="customDraft"
           [error]="customError()"

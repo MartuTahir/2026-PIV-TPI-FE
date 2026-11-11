@@ -271,14 +271,14 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       runUntil(() => walkway.confirmingExit());
     };
 
-    it('warns how many questions are left without an answer', () => {
+    it('warns that nothing was answered when the student reaches the door with no answers', () => {
       render('FREE');
       reachTheDoor();
       fixture.detectChanges();
 
       const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
       expect(walkway.pendingCount()).toBe(3);
-      expect(text).toContain('Te faltan 3 preguntas por responder.');
+      expect(text).toContain('No respondiste ninguna pregunta.');
     });
 
     it('goes back to the first question left without an answer when the student keeps playing', () => {

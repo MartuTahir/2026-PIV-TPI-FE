@@ -104,7 +104,7 @@ describe('ComponentAddStore', () => {
         { ref: 'refs/heads/main', sha: 'a'.repeat(40) },
         { ref: 'refs/heads/tests', sha: ZERO },
       ],
-      draft: { paths: ['Main.java'] },
+      draft: { paths: ['Main.java'], files: [{ path: 'Main.java', content: 'class Main {}' }] },
     });
     request.flush({
       status: 'PROPOSED',
@@ -212,7 +212,7 @@ describe('ComponentAddStore', () => {
     expect(request.request.body).toEqual({
       expected_refs: [{ ref: 'refs/heads/main', sha: 'a'.repeat(40) }],
       intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
-      draft: { paths: ['Main.java'] },
+      draft: { paths: ['Main.java'], files: [{ path: 'Main.java', content: 'class Main {}' }] },
       stack_id: 'java-spring-boot-h2',
       include_examples: true,
     });
@@ -229,7 +229,7 @@ describe('ComponentAddStore', () => {
     expect(body).toEqual({
       expected_refs: [],
       intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
-      draft: { paths: [] },
+      draft: { paths: [], files: [] },
     });
     expect('stack_id' in body).toBe(false);
     expect('include_examples' in body).toBe(false);

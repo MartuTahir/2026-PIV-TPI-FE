@@ -10,6 +10,7 @@ import {
   reportExportFileName,
   reportExportFileStamp,
   reportExportLabel,
+  reportExportLabelKey,
   requiresCourse,
 } from './report-export.models';
 
@@ -60,6 +61,11 @@ describe('report-export.models', () => {
     expect(reportExportLabel('STUDENTS_AT_RISK')).toBe('Alumnos en riesgo');
     expect(reportExportLabel('DYNAMIC_METRICS')).toBe('Métricas dinámicas');
     expect(reportExportLabel('PARAMETERS_AUDIT')).toBe('Auditoría de parámetros');
+  });
+
+  it('names the period report, which the export screen does not offer', () => {
+    expect(REPORT_EXPORT_OPTIONS.map(option => option.type)).not.toContain('ORGANIZATION_SUMMARY');
+    expect(reportExportLabelKey('ORGANIZATION_SUMMARY')).toBe('admin.settings.periodReport.title');
   });
 
   it('does not offer the AI consumption report, which the backend rejects with 501', () => {

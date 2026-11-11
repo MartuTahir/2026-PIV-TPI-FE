@@ -100,3 +100,10 @@ app-count-field .note {
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text-secondary);
 }
+
+/* The notice of a count that was not taken as typed: a line of its own under the stepper. */
+app-count-field .notice {
+  flex-basis: 100%;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}

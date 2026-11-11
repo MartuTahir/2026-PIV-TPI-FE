@@ -107,7 +107,7 @@ describe('AttemptSummaryComponent', () => {
     it('shows the grade with two decimals and how many questions were right', () => {
       const host = render(GRADED, PASSED);
 
-      expect(text(host)).toContain('Nota original del intento: 75,00 / 100');
+      expect(text(host)).toContain('Nota del intento: 75,00 / 100');
       expect(text(host)).toContain('3 de 4 preguntas correctas (75%)');
     });
 
@@ -159,17 +159,17 @@ describe('AttemptSummaryComponent', () => {
       );
 
       expect(grouped).toEqual([
-        'Nota original del intento: 75,00 / 100',
+        'Nota del intento: 75,00 / 100',
         '3 de 4 preguntas correctas (75%)',
         'Tiempo: 12 min 34 s',
       ]);
-      // "Nota original del intento:" (with its value) and "Tiempo:" stand out in bold, each label apart from its value.
+      // "Nota del intento:" (with its value) and "Tiempo:" stand out in bold, each label apart from its value.
       const labels = Array.from(host.querySelectorAll('.column.attempt > p .label')).map(label =>
         label.textContent?.trim(),
       );
-      expect(labels).toEqual(['Nota original del intento:', 'Tiempo:']);
+      expect(labels).toEqual(['Nota del intento:', 'Tiempo:']);
       expect(host.querySelector('.grade strong')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'Nota original del intento: 75,00',
+        'Nota del intento: 75,00',
       );
       expect(host.querySelector('.time strong')?.textContent?.trim()).toBe('Tiempo:');
       // The delivery date stays last.
@@ -186,9 +186,7 @@ describe('AttemptSummaryComponent', () => {
     it('shows the grade over the top of its scale, as a grade and not as points', () => {
       const grade = render(GRADED, PASSED).querySelector('.grade');
 
-      expect(grade?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'Nota original del intento: 75,00 / 100',
-      );
+      expect(grade?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Nota del intento: 75,00 / 100');
       expect(grade?.textContent).not.toContain('pts');
     });
 
@@ -242,7 +240,7 @@ describe('AttemptSummaryComponent', () => {
     it('keeps the grade and the delivery time of the result when the settlement timed out', () => {
       const host = render(GRADED, { kind: 'timeout' });
 
-      expect(text(host)).toContain('Nota original del intento: 75,00 / 100');
+      expect(text(host)).toContain('Nota del intento: 75,00 / 100');
       expect(text(host)).toContain('<2026-10-27T09:58:00Z>');
       expect(host.querySelector('.head generic-badge')).toBeNull();
     });
@@ -285,7 +283,7 @@ describe('AttemptSummaryComponent', () => {
       const host = render(GRADED, null);
 
       expect(host.querySelector('app-attempt-reward')).toBeNull();
-      expect(text(host)).toContain('Nota original del intento');
+      expect(text(host)).toContain('Nota del intento');
     });
 
     it('shows the processing state next to the grade while the rewards are calculated', () => {
@@ -327,20 +325,18 @@ describe('AttemptSummaryComponent', () => {
 
   describe('grade scale of 10 (HU71)', () => {
     it('shows the grade divided by 10', () => {
-      expect(text(render({ ...GRADED, gradeScale: 10 }))).toContain(
-        'Nota original del intento: 7,50 / 10',
-      );
+      expect(text(render({ ...GRADED, gradeScale: 10 }))).toContain('Nota del intento: 7,50 / 10');
     });
 
     it('rounds 87,55 up to 8,76', () => {
       expect(text(render({ ...GRADED, grade: 87.55, gradeScale: 10 }))).toContain(
-        'Nota original del intento: 8,76 / 10',
+        'Nota del intento: 8,76 / 10',
       );
     });
 
     it('stays on 100 when the result carries no scale', () => {
       expect(text(render({ ...GRADED, gradeScale: undefined }))).toContain(
-        'Nota original del intento: 75,00 / 100',
+        'Nota del intento: 75,00 / 100',
       );
     });
   });
@@ -356,7 +352,7 @@ describe('AttemptSummaryComponent', () => {
       );
 
       expect(host.querySelector('generic-card')).toBeNull();
-      expect(text(host)).not.toContain('Nota original del intento');
+      expect(text(host)).not.toContain('Nota del intento');
       expect(text(host)).toContain(i18n.t('theoretical.attempt.result.viewAnswers'));
     });
   });

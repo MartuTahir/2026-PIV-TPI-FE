@@ -31,6 +31,7 @@ import { Capability, PermissionsService } from '../../../../../core/services/per
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
+import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 
 import {
   ALL_TYPES,
@@ -284,6 +285,22 @@ describe('TheoryBankPageComponent', () => {
       ]);
     });
 
+    it('puts a "Generar con IA" shortcut in the bar, to the same generator as the menu (H-48)', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      render();
+      const router = TestBed.inject(Router);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const shortcut = [...host().querySelectorAll('button')].find(
+        button => button.textContent?.trim() === 'Generar con IA',
+      );
+
+      expect(shortcut).toBeDefined();
+      shortcut!.click();
+      expect(navigateByUrl).toHaveBeenCalledWith(
+        '/challenges/theoretical/generator?course=course-1',
+      );
+    });
+
     it('only offers writing it by hand in a course without AI', () => {
       courseCohort.set({ id: 'course-1', aiEnabled: false });
       render();
@@ -319,9 +336,19 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions()[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    // "Todos los tipos" plus the 15 question types of the bank.
-    expect(page.typeOptions().length).toBe(16);
+    // "Todos los tipos" plus the 12 types the editor can create.
+    expect(page.typeOptions().length).toBe(13);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
+  });
+
+  it('lists in the type filter only the types the editor can create, not the deferred ones', () => {
+    const page = render();
+    const values = page.typeOptions().map(option => option.value);
+
+    expect(values.slice(1)).toEqual([...EDITABLE_THEORY_ITEM_TYPES]);
+    expect(values).not.toContain('RANDOM_MATCHING');
+    expect(values).not.toContain('DRAG_AND_DROP_MARKERS');
+    expect(values).not.toContain('DRAG_AND_DROP_IMAGE');
   });
 
   it('filters by the chosen type and clears the filter with "every type"', () => {
@@ -494,33 +521,16 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('Limpiar filtros');
     });
 
-    it('applies the order chosen and shows it selected', () => {
+    it('orders the bank by the header the professor asked for, in the server terms', () => {
       const page = render();
-      expect(page.selectedSortValue()).toBe(DEFAULT_SORT);
 
-      page.onSortChange('statement,asc');
-      expect(sortBy).toHaveBeenCalledWith({ field: 'statement', direction: 'asc' });
-      expect(page.selectedSortValue()).toBe('statement,asc');
-
-      page.onSortChange(DEFAULT_SORT);
-      expect(sortBy).toHaveBeenLastCalledWith(undefined);
+      page.onSortChange({ field: 'version_number', direction: 'desc' });
+      expect(sortBy).toHaveBeenLastCalledWith({ field: 'version_number', direction: 'desc' });
     });
 
-    it('offers only orders the backend understands', () => {
-      const page = render();
-
-      for (const option of page.sortOptions()) {
-        if (option.value !== DEFAULT_SORT) {
-          expect(parseSortOption(option.value)).toBeDefined();
-        }
-      }
-      // One direction of each order: the opposite one is rarely what is looked for.
-      expect(page.sortOptions().map(option => option.value)).toEqual([
-        'item_id,desc',
-        'updated_at,desc',
-        'item_id,asc',
-        'statement,asc',
-      ]);
+    it('reads from the URL only the orders the backend understands', () => {
+      expect(parseSortOption(DEFAULT_SORT)).toBeUndefined();
+      expect(parseSortOption('statement,asc')).toEqual({ field: 'statement', direction: 'asc' });
       expect(parseSortOption('itemId,asc')).toBeUndefined();
       expect(parseSortOption('updatedAt,desc')).toBeUndefined();
       expect(parseSortOption('versionNumber,desc')).toBeUndefined();
@@ -528,7 +538,14 @@ describe('TheoryBankPageComponent', () => {
       expect(parseSortOption('statement,sideways')).toBeUndefined();
     });
 
-    it('leaves the table without its own search box nor sortable columns', () => {
+    it('has no "Ordenar por" box: the headers of the table sort', () => {
+      value.set(bankPage([question(1)]));
+      render();
+
+      expect(pageText()).not.toContain('Ordenar por');
+    });
+
+    it('leaves the table without its own search box', () => {
       value.set(bankPage([question(2), question(1)]));
       render();
       const host = fixture.nativeElement as HTMLElement;
@@ -1394,7 +1411,7 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
     });
 
-    it('puts "Nueva pregunta" first, then "Importar/Exportar" and "Categorías"', () => {
+    it('puts "Nueva pregunta" first, then "Importar/Exportar", "Generar con IA" and "Categorías"', () => {
       render();
       const actions = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1402,7 +1419,12 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(action => action.textContent?.trim());
 
-      expect(actions).toEqual(['Nueva pregunta', 'Importar/Exportar', 'Categorías']);
+      expect(actions).toEqual([
+        'Nueva pregunta',
+        'Importar/Exportar',
+        'Generar con IA',
+        'Categorías',
+      ]);
     });
 
     it('opens the categories as a dialog', () => {
@@ -1417,7 +1439,7 @@ describe('TheoryBankPageComponent', () => {
       expect(button?.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('sorts before the category filter', () => {
+    it('has the category filters after the type filter', () => {
       render();
       const filters = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1425,7 +1447,7 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(filter => filter.querySelector('label')?.textContent?.trim());
 
-      expect(filters).toEqual(['Tipo de pregunta', 'Ordenar por', 'Categoría']);
+      expect(filters).toEqual(['Tipo de pregunta', 'Categoría']);
     });
 
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {

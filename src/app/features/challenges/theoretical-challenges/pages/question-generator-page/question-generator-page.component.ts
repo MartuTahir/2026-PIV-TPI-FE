@@ -54,6 +54,7 @@ import {
   adjustmentReasonOf,
   describeGeneratorError,
   failureMessage,
+  formatIsoDate,
   httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
@@ -75,6 +76,8 @@ import {
 } from '../../ui/generation-request-list/generation-request-list.component';
 import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 import { bankUrl } from '../../data-access/course-bank';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 /** UI preference: the view of the requests the professor chose last (`list-views` skill). */
 export const REQUESTS_VIEW_KEY = 'tpi.view.challenges.generatorRequests';
@@ -512,6 +515,7 @@ export class QuestionGeneratorPageComponent {
   };
 
   private readonly generator = inject(QuestionGeneratorService);
+  private readonly courseContext = inject(CohortContextFacade);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
 
@@ -532,15 +536,21 @@ export class QuestionGeneratorPageComponent {
     const found = generatorCohortsOf(
       this.cohorts.hasValue() ? this.cohorts.value() : undefined,
     ).find(candidate => candidate.id === this.course());
-    return found
-      ? {
-          id: found.id,
-          label: this.t('theoretical.generator.cohortOption', {
-            name: found.courseBaseName,
-            date: found.startDate,
-          }),
-        }
-      : undefined;
+    if (!found) {
+      return undefined;
+    }
+    // The name the rest of the app shows, when the course context of this cohort is loaded.
+    const named = this.courseContext.cohort();
+    return {
+      id: found.id,
+      label:
+        named?.id === found.id
+          ? cohortDisplayName(named)
+          : this.t('theoretical.generator.cohortOption', {
+              name: found.courseBaseName,
+              date: formatIsoDate(found.startDate),
+            }),
+    };
   });
 
   protected readonly cohortId = computed(() => this.cohort()?.id);
