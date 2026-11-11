@@ -10,6 +10,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 
 import { concat, Observable, toArray } from 'rxjs';
 
@@ -19,6 +20,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
@@ -73,6 +75,7 @@ const DOMAINS_MAX_COUNT = 100;
     GenericEmptyState,
     GenericInput,
     GenericConfirmModal,
+    GenericButtonStyle,
     GenericSkeleton,
     GenericSwitch,
     HelpHintComponent,
@@ -80,6 +83,7 @@ const DOMAINS_MAX_COUNT = 100;
     OrganizationBrandPreviewComponent,
     OrganizationLogoPickerComponent,
     PageComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './platform-organization-detail-page.component.html',
@@ -249,6 +253,11 @@ export class PlatformOrganizationDetailPageComponent {
 
   protected errorKind(error: unknown): string {
     return platformOrganizationErrorKind(error);
+  }
+
+  /** Where the report is generated: the settings of the organization, behind its own sign-in. */
+  protected settingsReturnUrl(slug: string): string {
+    return `/o/${encodeURIComponent(slug)}/admin/settings`;
   }
 
   protected retry(): void {

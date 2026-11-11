@@ -40,6 +40,8 @@ export interface ReviewQuestion {
   teacherFeedback: string | null;
   /** HU121: the grade was settled by accepting an AI suggestion that the professor confirmed. */
   aiAssisted: boolean;
+  /** The professor annulled the question (integrity): it shows as annulled, not as incorrect. */
+  annulled: boolean;
   /** What the question was worth on 100, to show the question as the arcade does. */
   points: number;
   /**
@@ -67,12 +69,16 @@ export interface AttemptReviewFeedback {
     aiAssisted?: boolean;
     /** The key of the question (its criterion); null while it is not revealed and for an open one. */
     correctAnswer?: unknown;
+    /** The professor annulled this question (integrity); its points are not the answer's. */
+    annulled?: boolean;
   }[];
   /**
    * The professor lets the student see the review of this challenge. False hides the questions;
    * undefined (a backend without the field) counts as true.
    */
   correctionVisible?: boolean;
+  /** The professor annulled the whole attempt (integrity): the review says so instead of the answers' verdicts. */
+  annulled?: boolean;
 }
 
 /** What the "Ver mis respuestas" screen shows: the attempt state plus a row per question. */
@@ -88,5 +94,7 @@ export interface AttemptReview {
   correctCount: number;
   /** False when the professor hid the questions: the page then shows only the summary. */
   correctionVisible: boolean;
+  /** The professor annulled the whole attempt (integrity); its grade stands as the back sends it. */
+  annulled: boolean;
   questions: ReviewQuestion[];
 }

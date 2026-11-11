@@ -264,6 +264,11 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
               <p>{{ shown.text | t }}</p>
             </generic-callout>
           }
+          @if (current.annulled) {
+            <generic-callout tone="danger" [title]="'theoretical.attempt.review.annulledTitle' | t">
+              <p>{{ 'theoretical.attempt.review.attemptAnnulled' | t }}</p>
+            </generic-callout>
+          }
           <section class="summary" aria-labelledby="review-summary">
             <h2 id="review-summary" class="visually-hidden">
               {{ 'theoretical.attempt.result.title' | t }}
@@ -331,10 +336,17 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         }
 
                         <div class="status">
-                          <generic-badge [tone]="tone(question.outcome)" size="sm">
-                            <span aria-hidden="true">{{ icon(question.outcome) }}</span>
-                            {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
-                          </generic-badge>
+                          @if (question.annulled) {
+                            <!-- Annulled is not a wrong answer: the badge says so and the reason follows below. -->
+                            <generic-badge tone="neutral" size="sm">
+                              {{ 'theoretical.attempt.review.outcome.annulled' | t }}
+                            </generic-badge>
+                          } @else {
+                            <generic-badge [tone]="tone(question.outcome)" size="sm">
+                              <span aria-hidden="true">{{ icon(question.outcome) }}</span>
+                              {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                            </generic-badge>
+                          }
                           <span class="points">
                             @if (question.pointsObtained !== null) {
                               {{

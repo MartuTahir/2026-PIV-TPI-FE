@@ -189,7 +189,9 @@ export class ReportExportTracker {
       job.courseId === null
         ? this.i18n.t('admin.reportExport.wholePlatform')
         : (this.courseNameOf(job.courseId) ?? this.i18n.t('admin.reportExport.unnamedCourse'));
-    const name = `${this.i18n.t(reportExportLabelKey(job.exportType))} (${course})`;
+    const label = this.i18n.t(reportExportLabelKey(job.exportType));
+    // The period report covers one organization, never «the whole platform»: its title says it.
+    const name = job.exportType === 'ORGANIZATION_SUMMARY' ? label : `${label} (${course})`;
     if (job.status === 'COMPLETED') {
       this.readyJob.set(job);
       this.toast.success(
@@ -264,6 +266,14 @@ export class ReportExportTracker {
       return exportNoComputableMetricsMessage(error, this.i18n);
     }
     if (needsDefinition(request.exportType) && (status === 400 || status === 422)) {
+      return backofficeErrorText(error, this.i18n).message;
+    }
+    // The period report names why it was refused: another organization's courses (403
+    // ORGANIZATION_MISMATCH), a period it cannot cover (400, 422) or the courses service down (503).
+    if (
+      request.exportType === 'ORGANIZATION_SUMMARY' &&
+      (status === 400 || status === 403 || status === 422 || status === 503)
+    ) {
       return backofficeErrorText(error, this.i18n).message;
     }
     return this.messageOf(error, hasCourse);

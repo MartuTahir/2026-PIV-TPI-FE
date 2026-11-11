@@ -130,6 +130,13 @@ const RULES = {
    * too, but develop gives that scope to ADMIN only, so the role must hold as well.
    */
   editGlobalConfig: ['ADMIN'],
+  /**
+   * The period report of the signed-in organization (Backoffice `POST /reports/exports` with
+   * `ORGANIZATION_SUMMARY`, `backoffice.org-reports.read`). The organization comes from the token,
+   * so a platform account never gets it. The GESTOR pack holds the code, but develop gives the
+   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   */
+  exportOrganizationSummary: ['ADMIN'],
   /** Organization parameters (backend `backoffice.parameter.read`; PROFESSOR may read too). */
   readParameters: ['ADMIN'],
   /** Writing parameters and their definitions; the parameters page is read-only without it. */
@@ -498,6 +505,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
+  'exportOrganizationSummary',
   // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
   'listOwnCohorts',
   'readCohortById',
@@ -589,6 +597,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewTeacherPanel: ['backoffice.reports.read'],
   viewCourseTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
+  exportOrganizationSummary: ['backoffice.org-reports.read'],
   readCohortCommunityStats: ['community.audit.read'],
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],

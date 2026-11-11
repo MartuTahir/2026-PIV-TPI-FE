@@ -43,7 +43,9 @@ const CUSTOM_POINTS_MARK = '✎';
 export class QuizQuestionRowComponent {
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
-  private readonly customField = viewChild<ElementRef<HTMLElement>>('customField');
+  private readonly customField = viewChild<unknown, ElementRef<HTMLElement>>('customField', {
+    read: ElementRef,
+  });
 
   readonly row = input.required<QuizQuestionRow>();
 

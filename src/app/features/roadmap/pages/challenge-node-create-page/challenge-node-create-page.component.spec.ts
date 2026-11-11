@@ -2346,6 +2346,14 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('does not ask for a page whose steps were only walked through', () => {
+    // The furthest step reached is progress through the wizard, not an edit.
+    // eslint-disable-next-line @typescript-eslint/dot-notation -- `reached` es private: TS no deja acceder por punto
+    page['reached'].set(3);
+
+    expect(page.canLeave('/elsewhere')).toBe(true);
+  });
+
   it('asks before leaving once something was typed', () => {
     expect(page.canLeave('/elsewhere')).toBe(true);
 
