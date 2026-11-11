@@ -100,7 +100,7 @@ export class TheoryChoiceEditorComponent {
 
   /** The values every weight select offers: the fixed Moodle list, the same for each row. */
   private readonly weightValues = computed(() =>
-    weightChoices({ rows: this.options().length, allowNegative: true, current: null }),
+    weightChoices({ allowNegative: true, current: null }),
   );
   private readonly weightBaseOptions = computed(() => {
     this.i18n.lang();
@@ -177,7 +177,6 @@ export class TheoryChoiceEditorComponent {
     const current = this.weights()[index] ?? 0;
     if (this.weightValues().includes(roundWeight(current))) return this.weightBaseOptions();
     return weightChoices({
-      rows: this.options().length,
       allowNegative: true,
       current,
     }).map(value => this.weightSelectOption(value));

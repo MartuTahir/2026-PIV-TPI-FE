@@ -184,7 +184,7 @@ const CLOZE_OPTIONS_POPOVER_WIDTH = 640;
                 [correctOptionId]="correctChoice()"
               />
             } @else {
-              <!-- One answer of two: drawn as the single-choice circles, not as checkboxes. -->
+              <!-- One answer of two: generic-multiple-choice draws them as radio circles, not checkboxes. -->
               <generic-multiple-choice
                 [correctLabel]="'kit.choice.correct' | t"
                 [incorrectLabel]="'kit.choice.incorrect' | t"

@@ -161,6 +161,17 @@ describe('IntegrityReviewPageComponent', () => {
     expect(root.textContent).not.toContain('Elegí un curso para revisar la integridad');
     expect(root.textContent).toContain('Ana Pérez');
   });
+  it('goes back to the first page when the active course of the context changes', () => {
+    activeCourse.set({ id: 'cohort-7' });
+    fixture.detectChanges();
+    page.set(3);
+
+    activeCourse.set({ id: 'cohort-8' });
+    fixture.detectChanges();
+
+    expect(service.cohortId()).toBe('cohort-8');
+    expect(page()).toBe(0);
+  });
   it('prefers the course in the URL over the active course of the context', async () => {
     activeCourse.set({ id: 'cohort-7' });
     await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9');

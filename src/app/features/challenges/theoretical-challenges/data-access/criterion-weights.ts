@@ -1,7 +1,12 @@
 /**
  * The weights of the criteria of an open-answer question keep two decimals, as the back stores
- * them (D24). The question weights of weight-choices.ts use five, so these helpers stay apart.
+ * them (D24). The question weights of weight-choices.ts keep five: both share their helpers, with
+ * the decimals as a parameter.
  */
+import { roundTo, splitExactly, withCurrent } from './weight-choices';
+
+/** Decimals a criterion weight keeps. */
+const CRITERION_DECIMALS = 2;
 
 /** 100 %, in hundredths. */
 const FULL_HUNDREDTHS = 10_000;
@@ -11,7 +16,7 @@ const FULL_HUNDREDTHS = 10_000;
  * @param value a weight in percent
  * @returns the same weight with at most two decimals
  */
-export const roundCriterionWeight = (value: number): number => Math.round(value * 100) / 100;
+export const roundCriterionWeight = (value: number): number => roundTo(value, CRITERION_DECIMALS);
 
 /**
  * The shares a criterion weight select offers: multiples of 5 from 5 to 100 and the even shares
@@ -30,26 +35,15 @@ export const criterionWeightChoices = (options: {
   for (let parts = 2; parts <= options.rows; parts++) {
     hundredths.add(Math.round(FULL_HUNDREDTHS / parts));
   }
-  const values = new Set<number>([...hundredths].map(each => each / 100));
-  if (options.current !== null && Number.isFinite(options.current)) {
-    values.add(roundCriterionWeight(options.current));
-  }
-  return [...values].filter(value => value > 0).sort((a, b) => b - a);
+  const values = [...hundredths].map(each => each / 100);
+  return withCurrent(values, options.current, CRITERION_DECIMALS).filter(value => value > 0);
 };
 
 /**
- * Even shares of 100 among `rows` criteria that add up to exactly 100: each share is rounded down
- * to hundredths and the leftover hundredths go one each to the last criteria (3 rows give 33.33,
- * 33.33, 33.34).
+ * Even shares of 100 among `rows` criteria that add up to exactly 100, with two decimals: 3 rows
+ * give 33.33, 33.33, 33.34.
  * @param rows how many criteria
  * @returns one share per criterion, in order
  */
-export const splitCriterionWeights = (rows: number): number[] => {
-  if (rows <= 0) return [];
-  const base = Math.floor(FULL_HUNDREDTHS / rows);
-  const leftover = FULL_HUNDREDTHS - base * rows;
-  return Array.from(
-    { length: rows },
-    (_, index) => (base + (index >= rows - leftover ? 1 : 0)) / 100,
-  );
-};
+export const splitCriterionWeights = (rows: number): number[] =>
+  splitExactly(rows, CRITERION_DECIMALS);

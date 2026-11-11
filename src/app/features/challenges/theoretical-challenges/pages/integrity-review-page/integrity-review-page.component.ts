@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -470,8 +471,16 @@ export class IntegrityReviewPageComponent {
       this.service.challengeId.set(params.get('challengeId') ?? '');
       this.service.page.set(0);
     });
-    // The course of the list follows the URL or, when it has none, the active course of the context.
-    effect(() => this.service.cohortId.set(this.activeCourseId()));
+    // The course of the list follows the URL or, when it has none, the active course of the context. A
+    // new course restarts the list from its first page, as a new URL does.
+    effect(() => {
+      const cohortId = this.activeCourseId();
+      untracked(() => {
+        if (this.service.cohortId() === cohortId) return;
+        this.service.cohortId.set(cohortId);
+        this.service.page.set(0);
+      });
+    });
   }
 
   /**

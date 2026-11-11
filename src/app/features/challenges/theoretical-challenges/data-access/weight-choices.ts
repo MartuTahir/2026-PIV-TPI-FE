@@ -4,9 +4,6 @@
  */
 const UNITS = 100_000;
 
-/** 100 %, in units. */
-const FULL_UNITS = 100 * UNITS;
-
 /** How far from 100 a sum of weights may be and still count as 100: 0.05 points, in units. */
 const SUM_TOLERANCE_UNITS = 5000;
 
@@ -35,11 +32,22 @@ export const toUnits = (value: number): number => Math.round(value * UNITS);
 export const fromUnits = (units: number): number => units / UNITS;
 
 /**
+ * A weight rounded to a number of decimals: five for the question weights, two for the criteria.
+ * @param value a weight in percent
+ * @param decimals how many decimals it keeps
+ * @returns the same weight with at most that many decimals
+ */
+export const roundTo = (value: number, decimals: number): number => {
+  const scale = 10 ** decimals;
+  return Math.round(value * scale) / scale;
+};
+
+/**
  * A weight rounded to five decimals, the most a question weight keeps.
  * @param value a weight in percent
  * @returns the same weight with at most five decimals
  */
-export const roundWeight = (value: number): number => fromUnits(toUnits(value));
+export const roundWeight = (value: number): number => roundTo(value, 5);
 
 /**
  * Whether a weight has at most five decimals. The tolerance only absorbs binary float noise.
@@ -52,27 +60,40 @@ export const weightFitsPrecision = (weight: number): boolean => {
 };
 
 /**
+ * The values of a list plus the current one, rounded to `decimals`, without duplicates and from the
+ * highest to the lowest. The current value is added only when it is a finite number.
+ * @param values  the values the list offers
+ * @param current the value the row holds now, or null
+ * @param decimals how many decimals the values keep
+ * @returns the values in descending order
+ */
+export const withCurrent = (
+  values: Iterable<number>,
+  current: number | null,
+  decimals: number,
+): number[] => {
+  const all = new Set<number>(values);
+  if (current !== null && Number.isFinite(current)) all.add(roundTo(current, decimals));
+  return [...all].sort((a, b) => b - a);
+};
+
+/**
  * The values a weight select offers: the fixed Moodle list, with the negatives only when
  * `allowNegative` (without them, the positives and 0). The `current` value is added when the list
  * does not have it.
- * @param options.rows          kept for the callers; the list does not depend on the rows
  * @param options.allowNegative whether penalties (negative weights) are offered
  * @param options.current       the value the row holds now, or null
  * @returns the values from the highest to the lowest, without duplicates
  */
 export const weightChoices = (options: {
-  rows: number;
   allowNegative: boolean;
   current: number | null;
-}): number[] => {
-  const values = new Set<number>(
+}): number[] =>
+  withCurrent(
     MOODLE_WEIGHTS.filter(value => options.allowNegative || value >= 0),
+    options.current,
+    5,
   );
-  if (options.current !== null && Number.isFinite(options.current)) {
-    values.add(roundWeight(options.current));
-  }
-  return [...values].sort((a, b) => b - a);
-};
 
 /**
  * Whether a sum of weights or points is within 0.05 of a total: the one tolerance the
@@ -129,18 +150,22 @@ export const splitPool = (pool: number, rows: number): number[] =>
 export const splitEvenly = (rows: number): number[] => splitPool(100, rows);
 
 /**
- * Even shares of 100 among `rows` parts that add up to exactly 100: each share is rounded down
- * to five decimals and the leftover units go one each to the last parts (3 rows give 33.33333,
- * 33.33333, 33.33334).
+ * Even shares of 100 among `rows` parts that add up to exactly 100: each share is rounded down to
+ * `decimals` and the leftover units go one each to the last parts (3 rows give 33.33333, 33.33333,
+ * 33.33334 with five decimals).
  * @param rows how many parts
+ * @param decimals how many decimals each share keeps (five for the question weights, two for the criteria)
  * @returns one share per part, in order
  */
-export const splitExactly = (rows: number): number[] => {
+export const splitExactly = (rows: number, decimals = 5): number[] => {
   if (rows <= 0) return [];
-  const base = Math.floor(FULL_UNITS / rows);
-  const leftover = FULL_UNITS - base * rows;
-  return Array.from({ length: rows }, (_, index) =>
-    fromUnits(base + (index >= rows - leftover ? 1 : 0)),
+  const scale = 10 ** decimals;
+  const full = 100 * scale;
+  const base = Math.floor(full / rows);
+  const leftover = full - base * rows;
+  return Array.from(
+    { length: rows },
+    (_, index) => (base + (index >= rows - leftover ? 1 : 0)) / scale,
   );
 };
 

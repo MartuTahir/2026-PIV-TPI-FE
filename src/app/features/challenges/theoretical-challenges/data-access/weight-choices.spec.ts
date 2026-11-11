@@ -31,16 +31,14 @@ describe('weight choices', () => {
   });
 
   describe('weightChoices', () => {
-    it('offers the fixed list whatever the rows, highest first', () => {
-      const three = weightChoices({ rows: 3, allowNegative: false, current: null });
-      const eight = weightChoices({ rows: 8, allowNegative: false, current: null });
-      expect(three).toEqual(eight);
-      expect(three.slice(0, 4)).toEqual([100, 90, 83.33333, 80]);
-      expect([...three].sort((a, b) => b - a)).toEqual(three);
+    it('offers the fixed list, highest first', () => {
+      const values = weightChoices({ allowNegative: false, current: null });
+      expect(values.slice(0, 4)).toEqual([100, 90, 83.33333, 80]);
+      expect([...values].sort((a, b) => b - a)).toEqual(values);
     });
 
     it('shows the even shares with five decimals and 0 among the positives', () => {
-      const values = weightChoices({ rows: 3, allowNegative: false, current: null });
+      const values = weightChoices({ allowNegative: false, current: null });
       expect(values).toEqual(
         expect.arrayContaining([50, 33.33333, 16.66667, 14.28571, 12.5, 11.11111, 5, 0]),
       );
@@ -48,32 +46,32 @@ describe('weight choices', () => {
     });
 
     it('adds the negatives of the fixed list when allowNegative is set', () => {
-      const values = weightChoices({ rows: 3, allowNegative: true, current: null });
+      const values = weightChoices({ allowNegative: true, current: null });
       expect(values).toEqual(expect.arrayContaining([-5, -33.33333, -100, 0]));
       expect(values.filter(v => v === 0)).toHaveLength(1);
       expect(values).toHaveLength(MOODLE_WEIGHTS.length);
     });
 
     it('adds the current value when the list does not have it, once', () => {
-      const values = weightChoices({ rows: 3, allowNegative: false, current: 33.34 });
+      const values = weightChoices({ allowNegative: false, current: 33.34 });
       expect(values.filter(v => v === 33.34)).toHaveLength(1);
       expect(values).not.toContain(33.33);
     });
 
     it('adds a value that is not in the list, such as an old 33.33', () => {
-      const values = weightChoices({ rows: 3, allowNegative: true, current: 33.33 });
+      const values = weightChoices({ allowNegative: true, current: 33.33 });
       expect(values).toContain(33.33);
       expect(values.filter(v => v === 33.33)).toHaveLength(1);
       expect(values.indexOf(33.33)).toBeGreaterThan(values.indexOf(33.33333));
     });
 
     it('does not duplicate a current value the list already has', () => {
-      const values = weightChoices({ rows: 3, allowNegative: false, current: 50 });
+      const values = weightChoices({ allowNegative: false, current: 50 });
       expect(values.filter(v => v === 50)).toHaveLength(1);
     });
 
     it('keeps negatives out of the list when allowNegative is not set, even for a negative current', () => {
-      const values = weightChoices({ rows: 3, allowNegative: false, current: null });
+      const values = weightChoices({ allowNegative: false, current: null });
       expect(values.every(v => v >= 0)).toBe(true);
     });
   });

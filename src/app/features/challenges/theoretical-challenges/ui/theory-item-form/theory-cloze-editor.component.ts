@@ -80,9 +80,7 @@ export class TheoryClozeEditorComponent {
 
   /** The values a blank's points select offers: even shares of the blanks, above 0, the same for each blank. */
   private readonly pointValues = computed(() =>
-    weightChoices({ rows: this.blanks().length, allowNegative: false, current: null }).filter(
-      value => value > 0,
-    ),
+    weightChoices({ allowNegative: false, current: null }).filter(value => value > 0),
   );
   private readonly pointBaseOptions = computed(() => this.pointValues().map(pointOption));
 
@@ -98,7 +96,7 @@ export class TheoryClozeEditorComponent {
       return this.pointBaseOptions();
     }
     if (this.pointValues().includes(roundWeight(current))) return this.pointBaseOptions();
-    return weightChoices({ rows: this.blanks().length, allowNegative: false, current })
+    return weightChoices({ allowNegative: false, current })
       .filter(value => value > 0)
       .map(pointOption);
   }
