@@ -862,6 +862,28 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
     expect(sentChanges()).toMatchObject({ usesAi: true, aiMode: 'TUTOR', agentLevel: null });
   });
 
+  it('turns on only the corrector of a theoretical node, never the tutor', async () => {
+    await edit({ ...base, type: 'theoretical-challenge', usesAi: true, aiRoles: ['TUTOR'] });
+
+    page.setNodeEvaluator(true);
+
+    expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
+    page.submit();
+    await settle();
+    expect(sentChanges()['aiRoles']).toEqual(['CORRECTOR']);
+  });
+
+  it('sends no tutor mode for a theoretical node, even one saved with it', async () => {
+    await edit({ ...base, type: 'theoretical-challenge', usesAi: true, aiMode: 'TUTOR' });
+
+    page.submit();
+    await settle();
+
+    expect(sentChanges()['usesAi']).toBe(true);
+    expect('aiMode' in sentChanges()).toBe(false);
+    expect('agentLevel' in sentChanges()).toBe(false);
+  });
+
   it('holds the save on «Reglas» while the AI is on and no mode is chosen', async () => {
     await edit({ ...base, usesAi: false });
     expect(page.asksAiMode()).toBe(false);
@@ -1129,10 +1151,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.contentError()).not.toBe('');
-
-    page.setContentTiming('later');
-    page.next();
-    expect(page.step()).toBe('review');
   });
 
   it('generates the practical challenge: saves it, prepares its workspace and opens its editor', async () => {
@@ -1213,7 +1231,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.contentError()).toContain('editor');
-    expect(page.contentTiming()).toBe('now');
   });
 
   it('resumes a saved practical challenge when the browser back dropped the hand-back state', () => {
@@ -1917,19 +1934,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('course');
   });
 
-  it('leaves the content for later: no quiz is saved and the course gets the challenge', async () => {
-    fillTheoretical();
-    page.setContentTiming('later');
-    reachReview();
-    expect(page.contentState()).toBe('later');
-
-    page.submit();
-    await settle();
-
-    expect(navigate).not.toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
-  });
-
   it('saves the quiz written in «Contenido» after the node, and retries only it when it failed', async () => {
     fillTheoretical();
     let fails = true;
@@ -1984,6 +1988,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
       page.next();
 
+      expect(page.step()).toBe('content');
+    });
+
+    it('lets an empty quiz go on when the challenge is not published, and stops it once it is', () => {
+      fillTheoretical();
+      page.setPublishVisible(false);
+      page.next();
+      page.next();
+      page.next();
+
+      expect(page.step()).toBe('content');
+      expect(page.contentState()).toBe('empty');
+      expect(page.mustPublish()).toBe(false);
+      expect(page.contentStepValid()).toBe(true);
+
+      page.next();
+      expect(page.step()).toBe('review');
+
+      page.back();
+      page.setPublishVisible(true);
+
+      expect(page.mustPublish()).toBe(true);
+      expect(page.contentStepValid()).toBe(false);
+      page.next();
       expect(page.step()).toBe('content');
     });
 
@@ -2362,7 +2390,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect('usesAi' in sentDto()).toBe(false);
     });
 
-    it('sends true for a new challenge with the tutor on', async () => {
+    it('sends true but no tutor mode for a new theoretical challenge with the tutor on', async () => {
       await answerCohort(true);
       fillTheoretical();
       page.form.settings.update(settings => ({ ...settings, llmAllowed: true }));
@@ -2373,7 +2401,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       await settle();
 
       expect(sentDto()['usesAi']).toBe(true);
-      expect(sentDto()['aiMode']).toBe('TUTOR');
+      expect('aiMode' in sentDto()).toBe(false);
       expect('agentLevel' in sentDto()).toBe(false);
     });
 
@@ -2458,6 +2486,33 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.aiMode()).toBe('AGENT');
       expect(page.agentLevel()).toBe('AGENTIC');
       expect(page.aiChoiceIncomplete()).toBe(false);
+    });
+
+    it('drops the tutor role of a theoretical node draft before the corrector is turned on', async () => {
+      TestBed.inject(NodeDraftStorage).save({
+        unitId: UNIT_ID,
+        courseSectionId: SECTION_ID,
+        intent: 'challenge',
+        knownIds: [],
+        savedAt: Date.now(),
+        form: {
+          title: 'Recursión',
+          description: '',
+          url: '',
+          isMandatory: true,
+          heading: '',
+          nodeType: 'theoretical-challenge',
+          usesAi: true,
+          aiRoles: ['TUTOR'],
+        },
+      });
+
+      fixture.componentRef.setInput('resumeNodeDraft', '1');
+      fixture.detectChanges();
+      await answerCohort(true);
+      page.setNodeEvaluator(true);
+
+      expect(page.nodeAiRoles()).toEqual(['CORRECTOR']);
     });
 
     it('sends true for a new challenge with only the evaluator on', async () => {
@@ -2761,15 +2816,6 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
     page.form.practicalType.set(PracticalChallengeType.BugHunting);
     TestBed.tick();
-    fixture.detectChanges();
-
-    expect(stackSelectors()).toHaveLength(0);
-  });
-
-  it('keeps the stacks out of «Contenido» when the practical challenge is left for later', () => {
-    reachPracticalContent();
-    selection().stackOptions.set([SPRING]);
-    page.setContentTiming('later');
     fixture.detectChanges();
 
     expect(stackSelectors()).toHaveLength(0);
@@ -3203,55 +3249,6 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     TestBed.inject(HttpTestingController)
       .match(() => true)
       .forEach(request => request.flush({}));
-  });
-
-  it('puts now-or-later at the start of the questions head instead of a line of its own', () => {
-    page.publishVisible.set(false);
-    reachQuizContent();
-
-    expect(
-      host().querySelector('app-compose-quiz-page [quizHeadStart] generic-segmented'),
-    ).not.toBeNull();
-    expect(host().querySelector('.cn-content-head')).toBeNull();
-
-    // Left for later the composer hides, so the choice goes back above, with what it means.
-    page.setContentTiming('later');
-    fixture.detectChanges();
-
-    expect(host().querySelector('.cn-content-head generic-segmented')).not.toBeNull();
-    expect(host().querySelector('[quizHeadStart]')).toBeNull();
-  });
-
-  it('keeps the focus on the choice when it moves from the questions head to the step', () => {
-    page.publishVisible.set(false);
-    reachQuizContent();
-    const projected = host().querySelectorAll<HTMLButtonElement>(
-      '[quizHeadStart] generic-segmented button',
-    );
-    projected[1].focus();
-
-    projected[1].click();
-    fixture.detectChanges();
-    TestBed.tick();
-
-    const pressed = host().querySelector(
-      '.cn-content-head generic-segmented [aria-pressed="true"]',
-    );
-    expect(pressed?.textContent).toContain('Más tarde');
-    expect(document.activeElement).toBe(pressed);
-  });
-
-  it('keeps now-or-later while the challenge will be published, with «Más tarde» off: it cannot wait', () => {
-    page.setPublishVisible(true);
-    reachQuizContent();
-
-    const buttons = [
-      ...host().querySelectorAll<HTMLButtonElement>('[quizHeadStart] generic-segmented button'),
-    ];
-    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Armar ahora', 'Más tarde']);
-    expect(buttons[0].disabled).toBe(false);
-    expect(buttons[1].disabled).toBe(true);
-    expect(host().querySelector('.cn-content-head')).toBeNull();
   });
 
   it('says in a passing notice, not a fixed one, that a challenge to publish needs its quiz', () => {
