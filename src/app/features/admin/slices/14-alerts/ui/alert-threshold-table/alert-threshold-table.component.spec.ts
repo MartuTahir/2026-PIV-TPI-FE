@@ -65,13 +65,15 @@ describe('AlertThresholdTableComponent', () => {
     expect(created).toBe(true);
   });
 
-  it('renders thresholds rows when thresholds are provided', () => {
+  it('renders thresholds rows without pager when count is <= 10', () => {
     fixture.componentRef.setInput('thresholds', mockThresholds);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
     const rows = root.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
+    // GenericTable hides the pager when total rows <= pageSize and pageSizeOptions is []
+    expect(root.querySelector('generic-pagination')).toBeNull();
   });
 
   it('paginates correctly showing 10 rows on page 1 when 15 thresholds are provided', () => {
@@ -93,6 +95,18 @@ describe('AlertThresholdTableComponent', () => {
     const rows = root.querySelectorAll('tbody tr');
     expect(rows.length).toBe(10);
     expect(root.querySelector('generic-pagination')).not.toBeNull();
+
+    // Verify paginationLabels and pageSizeOptions are passed to the table
+    const table = root.querySelector('generic-table');
+    expect(table).not.toBeNull();
+    const select: HTMLSelectElement | null = root.querySelector('select.tpi-pager-size');
+    expect(select).not.toBeNull();
+    const options = Array.from(select?.options ?? []).map(opt => Number(opt.value));
+    expect(options).toEqual([10, 20, 50]);
+
+    // Summary announcement uses translated noun
+    const summary = root.querySelector('.tpi-pager-summary');
+    expect(summary?.textContent).toContain('umbrales');
   });
 
   it('renders user-friendly indicator name and does not render raw enum codes', () => {

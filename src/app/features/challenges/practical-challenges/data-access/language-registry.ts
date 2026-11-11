@@ -507,6 +507,9 @@ export function monacoLanguageForPath(path: string): string {
  */
 export const COMPONENT_TESTS_ROOT = 'tests/components/';
 
+/** Root of the backend project of a stack-backed challenge; mirrors the backend stack layout. */
+export const BACKEND_COMPONENT_ROOT = 'components/api';
+
 /**
  * Whether `path` is a hidden test of a composition component (`tests/components/<id>/...`).
  * @param path path of a template file

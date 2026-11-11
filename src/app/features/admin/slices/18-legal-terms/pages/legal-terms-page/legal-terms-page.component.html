@@ -110,14 +110,17 @@
                 </li>
               }
             </ul>
-            @if (drafts().length > pageSize) {
+            @if (drafts().length > pageSizeOptions[0]) {
               <generic-pagination
                 appAnnouncePagination
                 [page]="draftsCurrentPage()"
                 (pageChange)="draftsPage.set($event)"
                 [total]="drafts().length"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                (pageSizeChange)="setPageSize($event)"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
                 [noun]="'admin.legalTerms.nounDrafts' | t"
               />
             }
@@ -167,14 +170,17 @@
                 </li>
               }
             </ul>
-            @if (published().length > pageSize) {
+            @if (published().length > pageSizeOptions[0]) {
               <generic-pagination
                 appAnnouncePagination
                 [page]="publishedCurrentPage()"
                 (pageChange)="publishedPage.set($event)"
                 [total]="published().length"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                (pageSizeChange)="setPageSize($event)"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
                 [noun]="'admin.legalTerms.nounVersions' | t"
               />
             }

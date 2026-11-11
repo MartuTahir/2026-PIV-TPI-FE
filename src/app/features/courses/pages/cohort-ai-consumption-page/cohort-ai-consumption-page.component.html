@@ -59,7 +59,9 @@
           [columns]="domainColumns()"
           [rows]="domainRows()"
           [searchable]="false"
-          [pageSize]="20"
+          [(pageSize)]="domainPageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [caption]="t('usage')"
           [emptyMessage]="t('emptyUsage')"
         />
@@ -87,7 +89,9 @@
           [columns]="providerColumns()"
           [rows]="providerRows()"
           [searchable]="false"
-          [pageSize]="100"
+          [(pageSize)]="providerPageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [caption]="t('providers')"
           [emptyMessage]="t('emptyUsage')"
         />

@@ -8,8 +8,8 @@ import { RegionalFormatService } from '../../../../core/format';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { AccessHistoryPanelComponent } from './access-history-panel.component';
 
-const URL_PAGE_0 = '/api/users/me/access-history?page=0&size=10';
-const URL_PAGE_1 = '/api/users/me/access-history?page=1&size=10';
+const URL_PAGE_0 = '/api/users/me/access-history?page=0&size=20';
+const URL_PAGE_1 = '/api/users/me/access-history?page=1&size=20';
 
 /** What users-service sends on the wire; the interceptor turns it into camelCase. */
 const PAGE_0 = {
@@ -31,8 +31,8 @@ const PAGE_0 = {
     },
   ],
   page: 0,
-  size: 10,
-  total_elements: 12,
+  size: 20,
+  total_elements: 32,
   total_pages: 2,
   retention_days: 30,
 };
@@ -234,7 +234,7 @@ describe('AccessHistoryPanelComponent', () => {
   });
 
   describe('keyboard focus in the pager', () => {
-    const THREE_PAGES = { ...PAGE_0, total_elements: 25, total_pages: 3 };
+    const THREE_PAGES = { ...PAGE_0, total_elements: 45, total_pages: 3 };
     const arrow = (name: 'next' | 'previous'): HTMLButtonElement =>
       host().querySelector<HTMLButtonElement>(
         `button[aria-label="profile.accessHistory.${name}"]`,

@@ -29,14 +29,16 @@
           }
         </ul>
         <!-- The pager only shows once there is more than a page: until then, just the count. -->
-        @if (historyPage.totalElements > pageSize) {
+        @if (historyPage.totalElements > pageSizeOptions[0]) {
           <generic-pagination
             appAnnouncePagination
             [page]="page()"
             (pageChange)="page.set($event)"
+            (pageSizeChange)="setPageSize($event)"
             [total]="historyPage.totalElements"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             [noun]="'myTermsHistory.noun' | t"
             [summaryText]="
               'myTermsHistory.showingRange'

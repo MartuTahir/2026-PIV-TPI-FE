@@ -142,36 +142,24 @@
       />
     </div>
 
-    <!-- One WYSIWYG area: the person edits the formatted text, and the value is still Markdown. -->
+    <!--
+      Markdown or HTML (the author picks), with a preview tab that renders the draft as the thread
+      will show it and the formatting bar in Markdown mode.
+    -->
     <div class="field-group">
-      <generic-markdown-editor
-        variant="wysiwyg"
+      <app-community-content-editor
         [label]="'community.postEditor.contentLabel' | t"
         [placeholder]="'community.postEditor.contentPlaceholder' | t"
         [value]="content()"
         (valueChange)="edit('contentMarkdown', $event)"
+        [format]="contentFormat()"
+        (formatChange)="onFormatChange($event)"
         [error]="fieldError('contentMarkdown')"
         [maxLength]="contentMaxLength"
         [showCount]="true"
         [hint]="bodyLocked() ? ('community.postEditor.bodyLockedHint' | t) : ''"
         [required]="true"
         [disabled]="isBodyDisabled()"
-        [toolbarLabel]="'community.richEditor.toolbar.label' | t"
-        [boldLabel]="'community.richEditor.toolbar.bold' | t"
-        [italicLabel]="'community.richEditor.toolbar.italic' | t"
-        [codeLabel]="'community.richEditor.toolbar.code' | t"
-        [linkLabel]="'community.richEditor.toolbar.link' | t"
-        [bulletListLabel]="'community.richEditor.toolbar.list' | t"
-        [headingLabel]="'community.richEditor.toolbar.heading' | t"
-        [quoteLabel]="'community.richEditor.toolbar.quote' | t"
-        [codeBlockLabel]="'community.richEditor.toolbar.codeBlock' | t"
-        [linkUrlLabel]="'community.richEditor.toolbar.linkUrl' | t"
-        [linkApplyLabel]="'community.richEditor.toolbar.linkApply' | t"
-        [linkCancelLabel]="'community.richEditor.toolbar.linkCancel' | t"
-        [linkInvalidLabel]="'community.richEditor.toolbar.linkInvalid' | t"
-        [countLabel]="'community.richEditor.counter.count' | t"
-        [limitLabel]="'community.richEditor.counter.limit' | t"
-        [nearLimitLabel]="'community.richEditor.counter.nearLimit' | t"
       />
     </div>
 

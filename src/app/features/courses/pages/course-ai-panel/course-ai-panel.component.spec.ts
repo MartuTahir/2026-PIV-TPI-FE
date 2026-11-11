@@ -121,7 +121,7 @@ describe('CourseAiPanelComponent', () => {
     openKeyDrawers();
     expect(host.textContent).toContain('Generador teóricos');
     expect(host.textContent).toContain('Tutor');
-    expect(host.textContent).toContain('Usa la IA de la plataforma.');
+    expect(host.textContent).toContain('Usa la IA de la organización.');
   });
 
   it('leavesTheLocalOnnxKeyOutOfTheSelectors_evenWithAModelItCallsChat', () => {
@@ -353,7 +353,7 @@ describe('CourseAiPanelComponent', () => {
     expect(host.textContent).toContain('Usa tu key: Mi Groq · llama-3.3-70b-versatile');
     expect(host.textContent).toContain('Tu key falló el');
     expect(host.textContent).toContain('Usa la key personal de otro docente del curso.');
-    expect(host.textContent).toContain('Volver a la IA de la plataforma');
+    expect(host.textContent).toContain('Volver a la IA de la organización');
   });
 
   const suspended = (patch: Partial<PersonalKeyActivation> = {}): PersonalKeyActivation => ({
@@ -403,7 +403,7 @@ describe('CourseAiPanelComponent', () => {
     );
 
     openKeyDrawers();
-    expect(host.textContent).toContain('está suspendida: se usa la IA de la plataforma');
+    expect(host.textContent).toContain('está suspendida: se usa la IA de la organización');
     expect(
       Array.from(host.querySelectorAll('generic-button')).some(
         button => button.textContent?.trim() === 'Probar',
@@ -498,7 +498,7 @@ describe('CourseAiPanelComponent', () => {
 
     panel.deactivate('tutor');
     expect(models['deactivatePersonalKey']).toHaveBeenCalledWith('c1', 'tutor');
-    expect(toast.success).toHaveBeenCalledWith('Volvió a la IA de la plataforma', 'Tutor');
+    expect(toast.success).toHaveBeenCalledWith('Volvió a la IA de la organización', 'Tutor');
 
     models['activatePersonalKey'].mockReturnValue(
       throwError(() => ({ status: 422, error: { detail: 'Elegí un modelo de chat' } })),

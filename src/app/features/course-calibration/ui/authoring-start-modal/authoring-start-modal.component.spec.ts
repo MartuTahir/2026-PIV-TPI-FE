@@ -45,7 +45,7 @@ describe('AuthoringStartModalComponent', () => {
     create(false);
     const modal = fixture.debugElement.query(By.directive(GenericModal))
       .componentInstance as GenericModal;
-    expect(modal.title()).toBe('Con IA de la plataforma');
+    expect(modal.title()).toBe('Con IA de la organización');
     expect(radios().value()).toBe('blank');
     click('Empezar');
     expect(started).toHaveBeenCalledWith({ source: 'blank', baseId: null });

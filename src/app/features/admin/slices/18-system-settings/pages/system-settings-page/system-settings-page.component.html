@@ -30,6 +30,7 @@
       [timeZoneOptions]="timeZoneOptions()"
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
+      [viewModeOptions]="viewModeOptions()"
       [preview]="preview()"
       [currentBrandName]="currentBrandName()"
       [currentLogoUrl]="currentLogoUrl()"
@@ -145,6 +146,10 @@
     >
       <p class="leave-pending">{{ pendingSummary() }}</p>
     </generic-confirm-modal>
+  }
+
+  @if (canExportOrganizationSummary()) {
+    <app-organization-period-report-section />
   }
 
   @if (canCreateParameters()) {

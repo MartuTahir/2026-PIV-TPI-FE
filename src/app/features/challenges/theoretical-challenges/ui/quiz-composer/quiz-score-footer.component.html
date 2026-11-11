@@ -59,19 +59,28 @@
         </generic-tooltip>
       </span>
     }
-    @if (!drawMode()) {
-      <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
-      <div class="random-order-field">
-        <generic-switch
-          #randomOrderSwitch
-          [label]="'myQuiz.mode.randomOrder' | t"
-          [checked]="randomOrder()"
-          (checkedChange)="randomOrderChange.emit($event)"
-        />
-        <app-help-hint [topic]="helpTopics.quizRandomOrder" />
-        <span id="random-order-hint" class="tpi-sr-only">{{ randomOrderHint() }}</span>
-      </div>
-    }
+    <!-- The order and the correction switches wrap together on a narrow window, never shrink. -->
+    <div class="switch-group">
+      @if (!drawMode()) {
+        <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
+        <div class="random-order-field">
+          <generic-switch
+            #randomOrderSwitch
+            [label]="'myQuiz.mode.randomOrder' | t"
+            [checked]="randomOrder()"
+            (checkedChange)="randomOrderChange.emit($event)"
+          />
+          <app-help-hint [topic]="helpTopics.quizRandomOrder" />
+          <span id="random-order-hint" class="tpi-sr-only">{{ randomOrderHint() }}</span>
+        </div>
+      }
+      <generic-switch
+        class="show-correction-field"
+        [label]="'myQuiz.mode.showCorrection' | t"
+        [checked]="showCorrection()"
+        (checkedChange)="showCorrectionChange.emit($event)"
+      />
+    </div>
     <div class="score-meter">
       <generic-progress
         class="score-progress"

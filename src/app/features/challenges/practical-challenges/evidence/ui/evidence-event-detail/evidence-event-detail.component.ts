@@ -30,6 +30,7 @@ import {
   evidenceValueText,
 } from '../../evidence-catalog';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
+import { AI_POLICIES } from '../../data-access/evidence-ai-usage';
 import { evidenceFlagReasonsOf } from '../../data-access/evidence-flag-reasons';
 import {
   ConfidenceLabel,
@@ -86,6 +87,13 @@ const FIELD_LABEL_KEYS: Readonly<Record<string, string>> = {
   clientRequestId: 'families.ai.request.clientRequestId',
   interactionKey: 'families.ai.interactionKey',
   aiPolicy: 'families.ai.request.aiPolicy',
+  attemptMode: 'families.ai.request.attemptMode',
+  hintStep: 'families.ai.request.hintStep',
+  intentLabel: 'families.ai.request.intentLabel',
+  client: 'families.ai.request.client',
+  initiator: 'families.ai.request.initiator',
+  contextFiles: 'families.ai.request.contextFiles',
+  launchedBy: 'families.run.launchedBy',
   message: 'families.ai.message',
   contextDigest: 'families.ai.request.contextDigest',
   state: 'families.ai.response.state',
@@ -194,7 +202,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
           <ul class="detail__reasons">
             @for (reason of reasons(); track $index) {
               <li>
-                <strong>{{ reason.titleKey | t }}</strong>
+                <strong>{{ reason.verbatimTitle ?? (reason.titleKey | t) }}</strong>
                 <span>
                   {{ reason.factsKey ? (reason.factsKey | t: reason.params) : (reason.whyKey | t) }}
                 </span>
@@ -286,6 +294,12 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                       <dd>{{ valueLabel('runKind', d.runKind) }}</dd>
                     </div>
                   }
+                  @if (d.launchedBy) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('launchedBy') }}</dt>
+                      <dd>{{ launcherLabel(d.launchedBy) }}</dd>
+                    </div>
+                  }
                 </dl>
                 @if (d.command; as command) {
                   <generic-code-block [code]="terminalText(command)" />
@@ -359,7 +373,43 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   @if (d.aiPolicy) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('aiPolicy') }}</dt>
-                      <dd>{{ d.aiPolicy }}</dd>
+                      <dd>{{ policyLabel(d.aiPolicy) }}</dd>
+                    </div>
+                  }
+                  @if (d.attemptMode) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('attemptMode') }}</dt>
+                      <dd>{{ attemptModeLabel(d.attemptMode) }}</dd>
+                    </div>
+                  }
+                  @if (d.hintStep !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('hintStep') }}</dt>
+                      <dd>{{ d.hintStep }}</dd>
+                    </div>
+                  }
+                  @if (d.intentLabel) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('intentLabel') }}</dt>
+                      <dd>{{ d.intentLabel }}</dd>
+                    </div>
+                  }
+                  @if (d.client) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('client') }}</dt>
+                      <dd>{{ d.client }}</dd>
+                    </div>
+                  }
+                  @if (d.initiator) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('initiator') }}</dt>
+                      <dd>{{ d.initiator }}</dd>
+                    </div>
+                  }
+                  @if (d.contextFiles?.length) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('contextFiles') }}</dt>
+                      <dd class="detail__mono">{{ d.contextFiles?.join(', ') }}</dd>
                     </div>
                   }
                 </dl>
@@ -1104,6 +1154,38 @@ export class EvidenceEventDetailComponent {
     return suffix
       ? evidenceText(this.i18n, `evidencePanel.detail.values.${group}.${suffix}`)
       : evidenceText(this.i18n, 'evidencePanel.catalog.unknown.name');
+  }
+
+  /**
+   * The AI policy of a request in words, or as the backend sent it when it is not one of the four.
+   * @param code the policy code
+   * @returns the text to show
+   */
+  policyLabel(code: string): string {
+    this.i18n.lang();
+    return (AI_POLICIES as readonly string[]).includes(code)
+      ? this.i18n.t(`evidencePanel.aiUsage.policy.${code}`)
+      : code;
+  }
+
+  /** The attempt mode in words, or as the backend sent it when it is neither practice nor assessment. */
+  attemptModeLabel(code: string): string {
+    this.i18n.lang();
+    return code === 'PRACTICE' || code === 'ASSESSMENT'
+      ? this.i18n.t(`evidencePanel.aiUsage.mode.${code}`)
+      : code;
+  }
+
+  /**
+   * Who launched a run, in words, or as the backend sent it when it is neither of the two.
+   * @param code the launcher code
+   * @returns the text to show
+   */
+  launcherLabel(code: string): string {
+    this.i18n.lang();
+    return code === 'STUDENT' || code === 'AGENT'
+      ? this.i18n.t(`evidencePanel.detail.values.launcher.${code}`)
+      : code;
   }
 
   /**

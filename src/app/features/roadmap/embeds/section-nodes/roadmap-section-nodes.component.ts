@@ -1660,6 +1660,8 @@ export class RoadmapSectionNodesComponent {
         available: r.available,
         iconKey: r.iconKey,
         usesAi: r.usesAi,
+        aiMode: r.aiMode,
+        agentLevel: r.agentLevel,
         aiRoles: r.aiRoles,
         availableFrom: r.availableFrom,
         availableUntil: r.availableUntil,
@@ -1814,6 +1816,8 @@ export class RoadmapSectionNodesComponent {
         isMandatory: r.isMandatory ?? true,
         nodeType: e.nodeType,
         usesAi: r.usesAi,
+        aiMode: r.aiMode,
+        agentLevel: r.agentLevel,
         aiRoles: r.aiRoles,
       },
     });

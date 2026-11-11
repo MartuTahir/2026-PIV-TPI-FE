@@ -12,7 +12,9 @@
   @case ('confirm') {
     <div class="sign-body">
       <!-- The ribbon already asks; the board only says what the student has to know. -->
-      @if (pendingCount() > 0) {
+      @if (noneAnswered()) {
+        <p class="sign-warning">{{ 'theoretical.attempt.confirm.noneAnswered' | t }}</p>
+      } @else if (pendingCount() > 0) {
         <p class="sign-warning">
           {{
             (pendingCount() === 1
@@ -47,8 +49,12 @@
           (click)="confirm.emit()"
         >
           {{
-            (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm')
-              | t
+            (noneAnswered()
+              ? 'theoretical.attempt.confirm.confirmAnyway'
+              : pendingCount() > 0
+                ? 'arcadeWalkway.exitConfirmAnyway'
+                : 'arcadeWalkway.exitConfirm'
+            ) | t
           }}
         </button>
       } @else {
@@ -70,8 +76,12 @@
           (click)="confirm.emit()"
         >
           {{
-            (pendingCount() > 0 ? 'arcadeWalkway.exitConfirmAnyway' : 'arcadeWalkway.exitConfirm')
-              | t
+            (noneAnswered()
+              ? 'theoretical.attempt.confirm.confirmAnyway'
+              : pendingCount() > 0
+                ? 'arcadeWalkway.exitConfirmAnyway'
+                : 'arcadeWalkway.exitConfirm'
+            ) | t
           }}
         </button>
       }

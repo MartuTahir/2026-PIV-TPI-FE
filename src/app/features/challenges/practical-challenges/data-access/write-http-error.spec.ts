@@ -205,6 +205,44 @@ describe('describeWriteHttpError', () => {
     expect(describeWriteHttpError(i18n, error, 'Crear')).toBe(expected);
   });
 
+  it.each([
+    ['PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT', 'template-operation-in-flight', 'sigue en curso'],
+    [
+      'PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH',
+      'template-operation-payload-mismatch',
+      'otro contenido',
+    ],
+    [
+      'PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED',
+      'template-operation-not-completed',
+      'no terminó correctamente',
+    ],
+  ])('explains %s from its code or its problem slug alone', (code, slug, fragment) => {
+    const byCode = new WriteHttpError(409, 'raw', details({ code, detail: 'raw detail' }));
+    const bySlug = new WriteHttpError(
+      409,
+      'raw',
+      details({ type: `https://tpi.utn.frc/errors/${slug}` }),
+    );
+    for (const error of [byCode, bySlug]) {
+      const message = describeWriteHttpError(i18n, error, 'Guardar');
+      expect(message).toContain(fragment);
+      expect(message).not.toContain('raw');
+    }
+  });
+
+  it.each(['GRADING_COMPONENT_STACK_REQUIRED', 'GRADING_COMPONENT_STACKS_NOT_DISPATCHED'])(
+    'has dedicated copy for %s',
+    code => {
+      const message = describeWriteHttpError(
+        i18n,
+        new WriteHttpError(422, 'raw', details({ code })),
+        'Guardar',
+      );
+      expect(message).toContain('componente');
+    },
+  );
+
   it('does not infer a frontend rejection from raw backend text', () => {
     const error = new WriteHttpError(
       400,

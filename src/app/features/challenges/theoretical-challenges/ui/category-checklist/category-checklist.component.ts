@@ -46,7 +46,7 @@ function normalize(text: string): string {
   selector: 'app-category-checklist',
   imports: [GenericCheckbox, GenericIcon, GenericPopover, GenericSearchField, TPipe],
   template: `
-    <span class="field-label">{{ label() }}</span>
+    <span class="field-label" [class.tpi-sr-only]="!showLabel()">{{ label() }}</span>
     <generic-popover
       placement="bottom"
       alignment="start"
@@ -103,6 +103,8 @@ export class CategoryChecklistComponent {
   readonly placeholder = input.required<string>();
   /** No more can be checked: the unchecked ones are disabled. */
   readonly full = input(false);
+  /** Whether the label is seen above the trigger; hidden when a heading above already names it (it stays for screen readers). */
+  readonly showLabel = input(true);
 
   readonly toggled = output<CategoryChoiceToggle>();
 

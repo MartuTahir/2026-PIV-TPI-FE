@@ -15,7 +15,7 @@ import {
 } from '@angular/router';
 import { GenericMarkdownEditor } from '@2026-p4-fe/ui';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -24,10 +24,6 @@ try {
 }
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import {
-  WYSIWYG_ENGINE_WARM_UP_TIMEOUT,
-  warmUpWysiwygEngine,
-} from '../../../../testing/wysiwyg-engine.testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -46,13 +42,11 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
+import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
-  // The answer editors are the kit WYSIWYG editor: load its engine once, outside each test's timeout.
-  beforeAll(warmUpWysiwygEngine, WYSIWYG_ENGINE_WARM_UP_TIMEOUT);
-
   let component: ThreadPageComponent;
   let fixture: ComponentFixture<ThreadPageComponent>;
   let store: CommunityStore;
@@ -793,6 +787,46 @@ describe('ThreadPageComponent', () => {
       });
     });
 
+    describe('content format', () => {
+      it('draws an HTML post and answer with the safe subset: a table yes, script and style no', async () => {
+        const html =
+          '<table><tr><td>1</td></tr></table><script>alert(1)</script><style>p{display:none}</style><p style="color:red">x</p>';
+        const host = await render({
+          ...mockPost,
+          contentMarkdown: html,
+          contentFormat: 'HTML',
+          answers: [{ ...mockPost.answers[0], contentMarkdown: html, contentFormat: 'HTML' }],
+        });
+
+        const bodies = host.querySelectorAll(
+          '.thread-body app-community-markdown, #answer-answer-1 app-community-markdown',
+        );
+        expect(bodies.length).toBeGreaterThanOrEqual(2);
+        for (const body of Array.from(bodies)) {
+          expect(body.querySelector('table td')?.textContent).toBe('1');
+          expect(body.querySelector('script, style, [style]')).toBeNull();
+        }
+      });
+
+      it('reads a post and an answer with no format as Markdown', async () => {
+        const host = await render({
+          ...mockPost,
+          contentMarkdown: 'Texto con **negrita** y <b>html</b>',
+          contentFormat: null,
+          answers: [
+            { ...mockPost.answers[0], contentMarkdown: 'Otro **texto**', contentFormat: undefined },
+          ],
+        });
+
+        const post = host.querySelector('.thread-body app-community-markdown')!;
+        expect(post.querySelector('strong')?.textContent).toBe('negrita');
+        expect(post.querySelector('b')).toBeNull();
+        expect(
+          host.querySelector('#answer-answer-1 app-community-markdown strong')?.textContent,
+        ).toBe('texto');
+      });
+    });
+
     it('shows an empty state while nobody answered', async () => {
       const host = await render({ ...mockPost, answers: [], totalAnswers: 0 });
       const empty = host.querySelector('.answers-section generic-empty-state');
@@ -1177,6 +1211,7 @@ describe('ThreadPageComponent', () => {
     expect(communityService.createAnswer).toHaveBeenCalledWith(
       'post-1',
       '¡Gracias a todos por las respuestas!',
+      'MARKDOWN',
     );
     expect(component.answers().length).toBe(2);
     expect(component.answerText()).toBe('');
@@ -1784,9 +1819,9 @@ describe('ThreadPageComponent', () => {
       await fixture.whenStable();
     });
 
-    it('writes a new answer in the WYSIWYG editor and sends the Markdown it emits', () => {
+    it('writes a new answer as Markdown in the kit editor and sends it', () => {
       const composer = editorIn('.your-answer-section');
-      expect(composer.variant()).toBe('wysiwyg');
+      expect(composer.variant()).toBe('tabs');
       expect(composer.label()).toBe('Tu respuesta');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector(
@@ -1805,8 +1840,101 @@ describe('ThreadPageComponent', () => {
       expect(communityService.createAnswer).toHaveBeenCalledWith(
         'post-1',
         'Uso **signals** y `List<String>`',
+        'MARKDOWN',
       );
       expect(composer.value()).toBe('');
+    });
+
+    /** The buttons of the Markdown / HTML selector inside the element that matches `selector`. */
+    const formatButtons = (selector: string): HTMLButtonElement[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          `${selector} app-community-content-editor generic-segmented button`,
+        ),
+      );
+
+    it('sends a new answer in the format chosen in the selector, and goes back to Markdown after', () => {
+      const composer = editorIn('.your-answer-section');
+      communityService.createAnswer.mockReturnValue(
+        of({
+          ...mockPost.answers[0],
+          id: 'answer-new',
+          contentMarkdown: '<table><tr><td>1</td></tr></table>',
+        }),
+      );
+
+      formatButtons('.your-answer-section')[1].click();
+      composer.value.set('<table><tr><td>1</td></tr></table>');
+      fixture.detectChanges();
+      expect(component.answerFormat()).toBe('HTML');
+      component.onSubmitAnswer();
+      fixture.detectChanges();
+
+      expect(communityService.createAnswer).toHaveBeenCalledWith(
+        'post-1',
+        '<table><tr><td>1</td></tr></table>',
+        'HTML',
+      );
+      // The answer is added with the format that was sent, even if the response does not echo it
+      expect(component.answers().at(-1)?.contentFormat).toBe('HTML');
+      expect(component.answerFormat()).toBe('MARKDOWN');
+    });
+
+    it('previews a new HTML answer as HTML', () => {
+      const composer = editorIn('.your-answer-section');
+      formatButtons('.your-answer-section')[1].click();
+      composer.value.set('<table><tr><td>1</td></tr></table><script>alert(1)</script>');
+      composer.mode.set('preview');
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement
+        .query(By.css('.your-answer-section'))
+        .query(By.directive(CommunityMarkdownComponent));
+      const element = preview.nativeElement as HTMLElement;
+      expect(preview.injector.get(CommunityMarkdownComponent).format()).toBe('html');
+      expect(element.querySelector('table td')?.textContent).toBe('1');
+      expect(element.querySelector('script')).toBeNull();
+    });
+
+    it('edits an HTML answer in HTML and sends the format with the body', () => {
+      const answer = {
+        ...mockPost.answers[0],
+        contentMarkdown: '<p>hola</p>',
+        contentFormat: 'HTML' as const,
+      };
+      communityService.updateAnswer.mockReturnValue(
+        of({ ...answer, contentMarkdown: '<p>chau</p>' }),
+      );
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      expect(component.editAnswerFormat()).toBe('HTML');
+      expect(formatButtons('.inline-edit-form')[1].getAttribute('aria-pressed')).toBe('true');
+
+      editorIn('.inline-edit-form').value.set('<p>chau</p>');
+      component.editAnswerReason.set('Corrección');
+      component.submitEditAnswer();
+
+      expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
+        contentMarkdown: '<p>chau</p>',
+        contentFormat: 'HTML',
+        reason: 'Corrección',
+      });
+    });
+
+    it('previews a new answer through app-community-markdown at the level of a published answer', () => {
+      const composer = editorIn('.your-answer-section');
+      composer.value.set('# Pasos\n\nUso `List<String>`');
+      composer.mode.set('preview');
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement
+        .query(By.css('.your-answer-section'))
+        .query(By.directive(CommunityMarkdownComponent));
+      const markdown = preview.injector.get(CommunityMarkdownComponent);
+      expect(markdown.source()).toBe('# Pasos\n\nUso `List<String>`');
+      expect(markdown.topHeadingLevel()).toBe(3);
+      expect((preview.nativeElement as HTMLElement).querySelector('h3')?.textContent).toBe('Pasos');
     });
 
     it('treats a draft typed in the editor as unsaved when leaving the thread', () => {
@@ -1815,13 +1943,13 @@ describe('ThreadPageComponent', () => {
       expect(component.canLeave()).toBeInstanceOf(Promise);
     });
 
-    it('loads an existing answer into the WYSIWYG editor with its limit, and keeps the reason as plain text', () => {
+    it('loads an existing answer into the tabs editor with its limit, and keeps the reason as plain text', () => {
       const answer = mockPost.answers[0];
       component.startEditAnswer(answer);
       fixture.detectChanges();
 
       const editor = editorIn('.inline-edit-form');
-      expect(editor.variant()).toBe('wysiwyg');
+      expect(editor.variant()).toBe('tabs');
       expect(editor.value()).toBe(answer.contentMarkdown);
       expect(editor.maxLength()).toBe(30000);
       expect(editor.showCount()).toBe(true);
@@ -1829,6 +1957,22 @@ describe('ThreadPageComponent', () => {
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('.inline-edit-form generic-textarea'),
       ).not.toBeNull();
+    });
+
+    it('previews an answer being edited through app-community-markdown', () => {
+      const answer = mockPost.answers[0];
+      component.startEditAnswer(answer);
+      fixture.detectChanges();
+
+      editorIn('.inline-edit-form').mode.set('preview');
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement
+        .query(By.css('.inline-edit-form'))
+        .query(By.directive(CommunityMarkdownComponent));
+      const markdown = preview.injector.get(CommunityMarkdownComponent);
+      expect(markdown.source()).toBe(answer.contentMarkdown);
+      expect(markdown.topHeadingLevel()).toBe(3);
     });
 
     it('sends the Markdown the edit editor emits', () => {
@@ -1845,6 +1989,7 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
         contentMarkdown: 'Respuesta **editada**',
+        contentFormat: 'MARKDOWN',
         reason: 'Corrección de formato',
       });
     });
@@ -1898,6 +2043,7 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
         contentMarkdown: 'Respuesta editada y clara',
+        contentFormat: 'MARKDOWN',
         reason: 'Corrección de estilo y claridad',
       });
       expect(component.editingAnswerId()).toBeNull();
@@ -1925,6 +2071,7 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.updateAnswer).toHaveBeenCalledWith('answer-1', {
         contentMarkdown: 'Mi propia respuesta editada',
+        contentFormat: 'MARKDOWN',
       });
       expect(component.editingAnswerId()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
@@ -2781,7 +2928,8 @@ describe('ThreadPageComponent', () => {
       component.submitComment('post', 'Nuevo');
 
       expect(communityService.commentPost).toHaveBeenCalledWith('post-1', 'Nuevo');
-      expect(component.post()?.comments.at(-1)).toEqual(created);
+      // Sent as Markdown: the comment is added as Markdown if the response does not say so
+      expect(component.post()?.comments.at(-1)).toEqual({ ...created, contentFormat: 'MARKDOWN' });
       expect(component.commentComposerTarget()).toBeNull();
       expect(component.isCommenting()).toBe(false);
       expect(toastService.success).toHaveBeenCalledWith('Comentario publicado.');
@@ -2796,7 +2944,10 @@ describe('ThreadPageComponent', () => {
       component.submitComment('answer-1', 'Gracias');
 
       expect(communityService.commentAnswer).toHaveBeenCalledWith('answer-1', 'Gracias');
-      expect(component.answers()[0].comments?.at(-1)).toEqual(created);
+      expect(component.answers()[0].comments?.at(-1)).toEqual({
+        ...created,
+        contentFormat: 'MARKDOWN',
+      });
       expect(component.answerCommentCount(component.answers()[0])).toBe(2);
     });
 

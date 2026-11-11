@@ -1,6 +1,7 @@
 import type { GenericIconName } from '@2026-p4-fe/ui';
 
 import { formatRelativeTime } from '../../../core/format';
+import { parsePageSize } from '../../../core/pagination';
 import {
   attachmentIcon,
   attachmentPreviewKind,
@@ -12,7 +13,6 @@ import { UserVote } from './community.models';
 import {
   DEFAULT_FEED_PAGE_SIZE,
   DEFAULT_FEED_TAB,
-  FEED_PAGE_SIZES,
   FEED_TABS,
   FeedAttachment,
   FeedPost,
@@ -135,13 +135,12 @@ const MAX_QUERY_LENGTH = 200;
 export function parseFeedQuery(params: ParamReader): FeedQuery {
   const tab = params.get('tab');
   const page = Number(params.get('page'));
-  const size = Number(params.get('size'));
   return {
     tab: isFeedTab(tab) ? tab : DEFAULT_FEED_TAB,
     q: (params.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH),
     tags: normalizeTagList(params.getAll('tag')),
     page: Number.isInteger(page) && page >= 1 ? page - 1 : 0,
-    size: (FEED_PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_FEED_PAGE_SIZE,
+    size: parsePageSize(params.get('size'), DEFAULT_FEED_PAGE_SIZE),
   };
 }
 
