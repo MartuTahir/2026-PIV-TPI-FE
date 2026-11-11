@@ -84,16 +84,14 @@ export function isModerationUnassigned(error: unknown): boolean {
 }
 
 /**
- * The Code agent without a model answers 404 `LLM_MODEL_NOT_ASSIGNED` on its candidates read (409
- * is taken the same way): its card shows it empty, the agent is disabled. Any other failure is a
- * load error.
+ * The Code agent without a model answers 404 `LLM_MODEL_NOT_ASSIGNED` on its candidates read: its
+ * card shows it empty, the agent is disabled. Any other failure is a load error.
  *
  * @param error what the Code agent read failed with
  * @returns whether the Code agent simply has no model assigned
  */
 export function isCodeAgentUnassigned(error: unknown): boolean {
-  const status = statusOf(error);
-  return status === 404 || status === 409;
+  return statusOf(error) === 404;
 }
 
 function statusOf(error: unknown): number | null {

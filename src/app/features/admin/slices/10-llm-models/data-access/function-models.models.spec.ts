@@ -19,10 +19,10 @@ import {
 } from './function-models.models';
 
 describe('function models', () => {
-  it('theCodeAgentWithoutAModelAnswers404Or409', () => {
+  it('theCodeAgentWithoutAModelAnswers404Only', () => {
     const http = (status: number): HttpErrorResponse => new HttpErrorResponse({ status });
     expect(isCodeAgentUnassigned(http(404))).toBe(true);
-    expect(isCodeAgentUnassigned(http(409))).toBe(true);
+    expect(isCodeAgentUnassigned(http(409))).toBe(false);
     expect(isCodeAgentUnassigned(http(500))).toBe(false);
     expect(isCodeAgentUnassigned(null)).toBe(false);
   });

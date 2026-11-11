@@ -397,7 +397,7 @@ export class LlmFunctionsPanelComponent {
   /**
    * A read the cards are built from that failed fails the screen: the keys, the course lists, and a
    * Tutor, evaluator (in use or candidate) or single-model read that failed for a reason other than
-   * "no model" (409), or the Code agent read (no model = 404 or 409). Shown empty instead, the cards
+   * "no model" (409), or the Code agent read (no model = 404). Shown empty instead, the cards
    * would offer to replace what is saved.
    */
   readonly failed = computed(() =>

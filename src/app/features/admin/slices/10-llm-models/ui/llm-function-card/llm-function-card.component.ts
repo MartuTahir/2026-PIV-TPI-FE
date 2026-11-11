@@ -136,6 +136,8 @@ export class LlmFunctionCardComponent {
   /** What is saved today. */
   readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
   readonly busy = input(false);
+  /** The chain is still being read: an empty card is not "unassigned" yet. */
+  readonly loading = input(false);
   readonly tests = input<Readonly<Record<string, ProviderTestState>>>({});
   /** Courses that override this function (platform variant). */
   readonly overrides = input(0);

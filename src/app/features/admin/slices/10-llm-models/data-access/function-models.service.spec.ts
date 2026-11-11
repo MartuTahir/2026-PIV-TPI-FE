@@ -483,6 +483,25 @@ describe('FunctionModelsService', () => {
     expect(reset.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('theCodeAgentInACourse_savesItsBackupsAndResetsOnItsOwnPath', () => {
+    service.saveForCourse('c1', 'CODE_AGENT', 'd1', ['d3', 'd4']).subscribe();
+    const put = http.expectOne('/api/llm/courses/c1/model-assignments/code_agent');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({
+      principal_model_deployment_id: 'd1',
+      backups: [
+        { model_deployment_id: 'd3', priority: 1 },
+        { model_deployment_id: 'd4', priority: 2 },
+      ],
+    });
+    put.flush({});
+
+    service.resetForCourse('c1', 'CODE_AGENT').subscribe();
+    const reset = http.expectOne('/api/llm/courses/c1/model-assignments/code_agent');
+    expect(reset.request.method).toBe('DELETE');
+    reset.flush({});
+  });
+
   it('personalKeys_readActivateAndDeactivateOnTheCoursePath', async () => {
     const activations = TestBed.runInInjectionContext(() =>
       service.personalKeysResource(() => 'c 1'),

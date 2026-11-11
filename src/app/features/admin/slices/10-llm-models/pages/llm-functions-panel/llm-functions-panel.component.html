@@ -110,6 +110,7 @@
             [fullProviders]="fullProviders()"
             [saved]="savedDrafts()[fn.key]"
             [busy]="busy()[fn.key] ?? false"
+            [loading]="fn.key === 'CODE_AGENT' && !isCourse() && codeAgent.isLoading()"
             [tests]="tests()"
             [overrides]="overridesOf(fn.key)"
             [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"

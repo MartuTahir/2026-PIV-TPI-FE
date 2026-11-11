@@ -510,6 +510,65 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
     });
 
+    it('whileTheChainLoads_doesNotFlashTheDisabledText', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(404, 'LLM_MODEL_NOT_ASSIGNED'));
+      resources['code_agent'].isLoading.set(true);
+      fixture.detectChanges();
+      expect(host.textContent).not.toContain('el agente de código está deshabilitado');
+
+      resources['code_agent'].isLoading.set(false);
+      fixture.detectChanges();
+      expect(host.textContent).toContain('el agente de código está deshabilitado');
+    });
+
+    it('theFirstAssignmentFromTheEmptyState_savesAndAfterTheReloadShowsTheChain', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(404, 'LLM_MODEL_NOT_ASSIGNED'));
+      fixture.detectChanges();
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({ principal: null, backups: [] });
+
+      panel.save('CODE_AGENT', {
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+      expect(models['saveChain']).toHaveBeenCalledWith(
+        'CODE_AGENT',
+        'd1',
+        ['d3'],
+        expect.any(String),
+      );
+      expect(resources['code_agent'].reload).toHaveBeenCalled();
+
+      // The reload now finds the chain.
+      resources['code_agent'].error.set(undefined);
+      resources['code_agent'].value.set({
+        principalModelDeploymentId: 'd1',
+        backups: [{ modelDeploymentId: 'd3', priority: 1 }],
+      });
+      fixture.detectChanges();
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({
+        principal: 'p1|llama-3.3-70b-versatile',
+        backups: ['p2|claude-haiku-5-5'],
+      });
+      expect(host.textContent).not.toContain('el agente de código está deshabilitado');
+    });
+
+    it('aFailedFirstSave_showsTheError_andLeavesTheAgentDisabledWithoutAFakeChain', () => {
+      const host = render();
+      resources['code_agent'].error.set(problem(404, 'LLM_MODEL_NOT_ASSIGNED'));
+      fixture.detectChanges();
+      models['saveChain'].mockReturnValue(throwError(() => problem(500)));
+
+      panel.save('CODE_AGENT', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(panel.failed()).toBe(false);
+      expect(panel.savedDrafts().CODE_AGENT).toEqual({ principal: null, backups: [] });
+      expect(host.textContent).toContain('el agente de código está deshabilitado');
+    });
+
     it('aFailureOtherThanNoModel_failsTheScreenInsteadOfShowingItDisabled', () => {
       const host = render();
       resources['code_agent'].error.set(problem(500));
@@ -667,13 +726,16 @@ describe('LlmFunctionsPanelComponent', () => {
         backups: ['p1|llama-3.1-8b-instant'],
       });
 
-      expect(models['saveForCourse']).toHaveBeenCalledWith(
-        'c1',
-        'CODE_AGENT',
-        'd1',
-        expect.any(Array),
-      );
+      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'CODE_AGENT', 'd1', ['d9']);
       expect(models['saveChain']).not.toHaveBeenCalled();
+    });
+
+    it('resettingTheCodeAgentInACourse_deletesItsOwnAssignment', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('CODE_AGENT')] });
+
+      panel.reset('CODE_AGENT');
+
+      expect(models['resetForCourse']).toHaveBeenCalledWith('c1', 'CODE_AGENT');
     });
 
     it('inTheMineScope_theGlobalOnlyCardsStayHidden', () => {

@@ -607,15 +607,9 @@ export function registerLlmKeysMock(app, { requireSession }) {
       route((req, res) => {
         const a = state.global[fn];
         if (!a) {
-          return problem(
-            res,
-            404,
-            'LLM_MODEL_NOT_ASSIGNED',
-            'La función no tiene modelo asignado.',
-            {
-              code: 'LLM_MODEL_NOT_ASSIGNED',
-            },
-          );
+          return problem(res, 404, 'model_not_assigned', 'La función no tiene modelo asignado.', {
+            code: 'LLM_MODEL_NOT_ASSIGNED',
+          });
         }
         send(res, 200, {
           function: fn,

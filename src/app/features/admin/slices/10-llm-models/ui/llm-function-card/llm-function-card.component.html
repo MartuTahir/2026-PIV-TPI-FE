@@ -108,7 +108,7 @@
             <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
           } @else if (inheritsFrom()) {
             <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
-          } @else {
+          } @else if (!loading()) {
             <span class="muted-empty">{{ unassignedKey() | t }}</span>
           }
         </div>
