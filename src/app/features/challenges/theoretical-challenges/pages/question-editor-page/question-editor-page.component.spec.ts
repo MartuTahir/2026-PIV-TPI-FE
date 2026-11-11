@@ -1994,7 +1994,10 @@ describe('QuestionEditorPageComponent', () => {
       markCorrect(2);
       markCorrect(3);
 
-      // Two decimals each: the service accepts 99,99, so nothing is pushed onto the first one.
+      // Each share is 33.33 (two decimals), so the three add up to 99.99. sumsToHundred accepts
+      // that within its 5-hundredths tolerance (weight-choices.ts), while the contract in
+      // theory-bank.models.ts says the correct ones add up to 100 %: 99.99 passes by tolerance,
+      // it is not the wanted result in general.
       expect(form().mcWeights()).toEqual([33.33, 33.33, 33.33]);
     });
 
@@ -2053,7 +2056,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(createItem).payload).toEqual({ options: ['A', 'B'] });
     });
 
-    it('splits the right options as numbers, also when option 11 is among them', () => {
+    it('splits the even shares among the right options, option 11 included', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       form().toggleMcCorrectOption(2);
@@ -2067,6 +2070,7 @@ describe('QuestionEditorPageComponent', () => {
 
       const weights = form().mcWeights();
       expect([weights[2], weights[3], weights[10]]).toEqual([33.33, 33.33, 33.33]);
+      expect(weights.filter(weight => weight > 0)).toEqual([33.33, 33.33, 33.33]);
     });
 
     it('keeps the right options when the mode changes', () => {
