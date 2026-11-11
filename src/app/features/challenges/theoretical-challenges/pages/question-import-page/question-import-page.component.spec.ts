@@ -32,6 +32,7 @@ import {
   QuestionFileExportService,
   QuestionExportFormat,
 } from '../../data-access/question-file-export.service';
+import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 
 import {
@@ -43,7 +44,16 @@ describe('QuestionImportPageComponent (HU108)', () => {
   let fixture: ComponentFixture<QuestionImportPageComponent>;
   const importFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportResult>>();
   const downloadTemplate = vi.fn<(format: QuestionImportTemplateFormat) => Observable<Blob>>();
-  const exportFile = vi.fn<(cohortId: string, format: QuestionExportFormat) => Observable<Blob>>();
+  const exportFile =
+    vi.fn<
+      (
+        cohortId: string,
+        format: QuestionExportFormat,
+        filters?: { type?: string; categoryId?: number },
+      ) => Observable<Blob>
+    >();
+  /** The course's first-level category, offered by the export filter (H-46). */
+  const categories = [{ id: 7, name: 'Parciales', itemCount: 2 }];
   const saveBlob = vi.fn<(blob: Blob, name: string) => void>();
   const reload = vi.fn();
 
@@ -171,6 +181,13 @@ describe('QuestionImportPageComponent (HU108)', () => {
         { provide: QuestionFileExportService, useValue: { exportFile } },
         { provide: ExportService, useValue: { saveBlob } },
         { provide: TheoryBankService, useValue: { reload } },
+        {
+          provide: ItemCategoryService,
+          useValue: {
+            useCourse: vi.fn(),
+            categories: { hasValue: () => true, value: () => categories },
+          },
+        },
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
       ],
     });
@@ -182,6 +199,26 @@ describe('QuestionImportPageComponent (HU108)', () => {
         '.template-actions [data-format]',
       ),
     );
+
+  it('picks the file with the kit import button and keeps the download arrow on export (H-45)', () => {
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+    const importButton = root.querySelector('generic-import-button')!;
+    const input = importButton.querySelector<HTMLInputElement>('input[type="file"]')!;
+
+    expect(importButton.textContent?.trim()).toContain('Importar');
+    expect(input.getAttribute('accept')).toContain('.csv');
+
+    Object.defineProperty(input, 'files', { value: [csv()], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    refresh();
+
+    expect(root.querySelector('.staged-name')?.textContent).toContain('preguntas.csv');
+    const exportButton = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(
+      button => button.textContent?.trim() === 'Exportar',
+    );
+    expect(exportButton?.querySelector('generic-icon[name="arrow-down"]')).not.toBeNull();
+  });
 
   it('opens the export formats and downloads the selected format for the current course', () => {
     const blob = new Blob(['bank']);
@@ -211,9 +248,56 @@ describe('QuestionImportPageComponent (HU108)', () => {
     ).find(button => button.textContent?.trim() === 'Descargar');
     downloadButton?.click();
 
-    expect(exportFile).toHaveBeenCalledWith('course-1', 'xlsx');
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'xlsx', {
+      type: undefined,
+      categoryId: undefined,
+    });
     expect(saveBlob).toHaveBeenCalledWith(blob, expect.stringMatching(/\.xlsx$/));
     expect(importFile).not.toHaveBeenCalled();
+  });
+
+  it('exports only the type and category chosen in the export filters (H-46)', () => {
+    exportFile.mockReturnValue(of(new Blob(['bank'])));
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+    Array.from(root.querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === 'Exportar')
+      ?.click();
+    refresh();
+
+    const selects = Array.from(
+      root.querySelectorAll<HTMLSelectElement>('#question-export-options select'),
+    );
+    const [, typeSelect, categorySelect] = selects;
+    expect(Array.from(typeSelect.options).map(option => option.value)).toEqual([
+      'ALL',
+      'MULTIPLE_CHOICE',
+      'TRUE_FALSE',
+      'MATCHING',
+      'ORDERING',
+      'SHORT_ANSWER',
+      'NUMERIC',
+      'MISSING_WORD',
+      'OPEN_ANSWER',
+      'CLOZE',
+      'CALCULATED',
+      'CALCULATED_SIMPLE',
+      'CALCULATED_MULTIPLE_CHOICE',
+    ]);
+    expect(Array.from(categorySelect.options).map(option => option.value)).toEqual(['ALL', '7']);
+    typeSelect.value = 'OPEN_ANSWER';
+    typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    categorySelect.value = '7';
+    categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
+    refresh();
+    Array.from(root.querySelectorAll<HTMLButtonElement>('#question-export-options button'))
+      .find(button => button.textContent?.trim() === 'Descargar')
+      ?.click();
+
+    expect(exportFile).toHaveBeenCalledWith('course-1', 'json', {
+      type: 'OPEN_ANSWER',
+      categoryId: 7,
+    });
   });
 
   it('puts the ghost cancel before the primary download in the export options', () => {
@@ -486,6 +570,14 @@ describe('QuestionImportPageComponent (HU108)', () => {
       'Descargar en CSV',
     ]);
     expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
+  });
+
+  it('says that the types only JSON imports are not in the template (H-47)', () => {
+    render();
+
+    expect(pageText()).toContain(
+      'Completar, ordenar, relacionar, calculadas y completar huecos solo se importan por JSON',
+    );
   });
 
   it.each(['xlsx', 'csv'] as const)(

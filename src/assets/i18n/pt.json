@@ -6131,7 +6131,7 @@
     "textDetail": "O texto de {{ count }} questões foi editado.",
     "textDetailOne": "O texto de 1 questão foi editado.",
     "configDetail": "Configuração: {{ changes }}.",
-    "restoreDetail": "A versão {{ number }} foi restaurada.",
+    "restoreDetail": "A versão {{ number }} foi restaurada ({{ operation }}).",
     "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
     "config": {
       "yes": "sim",
@@ -6166,6 +6166,12 @@
     "pointsDetail": "As pontuações foram alteradas; {{ count }} entregas foram enviadas para recálculo.",
     "questionDetail": "O questionário ficou com {{ count }} questões.",
     "changeDetail": "O questionário foi alterado.",
+    "titles": {
+      "create": "Criação · v{{ number }}",
+      "editPoints": "Mudança de pontuações (sobre v{{ number }})",
+      "restore": "Restauração · v{{ number }}",
+      "other": "{{ operation }} · v{{ number }}"
+    },
     "operations": {
       "CREATE": "Criação",
       "EDIT_QUESTIONS": "Alteração de questões",
@@ -6433,6 +6439,11 @@
     "preview": {
       "title": "Visualização",
       "subtitle": "É assim que o aluno verá: sem respostas marcadas.",
+      "subtitleKey": "Visão do professor: cada pergunta mostra sua chave, que o aluno não vê.",
+      "keySwitch": "Mostrar respostas corretas",
+      "keyLabel": "Chave",
+      "keyNone": "Sem chave disponível",
+      "draw": "Sorteiam-se {{ count }} de {{ total }} perguntas por aluno.",
       "loading": "Procurando o questionário...",
       "errorTitle": "Não conseguimos trazer o questionário",
       "errorDescription": "Não foi possível carregar a prévia. Tente novamente.",
@@ -10103,6 +10114,8 @@
         "note": "Não pode ser revertido: depois você não poderá alterar as respostas.",
         "unansweredOne": "Ficou 1 pergunta sem responder.",
         "unansweredMany": "Ficaram {{ count }} perguntas sem responder.",
+        "noneAnswered": "Você não respondeu nenhuma pergunta. Se entregar agora, a tentativa será encerrada sem respostas e gastará uma tentativa. Quer entregar mesmo assim?",
+        "confirmAnyway": "Entregar mesmo assim",
         "keep": "Continuar respondendo",
         "confirm": "Entregar",
         "noteLate": "O prazo venceu: valem as respostas que você salvou antes. Não pode ser revertido."
@@ -10151,9 +10164,12 @@
           "partial": "Parcialmente correto",
           "incorrect": "Incorreto",
           "penalized": "Incorreto, com penalidade",
-          "pending": "Correção pendente"
+          "pending": "Correção pendente",
+          "annulled": "Anulada"
         },
-        "manuallyAdjusted": "Nota ajustada pelo professor"
+        "manuallyAdjusted": "Nota ajustada pelo professor",
+        "annulledTitle": "Tentativa anulada",
+        "attemptAnnulled": "Esta tentativa foi anulada pelo professor."
       },
       "result": {
         "title": "Resultado",
@@ -10408,6 +10424,11 @@
           "title": "Descartar {{ count }} perguntas?",
           "message": "As perguntas ficam descartadas e não passam ao banco. Depois você pode colocá-las de volta como pendentes.",
           "confirm": "Descartar"
+        },
+        "regenerateOne": {
+          "title": "Regenerar a pergunta {{ position }}?",
+          "message": "Ela é substituída por outra nova e usa uma das suas tentativas: depois restam {{ after }} de {{ max }}.",
+          "confirm": "Regenerar"
         }
       },
       "importProgress": "Adicionando {{ current }} de {{ total }}…",
@@ -10654,7 +10675,9 @@
         "pagesRange": "Páginas",
         "pagesRangeTo": "a",
         "decrease": "Uma a menos: {{ label }}",
-        "increase": "Uma a mais: {{ label }}"
+        "increase": "Uma a mais: {{ label }}",
+        "countInvalid": "Escreva apenas números inteiros, 0 ou mais.",
+        "countCapped": "O máximo é {{ max }} perguntas no total"
       },
       "types": {
         "MULTIPLE_CHOICE": "Múltipla escolha",
@@ -10803,7 +10826,8 @@
       "sourcePage": "· pág. {{ page }}",
       "select": "Selecionar a pergunta {{ number }}",
       "moreActions": "Mais ações da pergunta {{ number }}",
-      "correctOptions": "Marque as {{ count }} opções corretas"
+      "correctOptions": "Marque as {{ count }} opções corretas",
+      "attemptsLeft": "Tentativas restantes: {{ left }} de {{ max }}"
     },
     "aiReview": {
       "title": "Perguntas geradas com IA",
@@ -24256,7 +24280,9 @@
       "weightSum": "As opções corretas somam {{ sum }} % e precisam somar 100%.",
       "criteriaSum": "Os pesos dos critérios somam {{ sum }} e devem somar 100. Corrija-os para salvar a pergunta.",
       "criteriaIncomplete": "Falta o nome ou o que se espera no critério {{ n }}.",
-      "criteriaWeight": "O peso do critério {{ n }} deve ser maior que 0 e no máximo 100, com até duas casas decimais."
+      "criteriaWeight": "O peso do critério {{ n }} deve ser maior que 0 e no máximo 100, com até duas casas decimais.",
+      "optionsEmpty": "As opções não podem estar vazias.",
+      "mwOptionsEmpty": "As opções de cada lacuna não podem estar vazias."
     },
     "steps": {
       "label": "Etapas da pergunta",
@@ -24285,7 +24311,8 @@
     "partialDescription": "Se você desativar, só soma se marcar exatamente todas as corretas. Nos dois casos, uma incorreta anula a pergunta.",
     "openManualHint": "O enunciado é a consigna: o aluno o lê e você corrige a resposta.",
     "correctorTitle": "Para o corretor (IA)",
-    "correctorSummary": "Vem da IA ou da importação. Revise antes de salvar."
+    "correctorSummary": "Vem da IA ou da importação. Revise antes de salvar.",
+    "weightNone": "Nenhum"
   },
   "contentPage": {
     "statementPreviewLabel": "Pré-visualização do enunciado",
@@ -27703,7 +27730,8 @@
     },
     "actionOn": "{{ action }}: {{ subject }}",
     "questionActionsLabel": "Resolver a questão {{ order }}",
-    "attemptActionsLabel": "Resolver a tentativa inteira"
+    "attemptActionsLabel": "Resolver a tentativa inteira",
+    "annulNeedsCorrection": "Corrija primeiro as perguntas abertas pendentes e anule a tentativa de novo."
   },
   "theoryBankUi": {
     "searchTooShort": "Escreva pelo menos {{ n }} letras para pesquisar.",
@@ -27784,7 +27812,6 @@
     "searchLabel": "Pesquisar por enunciado",
     "searchPlaceholder": "Ex: encapsulamento",
     "typeLabel": "Tipo de pergunta",
-    "sortLabel": "Classificar por",
     "searching": "Procurando suas perguntas...",
     "loadFailedTitle": "Não conseguimos trazer o banco",
     "loadFailedBody": "Não foi possível carregar as perguntas. Tente novamente.",
@@ -27797,12 +27824,6 @@
     "emptyBank": "Você ainda não carregou nenhuma pergunta",
     "emptyTryOther": "Experimente outras palavras ou outro tipo de pergunta.",
     "emptyStart": "Quando você carregar uma pergunta, ela aparecerá aqui com seu número de versão.",
-    "sort": {
-      "newest": "Mais novas primeiro",
-      "oldest": "Mais antigas primeiro",
-      "recentlyEdited": "Editadas mais recentemente",
-      "statementAsc": "Enunciado de A a Z"
-    },
     "table": {
       "unused": "Não utilizado",
       "usedOne": "Usada em {{ n }} questionário",
@@ -28000,6 +28021,7 @@
       "template": {
         "title": "Para Excel ou CSV, baixe o modelo",
         "body": "Possui uma coluna por dado e um exemplo de cada tipo: múltipla escolha, verdadeiro/falso, resposta curta, numérica e aberta.",
+        "jsonOnly": "Completar, ordenar, relacionar, calculadas e completar lacunas só são importadas por JSON: o template do Excel e o CSV não as incluem.",
         "download": {
           "xlsx": "Baixar template do Excel",
           "csv": "Baixar em CSV"
@@ -28116,6 +28138,8 @@
     "moveDown": "Baixar",
     "gap": "Lacuna {{ n }}",
     "gapUnavailable": "Esta lacuna não pode ser respondida nesta tela.",
+    "gapNotEditable": "Lacuna não editável aqui",
+    "calculatedOptionsPerAttempt": "As opções são calculadas para cada tentativa",
     "viewShort": "Resposta curta",
     "viewNumeric": "Resposta numérica",
     "viewOpen": "Resposta aberta",
@@ -28271,7 +28295,9 @@
     "classicDescription": "As perguntas uma a uma, em uma tela simples.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Uma passarela 2D: o mascote caminha e os personagens fazem as perguntas a ele.",
-    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?"
+    "sampleQuestion1": "Qual protocolo é orientado à conexão?",
+    "sampleQuestion2": "Qual dos dois não garante que o dado chegue?",
+    "sampleQuestion3": "Qual faz a conexão com um aperto de mão de três vias?"
   },
   "typewriter": {
     "saved": "Resposta salva: {{ text }}",
@@ -33931,7 +33957,9 @@
     },
     "flagsExplanation": "Alertas de integridade abertos nesta resposta, como texto colado de fora ou saídas da prova. Não mudam a nota: revise-os em Revisão de integridade.",
     "refreshState": "Atualizar o estado dos alertas",
-    "refreshingState": "Consultando o estado…"
+    "refreshingState": "Consultando o estado…",
+    "chooseCourseTitle": "Escolha um curso para revisar a integridade",
+    "chooseCourseDescription": "Os alertas são revisados curso por curso. Abra a revisão a partir de um curso para ver as tentativas."
   },
   "npcDialogue": {
     "talkWith": "Conversa com {{ name }}",
@@ -37654,8 +37682,16 @@
   },
   "teacherAttempt": {
     "title": "Entrega da tentativa",
-    "back": "Voltar às notas",
-    "backToTracking": "Voltar ao acompanhamento das entregas",
+    "back": "Notas",
+    "backToTracking": "Acompanhamento das entregas",
+    "saveHint": "É salvo com “Salvar alterações” no final da página",
+    "saveHintAction": "Ir para “Salvar alterações”",
+    "annulled": {
+      "badge": "Anulada",
+      "reasonLabel": "Motivo",
+      "attemptTitle": "Tentativa anulada",
+      "attempt": "O professor anulou esta tentativa por integridade."
+    },
     "loading": "Carregando a entrega...",
     "loadErrorTitle": "Não foi possível abrir a entrega",
     "loadError": "O serviço de desafios teóricos não respondeu. Tente de novo em instantes.",
@@ -37695,6 +37731,7 @@
     "pointsLabel": "Pontuação (máximo {{ max }})",
     "preview": {
       "title": "Prévia da nota",
+      "applyHint": "São aplicadas com “Salvar alterações”, no final da página.",
       "pending": "Alterações não aplicadas",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "Com estas pontuações a nota total ficaria em {{ to }}.",
@@ -37710,7 +37747,7 @@
     "reasonHint": "Opcional. Fica no histórico de retificações.",
     "actions": {
       "discard": "Descartar",
-      "correct": "Corrigir",
+      "correct": "Salvar alterações",
       "saving": "Salvando..."
     },
     "rectifications": {
@@ -38867,6 +38904,7 @@
       "editContent": "Editar conteúdo",
       "content": {
         "configured": "Configurado · {{ count }} perguntas · {{ total }} pts",
+        "configuredDraw": "Configurado · cada aluno recebe {{ draw }} de {{ count }} perguntas · {{ total }} pts",
         "invalid": "Sem terminar: revise os pontos das perguntas",
         "empty": "Sem configurar: ainda não tem perguntas",
         "generated": "Gerado no editor prático",

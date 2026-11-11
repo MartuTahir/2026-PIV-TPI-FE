@@ -57,6 +57,16 @@ export const parseNumberField = (text: string): number | null => {
   return Number.isFinite(value) ? value : null;
 };
 
+/**
+ * A date the back sends as `yyyy-mm-dd`, written as the professor reads dates: `dd/mm/yyyy`.
+ * Anything else is returned as it came.
+ * @param isoDate the date as the service sends it
+ */
+export const formatIsoDate = (isoDate: string | undefined): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate ?? '');
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : (isoDate ?? '');
+};
+
 /** One document chosen in the form, with the page range typed by the professor. */
 export interface GenerationFormDocument {
   documentId: string;

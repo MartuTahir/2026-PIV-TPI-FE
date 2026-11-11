@@ -89,7 +89,8 @@
   width: 11ch;
 }
 
-.cloze-unavailable {
+.cloze-unavailable,
+.calculated-options-note {
   color: var(--tpi-text-secondary);
   font-style: italic;
 }
