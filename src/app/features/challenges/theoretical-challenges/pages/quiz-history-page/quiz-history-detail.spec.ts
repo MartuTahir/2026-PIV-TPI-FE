@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
-import { entryDetail } from './quiz-history-detail';
+import { RestoredEntry, entryDetail, entryTitle, restoredEntry } from './quiz-history-detail';
 
 describe('entryDetail', () => {
   const questions = (count: number): { items: object[] } => ({
@@ -27,8 +27,8 @@ describe('entryDetail', () => {
     detail,
     occurredAt: '2026-10-30T12:00:00Z',
   });
-  const say = (item: ChallengeHistoryEntry, restoredVersion?: number): string =>
-    entryDetail(item, restoredVersion, TestBed.inject(I18nPort));
+  const say = (item: ChallengeHistoryEntry, restored?: RestoredEntry): string =>
+    entryDetail(item, restored, TestBed.inject(I18nPort));
 
   it('tells a creation by its questions, in the singular too', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
@@ -105,11 +105,83 @@ describe('entryDetail', () => {
     );
   });
 
-  it('says which version a restore went back to, or that it was an earlier one', () => {
+  it('says which entry a restore went back to, by its version and what it was', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const restore = entry('RESTORE', { before: questions(3), after: questions(2) });
 
-    expect(say(restore, 1)).toBe('Se restauró la versión 1.');
+    expect(say(restore, { versionNumber: 1, operation: 'EDIT_POINTS' })).toBe(
+      'Se restauró la versión 1 (Cambio de puntajes).',
+    );
     expect(say(restore)).toBe('Se restauró una versión anterior.');
+  });
+
+  it('names each entry by its operation, so repeated version numbers do not clash', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+
+    expect(entryTitle(entry('CREATE', {}), i18n)).toBe('Creación · v2');
+    expect(entryTitle(entry('EDIT_POINTS', {}), i18n)).toBe('Cambio de puntajes (sobre v2)');
+    expect(entryTitle(entry('RESTORE', {}), i18n)).toBe('Restauración · v2');
+    expect(entryTitle(entry('EDIT_CONFIG', {}), i18n)).toBe('Cambio de configuración · v2');
+  });
+
+  describe('restoredEntry', () => {
+    const at = (
+      id: number,
+      contentId: string,
+      operation: ChallengeHistoryEntry['operation'],
+      versionNumber: number,
+      occurredAt: string,
+      restoredFromContentId: string | null = null,
+    ): ChallengeHistoryEntry => ({
+      ...entry(operation, {}),
+      id,
+      contentId,
+      versionNumber,
+      occurredAt,
+      restoredFromContentId,
+    });
+
+    it('finds the entry whose content the restore copied, not the one with the same number', () => {
+      const history = [
+        at(1, 'content-a', 'CREATE', 1, '2026-11-01T10:00:00Z'),
+        at(2, 'content-b', 'EDIT_POINTS', 1, '2026-11-01T11:00:00Z'),
+        at(3, 'content-c', 'RESTORE', 2, '2026-11-01T12:00:00Z', 'content-a'),
+      ];
+
+      expect(restoredEntry(history[2], history)).toEqual({
+        versionNumber: 1,
+        operation: 'CREATE',
+      });
+    });
+
+    it('names none when several entries of that content tell different stories', () => {
+      const history = [
+        at(1, 'content-a', 'CREATE', 1, '2026-11-01T10:00:00Z'),
+        at(2, 'content-a', 'EDIT_POINTS', 1, '2026-11-01T11:00:00Z'),
+        at(3, 'content-d', 'RESTORE', 3, '2026-11-01T12:00:00Z', 'content-a'),
+      ];
+
+      expect(restoredEntry(history[2], history)).toBeUndefined();
+    });
+
+    it('names the entry when every candidate says the same', () => {
+      const history = [
+        at(1, 'content-a', 'EDIT_POINTS', 1, '2026-11-01T10:00:00Z'),
+        at(2, 'content-a', 'EDIT_POINTS', 1, '2026-11-01T11:00:00Z'),
+        at(3, 'content-d', 'RESTORE', 3, '2026-11-01T12:00:00Z', 'content-a'),
+      ];
+
+      expect(restoredEntry(history[2], history)).toEqual({
+        versionNumber: 1,
+        operation: 'EDIT_POINTS',
+      });
+    });
+
+    it('is undefined when the history does not hold the content it copied', () => {
+      const history = [at(3, 'content-d', 'RESTORE', 3, '2026-11-01T12:00:00Z', 'content-a')];
+
+      expect(restoredEntry(history[0], history)).toBeUndefined();
+    });
   });
 });

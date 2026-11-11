@@ -120,6 +120,23 @@ describe('IntegrityFlagActionsComponent (HU116)', () => {
     expect(emitted).toEqual([]);
   });
 
+  it('clears the reason error once the typed reason is valid (H-58)', () => {
+    const host = render();
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    confirmDialog(host);
+    expect(dialog(host)?.textContent).toContain(
+      'Para anular, escribí un motivo de al menos 10 caracteres.',
+    );
+
+    fixture.componentInstance.onReasonChange('x'.repeat(66));
+    fixture.detectChanges();
+
+    expect(dialog(host)?.textContent).not.toContain(
+      'Para anular, escribí un motivo de al menos 10 caracteres.',
+    );
+  });
+
   it('annulling a question emits the trimmed reason', () => {
     const host = render();
     buttonWith(host, 'Anular pregunta').click();

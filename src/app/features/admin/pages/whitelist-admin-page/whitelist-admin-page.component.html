@@ -99,7 +99,7 @@
                 [columns]="enabledColumns()"
                 [rows]="enabledRows()"
                 [searchable]="false"
-                [pageSize]="pageSize"
+                [pageSize]="pageSize()"
                 [actionsHeader]="'admin.whitelist.columns.actions' | t"
                 actionsMode="menu"
                 actionsLabelKey="email"
@@ -160,10 +160,12 @@
               [nextLabel]="'common.pagination.next' | t"
               [pageLabel]="'common.pagination.page' | t"
               [page]="page()"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="[]"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="totalElements()"
               (pageChange)="goToPage($event)"
+              (pageSizeChange)="setPageSize($event)"
             />
           </div>
         }
@@ -192,8 +194,9 @@
           [columns]="pendingColumns()"
           [rows]="pendingRows()"
           [searchable]="false"
-          [pageSize]="pageSize"
+          [(pageSize)]="requestsPageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [actionsHeader]="'admin.whitelist.columns.actions' | t"
           [actions]="pendingActions()"
           [paginationLabels]="requestsPagination()"
@@ -238,8 +241,9 @@
           [columns]="doneColumns()"
           [rows]="doneRows()"
           [searchable]="false"
-          [pageSize]="pageSize"
+          [(pageSize)]="requestsPageSize"
           [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [paginationLabels]="requestsPagination()"
           [rangeLabel]="requestsRange"
         >

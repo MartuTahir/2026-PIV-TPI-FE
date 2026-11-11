@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { computed, signal, WritableSignal } from '@angular/core';
+import { computed, signal, type Signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -14,6 +14,7 @@ import { AdminCourseCatalogService } from '../../../../data-access/admin-course-
 import { TeacherPanelResponse } from '../../../../data-access/reports.models';
 import {
   Alert,
+  AlertPageQuery,
   AlertThreshold,
   ManualAlert,
   ManualAlertRequest,
@@ -152,14 +153,16 @@ class AlertsServiceStub {
       })),
     };
   };
-  readonly manualAlertsPage = (): object => {
+  readonly captured = { manualQuery: undefined as Signal<AlertPageQuery> | undefined };
+  readonly manualAlertsPage = (query?: Signal<AlertPageQuery>): object => {
+    this.captured.manualQuery = query;
     const resource = this.manualAlertsResource();
     return {
       ...resource,
       value: computed(() => ({
         content: resource.value(),
         page: 0,
-        size: 10,
+        size: query ? query().size : 10,
         totalElements: resource.value()?.length ?? 0,
       })),
     };
@@ -188,6 +191,7 @@ describe('AlertsPageComponent', () => {
   let canManageThresholds: boolean;
 
   beforeEach(async () => {
+    localStorage.clear();
     canManageThresholds = true;
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],
@@ -557,6 +561,58 @@ describe('AlertsPageComponent', () => {
     // THEN
     expect(component.manualPage()).toBe(0);
     expect(component.manualQuery()).toEqual({ page: 0, size: 10, sort: 'created_at,desc' });
+  });
+
+  it('manualPageSize_changesQuerySizeAndClampsCurrentPageToNewLastPage', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const items = Array.from({ length: 45 }, (_, i) => ({
+      id: `ma-${i}`,
+      courseId: 'c-1',
+      title: `Alerta ${i}`,
+      message: 'Mensaje',
+      recipients: 'ALL_COURSE' as const,
+      noticesCount: 1,
+      createdBy: 'u-1',
+      createdAt: '2026-10-10T10:00:00Z',
+      replayed: false,
+    }));
+    service.manualValue.set(items);
+    // With 45 items and size 10, page 4 is valid (pages 0..4)
+    component.manualPage.set(4);
+    fixture.detectChanges();
+    expect(component.manualPage()).toBe(4);
+
+    // WHEN size increases to 20: 45 / 20 => max page is 2 (0..2)
+    component.manualPageSize.set(20);
+    fixture.detectChanges();
+
+    // THEN manualQuery updates its size, service query reflects size=20, and effect clamps manualPage to 2
+    expect(component.manualQuery().size).toBe(20);
+    expect(service.captured.manualQuery?.().size).toBe(20);
+    expect(component.manualPage()).toBe(2);
+  });
+
+  it('preservesActivePageSizesAcrossTabSwitches', () => {
+    // GIVEN active alerts tab with modified page sizes
+    component.selectTab('alerts');
+    fixture.detectChanges();
+
+    component.activeCardsPageSize.set(12);
+    component.activeListPageSize.set(20);
+    component.manualPageSize.set(50);
+    fixture.detectChanges();
+
+    // WHEN switching to manual tab and then back to alerts tab
+    component.selectTab('manual');
+    fixture.detectChanges();
+    expect(component.manualPageSize()).toBe(50);
+
+    component.selectTab('alerts');
+    fixture.detectChanges();
+
+    // THEN active alert page sizes are preserved
+    expect(component.activeCardsPageSize()).toBe(12);
+    expect(component.activeListPageSize()).toBe(20);
   });
 
   it('alertQuery_onlyTheSortDiffers_isNotTreatedAsTheSameQuery', () => {

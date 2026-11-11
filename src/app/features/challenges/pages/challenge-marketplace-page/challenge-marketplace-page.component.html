@@ -247,8 +247,10 @@
             class="pager"
             [page]="response.page"
             (pageChange)="changePage($event)"
-            [pageSize]="response.size"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
+            (pageSizeChange)="changePageSize($event)"
             [total]="response.totalElements"
             [noun]="'challengeMarketplace.noun' | t"
             [showingLabel]="'challengeMarketplace.showing' | t"

@@ -1,3 +1,4 @@
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../core/pagination';
 import { AgentCitation } from '../../../shared/agent/agent.models';
 
 /**
@@ -545,10 +546,16 @@ export const MAX_MODERATION_REASON_LENGTH = 500;
 export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 
 /** Reports shown per page of the tray. */
-export const MODERATION_PAGE_SIZE = 10;
+export const MODERATION_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /** Audit records shown per page of the moderation audit table. */
-export const MODERATION_AUDIT_PAGE_SIZE = 10;
+export const MODERATION_AUDIT_PAGE_SIZE: number = PAGE_SIZE.dense;
+
+/**
+ * Sizes the pagers of the moderation tables offer (reports, audit and moderators history),
+ * following the kit standard; each table starts on its own default size.
+ */
+export const COMMUNITY_TABLE_PAGE_SIZES: readonly number[] = PAGE_SIZE_OPTIONS.dense;
 
 // --- Moderation audit (HU-C6.6) ----------------------------------------------------
 

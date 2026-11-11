@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { DebugElement, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -152,6 +152,12 @@ describe('QuestionEditorPageComponent', () => {
 
   const typeByPlaceholder = (placeholder: string, value: string): void =>
     typeInto(query<HTMLInputElement>(`input[placeholder="${placeholder}"]`), value);
+
+  /** Two written options, so a new multiple choice gets past the check of empty options (H-01). */
+  const writeTwoOptions = (): void => {
+    typeByPlaceholder('Texto de la opción 1', 'A');
+    typeByPlaceholder('Texto de la opción 2', 'B');
+  };
 
   /** Picks a type in the sidebar: every type is listed, so no page has to be turned. */
   const chooseType = (type: string): void => {
@@ -405,6 +411,7 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1147,6 +1154,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       const page = render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1168,6 +1176,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1302,6 +1311,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
       submitForm();
       expect(host().querySelector('generic-textarea .tpi-err')).not.toBeNull();
 
@@ -1317,6 +1327,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1848,6 +1859,7 @@ describe('QuestionEditorPageComponent', () => {
       const page = render();
       chooseType('MULTIPLE_CHOICE');
       typeInto(query('generic-textarea textarea'), 'Any statement');
+      writeTwoOptions();
 
       submitForm();
 
@@ -1935,26 +1947,45 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'El peso de la opción 1 tiene que ser un número entero entre -100 y 100 %.',
+        'El peso de la opción 1 tiene que ser un número entre -100 y 100 %, con hasta 5 decimales.',
       );
     });
 
-    it('blocks submission when a weight has decimals, as the service only stores whole numbers', () => {
+    it('blocks submission when a weight has more than five decimals, as the service stores five', () => {
       const page = render();
       chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
       form().setMcMode('WEIGHTED');
       form().updateMcWeight(0, 50);
-      form().updateMcWeight(1, 49.5);
-      form().updateMcWeight(2, 0.5);
+      form().updateMcWeight(1, 49.123456);
+      form().updateMcWeight(2, 0.123456);
       fixture.detectChanges();
 
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'Los pesos de las opciones 2 y 3 tienen que ser números enteros entre -100 y 100 %.',
+        'Los pesos de las opciones 2 y 3 tienen que ser números entre -100 y 100 %, con hasta 5 decimales.',
       );
+    });
+
+    it('names an empty option as empty, and drops the banner once the question is valid again (H-02)', () => {
+      const page = render();
+      chooseType('MULTIPLE_CHOICE');
+      fillOptions('A', '');
+      fixture.detectChanges();
+
+      submitForm();
+
+      expect(createItem).not.toHaveBeenCalled();
+      expect(page.generalError()).toBe('Las opciones no pueden estar vacías.');
+
+      typeByPlaceholder('Texto de la opción 2', 'B');
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(page.generalError()).toBeNull();
     });
 
     it('splits the 100 evenly among the right options, keeping what the wrong ones subtract', () => {
@@ -1981,7 +2012,7 @@ describe('QuestionEditorPageComponent', () => {
       markCorrect(2);
       markCorrect(3);
 
-      expect(form().mcWeights()).toEqual([34, 33, 33]);
+      expect(form().mcWeights()).toEqual([33.33333, 33.33333, 33.33334]);
     });
 
     it('creates an all-or-nothing question that takes away its worth on a wrong option', () => {
@@ -2039,7 +2070,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(createItem).payload).toEqual({ options: ['A', 'B'] });
     });
 
-    it('orders the right options as numbers, so option 3 and not 11 takes the leftover point', () => {
+    it('orders the right options as numbers, so option 11 (the last one) takes the leftover hundredths', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       form().toggleMcCorrectOption(2);
@@ -2052,7 +2083,7 @@ describe('QuestionEditorPageComponent', () => {
       form().toggleMcCorrectOption(10);
 
       const weights = form().mcWeights();
-      expect([weights[2], weights[3], weights[10]]).toEqual([34, 33, 33]);
+      expect([weights[2], weights[3], weights[10]]).toEqual([33.33333, 33.33333, 33.33334]);
     });
 
     it('keeps the right options when the mode changes', () => {
@@ -2246,6 +2277,7 @@ describe('QuestionEditorPageComponent', () => {
       );
       render();
       chooseType('MULTIPLE_CHOICE');
+      writeTwoOptions();
 
       submitForm();
 
@@ -2273,8 +2305,9 @@ describe('QuestionEditorPageComponent', () => {
     const SAVED = { ...CRITERIA_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
     const dialog = (): HTMLElement | null =>
       host().querySelector('app-recalculation-confirm [role="dialog"]');
-    const weightBoxes = (): HTMLInputElement[] =>
-      Array.from(host().querySelectorAll<HTMLInputElement>('.criterion-weight input'));
+    // The weight of a row is a select (generic-select), chosen by its value as text, as the editor spec does.
+    const weightSelects = (): DebugElement[] =>
+      fixture.debugElement.queryAll(By.css('generic-select.criterion-weight'));
 
     it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
       // The criteria are shown only when the AI corrects the question: a course with AI, switch on.
@@ -2287,8 +2320,9 @@ describe('QuestionEditorPageComponent', () => {
       form().goToStep(2);
       fixture.detectChanges();
 
-      typeInto(weightBoxes()[0], '60.5');
-      typeInto(weightBoxes()[1], '39.5');
+      weightSelects()[0].triggerEventHandler('valueChange', '60.5');
+      weightSelects()[1].triggerEventHandler('valueChange', '39.5');
+      fixture.detectChanges();
       submitForm();
 
       expect(dialog()).not.toBeNull();

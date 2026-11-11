@@ -35,8 +35,8 @@ function pair(
 
 const CATALOG = [
   option('java'),
-  option('javascript', { kind: 'dual' }),
-  option('typescript', { kind: 'frontend' }),
+  option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+  option('typescript', { language: 'TYPESCRIPT', kind: 'dual' }),
   option('angular', { kind: 'frontend' }),
 ];
 
@@ -1406,6 +1406,50 @@ describe('TechnologySelectionStore', () => {
       expect(request.request.body).toEqual({ technologies: ['java', 'javascript'] });
       request.flush(resolved(['java', 'javascript'], { frontend_kind: 'JAVASCRIPT' }));
       await settle();
+    });
+
+    it('leaves it out for TypeScript alone, which the catalog also publishes as dual', async () => {
+      store.replace(['typescript']);
+      await settle();
+      http.expectOne(URL).flush(resolved(['typescript'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      store.chooseFunction('BACKEND');
+      await settle();
+
+      expect(store.chosenFunction()).toBeNull();
+      http.expectNone(URL);
+    });
+
+    it('does not send a function kept in a draft saved while TypeScript alone offered it', async () => {
+      // The page restores a draft by replacing the pick and then answering with the saved function.
+      store.replace(['typescript']);
+      store.chooseFunction('BACKEND');
+      await settle();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({ technologies: ['typescript'] });
+      request.flush(resolved(['typescript'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      expect(store.chosenFunction()).toBeNull();
+      expect(store.asksFunction()).toBe(false);
+    });
+
+    it('keeps the answer of a JavaScript draft restored the same way', async () => {
+      store.replace(['javascript']);
+      store.chooseFunction('FRONTEND');
+      await settle();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['javascript'],
+        execution_function: 'FRONTEND',
+      });
+      request.flush(resolved(['javascript'], { execution_function: 'FRONTEND' }));
+      await settle();
+
+      expect(store.chosenFunction()).toBe('FRONTEND');
     });
 
     it('refuses a function whose half the pick already fills', async () => {
