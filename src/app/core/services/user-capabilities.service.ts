@@ -8,11 +8,13 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 
 import { Observable, finalize, of, shareReplay } from 'rxjs';
 
 import { HttpGenericService } from '../http/http-generic.service';
 import { API } from '../config/api.config';
+import { REQUEST_SESSION_NAMESPACE } from '../interceptors/auth-context.tokens';
 import { TokenStoreService } from './token-store.service';
 
 export type CapabilityLoadState = 'loading' | 'ready' | 'error';
@@ -104,7 +106,17 @@ export class UserCapabilitiesService {
   private readonly resource = this.http.resource<UserCapabilities>(
     () => {
       this.refreshGeneration();
-      return this.requestedIdentity() ? API.meCapabilities : undefined;
+      const identity = this.requestedIdentity();
+      // Session restoration can finish while the router still shows the other namespace.
+      return identity
+        ? {
+            url: API.meCapabilities,
+            context: new HttpContext().set(
+              REQUEST_SESSION_NAMESPACE,
+              identity.organizationId === null ? 'platform' : 'organization',
+            ),
+          }
+        : undefined;
     },
     { parse: parseUserCapabilities },
   );
