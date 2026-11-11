@@ -10161,8 +10161,7 @@
         },
         "manuallyAdjusted": "Grade adjusted by the professor",
         "annulledTitle": "Attempt annulled",
-        "attemptAnnulled": "This attempt was annulled by the professor.",
-        "annulmentReason": "Reason for the annulment"
+        "attemptAnnulled": "This attempt was annulled by the professor."
       },
       "result": {
         "title": "Result",

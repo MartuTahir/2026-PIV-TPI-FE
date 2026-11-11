@@ -10161,8 +10161,7 @@
         },
         "manuallyAdjusted": "Nota ajustada por el profesor",
         "annulledTitle": "Intento anulado",
-        "attemptAnnulled": "Este intento fue anulado por el profesor.",
-        "annulmentReason": "Motivo de la anulación"
+        "attemptAnnulled": "Este intento fue anulado por el profesor."
       },
       "result": {
         "title": "Resultado",

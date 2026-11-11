@@ -230,23 +230,32 @@ describe('attempt review', () => {
         {
           annulled: true,
           questions: [
-            { itemVersionId: 1, annulled: true, annulmentReason: '  Copió del compañero  ' },
-            { itemVersionId: 2, annulled: false, annulmentReason: null },
+            { itemVersionId: 1, annulled: true },
+            { itemVersionId: 2, annulled: false },
           ],
         },
       );
 
       expect(review.annulled).toBe(true);
       expect(review.questions.map(q => q.annulled)).toEqual([true, false, false]);
-      expect(review.questions[0].annulmentReason).toBe('Copió del compañero');
-      expect(review.questions[1].annulmentReason).toBeNull();
+    });
+
+    it('keeps the reason of an annulled question away from the student', () => {
+      const fromBackend = {
+        questions: [{ itemVersionId: 1, annulled: true, annulmentReason: 'Copió del compañero' }],
+      };
+      const review = buildAttemptReview(view, result(), new FakeI18nPort(), fromBackend);
+
+      expect(review.questions[0].annulled).toBe(true);
+      expect('annulmentReason' in review.questions[0]).toBe(false);
+      expect(JSON.stringify(review)).not.toContain('Copió del compañero');
     });
 
     it('reads no annulment when the review does not say so', () => {
       const review = buildAttemptReview(view, result(), new FakeI18nPort());
 
       expect(review.annulled).toBe(false);
-      expect(review.questions.every(q => !q.annulled && q.annulmentReason === null)).toBe(true);
+      expect(review.questions.every(q => !q.annulled)).toBe(true);
     });
 
     it('never shows the weighted criteria of an open answer to the student (D24)', () => {

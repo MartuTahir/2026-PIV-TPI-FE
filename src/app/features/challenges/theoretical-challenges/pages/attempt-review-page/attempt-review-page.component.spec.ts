@@ -645,15 +645,14 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
     expect(text()).toContain('Corregida con ayuda de IA y confirmada por tu docente');
   });
 
-  it('shows an annulled question as annulled with its reason, not as incorrect', () => {
+  it('shows an annulled question as annulled without a reason, not as incorrect', () => {
     render({
       annulled: false,
-      questions: [{ itemVersionId: 4, annulled: true, annulmentReason: 'Copia de un compañero' }],
+      questions: [{ itemVersionId: 4, annulled: true }],
     });
 
     expect(text()).toContain('Anulada');
-    expect(text()).toContain('Motivo de la anulación');
-    expect(text()).toContain('Copia de un compañero');
+    expect(text()).not.toContain('Motivo de la anulación');
     expect(text()).not.toContain('Incorrecta');
   });
 

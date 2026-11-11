@@ -42,8 +42,6 @@ export interface ReviewQuestion {
   aiAssisted: boolean;
   /** The professor annulled the question (integrity): it shows as annulled, not as incorrect. */
   annulled: boolean;
-  /** Why it was annulled; null when it is not annulled. */
-  annulmentReason: string | null;
   /** What the question was worth on 100, to show the question as the arcade does. */
   points: number;
   /**
@@ -73,8 +71,6 @@ export interface AttemptReviewFeedback {
     correctAnswer?: unknown;
     /** The professor annulled this question (integrity); its points are not the answer's. */
     annulled?: boolean;
-    /** Why the professor annulled the question; null when it is not annulled. */
-    annulmentReason?: string | null;
   }[];
   /**
    * The professor lets the student see the review of this challenge. False hides the questions;

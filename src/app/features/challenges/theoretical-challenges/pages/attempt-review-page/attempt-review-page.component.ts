@@ -424,12 +424,6 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                           </generic-badge>
                         </p>
                       }
-                      @if (question.annulled && question.annulmentReason; as reason) {
-                        <h3 class="part-title">
-                          {{ 'theoretical.attempt.review.annulmentReason' | t }}
-                        </h3>
-                        <p class="feedback">{{ reason }}</p>
-                      }
                       @if (question.teacherFeedback; as feedback) {
                         <h3 class="part-title">{{ 'theoretical.attempt.review.feedback' | t }}</h3>
                         <p class="feedback">{{ feedback }}</p>
