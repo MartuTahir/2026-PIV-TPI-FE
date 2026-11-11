@@ -340,6 +340,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       { ref: 'refs/heads/tests', sha: 'tests-sha' },
     ]),
     holdsRepositoryRefs: vi.fn(() => true),
+    saveRetrying: signal(false),
     syncTemplate: vi.fn(
       (
         _files: readonly { path: string; content: string }[],
@@ -4469,6 +4470,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.discardTarget()).toBeNull();
   });
 
+  it('names the retry wait on the save button while a save repeats itself', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.editContent('main edited');
+    page.saving.set(true);
+    expect(page.saveLabelKey()).toBe('practicalAuthoringV2.saving');
+
+    api.saveRetrying.set(true);
+
+    expect(page.saveLabelKey()).toBe('practicalAuthoringV2.retryingSave');
+    api.saveRetrying.set(false);
+  });
+
   it('does not discard or leave when a save starts while the exit confirmation is open', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
@@ -6023,6 +6038,143 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.componentAddOpen()).toBe(false);
     });
 
+    describe('moving the original project', () => {
+      const move = {
+        status: 'PROPOSED',
+        proposedFiles: [
+          { path: COMPOSITION, content: '{"components":2}' },
+          { path: 'components/api/src/Main.java', content: 'edited' },
+          { path: 'components/api/tests/hidden/T.java', content: 'private' },
+          { path: 'components/web-2/package.json', content: '{}' },
+        ],
+        proposedDeletedPaths: ['src/Main.java', 'tests/hidden/T.java'],
+      };
+      const draft = [
+        { path: 'src/Main.java', content: 'edited' },
+        { path: 'tests/hidden/T.java', content: 'private' },
+        { path: 'README.md', content: '# kept' },
+        { path: COMPOSITION, content: '{}' },
+      ];
+
+      it('removes the moved paths, adds the moved files and saves the old paths as deleted', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        const store = preview(move);
+
+        fixture.componentInstance.addComponent(intent);
+
+        const sent = vi.mocked(store.preview).mock.calls[0][2];
+        expect(sent.map(file => file.path)).toEqual(draft.map(file => file.path));
+        const paths = fixture.componentInstance.draftFiles().map(file => file.path);
+        expect(paths).not.toContain('src/Main.java');
+        expect(paths).not.toContain('tests/hidden/T.java');
+        expect(paths).toEqual(
+          expect.arrayContaining([
+            'README.md',
+            'components/api/src/Main.java',
+            'components/api/tests/hidden/T.java',
+            'components/web-2/package.json',
+          ]),
+        );
+
+        saveWithPrompt();
+        expectSynced(
+          [
+            { path: 'README.md', content: '# kept' },
+            { path: COMPOSITION, content: '{"components":2}' },
+            { path: 'components/api/src/Main.java', content: 'edited' },
+            { path: 'components/api/tests/hidden/T.java', content: 'private' },
+            { path: 'components/web-2/package.json', content: '{}' },
+          ],
+          ['src/Main.java', 'tests/hidden/T.java'],
+        );
+      });
+
+      it('tells the professor, without blocking, that the project moved', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        preview(move);
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(fixture.componentInstance.componentAddOpen()).toBe(false);
+        expect(toast.show).toHaveBeenCalledWith(
+          'info',
+          expect.any(String),
+          expect.stringContaining('movió a su propia carpeta'),
+          expect.any(Number),
+        );
+      });
+
+      it('does not announce a move for a proposal that only adds files', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        preview({ ...move, proposedDeletedPaths: [] });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).not.toHaveBeenCalledWith(
+          'info',
+          expect.any(String),
+          expect.stringContaining('movió'),
+          expect.any(Number),
+        );
+      });
+
+      it('discards the proposal when a file it moves was edited while it was pending', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render(draft);
+        const pending = new Subject<ScaffoldPreviewWire>();
+        vi.spyOn(fixture.componentInstance.componentAdd, 'preview').mockReturnValue(pending);
+        vi.spyOn(fixture.componentInstance, 'componentAddUnavailable').mockReturnValue(null);
+        fixture.componentInstance.openComponentAdd();
+        fixture.componentInstance.addComponent(intent);
+
+        fixture.componentInstance.draftFiles.update(files =>
+          files.map(file => (file.path === 'src/Main.java' ? { ...file, content: 'newer' } : file)),
+        );
+        pending.next(move as ScaffoldPreviewWire);
+
+        const files = fixture.componentInstance.draftFiles();
+        expect(files.find(file => file.path === 'src/Main.java')?.content).toBe('newer');
+        expect(files.map(file => file.path)).not.toContain('components/api/src/Main.java');
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('borrador cambió'),
+          8000,
+        );
+      });
+
+      const diagnostics: readonly (readonly [string, string])[] = [
+        ['ROOT_MOVE_UNSAVED_FILES', 'Guardá tu borrador primero'],
+        ['ROOT_PATH_CONFLICT', 'esa carpeta ya existe'],
+        ['GRADING_PROFILE_MISMATCH', 'configuración de corrección'],
+        ['GRADING_COMPONENT_STACK_REQUIRED', 'no tiene stack'],
+        ['GRADING_COMPONENT_STACKS_NOT_DISPATCHED', 'perfiles distintos'],
+        ['COMPOSITION_COMPONENT_ROOT_INVALID', 'composición'],
+      ];
+      for (const [code, text] of diagnostics) {
+        it(`explains the ${code} diagnostic and keeps the draft`, () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(draft);
+          preview({ status: 'REJECTED', diagnostics: [{ code, repairable: true }] });
+
+          fixture.componentInstance.addComponent(intent);
+
+          expect(fixture.componentInstance.draftFiles().map(file => file.path)).toContain(
+            'src/Main.java',
+          );
+          expect(toast.show).toHaveBeenCalledWith(
+            'warning',
+            expect.any(String),
+            expect.stringContaining(text),
+            8000,
+          );
+        });
+      }
+    });
+
     describe('evaluation document', () => {
       const EVALUATION = 'tests/composition-evaluation.json';
 
@@ -6166,6 +6318,28 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
         const texts = toast.show.mock.calls.map(call => String(call[2]));
         expect(texts.some(text => text.includes('raw backend text'))).toBe(false);
+      });
+
+      it('says the binary files of the moved project stayed in place', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: COMPOSITION, content: '{}' }]);
+        preview({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":2}' },
+            { path: 'components/web-2/package.json', content: '{}' },
+          ],
+          warnings: [{ code: 'ROOT_MOVE_BINARY_FILES_LEFT', componentId: null, message: 'raw' }],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('archivos binarios'),
+          8000,
+        );
       });
 
       it('says a generic warning for a code it has no text for', () => {

@@ -43,6 +43,7 @@ const recapItem = (overrides: Partial<AttemptItemRecapItem> = {}): AttemptItemRe
   remainingUses: 0,
   maxCharges: 1,
   bonusXp: null,
+  name: null,
   ...overrides,
 });
 

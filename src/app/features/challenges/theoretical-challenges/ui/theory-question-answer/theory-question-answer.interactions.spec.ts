@@ -100,21 +100,21 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
 
   it('stores a true/false selection as a boolean rather than its label', () => {
     const component = render('TRUE_FALSE', {});
-    change('generic-radio-group', 'false');
+    change('generic-multiple-choice', 'false');
     expect(component.response()).toEqual({ value: false });
-    change('generic-radio-group', 'true');
+    change('generic-multiple-choice', 'true');
     expect(component.response()).toEqual({ value: true });
   });
 
   it('ignores a true/false event after the attempt is locked', () => {
     const component = render('TRUE_FALSE', {}, { value: false }, true);
-    change('generic-radio-group', 'true');
+    change('generic-multiple-choice', 'true');
     expect(component.response()).toEqual({ value: false });
   });
 
   it('does not erase a true/false answer when the group emits undefined', () => {
     const component = render('TRUE_FALSE', {}, { value: true });
-    change('generic-radio-group', undefined);
+    change('generic-multiple-choice', undefined);
     expect(component.response()).toEqual({ value: true });
   });
 

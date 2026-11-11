@@ -802,13 +802,22 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         destructive
         [open]="delivery() === 'confirm'"
         [title]="'theoretical.attempt.confirm.title' | t"
-        [message]="lateNote() ?? ('theoretical.attempt.confirm.note' | t)"
-        [confirmLabel]="'theoretical.attempt.confirm.confirm' | t"
+        [message]="
+          noneAnswered()
+            ? ('theoretical.attempt.confirm.noneAnswered' | t)
+            : (lateNote() ?? ('theoretical.attempt.confirm.note' | t))
+        "
+        [confirmLabel]="
+          (noneAnswered()
+            ? 'theoretical.attempt.confirm.confirmAnyway'
+            : 'theoretical.attempt.confirm.confirm'
+          ) | t
+        "
         [cancelLabel]="'theoretical.attempt.confirm.keep' | t"
         (confirmed)="submit()"
         (cancelled)="cancelSubmit()"
       >
-        @if (unanswered() > 0) {
+        @if (unanswered() > 0 && !noneAnswered()) {
           <p class="unanswered">
             @if (unanswered() === 1) {
               {{ 'theoretical.attempt.confirm.unansweredOne' | t }}
@@ -1944,6 +1953,12 @@ export class AttemptPageComponent {
   readonly unanswered = computed(() =>
     unansweredCount(this.view()?.questions ?? [], this.answers()),
   );
+
+  /** H-59: no question has an answer, so the delivery warns that the attempt would go out empty. */
+  readonly noneAnswered = computed(() => {
+    const total = this.view()?.questions.length ?? 0;
+    return total > 0 && this.unanswered() === total;
+  });
 
   /** The grade as the walkway's sign shows it, such as `60,00 / 100`; null until it is graded. */
   readonly gradeLabel = computed(() => {
