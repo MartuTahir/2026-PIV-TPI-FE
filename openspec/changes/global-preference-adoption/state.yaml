@@ -1,12 +1,12 @@
 change: global-preference-adoption
-status: ready-for-implementation
+status: implemented
 phases:
   proposal: done
   specs: done
   design: done
   tasks: done
-  apply: pending
-  verify: pending
+  apply: done
+  verify: done
   archive: pending
 mode: auto
 delivery_strategy: single-pr

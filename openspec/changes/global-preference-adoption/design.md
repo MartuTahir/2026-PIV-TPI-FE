@@ -12,8 +12,7 @@ El frontend del TPI 2026 sigue una arquitectura limpia basada en Slices Vertical
 flowchart TD
     subgraph Core ["Core Utilities & Pagination"]
         PV[persisted-view-mode.util.ts]
-        PP[persisted-page-size.util.ts]
-        PS[pagination.ts - pageState]
+        PP[pagination.ts - readPersistedPageSize / persistedPageSize]
     end
 
     subgraph Settings ["Admin Settings"]
@@ -36,7 +35,6 @@ flowchart TD
     Settings -->|Persists Global Defaults| PP
     Views -->|Cascading Read & Local Store| PV
     Views -->|Cascading Read & Local Store| PP
-    Views -->|Initializes Size| PS
 ```
 
 ---
@@ -76,51 +74,35 @@ En la plantilla:
 
 ### 2. Page Size Pattern
 
-Para cada pantalla o panel paginado:
+Tras el merge de #2565 no hay un helper propio: cada pantalla usa los perfiles de
+`core/pagination` (`PAGE_SIZE.list | dense | cards`) y `persistedPageSize()` /
+`persistedViewPageSize()`. Este cambio solo agrega el default global como paso intermedio de
+`readPersistedPageSize()`:
+
+1. Tamaño recordado para la pantalla (`tpi.pageSize.<key>`).
+2. Default global de `/admin/settings` (`tpi.pagination.defaultPageSize`), **solo para el perfil
+   `list`**. `dense` (20/50/100) y `cards` (12/24/48) conservan su default porque sus opciones del
+   paginador no incluirían el valor configurado (p. ej. 10 o 30).
+3. `fallback` del perfil.
 
 ```typescript
-import {
-  buildPageSizeOptions,
-  persistPageSize,
-  readPersistedPageSize,
-} from '../../../../core/utils/persisted-page-size.util';
+import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
 
-export const SCREEN_PAGE_SIZE_KEY = 'tpi.<module>.<screen>.pageSize';
-const DEFAULT_FALLBACK_SIZE = 10;
-const BASE_PAGE_SIZE_OPTIONS: number[] = [10, 20, 30, 50, 100];
-
-// Inside Component:
-readonly pageSize = signal(readPersistedPageSize(SCREEN_PAGE_SIZE_KEY, DEFAULT_FALLBACK_SIZE));
-
-get pageSizeOptions(): number[] {
-  return buildPageSizeOptions(BASE_PAGE_SIZE_OPTIONS, this.pageSize());
-}
-
-setPageSize(size: number): void {
-  if (!this.pageSizeOptions.includes(size) || size === this.pageSize()) {
-    return;
-  }
-  this.pageSize.set(size);
-  persistPageSize(SCREEN_PAGE_SIZE_KEY, size);
-  this.offset.set(0); // or this.page.set(0)
-}
+// Inside Component: lee 1 → 2 → 3 y persiste cada .set() válido (1..MAX_PAGE_SIZE).
+readonly pageSize = persistedPageSize(PAGE_SIZE.list, 'admin.<slice>');
 ```
 
-En la plantilla:
-
-```html
-<generic-pagination
-  [pageSize]="pageSize()"
-  [pageSizeOptions]="pageSizeOptions"
-  [totalItems]="total()"
-  (pageSizeChange)="setPageSize($event)"
-  (pageChange)="onPageChange($event)"
-/>
-```
+Las tres pantallas de auditoría (`admin.audit`, `admin.audit.users`, `admin.audit.coinGrants`)
+pasan de `signal()` a `persistedPageSize(PAGE_SIZE.dense, key)`: recuerdan el tamaño elegido, pero
+no toman el default global por ser `dense`.
 
 ---
 
 ## Phased Execution Strategy
+
+> **Superado por #2565.** La adopción por pantalla la hizo #2565 con `persistedPageSize()`; las
+> fases siguientes quedan como registro del plan original. Este cambio cubre solo el default
+> global (perfil `list`) y la migración de las pantallas de auditoría.
 
 ### Phase 1: Módulo Admin / Backoffice (`features/admin`)
 
