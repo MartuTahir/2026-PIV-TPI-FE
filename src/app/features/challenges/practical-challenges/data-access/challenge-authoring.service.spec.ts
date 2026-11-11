@@ -1049,6 +1049,67 @@ describe('ChallengeAuthoringService', () => {
         expect(second).toEqual(expect.any(String));
         expect(second).not.toBe(first);
       });
+
+      it('still sends an operation id when crypto.randomUUID does not exist', async () => {
+        const original = crypto.randomUUID;
+        Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });
+        try {
+          const post = vi.spyOn(httpStub, 'post').mockReturnValue(of(saved));
+          await sync();
+          expect(operationIds(post)[0]).toMatch(/^[0-9a-f-]{36}$/);
+        } finally {
+          Object.defineProperty(crypto, 'randomUUID', { value: original, configurable: true });
+        }
+      });
+
+      describe('a manual save after the retry budget ran out', () => {
+        const exhaust = async (service: ChallengeAuthoringService, files = 'b'): Promise<void> => {
+          const failure = expect(
+            firstValueFrom(service.syncTemplate([{ path: 'a', content: files }], [], 'Save')),
+          ).rejects.toMatchObject({ status: 503 });
+          await vi.advanceTimersByTimeAsync(120_000);
+          await failure;
+        };
+
+        it('reuses the operation id when the payload is identical', async () => {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          const post = vi.spyOn(httpStub, 'post').mockImplementation(() => unavailable());
+          await exhaust(service);
+          const exhaustedId = operationIds(post)[0];
+          post.mockReset();
+          post.mockReturnValue(of(saved));
+          await firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'Save'));
+          expect(operationIds(post)[0]).toBe(exhaustedId);
+        });
+
+        it('uses a new id when the payload changed', async () => {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          const post = vi.spyOn(httpStub, 'post').mockImplementation(() => unavailable());
+          await exhaust(service);
+          const exhaustedId = operationIds(post)[0];
+          post.mockReset();
+          post.mockReturnValue(of(saved));
+          await firstValueFrom(service.syncTemplate([{ path: 'a', content: 'changed' }], [], 'Save'));
+          expect(operationIds(post)[0]).not.toBe(exhaustedId);
+        });
+
+        it('forgets the id once a save succeeds', async () => {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          const post = vi.spyOn(httpStub, 'post').mockImplementation(() => unavailable());
+          await exhaust(service);
+          post.mockReset();
+          post.mockReturnValue(of(saved));
+          const save = (): Promise<unknown> =>
+            firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'Save'));
+          await save();
+          await save();
+          const [reused, fresh] = operationIds(post);
+          expect(fresh).not.toBe(reused);
+        });
+      });
     });
 
     it('refuses a blank commit message without sending the save', async () => {
