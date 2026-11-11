@@ -402,6 +402,7 @@
       "BACKOFFICE_EXPORT_NOT_READY": "La exportación todavía se está generando. Esperá unos segundos y volvé a intentar.",
       "BACKOFFICE_EXPORT_FAILED": "No se pudo generar la exportación. Pedí una nueva.",
       "BACKOFFICE_EXPORT_NO_DATA": "No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.",
+      "ORGANIZATION_MISMATCH": "La organización o los cursos elegidos no pertenecen a tu sesión. Actualizá la página y probá de nuevo.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de reporte no admite una definición propia. Para exportar un reporte del constructor, elegí «Métricas dinámicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "La evaluación con IA todavía no está configurada. Configurá un proveedor de IA e intentá de nuevo.",
@@ -15760,6 +15761,22 @@
     "settings": {
       "title": "Configuración del sistema",
       "subtitle": "Ajustes generales de la plataforma: idioma, formato regional, límites e integraciones.",
+      "periodReport": {
+        "title": "Informe del período de la organización",
+        "description": "Descargá un PDF con los cursos de la organización dentro del período elegido.",
+        "summary": "Período: {{ from }} – {{ to }}",
+        "from": "Desde",
+        "to": "Hasta",
+        "generate": "Generar informe",
+        "generating": "Generando informe…",
+        "errors": {
+          "required": "Elegí las dos fechas del período.",
+          "inverted": "La fecha “Hasta” no puede ser anterior a “Desde”.",
+          "tooLong": "El período no puede superar los 366 días.",
+          "future": "Ninguna de las fechas puede ser futura.",
+          "courses": "No pudimos leer los cursos. Revisá tu conexión y probá de nuevo."
+        }
+      },
       "load": {
         "loading": "Cargando la configuración…",
         "errorTitle": "No se pudo cargar la configuración",
@@ -35743,6 +35760,11 @@
       "allowedDomainsSave": "Guardar dominios permitidos",
       "allowedDomainsDuplicate": "Ese dominio ya está en la lista.",
       "reactivateAction": "Reactivar organización",
+      "report": {
+        "title": "Informe del período",
+        "description": "El informe se genera desde la propia organización: iniciá sesión con una cuenta administradora de «{{ name }}» y abrí Configuración.",
+        "open": "Ir a la organización"
+      },
       "description": "Administrá organizaciones desde tu cuenta de plataforma.",
       "listLabel": "Organizaciones de la plataforma",
       "organizationDetails": "Datos de la organización",

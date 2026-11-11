@@ -789,4 +789,23 @@ describe('PlatformOrganizationDetailPageComponent', () => {
 
     expect(picker().error()).toBe('');
   });
+
+  describe('period report', () => {
+    it('does not generate the report from the platform session: no drawer, no form', () => {
+      expect(root().querySelector('generic-drawer')).toBeNull();
+      expect(root().querySelector('input[type="date"]')).toBeNull();
+      expect(root().textContent).not.toContain('Generar informe');
+    });
+
+    it('sends the administrator to the organization, behind its own sign-in', () => {
+      const link = root().querySelector<HTMLAnchorElement>('a[href*="/o/engineering/login"]');
+
+      expect(link).not.toBeNull();
+      expect(link?.textContent).toContain('Ir a la organización');
+      expect(decodeURIComponent(link?.getAttribute('href') ?? '')).toContain(
+        'returnUrl=/o/engineering/admin/settings',
+      );
+      expect(root().textContent).toContain('iniciá sesión con una cuenta administradora');
+    });
+  });
 });

@@ -402,6 +402,7 @@
       "BACKOFFICE_EXPORT_NOT_READY": "The export is still being generated. Wait a few seconds and try again.",
       "BACKOFFICE_EXPORT_FAILED": "The export could not be generated. Request a new one.",
       "BACKOFFICE_EXPORT_NO_DATA": "There is no data to export for this selection. Choose another course or adjust the report filters.",
+      "ORGANIZATION_MISMATCH": "The organization or the chosen courses do not belong to your session. Refresh the page and try again.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "The course of the export does not match the course of the report. Request the export again from the report on screen.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "This type of report does not take its own definition. To export a report from the builder, choose “Dynamic metrics”.",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "AI evaluation is not configured yet. Configure an AI provider and try again.",
@@ -15760,6 +15761,22 @@
     "settings": {
       "title": "System settings",
       "subtitle": "General settings of the platform: language, regional format, limits and integrations.",
+      "periodReport": {
+        "title": "Organization period report",
+        "description": "Download a PDF with the organization's courses within the chosen period.",
+        "summary": "Period: {{ from }} – {{ to }}",
+        "from": "From",
+        "to": "To",
+        "generate": "Generate report",
+        "generating": "Generating report…",
+        "errors": {
+          "required": "Choose both dates of the period.",
+          "inverted": "“To” cannot be earlier than “From”.",
+          "tooLong": "The period cannot exceed 366 days.",
+          "future": "No date can be in the future.",
+          "courses": "We could not read the courses. Check your connection and try again."
+        }
+      },
       "load": {
         "loading": "Loading the settings…",
         "errorTitle": "The settings could not be loaded",
@@ -35743,6 +35760,11 @@
       "allowedDomainsSave": "Save allowed domains",
       "allowedDomainsDuplicate": "That domain is already in the list.",
       "reactivateAction": "Reactivate organization",
+      "report": {
+        "title": "Period report",
+        "description": "The report is generated from inside the organization: sign in with an administrator account of “{{ name }}” and open Settings.",
+        "open": "Go to the organization"
+      },
       "description": "Manage organizations from your platform account.",
       "listLabel": "Platform organizations",
       "organizationDetails": "Organization information",

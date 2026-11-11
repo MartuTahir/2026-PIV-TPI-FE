@@ -402,6 +402,7 @@
       "BACKOFFICE_EXPORT_NOT_READY": "A exportação ainda está sendo gerada. Aguarde alguns segundos e tente novamente.",
       "BACKOFFICE_EXPORT_FAILED": "A exportação não pôde ser gerada. Solicite uma nova.",
       "BACKOFFICE_EXPORT_NO_DATA": "Não há dados para exportar com esta seleção. Escolha outro curso ou ajuste os filtros do relatório.",
+      "ORGANIZATION_MISMATCH": "A organização ou os cursos escolhidos não pertencem à sua sessão. Atualize a página e tente de novo.",
       "BACKOFFICE_EXPORT_COURSE_MISMATCH": "O curso da exportação não coincide com o do relatório. Solicite a exportação novamente a partir do relatório exibido na tela.",
       "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de relatório não aceita uma definição própria. Para exportar um relatório do construtor, escolha «Métricas dinâmicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "A avaliação com IA ainda não está configurada. Configure um provedor de IA e tente de novo.",
@@ -15760,6 +15761,22 @@
     "settings": {
       "title": "Configuração do sistema",
       "subtitle": "Ajustes gerais da plataforma: idioma, formato regional, limites e integrações.",
+      "periodReport": {
+        "title": "Relatório do período da organização",
+        "description": "Baixe um PDF com os cursos da organização dentro do período escolhido.",
+        "summary": "Período: {{ from }} – {{ to }}",
+        "from": "De",
+        "to": "Até",
+        "generate": "Gerar relatório",
+        "generating": "Gerando relatório…",
+        "errors": {
+          "required": "Escolha as duas datas do período.",
+          "inverted": "“Até” não pode ser anterior a “De”.",
+          "tooLong": "O período não pode passar de 366 dias.",
+          "future": "Nenhuma data pode ser futura.",
+          "courses": "Não foi possível ler os cursos. Verifique sua conexão e tente de novo."
+        }
+      },
       "load": {
         "loading": "Carregando configuração…",
         "errorTitle": "Não foi possível carregar a configuração",
@@ -36717,6 +36734,11 @@
       "allowedDomainsSave": "Salvar domínios permitidos",
       "allowedDomainsDuplicate": "Esse domínio já está listado.",
       "reactivateAction": "Reativar organização",
+      "report": {
+        "title": "Relatório do período",
+        "description": "O relatório é gerado de dentro da própria organização: entre com uma conta administradora de “{{ name }}” e abra Configurações.",
+        "open": "Ir para a organização"
+      },
       "description": "Gerencie organizações com sua conta da plataforma.",
       "listLabel": "Organizações da plataforma",
       "organizationDetails": "Dados da organização",
