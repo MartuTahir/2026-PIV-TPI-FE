@@ -633,10 +633,11 @@ describe('TheoryItemFormComponent', () => {
       });
     });
 
-    it('rejects three shares of 33,33 (99,99), which the 0,001 tolerance no longer accepts', () => {
+    it('accepts three shares of 33,33 (99,99) as 100, within the 0,05 tolerance', () => {
       const { component } = render('MULTIPLE_CHOICE', weightedItem([33.33, 33.33, 33.33, 0]));
 
-      expect(component.mcWeightsValid()).toBe(false);
+      expect(component.mcWeightsValid()).toBe(true);
+      expect(component.validationError() ?? '').not.toContain('suman');
     });
 
     it('rejects correct weights that add up to 99,9', () => {

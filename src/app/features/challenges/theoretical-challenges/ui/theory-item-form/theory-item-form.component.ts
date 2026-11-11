@@ -14,7 +14,7 @@ import {
   untracked,
 } from '@angular/core';
 import { draftIdsFor, newDraftId } from './draft-ids';
-import { RubricRef } from '../../data-access/open-answer-rubric.models';
+import { MAX_CRITERION_DESCRIPTION, RubricRef } from '../../data-access/open-answer-rubric.models';
 import {
   FULL_WEIGHT_HUNDREDTHS,
   formatWeight,
@@ -25,6 +25,7 @@ import {
 import {
   formatWeight as formatChoiceWeight,
   fromUnits,
+  isNearTotal,
   isValidWeight,
   splitEvenly,
   splitExactly,
@@ -1042,7 +1043,7 @@ export class TheoryItemFormComponent {
       return;
     }
     if (target === 2 && this.openCriteria().length === 0) {
-      this.openCriteria.set([{ key: '', name: '', description: '', weight: 100 }]);
+      this.openCriteria.set([this.startingCriterion()]);
     }
     if (target === this.stepIndex()) {
       return;
@@ -1050,6 +1051,16 @@ export class TheoryItemFormComponent {
     this.requestedStep.set(target);
     // The step that is now in sight takes the focus: "Next" may have just disappeared.
     this.focusAfterRender('generic-stepper [aria-current="step"] button');
+  }
+
+  /**
+   * The one criterion the criteria step starts with, worth 100. A question that came with a rubric
+   * text (the AI's) gives it as the description, cut to what the field takes; without one the row is blank.
+   * @returns the criterion to fill in
+   */
+  private startingCriterion(): OpenAnswerGradingCriterion {
+    const description = [...this.openRubric().trim()].slice(0, MAX_CRITERION_DESCRIPTION).join('');
+    return { key: '', name: '', description, weight: 100 };
   }
 
   private focusAfterRender(selector: string): void {
@@ -1437,7 +1448,7 @@ export class TheoryItemFormComponent {
     }
     rows.forEach((blank, i) => found.push(...clozeBlankProblems(i18n, blank, i + 1)));
     const sum = this.clozePointsSum();
-    if (rows.length > 0 && sum !== CLOZE_TOTAL_POINTS) {
+    if (rows.length > 0 && !isNearTotal(sum, CLOZE_TOTAL_POINTS)) {
       found.push(
         i18n.t('theoryForm.problem.clozeSum', {
           sum: formatChoiceWeight(sum),

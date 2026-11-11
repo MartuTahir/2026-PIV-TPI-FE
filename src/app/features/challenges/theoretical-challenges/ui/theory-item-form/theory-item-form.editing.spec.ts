@@ -352,7 +352,7 @@ describe('TheoryItemFormComponent authoring operations', () => {
     expect(form.clozeProblems().some(problem => problem.includes('suman'))).toBe(false);
   });
 
-  it('validates CLOZE points in five decimals: 33,33 three times is 99,99, not 100', () => {
+  it('accepts CLOZE points 33,33 three times (99,99) as 100, within the 0,05 tolerance', () => {
     const form = render('CLOZE');
     form.setClozeText('___ then ___ then ___');
     form.splitClozePointsEvenly();
@@ -361,8 +361,20 @@ describe('TheoryItemFormComponent authoring operations', () => {
     form.updateClozeBlank(2, { points: '33.33' });
 
     expect(form.clozePointsSum()).toBe(99.99);
+    expect(form.clozeProblems().some(problem => problem.includes('suman'))).toBe(false);
+  });
+
+  it('rejects CLOZE points 33,3 three times (99,9) as 100', () => {
+    const form = render('CLOZE');
+    form.setClozeText('___ then ___ then ___');
+    form.splitClozePointsEvenly();
+    form.updateClozeBlank(0, { points: '33.3' });
+    form.updateClozeBlank(1, { points: '33.3' });
+    form.updateClozeBlank(2, { points: '33.3' });
+
+    expect(form.clozePointsSum()).toBe(99.9);
     expect(form.clozeProblems()).toContain(
-      'Los espacios suman 99,99 puntos y tienen que sumar 100.',
+      'Los espacios suman 99,9 puntos y tienen que sumar 100.',
     );
   });
 

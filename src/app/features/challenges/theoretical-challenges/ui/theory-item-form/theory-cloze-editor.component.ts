@@ -13,7 +13,12 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { CLOZE_BLANK, CLOZE_BLANK_TYPES } from '../../data-access/theory-bank.models';
-import { formatWeight, roundWeight, weightChoices } from '../../data-access/weight-choices';
+import {
+  formatWeight,
+  isNearTotal,
+  roundWeight,
+  weightChoices,
+} from '../../data-access/weight-choices';
 import type { ClozeBlankDraft } from './theory-item-form.component';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 
@@ -100,7 +105,7 @@ export class TheoryClozeEditorComponent {
 
   /** Green once the gaps add up to the total, red past it, gold while some are missing. */
   pointsTone(): 'success' | 'gold' | 'danger' {
-    if (this.pointsSum() === this.totalPoints()) return 'success';
+    if (isNearTotal(this.pointsSum(), this.totalPoints())) return 'success';
     return this.pointsSum() > this.totalPoints() ? 'danger' : 'gold';
   }
 

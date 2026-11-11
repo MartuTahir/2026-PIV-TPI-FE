@@ -7,8 +7,8 @@ const UNITS = 100_000;
 /** 100 %, in units. */
 const FULL_UNITS = 100 * UNITS;
 
-/** How far from 100 a sum of weights may be and still count as 100: 0.001 points, in units. */
-const SUM_TOLERANCE_UNITS = 100;
+/** How far from 100 a sum of weights may be and still count as 100: 0.05 points, in units. */
+const SUM_TOLERANCE_UNITS = 5000;
 
 /**
  * The fixed list of weights Moodle offers, from the highest to the lowest. Its negatives are the
@@ -75,13 +75,23 @@ export const weightChoices = (options: {
 };
 
 /**
- * Whether some weights add up to 100 with a tolerance of 0.001 points, as the service checks the
+ * Whether a sum of weights or points is within 0.05 of a total: the one tolerance the
+ * multiple-choice weights and the cloze points share.
+ * @param sum the sum, in percent or points (five decimals at most)
+ * @param total the total it has to add up to
+ * @returns true when the two are at most 0.05 apart
+ */
+export const isNearTotal = (sum: number, total: number): boolean =>
+  Math.abs(toUnits(sum) - toUnits(total)) <= SUM_TOLERANCE_UNITS;
+
+/**
+ * Whether some weights add up to 100 within the tolerance of 0.05, as the service checks the
  * positive weights of a question.
  * @param values the weights to add
- * @returns true when the sum is within 0.001 of 100
+ * @returns true when the sum is within 0.05 of 100
  */
 export const sumsToHundred = (values: readonly number[]): boolean =>
-  Math.abs(sumUnits(values) - FULL_UNITS) <= SUM_TOLERANCE_UNITS;
+  isNearTotal(fromUnits(sumUnits(values)), 100);
 
 /**
  * The sum of some weights in units, exact for five decimals.

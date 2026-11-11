@@ -219,6 +219,16 @@ describe('TheoryClozeEditorComponent', () => {
     ).toBeNull();
   });
 
+  it('paints the points bar green for three shares of 33,33 and gold for 33,3 (0,05 tolerance)', () => {
+    fixture.componentRef.setInput('pointsSum', 99.99);
+    fixture.detectChanges();
+    expect(component.pointsTone()).toBe('success');
+
+    fixture.componentRef.setInput('pointsSum', 99.9);
+    fixture.detectChanges();
+    expect(component.pointsTone()).toBe('gold');
+  });
+
   it('shows a backend error beside the affected blank and a payload error beside the text', () => {
     fixture.componentRef.setInput('blankErrors', ['', 'Choose a boolean answer']);
     fixture.componentRef.setInput('errors', { 'payload.text': 'Text needs a marker' });

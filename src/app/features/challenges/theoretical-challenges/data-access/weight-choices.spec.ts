@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   formatWeight,
+  isNearTotal,
   isValidWeight,
   MOODLE_WEIGHTS,
   roundWeight,
@@ -83,19 +84,30 @@ describe('weight choices', () => {
       expect(sumsToHundred([33.33333, 33.33333, 33.33334])).toBe(true);
     });
 
-    it('rejects three shares of 33.33 (99.99) now that the tolerance is 0.001', () => {
-      expect(sumsToHundred([33.33, 33.33, 33.33])).toBe(false);
+    it('accepts three shares of 33.33 (99.99) and three of 33.33333, within the 0.05 tolerance', () => {
+      expect(sumsToHundred([33.33, 33.33, 33.33])).toBe(true);
+      expect(sumsToHundred([33.33333, 33.33333, 33.33333])).toBe(true);
     });
 
-    it('accepts a sum up to 0.001 away from 100 and rejects more', () => {
-      expect(sumsToHundred([99.9995])).toBe(true);
-      expect(sumsToHundred([100.001])).toBe(true);
-      expect(sumsToHundred([99.998])).toBe(false);
-      expect(sumsToHundred([100.002])).toBe(false);
+    it('accepts a sum up to 0.05 away from 100 and rejects more', () => {
+      expect(sumsToHundred([99.95])).toBe(true);
+      expect(sumsToHundred([100.05])).toBe(true);
+      expect(sumsToHundred([99.94])).toBe(false);
+      expect(sumsToHundred([100.06])).toBe(false);
     });
 
     it('does not fail on float noise', () => {
       expect(sumsToHundred([0.1, 0.2, 99.7])).toBe(true);
+    });
+  });
+
+  describe('isNearTotal', () => {
+    it('accepts a sum up to 0.05 away from the total and rejects more', () => {
+      expect(isNearTotal(99.95, 100)).toBe(true);
+      expect(isNearTotal(100.05, 100)).toBe(true);
+      expect(isNearTotal(99.99, 100)).toBe(true);
+      expect(isNearTotal(99.9, 100)).toBe(false);
+      expect(isNearTotal(100.06, 100)).toBe(false);
     });
   });
 
