@@ -664,7 +664,7 @@ export class SectionSettingsEditorComponent {
   setDescription(value: string): void {
     this.description.set(value);
     this.descriptionError.set(
-      value.length >= SECTION_DESCRIPTION_MAX_LENGTH
+      value.length > SECTION_DESCRIPTION_MAX_LENGTH
         ? this.i18n.t('courses.sectionForm.errors.descriptionLength', {
             max: SECTION_DESCRIPTION_MAX_LENGTH,
           })
@@ -675,7 +675,7 @@ export class SectionSettingsEditorComponent {
   updateTitle(value: string): void {
     this.title.set(value);
     this.titleError.set(
-      value.length >= this.titleMaxLength
+      value.length > this.titleMaxLength
         ? this.i18n.t('courses.sectionForm.errors.titleLength', { max: this.titleMaxLength })
         : '',
     );

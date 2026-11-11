@@ -63,6 +63,29 @@ describe('streak settings mapper and validation', () => {
       'challengeStreak.boostEveryChallenges',
     ]);
   });
+
+  it('caps every positive streak count at the supported maximum', () => {
+    const draft = streakSettingsDraft(streakSettingsFixture());
+    draft.groups.dailyGoal.values.targetChallenges = '101';
+    draft.groups.dailyStreak.values.minDays = '101';
+    draft.groups.dailyStreak.values.boostEveryDays = '101';
+    draft.groups.challengeStreak.values.minChallenges = '101';
+    draft.groups.challengeStreak.values.boostEveryChallenges = '101';
+    expect(Object.keys(streakSettingsErrors(draft))).toEqual([
+      'dailyGoal.targetChallenges',
+      'dailyStreak.minDays',
+      'dailyStreak.boostEveryDays',
+      'challengeStreak.minChallenges',
+      'challengeStreak.boostEveryChallenges',
+    ]);
+    for (const group of STREAK_GROUPS)
+      for (const field of STREAK_FIELDS[group]) {
+        if (draft.groups[group].values[field] === '101') {
+          draft.groups[group].values[field] = '100';
+        }
+      }
+    expect(streakSettingsErrors(draft)).toEqual({});
+  });
 });
 
 describe('courseStreakBlocks', () => {

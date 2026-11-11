@@ -730,7 +730,7 @@ export class CohortSettingsFormComponent {
 
   readonly shortDescriptionError = computed(() => {
     this.i18n.lang();
-    return this.shortDescription().length >= SHORT_DESCRIPTION_MAX_LENGTH
+    return this.shortDescription().length > SHORT_DESCRIPTION_MAX_LENGTH
       ? this.i18n.t('courses.settingsForm.errors.maxLength', {
           max: SHORT_DESCRIPTION_MAX_LENGTH,
         })
@@ -739,7 +739,7 @@ export class CohortSettingsFormComponent {
 
   readonly longDescriptionError = computed(() => {
     this.i18n.lang();
-    return this.longDescription().length >= LONG_DESCRIPTION_MAX_LENGTH
+    return this.longDescription().length > LONG_DESCRIPTION_MAX_LENGTH
       ? this.i18n.t('courses.settingsForm.errors.maxLength', {
           max: LONG_DESCRIPTION_MAX_LENGTH,
         })
@@ -781,7 +781,7 @@ export class CohortSettingsFormComponent {
 
   /** Warns at the visible maximum while keeping each field's native character limit. */
   limitReachedMessage(value: string, max: number): string {
-    if (value.length < max) return '';
+    if (value.length <= max) return '';
     this.i18n.lang();
     return this.i18n.t('courses.settingsForm.errors.maxLength', { max });
   }

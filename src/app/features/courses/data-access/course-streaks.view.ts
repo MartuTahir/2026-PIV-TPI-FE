@@ -47,9 +47,7 @@ export function streakFieldMinimum(field: StreakNumericField): number {
 }
 
 export function streakFieldMaximum(field: StreakNumericField): number | undefined {
-  return ['minDays', 'minChallenges', 'boostEveryDays', 'boostEveryChallenges'].includes(field)
-    ? MAX_STREAK_LENGTH
-    : undefined;
+  return POSITIVE_FIELDS.includes(field) ? MAX_STREAK_LENGTH : undefined;
 }
 
 /** Keep empty numeric inputs empty until validation, rather than silently converting them to zero. */

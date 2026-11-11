@@ -15,7 +15,6 @@ import {
   GenericIcon,
   GenericImportButton,
   GenericInput,
-  GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
@@ -70,7 +69,6 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
     GenericIcon,
     GenericImportButton,
     GenericInput,
-    GenericProgress,
     GenericSelect,
     GenericSpinner,
     TPipe,
@@ -90,12 +88,7 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
 
       @if (uploading()) {
         <section class="upload-state" aria-live="polite" aria-busy="true">
-          <generic-progress
-            [value]="1"
-            [max]="3"
-            [label]="'courses.resourcesEditor.publishing' | t"
-            [showValue]="true"
-          />
+          <generic-spinner size="sm" [label]="'courses.resourcesEditor.publishing' | t" />
           <p>{{ 'courses.resourcesEditor.uploadingHint' | t }}</p>
         </section>
       } @else {
@@ -413,7 +406,7 @@ export class SectionResourcesEditorComponent {
   updateTitle(value: string): void {
     this.title.set(value);
     this.titleError.set(
-      value.length >= this.titleMaxLength
+      value.length > this.titleMaxLength
         ? this.i18n.t('courses.resourcesEditor.titleTooLong', { max: this.titleMaxLength })
         : '',
     );
