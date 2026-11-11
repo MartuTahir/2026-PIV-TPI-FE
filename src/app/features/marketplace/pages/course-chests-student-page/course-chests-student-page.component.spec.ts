@@ -182,8 +182,6 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.pick': 'Elegir',
           'marketplace.chests.student.pickAria': 'Elegir cofre {{ name }}',
           'marketplace.chests.student.back': 'Volver a los cofres',
-          'marketplace.header.tabs.chests': 'Cofres',
-          'common.actions.backTo': 'Volver a {{ name }}',
           'marketplace.chests.student.prizesTitle': 'Qué puede tocar',
           'marketplace.chests.student.remainingInPeriod': '{{ remaining }} restantes',
           'marketplace.chests.student.openFor': 'Abrir por {{ price }} monedas',
