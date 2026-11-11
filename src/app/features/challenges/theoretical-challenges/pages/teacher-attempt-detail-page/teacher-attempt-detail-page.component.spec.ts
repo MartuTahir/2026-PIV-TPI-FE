@@ -192,11 +192,11 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(text()).not.toContain('Nota ajustada por el profesor');
   });
 
-  it('says where the points are saved, with a button that goes to "Corregir" (H-31)', async () => {
+  it('says where the points are saved, with a button that goes to "Guardar cambios" (H-31)', async () => {
     await open();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(text()).toContain('Se guarda con “Corregir” al final de la página');
+    expect(text()).toContain('Se guarda con “Guardar cambios” al final de la página');
     // jsdom has no layout, so the scroll is a stub the test can read.
     const save = host.querySelector<HTMLElement>('.rectify .actions')!;
     save.scrollIntoView = vi.fn();
@@ -212,7 +212,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     ui().typePoints(1, '45');
     fixture.detectChanges();
 
-    expect(text()).toContain('Se aplican con «Corregir», al final de la página.');
+    expect(text()).toContain('Se aplican con «Guardar cambios», al final de la página.');
   });
 
   it('names the way back once, as the accessible name of its link (H-32)', async () => {
@@ -571,7 +571,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       expect(text()).not.toContain('Vista previa de la nota');
       expect(
         Array.from(root.querySelectorAll('generic-button')).some(button =>
-          button.textContent?.includes('Corregir'),
+          button.textContent?.includes('Guardar cambios'),
         ),
       ).toBe(false);
       // The history is for everyone.

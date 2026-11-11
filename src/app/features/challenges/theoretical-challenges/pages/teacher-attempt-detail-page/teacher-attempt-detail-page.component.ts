@@ -351,7 +351,10 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
                       @if (question.annulled) {
                         <p class="annulled-reason">
                           <strong>{{ 'teacherAttempt.annulled.reasonLabel' | t }}:</strong>
-                          {{ question.annulmentReason ?? ('teacherAttempt.rectifications.noReason' | t) }}
+                          {{
+                            question.annulmentReason ??
+                              ('teacherAttempt.rectifications.noReason' | t)
+                          }}
                         </p>
                       }
 

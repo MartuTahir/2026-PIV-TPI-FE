@@ -43,14 +43,24 @@
           {{ 'theoryBankUi.import.file.title' | t }}
         </h2>
         <div class="file-actions">
-          <generic-import-button
+          <generic-button
             variant="secondary"
             size="md"
-            [accept]="accept"
-            [multiple]="false"
-            [label]="'theoryBankUi.import.file.choose' | t"
             [disabled]="submitting() || exporting()"
-            (filesSelected)="onFilesSelected($event)"
+            (click)="fileInput.click()"
+          >
+            <generic-icon name="upload" [size]="16" aria-hidden="true" />
+            {{ 'theoryBankUi.import.file.choose' | t }}
+          </generic-button>
+          <input
+            #fileInput
+            type="file"
+            class="file-input"
+            tabindex="-1"
+            aria-hidden="true"
+            [attr.accept]="accept"
+            [disabled]="submitting() || exporting()"
+            (change)="pickFile($event)"
           />
           <generic-button
             #exportTrigger
@@ -62,7 +72,7 @@
             (click)="toggleExport()"
             (keydown.escape)="closeExport($event)"
           >
-            <generic-icon name="upload" [size]="16" />
+            <generic-icon name="arrow-down" [size]="16" aria-hidden="true" />
             {{ 'theoryBankUi.export.open' | t }}
           </generic-button>
         </div>
@@ -81,6 +91,22 @@
               [value]="exportFormat()"
               [disabled]="exporting()"
               (valueChange)="selectExportFormat($event)"
+              (keydown.escape)="closeExport($event)"
+            />
+            <generic-select
+              [label]="'theoryBankUi.typeLabel' | t"
+              [options]="exportTypeOptions()"
+              [value]="exportType()"
+              [disabled]="exporting()"
+              (valueChange)="selectExportType($event)"
+              (keydown.escape)="closeExport($event)"
+            />
+            <generic-select
+              [label]="'theoryBankUi.categories.filterLabel' | t"
+              [options]="exportCategoryOptions()"
+              [value]="exportCategory()"
+              [disabled]="exporting()"
+              (valueChange)="selectExportCategory($event)"
               (keydown.escape)="closeExport($event)"
             />
             <div class="file-actions">
