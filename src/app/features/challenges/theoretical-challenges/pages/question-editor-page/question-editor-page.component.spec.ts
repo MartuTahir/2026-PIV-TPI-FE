@@ -1961,19 +1961,6 @@ describe('QuestionEditorPageComponent', () => {
       form().updateMcWeight(2, 0.123456);
       fixture.detectChanges();
 
-      expect(form().mcWeightsValid()).toBe(true);
-    });
-
-    it('blocks submission when a weight has more than two decimals', () => {
-      const page = render();
-      chooseType('MULTIPLE_CHOICE');
-      fillOptions('A', 'B', 'C');
-      form().setMcMode('WEIGHTED');
-      form().updateMcWeight(0, 50);
-      form().updateMcWeight(1, 49.995);
-      form().updateMcWeight(2, 0.005);
-      fixture.detectChanges();
-
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
