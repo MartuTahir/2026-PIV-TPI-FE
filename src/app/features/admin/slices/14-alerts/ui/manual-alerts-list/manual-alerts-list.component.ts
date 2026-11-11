@@ -97,10 +97,11 @@ export class ManualAlertsListComponent {
     }
   }
 
-  /** Keep keyboard navigation at the start of the changed results. */
+  /** Applies the rows per page picked in the pager; the page starts over. */
   protected changePageSize(size: number): void {
     this.pageSize.set(size);
     this.page.set(0);
+    this.focusResults();
   }
 
   changePage(page: number): void {

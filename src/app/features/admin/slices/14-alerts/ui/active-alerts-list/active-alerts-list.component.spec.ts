@@ -11,7 +11,7 @@ import { provideSystemSettingsTesting } from '../../../../../../core/config/syst
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import { Alert } from '../../data-access/alerts.models';
+import { Alert, AlertPageQuery } from '../../data-access/alerts.models';
 import {
   ALERTS_VIEW_KEY,
   ActiveAlertsListComponent,
@@ -251,7 +251,7 @@ describe('ActiveAlertsListComponent', () => {
       expect(emit).toHaveBeenLastCalledWith(
         expect.objectContaining({
           page: 0,
-          size: 12,
+          size: 6,
           status: 'ACTIVE',
           courseId: 'CURS-2W2',
           indicators: ['FAILURE_RATE'],
@@ -605,7 +605,7 @@ describe('ActiveAlertsListComponent', () => {
       fixture.detectChanges();
       expect(component.visible().length).toBe(2);
       expect(root().querySelector('generic-pagination')).not.toBeNull();
-      expect(component.rangeLabel()).toBe('Mostrando 49–60 de 1000 alertas');
+      expect(component.rangeLabel()).toBe('Mostrando 25–30 de 1000 alertas');
     });
 
     it('preserves server ordering instead of sorting the page in the browser', () => {
@@ -888,6 +888,65 @@ describe('ActiveAlertsListComponent', () => {
       fixture.detectChanges();
       expect(component.page()).toBe(0);
     });
+  });
+  it('changePageSize_updatesViewPageSizeResetsPageAndFocusesResults', () => {
+    component.setMode('cards');
+    fixture.componentRef.setInput('alerts', manyAlerts(15));
+    fixture.componentRef.setInput('total', 15);
+    component.page.set(1);
+    fixture.detectChanges();
+
+    const focusSpy = vi.spyOn(component, 'focusResults');
+    const emittedQueries: AlertPageQuery[] = [];
+    component.queryChange.subscribe(q => emittedQueries.push(q));
+
+    // Cards mode options: [6, 12, 24]
+    expect(component.pageSizeOptions()).toEqual([6, 12, 24]);
+    expect(component.pageSize()).toBe(6);
+
+    component.changePageSize(12);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(12);
+    expect(component.page()).toBe(0);
+    expect(focusSpy).toHaveBeenCalled();
+    expect(emittedQueries.at(-1)?.size).toBe(12);
+
+    // Switch to table mode: options are [10, 20, 50]
+    component.setMode('list');
+    fixture.detectChanges();
+
+    expect(component.pageSizeOptions()).toEqual([10, 20, 50]);
+    expect(component.pageSize()).toBe(10);
+
+    component.changePageSize(20);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(20);
+    expect(component.page()).toBe(0);
+    expect(focusSpy).toHaveBeenCalledTimes(2);
+    expect(emittedQueries.at(-1)?.size).toBe(20);
+  });
+
+  it('changePageSize_preservesActiveSortInTableMode', () => {
+    // GIVEN
+    component.setMode('list');
+    fixture.componentRef.setInput('alerts', manyAlerts(25));
+    fixture.componentRef.setInput('total', 25);
+    fixture.detectChanges();
+
+    // User sorts by currentValue
+    component.onSortChange({ key: 'value', direction: 'desc' });
+    fixture.detectChanges();
+    expect(component.sort()).toBe('current_value,desc');
+
+    // WHEN user changes page size to 20
+    component.changePageSize(20);
+    fixture.detectChanges();
+
+    // THEN sort is preserved and NOT reset to undefined
+    expect(component.sort()).toBe('current_value,desc');
+    expect(component.pageSize()).toBe(20);
   });
 });
 

@@ -91,6 +91,8 @@
           [alerts]="alerts()"
           [total]="alertsTotal()"
           [loading]="alertsResource.isLoading()"
+          [(cardsPageSize)]="activeCardsPageSize"
+          [(listPageSize)]="activeListPageSize"
           (queryChange)="alertQuery.set($event)"
           [courseNames]="courses.names()"
           (notify)="openNotifyModal($event)"

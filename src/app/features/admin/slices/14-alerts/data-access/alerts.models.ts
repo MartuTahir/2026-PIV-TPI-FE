@@ -229,6 +229,18 @@ export const MANUAL_ALERT_SORT_FIELDS: Readonly<Record<string, string>> = {
   sentAt: 'created_at',
 };
 
+/** Default page size options for alerts and thresholds tables. */
+export const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
+
+/** Default page size options for cards view. */
+export const CARDS_PAGE_SIZE_OPTIONS: readonly number[] = [6, 12, 24];
+
+/** Standard default page size for alert tables and threshold tables. */
+export const DEFAULT_PAGE_SIZE = 10;
+
+/** Standard default page size for cards view. */
+export const CARDS_DEFAULT_PAGE_SIZE = 6;
+
 /** Wire value of a header sort (`triggered_at,desc`); undefined for a column the server cannot order. */
 export function sortParam(
   fields: Readonly<Record<string, string>>,

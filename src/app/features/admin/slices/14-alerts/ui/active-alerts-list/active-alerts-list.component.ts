@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  model,
   linkedSignal,
   output,
   signal,
@@ -34,7 +35,6 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
@@ -51,6 +51,10 @@ import {
   AlertIndicator,
   AlertPageQuery,
   AlertStatus,
+  CARDS_DEFAULT_PAGE_SIZE,
+  CARDS_PAGE_SIZE_OPTIONS,
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE_OPTIONS,
   NOT_NOTIFIED_SORT_VALUE,
   sortParam,
 } from '../../data-access/alerts.models';
@@ -156,11 +160,11 @@ export class ActiveAlertsListComponent {
 
   /**
    * Order picked on a header, as the backend names it (`triggered_at,desc`); none by default. It
-   * starts over with the filters and the page size: those rebuild the table, which comes back
+   * starts over with the filters: those rebuild the table, which comes back
    * without its sorted header, so the query must not keep an order the screen does not show.
    */
   readonly sort = linkedSignal<unknown, string | undefined>({
-    source: () => ({ filters: this.filters(), size: this.pageSize() }),
+    source: () => this.filters(),
     computation: () => undefined,
   });
 
@@ -168,13 +172,13 @@ export class ActiveAlertsListComponent {
   readonly mode = signal<ViewMode>(savedView());
 
   /** Alerts per page chosen in each view: cards are taller than rows, so each view keeps its own. */
-  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards, 'admin.alerts.active.cards');
-  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.alerts.active.list');
+  readonly cardsPageSize = model<number>(CARDS_DEFAULT_PAGE_SIZE);
+  readonly listPageSize = model<number>(DEFAULT_PAGE_SIZE);
   readonly pageSize = computed(() =>
     this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
   );
   readonly pageSizeOptions = computed(() =>
-    this.mode() === 'cards' ? PAGE_SIZE_OPTIONS.cards : PAGE_SIZE_OPTIONS.list,
+    this.mode() === 'cards' ? [...CARDS_PAGE_SIZE_OPTIONS] : [...DEFAULT_PAGE_SIZE_OPTIONS],
   );
 
   /** Platform filtering stays available even when the current page has no global row. */
@@ -390,12 +394,12 @@ export class ActiveAlertsListComponent {
     persistViewMode(ALERTS_VIEW_KEY, mode);
   }
 
-  /** Return keyboard focus to the results after explicit pagination. */
   /** Applies the rows per page picked in the pager to the current view; the page starts over. */
   changePageSize(size: number): void {
     if (this.mode() === 'cards') this.cardsPageSize.set(size);
     else this.listPageSize.set(size);
     this.page.set(0);
+    this.focusResults();
   }
 
   changePage(page: number): void {
