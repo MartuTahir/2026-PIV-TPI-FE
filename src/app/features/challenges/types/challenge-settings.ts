@@ -10,7 +10,15 @@ export type ChallengeTimeLimitAction = 'SUBMIT' | 'CLOSE' | 'MARK_LATE';
 export type ChallengeGradingMode = 'AUTOMATIC' | 'MANUAL' | 'MIXED';
 export type ChallengeScoreRounding = 'HALF_UP' | 'DOWN' | 'NONE';
 export type ChallengeCountedAttempt = 'BEST' | 'LAST' | 'FIRST_PASSED';
-export type ChallengeResultsVisibility = 'ON_CORRECTION' | 'AFTER_CLOSE';
+/**
+ * Results visibility the engine accepts on write. `AFTER_CLOSE` is declared by the engine enum but
+ * its write validation rejects it (400 VALIDATION_INVALID_VALUE): the agnostic catalog (HU39) has
+ * no close date, so the form must only offer the values listed here.
+ */
+export const CHALLENGE_RESULTS_VISIBILITY_OPTIONS = ['ON_CORRECTION'] as const;
+export type ChallengeResultsVisibility = (typeof CHALLENGE_RESULTS_VISIBILITY_OPTIONS)[number];
+/** Value the engine may still return for a version saved before the rejection; never offered. */
+export type ChallengeStoredResultsVisibility = ChallengeResultsVisibility | 'AFTER_CLOSE';
 
 /**
  * Item effects the engine accepts. The form offers the local alias; the engine also
@@ -89,7 +97,7 @@ export interface ChallengeSettings {
    * when the AI is off. The engine reads an absent value on an AI challenge as `SOCRATIC_TUTOR`.
    */
   assessmentAiCeiling?: AssessmentAiCeiling | null;
-  resultsVisibility: ChallengeResultsVisibility;
+  resultsVisibility: ChallengeStoredResultsVisibility;
 }
 
 /** Engine defaults, mirrored so a new challenge can start from them. */
@@ -144,6 +152,30 @@ export function resolveChallengeSettings(
 ): ChallengeSettings {
   const resolved = { ...CHALLENGE_SETTINGS_DEFAULTS, ...settings };
   return { ...resolved, allowedItemEffects: resolved.allowedItemEffects ?? [] };
+}
+
+/**
+ * Whether the settings still hold the retired `AFTER_CLOSE`, which hides the score and the verdict
+ * until the due date (forever without one). The next save turns it into `ON_CORRECTION`, so the
+ * settings surfaces warn the professor while it is loaded.
+ */
+export function hidesResultsUntilClose(
+  settings: Pick<ChallengeSettings, 'resultsVisibility'> | null | undefined,
+): boolean {
+  return settings?.resultsVisibility === 'AFTER_CLOSE';
+}
+
+/**
+ * The payload with its settings as the engine accepts them on write. The engine refuses any write
+ * that carries `AFTER_CLOSE`, even one that leaves it unchanged, so a version stored with it is
+ * sent as `ON_CORRECTION`. A payload without settings is returned as it is.
+ */
+export function withWritableSettings<Payload extends { settings?: ChallengeSettings }>(
+  payload: Payload,
+): Payload {
+  if (!payload.settings || !hidesResultsUntilClose(payload.settings)) return payload;
+  const [writable] = CHALLENGE_RESULTS_VISIBILITY_OPTIONS;
+  return { ...payload, settings: { ...payload.settings, resultsVisibility: writable } };
 }
 
 /**

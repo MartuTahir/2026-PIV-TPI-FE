@@ -155,7 +155,8 @@
             [page]="response.page"
             (pageChange)="changePage($event)"
             [pageSize]="pageSize()"
-            [pageSizeOptions]="pageSizeOptions()"
+            [pageSizeOptions]="pageSizeOptions"
+            allowCustomPageSize
             (pageSizeChange)="changePageSize($event)"
             [total]="response.totalElements"
             [noun]="'challengeLibrary.noun' | t"

@@ -6,9 +6,6 @@ import { ReportExportFormat, ReportExportJob, ReportExportStatus } from './repor
  * and unit-tested in `report-export-job-filter.spec.ts`.
  */
 
-/** Rows per page of the list, the first being its default. */
-export const JOB_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
-
 /** What narrows the list. An empty text means no filter. */
 export interface ReportExportJobFilters {
   readonly query: string;

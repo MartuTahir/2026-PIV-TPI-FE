@@ -2,9 +2,11 @@ import { Injectable, Signal, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 
 import {
+  DEFAULT_PAGE_SIZE,
+  parsePageSize,
   persistDefaultPageSize,
   readDefaultPageSize,
-} from '../../../../../core/utils/persisted-page-size.util';
+} from '../../../../../core/pagination';
 
 /**
  * Service managing default page size preferences for lists and tables across the platform.
@@ -21,13 +23,15 @@ export class PageSizeSettingsService {
 
   /**
    * Updates the default page size preference and notifies the rest of the application.
+   * Values are bounded to 1..MAX_PAGE_SIZE (falls back to DEFAULT_PAGE_SIZE if invalid).
    *
    * @param size new default page size
    * @returns observable of the saved size for form pipeline integration
    */
   update(size: number): Observable<number> {
-    persistDefaultPageSize(size);
-    this.defaultSize.set(size);
-    return of(size);
+    const valid = parsePageSize(size, DEFAULT_PAGE_SIZE);
+    persistDefaultPageSize(valid);
+    this.defaultSize.set(valid);
+    return of(valid);
   }
 }

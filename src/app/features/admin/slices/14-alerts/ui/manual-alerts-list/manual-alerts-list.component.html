@@ -39,13 +39,15 @@
     </ng-template>
   </generic-table>
 
-  @if (total() > pageSize) {
+  @if (total() > pageSizeOptions[0]) {
     <div class="pagination">
       <generic-pagination
         [page]="page()"
         (pageChange)="changePage($event)"
-        [pageSize]="pageSize"
-        [pageSizeOptions]="[]"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
+        (pageSizeChange)="changePageSize($event)"
         [total]="total()"
         [noun]="'admin.alerts.manual.list.noun' | t"
         [showingLabel]="'common.pagination.showing' | t"

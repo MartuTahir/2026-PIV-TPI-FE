@@ -269,6 +269,8 @@ export const API = {
   adminUserStats: `${API_BASE}/api/users/admin/stats`,
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  accountingCourseEconomySummary: (courseId: string) =>
+    `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,

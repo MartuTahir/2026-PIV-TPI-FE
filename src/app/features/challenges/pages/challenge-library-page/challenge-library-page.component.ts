@@ -32,6 +32,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { inlineErrors } from '../../data-access/challenge-error-message';
@@ -39,11 +40,6 @@ import { challengeLoadErrorKey } from '../../data-access/challenge-page-errors';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import {
-  buildPageSizeOptions,
-  persistPageSize,
-  readPersistedPageSize,
-} from '../../../../core/utils/persisted-page-size.util';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -54,9 +50,6 @@ import { ChallengeDescriptionComponent } from '../../ui/challenge-description/ch
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
-
-/** `localStorage` key of the page size preference of this screen. */
-export const LIBRARY_PAGE_SIZE_KEY = 'tpi.challenges.library.pageSize';
 
 /**
  * Read-only published library. Unsupported cloning deliberately has no handler.
@@ -97,8 +90,9 @@ export class ChallengeLibraryPageComponent {
   private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
     read: ElementRef,
   });
-  readonly pageSize = signal(readPersistedPageSize(LIBRARY_PAGE_SIZE_KEY, 8));
-  readonly pageSizeOptions = computed(() => buildPageSizeOptions([8, 16, 24, 48], this.pageSize()));
+  /** Rows per page; the pager changes it. */
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Text typed in the search field. */
   readonly query = signal('');
   /** Title search Motor applies, once typing pauses. */
@@ -176,6 +170,13 @@ export class ChallengeLibraryPageComponent {
     this.selected.set(null);
   }
 
+  /** A new page size always restarts from the first page. */
+  changePageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+    this.selected.set(null);
+  }
+
   changePage(page: number): void {
     const snapshot = this.snapshot();
     if (
@@ -188,13 +189,5 @@ export class ChallengeLibraryPageComponent {
       return;
     this.selected.set(null);
     this.page.set(page);
-  }
-
-  changePageSize(size: number): void {
-    if (!Number.isInteger(size) || size <= 0) return;
-    this.selected.set(null);
-    this.pageSize.set(size);
-    persistPageSize(LIBRARY_PAGE_SIZE_KEY, size);
-    this.page.set(0);
   }
 }

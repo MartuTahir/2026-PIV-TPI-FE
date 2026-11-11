@@ -22,6 +22,16 @@ import {
   weightIsValid,
   weightsSumHundredths,
 } from '../../data-access/open-answer-criteria.rules';
+import {
+  formatWeight as formatChoiceWeight,
+  fromHundredths,
+  isValidWeight,
+  splitEvenly,
+  splitExactly,
+  splitPool,
+  sumHundredths,
+  sumsToHundred,
+} from '../../data-access/weight-choices';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
 import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
 import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
@@ -391,7 +401,7 @@ const blankMessages = (i18n: I18nPort, values: string[], entity: BlankEntity): s
 const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): string[] => {
   const found: string[] = [];
   const points = parseNumber(blank.points);
-  if (points === null || !Number.isInteger(points) || points <= 0) {
+  if (points === null || !weightFitsHundredths(points) || points <= 0) {
     found.push(i18n.t('theoryForm.problem.blankPoints', { n }));
   }
   switch (blank.type) {
@@ -427,27 +437,18 @@ const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): 
 };
 
 /**
- * Whether a weight is one the service accepts: a whole number from -100 to 100.
- * @param weight the weight typed, in percent
- * @returns true when it can be sent
- */
-const isValidWeight = (weight: number): boolean =>
-  Number.isInteger(weight) && weight >= -100 && weight <= 100;
-
-/**
- * Splits a pool (100 by default) evenly among some positions of a list, the first ones taking
- * what is left over: three get 34, 33 and 33.
+ * Splits a pool (100 by default) evenly among some positions of a list, with two decimals as the
+ * button "Repartir" does: three get 33.33 each (99.99 in all, within the tolerance).
  * @param weights   the current weights, one per option
  * @param positions the zero-based positions that share the pool
  * @param pool      what is shared, in percent
  * @returns the weights with those positions replaced
  */
-const splitHundred = (weights: number[], positions: number[], pool = 100): number[] => {
+const splitAmong = (weights: number[], positions: number[], pool = 100): number[] => {
   const next = [...weights];
-  const base = Math.floor(pool / positions.length);
-  const remainder = pool - base * positions.length;
+  const shares = splitPool(pool, positions.length);
   positions.forEach((index, position) => {
-    next[index] = base + (position < remainder ? 1 : 0);
+    next[index] = shares[position];
   });
   return next;
 };
@@ -469,7 +470,7 @@ export const rebalanceWeights = (weights: number[], locked: readonly number[]): 
     .reduce((sum, index) => sum + weights[index], 0);
   const pool = 100 - fixed;
   if (pool < automatic.length) return [...weights];
-  return splitHundred(weights, automatic, pool);
+  return splitAmong(weights, automatic, pool);
 };
 
 /**
@@ -481,7 +482,7 @@ export const rebalanceWeights = (weights: number[], locked: readonly number[]): 
 const lockedFromSaved = (weights: readonly number[]): number[] => {
   const correct = weights.flatMap((weight, index) => (weight > 0 ? [index] : []));
   if (correct.length === 0) return [];
-  const even = splitHundred([...weights], correct);
+  const even = splitAmong([...weights], correct);
   return correct.every(index => even[index] === weights[index]) ? [] : correct;
 };
 
@@ -889,25 +890,21 @@ export class TheoryItemFormComponent {
   /** Whether the student marks several options instead of choosing one. */
   readonly mcMultipleAnswers = computed(() => this.mcMode() !== 'SINGLE');
 
-  /** Sum of the weights of the correct options, which has to be 100. */
+  /** Sum of the weights of the correct options, which has to be 100 (within 0.05). */
   readonly mcPositiveWeightsSum = computed(() =>
-    this.mcWeights()
-      .filter(w => w > 0)
-      .reduce((acc, w) => acc + w, 0),
+    fromHundredths(sumHundredths(this.mcWeights().filter(w => w > 0))),
   );
 
   /** Sum of the weights of the wrong options: what marking all of them takes away. */
   readonly mcNegativeWeightsSum = computed(() =>
-    this.mcWeights()
-      .filter(w => w < 0)
-      .reduce((acc, w) => acc + w, 0),
+    fromHundredths(sumHundredths(this.mcWeights().filter(w => w < 0))),
   );
 
-  /** Whether a weight is not what the service stores: a whole number from -100 to 100. */
+  /** Whether a weight is not what the service stores: a number from -100 to 100, two decimals at most. */
   readonly mcHasInvalidWeightRange = computed(() => this.mcWeights().some(w => !isValidWeight(w)));
 
   readonly mcWeightsValid = computed(
-    () => !this.mcHasInvalidWeightRange() && this.mcPositiveWeightsSum() === 100,
+    () => !this.mcHasInvalidWeightRange() && sumsToHundred(this.mcWeights().filter(w => w > 0)),
   );
 
   // 2. TRUE_FALSE
@@ -1135,8 +1132,9 @@ export class TheoryItemFormComponent {
   /** The points the blanks have to add up to. */
   readonly clozeTotalPoints = CLOZE_TOTAL_POINTS;
   /** The points of all the blanks; one with no valid number adds nothing. */
+  /** Points of the blanks added in hundredths, so 33.33 + 33.33 + 33.34 is exactly 100. */
   readonly clozePointsSum = computed(() =>
-    this.clozeBlanks().reduce((acc, blank) => acc + (parseNumber(blank.points) ?? 0), 0),
+    fromHundredths(sumHundredths(this.clozeBlanks().map(blank => parseNumber(blank.points) ?? 0))),
   );
   readonly clozeBlankErrors = computed(() =>
     this.clozeBlanks().map((_, index) => this.getClozeBlankError(index)),
@@ -1438,7 +1436,12 @@ export class TheoryItemFormComponent {
     rows.forEach((blank, i) => found.push(...clozeBlankProblems(i18n, blank, i + 1)));
     const sum = this.clozePointsSum();
     if (rows.length > 0 && sum !== CLOZE_TOTAL_POINTS) {
-      found.push(i18n.t('theoryForm.problem.clozeSum', { sum, total: CLOZE_TOTAL_POINTS }));
+      found.push(
+        i18n.t('theoryForm.problem.clozeSum', {
+          sum: formatChoiceWeight(sum),
+          total: CLOZE_TOTAL_POINTS,
+        }),
+      );
     }
     return found;
   });
@@ -1517,7 +1520,7 @@ export class TheoryItemFormComponent {
       // The 100 % goes to the options that are correct now; penalties typed before stay.
       this.mcWeightLocks.set([]);
       this.mcWeights.set(
-        splitHundred(
+        splitAmong(
           this.mcWeights().map(w => Math.min(w, 0)),
           kept,
         ),
@@ -1602,12 +1605,14 @@ export class TheoryItemFormComponent {
     this.mcWeightLocks.set([]);
     const weights = this.mcWeights();
     const correct = weights.flatMap((w, i) => (w > 0 ? [i] : []));
-    this.mcWeights.set(
-      splitHundred(
-        weights,
-        correct.length > 0 ? correct : [Math.min(this.mcCorrectIndex(), weights.length - 1)],
-      ),
-    );
+    const positions =
+      correct.length > 0 ? correct : [Math.min(this.mcCorrectIndex(), weights.length - 1)];
+    const shares = splitEvenly(positions.length);
+    const next = [...weights];
+    positions.forEach((index, position) => {
+      next[index] = shares[position];
+    });
+    this.mcWeights.set(next);
   }
 
   // --- Handlers for MATCHING (HU122: answers[i] is the answer of left[i], then the distractors) ---
@@ -1738,16 +1743,13 @@ export class TheoryItemFormComponent {
     this.editClozeBlank(index, row => ({ ...row, ...patch }));
   }
 
-  /** Splits the points among the blanks, the first ones taking what is left over. */
+  /** Splits the points among the blanks in hundredths, so they add up to exactly the total; the last blanks take the leftover hundredths. */
   splitClozePointsEvenly(): void {
     const count = this.clozeBlanks().length;
     if (count === 0) {
       return;
     }
-    const shares = splitHundred(
-      Array.from({ length: count }, () => 0),
-      Array.from({ length: count }, (_, i) => i),
-    );
+    const shares = splitExactly(count);
     this.clozeBlanks.update(rows => rows.map((row, i) => ({ ...row, points: String(shares[i]) })));
   }
 
@@ -2285,8 +2287,12 @@ export class TheoryItemFormComponent {
         }),
       ];
     }
-    if (this.mcPositiveWeightsSum() !== 100) {
-      return [this.i18n.t('theoryForm.problem.weightSum', { sum: this.mcPositiveWeightsSum() })];
+    if (!sumsToHundred(this.mcWeights().filter(w => w > 0))) {
+      return [
+        this.i18n.t('theoryForm.problem.weightSum', {
+          sum: formatChoiceWeight(this.mcPositiveWeightsSum()),
+        }),
+      ];
     }
     return [];
   }

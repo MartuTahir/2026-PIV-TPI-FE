@@ -40,6 +40,7 @@ import {
 
 const VIEW_KEY = 'tpi.view.courses.list';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
@@ -104,11 +105,6 @@ import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-mo
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-
-/** Server page size for the student course cards. */
-const STUDENT_COHORTS_PAGE_SIZE = 8;
-/** Two rows of four minimal cards. */
-const COHORTS_PAGE_SIZE = 8;
 
 /**
  * Home page "Mis Cursos".
@@ -202,13 +198,15 @@ const COHORTS_PAGE_SIZE = 8;
             (opened)="openStudentCourse($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
           />
-          @if (totalPages() > 1) {
+          @if (totalElements() > pageSizeOptions[0]) {
             <div class="student-pagination" aria-live="polite">
               <generic-pagination
                 [page]="page()"
                 (pageChange)="goToStudentPage($event)"
-                [pageSize]="pageSize()"
-                [pageSizeOptions]="[]"
+                (pageSizeChange)="goToStudentPage(0)"
+                [(pageSize)]="pageSize"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="totalElements()"
                 [noun]="'courses.list.paginationNoun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -348,13 +346,15 @@ const COHORTS_PAGE_SIZE = 8;
             </div>
           }
 
-          @if (!isLoading() && !error() && totalPages() > 1) {
+          @if (!isLoading() && !error() && totalElements() > pageSizeOptions[0]) {
             <generic-pagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"
-              [pageSize]="pageSize()"
-              [pageSizeOptions]="[]"
+              (pageSizeChange)="goToPage(0)"
+              [(pageSize)]="pageSize"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="totalElements()"
               [noun]="'courses.list.paginationNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -742,10 +742,10 @@ export class CourseListPageComponent implements LeaveConfirmable {
       untracked(() => {
         if (isStudent) {
           this.studentTab.set('active');
-          this.facade.reset('ACTIVE', STUDENT_COHORTS_PAGE_SIZE);
+          this.facade.reset('ACTIVE', PAGE_SIZE.cards);
           this.checkPendingSurveys();
         } else {
-          this.facade.reset('ACTIVE', COHORTS_PAGE_SIZE);
+          this.facade.reset('ACTIVE', PAGE_SIZE.cards);
         }
       });
     });
@@ -811,6 +811,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly selectedTab = this.facade.selectedTab;
   readonly page = this.facade.page;
   readonly pageSize = this.facade.pageSize;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.cards;
   readonly cohorts = this.facade.cohorts;
   readonly totalElements = this.facade.totalElements;
   readonly totalPages = this.facade.totalPages;

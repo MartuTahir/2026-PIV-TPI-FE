@@ -905,10 +905,10 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.goToPage(2);
 
     // WHEN
-    fixture.componentInstance.setPageSize(25);
+    fixture.componentInstance.setPageSize(50);
 
-    // THEN: the old offset meant 10-row pages, so it starts over
-    expect(capturedQuery?.()?.pageSize).toBe(25);
+    // THEN: the old offset meant 20-row pages, so it starts over
+    expect(capturedQuery?.()?.pageSize).toBe(50);
     expect(capturedQuery?.()?.offset).toBe(0);
     expect(fixture.componentInstance.pageIndex()).toBe(0);
   });
@@ -1231,11 +1231,19 @@ describe('AdminAuditPageComponent', () => {
     expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
   });
 
+  it('setPageSize_typedSizeLikeThirtyFive_isAccepted', async () => {
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
+
+    fixture.componentInstance.setPageSize(35);
+
+    expect(fixture.componentInstance.pageSize()).toBe(35);
+  });
+
   it('setPageSize_valueOutsideTheOptions_isIgnored', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
 
-    // WHEN: the backend accepts up to 100, but the screen offers only its options
+    // WHEN: the backend accepts up to 100
     fixture.componentInstance.setPageSize(500);
 
     // THEN

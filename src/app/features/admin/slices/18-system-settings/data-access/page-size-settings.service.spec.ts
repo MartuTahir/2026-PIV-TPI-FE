@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_PAGE_SIZE_STORAGE_KEY,
+  MAX_PAGE_SIZE,
   readDefaultPageSize,
-} from '../../../../../core/utils/persisted-page-size.util';
+} from '../../../../../core/pagination';
 import { PageSizeSettingsService } from './page-size-settings.service';
 
 describe('PageSizeSettingsService', () => {
@@ -33,10 +34,31 @@ describe('PageSizeSettingsService', () => {
     expect(readDefaultPageSize()).toBe(25);
   });
 
-  it('supports custom page sizes', () => {
-    service.update(104).subscribe();
+  it('supports custom page sizes within 1..MAX_PAGE_SIZE', () => {
+    service.update(75).subscribe();
 
-    expect(service.currentDefaultSize()).toBe(104);
-    expect(readDefaultPageSize()).toBe(104);
+    expect(service.currentDefaultSize()).toBe(75);
+    expect(readDefaultPageSize()).toBe(75);
+  });
+
+  it('rejects values above MAX_PAGE_SIZE and falls back to DEFAULT_PAGE_SIZE', () => {
+    service.update(MAX_PAGE_SIZE + 1).subscribe();
+
+    expect(service.currentDefaultSize()).toBe(DEFAULT_PAGE_SIZE);
+    expect(readDefaultPageSize()).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it('rejects values below 1 and falls back to DEFAULT_PAGE_SIZE', () => {
+    service.update(0).subscribe();
+
+    expect(service.currentDefaultSize()).toBe(DEFAULT_PAGE_SIZE);
+    expect(readDefaultPageSize()).toBe(DEFAULT_PAGE_SIZE);
+  });
+
+  it('handles corrupt storage when initializing', () => {
+    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, 'corrupted_value');
+    const freshService = new PageSizeSettingsService();
+
+    expect(freshService.currentDefaultSize()).toBe(DEFAULT_PAGE_SIZE);
   });
 });

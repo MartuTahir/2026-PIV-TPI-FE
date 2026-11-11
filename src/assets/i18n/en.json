@@ -4036,7 +4036,7 @@
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "What it does: lets the challenge have a variant generated with a language model (LLM). When: for adapted practice. Watch out: the variant depends on the AI service and its experience is computed by complexity.",
     "assessmentAiCeiling": "What it does: sets how far the AI may help only when this challenge is taken as an exam: No AI, Socratic tutor, Assisted or Agent. Outside an exam it has no effect. When: whenever the challenge allows AI; it is required and has no default. Watch out: it is not the AI mode of the node. The Tutor or Agent mode (and its level) is chosen on the roadmap node; the ceiling caps it in an exam, never raises it.",
-    "resultsVisibility": "What it does: when students see their score and verdict: On correction (as soon as it is corrected) or After the due date. When: After the due date prevents results from circulating before everyone submits. Watch out: with it, nobody sees a score until the deadline passes."
+    "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -4128,6 +4128,10 @@
     "visibility": {
       "title": "Visibility",
       "resultsVisibility": "When score and verdict are shown",
+      "retiredAfterClose": {
+        "title": "This challenge hides results until the due date",
+        "description": "It was saved with “After the due date”, which is no longer offered: students do not see their score or verdict until the deadline passes, and without a due date they never do. Saving any change switches it to “On correction”, so students will see their results as soon as they are corrected."
+      },
       "visibleBeforeOpen": "Visible before opening"
     },
     "options": {
@@ -4157,8 +4161,7 @@
         "FIRST_PASSED": "First passed"
       },
       "resultsVisibility": {
-        "ON_CORRECTION": "On correction",
-        "AFTER_CLOSE": "After the due date"
+        "ON_CORRECTION": "On correction"
       },
       "lifeAtStakePolicy": {
         "NEVER": "Never",
@@ -6261,6 +6264,7 @@
       "addedAndNext": "Question added · {{ count }} in the quiz",
       "pendingBankWrite": "Saved to the bank",
       "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
+      "addedToast": "Question added to the quiz",
       "keepChanges": "Save changes",
       "lockPoints": "Fix the score of question {{ position }}",
       "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
@@ -6293,6 +6297,8 @@
       "showPreview": "View",
       "hidePreview": "Hide",
       "pointsLabel": "Score",
+      "customPoints": "Custom",
+      "customPointsLabel": "Custom points",
       "arcadeHelp": {
         "trigger": "What is the arcade mode?",
         "title": "Arcade mode",
@@ -6509,7 +6515,8 @@
     "pointsErrors": {
       "empty": "Required",
       "invalid": "Invalid",
-      "notPositive": "Greater than 0"
+      "notPositive": "Greater than 0",
+      "aboveMax": "Cannot exceed {{ max }}"
     },
     "validation": {
       "missingChallenge": "We could not identify the challenge. Open the editor from the challenge again.",
@@ -6564,6 +6571,10 @@
       "randomOrderReview": "Question order",
       "randomOrderOn": "Random, one per attempt",
       "randomOrderOff": "The one you set",
+      "showCorrection": "Show correction when finished",
+      "showCorrectionReview": "Correction when finished",
+      "showCorrectionOn": "Yes, when finished",
+      "showCorrectionOff": "No, only the score",
       "level": "Level shape",
       "walkway": "Walkway",
       "towerSoon": "Tower (coming soon)",
@@ -11347,6 +11358,7 @@
         }
       },
       "thresholdTable": {
+        "noun": "thresholds",
         "emptyTitle": "No thresholds configured",
         "emptyDescription": "Create a new threshold to begin monitoring system indicators.",
         "actions": "Actions",
@@ -11665,6 +11677,7 @@
         "riskHint": "With no selection, every level is included.",
         "surveyMetricsHint": "Survey metrics are calculated per course, once its survey is closed. The report period does not apply to them.",
         "outcomeMetricsHint": "Promotion and dropout are calculated per course, once its cohort is archived. The report period does not apply to them.",
+        "courseRequiredHint": "With your role, reports are generated one course at a time: viewing all courses together is for administrators only.",
         "assignmentMetricsHint": "Late submissions are calculated per course from what Practicals reports and refreshed every few minutes. The report period does not apply to them.",
         "cohortGroupByHint": "With survey, promotion, dropout or late submissions metrics you can only group by course: each one is calculated on the cohort of a course.",
         "cohortRiskHint": "Survey, promotion, dropout and late submissions metrics cannot be filtered by risk level, so they are never crossed with subgroups of students.",
@@ -11850,6 +11863,17 @@
       },
       "error": {
         "title": "The export could not be completed"
+      },
+      "noData": {
+        "noneComputable": "The file was not generated: none of the chosen metrics can be calculated yet ({{ metrics }}).",
+        "intro": "The file was not generated: the report has no data to show.",
+        "unavailable": "These metrics cannot be calculated yet: {{ metrics }}.",
+        "survey": "Survey metrics only show courses whose survey is closed and that at least {{ minimum }} people answered.",
+        "outcome": "Promotion and dropout rates only exist for archived courses with at least {{ minimum }} validated enrollments.",
+        "assignments": "Late submissions come from Practicals: a course with no attempts, or not refreshed yet, stays empty.",
+        "activity": "There is no recorded student activity in the chosen period.",
+        "advice": "Try another course or period, or remove those metrics from the report.",
+        "adviceUnavailable": "Remove them from the report or wait until they are available."
       },
       "errors": {
         "forbiddenCourse": "You do not have access to the reports of that course.",
@@ -15813,10 +15837,10 @@
         },
         "pageSize": {
           "label": "Default page size limit",
-          "hint": "Number of items per page that tables and panels display initially.",
+          "hint": "Number of items per page that tables and panels display initially in this browser.",
           "other": "Other...",
           "customLabel": "Custom number of items",
-          "customHint": "Enter a positive integer greater than 0."
+          "customHint": "Enter an integer between 1 and {{ max }}."
         }
       },
       "pageSize": {
@@ -15857,7 +15881,7 @@
         "language": "Default language",
         "timeZone": "Official time zone",
         "viewMode": "Default view mode",
-        "pageSize": "Default page size limit",
+        "pageSize": "Default page size limit (in this browser)",
         "pageSizeValue": "{{ size }} per page",
         "date": "Date and time",
         "number": "Numbers",
@@ -15915,6 +15939,7 @@
         "maxBelowDefault": "The maximum cannot be shorter than the default period.",
         "minAboveMax": "The minimum cannot be longer than the maximum.",
         "maxBelowMin": "The maximum cannot be shorter than the minimum.",
+        "customPageSize": "Enter an integer between 1 and {{ max }}.",
         "trustedDevices": "Enter a whole number of devices between 0 and {{ max }}.",
         "trustedDevicesLoad": "The maximum of trusted devices could not be loaded. The other settings can still be saved.",
         "rejected": "The server did not accept this value. Choose another one and try again.",
@@ -17579,7 +17604,6 @@
         "days7": "Last 7 days",
         "days30": "Last 30 days"
       },
-      "reload": "Refresh",
       "filtersLabel": "Movement filters",
       "searchPlaceholder": "Search student by name…",
       "filter": {
@@ -17602,7 +17626,8 @@
       "purchaseTitle": "{{ item }} ×{{ units }}",
       "truncated": "Only the {{ count }} most recent transactions of the period are shown. Pick a shorter period to see the rest.",
       "history": {
-        "open": "See every movement of {{ student }}",
+        "open": "See history",
+        "openLabel": "See the history of {{ student }}",
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Movements: {{ count }}",
@@ -17616,6 +17641,10 @@
       "tableCaption": "Course movements",
       "legajo": "ID {{ number }}",
       "balanceNone": "No coins balance",
+      "amountNone": {
+        "in": "Nothing came in",
+        "out": "Nothing went out"
+      },
       "totals": {
         "balance": "Balance",
         "movements": "Movements",
@@ -17630,6 +17659,8 @@
         "type": "Type",
         "detail": "Detail",
         "amount": "Amount",
+        "in": "In",
+        "out": "Out",
         "movement": "Movement",
         "balance": "Balance"
       },
@@ -17668,8 +17699,10 @@
           "ADMIN": "Administrator",
           "GESTOR": "Manager"
         },
-        "balanceAfter": "Balance after",
         "livesAfter": "Lives after",
+        "chest": "Chest",
+        "obtained": "Item obtained",
+        "unchanged": "No change",
         "active": "In effect",
         "madeBy": "Made by"
       },
@@ -17779,6 +17812,7 @@
         "loading": "Loading the students of the course…",
         "loadFailed": "We could not load the students of the course.",
         "empty": "The course has no students with an active account.",
+        "lockedEmpty": "This student has no active account in the course, so an adjustment cannot be made for them.",
         "noMatch": "No student matches the search.",
         "required": "Check the chosen students: they must be students of the course.",
         "singleNotAllowed": "Picking a single student is not enabled: pick at least two.",
@@ -17806,10 +17840,11 @@
         }
       },
       "missing": {
-        "concept": "Pick a reason to continue.",
-        "description": "Write the description of the reason to continue.",
-        "amount": "Write a valid amount to continue.",
-        "students": "Pick at least one student to continue."
+        "title": "To turn on “{{ action }}” you still need to:",
+        "concept": "Pick a reason.",
+        "description": "Write the description of the reason.",
+        "amount": "Write a valid amount.",
+        "students": "Pick at least one student."
       },
       "summary": {
         "selected": "{{ count }} students selected",
@@ -23174,9 +23209,15 @@
       "loading": "Loading the challenge...",
       "statement": "Statement",
       "noStatement": "The professor did not write a statement for this challenge.",
+      "statementLoading": "Loading the statement...",
+      "statementErrorTitle": "The statement could not be loaded",
+      "statementErrorBody": "The challenge statement could not be read. You can retry; the rest of the introduction is still available.",
       "rules": "How the attempt works",
       "itemsAllowed": "You can use items from your backpack.",
       "llmAllowed": "You can use the AI assistant.",
+      "llmTutor": "You can use the AI tutor, which guides you without giving the solution.",
+      "llmAssisted": "You can use the AI assistant, which answers questions but does not edit your files.",
+      "llmAgentic": "You can use the AI agent, which can also edit your files during the attempt.",
       "start": "Start challenge",
       "resume": "Resume attempt",
       "exhausted": "You have used every attempt of this challenge.",
@@ -24176,7 +24217,7 @@
       "varMinMax": "Variable {{ n }} must have a minimum lower than its maximum.",
       "varIntegerBounds": "Variable {{ n }} is an integer: its bounds must be integers.",
       "varDecimalBounds": "Variable {{ n }} is a decimal: its bounds allow up to 2 decimals.",
-      "blankPoints": "Blank {{ n }} must be worth a whole number of points, greater than 0.",
+      "blankPoints": "Blank {{ n }} must be worth a number of points greater than 0, with up to 2 decimals.",
       "blankMinOptions": "Blank {{ n }} needs at least 2 options.",
       "blankPrefix": "Blank {{ n }}: {{ message }}",
       "blankNeedsAnswer": "Blank {{ n }} needs at least one accepted answer.",
@@ -24210,8 +24251,8 @@
       "clozeCountMismatch": "Blanks in the text: {{ count }}; configured blanks: {{ rows }}. Check the text.",
       "clozeSum": "The blanks add up to {{ sum }} points and must add up to {{ total }}.",
       "scoringCorrectRequired": "Tick at least one correct option.",
-      "weightOne": "The weight of option {{ n }} must be a whole number between -100 and 100 %.",
-      "weightMany": "The weights of options {{ positions }} must be whole numbers between -100 and 100 %.",
+      "weightOne": "The weight of option {{ n }} must be a number between -100 and 100 %, with up to 2 decimals.",
+      "weightMany": "The weights of options {{ positions }} must be numbers between -100 and 100 %, with up to 2 decimals.",
       "weightSum": "The correct options add up to {{ sum }} % and must add up to 100 %.",
       "criteriaSum": "The criteria weights add up to {{ sum }} and must add up to 100. Fix them to save the question.",
       "criteriaIncomplete": "Criterion {{ n }} is missing its name or what is expected.",
@@ -24469,7 +24510,8 @@
     "rewardCalculating": "Calculating your coins…",
     "rewardHeading": "Rewards",
     "rewardCoins": "coins",
-    "rewardLives": "lives"
+    "rewardLives": "lives",
+    "rewardXp": "XP"
   },
   "arcadeAssets": {
     "scene": {
@@ -25957,6 +25999,9 @@
     "allowedItemsHint": "Pick the shop items the student may use in this challenge.",
     "allowedItemsSelectAll": "Select all",
     "itemList": {
+      "unavailable": "Not available",
+      "noneAvailable": "The challenge of this node allows no items, so the node cannot allow any either.",
+      "someUnavailable": "Some items are not available because the challenge does not allow them. The node can only narrow what the challenge allows.",
       "search": "Search by name",
       "searchPlaceholder": "Item name…",
       "type": "Item type",
@@ -27410,7 +27455,7 @@
             "scoring_mode_invalid": "The grading mode is not valid",
             "weights_must_be_array": "The option weights are not valid",
             "weights_count_mismatch": "There must be one weight per option",
-            "weights_out_of_range": "Each weight must be a whole number between -100 and 100 %",
+            "weights_out_of_range": "Each weight must be a number between -100 and 100 %, with up to 2 decimals",
             "positive_weights_must_sum_100": "The correct options must add up to 100 %",
             "correct_indexes_required": "Mark at least one correct option",
             "correct_indexes_out_of_range": "An option marked as correct does not exist or is repeated"
@@ -31647,6 +31692,7 @@
     "limitOtherMemory": "Other memory limit"
   },
   "studentAttempts": {
+    "manageInTracking": "Manage attempts (annul)",
     "title": "Student Attempts",
     "noun": "attempts",
     "loadingAttempts": "Loading student attempts...",
@@ -31974,7 +32020,9 @@
       }
     },
     "markdown": {
-      "opensInNewTab": "(opens in a new tab)"
+      "opensInNewTab": "(opens in a new tab)",
+      "table": "Table",
+      "footnotes": "Footnotes"
     },
     "title": "Community",
     "composer": {
@@ -32979,6 +33027,7 @@
         "success": "Comment posted.",
         "errors": {
           "required": "Write a comment before sending it.",
+          "tooLong": "The comment cannot be longer than 1000 characters.",
           "submitFailed": "The comment could not be posted. Try again in a few minutes.",
           "locked": "This post is closed and does not accept comments.",
           "readOnly": "The community is in read-only mode.",
@@ -33226,25 +33275,31 @@
       }
     },
     "richEditor": {
-      "toolbar": {
-        "label": "Text formatting",
-        "bold": "Bold",
-        "italic": "Italic",
-        "code": "Inline code",
-        "link": "Link",
-        "list": "Bulleted list",
-        "heading": "Heading",
-        "quote": "Quote",
-        "codeBlock": "Code block",
-        "linkUrl": "Link address",
-        "linkApply": "Apply",
-        "linkCancel": "Cancel",
-        "linkInvalid": "Enter a valid address that starts with http://, https:// or mailto:"
+      "tabs": {
+        "write": "Write",
+        "preview": "Preview",
+        "emptyPreview": "Nothing to preview"
       },
       "counter": {
         "count": "{used} of {max} characters",
         "limit": "Character limit reached",
         "nearLimit": "You are close to the character limit"
+      },
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold (Ctrl+B)",
+        "italic": "Italic (Ctrl+I)",
+        "code": "Code",
+        "link": "Link (Ctrl+K)",
+        "list": "List",
+        "heading": "Heading",
+        "quote": "Quote"
+      },
+      "format": {
+        "label": "Content format",
+        "markdown": "Markdown",
+        "html": "HTML",
+        "htmlHint": "Only a safe subset of HTML is shown: no styles, images become links and scripts do not run."
       }
     }
   },
@@ -34136,7 +34191,27 @@
             "period": "Last {{ weeks }} weeks, up to {{ to }}.",
             "noData": {
               "description": "Once you earn XP in this course, you will see it here week by week."
-            }
+            },
+            "titleWeek": "Your XP by week",
+            "titleMonth": "Your XP by month",
+            "titleYear": "Your XP by year",
+            "weekCaption": "Your XP by week in {{ label }}",
+            "monthCaption": "Your XP by month in {{ label }}",
+            "yearCaption": "Your XP by year in {{ label }}"
+          },
+          "filters": {
+            "unit": "Period",
+            "range": "Range",
+            "unitWeek": "Week",
+            "unitMonth": "Month",
+            "unitYear": "Year",
+            "lastOneWeek": "Last week",
+            "lastWeeks": "Last {{ count }} weeks",
+            "lastOneMonth": "Last month",
+            "lastMonths": "Last {{ count }} months",
+            "lastOneYear": "Last year",
+            "lastYears": "Last {{ count }} years",
+            "yearOption": "Year {{ year }}"
           }
         },
         "error": {
@@ -38794,7 +38869,6 @@
         "configured": "Configured · {{ count }} questions · {{ total }} pts",
         "invalid": "Unfinished: check the points of the questions",
         "empty": "Not configured: it has no questions yet",
-        "later": "Not configured: written later",
         "generated": "Generated in the practical editor",
         "unsaved": "Generated, its content is not saved in the editor yet",
         "notGenerated": "Not generated yet"
@@ -38834,15 +38908,9 @@
       "effectsRequired": "Choose at least one item, or turn item use off."
     },
     "content": {
-      "timingLabel": "When the content is written",
-      "now": "Write now",
-      "later": "Later",
       "practicalHint": "Choose the modality and the technologies. Tapping «Next» generates the challenge in its editor.",
-      "laterHint": "The challenge stays a draft and its node unavailable: you can publish it and enable the node later.",
       "publishRequiredTitle": "Content required",
-      "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated). Uncheck «Visible to students» to write the content later.",
-      "laterTitle": "The content is left for later",
-      "laterDescription": "Write it later from the course content, editing the challenge of this node.",
+      "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",
       "practical": {
         "setupTitle": "How it is built",
         "generateTitle": "The challenge you will generate",

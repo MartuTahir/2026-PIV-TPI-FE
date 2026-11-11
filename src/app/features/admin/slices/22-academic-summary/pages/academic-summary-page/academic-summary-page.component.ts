@@ -24,16 +24,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { TPipe } from '../../../../../../core/i18n';
 import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../../../core/utils/persisted-view-mode.util';
-import {
-  buildPageSizeOptions,
-  persistPageSize,
-  readPersistedPageSize,
-} from '../../../../../../core/utils/persisted-page-size.util';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
@@ -54,7 +50,6 @@ import { AcademicKpiSummaryComponent } from '../../ui/academic-kpi-summary/acade
 export const ACADEMIC_SUMMARY_POLL_INTERVAL_MS = 30_000;
 
 export const ACADEMIC_SUMMARY_VIEW_KEY = 'tpi.academicSummary.viewMode';
-export const ACADEMIC_SUMMARY_PAGE_SIZE_KEY = 'tpi.academicSummary.pageSize';
 
 @Component({
   selector: 'app-academic-summary-page',
@@ -103,17 +98,8 @@ export class AcademicSummaryPageComponent implements OnInit {
     persistViewMode(ACADEMIC_SUMMARY_VIEW_KEY, mode);
   }
   readonly page = signal(0);
-  readonly pageSize = signal(readPersistedPageSize(ACADEMIC_SUMMARY_PAGE_SIZE_KEY, 10));
-  get pageSizeOptions(): number[] {
-    return buildPageSizeOptions([10, 12, 20], this.pageSize());
-  }
-
-  protected setPageSize(size: number): void {
-    const next = size || 10;
-    this.pageSize.set(next);
-    this.page.set(0);
-    persistPageSize(ACADEMIC_SUMMARY_PAGE_SIZE_KEY, next);
-  }
+  readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly sortKey = signal<string>('courseName');
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
 

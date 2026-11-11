@@ -52,24 +52,15 @@ import type {
 import type { ItemArt } from '../../data-access/item-art';
 import type { MovementItem } from '../../data-access/movement-item';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { ResourceAmountComponent } from '../resource-amount/resource-amount.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import {
-  buildPageSizeOptions,
-  readConfiguredDefaultPageSize,
-} from '../../../../core/utils/persisted-page-size.util';
 
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives', 'xp', 'items'] as const;
-
-/** Movements shown per page of the list until the student picks another size. */
-export const MOVEMENTS_PER_PAGE = 20;
-
-/** Page sizes the student can pick. */
-const PAGE_SIZES = [10, 20, 50];
 
 /** A day of the list with the net change of each resource in it. */
 interface DayView extends MovementDayGroup {
@@ -153,8 +144,8 @@ export class WalletMovementsComponent {
   private readonly formatService = inject(RegionalFormatService);
 
   protected readonly query = signal('');
-  protected readonly pageSize = signal(readConfiguredDefaultPageSize() ?? MOVEMENTS_PER_PAGE);
-  protected readonly pageSizes = buildPageSizeOptions(PAGE_SIZES, this.pageSize());
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
     RESOURCES.map(value => ({
       value,
@@ -235,6 +226,11 @@ export class WalletMovementsComponent {
       this.formatService,
     ).map(group => ({ ...group, net: this.dayNet(group.movements) })),
   );
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
 
   protected onResourceChange(value: string): void {
     if (isMovementResourceFilter(value)) {

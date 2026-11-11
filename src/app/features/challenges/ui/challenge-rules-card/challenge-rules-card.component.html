@@ -5,6 +5,15 @@
     <app-field-help placement="right" field="rulesCard" />
     <span class="meta" id="based" hidden></span>
   </div>
+  @if (resultsVisibilityRetired()) {
+    <generic-callout
+      data-results-visibility-retired
+      tone="warning"
+      [title]="'challengeSettings.visibility.retiredAfterClose.title' | t"
+    >
+      {{ 'challengeSettings.visibility.retiredAfterClose.description' | t }}
+    </generic-callout>
+  }
   <div class="grid2">
     <div class="field field-grading">
       <div class="lbl">
@@ -218,12 +227,14 @@
             role="group"
             [attr.aria-label]="'challengeCreate.rules.aiGroupLabel' | t"
           >
-            <generic-switch
-              [label]="'challengeCreate.rules.aiTutor' | t"
-              [checked]="aiUses().includes('tutor')"
-              [disabled]="aiDisabled() || fieldDisabled('ai')"
-              (checkedChange)="setAiUse('tutor', $event)"
-            />
+            @if (tutorAvailable()) {
+              <generic-switch
+                [label]="'challengeCreate.rules.aiTutor' | t"
+                [checked]="aiUses().includes('tutor')"
+                [disabled]="aiDisabled() || fieldDisabled('ai')"
+                (checkedChange)="setAiUse('tutor', $event)"
+              />
+            }
             <generic-switch
               [label]="'challengeCreate.rules.aiEvaluator' | t"
               [checked]="aiUses().includes('evaluator')"

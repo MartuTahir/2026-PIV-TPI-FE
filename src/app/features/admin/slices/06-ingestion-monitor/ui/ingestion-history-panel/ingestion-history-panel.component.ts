@@ -34,12 +34,8 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
+import { PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import {
-  buildPageSizeOptions,
-  persistPageSize,
-  readPersistedPageSize,
-} from '../../../../../../core/utils/persisted-page-size.util';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { eventScope, IngestedEvent } from '../../data-access/ingestion-event.model';
 import {
@@ -50,7 +46,6 @@ import {
 import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
 import {
   INGESTION_PAGE_SIZE,
-  INGESTION_PAGE_SIZES,
   IngestionHistoryFilters,
   IngestionPeriodKey,
   IngestionSearch,
@@ -68,8 +63,6 @@ import {
   stableWindow,
 } from '../../data-access/ingestion-paging';
 import { debouncedText, resolveIngestionSearch } from '../../data-access/ingestion-search';
-
-export const INGESTION_HISTORY_PAGE_SIZE_KEY = 'tpi.ingestionMonitor.history.pageSize';
 
 /**
  * Events received in the period, newest first, filtered by source and event. Only the events that
@@ -129,9 +122,7 @@ export class IngestionHistoryPanelComponent {
   readonly searchText = signal('');
   private readonly searchQuery = debouncedText(() => this.searchText());
   /** Rows per page chosen by the admin in the pager. */
-  readonly pageSize = signal(
-    readPersistedPageSize(INGESTION_HISTORY_PAGE_SIZE_KEY, INGESTION_PAGE_SIZE),
-  );
+  readonly pageSize = signal(INGESTION_PAGE_SIZE);
   /** Column chosen with the arrow of its header; the newest event first while none. */
   readonly sort = signal<IngestionSort | undefined>(undefined);
 
@@ -253,9 +244,7 @@ export class IngestionHistoryPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  get pageSizes(): number[] {
-    return buildPageSizeOptions(INGESTION_PAGE_SIZES, this.pageSize());
-  }
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -382,9 +371,7 @@ export class IngestionHistoryPanelComponent {
   }
 
   protected setPageSize(size: number): void {
-    const next = size || INGESTION_PAGE_SIZE;
-    this.pageSize.set(next);
-    persistPageSize(INGESTION_HISTORY_PAGE_SIZE_KEY, next);
+    this.pageSize.set(size || INGESTION_PAGE_SIZE);
   }
 
   protected setSort(event: { key: string; direction: 'asc' | 'desc' }): void {

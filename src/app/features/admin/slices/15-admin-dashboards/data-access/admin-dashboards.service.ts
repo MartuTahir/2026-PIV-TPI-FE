@@ -23,6 +23,7 @@ import {
 import { AdminUsersService } from '../../../data-access/admin-users.service';
 import { AdminUser } from '../../../data-access/admin-users.model';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
+import { economyWindowBounds } from '../../../utils/date-range.util';
 import {
   ADMIN_ACCOUNTING_SOURCE,
   AccountingMetricsData,
@@ -577,27 +578,14 @@ export class AdminDashboardsService {
     courseId: string,
     params: HttpParams,
   ): Observable<EconomySummaryDto> {
-    const url = `/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`;
-    return this.http.get<EconomySummaryDto>(url, {
+    return this.http.get<EconomySummaryDto>(API.accountingCourseEconomySummary(courseId), {
       params,
       context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
   }
 
   private buildEconomyWindowParams(from?: string, to?: string): HttpParams {
-    let params = new HttpParams();
-    const startIso = extractIsoDate(from);
-    const endIso = extractIsoDate(to);
-    if (startIso) {
-      params = params.set('from', `${startIso}T00:00:00-03:00`);
-    }
-    if (endIso) {
-      const next = new Date(`${endIso}T00:00:00Z`);
-      next.setUTCDate(next.getUTCDate() + 1);
-      const nextDayIso = next.toISOString().slice(0, 10);
-      params = params.set('to', `${nextDayIso}T00:00:00-03:00`);
-    }
-    return params;
+    return new HttpParams({ fromObject: { ...economyWindowBounds(from, to) } });
   }
 
   private aggregateCourseEconomies(

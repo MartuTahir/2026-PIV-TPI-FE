@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
-import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/utils/persisted-page-size.util';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   INGESTION_PAGE_SIZE,
@@ -18,10 +17,7 @@ import {
   page,
   sourceOverview,
 } from '../../testing/ingestion-monitor.testing';
-import {
-  INGESTION_FAILURES_PAGE_SIZE_KEY,
-  IngestionFailuresPanelComponent,
-} from './ingestion-failures-panel.component';
+import { IngestionFailuresPanelComponent } from './ingestion-failures-panel.component';
 
 const FROM = '2026-10-27T12:00:00.000Z';
 const TO = '2026-10-28T12:00:00.000Z';
@@ -29,14 +25,6 @@ const TO = '2026-10-28T12:00:00.000Z';
 describe('IngestionFailuresPanelComponent', () => {
   let fixture: ComponentFixture<IngestionFailuresPanelComponent>;
   let fakes: MonitorFakes;
-
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
 
   async function createFixture(): Promise<void> {
     fakes = monitorFakes();
@@ -145,7 +133,6 @@ describe('IngestionFailuresPanelComponent', () => {
     const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
     expect(pager?.querySelector('select')?.getAttribute('aria-label')).toBe('Filas por página');
     expect([...(pager?.querySelectorAll('option') ?? [])].map(option => option.value)).toEqual([
-      '10',
       '20',
       '50',
       '100',
@@ -553,20 +540,5 @@ describe('IngestionFailuresPanelComponent', () => {
     // THEN: error exposed and request window still unchanged
     expect(fixture.componentInstance.dateToError()).toBe('El período puede abarcar hasta 31 días.');
     expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
-  });
-
-  it('initializesPageSizeFromGlobalPreferenceWhenNoScreenPreferenceIsSet', async () => {
-    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '50');
-    await createFixture();
-    expect(fixture.componentInstance.pageSize()).toBe(50);
-    expect(fixture.componentInstance.pageSizes).toContain(50);
-  });
-
-  it('persistsPageSizeLocallyWhenChanged', async () => {
-    await createFixture();
-    (fixture.componentInstance as unknown as { setPageSize: (size: number) => void }).setPageSize(
-      25,
-    );
-    expect(localStorage.getItem(INGESTION_FAILURES_PAGE_SIZE_KEY)).toBe('25');
   });
 });

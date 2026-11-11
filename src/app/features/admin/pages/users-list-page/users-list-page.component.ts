@@ -39,6 +39,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import {
@@ -48,10 +49,6 @@ import {
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
-import {
-  buildPageSizeOptions,
-  readConfiguredDefaultPageSize,
-} from '../../../../core/utils/persisted-page-size.util';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
@@ -67,10 +64,6 @@ const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 /** How long the search waits before it writes the query to the URL. The local filter reacts to
  *  every keystroke; only the navigate is deferred, so a fast typist never loses the caret. */
 export const SEARCH_DEBOUNCE_MS = 350;
-/** Rows per page on first load: 10, the same default as every other Backoffice table. */
-const DEFAULT_PAGE_SIZE = 10;
-/** Choices of the rows-per-page selector of the paginator. */
-const PAGE_SIZES: number[] = [10, 20, 50];
 
 type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
 type SortDir = 'asc' | 'desc';
@@ -241,18 +234,12 @@ export class UsersListPageComponent {
   /** Account being deleted in the confirmation modal; `null` hides it. */
   protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
-  protected readonly defaultPageSize = computed(
-    () => readConfiguredDefaultPageSize() ?? DEFAULT_PAGE_SIZE,
-  );
   /** Rows per page from the URL (`?size=`), so a deep link or back/forward keeps the same slice; an unknown value falls back to the default. */
   protected readonly pageSize = computed(() => {
     const requested = Number(this.size());
-    const fallback = this.defaultPageSize();
-    return this.pageSizes.includes(requested) ? requested : fallback;
+    return parsePageSize(requested, PAGE_SIZE.list);
   });
-  protected get pageSizes(): number[] {
-    return buildPageSizeOptions(PAGE_SIZES, this.defaultPageSize());
-  }
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** One placeholder per row of the page, so the loading state has the height of the real one. */
   protected readonly skeletonRows = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
@@ -529,7 +516,7 @@ export class UsersListPageComponent {
     // Both in one navigation: the kit also emits `pageChange(0)`, and two merged navigations
     // against the same URL would leave the later one's params and a stale `?page=`.
     this.pageIndex.set(0);
-    this.updateParams({ size: size === this.defaultPageSize() ? null : String(size), page: null });
+    this.updateParams({ size: size === PAGE_SIZE.list ? null : String(size), page: null });
   }
 
   protected clearFilters(): void {

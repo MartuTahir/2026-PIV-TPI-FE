@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal, type Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import { provideRouter, Router, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable } from 'rxjs';
@@ -28,6 +28,7 @@ import { CommunityCohortLoader } from '../../data-access/community-cohort-loader
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
+import { ModerationAuditTableComponent } from '../../ui/moderation-audit-table/moderation-audit-table.component';
 import { ModerationPageComponent } from './moderation-page.component';
 import { ModeratorsPanelComponent } from './moderators-panel/moderators-panel.component';
 
@@ -154,6 +155,7 @@ describe('ModerationPageComponent', () => {
   afterEach(() => vi.useRealTimers());
 
   beforeEach(async () => {
+    localStorage.clear();
     pageResource = fakeResource<ReportPage>();
     pageQuery = (): ReportPageQuery | undefined => undefined;
     auditQuery = (): ModerationAuditQuery | undefined => undefined;
@@ -277,13 +279,13 @@ describe('ModerationPageComponent', () => {
 
   it('keeps the status, page and search of the reports in the link to the thread', () => {
     grant();
-    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 50 });
     fixture.detectChanges();
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     pickStatus('RESOLVED');
     search('spam');
     // The pager moves to the third page (zero-based 2), as the moderator would.
-    pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 50 });
     fixture.detectChanges();
     Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
       .find(button => button.textContent?.trim() === '3')
@@ -606,6 +608,31 @@ describe('ModerationPageComponent', () => {
     expect(host.querySelector('generic-pagination')).not.toBeNull();
   });
 
+  it('asks for the first page with the size the moderator picks in the pager', () => {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 20, total: 45 });
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+      .find(button => button.getAttribute('aria-label') === 'Página siguiente')
+      ?.click();
+    fixture.detectChanges();
+    const select = host.querySelector<HTMLSelectElement>('generic-pagination select');
+
+    expect([...(select?.options ?? [])].map(option => option.value)).toEqual([
+      '20',
+      '50',
+      '100',
+      'custom',
+    ]);
+    expect(select?.value).toBe('20');
+    select!.value = '50';
+    select!.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(pageQuery()?.page).toBe(0);
+    expect(pageQuery()?.size).toBe(50);
+  });
+
   it('warns that an archived community takes no decisions, and drops the actions', () => {
     grant({ isReadOnly: true });
     pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
@@ -864,7 +891,7 @@ describe('ModerationPageComponent', () => {
       cohortId: 'cohort-1',
       status: 'DISMISSED',
       page: 0,
-      size: 10,
+      size: 20,
     });
   });
 
@@ -1120,6 +1147,38 @@ describe('ModerationPageComponent', () => {
       expect(host.querySelector<HTMLInputElement>('generic-search-field input')?.value).toBe('');
       expect(auditQuery()?.search).toBeUndefined();
       expect(pageQuery()?.search).toBe('spam');
+    });
+  });
+
+  describe('audit pager', () => {
+    function auditTable(): ModerationAuditTableComponent {
+      grant();
+      tabSelector('AUDIT').click();
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(ModerationAuditTableComponent))
+        .componentInstance as ModerationAuditTableComponent;
+    }
+
+    it('asks for the first page of the audit with the size the moderator picks', () => {
+      const table = auditTable();
+      table.pageChange.emit(2);
+      fixture.detectChanges();
+
+      table.pageSizeChange.emit(50);
+      fixture.detectChanges();
+
+      expect(auditQuery()?.page).toBe(0);
+      expect(auditQuery()?.size).toBe(50);
+    });
+
+    it('still asks for the audit page the moderator moves to', () => {
+      const table = auditTable();
+
+      table.pageChange.emit(2);
+      fixture.detectChanges();
+
+      expect(auditQuery()?.page).toBe(2);
+      expect(auditQuery()?.size).toBe(20);
     });
   });
 });

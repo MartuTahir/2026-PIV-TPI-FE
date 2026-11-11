@@ -28,6 +28,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
@@ -35,16 +36,6 @@ import { AccessHistoryService } from '../../data-access/access-history.service';
 import { pickPageSize } from '../../data-access/page-size-menu';
 import { formatDevice } from '../../data-access/user-agent.parser';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import {
-  buildPageSizeOptions,
-  parsePageSize,
-  persistPageSize,
-  readPersistedPageSize,
-} from '../../../../core/utils/persisted-page-size.util';
-
-const PAGE_SIZE_OPTIONS = [5, 10, 50] as const;
-const DEFAULT_PAGE_SIZE = 10;
-export const ACCESS_HISTORY_PAGE_SIZE_KEY = 'tpi.profile.accessHistory.pageSize';
 
 /**
  * "Access history" of the security tab: the caller's own successful logins, newest first,
@@ -113,7 +104,8 @@ export const ACCESS_HISTORY_PAGE_SIZE_KEY = 'tpi.profile.accessHistory.pageSize'
           (pageChange)="goTo($event)"
           [pageSize]="pageSize()"
           (pageSizeChange)="setPageSize($event)"
-          [pageSizeOptions]="pageSizeOptions()"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [pageSizeLabel]="'common.pagination.pageSize' | t"
           [noun]="'profile.accessHistory.noun' | t"
           [showingLabel]="'profile.accessHistory.showing' | t"
@@ -138,12 +130,8 @@ export class AccessHistoryPanelComponent {
     read: ElementRef,
   });
 
-  protected readonly pageSize = signal<number>(
-    readPersistedPageSize(ACCESS_HISTORY_PAGE_SIZE_KEY, DEFAULT_PAGE_SIZE),
-  );
-  protected readonly pageSizeOptions = computed(() =>
-    buildPageSizeOptions(PAGE_SIZE_OPTIONS, this.pageSize()),
-  );
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   /**
    * Collapsed by default: the list is secondary to the account actions around it. A model so
    * the page can expand it, e.g. when "View history" is pressed on the details card.
@@ -239,12 +227,9 @@ export class AccessHistoryPanelComponent {
 
   /** A different size changes where every page starts, so it goes back to the first one. */
   protected setPageSize(requested: number): void {
-    const size =
-      parsePageSize(requested) ??
-      pickPageSize(PAGE_SIZE_OPTIONS, this.pageSize(), String(requested));
+    const size = pickPageSize(this.pageSize(), String(requested));
     if (size === null) return;
     this.pageSize.set(size);
-    persistPageSize(ACCESS_HISTORY_PAGE_SIZE_KEY, size);
     this.page.set(0);
   }
 

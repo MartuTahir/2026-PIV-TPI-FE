@@ -15,6 +15,12 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
@@ -29,11 +35,7 @@ import {
 import { RISK_LEVEL_LABELS, riskLevelLabel } from '../../../../data-access/risk-labels';
 
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
-import {
-  TABLE_PAGE_SIZE_OPTIONS,
-  dimensionLabel,
-  metricLabel,
-} from '../../data-access/report-builder.models';
+import { dimensionLabel, metricLabel } from '../../data-access/report-builder.models';
 import {
   NO_FILTERS,
   ReportRangeFilter,
@@ -115,7 +117,7 @@ export class ReportResultsComponent {
   protected readonly help = REPORT_BUILDER_HELP_TOPICS;
 
   /** Rows per page to choose from. */
-  protected readonly pageSizeOptions = [...TABLE_PAGE_SIZE_OPTIONS];
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Search and filters in force. */
   protected readonly filters = signal<ReportTableFilters>(NO_FILTERS);
@@ -123,7 +125,7 @@ export class ReportResultsComponent {
   /** Zero-based page asked for; the one shown is clamped to the rows left by the filters. */
   private readonly requestedPage = signal(0);
 
-  protected readonly pageSize = signal(TABLE_PAGE_SIZE_OPTIONS[0]);
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
 
   /** Dimension columns first, then one column per metric, in the order requested. */
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -195,7 +197,7 @@ export class ReportResultsComponent {
   });
 
   /** Everything fits in the smallest page: no pager. */
-  protected readonly showPager = computed(() => this.total() > TABLE_PAGE_SIZE_OPTIONS[0]);
+  protected readonly showPager = computed(() => this.total() > PAGE_SIZE_OPTIONS.dense[0]);
 
   /** Filters and search in force, for "Clear filters (n)". */
   protected readonly activeCount = computed(() => activeFilterCount(this.filters()));
@@ -314,7 +316,7 @@ export class ReportResultsComponent {
   }
 
   protected onPageSizeChange(size: number): void {
-    if (this.pageSizeOptions.includes(size)) {
+    if (parsePageSize(size, 0) > 0) {
       this.pageSize.set(size);
       this.requestedPage.set(0);
     }

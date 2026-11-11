@@ -34,6 +34,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -100,9 +101,6 @@ type Overlay =
   | { readonly kind: 'remove'; readonly card: ProviderCard; readonly usages: readonly string[] };
 
 const VIEW_KEY = 'tpi.view.admin.llmProviders';
-/** Providers per page, so the screen fits without much scrolling: cards are taller than rows. */
-const CARDS_PAGE_SIZE = 6;
-const LIST_PAGE_SIZE = 10;
 
 const orderKey = (scope: string): string => `tpi.order.admin.llmProviders.${scope}`;
 
@@ -241,7 +239,15 @@ export class LlmProvidersPanelComponent {
     };
     return [...this.cardList()].sort((a, b) => rank(a) - rank(b));
   });
-  readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  /** Rows per page chosen in each view: cards are taller than rows, so each keeps its own. */
+  private readonly cardsPageSize = persistedPageSize(PAGE_SIZE.cards, 'admin.llmProviders.cards');
+  private readonly listPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.llmProviders.list');
+  readonly pageSize = computed(() =>
+    this.mode() === 'cards' ? this.cardsPageSize() : this.listPageSize(),
+  );
+  readonly pageSizeOptions = computed(() =>
+    this.mode() === 'cards' ? PAGE_SIZE_OPTIONS.cards : PAGE_SIZE_OPTIONS.list,
+  );
   /**
    * Keeps the first visible provider on screen when the page size changes with the view (cards
    * to list), and is clamped to the last page, so removing the last card of a page does not
@@ -455,6 +461,13 @@ export class LlmProvidersPanelComponent {
   }
 
   /** @param mode cards or list, remembered for this screen */
+  /** Applies the rows per page picked in the pager to the current view and goes back to page 0. */
+  setPageSize(size: number): void {
+    if (this.mode() === 'cards') this.cardsPageSize.set(size);
+    else this.listPageSize.set(size);
+    this.page.set(0);
+  }
+
   setMode(mode: ViewMode): void {
     this.closePanels();
     this.mode.set(mode);

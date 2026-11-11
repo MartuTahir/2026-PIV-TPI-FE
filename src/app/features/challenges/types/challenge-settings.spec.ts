@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CHALLENGE_RESULTS_VISIBILITY_OPTIONS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeSettings,
+  hidesResultsUntilClose,
   resolveChallengeSettings,
+  withWritableSettings,
   unknownItemEffects,
   changedSettings,
   EMPTY_SETTINGS_CONTEXT,
@@ -204,5 +207,46 @@ describe('options that need a second attempt', () => {
     expect(result.countedAttempt).toBe('BEST');
     expect(result.maxScore).toBe(200);
     expect(edited.cooldownMinutes).toBe(30);
+  });
+});
+
+describe('results visibility options', () => {
+  it('offers only the value the engine accepts on write', () => {
+    expect([...CHALLENGE_RESULTS_VISIBILITY_OPTIONS]).toEqual(['ON_CORRECTION']);
+  });
+
+  it('defaults to an offered value', () => {
+    expect(CHALLENGE_RESULTS_VISIBILITY_OPTIONS).toContain(
+      CHALLENGE_SETTINGS_DEFAULTS.resultsVisibility,
+    );
+  });
+});
+
+describe('a stored AFTER_CLOSE', () => {
+  const stored: ChallengeSettings = {
+    ...CHALLENGE_SETTINGS_DEFAULTS,
+    resultsVisibility: 'AFTER_CLOSE',
+  };
+
+  it('is kept on read, so the settings can warn about it', () => {
+    expect(resolveChallengeSettings(stored).resultsVisibility).toBe('AFTER_CLOSE');
+    expect(hidesResultsUntilClose(stored)).toBe(true);
+    expect(hidesResultsUntilClose(CHALLENGE_SETTINGS_DEFAULTS)).toBe(false);
+    expect(hidesResultsUntilClose(undefined)).toBe(false);
+  });
+
+  it('is written as ON_CORRECTION, the only value the engine accepts', () => {
+    const payload = { title: 'T', settings: stored };
+    const written = withWritableSettings(payload);
+    expect(written.settings?.resultsVisibility).toBe('ON_CORRECTION');
+    expect(written.settings).toEqual({ ...stored, resultsVisibility: 'ON_CORRECTION' });
+    expect(payload.settings.resultsVisibility).toBe('AFTER_CLOSE');
+  });
+
+  it('leaves a payload without the retired value, or without settings, as it is', () => {
+    const accepted = { title: 'T', settings: CHALLENGE_SETTINGS_DEFAULTS };
+    const bare: { title: string; settings?: ChallengeSettings } = { title: 'T' };
+    expect(withWritableSettings(accepted)).toBe(accepted);
+    expect(withWritableSettings(bare)).toBe(bare);
   });
 });

@@ -38,6 +38,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -68,11 +69,6 @@ import {
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import {
-  buildPageSizeOptions,
-  persistPageSize,
-  readPersistedPageSize,
-} from '../../../../core/utils/persisted-page-size.util';
-import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
@@ -80,11 +76,8 @@ import {
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
 
-/** `localStorage` key of the page size preference of this screen. */
-export const MARKETPLACE_PAGE_SIZE_KEY = 'tpi.challenges.marketplace.pageSize';
-
 /** Page size of the marketplace catalog; the engine accepts up to 100. */
-export const MARKETPLACE_PAGE_SIZE = 12;
+export const MARKETPLACE_PAGE_SIZE = PAGE_SIZE.list;
 
 /** Search debounce, so typing a title does not send one request per keystroke. */
 export const MARKETPLACE_SEARCH_DEBOUNCE_MS = 350;
@@ -201,10 +194,8 @@ export class ChallengeMarketplacePageComponent {
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
   readonly copyState = signal<CopyFlowState | undefined>(undefined);
 
-  readonly pageSize = signal(
-    readPersistedPageSize(MARKETPLACE_PAGE_SIZE_KEY, MARKETPLACE_PAGE_SIZE),
-  );
-  readonly pageSizeOptions = computed(() => buildPageSizeOptions([12, 24, 48], this.pageSize()));
+  readonly pageSize = persistedPageSize(MARKETPLACE_PAGE_SIZE);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   /** Zero-based server page. */
   readonly page = signal(0);
   /** Text the professor is typing in the search field. */
@@ -380,6 +371,12 @@ export class ChallengeMarketplacePageComponent {
     this.page.set(0);
   }
 
+  /** A new page size always restarts from the first page. */
+  changePageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   /** Moves to another server page; ignores out-of-range pages. */
   changePage(page: number): void {
     const snapshot = this.snapshot();
@@ -388,14 +385,6 @@ export class ChallengeMarketplacePageComponent {
     }
     this.page.set(page);
     this.heading()?.nativeElement.focus({ preventScroll: true });
-  }
-
-  /** Changes page size, remembers the choice, and restarts on the first page. */
-  changePageSize(size: number): void {
-    if (!Number.isInteger(size) || size <= 0) return;
-    this.pageSize.set(size);
-    persistPageSize(MARKETPLACE_PAGE_SIZE_KEY, size);
-    this.page.set(0);
   }
 
   /** Switching the layout keeps the filters, the page and the loaded data. */

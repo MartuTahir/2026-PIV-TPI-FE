@@ -92,7 +92,7 @@ import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices
 import { ViewModeSettingsService } from '../../data-access/view-mode-settings.service';
 import { PageSizeSettingsService } from '../../data-access/page-size-settings.service';
 import { ViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
-import { DEFAULT_PAGE_SIZE_OPTIONS } from '../../../../../../core/utils/persisted-page-size.util';
+import { DEFAULT_PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,

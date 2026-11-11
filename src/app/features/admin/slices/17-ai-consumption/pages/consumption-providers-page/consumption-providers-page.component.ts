@@ -23,6 +23,12 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../../../core/pagination';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -307,15 +313,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           </div>
         }
 
-        @if (filteredItems().length > pageSize()) {
+        @if (filteredItems().length > pageSizeOptions[0]) {
           <div class="pagination-row">
             <generic-pagination
               appAnnouncePagination
               [noun]="'admin.aiConsumption.providers.pagination.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
-              [pageSizeOptions]="[10, 12, 20]"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="filteredItems().length"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
               [navLabel]="'admin.aiConsumption.providers.pagination.nav' | t"
               [previousLabel]="'admin.aiConsumption.providers.pagination.previous' | t"
               [nextLabel]="'admin.aiConsumption.providers.pagination.next' | t"
@@ -448,7 +456,8 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Page size */
-  readonly pageSize = signal(10);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   readonly today = todayIsoDate();
 
@@ -466,8 +475,7 @@ export class ConsumptionProvidersPageComponent {
 
   readonly keyPage = computed(() => this.nonNegativeQueryInt('keys_page', 0));
   readonly keyPageSize = computed(() => {
-    const size = this.nonNegativeQueryInt('keys_size', 10);
-    return [10, 12, 20].includes(size) ? size : 10;
+    return parsePageSize(this.queryParamMap().get('keys_size'), PAGE_SIZE.dense);
   });
   readonly keySort = computed(() => {
     const sort = this.queryParamMap().get('keys_sort') ?? 'key-asc';
@@ -669,7 +677,7 @@ export class ConsumptionProvidersPageComponent {
   }
 
   onKeyPageSizeChange(size: number): void {
-    this.navigate({ keys_size: size === 10 ? null : String(size), keys_page: null });
+    this.navigate({ keys_size: size === PAGE_SIZE.dense ? null : String(size), keys_page: null });
   }
 
   onKeySortChange(sort: string): void {

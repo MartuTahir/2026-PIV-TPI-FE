@@ -36,6 +36,7 @@ import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
@@ -56,10 +57,6 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
-import {
-  buildPageSizeOptions,
-  readConfiguredDefaultPageSize,
-} from '../../../../core/utils/persisted-page-size.util';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -123,23 +120,22 @@ export class MyAttemptsPageComponent {
     computation: source => source,
   });
 
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly mode = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'list'));
   readonly query = computed<MyAttemptsQuery>(() => {
     const params = this.params();
     const status = params.get('status') ?? '';
     const type = params.get('type');
     const page = Number(params.get('page') ?? 0);
-    const defaultSize = readConfiguredDefaultPageSize() ?? 12;
-    const size = Number(params.get('size') ?? defaultSize);
+    const size = Number(params.get('size') ?? PAGE_SIZE.list);
     return {
       page: Number.isSafeInteger(page) && page >= 0 ? page : 0,
-      size: [10, 12, 20].includes(size) || size === defaultSize ? size : defaultSize,
+      size: parsePageSize(size, PAGE_SIZE.list),
       search: this.appliedSearchQuery(),
       status: ATTEMPT_STATUSES.includes(status as AttemptStatus) ? (status as AttemptStatus) : '',
       type: type === 'THEORETICAL' || type === 'PRACTICAL' ? type : '',
     };
   });
-  readonly pageSizeOptions = computed(() => buildPageSizeOptions([10, 12, 20], this.query().size));
   // The page shows a failed read in its own error state.
   readonly resource = this.service.resource(this.query, () => skipErrorToast());
   readonly cohorts = inject(CoursesService).getMyCohortsResource(undefined, undefined, () => 100);

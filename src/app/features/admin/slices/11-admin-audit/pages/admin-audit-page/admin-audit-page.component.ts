@@ -31,15 +31,11 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { parsePageSize } from '../../../../../../core/pagination';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import {
-  buildPageSizeOptions,
-  persistPageSize,
-  readPersistedPageSize,
-} from '../../../../../../core/utils/persisted-page-size.util';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -118,7 +114,6 @@ export class AuditPdfJobError extends Error {
 }
 
 export const AUDIT_VIEW_KEY = 'tpi.adminAudit.viewMode';
-export const AUDIT_PAGE_SIZE_KEY = 'tpi.adminAudit.pageSize';
 
 /**
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
@@ -293,10 +288,8 @@ export class AdminAuditPageComponent {
     persistViewMode(AUDIT_VIEW_KEY, mode);
   }
   /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
-  readonly pageSize = signal(readPersistedPageSize(AUDIT_PAGE_SIZE_KEY, AUDIT_PAGE_SIZE));
-  get pageSizeOptions(): number[] {
-    return buildPageSizeOptions(AUDIT_PAGE_SIZE_OPTIONS, this.pageSize());
-  }
+  readonly pageSize = signal(AUDIT_PAGE_SIZE);
+  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
 
   /** What the page asks for; nothing in a platform session or before the filters are known. */
   private readonly query = computed<AuditQuery | undefined>(() => {
@@ -626,12 +619,11 @@ export class AdminAuditPageComponent {
 
   /** Changes the rows per page and goes back to the first page: the old offset has no meaning. */
   setPageSize(size: number): void {
-    if (!this.pageSizeOptions.includes(size) || size === this.pageSize()) {
+    if (parsePageSize(size, 0) === 0 || size === this.pageSize()) {
       return;
     }
     this.closeChange();
     this.pageSize.set(size);
-    persistPageSize(AUDIT_PAGE_SIZE_KEY, size);
     this.offset.set(0);
   }
 

@@ -24,12 +24,14 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -109,6 +111,27 @@ export interface PendingCorrection extends ScoreCorrection {
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
 export class CalibrationRunPageComponent implements LeaveConfirmable {
+  protected readonly pageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'courses.calibration.run.metrics',
+  );
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Texts of the built-in pager in the active language. */
+  protected readonly paginationLabels = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    const t = (key: string): string => this.i18n.t(`common.pagination.${key}`);
+    return {
+      showingLabel: t('showing'),
+      ofLabel: t('of'),
+      pageSizeLabel: t('pageSize'),
+      navLabel: t('nav'),
+      previousLabel: t('previous'),
+      nextLabel: t('next'),
+      pageLabel: t('page'),
+    };
+  });
+
   private readonly facade = inject(CohortContextFacade);
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);

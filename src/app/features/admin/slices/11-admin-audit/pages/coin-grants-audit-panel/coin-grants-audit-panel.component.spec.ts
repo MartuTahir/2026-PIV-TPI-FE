@@ -65,7 +65,7 @@ const PAGE = {
     },
   ],
   page: 0,
-  size: 10,
+  size: 20,
   totalElements: 1,
   totalPages: 1,
 };
@@ -136,7 +136,7 @@ describe('CoinGrantsAuditPanelComponent', () => {
   it('asks the first page of the last seven days, with instants that carry their zone', () => {
     const params = paramsOf(entriesRequest());
     expect(params['page']).toBe('0');
-    expect(params['size']).toBe('10');
+    expect(params['size']).toBe('20');
     expect(params['from']).toMatch(/Z$/);
     expect(params['course_id']).toBeUndefined();
   });

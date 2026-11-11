@@ -654,6 +654,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [hasCourse]="courseLink() !== null"
               [gradeLabel]="gradeLabel()"
               [reward]="confirmedReward()"
+              [items]="attemptItems()"
+              [itemsLoading]="attemptItemsLoading()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"

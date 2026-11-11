@@ -35,7 +35,6 @@ import {
   GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
-  GenericMarkdownEditor,
   type GenericMenuItem,
   GenericSkeleton,
   GenericTextarea,
@@ -65,6 +64,7 @@ import {
   AgentNote,
   PostAttachment,
   PostComment,
+  PostContentFormat,
   PostDetail,
   PostStatus,
   ThreadAnswer,
@@ -98,6 +98,8 @@ import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
+import { postMarkupFormat } from '../../data-access/content-format';
+import { CommunityContentEditorComponent } from '../../ui/community-content-editor/community-content-editor.component';
 import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { HiddenContentNoticeComponent } from '../../ui/hidden-content-notice/hidden-content-notice.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
@@ -143,7 +145,6 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
     GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
-    GenericMarkdownEditor,
     GenericSkeleton,
     GenericTextarea,
     GenericTooltip,
@@ -151,6 +152,7 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
     CommentButtonComponent,
     CommentThreadComponent,
     CommunityAuthorComponent,
+    CommunityContentEditorComponent,
     CommunityMarkdownComponent,
     HelpHintComponent,
     HiddenContentNoticeComponent,
@@ -182,6 +184,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   private readonly injector = inject(Injector);
 
   readonly helpTopics = COMMUNITY_HELP_TOPICS;
+
+  /** Format the kit view reads a post or an answer in, from the one the backend stored. */
+  protected readonly postMarkupFormat = postMarkupFormat;
 
   /** Active thread detail. */
   readonly post = signal<PostDetail | null>(null);
@@ -297,6 +302,9 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   /** Bound value for the new answer textarea. Backed by a signal for zoneless support. */
   readonly answerText = signal('');
 
+  /** Format the new answer is written in. */
+  readonly answerFormat = signal<PostContentFormat>('MARKDOWN');
+
   /** Old notes of the course @agente that answer the post itself or its comments. */
   readonly postAgentNotes = computed(() => postAgentNotes(this.post()?.agentNotes));
 
@@ -304,7 +312,8 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   readonly answerError = signal('');
 
   /** Editor of the answer being edited inline; only one answer is edited at a time. */
-  private readonly answerEditEditor = viewChild<GenericMarkdownEditor>('answerEditEditor');
+  private readonly answerEditEditor =
+    viewChild<CommunityContentEditorComponent>('answerEditEditor');
 
   /** Tracks in-flight vote on the main post. */
   readonly isVotingPost = this.reactions.isVotingPost;
@@ -457,6 +466,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   /** Form fields for editing answer. */
   readonly editAnswerContent = this.moderation.editAnswerContent;
+  readonly editAnswerFormat = this.moderation.editAnswerFormat;
   readonly editAnswerReason = this.moderation.editAnswerReason;
 
   /** Tracks whether submit was attempted for answer edit form. */
@@ -675,7 +685,6 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     if (!started) return;
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
-    // The kit editor holds the focus until its engine mounts.
     afterNextRender(() => this.answerEditEditor()?.focus(), { injector: this.injector });
   }
 
@@ -913,7 +922,11 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
     request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: created => {
-        this.appendComment(target, created);
+        // Sent as Markdown: if the response does not say so, it still is.
+        this.appendComment(target, {
+          ...created,
+          contentFormat: created.contentFormat ?? 'MARKDOWN',
+        });
         this.isCommenting.set(false);
         this.commentComposerTarget.set(null);
         this.toastService.success(this.i18n.t('community.thread.comments.success'));
@@ -1302,12 +1315,15 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
     this.answerError.set('');
     this.isSubmitting.set(true);
+    const format = this.answerFormat();
 
     this.communityService
-      .createAnswer(this.postId(), content)
+      .createAnswer(this.postId(), content, format)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: created => {
+        next: response => {
+          // If the response does not echo the format, the one that was sent still describes it.
+          const created = { ...response, contentFormat: response.contentFormat ?? format };
           const queued = this.answerAttachmentUploads().filter(item => item.status === 'queued');
           if (queued.length > 0) {
             this.uploadAnswerAttachments(created, queued, 0, []);
@@ -1377,6 +1393,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   private finishAnswerCreation(created: ThreadAnswer): void {
     this.answers.update(list => [...list, created]);
     this.answerText.set('');
+    this.answerFormat.set('MARKDOWN');
     this.isSubmitting.set(false);
     this.post.update(p =>
       p

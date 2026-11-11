@@ -369,12 +369,12 @@ describe('ReportResultsComponent', () => {
   });
 
   describe('paging', () => {
-    it('rows_moreThanAPage_showsTheFirstTenAndTheOthersOnTheNextPages', async () => {
+    it('rows_moreThanAPage_showsTheFirstTwentyAndTheOthersOnTheNextPages', async () => {
       // GIVEN / WHEN
       await render(weeks(45));
 
       // THEN
-      expect(component.rows()).toHaveLength(10);
+      expect(component.rows()).toHaveLength(20);
       expect(firstColumn()[0]).toBe('2026-W01');
 
       // AND the pager moves on to the next rows
@@ -382,8 +382,8 @@ describe('ReportResultsComponent', () => {
         .query(By.directive(GenericPagination))
         .triggerEventHandler('pageChange', 1);
       fixture.detectChanges();
-      expect(firstColumn()[0]).toBe('2026-W11');
-      expect(firstColumn()).toHaveLength(10);
+      expect(firstColumn()[0]).toBe('2026-W21');
+      expect(firstColumn()).toHaveLength(20);
     });
 
     it('pager_sitsUnderTheTableAndOutsideOfIt', async () => {
@@ -402,25 +402,25 @@ describe('ReportResultsComponent', () => {
       // GIVEN / WHEN
       await render(weeks(45));
 
-      // THEN: ten by default; the backend's cap of 100 is never reached
-      expect(pager().pageSizeOptions()).toEqual([10, 20, 50]);
-      expect(pager().pageSize()).toBe(10);
+      // THEN: twenty by default; the backend's cap of 100 is the largest option
+      expect(pager().pageSizeOptions()).toEqual([20, 50, 100]);
+      expect(pager().pageSize()).toBe(20);
       expect(pager().total()).toBe(45);
     });
 
     it('pageSize_changed_showsThatManyRowsFromTheFirstPage', async () => {
-      // GIVEN: on the third page
+      // GIVEN: on the last page
       await render(weeks(45));
       const pagination = fixture.debugElement.query(By.directive(GenericPagination));
       pagination.triggerEventHandler('pageChange', 2);
       fixture.detectChanges();
 
       // WHEN
-      pagination.triggerEventHandler('pageSizeChange', 20);
+      pagination.triggerEventHandler('pageSizeChange', 50);
       fixture.detectChanges();
 
       // THEN
-      expect(component.rows()).toHaveLength(20);
+      expect(component.rows()).toHaveLength(45);
       expect(firstColumn()[0]).toBe('2026-W01');
     });
 
@@ -433,7 +433,7 @@ describe('ReportResultsComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(component.rows()).toHaveLength(10);
+      expect(component.rows()).toHaveLength(20);
     });
 
     it('pager_everythingFitsInTheSmallestPage_isHidden', async () => {

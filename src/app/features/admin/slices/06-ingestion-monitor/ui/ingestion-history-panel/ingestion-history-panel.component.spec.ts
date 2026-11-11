@@ -4,7 +4,6 @@ import { GenericTableRow } from '@2026-p4-fe/ui';
 
 import { vi } from 'vitest';
 
-import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/utils/persisted-page-size.util';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import {
@@ -22,10 +21,7 @@ import {
   page,
   sourceOverview,
 } from '../../testing/ingestion-monitor.testing';
-import {
-  INGESTION_HISTORY_PAGE_SIZE_KEY,
-  IngestionHistoryPanelComponent,
-} from './ingestion-history-panel.component';
+import { IngestionHistoryPanelComponent } from './ingestion-history-panel.component';
 
 const FROM = '2026-10-27T12:00:00.000Z';
 const TO = '2026-10-28T12:00:00.000Z';
@@ -34,14 +30,6 @@ describe('IngestionHistoryPanelComponent', () => {
   let fixture: ComponentFixture<IngestionHistoryPanelComponent>;
   let fakes: MonitorFakes;
   let requestCourses: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
 
   async function createFixture(): Promise<void> {
     fakes = monitorFakes();
@@ -441,20 +429,5 @@ describe('IngestionHistoryPanelComponent', () => {
     // THEN: error exposed and request window still unchanged
     expect(fixture.componentInstance.dateToError()).toBe('El período puede abarcar hasta 31 días.');
     expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 0 });
-  });
-
-  it('initializesPageSizeFromGlobalPreferenceWhenNoScreenPreferenceIsSet', async () => {
-    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '50');
-    await createFixture();
-    expect(fixture.componentInstance.pageSize()).toBe(50);
-    expect(fixture.componentInstance.pageSizes).toContain(50);
-  });
-
-  it('persistsPageSizeLocallyWhenChanged', async () => {
-    await createFixture();
-    (fixture.componentInstance as unknown as { setPageSize: (size: number) => void }).setPageSize(
-      25,
-    );
-    expect(localStorage.getItem(INGESTION_HISTORY_PAGE_SIZE_KEY)).toBe('25');
   });
 });

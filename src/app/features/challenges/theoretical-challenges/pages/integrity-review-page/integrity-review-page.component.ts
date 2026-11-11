@@ -19,7 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { readPersistedViewMode } from '../../../../../core/utils/persisted-view-mode.util';
+import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -58,7 +58,11 @@ export const LIST_FIT = {
 
 /** The view saved last; cards by default, since each attempt reads as a unit to open. */
 const savedViewMode = (): ViewMode => {
-  return readPersistedViewMode(INTEGRITY_VIEW_KEY, 'cards');
+  try {
+    return localStorage.getItem(INTEGRITY_VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
 };
 
 @Component({
@@ -235,7 +239,9 @@ const savedViewMode = (): ViewMode => {
                 [page]="service.page()"
                 (pageChange)="service.page.set($event)"
                 [pageSize]="service.size()"
-                [pageSizeOptions]="[]"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                (pageSizeChange)="onPageSizeChange($event)"
                 [total]="result.total"
                 [noun]="'integrity.attemptsNoun' | t"
                 [navLabel]="'integrity.pagination' | t"
@@ -413,6 +419,9 @@ export class IntegrityReviewPageComponent {
   protected readonly viewMode = signal<ViewMode>(savedViewMode());
   /** Size of one attempt in the current view, to measure how many fit. */
   protected readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  /** Size the professor picked; while set, the window measure no longer resizes the page. */
+  private readonly chosenSize = signal<number | null>(null);
   /** Columns of the cards, as many as the measure fits. */
   protected readonly columns = signal(1);
 
@@ -447,11 +456,19 @@ export class IntegrityReviewPageComponent {
    */
   protected onCapacity(capacity: GenericPageCapacity): void {
     this.columns.set(capacity.columns);
+    if (this.chosenSize() !== null) return;
     const size = this.service.size();
     if (capacity.pageSize === size) return;
     const firstShown = this.service.page() * size;
     this.service.size.set(capacity.pageSize);
     this.service.page.set(Math.floor(firstShown / capacity.pageSize));
+  }
+
+  /** A picked size overrides the window fit and always restarts from the first page. */
+  protected onPageSizeChange(size: number): void {
+    this.chosenSize.set(size);
+    this.service.size.set(size);
+    this.service.page.set(0);
   }
 
   /** The attempts of the page as table rows, with their texts worked out. */

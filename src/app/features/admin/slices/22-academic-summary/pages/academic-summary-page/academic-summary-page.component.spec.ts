@@ -2,16 +2,14 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
-import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/utils/persisted-page-size.util';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { AcademicCourseRow } from '../../data-access/academic-summary.models';
 import { AcademicSummaryService } from '../../data-access/academic-summary.service';
 import {
-  ACADEMIC_SUMMARY_PAGE_SIZE_KEY,
   ACADEMIC_SUMMARY_POLL_INTERVAL_MS,
   AcademicSummaryPageComponent,
 } from './academic-summary-page.component';
@@ -53,7 +51,6 @@ describe('AcademicSummaryPageComponent', () => {
   };
 
   beforeEach(async () => {
-    localStorage.clear();
     serviceMock = {
       overview: signal({
         generatedAt: '2026-11-01T20:00:00Z',
@@ -257,22 +254,5 @@ describe('AcademicSummaryPageComponent', () => {
 
     fixture.destroy();
     expect(loadUnsubscribed).toBe(true);
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it('persists page size locally when changed', () => {
-    (component as unknown as { setPageSize: (size: number) => void }).setPageSize(20);
-    expect(component.pageSize()).toBe(20);
-    expect(localStorage.getItem(ACADEMIC_SUMMARY_PAGE_SIZE_KEY)).toBe('20');
-  });
-
-  it('initializes page size from global preference', () => {
-    localStorage.setItem(DEFAULT_PAGE_SIZE_STORAGE_KEY, '50');
-    const localFixture = TestBed.createComponent(AcademicSummaryPageComponent);
-    expect(localFixture.componentInstance.pageSize()).toBe(50);
-    expect(localFixture.componentInstance.pageSizeOptions).toContain(50);
   });
 });

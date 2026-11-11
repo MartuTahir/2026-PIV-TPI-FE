@@ -1,6 +1,6 @@
 import { formatDate } from '@angular/common';
 
-import { readDefaultPageSize } from '../../../../../core/utils/persisted-page-size.util';
+import { readDefaultPageSize } from '../../../../../core/pagination';
 import { ViewMode, readDefaultViewMode } from '../../../../../core/utils/persisted-view-mode.util';
 import {
   INSTITUTIONAL_DOMAIN_PATTERN,

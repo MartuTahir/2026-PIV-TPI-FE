@@ -43,6 +43,7 @@ import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MASCOT_OPTIONS, MascotSettings } from '../../../../../../core/mascot/mascot.models';
 import { DEFAULT_FAVICON_SVG } from '../../../../../../core/services/favicon.service';
+import { DEFAULT_PAGE_SIZE_OPTIONS, MAX_PAGE_SIZE } from '../../../../../../core/pagination';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { environment } from '../../../../../../../environments/environment';
 import { MascotSettingsFieldsComponent } from '../../../../../organization/ui/mascot-settings-fields/mascot-settings-fields.component';
@@ -451,12 +452,14 @@ export class SystemSettingsFormComponent {
     anyProblem(this.errors().language, this.errors().timeZone),
   );
   protected readonly viewModeOpen = signal(false);
+  protected readonly maxPageSize = MAX_PAGE_SIZE;
   protected readonly customPageSizeMode = signal(false);
+  protected readonly customPageSizeError = signal<string | null>(null);
+
   protected readonly isCustomPageSize = computed(() => {
     if (this.customPageSizeMode()) return true;
     const current = this.draft().pageSize;
-    const standardNumbers = [10, 20, 30, 50, 100];
-    return !standardNumbers.includes(current);
+    return !DEFAULT_PAGE_SIZE_OPTIONS.includes(current);
   });
   protected readonly pageSizeSelectValue = computed(() => {
     if (this.isCustomPageSize() && this.customPageSizeMode()) {
@@ -469,20 +472,37 @@ export class SystemSettingsFormComponent {
   protected onPageSizeSelectChange(value: string): void {
     if (value === 'custom') {
       this.customPageSizeMode.set(true);
+      this.customPageSizeError.set(null);
     } else {
       this.customPageSizeMode.set(false);
+      this.customPageSizeError.set(null);
       this.fieldChange.emit({ field: 'pageSize', value });
     }
   }
 
   protected onCustomPageSizeChange(value: string): void {
     const trimmed = value.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const parsed = Number(trimmed);
-      if (parsed > 0) {
-        this.fieldChange.emit({ field: 'pageSize', value: String(parsed) });
-      }
+    if (!trimmed) {
+      this.customPageSizeError.set('admin.settings.errors.customPageSize');
+      return;
     }
+    if (!/^\d+$/.test(trimmed)) {
+      this.customPageSizeError.set('admin.settings.errors.customPageSize');
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (parsed < 1 || parsed > MAX_PAGE_SIZE) {
+      this.customPageSizeError.set('admin.settings.errors.customPageSize');
+      return;
+    }
+    this.customPageSizeError.set(null);
+    this.fieldChange.emit({ field: 'pageSize', value: String(parsed) });
+  }
+
+  protected onDiscard(): void {
+    this.customPageSizeMode.set(false);
+    this.customPageSizeError.set(null);
+    this.discard.emit();
   }
   protected readonly formatsOpen = this.openOnProblem(false, () =>
     anyProblem(this.errors().dateTimeFormat, this.errors().numberLocale),

@@ -36,6 +36,12 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  persistPageSize,
+  readPersistedPageSize,
+} from '../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -88,10 +94,12 @@ import {
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { foldText } from '../../../../core/utils/fold-text';
-import { readConfiguredDefaultPageSize } from '../../../../core/utils/persisted-page-size.util';
 
 /** Rows per catalog page by presentation: the platform standard is 10 in list, 12 in cards. */
-const CATALOG_PAGE_SIZES: Record<ViewMode, number> = { list: 10, cards: 12 };
+const CATALOG_PAGE_SIZES: Record<ViewMode, number> = {
+  list: PAGE_SIZE.list,
+  cards: PAGE_SIZE.cards,
+};
 /** Largest page supported by the challenge service, used to search all loaded titles. */
 const CATALOG_SEARCH_SIZE = 100;
 
@@ -195,7 +203,7 @@ export class ChallengeListPageComponent {
 
   readonly activeFilters = signal<ChallengeFilters>({
     ...DEFAULT_CHALLENGE_FILTERS,
-    size: readConfiguredDefaultPageSize() ?? CATALOG_PAGE_SIZES[this.viewMode()],
+    size: readPersistedPageSize(CATALOG_PAGE_SIZES[this.viewMode()]),
   });
   readonly material = signal('ALL');
   /** Title query applied locally after typing pauses. */
@@ -576,13 +584,22 @@ export class ChallengeListPageComponent {
     }));
   }
 
+  /** Size choices the pager offers for the active presentation. */
+  readonly pageSizeOptions = computed(() => PAGE_SIZE_OPTIONS[this.viewMode()]);
+
+  /** A new page size always restarts from the first page. */
+  setPageSize(size: number): void {
+    persistPageSize(size);
+    this.updateFilters({ size, page: 0 });
+  }
+
   /** Switching the layout keeps the filters and the first visible row: the page size changes. */
   setViewMode(mode: ViewMode): void {
     const previous = this.viewMode();
     this.viewMode.set(mode);
     persistViewMode(CATALOG_VIEW_KEY, mode);
     if (mode === previous) return;
-    const size = CATALOG_PAGE_SIZES[mode];
+    const size = readPersistedPageSize(CATALOG_PAGE_SIZES[mode]);
     const current = this.activeFilters();
     if (current.size === size) return;
     this.updateFilters({ size, page: Math.floor((current.page * current.size) / size) });
@@ -605,7 +622,7 @@ export class ChallengeListPageComponent {
     this.clearSelection();
     this.activeFilters.set({
       ...DEFAULT_CHALLENGE_FILTERS,
-      size: CATALOG_PAGE_SIZES[this.viewMode()],
+      size: readPersistedPageSize(CATALOG_PAGE_SIZES[this.viewMode()]),
     });
     this.material.set('ALL');
   }
@@ -877,7 +894,13 @@ export class ChallengeListPageComponent {
     this.publishingChallengeId.set(challenge.id);
     this.publishFeedback.set(null);
     this.service
-      .updateChallengeStatus(challenge.id, 'PUBLISHED', undefined, { context: inlineErrors() })
+      .updateChallengeStatus(
+        challenge.id,
+        'PUBLISHED',
+        undefined,
+        { context: inlineErrors() },
+        challenge.type,
+      )
       .subscribe({
         next: published => {
           const selectionLeavesResults =
