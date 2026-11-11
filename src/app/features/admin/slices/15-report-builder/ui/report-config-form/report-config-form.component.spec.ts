@@ -234,6 +234,21 @@ describe('ReportConfigFormComponent', () => {
       expect(input?.getAttribute('aria-required')).toBe('true');
     });
 
+    it('render_courseRequired_explainsWhyAllTheCoursesAreNotOffered', () => {
+      fixture.componentRef.setInput('requiresCourse', true);
+      fixture.detectChanges();
+
+      const picker = root().querySelector('.scope app-course-picker');
+      expect(picker?.textContent).toContain('se generan de a un curso');
+      expect(picker?.textContent).toContain('solo para administradores');
+    });
+
+    it('render_courseOptional_doesNotExplainTheOneCourseRule', () => {
+      const picker = root().querySelector('.scope app-course-picker');
+
+      expect(picker?.textContent).not.toContain('de a un curso');
+    });
+
     it('summary_namesTheCourse_neverShowsItsIdentifier', () => {
       component.courseId.set('CURS-2W2');
       fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));

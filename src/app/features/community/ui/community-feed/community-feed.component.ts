@@ -23,6 +23,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { VoteValue } from '../../data-access/community.models';
 import { FeedTab } from '../../data-access/feed.models';
@@ -109,6 +110,8 @@ export class CommunityFeedComponent {
   readonly featureRequested = output<FeedCard>();
 
   protected readonly skeletons = SKELETON_CARDS;
+
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);

@@ -536,6 +536,32 @@ describe('Accounting errors through resolveErrorMessage', () => {
   });
 });
 
+describe('an organization without AI configured', () => {
+  // llm-service answers 503 when the organization of the call has no model for the function: an
+  // organization without keys has no AI, and never borrows another one's.
+  const notAssigned = (): ProblemDetails => {
+    const problem = toProblemDetails({
+      status: 503,
+      code: 'LLM_MODEL_NOT_ASSIGNED',
+      params: { function: 'TUTOR' },
+      detail: 'Raw backend detail',
+    });
+    if (!problem) throw new Error('not a problem body');
+    return problem;
+  };
+
+  it('tells the person that their organization has no AI configured, not that the service is down', () => {
+    const problem = notAssigned();
+
+    expect(resolveErrorMessage(spanishI18n(), problem, problemSlug(problem))).toBe(
+      'Tu organización no tiene IA configurada para esta función. Pedile a un administrador que cargue la clave de un proveedor y elija un modelo.',
+    );
+    expect(resolveErrorMessage(englishI18n(), problem, problemSlug(problem))).toBe(
+      'Your organization has no AI configured for this feature. Ask an administrator to add a provider key and choose a model.',
+    );
+  });
+});
+
 describe('chat directory refusal', () => {
   const code = 'NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY';
   // The body as the notifications service sends it, already through the case converter.

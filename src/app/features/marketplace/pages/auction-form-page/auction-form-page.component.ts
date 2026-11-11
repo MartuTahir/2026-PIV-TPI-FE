@@ -250,6 +250,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         itemType: template.itemType,
         name: template.name,
         description: template.description,
+        defaultApplicableChallenges: template.defaultConfiguration.applicableChallenges,
         defaultUsableInExams: template.defaultConfiguration.usableInExams,
       })),
   );

@@ -142,6 +142,42 @@ describe('AuctionFormComponent', () => {
     expect(fixture.componentInstance.value().usableInExams).toBe(false);
   });
 
+  it('lets the professor choose where a booster applies and whether it works in exams', () => {
+    const form = fixture.componentInstance;
+    form.patch({ templateId: 'boost_xp', itemType: 'BOOST_XP', usableInExams: false });
+    next();
+    fixture.detectChanges();
+
+    expect(text()).toContain('¿Se puede usar en exámenes?');
+    const toggle = elementOf(fixture).querySelector<HTMLInputElement>(
+      'generic-switch input[type="checkbox"]',
+    );
+    expect(toggle?.checked).toBe(false);
+    toggle?.click();
+    fixture.detectChanges();
+    expect(form.value().usableInExams).toBe(true);
+  });
+
+  it('starts a booster from the scope and exam eligibility of its template', () => {
+    fixture.componentRef.setInput('templates', [
+      {
+        ...TEMPLATES[1],
+        defaultApplicableChallenges: 'PRACTICAL_ONLY',
+        defaultUsableInExams: false,
+      },
+    ]);
+    fixture.detectChanges();
+
+    elementOf(fixture)
+      .querySelector<HTMLInputElement>('generic-option-cards input[type="radio"]')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.value().templateId).toBe('boost_xp');
+    expect(fixture.componentInstance.value().applies).toBe('PRACTICAL_ONLY');
+    expect(fixture.componentInstance.value().usableInExams).toBe(false);
+  });
+
   it('says in words what the asterisk of the required fields means', () => {
     const note = 'Los campos con * son obligatorios.';
     expect(text()).not.toContain(note);

@@ -54,6 +54,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
@@ -118,8 +119,6 @@ import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 
-const PAGE_SIZE = 10;
-const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 /** Courses of the user offered to pick from when `/ranking` arrives without a course. */
 const MY_COURSES_URL = '/course/course-cohorts/me?page=0&size=100';
 
@@ -695,8 +694,8 @@ export class RankingPageComponent {
     if (this.selectedGroup()) this.onGroupChange('');
   }
 
-  protected readonly pageSize = signal(PAGE_SIZE);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
   private readonly configuredStudentView = computed(() => {
     const view = this.view();
     return view?.role === 'STUDENT' && view.visibility ? view : null;
@@ -1395,13 +1394,38 @@ export class RankingPageComponent {
     }
   }
 
-  /**
-   * What the 3D stage gets of the podium above: the same places, names and values, nothing else.
-   * The names are the ones the lines already carry for the role (RF-RNK-03).
-   */
+  /** The student's immediate neighbours, with the better row on the highest pedestal. */
+  protected readonly scenePodium = computed<PodiumStep[]>(() => {
+    const ranked = this.lines();
+    const mine = ranked.findIndex(line => line.isMe);
+    if (this.view()?.role !== 'STUDENT' || mine < 0) return this.podium();
+
+    const first = mine === 0 && ranked[mine].position === 1;
+    // Slots are centre, left, right. Never renumber global places or deduplicate tied rows.
+    const occupants = first
+      ? ranked.slice(0, 3)
+      : [ranked[mine - 1], ranked[mine], ranked[mine + 1]];
+    const labels = [
+      'ranking.settings.previousPosition',
+      'ranking.page.you',
+      'ranking.settings.nextPosition',
+    ];
+    return PODIUM_STEPS.map((step, index) => {
+      const lead = occupants[index] ?? null;
+      return {
+        ...step,
+        medal: first ? step.medal : labels[index],
+        lead,
+        position: lead?.position ?? null,
+        others: 0,
+      };
+    });
+  });
+
+  /** Role-permitted names, real places and values for the independent 3D selection. */
   protected readonly podiumStage = computed<RankingPodiumStageStep[]>(() => {
     const score = this.currentOrder() === 'SCORE';
-    return this.podium().map(step => ({
+    return this.scenePodium().map(step => ({
       celebrationDance: step.lead?.row.celebrationDance,
       celebrationAvatar: step.lead?.row.celebrationAvatar ?? null,
       badges: step.lead?.badges,
@@ -1483,7 +1507,7 @@ export class RankingPageComponent {
   });
 
   protected openPodiumTier(tier: PodiumStep['tier']): void {
-    const step = this.podium().find(s => s.tier === tier);
+    const step = this.scenePodium().find(s => s.tier === tier);
     if (step) this.openPodiumStep(step);
   }
 

@@ -2,7 +2,7 @@ import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -13,6 +13,7 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { ProgrammingLanguage } from './practical-challenges.models';
 import {
   CompatibilityInput,
   STANDALONE_LANGUAGE,
@@ -22,6 +23,7 @@ import {
   stackBlockCode,
   stackImpliedIds,
   stackPersistenceId,
+  stackUnsupportedForType,
   technologyBlockCode,
 } from './selection-compatibility';
 import {
@@ -128,8 +130,14 @@ export class TechnologySelectionStore {
     ];
   });
 
-  /** The execution function the author chose for a standalone JavaScript pick. */
-  readonly chosenFunction = this.answer.asReadonly();
+  /**
+   * The execution function the author chose for a standalone JavaScript pick. A function kept from
+   * another pick (a draft saved while TypeScript alone still offered the control) is not an answer
+   * to the current one, so it reads as none and is never sent.
+   */
+  readonly chosenFunction = computed<ExecutionFunction | null>(() =>
+    this.asksExecutionFunction() ? this.answer() : null,
+  );
 
   private readonly stacksStarted = signal(false);
   private readonly stackChoice = signal<string | null>(null);
@@ -169,7 +177,13 @@ export class TechnologySelectionStore {
     const chosen = this.stackChoice();
     if (chosen == null || this.singleTechnology()) return null;
     const stack = this.stackOptions().find(option => option.id === chosen);
-    if (!stack || !this.selection().includes(stack.technologyId)) return null;
+    if (
+      !stack ||
+      stackUnsupportedForType(stack, this.challengeType()) ||
+      !this.selection().includes(stack.technologyId)
+    ) {
+      return null;
+    }
     return chosen;
   });
 
@@ -201,6 +215,7 @@ export class TechnologySelectionStore {
     selection: this.selection(),
     chosenStack: this.chosenStack(),
     standaloneFrontends: this.standaloneFrontends(),
+    challengeType: this.challengeType() ?? null,
   }));
 
   /**
@@ -269,15 +284,15 @@ export class TechnologySelectionStore {
 
   /**
    * Whether the execution function answers the current pick. The resolver only accepts it for a
-   * challenge written in that language alone: next to another technology it is refused, not
-   * ignored, so it is never sent.
+   * challenge written in JavaScript alone: next to another technology, or for any other language
+   * (TypeScript is also published as `dual`), it is refused, not ignored, so it is never sent.
    */
   private readonly asksExecutionFunction = computed(() => {
     if (this.singleTechnology()) return false;
     const selection = this.selection();
     if (selection.length !== 1) return false;
     const only = this.options().find(option => option.id === selection[0]);
-    return only?.kind === 'dual';
+    return only?.kind === 'dual' && only.language === ProgrammingLanguage.JavaScript;
   });
 
   private readonly droppedIds = signal<readonly string[]>([]);
@@ -327,7 +342,11 @@ export class TechnologySelectionStore {
       const chosen = this.stackChoice();
       if (chosen == null) return;
       const stack = this.stackOptions().find(option => option.id === chosen);
-      const implied = stack ? stackImpliedIds(stack, this.options()) : [];
+      if (!stack || stackUnsupportedForType(stack, this.challengeType())) {
+        untracked(() => this.stackChoice.set(null));
+        return;
+      }
+      const implied = stackImpliedIds(stack, this.options());
       const survives = implied.length > 0 && implied.every(id => this.selection().includes(id));
       if (survives) return;
       untracked(() => this.stackChoice.set(null));
@@ -368,6 +387,36 @@ export class TechnologySelectionStore {
         })
         .pipe(map(value => ({ request: params, result: parseSelectionResolution(value) }))),
   });
+
+  /**
+   * Asks the resolver once more for the pick on screen, now with the chosen stack, so creation
+   * does not start for a combination the backend would refuse. A failed request is a refusal:
+   * nothing is created on an answer that was not obtained.
+   * @returns whether the backend resolved exactly the pick, with no question left
+   */
+  revalidate(): Observable<boolean> {
+    const request = this.request();
+    if (!request) return of(false);
+    const stackId = this.chosenStackId();
+    const requested = this.requested();
+    return this.http
+      .post<unknown>(
+        COMPOSITION_ENDPOINT,
+        { ...request, ...(stackId ? { stackId } : {}) },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .pipe(
+        map(value => {
+          const answer = parseSelectionResolution(value);
+          return (
+            answer.status === 'RESOLVED' &&
+            answer.questions.length === 0 &&
+            answer.selection.join() === requested.join()
+          );
+        }),
+        catchError(() => of(false)),
+      );
+  }
 
   /** The backend's answer for the current request; undefined while it is asked or has failed. */
   readonly result = computed<SelectionResolution | undefined>(() => {
@@ -534,6 +583,10 @@ export class TechnologySelectionStore {
    * @param id stack id as the platform publishes it, null for none
    */
   chooseStack(id: string | null): void {
+    if (id != null) {
+      const offered = this.stackOptions().find(option => option.id === id);
+      if (offered && stackUnsupportedForType(offered, this.challengeType())) return;
+    }
     this.stackChoice.set(id);
     if (id == null) return;
     const stack = this.stackOptions().find(option => option.id === id);

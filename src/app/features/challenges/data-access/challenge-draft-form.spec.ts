@@ -571,3 +571,44 @@ describe('createChallengeDraftForm with the real selection store', () => {
     expect(fakeLanguageCatalog().options().length).toBeGreaterThan(0);
   });
 });
+
+describe('createChallengeDraftForm exam AI ceiling', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog([], { options: CATALOG }),
+        TechnologySelectionStore,
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: I18nPort,
+          useValue: { lang: signal('es'), t: (key: string): string => key },
+        },
+      ],
+    });
+  });
+
+  const build = (): ReturnType<typeof createChallengeDraftForm> =>
+    TestBed.runInInjectionContext(() => createChallengeDraftForm());
+
+  it('starts without a ceiling and sends the one the docent chose with the AI on', () => {
+    const form = build();
+    expect(form.settings().assessmentAiCeiling).toBeUndefined();
+
+    form.settings.update(current => ({ ...current, assessmentAiCeiling: 'ASSISTED' }));
+
+    const sent = form.settingsToSend(true);
+    expect(sent.llmAllowed).toBe(true);
+    expect(sent.assessmentAiCeiling).toBe('ASSISTED');
+  });
+
+  it('sends a null ceiling when the challenge does not allow the AI', () => {
+    const form = build();
+    form.settings.update(current => ({ ...current, assessmentAiCeiling: 'AGENT' }));
+
+    const sent = form.settingsToSend(false);
+    expect(sent.llmAllowed).toBe(false);
+    expect(sent.assessmentAiCeiling).toBeNull();
+  });
+});

@@ -79,3 +79,79 @@ describe('buildAttemptReview with the professor feedback (HU121)', () => {
     expect(calculated.manuallyAdjusted).toBe(false);
   });
 });
+
+describe('buildAttemptReview with the key view (answers and key per question)', () => {
+  const choiceView: StudentContent = {
+    contentId: 'c-2',
+    questions: [
+      {
+        itemVersionId: 10,
+        statement: 'Elegí',
+        type: 'MULTIPLE_CHOICE',
+        points: 50,
+        payload: { options: ['A', 'B'] },
+      },
+      { itemVersionId: 11, statement: 'Abierta', type: 'OPEN_ANSWER', points: 50, payload: {} },
+    ],
+    draft: {
+      savedAt: 'x',
+      answers: [{ itemVersionId: 10, response: { selectedIndex: 1 } }],
+    },
+  };
+  const choiceResult: AttemptResult = {
+    ...result,
+    items: [
+      { itemVersionId: 10, pointsObtained: 0, pointsPossible: 50 },
+      { itemVersionId: 11, pointsObtained: 50, pointsPossible: 50 },
+    ],
+  };
+
+  it('carries the options, the answer and the key of a choice once the answers are revealed', () => {
+    const review = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      answersRevealed: true,
+      questions: [{ itemVersionId: 10, correctAnswer: { correctIndex: 0 } }],
+    });
+
+    expect(review.questions[0].payload).toEqual({ options: ['A', 'B'] });
+    expect(review.questions[0].response).toEqual({ selectedIndex: 1 });
+    expect(review.questions[0].answerKey).toEqual({ correctIndex: 0 });
+  });
+
+  it('keeps the key out while the answers are not revealed, even if the feedback sends one', () => {
+    const review = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      answersRevealed: false,
+      questions: [{ itemVersionId: 10, correctAnswer: { correctIndex: 0 } }],
+    });
+
+    expect(review.questions[0].answerKey).toBeUndefined();
+  });
+
+  it('reads a null key as no key, and carries no payload for a type the page does not show whole', () => {
+    const review = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      answersRevealed: true,
+      questions: [{ itemVersionId: 10, correctAnswer: null }],
+    });
+
+    expect(review.questions[0].answerKey).toBeUndefined();
+    expect(review.questions[1].payload).toBeNull();
+    expect(review.questions[1].answerKey).toBeUndefined();
+  });
+
+  it('shows the questions unless the professor hid the correction', () => {
+    expect(buildAttemptReview(choiceView, choiceResult, new FakeI18nPort()).correctionVisible).toBe(
+      true,
+    );
+    expect(
+      buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+        questions: [],
+        correctionVisible: true,
+      }).correctionVisible,
+    ).toBe(true);
+    expect(
+      buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+        questions: [],
+        correctionVisible: false,
+      }).correctionVisible,
+    ).toBe(false);
+  });
+});

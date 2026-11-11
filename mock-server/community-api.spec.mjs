@@ -202,6 +202,93 @@ describe('Community Mock API Integration', () => {
     assert.ok(Array.isArray(thread.answers));
   });
 
+  describe('content format', () => {
+    const json = body => ({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    it('serves a seeded post and its answers as MARKDOWN', async () => {
+      const thread = await (await fetch(`${base}/posts/post-1`)).json();
+
+      assert.equal(thread.content_format, 'MARKDOWN');
+      assert.ok(thread.answers.length > 0);
+      assert.ok(thread.answers.every(answer => answer.content_format === 'MARKDOWN'));
+    });
+
+    it('stores the HTML a post is created with and serves it back as HTML', async () => {
+      const created = await fetch(
+        `${base}/forums/f-general/posts`,
+        json({
+          title: 'Una tabla en HTML',
+          contentMarkdown: '<table><tr><td>1</td></tr></table>',
+          contentFormat: 'HTML',
+        }),
+      );
+      assert.equal(created.status, 201);
+      const { id } = await created.json();
+
+      const thread = await (await fetch(`${base}/posts/${id}`)).json();
+      assert.equal(thread.content_format, 'HTML');
+      assert.equal(thread.content_markdown, '<table><tr><td>1</td></tr></table>');
+    });
+
+    it('defaults a post to MARKDOWN and refuses a format outside the list with 422', async () => {
+      const created = await fetch(
+        `${base}/forums/f-general/posts`,
+        json({ title: 'Sin formato', contentMarkdown: 'texto' }),
+      );
+      const { id } = await created.json();
+      assert.equal((await (await fetch(`${base}/posts/${id}`)).json()).content_format, 'MARKDOWN');
+
+      const refused = await fetch(
+        `${base}/forums/f-general/posts`,
+        json({ title: 'Formato raro', contentMarkdown: 'texto', contentFormat: 'TEXT' }),
+      );
+      assert.equal(refused.status, 422);
+    });
+
+    it('keeps the format of an answer, and an edit can change it', async () => {
+      const created = await fetch(
+        `${base}/posts/post-1/answers`,
+        json({ contentMarkdown: '<p>hola</p>', contentFormat: 'HTML' }),
+      );
+      assert.equal(created.status, 201);
+      const answer = await created.json();
+      assert.equal(answer.content_format, 'HTML');
+
+      const edited = await fetch(`${base}/answers/${answer.id}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ contentMarkdown: 'hola **de nuevo**', contentFormat: 'MARKDOWN' }),
+      });
+      assert.equal(edited.status, 200);
+      assert.equal((await edited.json()).content_format, 'MARKDOWN');
+    });
+
+    it('stores a comment as MARKDOWN and refuses TEXT or HTML for a new one', async () => {
+      const created = await fetch(
+        `${base}/posts/post-1/comments`,
+        json({ contentText: 'un **comentario**', contentFormat: 'MARKDOWN' }),
+      );
+      assert.equal(created.status, 201);
+      const comment = await created.json();
+      assert.equal(comment.content_format, 'MARKDOWN');
+
+      const thread = await (await fetch(`${base}/posts/post-1`)).json();
+      assert.ok(thread.comments.some(item => item.id === comment.id));
+
+      for (const contentFormat of ['TEXT', 'HTML']) {
+        const refused = await fetch(
+          `${base}/posts/post-1/comments`,
+          json({ contentText: 'x', contentFormat }),
+        );
+        assert.equal(refused.status, 422);
+      }
+    });
+  });
+
   it('PUT /posts/:postId/vote updates vote and returns new score', async () => {
     const res = await fetch(`${base}/posts/post-1/vote`, {
       method: 'PUT',

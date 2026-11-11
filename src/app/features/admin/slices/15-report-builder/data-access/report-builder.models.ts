@@ -30,9 +30,6 @@ export const DEFAULT_PAGE_SIZE = 20;
  */
 export const MAX_LOADED_ROWS = 1000;
 
-/** Rows per page the table offers, the first being its default; the largest stays under the backend's. */
-export const TABLE_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 50];
-
 /** UI label of every metric and grouping dimension; they live with the shared report contracts. */
 export {
   DIMENSION_LABELS,

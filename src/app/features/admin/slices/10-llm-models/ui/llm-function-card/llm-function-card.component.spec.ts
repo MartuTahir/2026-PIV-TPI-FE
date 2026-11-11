@@ -442,14 +442,14 @@ describe('LlmFunctionCardComponent', () => {
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('Usa la configuración global');
+    expect(text(host)).toContain('Usa la configuración de la organización');
     expect(text(host)).toContain('Groq · llama-guard');
     expect(card.showSelectors()).toBe(false);
 
     card.personalize();
     fixture.detectChanges();
     expect(card.showSelectors()).toBe(true);
-    expect(card.label(CHOICES[0])).toBe('Plataforma · llama-3.3-70b-versatile');
+    expect(card.label(CHOICES[0])).toBe('Organización · llama-3.3-70b-versatile');
     expect(card.label({ ...CHOICES[0], origin: 'course' })).toBe(
       'Este curso · Groq · llama-3.3-70b-versatile',
     );
@@ -470,7 +470,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('Anthropic · claude-haiku-5-5');
     expect(text(host)).toContain('Pendiente de calibración del curso');
     const reset = Array.from(host.querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Volver a la configuración global'),
+      button.textContent?.includes('Volver a la configuración de la organización'),
     );
     (reset as HTMLElement)?.click();
     expect(resets).toBe(1);
@@ -525,7 +525,7 @@ describe('LlmFunctionCardComponent', () => {
     (back as HTMLElement)?.click();
 
     expect(resets).toBe(1);
-    expect(text(host)).not.toContain('Volver a la configuración global');
+    expect(text(host)).not.toContain('Volver a la configuración de la organización');
   });
 
   it('theOpenAnswerGraderIsAChatFunctionWithItsOwnNameAndHelp', () => {
@@ -678,7 +678,7 @@ describe('LlmFunctionCardComponent', () => {
       });
 
       expect(text(host)).toContain('Definido por la administración');
-      expect(text(host)).not.toContain('Usa la configuración global');
+      expect(text(host)).not.toContain('Usa la configuración de la organización');
     });
 
     it('aCardWithTheKeyControlsOffersThemInItsDrawer_andSaysTheKeyCanBeUsed', () => {
@@ -689,7 +689,7 @@ describe('LlmFunctionCardComponent', () => {
       fixture.detectChanges();
 
       // The card is the button: its foot says who answers, not a second "Usar mi key" link.
-      expect(text(host)).toContain('Plataforma');
+      expect(text(host)).toContain('Organización');
       expect(text(host)).not.toContain('Usar mi key');
       expect(text(host)).not.toContain('Controles de tu key');
       card.drawerOpen.set(true);
@@ -737,7 +737,7 @@ describe('LlmFunctionCardComponent', () => {
     it('aCoursePickedFunctionHasNoWayBackToTheGlobalOne', () => {
       const host = renderReadOnly('MODERATOR', { ...COURSE, source: 'COURSE' });
 
-      expect(text(host)).not.toContain('Volver a la configuración global');
+      expect(text(host)).not.toContain('Volver a la configuración de la organización');
     });
 
     it('aPendingCalibrationIsExplainedWithoutOfferingTheCalibrationPage', () => {

@@ -1004,6 +1004,98 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
+  describe('the Motor draft of a practical challenge', () => {
+    const unprocessable = (): WriteHttpError =>
+      new WriteHttpError(422, 'Unprocessable', {
+        code: 'PRACTICAL_COMPOSITION_REFUSED',
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+    let archive: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      archive = vi.fn(() => of(mockCreatedChallenge));
+      (serviceStub as unknown as { updateChallengeStatus: unknown }).updateChallengeStatus =
+        archive;
+    });
+
+    it('is not created when the final check of the combination refuses it', () => {
+      fillRequired('Algoritmos');
+      fakeSelection().revalidation = of(false);
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(0);
+      expect(ensureFromMotor).not.toHaveBeenCalled();
+      expect(component.submitting()).toBe(false);
+      expect(component.errorMessage()).toBe(spanishI18n().t('technologySelector.notResolved'));
+    });
+
+    it('is created after the final check accepts the combination', () => {
+      fillRequired('Algoritmos');
+
+      component.onSubmit();
+
+      expect(fakeSelection().revalidations).toBe(1);
+      expect(serviceStub.callCount).toBe(1);
+    });
+
+    it('is archived when Practical refuses the combination for good', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      component.onSubmit();
+
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+      expect(component.createdChallenge()).toBeNull();
+    });
+
+    it('ignores a failure of the archive itself', () => {
+      fillRequired('Algoritmos');
+      archive.mockReturnValueOnce(throwError(() => new Error('down')));
+      ensureFromMotor.mockReturnValueOnce(throwError(() => unprocessable()));
+
+      expect(() => component.onSubmit()).not.toThrow();
+      expect(component.submitting()).toBe(false);
+    });
+
+    it('is kept for the retry on a 503, and archived only when the author abandons', () => {
+      fillRequired('Algoritmos');
+      ensureFromMotor.mockReturnValueOnce(
+        throwError(
+          () =>
+            new WriteHttpError(503, 'Service unavailable', {
+              code: undefined,
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+
+      component.onSubmit();
+      expect(archive).not.toHaveBeenCalled();
+      expect(component.createdChallenge()).not.toBeNull();
+
+      component.onCancel();
+      expect(archive).toHaveBeenCalledExactlyOnceWith(mockCreatedChallenge.id, 'ARCHIVED');
+    });
+
+    it('is not archived when the preparation succeeded', async () => {
+      fillRequired('Algoritmos');
+      component.onSubmit();
+      await fixture.whenStable();
+
+      component.onCancel();
+
+      expect(archive).not.toHaveBeenCalled();
+    });
+  });
+
   it('retries preparation with the same created id instead of creating another challenge', async () => {
     fillRequired();
     ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('Offline')));

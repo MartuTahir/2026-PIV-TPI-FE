@@ -94,11 +94,15 @@ export class TermsService {
    */
   historyResource(
     page: () => number,
-    pageSize: number = PAGE_SIZE.list,
+    pageSize: number | (() => number) = PAGE_SIZE.list,
   ): HttpResourceRef<TermsHistoryPageResponse | undefined> {
     return this.http.resource<TermsHistoryPageResponse>(() => ({
       url: API.termsHistory,
-      params: { locale: this.i18n.lang(), page: page(), size: pageSize },
+      params: {
+        locale: this.i18n.lang(),
+        page: page(),
+        size: typeof pageSize === 'function' ? pageSize() : pageSize,
+      },
       context: skipErrorToast(),
     }));
   }
@@ -106,11 +110,11 @@ export class TermsService {
   /** The caller's own `ACCEPTED`/`REVOKED` log, paginated (DEC-T13); its list shows its error. */
   myHistoryResource(
     page: () => number,
-    pageSize: number = PAGE_SIZE.list,
+    pageSize: number | (() => number) = PAGE_SIZE.list,
   ): HttpResourceRef<MyTermsHistoryPageResponse | undefined> {
     return this.http.resource<MyTermsHistoryPageResponse>(() => ({
       url: API.myTermsHistory,
-      params: { page: page(), size: pageSize },
+      params: { page: page(), size: typeof pageSize === 'function' ? pageSize() : pageSize },
       context: skipErrorToast(),
     }));
   }

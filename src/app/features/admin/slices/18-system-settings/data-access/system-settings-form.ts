@@ -1,5 +1,6 @@
 import { formatDate } from '@angular/common';
 
+import { ViewMode, readDefaultViewMode } from '../../../../../core/utils/persisted-view-mode.util';
 import {
   INSTITUTIONAL_DOMAIN_PATTERN,
   MAX_ORGANIZATION_FAVICON_BYTES,
@@ -155,6 +156,7 @@ export interface SystemSettingsDraft {
   reportLimits: ReportLimitsDraft;
   institutionalDomains: string[];
   institutionalDomain: string;
+  viewMode: ViewMode;
 }
 
 /**
@@ -167,7 +169,7 @@ export type SystemSettingsField = keyof SystemSettingsDraft | ReportLimitField;
 export type SystemSettingsErrors = Partial<Record<SystemSettingsField, string>>;
 
 /** Starts the form from the active settings. */
-export function toDraft(settings: SystemSettings): SystemSettingsDraft {
+export function toDraft(settings: SystemSettings, viewMode?: ViewMode): SystemSettingsDraft {
   const { minDays, defaultDays, maxDays } = settings.reportLimits;
   const domains = settings.institutionalDomains.map(d => normalizeDomainString(d));
   return {
@@ -184,6 +186,7 @@ export function toDraft(settings: SystemSettings): SystemSettingsDraft {
     },
     institutionalDomains: domains,
     institutionalDomain: domains[0] ?? '',
+    viewMode: viewMode ?? readDefaultViewMode(),
   };
 }
 
@@ -609,7 +612,7 @@ export function rebaseDraft(
   previousSaved: SystemSettings,
   nextSaved: SystemSettings,
 ): SystemSettingsDraft {
-  const next = toDraft(nextSaved);
+  const next = toDraft(nextSaved, draft.viewMode);
   for (const field of dirtyFields(draft, previousSaved)) {
     Object.assign(next, { [field]: draft[field] });
   }

@@ -40,6 +40,17 @@ export interface ReviewQuestion {
   teacherFeedback: string | null;
   /** HU121: the grade was settled by accepting an AI suggestion that the professor confirmed. */
   aiAssisted: boolean;
+  /** What the question was worth on 100, to show the question as the arcade does. */
+  points: number;
+  /**
+   * The question data as the student got it (options included), without the key; only for the
+   * types the page shows whole (MULTIPLE_CHOICE, TRUE_FALSE), null for the rest.
+   */
+  payload: unknown;
+  /** What the student answered, in the shape the backend corrector reads; undefined when nothing. */
+  response: unknown;
+  /** The key of the question, only once the answers are revealed; undefined otherwise. */
+  answerKey: unknown;
 }
 
 /**
@@ -57,6 +68,11 @@ export interface AttemptReviewFeedback {
     /** The key of the question (its criterion); null while it is not revealed and for an open one. */
     correctAnswer?: unknown;
   }[];
+  /**
+   * The professor lets the student see the review of this challenge. False hides the questions;
+   * undefined (a backend without the field) counts as true.
+   */
+  correctionVisible?: boolean;
 }
 
 /** What the "Ver mis respuestas" screen shows: the attempt state plus a row per question. */
@@ -70,5 +86,7 @@ export interface AttemptReview {
   manuallyAdjusted: boolean;
   scale: number;
   correctCount: number;
+  /** False when the professor hid the questions: the page then shows only the summary. */
+  correctionVisible: boolean;
   questions: ReviewQuestion[];
 }

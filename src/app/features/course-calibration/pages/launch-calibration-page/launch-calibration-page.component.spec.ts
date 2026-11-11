@@ -160,30 +160,31 @@ describe('LaunchCalibrationPageComponent', () => {
           useValue: { queryParamMap: new BehaviorSubject<ParamMap>(convertToParamMap(query)) },
         },
         { provide: ToastService, useValue: toast },
-        { provide: PermissionsService, useValue: { can: () => permitted } },
+        { provide: PermissionsService, useValue: { can: (): boolean => permitted } },
         {
           provide: CohortContextFacade,
           useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
         },
-        { provide: CalibrationModelsService, useValue: { modelsResource: () => models } },
+        { provide: CalibrationModelsService, useValue: { modelsResource: (): unknown => models } },
         {
           provide: CourseRubricsService,
-          useValue: { templatesResource: () => resource({ items: [] }) },
+          useValue: { templatesResource: (): unknown => resource({ items: [] }) },
         },
         {
           provide: CourseRubricPacksService,
-          useValue: { packsResource: () => resource(packs), retire },
+          useValue: { packsResource: (): unknown => resource(packs), retire },
         },
         {
           provide: CourseGoldenSetsService,
-          useValue: { goldenSetsResource: () => setsResource },
+          useValue: { goldenSetsResource: (): unknown => setsResource },
         },
         { provide: GoldenSetCorrectionService, useValue: { publishCorrections } },
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            activeResource: () => resource(undefined, new HttpErrorResponse({ status: 404 })),
-            groupsResource: () => historyResource,
+            activeResource: (): unknown =>
+              resource(undefined, new HttpErrorResponse({ status: 404 })),
+            groupsResource: (): unknown => historyResource,
             metrics,
             preview,
             start,
@@ -192,7 +193,7 @@ describe('LaunchCalibrationPageComponent', () => {
         {
           provide: ChallengeCalibrationService,
           useValue: {
-            runResource: () => resource(undefined),
+            runResource: (): unknown => resource(undefined),
           },
         },
       ],
@@ -292,9 +293,9 @@ describe('LaunchCalibrationPageComponent', () => {
       expect(models.reload).toHaveBeenCalled();
     });
 
-    it('pages the history 5 at a time and refreshes it while a run is going', async () => {
-      historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
-      expect(page.rows()).toHaveLength(5);
+    it('pages the history 10 at a time and refreshes it while a run is going', async () => {
+      historyResource.value.set(history(Array.from({ length: 11 }, (_, index) => `r${index + 1}`)));
+      expect(page.rows()).toHaveLength(10);
       page.page.set(1);
       expect(page.rows()).toHaveLength(1);
       page.page.set(0);
@@ -410,7 +411,7 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.modelId()).toBe('d1');
     expect(page.models.options().map(option => option.label)).toEqual([
       'anthropic · claude-a — asignado al curso',
-      'openai · gpt-b — en uso en la plataforma',
+      'openai · gpt-b — en uso en tu organización',
       'groq · llama — candidato',
     ]);
     expect(page.models.defaultMissing()).toBe(false);
@@ -457,14 +458,14 @@ describe('LaunchCalibrationPageComponent', () => {
 
   it('goes back to the first page when the history page size changes', () => {
     create();
-    const ids = Array.from({ length: 12 }, (_, index) => `r${index + 1}`);
+    const ids = Array.from({ length: 25 }, (_, index) => `r${index + 1}`);
     historyResource.value.set(history(ids));
 
     page.page.set(2);
-    expect(page.rows()).toHaveLength(2);
-    page.pageSize.set(10);
+    expect(page.rows()).toHaveLength(5);
+    page.pageSize.set(20);
     expect(page.page()).toBe(0);
-    expect(page.rows()).toHaveLength(10);
+    expect(page.rows()).toHaveLength(20);
   });
 
   it('keeps the launch and the retire off and says why without permission', () => {
@@ -488,12 +489,14 @@ describe('LaunchCalibrationPageComponent', () => {
     create();
     const old = history(['old']).items[0];
     old.runs.push({ ...old.runs[0], id: 'old-2' }, { ...old.runs[0], id: 'old-3' });
-    historyResource.value.set({ items: [...history(['1', '2', '3', '4', '5']).items, old] });
+    historyResource.value.set({
+      items: [...history(Array.from({ length: 10 }, (_, index) => `${index + 1}`)).items, old],
+    });
     page.openRun('old-2');
     fixture.detectChanges();
     expect(page.detail()?.id).toBe('old');
     expect(page.detail()?.runs?.map(run => run.id)).toEqual(['old', 'old-2', 'old-3']);
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
   });
 
   it('speaks for a group with its passed run, in singular when it rounds to 1', () => {
@@ -809,7 +812,11 @@ const SETS = [
   { id: 'g1', name: 'Casos base', version: 1, state: 'PUBLISHED', cases: [{}, {}] },
   { id: 'g2', name: 'Casos nuevos', version: 2, state: 'PUBLISHED', cases: [{}] },
 ];
-const platformRun = (id: string, state: string, extra: Record<string, unknown> = {}) => ({
+const platformRun = (
+  id: string,
+  state: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> => ({
   id,
   state,
   rubric_version_id: 't1',
@@ -832,7 +839,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   function render(history: unknown[] = [], allowed: readonly string[] = WRITER): HTMLElement {
     calls = [];
     runs = {
-      runsResource: () => fakeHttpResource<unknown>({ items: history }),
+      runsResource: (): unknown => fakeHttpResource<unknown>({ items: history }),
       run: vi.fn(() =>
         of({
           ...platformRun('r1', 'PASSED'),
@@ -840,15 +847,15 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
           evaluator_promotion: { state: 'PROMOTED' },
         }),
       ),
-      candidatesResource: () =>
+      candidatesResource: (): unknown =>
         fakeHttpResource<unknown>({
           items: [
             { id: 'd1', credential_name: 'Anthropic', model_id: 'claude-sonnet-5-5' },
             { id: 'd2', credential_name: 'Groq', model_id: 'llama' },
           ],
         }),
-      calibrationTargetResource: () => fakeHttpResource<unknown>({ id: 'd1' }),
-      activeEvaluatorResource: () => fakeHttpResource<unknown>(null),
+      calibrationTargetResource: (): unknown => fakeHttpResource<unknown>({ id: 'd1' }),
+      activeEvaluatorResource: (): unknown => fakeHttpResource<unknown>(null),
       metrics: vi.fn(() => of([])),
       startRun: vi.fn(() => {
         calls.push('start');
@@ -861,7 +868,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     };
     profile = fakeHttpResource<unknown>({ rubric_version_id: 't1', golden_set_version_id: 'g1' });
     profileApi = {
-      profileResource: () => profile,
+      profileResource: (): unknown => profile,
       configure: vi.fn(() => {
         calls.push('profile');
         return of(undefined);
@@ -876,20 +883,20 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
         platformCalibrationScope(),
         {
           provide: PermissionsService,
-          useValue: { can: (name: string) => allowed.includes(name) },
+          useValue: { can: (name: string): boolean => allowed.includes(name) },
         },
         { provide: CalibrationRunsService, useValue: runs },
         { provide: CalibrationProfileService, useValue: profileApi },
         {
           provide: RubricTemplatesService,
           useValue: {
-            templatesResource: () => fakeResource({ items: TEMPLATES }),
+            templatesResource: (): unknown => fakeResource({ items: TEMPLATES }),
             retire: vi.fn(() => of(undefined)),
           },
         },
         {
           provide: InstitutionalGoldenSetsService,
-          useValue: { goldenSetsResource: () => fakeResource({ items: SETS }) },
+          useValue: { goldenSetsResource: (): unknown => fakeResource({ items: SETS }) },
         },
       ],
     });
@@ -965,7 +972,7 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   it('tells a read-only admin, disables the actions and never calls the back', () => {
     const host = render([platformRun('r1', 'PASSED')], ['authorInstitutionalRubric']);
 
-    expect(host.textContent).toContain('puede ver las calibraciones de la plataforma');
+    expect(host.textContent).toContain('puede ver las calibraciones de tu organización');
     page.launch();
     page.writeCases(3, 'manual');
     page.openRun('r1');
@@ -1011,13 +1018,13 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(page.launchError()).toContain('ya no están publicados');
   });
 
-  it('pages the history by five and opens a run with its error per criterion', () => {
-    const history = Array.from({ length: 7 }, (_, index) =>
+  it('pages the history by ten and opens a run with its error per criterion', () => {
+    const history = Array.from({ length: 12 }, (_, index) =>
       platformRun(`r${index + 1}`, 'PASSED', { mae_final: 2.4 }),
     );
     render(history);
 
-    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()).toHaveLength(10);
     expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
     // 12:00 UTC is 09:00 in Córdoba, with the day and the year of SYS-03 and a 24-hour clock
     expect(page.rows()[0]['date']).toBe('30/10/2026 09:00');

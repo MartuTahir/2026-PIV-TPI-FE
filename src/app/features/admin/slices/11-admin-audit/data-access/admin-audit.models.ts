@@ -1,8 +1,10 @@
-/** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100): 10 rows, the default of every Backoffice table. */
-export const AUDIT_PAGE_SIZE = 10;
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+
+/** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100): the dense-table default. */
+export const AUDIT_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /** Rows per page the ADMIN can pick on both audit tabs; every value is within the backend range (1 to 100). */
-export const AUDIT_PAGE_SIZE_OPTIONS: number[] = [10, 25, 50];
+export const AUDIT_PAGE_SIZE_OPTIONS: number[] = PAGE_SIZE_OPTIONS.dense;
 
 /** Page size of the export requests: the largest one the backend accepts. */
 export const AUDIT_EXPORT_PAGE_SIZE = 100;
@@ -48,6 +50,8 @@ export interface AuditPage {
   total: number | null;
   /** Offset of the next page; `null` on the last page. */
   nextOffset: number | null;
+  /** False when a large history prevents sorting by name; missing means no reported fallback. */
+  sortApplied?: boolean;
 }
 
 /**
@@ -77,6 +81,7 @@ export interface AuditPageWire {
   items?: AuditEntryWire[] | null;
   total?: number | null;
   next_offset?: number | null;
+  sort_applied?: boolean | null;
 }
 
 /**
@@ -121,6 +126,9 @@ export const AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {
   occurredAt: 'occurred_at',
   resourceKey: 'entity_key',
   resource: 'entity_name',
+  actor: 'actor_name',
+  action: 'event_type',
+  kind: 'entity_type',
 };
 
 /**

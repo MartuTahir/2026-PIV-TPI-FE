@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -147,14 +148,16 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 
           <app-roster-table [students]="students()" />
 
-          @if (totalPages() > 1) {
+          @if (totalElements() > pageSizeOptions[0]) {
             <generic-pagination
               appAnnouncePagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"
-              [pageSize]="pageSize()"
-              [pageSizeOptions]="[]"
+              [(pageSize)]="pageSize"
+              (pageSizeChange)="goToPage(0)"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
               [total]="totalElements()"
               [noun]="'courses.roster.paginationNoun' | t"
               [showingLabel]="'common.pagination.showing' | t"
@@ -340,6 +343,7 @@ export class CohortRosterPageComponent {
   readonly totalPages = this.facade.totalPages;
   readonly totalElements = this.facade.totalElements;
   readonly pageSize = this.facade.pageSize;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly isEmpty = this.facade.isEmpty;
