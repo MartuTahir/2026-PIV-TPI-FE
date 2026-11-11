@@ -33,11 +33,19 @@ export interface MatchedFragment {
   readonly snippetB?: string | null;
 }
 
+/**
+ * The attention a similarity asks for, decided by the backend with its calibrated thresholds: NONE when no
+ * similar submission was stored, LOW when one was stored below them, MEDIUM worth a look, HIGH to open first.
+ */
+export type SimilarityLevel = 'NONE' | 'LOW' | 'MEDIUM' | 'HIGH';
+
 export interface SimilarityPair {
   readonly otherAttemptId: string;
   readonly otherStudentId: string | null;
-  /** From 0 to 1. */
+  /** From 0 to 1: the share of the smaller submission's own code found in the other. */
   readonly score: number;
+  /** Absent from a backend older than the calibrated levels. */
+  readonly level?: SimilarityLevel;
   readonly computedAt: string;
   readonly fragments: readonly MatchedFragment[];
 }
@@ -103,6 +111,8 @@ export interface CourseIntegrityRow {
   /** Review signals plus a chain break: what sets the order to open the attempts. */
   readonly priorityCount: number;
   readonly maxSimilarity: number | null;
+  /** Attention the highest similarity asks for; absent from a backend older than the calibrated levels. */
+  readonly similarityLevel?: SimilarityLevel | null;
   readonly similarityStatus: SimilarityStatus;
   readonly origin: IntegrityOrigin | null;
 }
