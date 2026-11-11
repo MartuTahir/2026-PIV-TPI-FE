@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { persistedPageSize } from '../../../core/pagination';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 import {
@@ -30,7 +31,7 @@ export class ModerationQueueStore {
   readonly page = signal(0);
 
   /** Reports per page; the moderator picks it in the pager. */
-  readonly pageSize = signal(MODERATION_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(MODERATION_PAGE_SIZE, 'community.moderation.reports');
 
   /** Free-text term the tray searches for; empty when the moderator is not searching. */
   readonly search = signal('');

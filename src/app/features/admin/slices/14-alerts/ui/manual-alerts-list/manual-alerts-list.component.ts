@@ -21,20 +21,14 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../../core/pagination';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import {
-  DEFAULT_PAGE_SIZE,
-  DEFAULT_PAGE_SIZE_OPTIONS,
-  MANUAL_ALERT_SORT_FIELDS,
-  ManualAlert,
-  sortParam,
-} from '../../data-access/alerts.models';
+import { MANUAL_ALERT_SORT_FIELDS, ManualAlert, sortParam } from '../../data-access/alerts.models';
 
 /** i18n prefix of the list texts. */
 const KEYS = 'admin.alerts.manual.list';
 
-/** Rows per page, as the other admin lists. */
 /**
  * Manual alerts already sent (#11865), newest first. A table only: the alerts are compared by
  * course, date and reach, not browsed as cards (ui-standardization §13, decision 8). Each row says
@@ -88,8 +82,8 @@ export class ManualAlertsListComponent {
   readonly sortChange = output<string>();
 
   /** Rows per page; the container owns it because it asks the backend for that many. */
-  readonly pageSize = model<number>(DEFAULT_PAGE_SIZE);
-  protected readonly pageSizeOptions = [...DEFAULT_PAGE_SIZE_OPTIONS];
+  readonly pageSize = model<number>(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   /** The container requests this zero-based window from the backend. */
   readonly page = model(0);
@@ -110,7 +104,6 @@ export class ManualAlertsListComponent {
     this.focusResults();
   }
 
-  /** Keep keyboard navigation at the start of the changed results. */
   changePage(page: number): void {
     this.page.set(page);
     this.focusResults();

@@ -13,6 +13,7 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { ProgrammingLanguage } from './practical-challenges.models';
 import {
   CompatibilityInput,
   STANDALONE_LANGUAGE,
@@ -129,8 +130,14 @@ export class TechnologySelectionStore {
     ];
   });
 
-  /** The execution function the author chose for a standalone JavaScript pick. */
-  readonly chosenFunction = this.answer.asReadonly();
+  /**
+   * The execution function the author chose for a standalone JavaScript pick. A function kept from
+   * another pick (a draft saved while TypeScript alone still offered the control) is not an answer
+   * to the current one, so it reads as none and is never sent.
+   */
+  readonly chosenFunction = computed<ExecutionFunction | null>(() =>
+    this.asksExecutionFunction() ? this.answer() : null,
+  );
 
   private readonly stacksStarted = signal(false);
   private readonly stackChoice = signal<string | null>(null);
@@ -277,15 +284,15 @@ export class TechnologySelectionStore {
 
   /**
    * Whether the execution function answers the current pick. The resolver only accepts it for a
-   * challenge written in that language alone: next to another technology it is refused, not
-   * ignored, so it is never sent.
+   * challenge written in JavaScript alone: next to another technology, or for any other language
+   * (TypeScript is also published as `dual`), it is refused, not ignored, so it is never sent.
    */
   private readonly asksExecutionFunction = computed(() => {
     if (this.singleTechnology()) return false;
     const selection = this.selection();
     if (selection.length !== 1) return false;
     const only = this.options().find(option => option.id === selection[0]);
-    return only?.kind === 'dual';
+    return only?.kind === 'dual' && only.language === ProgrammingLanguage.JavaScript;
   });
 
   private readonly droppedIds = signal<readonly string[]>([]);

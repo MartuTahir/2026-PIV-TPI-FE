@@ -142,7 +142,7 @@ describe('ConsumptionProvidersPageComponent', () => {
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         { provide: AiConsumptionService, useValue: mockService },
-        { provide: PermissionsService, useValue: { can: () => canEditFunds } },
+        { provide: PermissionsService, useValue: { can: (): boolean => canEditFunds } },
       ],
     });
 
@@ -432,7 +432,7 @@ describe('ConsumptionProvidersPageComponent', () => {
 
       const expected = { from: '2026-10-01', to: '2026-10-23', includeNonAi: false };
       expect(providersFilters?.()).toEqual(expected);
-      expect(keysFilters?.()).toEqual({ ...expected, page: 0, size: 10, q: '', sort: 'key-asc' });
+      expect(keysFilters?.()).toEqual({ ...expected, page: 0, size: 20, q: '', sort: 'key-asc' });
       expect(component.from()).toBe('2026-10-01');
       expect(component.to()).toBe('2026-10-23');
     } finally {
@@ -453,7 +453,7 @@ describe('ConsumptionProvidersPageComponent', () => {
       to: '2026-09-30',
       includeNonAi: false,
       page: 0,
-      size: 10,
+      size: 20,
       q: '',
       sort: 'key-asc',
     });

@@ -16,9 +16,9 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AppDateTimePipe } from '../../../../core/format';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 import type { ModeratorRow, ModeratorStatus } from '../../data-access/cohort-moderators.store';
-import { COMMUNITY_TABLE_PAGE_SIZES } from '../../data-access/community.models';
 
 /** Column and direction the table header asked for. */
 export interface ModeratorsTableSort {
@@ -71,7 +71,7 @@ export class ModeratorsHistoryTableComponent {
   readonly page = input(0);
 
   /** Rows per page. */
-  readonly pageSize = input(10);
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
 
   /**
    * Students with an active assignment in the whole cohort, so a filter or another page that
@@ -93,11 +93,10 @@ export class ModeratorsHistoryTableComponent {
   /** Another page was picked in the pager. */
   readonly pageChange = output<number>();
 
-  /** Another page size was picked in the pager. */
+  /** Another rows-per-page choice was picked in the pager. */
   readonly pageSizeChange = output<number>();
 
-  /** Sizes the pager offers; the kit select takes a mutable array. */
-  protected readonly pageSizeOptions = [...COMMUNITY_TABLE_PAGE_SIZES];
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Same order as the other tabs: date, person, detail, status, more detail, reason, actions. */
   protected readonly columns = computed<GenericTableColumn[]>(() => {

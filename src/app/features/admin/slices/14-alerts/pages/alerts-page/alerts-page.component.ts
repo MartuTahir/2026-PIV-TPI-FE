@@ -23,6 +23,7 @@ import {
   GenericSubtitle,
 } from '@2026-p4-fe/ui';
 
+import { PAGE_SIZE, persistedPageSize } from '../../../../../../core/pagination';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -175,7 +176,7 @@ export class AlertsPageComponent {
     computed(() => this.canManageThresholds && this.thresholdsOpened()),
   );
   readonly alertQuery = signal<AlertPageQuery>(
-    { page: 0, size: 6, status: 'ACTIVE' },
+    { page: 0, size: CARDS_DEFAULT_PAGE_SIZE, status: 'ACTIVE' },
     {
       equal: (a, b) =>
         a.page === b.page &&
@@ -194,7 +195,7 @@ export class AlertsPageComponent {
   readonly activeCardsPageSize = signal<number>(CARDS_DEFAULT_PAGE_SIZE);
   readonly activeListPageSize = signal<number>(DEFAULT_PAGE_SIZE);
   readonly manualPage = signal(0);
-  readonly manualPageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  readonly manualPageSize = persistedPageSize(PAGE_SIZE.list, 'admin.alerts.manual');
   /**
    * Backend order of the manual history picked with a column arrow; none is newest first. It
    * starts over with the tab: the table is rebuilt when the tab comes back, and the kit cannot draw

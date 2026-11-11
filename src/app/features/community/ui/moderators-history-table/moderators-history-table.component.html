@@ -132,6 +132,7 @@
       [pageSize]="pageSize()"
       (pageSizeChange)="pageSizeChange.emit($event)"
       [pageSizeOptions]="pageSizeOptions"
+      allowCustomPageSize
       [total]="total()"
       [noun]="'community.moderators.table.noun' | t"
       [showingLabel]="'common.pagination.showing' | t"

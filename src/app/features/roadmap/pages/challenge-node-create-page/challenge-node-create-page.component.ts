@@ -1581,8 +1581,24 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /**
    * Whether the function control can be offered at all. Both halves taken means the language fits
    * nowhere in this composition, so the control would be dead: the row keeps its badge instead.
+   * A language picked alone gets it only while the backend asks the question or resolved with a function
+   * (standalone JavaScript): TypeScript alone resolves as it is, and the backend refuses a function sent
+   * with it, so its row keeps the badge.
+   * Once the author has answered, the control stays while the backend judges that answer. A new request drops
+   * the previous resolution, so asking alone would unmount the control, and the focus with it, until the reply
+   * arrives, and for good if the request fails.
+   * The store reads a function as chosen only for a standalone JavaScript pick, so a function kept from
+   * an old draft of a TypeScript pick never counts here and never brings the control back.
    */
-  readonly offersFunctionChoice = computed(() => this.form.selection.functionBlocks().length < 2);
+  readonly offersFunctionChoice = computed(() => {
+    const selection = this.form.selection;
+    if (selection.functionBlocks().length >= 2) return false;
+    return (
+      selection.selection().length !== 1 ||
+      selection.asksFunction() ||
+      selection.chosenFunction() !== null
+    );
+  });
   /**
    * Technologies that answer what the backend asked (the backend a frontend needs), each offered
    * as one short action. Any other question is only explained by the state.

@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { PAGE_SIZE, persistPageSize, readPersistedPageSize } from '../../../core/pagination';
 import {
   isParticipantActive,
   type CohortParticipant,
@@ -34,7 +35,7 @@ export type ModeratorField = 'student' | 'expiresAt' | 'reason' | 'revocationRea
 export type ModeratorFieldErrors = Partial<Record<ModeratorField, string>>;
 
 /** Assignments per page of the history, like the reports and the audit. */
-export const MODERATORS_PAGE_SIZE = 10;
+export const MODERATORS_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /** Students per request: only the first page is read, the rest is reached by searching. */
 const STUDENTS_PAGE_SIZE = 20;
@@ -66,7 +67,7 @@ export class CohortModeratorsStore {
   private readonly assignments = signal<readonly CohortModerator[]>([]);
   private readonly query = signal<ModeratorQuery>({
     page: 0,
-    size: MODERATORS_PAGE_SIZE,
+    size: readPersistedPageSize(MODERATORS_PAGE_SIZE, 'community.moderators'),
     sort: 'ASSIGNED_AT',
     direction: 'DESC',
   });
@@ -251,6 +252,7 @@ export class CohortModeratorsStore {
   /** Changes how many assignments a page holds, from the first page; the active size is a no-op. */
   setPageSize(size: number): void {
     if (size === untracked(this.query).size) return;
+    persistPageSize(size, MODERATORS_PAGE_SIZE, 'community.moderators');
     this.requery({ size, page: 0 });
   }
 

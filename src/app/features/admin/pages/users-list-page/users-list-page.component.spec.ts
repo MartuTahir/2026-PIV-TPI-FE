@@ -373,9 +373,16 @@ describe('UsersListPageComponent', () => {
       expect(summary()).toBe('Mostrando 1–20 de 25 usuarios');
     });
 
-    it('ignores a size that is not one of the options', async () => {
+    it('accepts a typed size like 7', async () => {
       await load(buildUsers(25));
       fixture.componentRef.setInput('size', '7');
+      await fixture.whenStable();
+      expect(rows().length).toBe(7);
+    });
+
+    it.each(['0', '101', '2.5', 'abc'])('ignores the invalid size %s', async size => {
+      await load(buildUsers(25));
+      fixture.componentRef.setInput('size', size);
       await fixture.whenStable();
       expect(rows().length).toBe(10);
     });

@@ -34,6 +34,7 @@ import {
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ExportService } from '../../../../../core/services/export.service';
 import {
@@ -113,6 +114,18 @@ const ANY_VALUE = 'ALL';
   styleUrl: './question-import-page.component.css',
 })
 export class QuestionImportPageComponent {
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+  /** Rows per page of the duplicates table. */
+  protected readonly duplicatesPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'challenges.questionImport.duplicates',
+  );
+  /** Rows per page of the errors table. */
+  protected readonly errorsPageSize = persistedPageSize(
+    PAGE_SIZE.list,
+    'challenges.questionImport.errors',
+  );
+
   private readonly imports = inject(QuestionFileImportService);
   private readonly exports = inject(QuestionFileExportService);
   private readonly bank = inject(TheoryBankService);

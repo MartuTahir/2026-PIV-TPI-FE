@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { persistedPageSize } from '../../../core/pagination';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 import {
@@ -24,7 +25,7 @@ export class ModerationAuditStore {
   readonly page = signal(0);
 
   /** Records per page. */
-  readonly pageSize = signal(MODERATION_AUDIT_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(MODERATION_AUDIT_PAGE_SIZE, 'community.moderation.audit');
 
   /** Action filter; null when no filter is active. */
   readonly action = signal<string | null>(null);

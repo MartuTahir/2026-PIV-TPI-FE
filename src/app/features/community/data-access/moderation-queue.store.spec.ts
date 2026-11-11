@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
+import { PAGE_SIZE } from '../../../core/pagination';
 import type { CohortMe, ReportItem, ReportPage, ReportPageQuery } from './community.models';
 import { ModerationQueueStore } from './moderation-queue.store';
 
@@ -127,6 +128,7 @@ describe('ModerationQueueStore', () => {
   };
 
   beforeEach(() => {
+    localStorage.clear();
     pageResource = fakeResource<ReportPage>();
     pageQuery = computed(() => undefined);
   });
@@ -202,8 +204,8 @@ describe('ModerationQueueStore', () => {
       communityStore.setMe(me());
       store.selectPage(2);
 
-      // The last report of page 3 was resolved: 20 remain, which fill pages 1 and 2.
-      pageResource.set(page([], 20));
+      // The last report of page 3 was resolved: 40 remain, which fill pages 1 and 2.
+      pageResource.set(page([], 40));
       TestBed.tick();
 
       expect(store.page()).toBe(1);
@@ -354,6 +356,22 @@ describe('ModerationQueueStore', () => {
     });
   });
 
+  describe('setPageSize', () => {
+    it('asks for the new size from the first page', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(50);
+
+      expect(store.pageSize()).toBe(50);
+      expect(store.page()).toBe(0);
+      expect(pageQuery()?.page).toBe(0);
+      expect(pageQuery()?.size).toBe(50);
+    });
+  });
+
   describe('selectStatus', () => {
     it('switches the tab and returns to the first page', () => {
       const store = load();
@@ -407,12 +425,12 @@ describe('ModerationQueueStore', () => {
       communityStore.setMe(me());
       store.selectPage(3);
 
-      store.setPageSize(20);
+      store.setPageSize(50);
 
-      expect(store.pageSize()).toBe(20);
+      expect(store.pageSize()).toBe(50);
       expect(store.page()).toBe(0);
       expect(pageQuery()?.page).toBe(0);
-      expect(pageQuery()?.size).toBe(20);
+      expect(pageQuery()?.size).toBe(50);
     });
 
     it('ignores the size already active, so the tray keeps its page', () => {
@@ -421,11 +439,11 @@ describe('ModerationQueueStore', () => {
       communityStore.setMe(me());
       store.selectPage(3);
 
-      store.setPageSize(10);
+      store.setPageSize(PAGE_SIZE.dense);
 
       expect(store.page()).toBe(3);
       expect(pageQuery()?.page).toBe(3);
-      expect(pageQuery()?.size).toBe(10);
+      expect(pageQuery()?.size).toBe(PAGE_SIZE.dense);
     });
   });
 

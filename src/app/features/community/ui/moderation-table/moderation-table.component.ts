@@ -26,6 +26,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE } from '../../../../core/pagination';
 import type { ReportItem, ReportStatus } from '../../data-access/community.models';
 import {
   contentAction,
@@ -109,6 +110,7 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
         rowKey="id"
         [caption]="caption()"
         [searchable]="false"
+        [pageSize]="pageSize()"
         [emptyCell]="notAvailable()"
         [expandToggle]="true"
         [singleExpand]="true"
@@ -231,6 +233,12 @@ export class ModerationTableComponent {
 
   /** Whether the page is still loading and there is nothing to show yet. */
   readonly loading = input(false);
+
+  /**
+   * Reports per page of the tray. The pager under the table owns the choice; the table only
+   * needs the size so it never splits the page it was given into pages of its own.
+   */
+  readonly pageSize = input<number>(PAGE_SIZE.dense);
 
   /** Whether the reader may run decisions; a graded community takes no writes. */
   readonly canDecide = input(true);
