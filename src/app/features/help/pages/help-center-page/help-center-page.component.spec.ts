@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+import { HELP_FROM_MANUAL } from '../../data-access/help-source.config';
 import { HelpCenterPageComponent } from './help-center-page.component';
 
 /** Lets the router settle on any URL, so a test can put the page inside an organization. */
@@ -35,6 +36,7 @@ describe('HelpCenterPageComponent', () => {
       providers: [
         provideRouter([{ path: '**', component: AnyPageComponent }]),
         provideSpanishI18n(),
+        { provide: HELP_FROM_MANUAL, useValue: false },
         {
           provide: ActivatedRoute,
           useValue: { queryParamMap: params, snapshot: { queryParamMap: params.value } },
@@ -84,7 +86,7 @@ describe('HelpCenterPageComponent', () => {
     render();
     expect(search.value).toBe('');
     expect(fixture.componentInstance.filters()).toEqual({});
-    expect(host().querySelectorAll('.tasks li')).toHaveLength(3);
+    expect(host().querySelectorAll('.tasks li')).toHaveLength(7);
   });
 
   it('lists the tasks under the title of their category, in catalog order', () => {
@@ -101,13 +103,15 @@ describe('HelpCenterPageComponent', () => {
     // WHEN
     render();
 
-    // THEN: each title is followed by its own list
-    const groups = Array.from(host().querySelectorAll('.task-group'));
-    expect(groups.map(group => group.querySelector('h3')?.textContent?.trim())).toEqual([
+    // THEN: one chapter per category, in catalog order, each with its own list
+    expect(fixture.componentInstance.chapters().map(chapter => chapter.title)).toEqual([
       'Cursos y contenido',
       'Alumnos',
       'Desafíos',
+      'Comunidad',
     ]);
+    const groups = Array.from(host().querySelectorAll('.task-group'));
+    expect(groups).toHaveLength(4);
     expect(groups[2].querySelector('.tasks')?.textContent).toContain('Cómo crear un desafío');
   });
 
@@ -124,6 +128,54 @@ describe('HelpCenterPageComponent', () => {
     expect(fixture.componentInstance.filterGroups()[0].options.map(option => option.label)).toEqual(
       ['Desafíos', 'Resumen y monitoreo'],
     );
+  });
+
+  describe('chapters and layouts', () => {
+    const grantMany = (): void =>
+      grants.set(
+        new Set([
+          'authorChallenges',
+          'listOwnCohorts',
+          'readCourseContent',
+          'configureCohortParameters',
+        ]),
+      );
+
+    it('shows the list layout by default and cards on request', () => {
+      grantMany();
+      render();
+      expect(host().querySelector('.tasks')).not.toBeNull();
+      expect(host().querySelector('generic-card')).toBeNull();
+      fixture.componentInstance.layout.set('cards');
+      render();
+      expect(host().querySelector('generic-card')).not.toBeNull();
+      expect(host().querySelector('.tasks')).toBeNull();
+    });
+
+    it('collapses and expands every chapter', () => {
+      grantMany();
+      render();
+      expect(fixture.componentInstance.openChapterKeys().size).toBe(4);
+      button('Contraer todo').click();
+      render();
+      expect(fixture.componentInstance.openChapterKeys().size).toBe(0);
+      button('Expandir todo').click();
+      render();
+      expect(fixture.componentInstance.openChapterKeys().size).toBe(4);
+    });
+
+    it('opens a closed chapter that has a match while searching, and restores it afterwards', () => {
+      grantMany();
+      render();
+      fixture.componentInstance.toggleChapter({ key: 'challenges', open: false });
+      expect(fixture.componentInstance.openChapterKeys().has('challenges')).toBe(false);
+      fixture.componentInstance.query.set('desafio');
+      expect(fixture.componentInstance.openChapterKeys().has('challenges')).toBe(true);
+      // A toggle while searching is not the person's choice: it must not be remembered
+      fixture.componentInstance.toggleChapter({ key: 'challenges', open: true });
+      fixture.componentInstance.query.set('');
+      expect(fixture.componentInstance.openChapterKeys().has('challenges')).toBe(false);
+    });
   });
 
   it('shows an unavailable state for an unknown or unauthorized article', () => {
@@ -187,7 +239,7 @@ describe('HelpCenterPageComponent', () => {
 
     // THEN
     const results = Array.from(host().querySelectorAll('.tasks li')).map(li =>
-      li.textContent?.trim(),
+      li.querySelector('.title')?.textContent?.trim(),
     );
     expect(results).toEqual(['Parámetros']);
   });

@@ -272,4 +272,8 @@ export const API = {
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,
+  // Help center: the manual of the person's audience, read-only (`llm-service /api/llm/v1/help/features`).
+  helpFeatures: `${API_BASE}/api/llm/v1/help/features`,
+  helpFeature: (number: string) =>
+    `${API_BASE}/api/llm/v1/help/features/${encodeURIComponent(number)}`,
 } as const;

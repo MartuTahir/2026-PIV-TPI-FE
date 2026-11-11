@@ -21,19 +21,30 @@ import {
   GenericFilter,
   GenericFilterGroup,
   GenericFilterSelection,
+  GenericBadge,
   GenericIcon,
   GenericSearchField,
   GenericSegmented,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { errorStatus } from '../../../../core/http/user-error-message';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ViewToggleKeysDirective } from '../../../../core/ui/view-toggle-keys/view-toggle-keys.directive';
 import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 
+import { HelpManualService } from '../../data-access/help-manual.service';
+import { helpScreenRoute } from '../../data-access/help-screen-routes';
+import { resolveHelpScreenPath } from '../../data-access/resolve-help-screen-path';
+import { HELP_FROM_MANUAL } from '../../data-access/help-source.config';
 import {
   availableHelpGuides,
   guideAreas,
@@ -41,6 +52,12 @@ import {
   HelpGuide,
   normalizeHelpSearch,
 } from '../../data-access/help-guides';
+import {
+  HelpChapterToggle,
+  HelpChapterView,
+  HelpGuideListComponent,
+} from '../../ui/help-guide-list/help-guide-list.component';
+import { HelpArticleComponent } from '../../ui/help-article/help-article.component';
 import { HelpPreviewComponent } from '../../ui/help-preview/help-preview.component';
 
 /** Key of the category group in the filter of the bar. */
@@ -52,15 +69,22 @@ const CATEGORY_FILTER = 'category';
     NgTemplateOutlet,
     RouterLink,
     GenericButton,
+    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
+    GenericSkeleton,
     GenericDataList,
     GenericEmptyState,
     GenericFilter,
     GenericIcon,
     GenericSearchField,
     GenericSegmented,
+    GenericViewToggle,
     TPipe,
+    ViewToggleKeysDirective,
+    HelpGuideListComponent,
+    HelpArticleComponent,
+    ErrorStateComponent,
     HelpPreviewComponent,
     ListFilterBarComponent,
   ],
@@ -73,6 +97,7 @@ export class HelpCenterPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly manual = inject(HelpManualService);
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
@@ -132,10 +157,15 @@ export class HelpCenterPageComponent {
     {
       key: CATEGORY_FILTER,
       label: this.i18n.t('helpCenter.filters.category'),
-      options: this.categories().map(category => ({
-        value: category,
-        label: this.i18n.t(`helpCenter.categories.${category}.title`),
-      })),
+      options: this.manualMode
+        ? (this.manualIndex.value()?.groups ?? []).map(group => ({
+            value: String(group.number),
+            label: group.title,
+          }))
+        : this.categories().map(category => ({
+            value: category,
+            label: this.i18n.t(`helpCenter.categories.${category}.title`),
+          })),
     },
   ]);
   /** Search and each selected category count as one active filter of the bar. */
@@ -205,6 +235,102 @@ export class HelpCenterPageComponent {
       .filter(group => group.guides.length > 0),
   );
 
+  /** How the guides are shown; the list reads better for a long manual. */
+  readonly layout = signal<ViewMode>('list');
+  /** Chapters the person closed. Searching never writes here, so clearing the search restores it. */
+  private readonly closedChapters = signal<ReadonlySet<string>>(new Set());
+  /** The chapters as the list draws them: title, and each guide with its purpose. */
+  private readonly localChapters = computed<readonly HelpChapterView[]>(() =>
+    this.resultGroups().map(group => ({
+      key: group.category,
+      title: this.i18n.t(`helpCenter.categories.${group.category}.title`),
+      guides: group.guides.map(guide => ({
+        id: guide.id,
+        number: null,
+        title: this.i18n.t(`helpCenter.guides.${guide.id}.title`),
+        purpose: this.i18n.t(`helpCenter.guides.${guide.id}.goal`),
+      })),
+    })),
+  );
+  /** True when the guides come from the manual of the audience instead of the hand-written ones. */
+  readonly manualMode = inject(HELP_FROM_MANUAL);
+  private readonly manualIndex = this.manual.index();
+  readonly manualDetail = this.manual.detail(() => this.articleId());
+  readonly manualInfo = computed(() => this.manualIndex.value()?.manual ?? null);
+  /** What the manual list is doing: the page tells every failure itself, never the toast. */
+  readonly manualState = computed<'loading' | 'ready' | 'empty' | 'forbidden' | 'failed'>(() => {
+    const index = this.manualIndex;
+    if (index.error()) return errorStatus(index.error()) === 403 ? 'forbidden' : 'failed';
+    if (index.isLoading() && !index.hasValue()) return 'loading';
+    return index.value()?.manual ? 'ready' : 'empty';
+  });
+  readonly manualArticleState = computed<'loading' | 'ready' | 'notFound' | 'forbidden' | 'failed'>(
+    () => {
+      const detail = this.manualDetail;
+      if (detail.error()) {
+        const status = errorStatus(detail.error());
+        return status === 404 ? 'notFound' : status === 403 ? 'forbidden' : 'failed';
+      }
+      return detail.hasValue() ? 'ready' : 'loading';
+    },
+  );
+  /** Route of the screen the open manual guide describes, inside the organization of the URL. */
+  readonly manualScreenPath = computed(() => {
+    const detail = this.manualDetail.value();
+    // The backend's route first; the local table only while it does not send one.
+    const route = detail
+      ? (resolveHelpScreenPath(detail.route) ??
+        helpScreenRoute(detail.manual.audience, detail.number))
+      : null;
+    return route ? this.screenPath(route) : null;
+  });
+  /** The guides' text comes from the manual, in Spanish only. */
+  readonly spanishOnly = computed(() => this.manualMode && this.i18n.lang() !== 'es');
+  private readonly manualChapters = computed<readonly HelpChapterView[]>(() => {
+    const query = normalizeHelpSearch(this.query());
+    const selected = this.selectedCategories();
+    return (this.manualIndex.value()?.groups ?? [])
+      .filter(group => !selected.length || selected.includes(String(group.number)))
+      .map(group => ({
+        key: String(group.number),
+        title: group.title,
+        guides: group.features
+          .filter(feature =>
+            normalizeHelpSearch(
+              `${feature.number} ${feature.title} ${feature.purpose} ${group.title}`,
+            ).includes(query),
+          )
+          .map(feature => ({
+            id: feature.number,
+            number: feature.number,
+            title: feature.title,
+            purpose: feature.purpose,
+          })),
+      }))
+      .filter(chapter => chapter.guides.length > 0);
+  });
+  readonly chapters = computed<readonly HelpChapterView[]>(() =>
+    this.manualMode ? this.manualChapters() : this.localChapters(),
+  );
+  /** Guides the list shows after search and filters. */
+  readonly visibleCount = computed(() =>
+    this.chapters().reduce((total, chapter) => total + chapter.guides.length, 0),
+  );
+  readonly hasContent = computed(() =>
+    this.manualMode ? this.manualState() === 'ready' : this.guides().length > 0,
+  );
+
+  /** A search shows every chapter that has a match, even one the person had closed. */
+  readonly openChapterKeys = computed<ReadonlySet<string>>(() => {
+    const searching = this.query().trim() !== '';
+    const closed = this.closedChapters();
+    return new Set(
+      this.chapters()
+        .map(chapter => chapter.key)
+        .filter(key => searching || !closed.has(key)),
+    );
+  });
+
   constructor() {
     afterRenderEffect(() => {
       const article = this.articleId();
@@ -224,6 +350,30 @@ export class HelpCenterPageComponent {
   /** Route of the screen a guide explains, inside the organization of the URL when there is one. */
   screenPath(route: string): string {
     return scopeOrganizationPath(organizationPathPrefix(this.router.url), route);
+  }
+
+  toggleChapter(change: HelpChapterToggle): void {
+    // While searching every chapter with matches stays open, so a toggle is not the person's choice.
+    if (this.query().trim()) return;
+    this.closedChapters.update(closed => {
+      const next = new Set(closed);
+      if (change.open) next.delete(change.key);
+      else next.add(change.key);
+      return next;
+    });
+  }
+
+  expandAll(): void {
+    this.closedChapters.set(new Set());
+  }
+
+  collapseAll(): void {
+    this.closedChapters.set(new Set(this.chapters().map(chapter => chapter.key)));
+  }
+
+  reloadManual(): void {
+    this.manualIndex.reload();
+    this.manualDetail.reload();
   }
 
   clearFilters(): void {

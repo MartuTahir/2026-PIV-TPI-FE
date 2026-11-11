@@ -56,6 +56,7 @@ import { registerCommunityMock } from './community-api.mjs';
 import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
 import { registerTheoryAttemptResultMock } from './theory-attempt-result-api.mjs';
 import { registerProfessorDemoMock } from './professor-demo-api.mjs';
+import { registerHelpManualMock } from './help-manual-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -1043,6 +1044,8 @@ await loadDb();
 
 // Before every other cohort route: Express keeps the first match (see professor-demo-api.mjs).
 if (PROFESSOR_MOCK) registerProfessorDemoMock(app, { requireSession, db });
+// Help Center: the structured manual of llm-service (see help-manual-api.mjs).
+registerHelpManualMock(app, { requireSession });
 
 // --- Cohort membership of an organization session (development fixtures) ---------
 // Registered before the community mock, whose `/membership` answers STUDENT for everyone. Only an

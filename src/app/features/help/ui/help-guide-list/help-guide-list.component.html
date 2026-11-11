@@ -1,0 +1,55 @@
+@for (chapter of chapters(); track chapter.key) {
+  <generic-disclosure
+    class="task-group"
+    titleVariant="heading"
+    [title]="chapter.title"
+    [count]="chapter.guides.length"
+    [open]="openKeys().has(chapter.key)"
+    (openChange)="chapterToggled.emit({ key: chapter.key, open: $event })"
+  >
+    @if (layout() === 'cards') {
+      <ul class="cards">
+        @for (guide of chapter.guides; track guide.id) {
+          <li>
+            <generic-card>
+              <a
+                class="guide-link"
+                [routerLink]="[]"
+                [queryParams]="{ article: guide.id }"
+                queryParamsHandling="merge"
+              >
+                @if (guide.number) {
+                  <span class="number">{{ guide.number }}</span>
+                }
+                <span class="title">{{ guide.title }}</span>
+              </a>
+              <p class="purpose">{{ guide.purpose }}</p>
+            </generic-card>
+          </li>
+        }
+      </ul>
+    } @else {
+      <ul class="tasks">
+        @for (guide of chapter.guides; track guide.id) {
+          <li>
+            <a
+              class="guide-link"
+              [routerLink]="[]"
+              [queryParams]="{ article: guide.id }"
+              queryParamsHandling="merge"
+            >
+              @if (guide.number) {
+                <span class="number">{{ guide.number }}</span>
+              }
+              <span class="text">
+                <span class="title">{{ guide.title }}</span>
+                <span class="purpose">{{ guide.purpose }}</span>
+              </span>
+              <generic-icon name="chevron" [size]="20" />
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </generic-disclosure>
+}

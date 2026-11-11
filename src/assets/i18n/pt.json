@@ -39840,6 +39840,52 @@
           }
         }
       }
+    },
+    "expandAll": "Expandir tudo",
+    "collapseAll": "Recolher tudo",
+    "view": {
+      "group": "Como ver os guias",
+      "cards": "Cartões",
+      "cardsTitle": "Ver os guias como cartões",
+      "list": "Lista",
+      "listTitle": "Ver os guias como lista"
+    },
+    "manual": {
+      "purpose": "Para que serve.",
+      "openScreen": "Abrir a tela",
+      "related": "Guias relacionados",
+      "source": "Fonte: Manual de {{ audience }}, seção {{ number }}.",
+      "index": "Neste guia",
+      "ask": "Pergunte ao assistente",
+      "limits": "Limites e reversibilidade",
+      "spanishOnly": "Este guia está disponível apenas em espanhol.",
+      "blocks": {
+        "LOGICA": "Como funciona",
+        "UBICACION": "Onde encontrar",
+        "PROCEDIMIENTO": "Passo a passo",
+        "RESULTADO": "O que esperar",
+        "ERRORES": "Erros comuns, limites e reversibilidade"
+      },
+      "audience": {
+        "STUDENT": "alunos",
+        "PROFESSOR": "professores",
+        "GESTOR": "gestores",
+        "ADMIN": "administradores"
+      },
+      "audienceBadge": "Manual de {{ audience }}",
+      "version": "Versão {{ version }}",
+      "states": {
+        "loadingTitle": "Carregando os guias",
+        "forbiddenTitle": "Você não tem acesso a este manual",
+        "forbiddenBody": "Sua conta não tem um manual de ajuda atribuído.",
+        "failedTitle": "Não foi possível carregar os guias",
+        "failedBody": "Verifique sua conexão e tente de novo.",
+        "retry": "Tentar de novo",
+        "noManualTitle": "Ainda não há manual para o seu perfil",
+        "noManualBody": "Quando for publicado, seus guias aparecerão aqui.",
+        "notFoundTitle": "Não encontramos esse guia",
+        "notFoundBody": "O manual pode ter sido atualizado e o link pode ter mudado."
+      }
     }
   }
 }
