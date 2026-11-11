@@ -331,14 +331,19 @@ describe('StaffEconomyPageComponent', () => {
     });
 
     describe('with more students than one query takes', () => {
-      /** A roster of `count` students who all match "ana". */
+      /**
+       * Netty's default for the request line, which the gateway keeps; the method, the spaces and
+       * the protocol (`GET … HTTP/1.1`) take part of it.
+       */
+      const GATEWAY_INITIAL_LINE = 4096 - 'GET  HTTP/1.1'.length;
+      /** A roster of `count` students who all match "ana", with ids as long as real UUIDs. */
       const rosterOf =
         (count: number) =>
         (url: string): object | undefined =>
           url.endsWith('/participants')
             ? {
                 content: Array.from({ length: count }, (_, i) => ({
-                  userId: `s${i}`,
+                  userId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
                   fullName: `Ana ${i}`,
                   studentNumber: null,
                 })),
@@ -354,20 +359,32 @@ describe('StaffEconomyPageComponent', () => {
           .queryAll(By.directive(GenericCallout))
           .map(callout => (callout.componentInstance as GenericCallout).title());
       const cutNotice = 'accounting.staffEconomy.searchCut 75';
-
-      it('asks for 75 of them and says the search was cut at 75', async () => {
-        await answer(rosterOf(76));
-        await search('ana');
+      /** The last page of movements asked for, still waiting for its answer. */
+      function lastMovements(): TestRequest {
         const asked = http.match(r => r.url.endsWith('/economy/movements'));
         expect(asked.length).toBeGreaterThan(0);
-        const ids = asked[asked.length - 1].request.params.getAll('student_id') ?? [];
-        expect(ids.length).toBe(75);
+        return asked[asked.length - 1];
+      }
+
+      it('asks for 75 of them, within the line the gateway takes, and says the search was cut', async () => {
+        await answer(rosterOf(76));
+        await search('ana');
+        const request = lastMovements().request;
+        expect((request.params.getAll('student_id') ?? []).length).toBe(75);
+        expect(request.urlWithParams.length).toBeLessThanOrEqual(GATEWAY_INITIAL_LINE);
         expect(notices()).toContain(cutNotice);
       });
 
-      it('says nothing when exactly 75 match', async () => {
+      it('says nothing when exactly 75 match, and asks for all of them', async () => {
         await answer(rosterOf(75));
         await search('ana');
+        expect((lastMovements().request.params.getAll('student_id') ?? []).length).toBe(75);
+        expect(notices()).not.toContain(cutNotice);
+      });
+
+      it('says nothing without a search, however big the roster', async () => {
+        await answer(rosterOf(76));
+        expect(host().querySelector('.list')).not.toBeNull();
         expect(notices()).not.toContain(cutNotice);
       });
     });

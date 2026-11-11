@@ -391,9 +391,14 @@ export class StaffEconomyPageComponent {
     () => !!this.roster.error() && !!this.applied().search.trim(),
   );
 
-  /** More students match than the endpoint takes, so the list leaves some of them out. */
+  /**
+   * More students match than the endpoint takes, so the list leaves some of them out. Only with a
+   * search: an empty term matches the whole roster, but then the list is not filtered by student.
+   */
   protected readonly searchCut = computed(
-    () => matchingStudents(this.students(), this.applied().search).length > MAX_STUDENT_IDS,
+    () =>
+      this.studentIds() !== undefined &&
+      matchingStudents(this.students(), this.applied().search).length > MAX_STUDENT_IDS,
   );
 
   // --- Movements ---
