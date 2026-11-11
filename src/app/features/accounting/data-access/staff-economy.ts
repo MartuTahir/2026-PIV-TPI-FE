@@ -495,7 +495,8 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
 }
 
 /**
- * Most students one query asks for. The endpoint takes 100 (`CourseMovementsQuery.MAX_STUDENTS`),
+ * Most students one query asks for, in the movements and in the balances of a cohort. Both
+ * endpoints take 100 (`CourseMovementsQuery.MAX_STUDENTS` and the size of a page of balances),
  * but each id travels as a repeated `student_id` in the URL, and the gateway keeps Netty's default
  * initial line of 4 KB: 100 ids take about 4,800 characters, 75 about 3,600, which leaves room
  * for the path and the other parameters.
