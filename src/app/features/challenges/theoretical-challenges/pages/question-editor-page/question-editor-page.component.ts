@@ -245,6 +245,19 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.forms().find(candidate => candidate.type() === this.selectedType()),
   );
 
+  /** The banner shows a problem the form found before sending (not one the backend sent). */
+  private readonly localProblemShown = signal(false);
+
+  /** H-02: the banner of a problem found before sending goes as soon as the question is valid again. */
+  private readonly clearLocalProblem = effect(() => {
+    const form = this.form();
+    if (!this.localProblemShown() || !form) return;
+    if (form.isComplete() && form.validationError() === null) {
+      this.localProblemShown.set(false);
+      this.generalError.set(null);
+    }
+  });
+
   /** Where the steps of each type's form stand, as each form tells it. */
   private readonly stepsByType = signal<Partial<Record<TheoryItemType, FormSteps>>>({});
 
@@ -423,6 +436,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     if (this.isSaving()) return;
     this.fieldErrors.set({});
     this.generalError.set(null);
+    this.localProblemShown.set(false);
 
     const form = this.form();
     if (!form || this.isDeleting() || this.courseLoading()) return;
@@ -430,6 +444,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     if (!form.onLastStep()) return;
     const validationError = form.validationError();
     if (validationError) {
+      this.localProblemShown.set(true);
       this.showError(validationError);
       return;
     }

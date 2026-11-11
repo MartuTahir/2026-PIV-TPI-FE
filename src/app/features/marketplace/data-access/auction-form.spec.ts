@@ -58,6 +58,28 @@ describe('auction-form', () => {
     });
   });
 
+  it('leaves the lot icon out of the request until tpi-market stores it, and reads a stored one', () => {
+    // tpi-market rejects icon fields in a lot (400), so they are not sent: LOT_ICON_CHOICE_AVAILABLE.
+    const picked: AuctionFormValue = { ...shield, iconShape: 3, iconVariant: 'emerald' };
+    expect(toLaunchRequest(picked).lot).not.toHaveProperty('iconShape');
+    expect(toLaunchRequest(picked).lot).not.toHaveProperty('iconVariant');
+    expect(toAuctionPatch(picked, 1, false).lot).not.toHaveProperty('iconShape');
+    const form = formFromAuction({
+      id: 'a1',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      version: 1,
+      lot: {
+        templateId: 'shield',
+        itemType: 'SHIELD',
+        iconShape: 3,
+        iconVariant: 'emerald',
+        configuration: { charges: 1 },
+      },
+    });
+    expect(form).toMatchObject({ iconShape: 3, iconVariant: 'emerald' });
+  });
+
   it('sends the chosen exam eligibility for a shield auction', () => {
     expect(toLaunchRequest({ ...shield, usableInExams: false }).lot.configuration).toEqual({
       charges: 2,
@@ -91,9 +113,57 @@ describe('auction-form', () => {
           boostMode: 'PER_EXAM',
           attempts: 1,
           consumptionRule: 'CONSUME_ON_PASS_ONLY',
+          applicableChallenges: 'ALL',
+          usableInExams: true,
         },
       },
     });
+  });
+
+  it('sends where a booster applies and whether it works in exams', () => {
+    expect(
+      toLaunchRequest({
+        ...emptyAuctionForm(),
+        templateId: 'boost_coins',
+        itemType: 'BOOST_COINS',
+        multiplier: '2',
+        boostMode: 'TTL',
+        boostDuration: '60',
+        applies: 'PRACTICAL_ONLY',
+        usableInExams: false,
+        closes: closesIn(120),
+      }).lot.configuration,
+    ).toEqual({
+      multiplier: 2,
+      boostMode: 'TTL',
+      durationMinutes: 60,
+      applicableChallenges: 'PRACTICAL_ONLY',
+      usableInExams: false,
+    });
+  });
+
+  it('reads back where a saved booster lot applies and its exam flag', () => {
+    const form = formFromAuction({
+      id: 'a2',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      durationMinutes: 1440,
+      lot: {
+        templateId: 'boost_xp',
+        itemType: 'BOOST_XP',
+        configuration: {
+          multiplier: 1.5,
+          boostMode: 'PER_EXAM',
+          attempts: 2,
+          consumptionRule: 'ALWAYS_CONSUME',
+          applicableChallenges: 'THEORETICAL_ONLY',
+          usableInExams: false,
+        },
+      },
+    });
+
+    expect(form.applies).toBe('THEORETICAL_ONLY');
+    expect(form.usableInExams).toBe(false);
   });
 
   it('checks each step: template, mechanics, rules and opening', () => {

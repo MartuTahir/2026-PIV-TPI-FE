@@ -16,6 +16,7 @@ import {
   GenericIcon,
   GenericItemIcon,
   type GenericIconName,
+  type ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -48,6 +49,8 @@ interface SummaryRow {
 
 interface SummaryCard {
   key: 'coins' | 'lives' | 'items' | 'catalog';
+  /** The game sprite beside the title: a coin, a heart, a shield or a potion. */
+  art: ItemKind;
   title: string;
   help?: HelpTopic;
   rows: SummaryRow[];
@@ -107,6 +110,7 @@ export class StaffEconomySummaryComponent {
     return [
       {
         key: 'coins',
+        art: 'coin',
         title: this.i18n.t('accounting.movements.resources.coins'),
         filter: 'coins',
         link: text('seeCoins'),
@@ -124,6 +128,7 @@ export class StaffEconomySummaryComponent {
       },
       {
         key: 'lives',
+        art: 'heart',
         title: this.i18n.t('accounting.movements.resources.lives'),
         filter: 'lives',
         link: text('seeLives'),
@@ -139,6 +144,7 @@ export class StaffEconomySummaryComponent {
       },
       {
         key: 'items',
+        art: 'shield',
         title: this.i18n.t('accounting.movements.resources.items'),
         help: help.items,
         filter: 'items',
@@ -154,6 +160,7 @@ export class StaffEconomySummaryComponent {
       },
       {
         key: 'catalog',
+        art: 'xp-boost',
         title: this.i18n.t('marketplace.professor.catalogHelp.catalog.title'),
         help: MARKET_CATALOG_HELP_TOPICS.catalog,
         filter: 'purchase',

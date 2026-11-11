@@ -54,28 +54,37 @@ describe('KeyFundsTableComponent', () => {
   });
 
   it('keys_beyondTheFirstPage_areListedOnTheNextOne', () => {
-    const many = Array.from({ length: 12 }, (_, n) => ({
+    const many = Array.from({ length: 22 }, (_, n) => ({
       ...GROQ_A,
       credentialId: `k${String(n).padStart(2, '0')}`,
       displayName: `Key ${String(n).padStart(2, '0')}`,
     }));
-    const host = render(many);
+    const host = render(many.slice(0, 20));
+    fixture.componentRef.setInput('total', many.length);
+    fixture.detectChanges();
 
-    expect(host.querySelectorAll('.row:not(.head)').length).toBe(10);
-    expect(host.textContent).not.toContain('Key 11');
-    expect(host.textContent?.replace(/\s+/g, ' ')).toMatch(/Mostrando 1–10 de 12 keys/);
+    expect(host.querySelectorAll('.row:not(.head)').length).toBe(20);
+    expect(host.textContent).not.toContain('Key 21');
+    expect(host.textContent?.replace(/\s+/g, ' ')).toMatch(/Mostrando 1–20 de 22 keys/);
 
+    const requested: number[] = [];
+    fixture.componentInstance.pageChange.subscribe(page => requested.push(page));
     host.querySelector<HTMLButtonElement>('button[aria-label*="siguiente"]')?.click();
+    fixture.detectChanges();
+    expect(requested).toEqual([1]);
+
+    fixture.componentRef.setInput('items', many.slice(20));
+    fixture.componentRef.setInput('page', 1);
     fixture.detectChanges();
 
     expect(host.querySelectorAll('.row:not(.head)').length).toBe(2);
-    expect(host.textContent).toContain('Key 11');
+    expect(host.textContent).toContain('Key 21');
   });
 
-  it('rows_orderedByProviderThenByName', () => {
+  it('rows_keepTheServerOrdering', () => {
     render([GROQ_B, ANTHROPIC, GROQ_A]);
 
-    expect(fixture.componentInstance.rows().map(row => row.id)).toEqual(['z', 'a', 'b']);
+    expect(fixture.componentInstance.rows().map(row => row.id)).toEqual(['b', 'z', 'a']);
   });
 
   it('row_showsScopeAmountsAndTheLastLoad', () => {
@@ -83,7 +92,7 @@ describe('KeyFundsTableComponent', () => {
     const text = host.textContent?.replace(/\s+/g, ' ') ?? '';
 
     expect(text).toContain('Groq B');
-    expect(text).toContain('Global');
+    expect(text).toContain('De la organización');
     expect(text).toMatch(/US\$\s?7,50/);
     expect(text).toContain('25');
     expect(text).toMatch(/Recarga de US\$\s?10,00/);
@@ -144,13 +153,12 @@ describe('KeyFundsTableComponent', () => {
         button.textContent?.includes('Restante'),
       )!;
 
+    const sorts: string[] = [];
+    fixture.componentInstance.sortChange.subscribe(sort => sorts.push(sort));
     title().click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.rows().map(row => row.id)).toEqual(['a', 'z', 'b']);
-
+    fixture.componentRef.setInput('sort', 'remaining-asc');
     title().click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.rows().map(row => row.id)).toEqual(['z', 'b', 'a']);
+    expect(sorts).toEqual(['remaining-asc', 'remaining-desc']);
   });
 
   it('menu_offersAgregarAndCorregir', () => {

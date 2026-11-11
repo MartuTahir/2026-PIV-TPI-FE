@@ -552,8 +552,34 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect((block.componentInstance as { view: () => string }).view()).toBe('criteria');
     });
 
-    it('drops the criterion left blank: no problem, no change and nothing sent', () => {
+    it('starts the criteria step with the rubric text of the question as its description', () => {
       const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.openCriteria()).toEqual([
+        { key: '', name: '', description: 'Look at the example', weight: 100 },
+      ]);
+    });
+
+    it('cuts the rubric text it starts the criterion with to what the description takes', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: { rubric: 'a'.repeat(1200) },
+      });
+
+      go(fixture, 2);
+
+      expect(fixture.componentInstance.openCriteria()[0].description).toHaveLength(1000);
+    });
+
+    it('drops the criterion left blank: no problem, no change and nothing sent', () => {
+      const fixture = render('OPEN_ANSWER', {
+        ...aiOpenAnswer(),
+        aiCorrection: true,
+        criterion: null,
+      });
 
       go(fixture, 2);
       const form = fixture.componentInstance;

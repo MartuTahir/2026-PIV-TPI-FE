@@ -46,6 +46,7 @@ export interface AuctionLotConfiguration {
   readonly boostMode?: BoostMode | null;
   readonly durationMinutes?: number | null;
   readonly consumptionRule?: ConsumptionRule | null;
+  readonly livesGranted?: number | null;
 }
 
 /** Swagger `Lot`: the unit lot auctioned, frozen from a base template. */
@@ -140,6 +141,10 @@ export interface AuctionBoostTtlConfiguration {
   readonly multiplier?: number;
   readonly boostMode?: 'TTL';
   readonly durationMinutes?: number;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchBoostPerExamConfiguration`. */
@@ -148,6 +153,10 @@ export interface AuctionBoostPerExamConfiguration {
   readonly attempts?: number;
   readonly boostMode?: 'PER_EXAM';
   readonly consumptionRule?: ConsumptionRule;
+  /** Absent: tpi-market takes the template's. */
+  readonly applicableChallenges?: ApplicableChallenges;
+  /** Absent: tpi-market takes the template's. */
+  readonly usableInExams?: boolean;
 }
 
 /** Swagger `AuctionLaunchLot`: base template plus a strict override for this auction only. */
@@ -157,6 +166,9 @@ export interface AuctionLaunchLot {
   readonly name?: string;
   /** Up to 500 characters. */
   readonly description?: string;
+  /** Icon picked for a template lot; a lot from an offer keeps the offer's. */
+  readonly iconShape?: number;
+  readonly iconVariant?: string;
   readonly configuration?:
     AuctionShieldConfiguration | AuctionBoostTtlConfiguration | AuctionBoostPerExamConfiguration;
 }

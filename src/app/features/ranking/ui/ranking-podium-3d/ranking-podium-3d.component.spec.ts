@@ -166,9 +166,29 @@ describe('RankingPodium3dComponent', () => {
     render(STEPS);
 
     expect(el.querySelector('.podium3d-stage')?.getAttribute('aria-hidden')).toBe('true');
-    expect(el.querySelector('section')?.getAttribute('aria-label')).toBe(
-      'Podio 3D de los tres primeros puestos',
+    expect(el.querySelector('section')?.getAttribute('aria-label')).toBe('Podio 3D del ranking');
+  });
+
+  it('announces relative places without awarding medals to ranks outside the top three', () => {
+    render(
+      STEPS.map((step, i) => ({
+        ...step,
+        position: 86 + i,
+        label: `Student ${i}`,
+        others: 0,
+        medalKey: i === 1 ? 'ranking.page.you' : 'ranking.settings.previousPosition',
+      })),
     );
+    expect(el.querySelector('h2')?.textContent).toBe('Podio 3D del ranking');
+    expect(el.querySelectorAll('.podium3d-medal')).toHaveLength(0);
+    expect(el.querySelector('.podium3d-card.me')?.textContent).toContain('87.º puesto · Vos');
+  });
+
+  it('assigns medals by real position instead of pedestal slot', () => {
+    render(STEPS.map((step, i) => ({ ...step, position: i + 2, label: `Student ${i}` })));
+    expect(
+      [...el.querySelectorAll('.podium3d-medal')].map(item => item.textContent?.trim()),
+    ).toEqual(['🥈', '🥉']);
   });
 
   describe('scene', () => {

@@ -59,6 +59,8 @@ import { GoalContributionStatusComponent } from '../../ui/goal-contribution-stat
 import { AuctionTimeComponent } from '../../ui/auction-time/auction-time.component';
 import { GoalContributorsComponent } from '../../ui/goal-contributors/goal-contributors.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+import { resolveGoalBenefit } from '../../data-access/market-benefit';
+import { MarketBenefitComponent } from '../../ui/market-benefit/market-benefit.component';
 
 const STUDENT = 'marketplace.goals.student';
 
@@ -87,6 +89,7 @@ const STUDENT = 'marketplace.goals.student';
     GoalContributionFormComponent,
     GoalContributionStatusComponent,
     GoalContributorsComponent,
+    MarketBenefitComponent,
     MarketHeaderComponent,
     RouterLink,
     TPipe,
@@ -153,6 +156,11 @@ const STUDENT = 'marketplace.goals.student';
         <div class="detail" [attr.data-stage]="stage()">
           <generic-card class="info-card" padding="md" customTopAccentColor="var(--sem)">
             <div class="info-stack">
+              @if (benefit(); as b) {
+                <div class="benefit-section">
+                  <app-market-benefit [benefit]="b" layout="detail" [use3d]="true" />
+                </div>
+              }
               <div class="progress-head">
                 <strong class="percent tpi-num">{{ g.progressPercent }}%</strong>
                 <span class="amounts tpi-num">
@@ -414,6 +422,11 @@ export class GoalDetailStudentPageComponent {
       target: this.coins(g.targetAmount),
       percent: g.progressPercent,
     });
+  });
+
+  protected readonly benefit = computed(() => {
+    const g = this.goal();
+    return g ? resolveGoalBenefit(this.i18n, g) : null;
   });
 
   protected readonly listLink = computed(() => this.marketLink(this.courseId(), 'goals'));

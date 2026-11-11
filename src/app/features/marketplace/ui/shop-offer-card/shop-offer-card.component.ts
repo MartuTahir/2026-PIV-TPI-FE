@@ -14,6 +14,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view';
 import { ItemArtComponent } from '../item-art/item-art.component';
+import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
 
 /**
@@ -36,6 +37,7 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
     MarketItemCardComponent,
     TPipe,
     ItemArtComponent,
+    ItemIcon3dComponent,
   ],
   template: `
     <!-- With a discount: old price struck through, then the new price. -->
@@ -122,14 +124,23 @@ import { MarketItemCardComponent } from '../market-item-card/market-item-card.co
             (click)="onBuy()"
           ></button>
         }
-        <!-- Full-height category art keeps the original pixel sprite. -->
+        <!-- The item turns on the arcade stage, as in the cards view (MARKET_ART_3D). -->
         <div class="tpi-offer-art art">
-          <app-item-art
-            [kind]="offer().kind"
-            [tier]="offer().tier"
-            [color]="offer().variant"
-            [size]="40"
-          />
+          @if (art3d) {
+            <app-item-icon-3d
+              [kind]="offer().kind"
+              [tier]="offer().tier"
+              [variant]="offer().variant"
+              [size]="40"
+            />
+          } @else {
+            <app-item-art
+              [kind]="offer().kind"
+              [tier]="offer().tier"
+              [color]="offer().variant"
+              [size]="40"
+            />
+          }
         </div>
         <div class="tpi-offer-body">
           <div class="tpi-offer-meta">
@@ -269,6 +280,9 @@ export class ShopOfferCardComponent {
    */
   readonly livesRoom = input<number | null>(null);
   readonly buy = output();
+
+  /** Whether the row's art is the turning 3D item or the kit's sprite (see item-icon-3d). */
+  protected readonly art3d = MARKET_ART_3D;
 
   /** Why the offer cannot be bought, named by its `marketplace.shop` label key. */
   protected readonly blocked = computed(() => {

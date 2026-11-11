@@ -39,6 +39,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { formatInstant } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -139,7 +140,6 @@ const EXPORT_COLUMNS: readonly (keyof StaffExportRow & string)[] = [
 const EXPORT_DATE_TIME = 'yyyy-MM-dd HH:mm';
 
 /** Transactions per page, the standard of a list. */
-const PAGE_SIZE = 10;
 
 /** The last page of a server read that came back past its end; null for any other read. */
 const lastPageOf = (read: StaffMovementsRead | undefined): number | null =>
@@ -240,7 +240,8 @@ export class StaffEconomyPageComponent {
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   private readonly canView = computed(() => this.permissions.can('viewCohortEconomy'));
   private readonly course = computed(() => (this.canView() ? this.courseId() : undefined));
@@ -449,7 +450,7 @@ export class StaffEconomyPageComponent {
     () => {
       const base = this.baseQuery();
       if (!base) return undefined;
-      return this.serverPaged() ? { ...base, page: this.page(), size: PAGE_SIZE } : base;
+      return this.serverPaged() ? { ...base, page: this.page(), size: this.pageSize() } : base;
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
@@ -502,14 +503,14 @@ export class StaffEconomyPageComponent {
 
   /** The page shown; the last one when a reload left fewer pages than the one open. */
   protected readonly shownPage = computed(() =>
-    Math.min(this.page(), Math.max(Math.ceil(this.total() / PAGE_SIZE) - 1, 0)),
+    Math.min(this.page(), Math.max(Math.ceil(this.total() / this.pageSize()) - 1, 0)),
   );
 
   /** Transactions of the page shown: the server's page as it came, or a slice of the period. */
   private readonly ledger = computed(() => {
     if (this.lastPage()?.paged) return this.filtered();
-    const start = this.shownPage() * PAGE_SIZE;
-    return this.filtered().slice(start, start + PAGE_SIZE);
+    const start = this.shownPage() * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   /**
@@ -697,15 +698,15 @@ export class StaffEconomyPageComponent {
   );
 
   protected readonly historyShownPage = computed(() =>
-    Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / PAGE_SIZE) - 1, 0)),
+    Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / this.pageSize()) - 1, 0)),
   );
 
   /** Transactions of the page of the panel, one row each. */
   private readonly historyRows = computed<StaffMovementRow[]>(() => {
-    const start = this.historyShownPage() * PAGE_SIZE;
+    const start = this.historyShownPage() * this.pageSize();
     const sales = this.historySalesByOrder();
     return this.toRows(
-      this.historyFiltered().slice(start, start + PAGE_SIZE),
+      this.historyFiltered().slice(start, start + this.pageSize()),
       sales,
       chestOrdersOf(sales),
     );
@@ -807,6 +808,11 @@ export class StaffEconomyPageComponent {
   protected readonly adjustMode = signal<CoinAdjustmentMode>('credit');
   /** Students the panel opens with: the one of a history, or nobody. */
   protected readonly adjustPreselected = signal<readonly string[]>([]);
+  /**
+   * The adjustment came from the history of one student: it is for that student only, and the
+   * panel offers nobody else.
+   */
+  protected readonly adjustLocked = signal(false);
 
   /** Accounts of the course read while the panel is open: an adjustment only reaches active ones. */
   private readonly adjustAccountsCourse = computed(() =>
@@ -815,10 +821,17 @@ export class StaffEconomyPageComponent {
   protected readonly adjustAccounts = this.economy.activeAccountsResource(
     this.adjustAccountsCourse,
   );
-  /** The students the panel offers: participants of the course with an active account in it. */
+  /**
+   * The students the panel offers: participants of the course with an active account in it, and
+   * only the student of the history when the adjustment came from there.
+   */
   protected readonly adjustStudents = computed(() => {
     const active = valueOr(this.adjustAccounts, undefined);
-    return active ? this.students().filter(student => active.has(student.userId)) : [];
+    if (!active) return [];
+    const only = this.adjustLocked() ? new Set(this.adjustPreselected()) : null;
+    return this.students().filter(
+      student => active.has(student.userId) && (!only || only.has(student.userId)),
+    );
   });
   protected readonly adjustListLoading = computed(
     () => this.roster.isLoading() || this.adjustAccounts.isLoading(),
@@ -907,6 +920,13 @@ export class StaffEconomyPageComponent {
         this.challengeTitles.set(titles);
       });
     });
+  }
+
+  /** A new rows-per-page size restarts both pagers on their first page. */
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+    this.historyPage.set(0);
   }
 
   protected pickPeriod(value: string): void {
@@ -1059,30 +1079,24 @@ export class StaffEconomyPageComponent {
     this.exporter.exportToCsv(data, `${filePrefix}-${argentinaDay(new Date())}`, columns);
   }
 
-  protected reload(): void {
-    this.movements.reload();
-    this.summary.reload();
-    this.catalog.reload();
-    this.storeSales.reload();
-  }
-
-  protected openAdjust(preselected: readonly string[] = []): void {
+  protected openAdjust(preselected: readonly string[] = [], locked = false): void {
     // Every opening is a new adjustment: it starts empty and never reuses a past grant id.
     this.flow.reset();
     this.adjustMode.set('credit');
     this.adjustPreselected.set(preselected);
+    this.adjustLocked.set(locked);
     this.adjustOpen.set(true);
   }
 
   /**
-   * From the history of one student to the adjustment, with that student already picked. The
-   * history closes: one side panel at a time.
+   * From the history of one student to the adjustment, for that student only: nobody else can be
+   * picked. The history closes: one side panel at a time.
    */
   protected adjustHistoryStudent(): void {
     const student = this.historyStudent();
     if (!student) return;
     this.closeHistory();
-    this.openAdjust([student.id]);
+    this.openAdjust([student.id], true);
   }
 
   protected closeAdjust(): void {

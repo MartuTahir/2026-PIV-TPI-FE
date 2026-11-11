@@ -29,7 +29,11 @@ function apiError(status: number, detail = 'Backend technical detail'): ApiError
 }
 
 /** An answer of the Backoffice with the `code` of its contract, as the interceptor hands it on. */
-function backofficeError(status: number, code: string): ApiError {
+function backofficeError(
+  status: number,
+  code: string,
+  params: Record<string, unknown> = {},
+): ApiError {
   const problem: ProblemDetails = {
     type: 'about:blank',
     title: 'Backend title',
@@ -38,7 +42,7 @@ function backofficeError(status: number, code: string): ApiError {
     instance: '/backoffice/reports/exports',
     requestId: 'req-1',
     code,
-    params: {},
+    params,
     errors: [],
   };
   return new ApiError(problem, null);
@@ -250,6 +254,47 @@ describe('ReportExportTracker', () => {
       expect(tracker.error()).toBe(
         'No hay datos para exportar con esta selección. Elegí otro curso o ajustá los filtros del reporte.',
       );
+      expect(tracker.jobs()).toEqual([]);
+    });
+
+    it('says why a report to run has nothing to export when the backend names the metrics', () => {
+      tracker.request({
+        exportType: 'DYNAMIC_METRICS',
+        config: { ...REPORT, metrics: ['LATE_SUBMISSIONS'] },
+      });
+      requestSubject.error(
+        backofficeError(422, 'BACKOFFICE_EXPORT_NO_DATA', {
+          unavailableMetrics: ['LATE_SUBMISSIONS'],
+          minimumSample: 5,
+        }),
+      );
+
+      expect(tracker.error()).toBe(
+        'No se generó el archivo: el reporte no tiene datos para mostrar. ' +
+          'Todavía no se pueden calcular estas métricas: Entregas tardías. ' +
+          'Quitalas del reporte o esperá a que estén disponibles.',
+      );
+      expect(tracker.error()).not.toContain('There is no data');
+      expect(tracker.jobs()).toEqual([]);
+    });
+
+    it('names the metrics when none of the ones of a report to run can be computed', () => {
+      tracker.request({
+        exportType: 'DYNAMIC_METRICS',
+        config: { ...REPORT, metrics: ['LATE_SUBMISSIONS'] },
+      });
+      requestSubject.error(
+        backofficeError(400, 'BACKOFFICE_REPORT_METRIC_REQUIRED', {
+          field: 'metrics',
+          unavailableMetrics: ['LATE_SUBMISSIONS'],
+        }),
+      );
+
+      expect(tracker.error()).toBe(
+        'No se generó el archivo: ninguna de las métricas elegidas se puede calcular todavía (Entregas tardías). ' +
+          'Quitalas del reporte o esperá a que estén disponibles.',
+      );
+      expect(tracker.error()).not.toContain('Elegí al menos una métrica');
       expect(tracker.jobs()).toEqual([]);
     });
 

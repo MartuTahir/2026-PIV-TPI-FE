@@ -51,9 +51,17 @@ describe('challengeIntroQueryParams', () => {
       nodeTimeLimitMinutes: null,
       nodeUsesAi: null,
       nodeAiRoles: null,
+      nodeAiMode: null,
+      nodeAgentLevel: null,
       nodeDifficulty: null,
       itemEffects: null,
     });
+  });
+
+  it('carries the AI mode and agent level of the node, which the intro reads for its AI line', () => {
+    expect(
+      challengeIntroQueryParams(node({ aiMode: 'AGENT', agentLevel: 'AGENTIC' }), 'unit-1'),
+    ).toMatchObject({ nodeAiMode: 'AGENT', nodeAgentLevel: 'AGENTIC' });
   });
 
   it('tells a node that allows no item effect apart from one that does not restrict them', () => {

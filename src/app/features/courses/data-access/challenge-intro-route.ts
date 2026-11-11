@@ -43,6 +43,8 @@ export function challengeIntroQueryParams(node: Activity, sectionId: string): Pa
     nodeTimeLimitMinutes: node.timeLimitMinutes ?? null,
     nodeUsesAi: node.usesAi ?? null,
     nodeAiRoles: node.aiRoles === undefined ? null : node.aiRoles.join(','),
+    nodeAiMode: node.aiMode ?? null,
+    nodeAgentLevel: node.agentLevel ?? null,
     nodeDifficulty: node.difficulty ?? null,
     // The node's item rules, so the intro's entry question marks what it leaves out; null when the
     // node does not restrict them (an empty value means it allows none).

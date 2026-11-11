@@ -40,6 +40,12 @@ import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component'
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
+  parsePageSize,
+  persistedPageSize,
+} from '../../../../core/pagination';
 
 /**
  * When the account is read again after a coins prize, counted from the roulette stop: Accounting
@@ -128,12 +134,13 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
           (prizeRetried)="retryLoadPrize()"
           (stopped)="onRouletteStopped($event)"
         >
-          @if (totalChests() > pageSize) {
+          @if (totalChests() > pageSizeOptions[0]) {
             <div class="pagination-wrapper">
               <generic-pagination
                 [page]="page()"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="noPageSizeOptions"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [total]="totalChests()"
                 [noun]="'marketplace.chests.student.noun' | t"
                 [showingLabel]="'common.pagination.showing' | t"
@@ -144,6 +151,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
                 [nextLabel]="'common.pagination.next' | t"
                 [pageLabel]="'common.pagination.page' | t"
                 (pageChange)="onPageChange($event)"
+                (pageSizeChange)="setPageSize($event)"
               />
             </div>
           }
@@ -174,15 +182,17 @@ export class CourseChestsStudentPageComponent {
   private readonly wallet = computed(() => this.headerData.walletOf(this.courseId()));
   protected readonly balance = computed(() => this.wallet()?.available ?? 0);
 
-  protected readonly pageSize = 6;
-  protected readonly noPageSizeOptions: number[] = [];
+  /** The picker is a cards grid: the shared cards options. */
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.cards;
+  /** Chests per page, as the student chose it. */
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.cards);
   protected readonly page = signal(0);
 
   protected readonly totalChests = computed(() => this.chestsResource.value()?.length ?? 0);
   protected readonly pageChests = computed(() => {
     const list = this.chestsResource.value() ?? [];
-    const start = this.page() * this.pageSize;
-    return list.slice(start, start + this.pageSize);
+    const start = this.page() * this.pageSize();
+    return list.slice(start, start + this.pageSize());
   });
 
   private readonly selectedChestId = signal<number | null>(null);
@@ -482,6 +492,13 @@ export class CourseChestsStudentPageComponent {
 
   onPageChange(p: number): void {
     this.page.set(p);
+  }
+
+  setPageSize(size: number): void {
+    const valid = parsePageSize(size, this.pageSize());
+    if (valid === this.pageSize()) return;
+    this.pageSize.set(valid);
+    this.page.set(0);
   }
 
   /** Sprite of a drawn prize: a coin for a coins prize, its item type's otherwise. */

@@ -204,6 +204,7 @@ describe('AuctionFormPageComponent', () => {
     await render();
     await settle();
     const scheduled = { ...FORM, launch: 'SCHEDULED' as const, start: '2030-10-28T09:00' };
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     form().submitted.emit(scheduled);
     http
@@ -211,7 +212,7 @@ describe('AuctionFormPageComponent', () => {
       .flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
     http.expectOne(`${BASE}/a1/schedule`).flush({}, { status: 500, statusText: 'Error' });
     await settle();
-    expect(textOf(fixture)).toContain('No pudimos guardar la subasta');
+    expect(error.mock.calls[0]?.[0]).toBe('No pudimos guardar la subasta');
     expect(navigate).not.toHaveBeenCalled();
 
     // The retry edits the draft that already exists, then schedules it: no POST /drafts.
@@ -255,15 +256,18 @@ describe('AuctionFormPageComponent', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
-  it('keeps the form and explains a failed save', async () => {
+  it('keeps the form and explains a failed save in a toast, not a banner that stays', async () => {
     await render();
     await settle();
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     form().submitted.emit({ ...FORM, launch: 'DRAFT' });
     http.expectOne(`${BASE}/drafts`).flush({}, { status: 500, statusText: 'Error' });
     await settle();
 
-    expect(textOf(fixture)).toContain('No pudimos guardar la subasta');
+    expect(error.mock.calls[0]?.[0]).toBe('No pudimos guardar la subasta');
+    expect(textOf(fixture)).not.toContain('No pudimos guardar la subasta');
+    expect(form()).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
   });
 

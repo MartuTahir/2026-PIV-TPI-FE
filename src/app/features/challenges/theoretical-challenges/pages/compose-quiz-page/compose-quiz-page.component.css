@@ -134,6 +134,11 @@
   gap: 0.5rem;
 }
 
+/* The category picker of a new bank question sits on the form's bottom edge without this. */
+.category-pick {
+  padding-bottom: var(--space-5);
+}
+
 .help-dot {
   display: grid;
   place-items: center;

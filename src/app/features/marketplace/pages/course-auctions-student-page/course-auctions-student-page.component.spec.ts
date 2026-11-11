@@ -376,6 +376,36 @@ describe('CourseAuctionsStudentPageComponent', () => {
     localStorage.removeItem('tpi.view.marketplace.auctions-student');
   });
 
+  it('pages by the size the student picks in each view, from the first page', () => {
+    interface Paging {
+      page: { set(page: number): void; (): number };
+      setPageSize(size: number): void;
+      setViewMode(mode: string): void;
+    }
+    const paging = fixture.componentInstance as unknown as Paging;
+    const cards = (): number =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-student-auction-card').length;
+    auctionsSignal.set(
+      Array.from({ length: 30 }, (_, i) => ({ ...mockAuctions[0], id: `many-${i}` })),
+    );
+    fixture.detectChanges();
+    expect(cards()).toBe(12);
+    paging.page.set(2);
+
+    paging.setPageSize(24);
+    fixture.detectChanges();
+    expect(paging.page()).toBe(0);
+    expect(cards()).toBe(24);
+
+    paging.setViewMode('list');
+    fixture.detectChanges();
+    expect(cards()).toBe(10);
+    paging.setViewMode('cards');
+    fixture.detectChanges();
+    expect(cards()).toBe(12);
+    localStorage.removeItem('tpi.view.marketplace.auctions-student');
+  });
+
   it('shows the error state when the auctions fail to load', () => {
     auctionsResource.error.set(new Error('market down'));
     fixture.detectChanges();

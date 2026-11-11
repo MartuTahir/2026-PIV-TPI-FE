@@ -1,9 +1,7 @@
-/** The size the user picked, if it's one of `options` and different from `current`; `null` otherwise. */
-export function pickPageSize(
-  options: readonly number[],
-  current: number,
-  requestedId: string,
-): number | null {
-  const size = Number(requestedId);
-  return options.includes(size) && size !== current ? size : null;
+import { parsePageSize } from '../../../core/pagination';
+
+/** The size the user picked, if it's a valid page size and different from `current`; `null` otherwise. */
+export function pickPageSize(current: number, requestedId: string): number | null {
+  const size = parsePageSize(Number(requestedId), current);
+  return size !== current ? size : null;
 }

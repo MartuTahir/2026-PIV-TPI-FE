@@ -12,6 +12,7 @@
           {{ 'theoryBankUi.import.template.title' | t }}
         </h2>
         <p class="hint">{{ 'theoryBankUi.import.template.body' | t }}</p>
+        <p class="hint">{{ 'theoryBankUi.import.template.jsonOnly' | t }}</p>
         <div class="template-actions">
           @for (format of templateFormats; track format; let first = $first) {
             <generic-button
@@ -61,7 +62,7 @@
             (click)="toggleExport()"
             (keydown.escape)="closeExport($event)"
           >
-            <generic-icon name="upload" [size]="16" />
+            <generic-icon name="arrow-down" [size]="16" aria-hidden="true" />
             {{ 'theoryBankUi.export.open' | t }}
           </generic-button>
         </div>
@@ -80,6 +81,22 @@
               [value]="exportFormat()"
               [disabled]="exporting()"
               (valueChange)="selectExportFormat($event)"
+              (keydown.escape)="closeExport($event)"
+            />
+            <generic-select
+              [label]="'theoryBankUi.typeLabel' | t"
+              [options]="exportTypeOptions()"
+              [value]="exportType()"
+              [disabled]="exporting()"
+              (valueChange)="selectExportType($event)"
+              (keydown.escape)="closeExport($event)"
+            />
+            <generic-select
+              [label]="'theoryBankUi.categories.filterLabel' | t"
+              [options]="exportCategoryOptions()"
+              [value]="exportCategory()"
+              [disabled]="exporting()"
+              (valueChange)="selectExportCategory($event)"
               (keydown.escape)="closeExport($event)"
             />
             <div class="file-actions">
@@ -211,6 +228,9 @@
           [caption]="resultTexts().duplicatesCaption | t"
           [columns]="duplicateColumns()"
           [rows]="duplicateRows()"
+          [(pageSize)]="duplicatesPageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [actions]="duplicateActions()"
           [actionsHeader]="'theoryBankUi.import.result.actions' | t"
           (actionClick)="openExisting($event)"
@@ -225,6 +245,9 @@
           [caption]="resultTexts().errorsCaption | t"
           [columns]="errorColumns()"
           [rows]="errorRows()"
+          [(pageSize)]="errorsPageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
         />
       }
 

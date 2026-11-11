@@ -89,6 +89,7 @@ import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
@@ -110,9 +111,6 @@ const MIN_POOL_ROWS = 2;
 
 /** Height of a tile of the list when none is drawn to measure: the kit 52px tile, a quarter larger. */
 const TILE_HEIGHT = 65;
-
-/** The page size is fixed, so the pager offers no size select. */
-const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 /** Types with a text of what they do, for items Accounting sends without a description. */
 const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'BOOST_XP', 'BOOST_COINS'];
@@ -325,7 +323,18 @@ export class EconomyInventoryComponent {
 
   /** Tiles per page: as many as fit the list, measured as it resizes. */
   protected readonly pageSize = signal(POOL_PAGE_SIZE);
-  protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  /** Size the reader picked in the pager; it replaces the measured one until the list is left. */
+  private readonly pickedPageSize = signal<number | null>(null);
+
+  /** Tiles shown per page: the picked size, or the measured one. */
+  protected readonly activePageSize = computed(() => this.pickedPageSize() ?? this.pageSize());
+
+  /** The pager stays while there are more tiles than the smallest page it can offer. */
+  protected readonly showPager = computed(
+    () => this.shown().length > Math.min(this.activePageSize(), this.pageSizeOptions[0]),
+  );
 
   /**
    * The backpack of the course, kept while its look stays the same: every save refreshes the
@@ -509,12 +518,12 @@ export class EconomyInventoryComponent {
 
   /** The page shown: the one asked for, pulled back when the list shrinks below it. */
   protected readonly page = computed(() => {
-    const lastPage = Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1);
+    const lastPage = Math.max(0, Math.ceil(this.shown().length / this.activePageSize()) - 1);
     return Math.min(this.requestedPage(), lastPage);
   });
 
   protected readonly pageEntries = computed(() => {
-    const size = this.pageSize();
+    const size = this.activePageSize();
     const start = this.page() * size;
     return this.shown().slice(start, start + size);
   });
@@ -796,6 +805,12 @@ export class EconomyInventoryComponent {
     if (!sort) return;
     this.closePopup();
     this.sort.set(sort);
+  }
+
+  /** Another size: the first page again, as the page count changes. */
+  protected setPageSize(size: number): void {
+    this.pickedPageSize.set(size);
+    this.requestedPage.set(0);
   }
 
   /** Another page: the list takes the focus, so a keyboard or screen reader starts on it. */

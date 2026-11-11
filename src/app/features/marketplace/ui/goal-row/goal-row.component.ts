@@ -27,6 +27,11 @@ import {
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
+import { resolveGoalBenefit } from '../../data-access/market-benefit';
+import { MarketBenefitComponent } from '../market-benefit/market-benefit.component';
+import { itemIconOf } from '../../data-access/item-icon';
+import { TYPE_KINDS } from '../catalog-offer/catalog-offer-view';
+import { ItemArtComponent } from '../item-art/item-art.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -61,11 +66,21 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
     GenericIcon,
     GenericItemIcon,
     GenericProgress,
+    MarketBenefitComponent,
+    ItemArtComponent,
     TPipe,
   ],
   template: `
     <article class="row tpi-card tpi-studs" [class]="toneClass()" [class.is-inactive]="inactive()">
-      <div class="art"><generic-item-icon [kind]="art().kind" [size]="36" /></div>
+      <!-- The same art as the goal card: the reward item with its picked shape and colour. -->
+      <div class="art">
+        <app-item-art
+          [kind]="rewardKind()"
+          [tier]="rewardIcon().shape"
+          [color]="rewardIcon().variant"
+          [size]="36"
+        />
+      </div>
 
       <div class="main">
         <div class="meta">
@@ -111,6 +126,11 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
         </div>
         <!-- ui-review: a long title is cut to one line; the hover shows it whole and the heading keeps it for screen readers -->
         <h2 class="name tpi-offer-name" [attr.title]="goal().title">{{ goal().title }}</h2>
+        @if (benefit(); as b) {
+          <div class="goal-benefit-row">
+            <app-market-benefit [benefit]="b" layout="row" />
+          </div>
+        }
       </div>
 
       <dl class="facts">
@@ -237,7 +257,21 @@ export class GoalRowComponent {
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
 
+  protected readonly benefit = computed(() => resolveGoalBenefit(this.i18n, this.goal()));
   protected readonly art = computed(() => GOAL_BENEFIT_ART[this.goal().benefitType]);
+  /** The reward item's art, as the goal card draws it; the benefit's generic art without one. */
+  private readonly rewardItem = computed(() => {
+    const goal = this.goal();
+    return goal.benefitType === 'ITEM' && goal.rewardItem?.itemType ? goal.rewardItem : undefined;
+  });
+  protected readonly rewardKind = computed((): ItemKind => {
+    const type = this.rewardItem()?.itemType;
+    return type ? TYPE_KINDS[type] : this.art().kind;
+  });
+  protected readonly rewardIcon = computed(() => {
+    const item = this.rewardItem();
+    return itemIconOf(item?.itemType, item, item?.configuration);
+  });
   protected readonly toneClass = computed(() => `tone-${this.art().tone}`);
   protected readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status]);
   protected readonly inactive = computed(() => INACTIVE_STATUSES.has(this.goal().status));

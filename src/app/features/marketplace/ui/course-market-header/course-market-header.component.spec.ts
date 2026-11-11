@@ -262,6 +262,18 @@ describe('CourseMarketHeaderComponent', () => {
       ]);
     });
 
+    it('marks the current section under the organization prefix too', async () => {
+      await render('Programación IV', {}, '/o/tup/courses/c-1/market/goals');
+
+      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
+        null,
+        null,
+        null,
+        'page',
+        null,
+      ]);
+    });
+
     it('marks the vitrina as current at the course root, not in every section', async () => {
       await render('Programación IV');
 

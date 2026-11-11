@@ -386,7 +386,12 @@ export function createChallengeDraftForm() {
 
   /** The chosen settings with the AI decision applied; with one attempt, no retry-only options. */
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
-    const chosen: ChallengeSettings = { ...settings(), llmAllowed };
+    const chosen: ChallengeSettings = {
+      ...settings(),
+      llmAllowed,
+      // The ceiling only exists with the AI on.
+      ...(llmAllowed ? {} : { assessmentAiCeiling: null }),
+    };
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };
 

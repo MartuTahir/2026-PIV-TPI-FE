@@ -66,6 +66,14 @@ export const EVIDENCE_EVENT_CATALOG: Readonly<
   PUSH_ACCEPTED: { key: 'pushAccepted', group: 'execution' },
   GIT_FETCH: { key: 'gitFetch', group: 'execution' },
   TUTOR_INTERACTION: { key: 'tutorInteraction', group: 'ai' },
+  AI_POLICY_DENIED: { key: 'aiPolicyDenied', group: 'ai' },
+  AI_TOOL_CALL: { key: 'aiToolCall', group: 'ai' },
+  AI_TURN_FINISHED: { key: 'aiTurnFinished', group: 'ai' },
+  AGENT_EDIT_APPLIED: { key: 'agentEditApplied', group: 'ai' },
+  AGENT_EDIT_REVERTED: { key: 'agentEditReverted', group: 'ai' },
+  AGENT_EDIT_PROPOSED: { key: 'agentEditProposed', group: 'ai' },
+  AGENT_EDIT_RESOLVED: { key: 'agentEditResolved', group: 'ai' },
+  IDE_AI_SETTINGS_CHANGED: { key: 'ideAiSettingsChanged', group: 'ai' },
   INGESTION_REJECTED: { key: 'ingestionRejected', group: 'quality' },
 };
 
@@ -77,7 +85,20 @@ const TRAIL_CATEGORY_TYPES: Readonly<
   Record<Exclude<EvidenceTrailCategory, 'other'>, readonly string[]>
 > = {
   files: ['FILE_CHANGED', 'FILE_SNAPSHOT'],
-  ai: ['AI_REQUEST', 'AI_RESPONSE', 'AI_REJECTED', 'TUTOR_INTERACTION'],
+  ai: [
+    'AI_REQUEST',
+    'AI_RESPONSE',
+    'AI_REJECTED',
+    'TUTOR_INTERACTION',
+    'AI_POLICY_DENIED',
+    'AI_TOOL_CALL',
+    'AI_TURN_FINISHED',
+    'AGENT_EDIT_APPLIED',
+    'AGENT_EDIT_REVERTED',
+    'AGENT_EDIT_PROPOSED',
+    'AGENT_EDIT_RESOLVED',
+    'IDE_AI_SETTINGS_CHANGED',
+  ],
   terminal: [
     'PTY_COMMAND',
     'PTY_OUTPUT',

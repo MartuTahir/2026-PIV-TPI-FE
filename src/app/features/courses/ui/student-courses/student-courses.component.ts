@@ -139,7 +139,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
           <generic-course-card
             [style.--accent-primary-fill]="(card.course.color | visionColor) ?? card.fallbackColor"
             [headingLevel]="2"
-            [title]="card.course.subject"
+            [title]="card.course.name"
             [dates]="periodOf(card.course.startDate, card.course.endDate)"
             [level]="card.course.stats?.level ?? 0"
             [progress]="card.progress"
@@ -149,7 +149,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
             [href]="'/courses/' + card.course.id"
             [levelLabel]="'courses.student.card.level' | t"
             [progressAriaLabel]="
-              'courses.student.card.progressAria' | t: { course: card.course.subject }
+              'courses.student.card.progressAria' | t: { course: card.course.name }
             "
             [livesLabel]="'courses.courseCard.lives' | t"
             (opened)="openCard($event, card.course.id)"

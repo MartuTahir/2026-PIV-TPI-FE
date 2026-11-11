@@ -30,7 +30,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
   imports: [GenericBadge, GenericCard, GenericIcon, ItemArtComponent, ItemIcon3dComponent],
   template: `
     <generic-card padding="none" [fill]="true" [stack]="true">
-      <div [class]="itemClass()">
+      <div [class]="itemClass()" [style.--slot]="slotSize()">
         <ng-content select="[overlay]" />
         <div class="item-top">
           <div class="item-icon">
@@ -118,7 +118,20 @@ export class MarketItemCardComponent {
   /** Whether the card answers the pointer with a hover lift; off when nothing on it can be clicked. */
   readonly interactive = input(true);
 
-  protected readonly iconSize = computed(() => (this.density() === 'compact' ? 42 : 52));
+  /**
+   * Size of the item drawing in pixels, for a card shown alone (an editor preview); its frame grows
+   * with it. Empty keeps the size of the density.
+   */
+  readonly artSize = input<number | null>(null);
+
+  protected readonly iconSize = computed(
+    () => this.artSize() ?? (this.density() === 'compact' ? 42 : 52),
+  );
+  /** Frame of the drawing, 1.3 times the drawing as the density frames do; empty keeps the CSS one. */
+  protected readonly slotSize = computed(() => {
+    const size = this.artSize();
+    return size === null ? null : `${Math.round(size * 1.3)}px`;
+  });
   protected readonly itemClass = computed(() =>
     [
       'item',
