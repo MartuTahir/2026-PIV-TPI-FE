@@ -556,21 +556,27 @@ describe('IntegrityReviewDetailPageComponent', () => {
   it('leaves out of the timeline the input that changed nothing and the tab switch of 0 s (H-37)', () => {
     const question = detail()!.questions[0];
     const at = '2026-10-01T10:00:00.000Z';
-    detail.update(value =>
-      value && {
-        ...value,
-        questions: [
-          {
-            ...value.questions[0],
-            events: [
-              ...value.questions[0].events,
-              { seq: 900, type: 'INPUT_DELTA', clientTs: at, data: { inserted: 0, deleted: 0, keystrokes: 0 } },
-              { seq: 901, type: 'VISIBILITY_HIDDEN', clientTs: at, data: {} },
-            ],
-          },
-          ...value.questions.slice(1),
-        ],
-      },
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: [
+            {
+              ...value.questions[0],
+              events: [
+                ...value.questions[0].events,
+                {
+                  seq: 900,
+                  type: 'INPUT_DELTA',
+                  clientTs: at,
+                  data: { inserted: 0, deleted: 0, keystrokes: 0 },
+                },
+                { seq: 901, type: 'VISIBILITY_HIDDEN', clientTs: at, data: {} },
+              ],
+            },
+            ...value.questions.slice(1),
+          ],
+        },
     );
     fixture.detectChanges();
 
@@ -594,7 +600,10 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
     http
       .expectOne(req => req.method === 'PATCH')
-      .flush({ code: 'THEORY_INTEGRITY_ANNUL_NEEDS_CORRECTION' }, { status: 409, statusText: 'Conflict' });
+      .flush(
+        { code: 'THEORY_INTEGRITY_ANNUL_NEEDS_CORRECTION' },
+        { status: 409, statusText: 'Conflict' },
+      );
     fixture.detectChanges();
 
     expect(host.textContent).toContain(

@@ -99,10 +99,7 @@ function personName(person: CohortParticipant): string {
         <ol>
           @for (entry of history.value() ?? []; track entry.id) {
             <li>
-              <generic-disclosure
-                [title]="title(entry)"
-                [summary]="operation(entry.operation)"
-              >
+              <generic-disclosure [title]="title(entry)" [summary]="operation(entry.operation)">
                 <p>{{ actorLine(entry) }}</p>
                 <p>{{ entry.occurredAt | appDateTime }}</p>
                 <p>{{ detail(entry) }}</p>

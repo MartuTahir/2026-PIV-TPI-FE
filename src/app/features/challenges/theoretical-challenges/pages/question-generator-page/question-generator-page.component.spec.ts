@@ -252,9 +252,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     const fixture = render();
 
-    expect(host(fixture).querySelector('generic-title')?.textContent).toContain(
-      'Programación IV',
-    );
+    expect(host(fixture).querySelector('generic-title')?.textContent).toContain('Programación IV');
     expect(host(fixture).querySelector('generic-title')?.textContent).not.toContain('desde');
   });
 

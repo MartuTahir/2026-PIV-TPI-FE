@@ -264,7 +264,10 @@ const answerPayloadOf = (question: TeacherReviewQuestionWire): unknown => {
   const payload = question.gradingPayload;
   const key = question.correctAnswer;
   if (question.type === 'CALCULATED_MULTIPLE_CHOICE') {
-    return { ...(payload as object | null), options: responseField(payload, 'options') ?? responseField(key, 'options') };
+    return {
+      ...(payload as object | null),
+      options: responseField(payload, 'options') ?? responseField(key, 'options'),
+    };
   }
   if (question.type === 'CLOZE') {
     const keyBlanks = responseField(key, 'blanks');
@@ -279,9 +282,11 @@ const answerPayloadOf = (question: TeacherReviewQuestionWire): unknown => {
             const calculated = typeof type === 'string' && type.startsWith('CALCULATED');
             return {
               type,
-              payload: responseField(view, 'payload') ?? (calculated
-                ? { options: responseField(responseField(blank, 'criterion'), 'options') }
-                : undefined),
+              payload:
+                responseField(view, 'payload') ??
+                (calculated
+                  ? { options: responseField(responseField(blank, 'criterion'), 'options') }
+                  : undefined),
             };
           })
         : responseField(payload, 'blanks'),

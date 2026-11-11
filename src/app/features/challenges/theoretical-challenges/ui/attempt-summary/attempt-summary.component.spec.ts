@@ -186,9 +186,7 @@ describe('AttemptSummaryComponent', () => {
     it('shows the grade over the top of its scale, as a grade and not as points', () => {
       const grade = render(GRADED, PASSED).querySelector('.grade');
 
-      expect(grade?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'Nota del intento: 75,00 / 100',
-      );
+      expect(grade?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Nota del intento: 75,00 / 100');
       expect(grade?.textContent).not.toContain('pts');
     });
 
@@ -327,9 +325,7 @@ describe('AttemptSummaryComponent', () => {
 
   describe('grade scale of 10 (HU71)', () => {
     it('shows the grade divided by 10', () => {
-      expect(text(render({ ...GRADED, gradeScale: 10 }))).toContain(
-        'Nota del intento: 7,50 / 10',
-      );
+      expect(text(render({ ...GRADED, gradeScale: 10 }))).toContain('Nota del intento: 7,50 / 10');
     });
 
     it('rounds 87,55 up to 8,76', () => {

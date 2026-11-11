@@ -121,7 +121,10 @@ interface QuestionView {
  * @param question the question the event belongs to
  * @returns the seconds out, rounded
  */
-const secondsOutOfTab = (event: IntegrityReviewEvent, question: IntegrityReviewQuestion): number => {
+const secondsOutOfTab = (
+  event: IntegrityReviewEvent,
+  question: IntegrityReviewQuestion,
+): number => {
   const resume = question.events.find(
     next =>
       next.seq > event.seq && (next.type === 'VISIBILITY_VISIBLE' || next.type === 'WINDOW_FOCUS'),
@@ -138,9 +141,14 @@ const secondsOutOfTab = (event: IntegrityReviewEvent, question: IntegrityReviewQ
  * @param question the question the event belongs to
  * @returns true when the line would read "0 caracteres" or "0 s"
  */
-const isEmptyActivity = (event: IntegrityReviewEvent, question: IntegrityReviewQuestion): boolean => {
+const isEmptyActivity = (
+  event: IntegrityReviewEvent,
+  question: IntegrityReviewQuestion,
+): boolean => {
   if (event.type === 'INPUT_DELTA') {
-    return ['inserted', 'deleted', 'keystrokes'].every(field => Number(event.data[field] ?? 0) === 0);
+    return ['inserted', 'deleted', 'keystrokes'].every(
+      field => Number(event.data[field] ?? 0) === 0,
+    );
   }
   if (event.type === 'VISIBILITY_HIDDEN' || event.type === 'WINDOW_BLUR') {
     return secondsOutOfTab(event, question) === 0;
@@ -968,7 +976,8 @@ const RESOLUTION_ERRORS: Readonly<Record<number, string>> = {
 export function resolutionErrorKey(error: unknown): string {
   if (errorCode(error) === RESOLVED_CODE) return 'errors.byCode.THEORY_INTEGRITY_FLAG_RESOLVED';
   if (httpStatusOf(error) === 0) return 'integrityResolution.errors.generic';
-  if (errorCode(error) === ANNUL_NEEDS_CORRECTION_CODE) return 'integrityResolution.annulNeedsCorrection';
+  if (errorCode(error) === ANNUL_NEEDS_CORRECTION_CODE)
+    return 'integrityResolution.annulNeedsCorrection';
   if (errorStatus(error) === 400 && !hasIntegrityField(error, 'reason')) {
     return 'integrityResolution.errors.operationFailed';
   }

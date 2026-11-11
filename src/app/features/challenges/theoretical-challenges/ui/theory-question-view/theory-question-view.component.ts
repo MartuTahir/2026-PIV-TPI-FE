@@ -208,7 +208,12 @@ import {
                     />
                   }
                   @default {
-                    <span class="cloze-unavailable" [attr.title]="'theoryQuestion.gapUnavailable' | t">{{ 'theoryQuestion.gapNotEditable' | t }}</span>
+                    <span
+                      class="cloze-unavailable"
+                      [attr.title]="'theoryQuestion.gapUnavailable' | t"
+                    >
+                      {{ 'theoryQuestion.gapNotEditable' | t }}
+                    </span>
                   }
                 }
               }
@@ -247,7 +252,9 @@ import {
               [disabled]="true"
             />
           } @else {
-            <p class="calculated-options-note">{{ 'theoryQuestion.calculatedOptionsPerAttempt' | t }}</p>
+            <p class="calculated-options-note">
+              {{ 'theoryQuestion.calculatedOptionsPerAttempt' | t }}
+            </p>
           }
         } @else {
           <generic-input
