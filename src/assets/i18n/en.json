@@ -6433,6 +6433,10 @@
     "preview": {
       "title": "Preview",
       "subtitle": "How the student will see it: without any marked answer.",
+      "subtitleKey": "Teacher view: each question shows its key, which students do not see.",
+      "keySwitch": "Show correct answers",
+      "keyLabel": "Key",
+      "keyNone": "No key available",
       "draw": "{{ count }} of {{ total }} questions are drawn per student.",
       "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
@@ -10099,6 +10103,8 @@
         "note": "This cannot be undone: you will not be able to change your answers afterwards.",
         "unansweredOne": "You left 1 question unanswered.",
         "unansweredMany": "You left {{ count }} questions unanswered.",
+        "noneAnswered": "You have not answered any question. If you submit now, the attempt closes without answers and uses up an attempt. Do you want to submit anyway?",
+        "confirmAnyway": "Submit anyway",
         "keep": "Keep answering",
         "confirm": "Submit",
         "noteLate": "The deadline passed: the answers you saved before it are taken. This cannot be undone."
@@ -27773,7 +27779,6 @@
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
     "typeLabel": "Question type",
-    "sortLabel": "Sort by",
     "searching": "Looking for your questions...",
     "loadFailedTitle": "We could not load the bank",
     "loadFailedBody": "We could not load the questions. Try again.",
@@ -27786,12 +27791,6 @@
     "emptyBank": "You have not added any question yet",
     "emptyTryOther": "Try other words or another question type.",
     "emptyStart": "When you add a question, it will appear here with its version number.",
-    "sort": {
-      "newest": "Newest first",
-      "oldest": "Oldest first",
-      "recentlyEdited": "Most recently edited",
-      "statementAsc": "Statement A to Z"
-    },
     "table": {
       "unused": "Unused",
       "usedOne": "Used in {{ n }} quiz",
@@ -37622,8 +37621,8 @@
     "title": "Attempt delivery",
     "back": "grades",
     "backToTracking": "submission tracking",
-    "saveHint": "It is saved with “Correct” at the bottom of the page",
-    "saveHintAction": "Go to “Correct”",
+    "saveHint": "It is saved with “Save changes” at the bottom of the page",
+    "saveHintAction": "Go to “Save changes”",
     "annulled": {
       "badge": "Annulled",
       "reasonLabel": "Reason",
@@ -37669,7 +37668,7 @@
     "pointsLabel": "Points (maximum {{ max }})",
     "preview": {
       "title": "Grade preview",
-      "applyHint": "They are applied with “Correct”, at the bottom of the page.",
+      "applyHint": "They are applied with “Save changes”, at the bottom of the page.",
       "pending": "Unapplied changes",
       "change": "{{ from }} → {{ to }} ({{ delta }})",
       "firstGrade": "With these points the total grade would be {{ to }}.",
@@ -37685,7 +37684,7 @@
     "reasonHint": "Optional. It is kept in the rectification history.",
     "actions": {
       "discard": "Discard",
-      "correct": "Correct",
+      "correct": "Save changes",
       "saving": "Saving..."
     },
     "rectifications": {
