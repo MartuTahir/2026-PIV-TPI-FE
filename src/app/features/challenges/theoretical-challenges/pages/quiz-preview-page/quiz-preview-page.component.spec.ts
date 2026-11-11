@@ -97,6 +97,47 @@ describe('QuizPreviewPageComponent', () => {
     expect(questionInstance.payload()).toEqual({ options: ['3', '4', '5'] });
   });
 
+  it('hides the keys by default and shows each one, or none, with the switch on', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Cuanto es 2+2?',
+          points: 100,
+          payload: { options: ['3', '4', '5'] },
+          criterion: { correctIndex: 1 },
+        },
+        {
+          itemVersionId: 43,
+          type: 'SHORT_ANSWER',
+          statement: 'Capital de Francia?',
+          points: 0,
+          payload: null,
+          criterion: null,
+        },
+      ],
+    });
+    const { fixture, component } = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(component.showKey()).toBe(false);
+    expect(host.querySelector('.answer-key')).toBeNull();
+    expect(host.textContent).toContain('Así lo va a ver el alumno');
+
+    component.showKey.set(true);
+    fixture.detectChanges();
+
+    const keys = host.querySelectorAll('.answer-key');
+    expect(keys.length).toBe(2);
+    expect(keys[0].textContent).toContain('4');
+    expect(keys[1].querySelector('.answer-key-none')?.textContent).toContain(
+      'Sin clave disponible',
+    );
+    expect(host.textContent).toContain('Vista del profesor');
+  });
+
   it('says the content has no questions instead of an empty page', () => {
     contentValue.set({ contentId: 'c123', questions: [] });
 

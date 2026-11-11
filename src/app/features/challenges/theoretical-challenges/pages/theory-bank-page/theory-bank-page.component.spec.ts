@@ -545,33 +545,16 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('Limpiar filtros');
     });
 
-    it('applies the order chosen and shows it selected', () => {
+    it('orders the bank by the header the professor asked for, in the server terms', () => {
       const page = render();
-      expect(page.selectedSortValue()).toBe(DEFAULT_SORT);
 
-      page.onSortChange('statement,asc');
-      expect(sortBy).toHaveBeenCalledWith({ field: 'statement', direction: 'asc' });
-      expect(page.selectedSortValue()).toBe('statement,asc');
-
-      page.onSortChange(DEFAULT_SORT);
-      expect(sortBy).toHaveBeenLastCalledWith(undefined);
+      page.onSortChange({ field: 'version_number', direction: 'desc' });
+      expect(sortBy).toHaveBeenLastCalledWith({ field: 'version_number', direction: 'desc' });
     });
 
-    it('offers only orders the backend understands', () => {
-      const page = render();
-
-      for (const option of page.sortOptions()) {
-        if (option.value !== DEFAULT_SORT) {
-          expect(parseSortOption(option.value)).toBeDefined();
-        }
-      }
-      // One direction of each order: the opposite one is rarely what is looked for.
-      expect(page.sortOptions().map(option => option.value)).toEqual([
-        'item_id,desc',
-        'updated_at,desc',
-        'item_id,asc',
-        'statement,asc',
-      ]);
+    it('reads from the URL only the orders the backend understands', () => {
+      expect(parseSortOption(DEFAULT_SORT)).toBeUndefined();
+      expect(parseSortOption('statement,asc')).toEqual({ field: 'statement', direction: 'asc' });
       expect(parseSortOption('itemId,asc')).toBeUndefined();
       expect(parseSortOption('updatedAt,desc')).toBeUndefined();
       expect(parseSortOption('versionNumber,desc')).toBeUndefined();
@@ -579,7 +562,14 @@ describe('TheoryBankPageComponent', () => {
       expect(parseSortOption('statement,sideways')).toBeUndefined();
     });
 
-    it('leaves the table without its own search box nor sortable columns', () => {
+    it('has no "Ordenar por" box: the headers of the table sort', () => {
+      value.set(bankPage([question(1)]));
+      render();
+
+      expect(pageText()).not.toContain('Ordenar por');
+    });
+
+    it('leaves the table without its own search box', () => {
       value.set(bankPage([question(2), question(1)]));
       render();
       const host = fixture.nativeElement as HTMLElement;
@@ -1459,7 +1449,7 @@ describe('TheoryBankPageComponent', () => {
       expect(button?.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('sorts before the category filter', () => {
+    it('has the category filters after the type filter', () => {
       render();
       const filters = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
@@ -1467,7 +1457,7 @@ describe('TheoryBankPageComponent', () => {
         ),
       ).map(filter => filter.querySelector('label')?.textContent?.trim());
 
-      expect(filters).toEqual(['Tipo de pregunta', 'Ordenar por', 'Categoría']);
+      expect(filters).toEqual(['Tipo de pregunta', 'Categoría']);
     });
 
     it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {

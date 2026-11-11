@@ -171,19 +171,6 @@ export const ROW_ACTIONS = {
   discard: 'discard',
 } as const;
 
-/**
- * Orders offered to the professor, as `field,dir` values the backend
- * understands. The table does not sort by itself: it would only reorder the
- * current page, and by the text it shows (a date as dd/mm/yyyy, "v2 de 3").
- * Only one direction of each: the opposite of an order is rarely what is looked for.
- */
-export const SORT_OPTIONS: readonly { value: string; key: string }[] = [
-  { value: DEFAULT_SORT, key: 'newest' },
-  { value: 'updated_at,desc', key: 'recentlyEdited' },
-  { value: 'item_id,asc', key: 'oldest' },
-  { value: 'statement,asc', key: 'statementAsc' },
-];
-
 /** HU120: the options of the "Nueva pregunta" menu of a course with AI. */
 const NEW_QUESTION_BY_HAND = 'by-hand';
 const NEW_QUESTION_WITH_AI = 'with-ai';
@@ -326,14 +313,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             (valueChange)="onTypeChange($event)"
           />
         </div>
-        <div class="bank-filter">
-          <generic-select
-            [label]="'theoryBankUi.sortLabel' | t"
-            [options]="sortOptions()"
-            [value]="selectedSortValue()"
-            (valueChange)="onSortChange($event)"
-          />
-        </div>
         <!-- The category filters go last; HU110: the bank without a course has no categories. -->
         @if (cohortId()) {
           <div class="bank-filter">
@@ -474,6 +453,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 [parentNames]="parentNames()"
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
+                [sort]="service.sort()"
+                (sortChange)="onSortChange($event)"
                 (rowClick)="openPreview($event)"
                 (action)="onRowAction($event)"
               />
@@ -904,21 +885,6 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Text typed in the search box, ahead of the search actually applied. */
   readonly searchInput = signal(this.service.search());
-
-  /** Orders offered in the "Ordenar por" select. */
-  readonly sortOptions = computed((): GenericSelectOption[] => {
-    this.i18n.lang();
-    return SORT_OPTIONS.map(({ value, key }) => ({
-      value,
-      label: this.i18n.t(`theoryBankUi.sort.${key}`),
-    }));
-  });
-
-  /** Value shown by the "Ordenar por" select. */
-  readonly selectedSortValue = computed(() => {
-    const sort = this.service.sort();
-    return sort ? `${sort.field},${sort.direction}` : DEFAULT_SORT;
-  });
 
   /** Reactive bank listing. */
   readonly items = this.service.items;
@@ -1411,11 +1377,11 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * Applies the order chosen in "Ordenar por".
-   * @param value the selected `field,dir` option value
+   * Applies the order a column header asked for; the server orders the whole bank.
+   * @param sort the order, in the server's terms
    */
-  onSortChange(value: string): void {
-    this.service.sortBy(parseSortOption(value));
+  onSortChange(sort: BankSort): void {
+    this.service.sortBy(sort);
   }
 
   /**
