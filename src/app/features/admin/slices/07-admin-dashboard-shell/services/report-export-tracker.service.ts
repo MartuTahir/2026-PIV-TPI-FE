@@ -189,7 +189,9 @@ export class ReportExportTracker {
       job.courseId === null
         ? this.i18n.t('admin.reportExport.wholePlatform')
         : (this.courseNameOf(job.courseId) ?? this.i18n.t('admin.reportExport.unnamedCourse'));
-    const name = `${this.i18n.t(reportExportLabelKey(job.exportType))} (${course})`;
+    const label = this.i18n.t(reportExportLabelKey(job.exportType));
+    // The period report covers one organization, never «the whole platform»: its title says it.
+    const name = job.exportType === 'ORGANIZATION_SUMMARY' ? label : `${label} (${course})`;
     if (job.status === 'COMPLETED') {
       this.readyJob.set(job);
       this.toast.success(

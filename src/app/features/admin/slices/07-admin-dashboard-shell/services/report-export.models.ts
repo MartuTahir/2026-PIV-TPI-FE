@@ -232,6 +232,10 @@ export function isTerminalExportStatus(status: ReportExportStatus): boolean {
  * @returns its key, or an empty string when unknown
  */
 export function reportExportLabelKey(type: ReportExportType): string {
+  // Not in the export catalogue: it is asked from the organization settings, not the export screen.
+  if (type === 'ORGANIZATION_SUMMARY') {
+    return 'admin.settings.periodReport.title';
+  }
   return REPORT_EXPORT_OPTIONS.find(option => option.type === type)?.labelKey ?? '';
 }
 

@@ -526,6 +526,19 @@ describe('ReportExportTracker', () => {
       );
     });
 
+    it('announces the period report by its name, without a platform scope', () => {
+      startExport();
+
+      trackSubject.next(
+        job({ status: 'COMPLETED', exportType: 'ORGANIZATION_SUMMARY', courseId: null }),
+      );
+
+      expect(toast.success).toHaveBeenCalledWith(
+        'Tu CSV está listo',
+        'Informe del período de la organización',
+      );
+    });
+
     it('announces it once even if the same state arrives again', () => {
       startExport();
       trackSubject.next(job({ status: 'COMPLETED' }));
