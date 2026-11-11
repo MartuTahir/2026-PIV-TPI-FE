@@ -27434,7 +27434,7 @@
             "scoring_mode_invalid": "El modo de corrección no es válido",
             "weights_must_be_array": "Los pesos de las opciones no son válidos",
             "weights_count_mismatch": "Tiene que haber un peso por opción",
-            "weights_out_of_range": "Cada peso tiene que ser un número entero entre -100 y 100 %",
+            "weights_out_of_range": "Cada peso tiene que ser un número entre -100 y 100 %, con hasta 2 decimales",
             "positive_weights_must_sum_100": "Las opciones correctas tienen que sumar 100 %",
             "correct_indexes_required": "Marcá al menos una opción correcta",
             "correct_indexes_out_of_range": "Una opción marcada como correcta no existe o está repetida"

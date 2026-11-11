@@ -1935,12 +1935,12 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'El peso de la opción 1 tiene que ser un número entero entre -100 y 100 %.',
+        'El peso de la opción 1 tiene que ser un número entre -100 y 100 %, con hasta 2 decimales.',
       );
     });
 
-    it('blocks submission when a weight has decimals, as the service only stores whole numbers', () => {
-      const page = render();
+    it('accepts weights with up to two decimals, as the service stores them', () => {
+      render();
       chooseType('MULTIPLE_CHOICE');
       fillOptions('A', 'B', 'C');
       form().setMcMode('WEIGHTED');
@@ -1949,11 +1949,24 @@ describe('QuestionEditorPageComponent', () => {
       form().updateMcWeight(2, 0.5);
       fixture.detectChanges();
 
+      expect(form().mcWeightsValid()).toBe(true);
+    });
+
+    it('blocks submission when a weight has more than two decimals', () => {
+      const page = render();
+      chooseType('MULTIPLE_CHOICE');
+      fillOptions('A', 'B', 'C');
+      form().setMcMode('WEIGHTED');
+      form().updateMcWeight(0, 50);
+      form().updateMcWeight(1, 49.995);
+      form().updateMcWeight(2, 0.005);
+      fixture.detectChanges();
+
       submitForm();
 
       expect(createItem).not.toHaveBeenCalled();
       expect(page.generalError()).toBe(
-        'Los pesos de las opciones 2 y 3 tienen que ser números enteros entre -100 y 100 %.',
+        'Los pesos de las opciones 2 y 3 tienen que ser números entre -100 y 100 %, con hasta 2 decimales.',
       );
     });
 
@@ -1981,7 +1994,11 @@ describe('QuestionEditorPageComponent', () => {
       markCorrect(2);
       markCorrect(3);
 
-      expect(form().mcWeights()).toEqual([34, 33, 33]);
+      // Each share is 33.33 (two decimals), so the three add up to 99.99. sumsToHundred accepts
+      // that within its 5-hundredths tolerance (weight-choices.ts), while the contract in
+      // theory-bank.models.ts says the correct ones add up to 100 %: 99.99 passes by tolerance,
+      // it is not the wanted result in general.
+      expect(form().mcWeights()).toEqual([33.33, 33.33, 33.33]);
     });
 
     it('creates an all-or-nothing question that takes away its worth on a wrong option', () => {
@@ -2039,7 +2056,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(createItem).payload).toEqual({ options: ['A', 'B'] });
     });
 
-    it('orders the right options as numbers, so option 3 and not 11 takes the leftover point', () => {
+    it('splits the even shares among the right options, option 11 included', () => {
       render();
       chooseType('MULTIPLE_CHOICE');
       form().toggleMcCorrectOption(2);
@@ -2052,7 +2069,8 @@ describe('QuestionEditorPageComponent', () => {
       form().toggleMcCorrectOption(10);
 
       const weights = form().mcWeights();
-      expect([weights[2], weights[3], weights[10]]).toEqual([34, 33, 33]);
+      expect([weights[2], weights[3], weights[10]]).toEqual([33.33, 33.33, 33.33]);
+      expect(weights.filter(weight => weight > 0)).toEqual([33.33, 33.33, 33.33]);
     });
 
     it('keeps the right options when the mode changes', () => {
@@ -2273,8 +2291,13 @@ describe('QuestionEditorPageComponent', () => {
     const SAVED = { ...CRITERIA_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
     const dialog = (): HTMLElement | null =>
       host().querySelector('app-recalculation-confirm [role="dialog"]');
-    const weightBoxes = (): HTMLInputElement[] =>
-      Array.from(host().querySelectorAll<HTMLInputElement>('.criterion-weight input'));
+    /** Picks a weight from the select of a criterion, as the professor does. */
+    const pickWeight = (index: number, text: string): void => {
+      fixture.debugElement
+        .queryAll(By.css('.criterion-weight'))
+        [index].triggerEventHandler('valueChange', text);
+      fixture.detectChanges();
+    };
 
     it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
       // The criteria are shown only when the AI corrects the question: a course with AI, switch on.
@@ -2287,8 +2310,8 @@ describe('QuestionEditorPageComponent', () => {
       form().goToStep(2);
       fixture.detectChanges();
 
-      typeInto(weightBoxes()[0], '60.5');
-      typeInto(weightBoxes()[1], '39.5');
+      pickWeight(0, '60,50');
+      pickWeight(1, '39,50');
       submitForm();
 
       expect(dialog()).not.toBeNull();

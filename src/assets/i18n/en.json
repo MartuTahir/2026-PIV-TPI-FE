@@ -27434,7 +27434,7 @@
             "scoring_mode_invalid": "The grading mode is not valid",
             "weights_must_be_array": "The option weights are not valid",
             "weights_count_mismatch": "There must be one weight per option",
-            "weights_out_of_range": "Each weight must be a whole number between -100 and 100 %",
+            "weights_out_of_range": "Each weight must be a number between -100 and 100 %, with up to 2 decimals",
             "positive_weights_must_sum_100": "The correct options must add up to 100 %",
             "correct_indexes_required": "Mark at least one correct option",
             "correct_indexes_out_of_range": "An option marked as correct does not exist or is repeated"
