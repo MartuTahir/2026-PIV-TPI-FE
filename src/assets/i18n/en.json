@@ -6264,6 +6264,7 @@
       "addedAndNext": "Question added · {{ count }} in the quiz",
       "pendingBankWrite": "Saved to the bank",
       "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
+      "addedToast": "Question added to the quiz",
       "keepChanges": "Save changes",
       "lockPoints": "Fix the score of question {{ position }}",
       "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
@@ -6296,6 +6297,8 @@
       "showPreview": "View",
       "hidePreview": "Hide",
       "pointsLabel": "Score",
+      "customPoints": "Custom",
+      "customPointsLabel": "Custom points",
       "arcadeHelp": {
         "trigger": "What is the arcade mode?",
         "title": "Arcade mode",
@@ -6512,7 +6515,8 @@
     "pointsErrors": {
       "empty": "Required",
       "invalid": "Invalid",
-      "notPositive": "Greater than 0"
+      "notPositive": "Greater than 0",
+      "aboveMax": "Cannot exceed {{ max }}"
     },
     "validation": {
       "missingChallenge": "We could not identify the challenge. Open the editor from the challenge again.",
@@ -6567,6 +6571,10 @@
       "randomOrderReview": "Question order",
       "randomOrderOn": "Random, one per attempt",
       "randomOrderOff": "The one you set",
+      "showCorrection": "Show correction when finished",
+      "showCorrectionReview": "Correction when finished",
+      "showCorrectionOn": "Yes, when finished",
+      "showCorrectionOff": "No, only the score",
       "level": "Level shape",
       "walkway": "Walkway",
       "towerSoon": "Tower (coming soon)",
@@ -38848,7 +38856,6 @@
         "configured": "Configured · {{ count }} questions · {{ total }} pts",
         "invalid": "Unfinished: check the points of the questions",
         "empty": "Not configured: it has no questions yet",
-        "later": "Not configured: written later",
         "generated": "Generated in the practical editor",
         "unsaved": "Generated, its content is not saved in the editor yet",
         "notGenerated": "Not generated yet"
@@ -38888,15 +38895,9 @@
       "effectsRequired": "Choose at least one item, or turn item use off."
     },
     "content": {
-      "timingLabel": "When the content is written",
-      "now": "Write now",
-      "later": "Later",
       "practicalHint": "Choose the modality and the technologies. Tapping «Next» generates the challenge in its editor.",
-      "laterHint": "The challenge stays a draft and its node unavailable: you can publish it and enable the node later.",
       "publishRequiredTitle": "Content required",
-      "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated). Uncheck «Visible to students» to write the content later.",
-      "laterTitle": "The content is left for later",
-      "laterDescription": "Write it later from the course content, editing the challenge of this node.",
+      "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",
       "practical": {
         "setupTitle": "How it is built",
         "generateTitle": "The challenge you will generate",

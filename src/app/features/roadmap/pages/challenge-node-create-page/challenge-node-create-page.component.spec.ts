@@ -1151,10 +1151,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.contentError()).not.toBe('');
-
-    page.setContentTiming('later');
-    page.next();
-    expect(page.step()).toBe('review');
   });
 
   it('generates the practical challenge: saves it, prepares its workspace and opens its editor', async () => {
@@ -1235,7 +1231,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.contentError()).toContain('editor');
-    expect(page.contentTiming()).toBe('now');
   });
 
   it('resumes a saved practical challenge when the browser back dropped the hand-back state', () => {
@@ -1939,19 +1934,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('course');
   });
 
-  it('leaves the content for later: no quiz is saved and the course gets the challenge', async () => {
-    fillTheoretical();
-    page.setContentTiming('later');
-    reachReview();
-    expect(page.contentState()).toBe('later');
-
-    page.submit();
-    await settle();
-
-    expect(navigate).not.toHaveBeenCalled();
-    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
-  });
-
   it('saves the quiz written in «Contenido» after the node, and retries only it when it failed', async () => {
     fillTheoretical();
     let fails = true;
@@ -2006,6 +1988,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
       page.next();
 
+      expect(page.step()).toBe('content');
+    });
+
+    it('lets an empty quiz go on when the challenge is not published, and stops it once it is', () => {
+      fillTheoretical();
+      page.setPublishVisible(false);
+      page.next();
+      page.next();
+      page.next();
+
+      expect(page.step()).toBe('content');
+      expect(page.contentState()).toBe('empty');
+      expect(page.mustPublish()).toBe(false);
+      expect(page.contentStepValid()).toBe(true);
+
+      page.next();
+      expect(page.step()).toBe('review');
+
+      page.back();
+      page.setPublishVisible(true);
+
+      expect(page.mustPublish()).toBe(true);
+      expect(page.contentStepValid()).toBe(false);
+      page.next();
       expect(page.step()).toBe('content');
     });
 
@@ -2807,15 +2813,6 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     expect(stackSelectors()).toHaveLength(0);
   });
 
-  it('keeps the stacks out of «Contenido» when the practical challenge is left for later', () => {
-    reachPracticalContent();
-    selection().stackOptions.set([SPRING]);
-    page.setContentTiming('later');
-    fixture.detectChanges();
-
-    expect(stackSelectors()).toHaveLength(0);
-  });
-
   it('creates the challenge with the stack the professor picked in «Contenido»', async () => {
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);
@@ -3244,55 +3241,6 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     TestBed.inject(HttpTestingController)
       .match(() => true)
       .forEach(request => request.flush({}));
-  });
-
-  it('puts now-or-later at the start of the questions head instead of a line of its own', () => {
-    page.publishVisible.set(false);
-    reachQuizContent();
-
-    expect(
-      host().querySelector('app-compose-quiz-page [quizHeadStart] generic-segmented'),
-    ).not.toBeNull();
-    expect(host().querySelector('.cn-content-head')).toBeNull();
-
-    // Left for later the composer hides, so the choice goes back above, with what it means.
-    page.setContentTiming('later');
-    fixture.detectChanges();
-
-    expect(host().querySelector('.cn-content-head generic-segmented')).not.toBeNull();
-    expect(host().querySelector('[quizHeadStart]')).toBeNull();
-  });
-
-  it('keeps the focus on the choice when it moves from the questions head to the step', () => {
-    page.publishVisible.set(false);
-    reachQuizContent();
-    const projected = host().querySelectorAll<HTMLButtonElement>(
-      '[quizHeadStart] generic-segmented button',
-    );
-    projected[1].focus();
-
-    projected[1].click();
-    fixture.detectChanges();
-    TestBed.tick();
-
-    const pressed = host().querySelector(
-      '.cn-content-head generic-segmented [aria-pressed="true"]',
-    );
-    expect(pressed?.textContent).toContain('Más tarde');
-    expect(document.activeElement).toBe(pressed);
-  });
-
-  it('keeps now-or-later while the challenge will be published, with «Más tarde» off: it cannot wait', () => {
-    page.setPublishVisible(true);
-    reachQuizContent();
-
-    const buttons = [
-      ...host().querySelectorAll<HTMLButtonElement>('[quizHeadStart] generic-segmented button'),
-    ];
-    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Armar ahora', 'Más tarde']);
-    expect(buttons[0].disabled).toBe(false);
-    expect(buttons[1].disabled).toBe(true);
-    expect(host().querySelector('.cn-content-head')).toBeNull();
   });
 
   it('says in a passing notice, not a fixed one, that a challenge to publish needs its quiz', () => {

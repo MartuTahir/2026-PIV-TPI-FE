@@ -6264,6 +6264,7 @@
       "addedAndNext": "Pregunta agregada · {{ count }} en el cuestionario",
       "pendingBankWrite": "Se guarda en el banco",
       "questionAdded": "Agregada al cuestionario: «{{ statement }}». Podés escribir la siguiente.",
+      "addedToast": "Pregunta agregada al cuestionario",
       "keepChanges": "Guardar cambios",
       "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
       "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
@@ -6296,6 +6297,8 @@
       "showPreview": "Ver",
       "hidePreview": "Ocultar",
       "pointsLabel": "Puntaje",
+      "customPoints": "Personalizado",
+      "customPointsLabel": "Puntaje personalizado",
       "arcadeHelp": {
         "trigger": "¿Qué es el modo arcade?",
         "title": "Modo arcade",
@@ -6512,7 +6515,8 @@
     "pointsErrors": {
       "empty": "Falta",
       "invalid": "No válido",
-      "notPositive": "Mayor a 0"
+      "notPositive": "Mayor a 0",
+      "aboveMax": "No puede pasar de {{ max }}"
     },
     "validation": {
       "missingChallenge": "No pudimos identificar el desafío. Volvé a abrir el editor desde el desafío.",
@@ -6567,6 +6571,10 @@
       "randomOrderReview": "Orden de las preguntas",
       "randomOrderOn": "Aleatorio, uno por intento",
       "randomOrderOff": "Predeterminado",
+      "showCorrection": "Mostrar corrección al terminar",
+      "showCorrectionReview": "Corrección al terminar",
+      "showCorrectionOn": "Sí, al terminar",
+      "showCorrectionOff": "No, solo la nota",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",
@@ -38848,7 +38856,6 @@
         "configured": "Configurado · {{ count }} preguntas · {{ total }} pts",
         "invalid": "Sin terminar: revisá los puntos de las preguntas",
         "empty": "Sin configurar: no tiene preguntas todavía",
-        "later": "Sin configurar: lo armás más tarde",
         "generated": "Generado en el editor práctico",
         "unsaved": "Generado, falta guardar el contenido en el editor",
         "notGenerated": "Sin generar todavía"
@@ -38888,15 +38895,9 @@
       "effectsRequired": "Elegí al menos un ítem, o desactivá el uso de ítems."
     },
     "content": {
-      "timingLabel": "Cuándo se arma el contenido",
-      "now": "Armar ahora",
-      "later": "Más tarde",
       "practicalHint": "Elegí la modalidad y las tecnologías. Al tocar «Siguiente» generás el desafío en su editor.",
-      "laterHint": "El desafío queda en borrador y su nodo no disponible: podés publicarlo y habilitar el nodo más tarde.",
       "publishRequiredTitle": "Contenido obligatorio",
-      "publishRequiredBody": "El desafío se publica al agregarlo, así que necesitás el quiz configurado (o el práctico generado). Desmarcá «Visible para los alumnos» si querés armarlo más tarde.",
-      "laterTitle": "El contenido queda para más tarde",
-      "laterDescription": "Lo armás después desde el contenido del curso, editando el desafío de este nodo.",
+      "publishRequiredBody": "El desafío se publica al agregarlo, así que necesitás el quiz configurado (o el práctico generado).",
       "practical": {
         "setupTitle": "Cómo se arma",
         "generateTitle": "El desafío que vas a generar",
