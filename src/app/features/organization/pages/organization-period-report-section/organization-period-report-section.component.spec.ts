@@ -68,6 +68,18 @@ describe('OrganizationPeriodReportSectionComponent', () => {
     element = fixture.nativeElement as HTMLElement;
   });
 
+  it('starts collapsed like the settings groups and summarizes the period', () => {
+    const toggle = element.querySelector<HTMLButtonElement>('generic-disclosure button.toggle')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('Informe del período de la organización');
+    expect(toggle.textContent).toMatch(/Período: \d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}/);
+
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
+
   const generate = (): void => {
     element.querySelector<HTMLButtonElement>('generic-button button')!.click();
     fixture.detectChanges();

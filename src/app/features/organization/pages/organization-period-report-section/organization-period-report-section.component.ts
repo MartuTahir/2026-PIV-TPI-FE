@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { GenericCard } from '@2026-p4-fe/ui';
+import { GenericDisclosure } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { ReportExportTracker } from '../../../admin/slices/07-admin-dashboard-shell/services/report-export-tracker.service';
@@ -32,6 +32,12 @@ const PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> = {
   future: 'admin.settings.periodReport.errors.future',
 };
 
+/** `yyyy-MM-dd` as `dd/MM/yyyy`; anything else (an empty input) as a dash. */
+function displayDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
+}
+
 /**
  * Period report of the signed-in organization (container). It reads the courses the session can
  * list, asks the Backoffice for the PDF without naming an organization (the token carries it) and
@@ -40,7 +46,7 @@ const PROBLEM_KEYS: Record<Exclude<SummaryPeriodProblem, null>, string> = {
 @Component({
   selector: 'app-organization-period-report-section',
   standalone: true,
-  imports: [GenericCard, OrganizationPeriodReportFormComponent, TPipe],
+  imports: [GenericDisclosure, OrganizationPeriodReportFormComponent, TPipe],
   templateUrl: './organization-period-report-section.component.html',
   styleUrl: './organization-period-report-section.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,7 +58,12 @@ export class OrganizationPeriodReportSectionComponent {
   private readonly courses = inject(OrganizationSummaryCoursesService);
   protected readonly tracker = inject(ReportExportTracker);
 
+  /** Closed by default, like the settings groups. */
+  protected readonly open = signal(false);
   protected readonly period = signal<SummaryPeriod>(defaultSummaryPeriod(new Date()));
+  /** Period shown in the closed summary, as dd/MM/yyyy. */
+  protected readonly summaryFrom = computed(() => displayDate(this.period().from));
+  protected readonly summaryTo = computed(() => displayDate(this.period().to));
   /** Key of the message when the courses could not be read; empty otherwise. */
   protected readonly courseErrorKey = signal('');
   protected readonly loadingCourses = signal(false);

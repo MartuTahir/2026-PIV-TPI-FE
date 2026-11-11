@@ -15509,6 +15509,7 @@
       "periodReport": {
         "title": "Relatório do período da organização",
         "description": "Baixe um PDF com os cursos da organização dentro do período escolhido.",
+        "summary": "Período: {{ from }} – {{ to }}",
         "from": "De",
         "to": "Até",
         "generate": "Gerar relatório",

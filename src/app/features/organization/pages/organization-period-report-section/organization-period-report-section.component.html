@@ -1,18 +1,24 @@
-<generic-card [fill]="true">
-  <section class="body" aria-labelledby="period-report-title">
-    <div class="head">
-      <h2 id="period-report-title">{{ 'admin.settings.periodReport.title' | t }}</h2>
+<!-- Collapsed like the settings groups above it: the summary shows the period while closed. -->
+<section class="report" role="group" [attr.aria-labelledby]="reportGroup.titleId">
+  <generic-disclosure
+    #reportGroup
+    icon="pdf"
+    [title]="'admin.settings.periodReport.title' | t"
+    [summary]="'admin.settings.periodReport.summary' | t: { from: summaryFrom(), to: summaryTo() }"
+    [(open)]="open"
+  >
+    <div class="body">
       <p class="description">{{ 'admin.settings.periodReport.description' | t }}</p>
+      <app-organization-period-report-form
+        [period]="period()"
+        [problemKey]="problemKey()"
+        [courseErrorKey]="courseErrorKey()"
+        [requestError]="tracker.error() ?? ''"
+        [busy]="busy()"
+        (fromChange)="setFrom($event)"
+        (toChange)="setTo($event)"
+        (generate)="generate()"
+      />
     </div>
-    <app-organization-period-report-form
-      [period]="period()"
-      [problemKey]="problemKey()"
-      [courseErrorKey]="courseErrorKey()"
-      [requestError]="tracker.error() ?? ''"
-      [busy]="busy()"
-      (fromChange)="setFrom($event)"
-      (toChange)="setTo($event)"
-      (generate)="generate()"
-    />
-  </section>
-</generic-card>
+  </generic-disclosure>
+</section>

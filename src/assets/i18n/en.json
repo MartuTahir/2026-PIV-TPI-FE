@@ -15509,6 +15509,7 @@
       "periodReport": {
         "title": "Organization period report",
         "description": "Download a PDF with the organization's courses within the chosen period.",
+        "summary": "Period: {{ from }} – {{ to }}",
         "from": "From",
         "to": "To",
         "generate": "Generate report",
