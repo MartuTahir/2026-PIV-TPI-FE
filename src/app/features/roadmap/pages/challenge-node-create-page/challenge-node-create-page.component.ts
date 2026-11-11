@@ -1039,6 +1039,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly asksAiMode = computed(() => !this.aiHidden() && this.nodeUsesAi());
 
   /**
+   * Whether the node being saved is a theoretical one. An edited node has its own type; a new one
+   * is the type the teacher picked. A theoretical node has no tutor, so the TUTOR mode never goes.
+   */
+  private nodeIsTheoretical(): boolean {
+    const node = this.node();
+    return this.nodeId() && node
+      ? node.type === 'theoretical-challenge'
+      : this.form.type() === 'THEORETICAL';
+  }
+
+  /** Whether the mode of the node can be sent: a theoretical node never sends the tutor. */
+  private modeIsSendable(): boolean {
+    return !(this.aiMode() === 'TUTOR' && this.nodeIsTheoretical());
+  }
+
+  /**
    * The way the AI helps that the teacher picked, or `null` while there is none. An edited node
    * that inherits the AI from its challenge is the tutor, which is what a node without a mode of
    * its own has always been; once the teacher moves the AI switch nothing is assumed any more.
@@ -1983,7 +1999,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.nodeTimeLimit.set(node.timeLimitMinutes == null ? '' : String(node.timeLimitMinutes));
         this.nodeDifficulty.set(node.difficulty ?? '');
         this.nodeAi.set(node.usesAi == null ? 'inherit' : node.usesAi ? 'on' : 'off');
-        this.nodeAiRoles.set(node.aiRoles ? [...node.aiRoles] : undefined);
+        this.nodeAiRoles.set(
+          node.aiRoles
+            ? this.rolesOf(node.aiRoles, node.type === 'theoretical-challenge')
+            : undefined,
+        );
         this.nodeAiRolesReset.set(false);
         // A node that uses the AI and has no mode was saved before the modes existed: the tutor.
         const savedMode = node.usesAi === true ? (node.aiMode ?? 'TUTOR') : undefined;
@@ -2063,7 +2083,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.nodeRetries.set(form.allowedRetries == null ? '' : String(form.allowedRetries));
         this.nodeTimeLimit.set(form.timeLimitMinutes == null ? '' : String(form.timeLimitMinutes));
         this.nodeAi.set(form.usesAi == null ? 'inherit' : form.usesAi ? 'on' : 'off');
-        this.nodeAiRoles.set(form.aiRoles ?? undefined);
+        this.nodeAiRoles.set(
+          form.aiRoles
+            ? this.rolesOf(form.aiRoles, form.nodeType === 'theoretical-challenge')
+            : undefined,
+        );
         this.aiModeChoice.set(form.aiMode ?? undefined);
         this.agentLevelChoice.set(
           form.aiMode === 'AGENT' ? (form.agentLevel ?? undefined) : undefined,
@@ -2475,13 +2499,26 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setNodeEvaluator(value: boolean): void {
+    // A theoretical challenge has no tutor role to inherit: only the corrector can be turned on.
+    const theoretical = this.nodeIsTheoretical();
+    const tutor: AiRole[] = theoretical ? [] : ['TUTOR'];
+    const current = this.nodeAiRoles();
     const roles = new Set(
-      this.nodeAiRoles() ?? (this.form.aiEvaluator() ? ['TUTOR', 'CORRECTOR'] : ['TUTOR']),
+      current
+        ? this.rolesOf(current, theoretical)
+        : this.form.aiEvaluator()
+          ? [...tutor, 'CORRECTOR']
+          : tutor,
     );
     if (value) roles.add('CORRECTOR');
     else roles.delete('CORRECTOR');
     this.nodeAiRoles.set([...roles] as AiRole[]);
     this.nodeAiRolesReset.set(false);
+  }
+
+  /** The roles of a node; a theoretical one never keeps the tutor, which it does not have. */
+  private rolesOf(roles: readonly AiRole[], theoretical: boolean): AiRole[] {
+    return theoretical ? roles.filter(role => role !== 'TUTOR') : [...roles];
   }
 
   inheritNodeRules(): void {
@@ -2817,7 +2854,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       usesAi,
       // How the AI helps travels with the flag; only a node that uses it carries a mode. Left out
       // when nothing was asked (the course hides the AI), so the node keeps the mode it has.
-      ...(usesAi === true && this.asksAiMode()
+      ...(usesAi === true && this.asksAiMode() && this.modeIsSendable()
         ? { aiMode: this.aiMode(), agentLevel: this.agentLevel() }
         : {}),
       aiRoles: this.nodeAiRolesReset() ? null : this.nodeAiRoles(),
@@ -2868,7 +2905,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private aiModeToSend(): { aiMode?: AiMode; agentLevel?: AgentLevel } {
     const aiMode = this.aiMode();
     const agentLevel = this.agentLevel();
-    if (!this.asksAiMode() || !aiMode) return {};
+    if (!this.asksAiMode() || !aiMode || !this.modeIsSendable()) return {};
     return { aiMode, ...(agentLevel ? { agentLevel } : {}) };
   }
 
