@@ -130,7 +130,7 @@ describe('QuizQuestionRowComponent', () => {
     };
     const pressKey = (key: string): void => {
       element
-        .querySelector('.points-custom')!
+        .querySelector('.points-custom generic-input')!
         .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
       fixture.detectChanges();
     };
