@@ -3419,7 +3419,7 @@
           "structure": "Solo cuentan los tramos largos que coinciden en el mismo orden, de unas tres líneas o más. Las coincidencias cortas aparecen entre cualquier par de soluciones del mismo ejercicio y no se cuentan.",
           "starter": "Se descarta lo que ya venía en el código inicial que recibió el alumno y los archivos que escribe una herramienta, como los tests de ejemplo de un generador o las migraciones.",
           "common": "También se ignora lo que escribió buena parte del curso: si muchos alumnos tienen el mismo tramo, es lo que pide el ejercicio y no una copia.",
-          "score": "El porcentaje es la parte del código propio de la entrega más chica que aparece en la otra. Desde 40 % vale la pena mirar y desde 70 % conviene abrirla primero. Cada fragmento es una zona donde coinciden.",
+          "score": "El porcentaje es la parte del código propio de la entrega más chica que aparece en la otra. Desde 50 % vale la pena mirar y desde 80 % conviene abrirla primero. Cada fragmento es una zona donde coinciden.",
           "limit": "No prueba quién copió de quién: las dos entregas pueden venir de una fuente común, como un ejemplo de la cátedra. Leé los fragmentos antes de darle peso."
         }
       },

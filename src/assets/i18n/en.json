@@ -3419,7 +3419,7 @@
           "structure": "Only long stretches that match in the same order count, about three lines or more. Short coincidences appear between any two solutions of the same exercise and are not counted.",
           "starter": "What came in the starter code the student received is dropped, and so are the files a tool writes, such as the sample tests of a generator or migrations.",
           "common": "What much of the course wrote is ignored too: when many students have the same stretch, it is what the exercise asks for, not a copy.",
-          "score": "The percentage is the share of the smaller submission's own code that appears in the other. From 40% it is worth a look and from 70% it should be opened first. Each fragment is a place where they coincide.",
+          "score": "The percentage is the share of the smaller submission's own code that appears in the other. From 50% it is worth a look and from 80% it should be opened first. Each fragment is a place where they coincide.",
           "limit": "It does not prove who copied from whom: both submissions may come from a common source, such as an example from the course. Read the fragments before giving it weight."
         }
       },

@@ -3419,7 +3419,7 @@
           "structure": "Só contam os trechos longos que coincidem na mesma ordem, de umas três linhas ou mais. Coincidências curtas aparecem entre quaisquer duas soluções do mesmo exercício e não são contadas.",
           "starter": "O que veio no código inicial que o aluno recebeu é descartado, assim como os arquivos que uma ferramenta escreve, como os testes de exemplo de um gerador ou as migrações.",
           "common": "Também é ignorado o que boa parte do curso escreveu: se muitos alunos têm o mesmo trecho, é o que o exercício pede e não uma cópia.",
-          "score": "A porcentagem é a parte do código próprio da entrega menor que aparece na outra. A partir de 40 % vale a pena olhar e a partir de 70 % convém abri-la primeiro. Cada trecho é uma zona onde coincidem.",
+          "score": "A porcentagem é a parte do código próprio da entrega menor que aparece na outra. A partir de 50 % vale a pena olhar e a partir de 80 % convém abri-la primeiro. Cada trecho é uma zona onde coincidem.",
           "limit": "Não prova quem copiou de quem: as duas entregas podem vir de uma fonte comum, como um exemplo da disciplina. Leia os trechos antes de dar peso."
         }
       },
