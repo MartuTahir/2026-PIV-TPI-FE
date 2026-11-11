@@ -124,10 +124,10 @@ describe('ChallengeLibraryPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('loads published challenges with real server pagination and size eight', async () => {
+  it('loads published challenges with real server pagination and size ten', async () => {
     const req = request();
     expect(req.request.method).toBe('GET');
-    expect(req.request.params.get('size')).toBe('8');
+    expect(req.request.params.get('size')).toBe('10');
     req.flush({ content: [challenge], page: 0, size: 8, total_elements: 17, total_pages: 3 });
     await fixture.whenStable();
     expect(component.snapshot()?.totalElements).toBe(17);

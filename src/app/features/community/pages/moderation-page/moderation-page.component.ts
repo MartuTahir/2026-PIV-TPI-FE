@@ -28,11 +28,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
-import type {
-  ModerationActionResponse,
-  ReportItem,
-  ReportStatus,
+import {
+  type ModerationActionResponse,
+  type ReportItem,
+  type ReportStatus,
 } from '../../data-access/community.models';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
@@ -210,6 +211,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [searchTerm]="auditStore.search()"
                 [searchFeedback]="auditSearchFeedback()"
                 (pageChange)="auditStore.selectPage($event)"
+                (pageSizeChange)="auditStore.setPageSize($event)"
                 (actionFilterChange)="auditStore.filterByAction($event)"
                 (moderatorFilterChange)="auditStore.filterByModerator($event)"
                 (searchChange)="auditSearch.change($event)"
@@ -268,6 +270,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                   <app-community-moderation-table
                     [items]="store.reports()"
                     [status]="store.status()"
+                    [pageSize]="store.pageSize()"
                     [loading]="store.isLoading()"
                     [canDecide]="canDecide()"
                     (actionSelected)="onRowAction($event)"
@@ -291,8 +294,11 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [nextLabel]="'community.moderation.pagination.next' | t"
                 [pageLabel]="'community.moderation.pagination.page' | t"
                 [pageSize]="store.pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
                 [page]="store.page()"
                 (pageChange)="store.selectPage($event)"
+                (pageSizeChange)="store.setPageSize($event)"
               />
             }
           }
@@ -431,6 +437,8 @@ export class ModerationPageComponent {
    * total is always in sight; only an empty list goes without it.
    */
   protected readonly showPagination = computed(() => this.store.total() > 0);
+
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   protected readonly help = COMMUNITY_HELP_TOPICS;
 

@@ -92,7 +92,9 @@
         [columns]="columns()"
         [rows]="tableRows()"
         [searchable]="false"
-        [pageSize]="pageSize"
+        [(pageSize)]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        allowCustomPageSize
         rowKey="id"
         [caption]="'challengeVariants.caption' | t"
         [emptyMessage]="'challengeVariants.empty' | t"

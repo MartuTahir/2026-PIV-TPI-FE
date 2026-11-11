@@ -52,7 +52,7 @@ import {
   SUPPORTED_LANGS,
   TPipe,
 } from '../../../../../../core/i18n';
-import { PAGE_SIZE } from '../../../../../../core/pagination';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../../core/pagination';
 import { Role } from '../../../../../../core/models/auth.model';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -88,9 +88,6 @@ function touchedAt(version: AdminTermsVersion): number {
   const at = Date.parse(version.updatedAt ?? version.createdAt ?? '');
   return Number.isNaN(at) ? 0 : at;
 }
-
-/** Rows per page in each list, the same as the rest of the backoffice lists. */
-const LIST_PAGE_SIZE = PAGE_SIZE.list;
 
 /** What a section drawer edits: the change summary, or the text of one role. */
 type EditingSection = 'summary' | Role;
@@ -207,12 +204,12 @@ function statusRank(status: string): number {
 }
 
 /** The page index (0-based) kept inside what the list still has. */
-function clampPage(page: number, total: number): number {
-  return Math.min(page, Math.max(0, Math.ceil(total / LIST_PAGE_SIZE) - 1));
+function clampPage(page: number, total: number, size: number): number {
+  return Math.min(page, Math.max(0, Math.ceil(total / size) - 1));
 }
 
-function pageOf<T>(list: readonly T[], page: number): T[] {
-  return list.slice(page * LIST_PAGE_SIZE, (page + 1) * LIST_PAGE_SIZE);
+function pageOf<T>(list: readonly T[], page: number, size: number): T[] {
+  return list.slice(page * size, (page + 1) * size);
 }
 
 /** A parsed semantic version (`major.minor.patch`). */
@@ -333,19 +330,29 @@ export class LegalTermsPageComponent {
       ),
   );
 
-  protected readonly pageSize = LIST_PAGE_SIZE;
+  /** Rows per page, shared by the drafts and the published versions. */
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly draftsPage = signal(0);
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.draftsPage.set(0);
+    this.publishedPage.set(0);
+  }
+
   protected readonly publishedPage = signal(0);
   /** The page shown, pulled back when a delete or a cancel leaves the list shorter. */
   protected readonly draftsCurrentPage = computed(() =>
-    clampPage(this.draftsPage(), this.drafts().length),
+    clampPage(this.draftsPage(), this.drafts().length, this.pageSize()),
   );
   protected readonly publishedCurrentPage = computed(() =>
-    clampPage(this.publishedPage(), this.published().length),
+    clampPage(this.publishedPage(), this.published().length, this.pageSize()),
   );
-  protected readonly pagedDrafts = computed(() => pageOf(this.drafts(), this.draftsCurrentPage()));
+  protected readonly pagedDrafts = computed(() =>
+    pageOf(this.drafts(), this.draftsCurrentPage(), this.pageSize()),
+  );
   protected readonly pagedPublished = computed(() =>
-    pageOf(this.published(), this.publishedCurrentPage()),
+    pageOf(this.published(), this.publishedCurrentPage(), this.pageSize()),
   );
 
   /**

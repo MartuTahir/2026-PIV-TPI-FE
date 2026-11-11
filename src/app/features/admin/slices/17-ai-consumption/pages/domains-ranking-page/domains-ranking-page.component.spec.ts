@@ -240,28 +240,17 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.usedItems().length).toBe(2);
   });
 
-  it('renders a row for every domain across the pages, including the ones without calls', async () => {
+  it('renders a row for every domain on the first page, including the ones without calls', async () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
-    // GIVEN twelve domains and ten per page: the first page holds ten
-    let text = harness.routeNativeElement!.textContent;
+    // GIVEN twelve domains and twenty per page: they all fit, so there is no pager
+    const text = harness.routeNativeElement!.textContent;
     expect(text).toContain('RAG');
     expect(text).toContain('Clasificador del tutor');
-    expect(text).not.toContain('Plataforma');
-    expect(text).toMatch(/Mostrando 1–10 de 12/);
-
-    // WHEN the second page opens
-    await harness.navigateByUrl(
-      '/admin/ai-consumption/domains?page=1',
-      DomainsRankingPageComponent,
-    );
-
-    // THEN the rest are there
-    text = harness.routeNativeElement!.textContent;
     expect(text).toContain('Plataforma');
+    expect(harness.routeNativeElement!.querySelector('generic-pagination')).toBeNull();
     expect(text).toContain('Sin funcionalidad informada');
-    expect(text).not.toContain('Clasificador del tutor');
   });
 
   it('keeps the empty state when no domain had calls, instead of ten rows in zero', async () => {
@@ -345,6 +334,8 @@ describe('DomainsRankingPageComponent', () => {
       '/admin/ai-consumption/domains?page=1',
       DomainsRankingPageComponent,
     );
+    // Ten per page leaves a second page for the twelve domains
+    component.pageSize.set(10);
     expect(component.page()).toBe(1);
 
     // "a" still matches more than ten domains: it must show the first ten, not the leftover

@@ -137,6 +137,60 @@
   font-size: var(--fs-small);
 }
 
+/* The sources the agent answers from, folded under one button so the history keeps the room. */
+.agent-chat-sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.agent-chat-sources-toggle {
+  align-self: flex-start;
+}
+
+.agent-chat-sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  /* Long courses scroll inside the list, not the whole panel. */
+  max-block-size: 12rem;
+  padding: var(--space-2);
+  overflow-y: auto;
+  background: var(--tpi-surface-subtle);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.agent-chat-sources-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.agent-chat-sources-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.agent-chat-sources-unit {
+  padding: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* A long file name wraps instead of widening the panel. */
+.agent-chat-source {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .agent-chat-log {
   display: flex;
   flex: 1;
@@ -223,7 +277,6 @@
 .agent-chat-input ::ng-deep .tpi-control {
   min-block-size: var(--agent-chat-control-size);
   max-block-size: 7.5rem;
-  resize: none;
   field-sizing: content;
 }
 
@@ -233,7 +286,7 @@
   block-size: var(--agent-chat-control-size);
   min-inline-size: var(--agent-chat-control-size);
   padding: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
   justify-content: center;
 }
 

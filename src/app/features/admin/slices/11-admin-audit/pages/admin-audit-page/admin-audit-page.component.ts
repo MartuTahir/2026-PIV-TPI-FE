@@ -31,10 +31,15 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { parsePageSize } from '../../../../../../core/pagination';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../../../core/utils/persisted-view-mode.util';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
@@ -107,6 +112,8 @@ export class AuditPdfJobError extends Error {
     this.name = 'AuditPdfJobError';
   }
 }
+
+export const AUDIT_VIEW_KEY = 'tpi.adminAudit.viewMode';
 
 /**
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
@@ -274,7 +281,12 @@ export class AdminAuditPageComponent {
     computation: () => 0,
   });
   /** Whether the page shows as a table or as cards. */
-  readonly view = signal<ViewMode>('list');
+  readonly view = signal<ViewMode>(readPersistedViewMode(AUDIT_VIEW_KEY, 'list'));
+
+  protected setView(mode: ViewMode): void {
+    this.view.set(mode);
+    persistViewMode(AUDIT_VIEW_KEY, mode);
+  }
   /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
   readonly pageSize = signal(AUDIT_PAGE_SIZE);
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
@@ -607,7 +619,7 @@ export class AdminAuditPageComponent {
 
   /** Changes the rows per page and goes back to the first page: the old offset has no meaning. */
   setPageSize(size: number): void {
-    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+    if (parsePageSize(size, 0) === 0 || size === this.pageSize()) {
       return;
     }
     this.closeChange();

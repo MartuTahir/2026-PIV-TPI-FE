@@ -74,7 +74,7 @@ export class EvidenceFlagNoticeComponent {
     this.i18nPort.lang();
     const counts = new Map<string, number>();
     for (const reason of this.reasons()) {
-      const name = this.i18nPort.t(reason.titleKey);
+      const name = reason.verbatimTitle ?? this.i18nPort.t(reason.titleKey);
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return [...counts].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)).join(' · ');

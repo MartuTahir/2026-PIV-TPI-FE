@@ -3,14 +3,15 @@
  * (tpi-accounting#477). One entry per student: an adjustment to 30 students is 30 entries that
  * share the `grantId`, and each one is voided on its own.
  */
+import { PAGE_SIZE } from '../../../../../core/pagination';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import {
   accountingErrorCode,
   type CoinGrantPolicy,
 } from '../../../../accounting/data-access/coin-adjustment';
 
-/** Rows per page of the tab, the standard of a list. */
-export const COIN_GRANTS_AUDIT_PAGE_SIZE = 10;
+/** Rows per page of the tab, the dense-table default. */
+export const COIN_GRANTS_AUDIT_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 export type CoinGrantEntryOperation = 'CREDIT' | 'DEBIT';
 

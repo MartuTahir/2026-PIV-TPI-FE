@@ -8,13 +8,15 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { AttemptItemsView, lifeOutcomeWithItems } from '../../data-access/attempt-summary';
+import { itemRowsOf } from '../../data-access/item-rows';
 
 /** How long the amount of coins takes to count up from 0 to the prize. */
 export const COIN_COUNT_MS = 1600;
@@ -27,6 +29,7 @@ const COUNT_TICK_MS = 50;
   imports: [
     GenericButtonStyle,
     GenericIcon,
+    GenericItemIcon,
     TPipe,
     ArcadePirateFrameComponent,
     ArcadeMeadowFrameComponent,
@@ -57,6 +60,13 @@ export class ArcadeFinishSignComponent {
    * came in the coins count up to the prize, with the rain of coins over the scene.
    */
   readonly reward = input<AttemptSettlementStep | null>(null);
+  /**
+   * The items the attempt consumed, the same read the classic summary draws; null when the summary
+   * could not be read, so the sign says the items are unknown instead of "none".
+   */
+  readonly items = input<AttemptItemsView | null>(null);
+  /** The summary of the items is still being read. */
+  readonly itemsLoading = input(false);
   readonly detail = output<void>();
   readonly back = output<void>();
 
@@ -79,6 +89,22 @@ export class ArcadeFinishSignComponent {
   protected readonly livesChange = computed(() => {
     const step = this.reward();
     return step?.kind === 'settled' ? step.lives : 0;
+  });
+
+  /** The experience Motor awarded; 0 while it does not report it, so no chip says "+0". */
+  protected readonly xpWon = computed(() => {
+    const step = this.reward();
+    return step?.kind === 'settled' ? (step.xp ?? 0) : 0;
+  });
+
+  /** The consumed items, with the sentence of what each did, as the classic summary words them. */
+  protected readonly itemRows = computed(() => {
+    const step = this.reward();
+    const consumed = this.items()?.consumed ?? [];
+    const shielded =
+      step?.kind === 'settled' &&
+      lifeOutcomeWithItems(step.lifeOutcome, step.verdict, consumed) === 'shielded';
+    return itemRowsOf(consumed, shielded);
   });
 
   constructor() {
