@@ -119,7 +119,7 @@ export class CourseGoalsStudentService {
       const id = courseId();
       const gid = goalId();
       version();
-      return id && gid
+      return id && gid !== undefined && gid !== ''
         ? {
             url: `${this.goalsBasePath(id)}/${gid}/contributors/summary`,
             context: new HttpContext().set(SKIP_ERROR_TOAST, true),

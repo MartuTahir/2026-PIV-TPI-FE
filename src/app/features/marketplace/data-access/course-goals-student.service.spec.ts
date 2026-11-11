@@ -248,4 +248,15 @@ describe('CourseGoalsStudentService', () => {
     TestBed.tick();
     http.expectOne(`${BASE_URL}/7/contributors/summary`).flush({ goal_id: 7, contributors: [] });
   });
+
+  it('does not request contributors summary when goalId is undefined or empty', () => {
+    TestBed.runInInjectionContext(() =>
+      service.contributorsSummary(
+        () => COURSE_ID,
+        () => undefined,
+      ),
+    );
+    TestBed.tick();
+    http.expectNone(`${BASE_URL}/undefined/contributors/summary`);
+  });
 });

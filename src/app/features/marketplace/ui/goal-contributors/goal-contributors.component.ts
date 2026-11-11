@@ -45,7 +45,12 @@ interface ContributorRow {
         <ol class="list" [attr.aria-label]="'marketplace.goals.student.people.title' | t">
           @for (row of rows(); track row.key) {
             <li class="row" [class.is-me]="row.isMe">
-              <generic-avatar size="sm" [ring]="row.isMe ? 'primary' : 'none'" [name]="row.name" />
+              <generic-avatar
+                aria-hidden="true"
+                size="sm"
+                [ring]="row.isMe ? 'primary' : 'none'"
+                [name]="row.name"
+              />
               <span class="name">
                 {{ row.name }}
                 @if (row.isMe) {
@@ -102,9 +107,10 @@ export class GoalContributorsComponent {
       const own = this.mineAmount() ? this.ownRow(you, this.pending()) : null;
       return own ? [own] : [];
     }
+    const unknownName = this.i18n.t(`${KEY}.unknownName`);
     const rows = list.map((c, index) => ({
       key: `${index}-${c.contributedAt}`,
-      name: c.isMe ? you : (c.displayName ?? this.i18n.t(`${KEY}.unknownName`)),
+      name: c.isMe ? you : this.displayNameOf(c.displayName, unknownName),
       amount: formatCoinAmount(this.i18n, c.amount),
       isMe: c.isMe,
       // A confirmed row of the student is shown with what is in flight on top of it.
@@ -139,5 +145,13 @@ export class GoalContributorsComponent {
   /** The student's own row says what the banner says: the coins in flight while there are any. */
   private withOwnAmount(row: ContributorRow): ContributorRow {
     return row.isMe && row.pending ? { ...row, amount: this.mineAmount() } : row;
+  }
+
+  private displayNameOf(name: string | null | undefined, fallback: string): string {
+    const trimmed = name?.trim();
+    if (!trimmed) {
+      return fallback;
+    }
+    return trimmed;
   }
 }

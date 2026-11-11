@@ -264,6 +264,18 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(native().querySelector('app-goal-contributors')?.textContent).not.toContain('Ana Pérez');
   });
 
+  it('does not request contributors summary until the goal has loaded', () => {
+    const service = TestBed.inject(CourseGoalsStudentService);
+    const summaryCall = (service.contributorsSummary as unknown as { mock: { calls: unknown[][] } })
+      .mock.calls[0];
+    const goalIdFn = summaryCall[1] as () => string | undefined;
+
+    expect(goalIdFn()).toBe('10');
+
+    value.set(undefined);
+    expect(goalIdFn()).toBeUndefined();
+  });
+
   it('tells a contributor of a funded item goal that they get the item', () => {
     show({
       status: 'FUNDED',

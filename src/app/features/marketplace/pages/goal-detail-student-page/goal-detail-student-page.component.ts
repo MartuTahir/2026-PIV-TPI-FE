@@ -66,8 +66,8 @@ const STUDENT = 'marketplace.goals.student';
 
 /**
  * One collective goal as an enrolled student sees it (US-9481, Taiga #9567): benefit, confirmed
- * progress, contribution rules and the student's own contribution. It never asks for the
- * contributors roster (D16).
+ * progress, contribution rules, the student's own contribution and every classmate who contributed
+ * (DEC-048).
  */
 @Component({
   selector: 'app-goal-detail-student-page',
@@ -301,9 +301,9 @@ export class GoalDetailStudentPageComponent {
    */
   private readonly contributorsResource = this.goalsService.contributorsSummary(
     () => this.courseId(),
-    () => this.goalId(),
+    () => (this.goal() ? this.goalId() : undefined),
     () => {
-      const g = this.goalResource.value();
+      const g = this.goal();
       return g ? `${g.contributorsCount}|${g.confirmedAmount}` : '';
     },
   );

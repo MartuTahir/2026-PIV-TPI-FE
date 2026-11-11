@@ -79,6 +79,21 @@ describe('GoalContributorsComponent', () => {
     expect(rows()[0].querySelector('.name')?.textContent?.trim()).toBe('Alumno sin nombre');
   });
 
+  it('names a classmate Cursos sent as whitespace only', () => {
+    fixture.componentRef.setInput('contributors', [contributor('   ', 100)]);
+    fixture.detectChanges();
+
+    expect(rows()[0].querySelector('.name')?.textContent?.trim()).toBe('Alumno sin nombre');
+  });
+
+  it('hides the avatar from assistive technology so the name is not read twice', () => {
+    fixture.componentRef.setInput('contributors', [contributor('Ana Pérez', 100)]);
+    fixture.detectChanges();
+
+    const avatar = rows()[0].querySelector('generic-avatar');
+    expect(avatar?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('adds the student contribution in flight after the confirmed ones', () => {
     fixture.componentRef.setInput('mine', { ...NONE, pendingAmount: 40, status: 'HOLD_REQUESTED' });
     fixture.componentRef.setInput('contributors', [contributor('Ana Pérez', 100)]);
@@ -88,6 +103,18 @@ describe('GoalContributorsComponent', () => {
     expect(rows()[1].classList.contains('is-me')).toBe(true);
     expect(rows()[1].textContent).toContain('Tu aporte en proceso');
     expect(rows()[1].querySelector('.amount')?.textContent).toContain('40');
+  });
+
+  it('shows the student contribution in flight even if nobody else contributed yet', () => {
+    fixture.componentRef.setInput('count', 1);
+    fixture.componentRef.setInput('mine', { ...NONE, pendingAmount: 50, status: 'HOLD_REQUESTED' });
+    fixture.componentRef.setInput('contributors', []);
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].classList.contains('is-me')).toBe(true);
+    expect(rows()[0].textContent).toContain('Tu aporte en proceso');
+    expect(rows()[0].querySelector('.amount')?.textContent).toContain('50');
   });
 
   it('shows only the student own contribution while the list is not available', () => {
