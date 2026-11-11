@@ -201,9 +201,6 @@ function isPendingBidsConflict(error: unknown): boolean {
             <div class="summary">
               <div class="badges">
                 <generic-badge size="md" [tone]="status().tone" [appearance]="status().appearance">
-                  @if (status().icon; as icon) {
-                    <generic-icon [name]="icon" [size]="14" />
-                  }
                   {{ auction.statusLabel }}
                 </generic-badge>
                 <generic-badge size="md" tone="neutral" appearance="outline">

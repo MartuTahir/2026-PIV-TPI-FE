@@ -63,14 +63,8 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
 
     @if (selected(); as chest) {
+      <!-- The way back is the page's own back link above the view, so the open chest has none. -->
       <section class="open-view" [attr.aria-label]="chest.name">
-        <div class="open-head">
-          <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="closed.emit()">
-            <generic-icon name="chevron" [size]="16" />
-            {{ 'marketplace.chests.student.back' | t }}
-          </generic-button>
-        </div>
-
         <div class="open-layout">
           <div class="open-panel">
             <generic-badge
