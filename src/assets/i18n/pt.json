@@ -34307,7 +34307,27 @@
             "period": "Últimas {{ weeks }} semanas, até {{ to }}.",
             "noData": {
               "description": "Quando você somar XP no curso, vai vê-lo aqui semana a semana."
-            }
+            },
+            "titleWeek": "Seu XP por semana",
+            "titleMonth": "Seu XP por mês",
+            "titleYear": "Seu XP por ano",
+            "weekCaption": "Seu XP por semana em {{ label }}",
+            "monthCaption": "Seu XP por mês em {{ label }}",
+            "yearCaption": "Seu XP por ano em {{ label }}"
+          },
+          "filters": {
+            "unit": "Período",
+            "range": "Alcance",
+            "unitWeek": "Semana",
+            "unitMonth": "Mês",
+            "unitYear": "Ano",
+            "lastOneWeek": "Última semana",
+            "lastWeeks": "Últimas {{ count }} semanas",
+            "lastOneMonth": "Último mês",
+            "lastMonths": "Últimos {{ count }} meses",
+            "lastOneYear": "Último ano",
+            "lastYears": "Últimos {{ count }} anos",
+            "yearOption": "Ano {{ year }}"
           }
         },
         "error": {
