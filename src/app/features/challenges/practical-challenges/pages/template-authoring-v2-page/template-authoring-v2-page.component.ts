@@ -2563,12 +2563,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
   });
   /**
-   * Whether a typed TypeScript challenge still holds the generic exercise of the TypeScript base template
-   * (`add_numbers` in `src/index.ts`), which is not a valid bug-fixing or refactoring exercise. Another language, or
-   * another type, never speaks.
+   * Whether a TypeScript refactoring challenge still holds the generic exercise of the TypeScript base template
+   * (`add_numbers` in `src/index.ts`), whose private tests fail on its own code, so it is not a valid refactoring
+   * starter. The same exercise is a valid bug-fixing one (a defect that two private tests detect, which the draft
+   * preview confirms), so a bug-fixing challenge never speaks. Another language or type never speaks either.
    */
   private holdsTypeScriptBaseExercise(): boolean {
-    if (this.language().code !== 'TYPESCRIPT' || !(this.isBugFixing() || this.isRefactoring())) {
+    if (this.language().code !== 'TYPESCRIPT' || !this.isRefactoring()) {
       return false;
     }
     return this.draftFiles().some(
