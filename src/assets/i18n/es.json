@@ -39155,7 +39155,8 @@
     "filters": {
       "label": "Filtros del centro de ayuda",
       "button": "Categorías",
-      "category": "Categoría"
+      "category": "Categoría",
+      "all": "Todas"
     },
     "tasks": "Tareas para empezar",
     "results": "Resultados de la búsqueda",

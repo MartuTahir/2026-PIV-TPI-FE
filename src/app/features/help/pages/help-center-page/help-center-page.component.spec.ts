@@ -124,7 +124,7 @@ describe('HelpCenterPageComponent', () => {
 
     // THEN
     expect(host().querySelector('generic-card')).toBeNull();
-    expect(host().querySelector('app-list-filter-bar generic-filter')).not.toBeNull();
+    expect(host().querySelector('app-list-filter-bar generic-filter-chips')).not.toBeNull();
     expect(fixture.componentInstance.filterGroups()[0].options.map(option => option.label)).toEqual(
       ['Desafíos', 'Resumen y monitoreo'],
     );

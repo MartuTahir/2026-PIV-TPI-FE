@@ -296,15 +296,12 @@
           [value]="query()"
           (valueChange)="query.set($event)"
         />
-        <generic-filter
-          class="categories"
+        <generic-filter-chips
           filters
-          showLabel
-          [label]="'helpCenter.filters.button' | t"
-          [groups]="filterGroups()"
-          [value]="filters()"
-          [clearLabel]="'common.filters.clearSelection' | t"
-          (valueChange)="filters.set($event)"
+          [label]="'helpCenter.filters.category' | t"
+          [options]="chapterChips()"
+          [value]="chapterChipValue()"
+          (valueChange)="setChapter($event)"
         />
         <generic-view-toggle
           end
