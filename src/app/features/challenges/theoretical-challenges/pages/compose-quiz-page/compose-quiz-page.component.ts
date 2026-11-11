@@ -121,7 +121,7 @@ import {
 import {
   isWithinSumTolerance,
   pointsChoices,
-  POINTS_PATTERN,
+  pointsFormatProblem,
   rebalancePoints,
   toCents,
 } from '../../data-access/quiz-points';
@@ -315,7 +315,11 @@ interface EditAttempts {
 }
 
 type PreviewErrorMap = Readonly<Record<number, boolean>>;
-type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
+/** What the points select of a question offers, and the most the question may take, in cents of the scale. */
+interface PointsLimit {
+  options: GenericSelectOption[];
+  maxCents: number;
+}
 
 const ALL_TYPES = 'ALL';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -325,13 +329,6 @@ export const BANK_SEARCH_DEBOUNCE_MS = 300;
 
 const isDraftSaveError = (value: unknown): value is DraftSaveError =>
   typeof value === 'object' && value !== null && 'draftKey' in value;
-
-const pointsProblem = (raw: string): PointsProblem => {
-  const trimmed = raw.trim();
-  if (!trimmed) return 'empty';
-  if (!POINTS_PATTERN.test(trimmed)) return 'invalid';
-  return toCents(trimmed) <= 0 ? 'notPositive' : null;
-};
 
 /**
  * What the editor opens with when a question already has an edit of the professor: the edit
@@ -1189,7 +1186,6 @@ export class ComposeQuizPageComponent {
       typeLabel: this.typeLabel(this.typeOf(selection)),
       pointsInput: selection.pointsInput,
       pointsError: this.pointsFieldError(selection.pointsInput),
-      pointsOptions: this.pointsOptionsFor(selections, index),
       locked: selection.locked,
       pointsHidden: this.randomDraw(),
       excludedFromDraw: this.drawExcluded().includes(index + 1),
@@ -1198,35 +1194,38 @@ export class ComposeQuizPageComponent {
   });
 
   /**
-   * The values a question's points can take in its select. The most it may take leaves 1 cent to every
-   * other question that is not fixed, so none is left at 0; a quiz of one question only has its full score.
+   * What the points select of each question offers and the most the question may take, by its key.
+   * The most leaves 1 cent to every other question that is not fixed, so none is left at 0; a quiz of
+   * one question has its full score as the most.
    */
-  private pointsOptionsFor(
-    selections: readonly QuizSelection[],
-    index: number,
-  ): GenericSelectOption[] {
+  readonly pointsLimits = computed(() => {
+    this.i18n.lang();
+    const selections = this.selected();
     const fullScore = this.fullScore();
     const locale = this.i18n.locale();
-    const currentCents = toCents(selections[index].pointsInput);
-    const others = selections.filter((_, position) => position !== index);
-    const fixedCents = others.reduce(
-      (sum, selection) => sum + (selection.locked ? toCents(selection.pointsInput) : 0),
-      0,
-    );
-    const freeCount = others.filter(selection => !selection.locked).length;
-    const choices =
-      selections.length === 1
-        ? [...new Set([fullScore, currentCents])].filter(cents => cents > 0).sort((a, b) => a - b)
-        : pointsChoices(
-            currentCents,
-            fullScore - fixedCents - freeCount,
-            Math.floor(fullScore / selections.length),
-          );
-    return choices.map(cents => {
-      const text = formatCents(cents, locale);
-      return { value: text, label: text };
+    const limits = new Map<string, PointsLimit>();
+    selections.forEach((selection, index) => {
+      const others = selections.filter((_, position) => position !== index);
+      const fixedCents = others.reduce(
+        (sum, other) => sum + (other.locked ? toCents(other.pointsInput) : 0),
+        0,
+      );
+      const freeCount = others.filter(other => !other.locked).length;
+      const maxCents = fullScore - fixedCents - freeCount;
+      const choices = pointsChoices(
+        toCents(selection.pointsInput),
+        maxCents,
+        Math.floor(fullScore / selections.length),
+        this.gradeScale(),
+      );
+      const options = choices.map(cents => {
+        const text = formatCents(cents, locale);
+        return { value: text, label: text };
+      });
+      limits.set(selection.key, { options, maxCents });
     });
-  }
+    return limits;
+  });
 
   /** Why the quiz cannot be saved yet, with the question to look at; null when it can. */
   readonly problem = computed<{ text: string; position: number | null } | null>(() => {
@@ -1261,7 +1260,7 @@ export class ComposeQuizPageComponent {
         return this.pointsOverProblem(firstFixed);
       }
       const positions = list.flatMap((selection, index) =>
-        pointsProblem(selection.pointsInput) === kind ? [index + 1] : [],
+        pointsFormatProblem(selection.pointsInput) === kind ? [index + 1] : [],
       );
       if (positions.length) {
         const key = {
@@ -1749,7 +1748,7 @@ export class ComposeQuizPageComponent {
         list.map(selection =>
           selection.key === key ? { ...selection, pointsInput: value, locked: true } : selection,
         ),
-      pointsProblem(value) === null,
+      pointsFormatProblem(value) === null,
     );
   }
 
@@ -1783,7 +1782,7 @@ export class ComposeQuizPageComponent {
 
   pointsFieldError(raw: string): string {
     this.i18n.lang();
-    const problem = pointsProblem(raw);
+    const problem = pointsFormatProblem(raw);
     return problem ? this.i18n.t(`myQuiz.pointsErrors.${problem}`) : '';
   }
 
@@ -2860,7 +2859,7 @@ export class ComposeQuizPageComponent {
   }
 
   private previewPoints(selection: QuizSelection): number | undefined {
-    return pointsProblem(selection.pointsInput)
+    return pointsFormatProblem(selection.pointsInput)
       ? undefined
       : toStoredCents(toCents(selection.pointsInput), this.gradeScale()) / 100;
   }

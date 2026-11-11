@@ -6294,6 +6294,8 @@
       "showPreview": "View",
       "hidePreview": "Hide",
       "pointsLabel": "Score",
+      "customPoints": "Custom",
+      "customPointsLabel": "Custom points",
       "arcadeHelp": {
         "trigger": "What is the arcade mode?",
         "title": "Arcade mode",
@@ -6510,7 +6512,8 @@
     "pointsErrors": {
       "empty": "Required",
       "invalid": "Invalid",
-      "notPositive": "Greater than 0"
+      "notPositive": "Greater than 0",
+      "aboveMax": "Cannot exceed {{ max }}"
     },
     "validation": {
       "missingChallenge": "We could not identify the challenge. Open the editor from the challenge again.",

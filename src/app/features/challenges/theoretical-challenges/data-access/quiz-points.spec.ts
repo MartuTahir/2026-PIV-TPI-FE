@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   isWithinSumTolerance,
   pointsChoices,
+  pointsFormatProblem,
   QuizPointsEntry,
   rebalancePoints,
   sumToleranceCents,
@@ -19,46 +20,74 @@ const points = (entries: QuizPointsEntry[]): string[] => entries.map(entry => en
 beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
 
 describe('pointsChoices', () => {
-  it('offers every 0,50 up to the most the question may take, and the even share when it fits', () => {
+  it('offers 20 steps of 5 points on the scale of 100, up to the most the question may take', () => {
     // Three questions, none fixed: 10000 - 2 cents kept for the other two.
-    const choices = pointsChoices(null, 9998, 3333);
+    const choices = pointsChoices(null, 9998, 3333, 100);
+    expect(choices.filter(cents => cents % 500 === 0)).toHaveLength(19);
+    expect(choices[0]).toBe(500);
+    expect(choices.at(-1)).toBe(9500);
     expect(choices).toContain(3333);
-    expect(choices[0]).toBe(50);
-    expect(choices).toContain(750);
-    expect(choices).toContain(1200);
-    expect(choices.slice(-2)).toEqual([9900, 9950]);
   });
 
-  it('offers half and whole points on the scale of 10', () => {
-    // Four questions out of 10, none fixed: 1000 - 3 cents kept for the other three.
-    const choices = pointsChoices(null, 997, 250);
-    expect(choices).toEqual(expect.arrayContaining([100, 150, 200, 250, 300]));
-    expect(choices.at(-1)).toBe(950);
+  it('offers 20 steps of 0,50 on the scale of 10, and no more than 21 values in all', () => {
+    expect(pointsChoices(null, 1000, 0, 10)).toEqual([
+      50, 100, 150, 200, 250, 300, 333, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800, 850, 900,
+      950, 1000,
+    ]);
+    expect(pointsChoices(null, 10000, 0, 100)).toHaveLength(21);
+  });
+
+  it('offers the usual shares of the full score, written in the scale of the quiz', () => {
+    // 33,33 % is 3333 cents of 100 and 333 of 10: a third is never offered rounded to 33,33 on 10.
+    expect(pointsChoices(null, 10000, 0, 100)).toEqual(
+      expect.arrayContaining([1000, 2000, 2500, 3333, 5000, 7500, 10000]),
+    );
+    expect(pointsChoices(null, 1000, 0, 10)).toEqual(
+      expect.arrayContaining([100, 200, 250, 333, 500, 750, 1000]),
+    );
   });
 
   it('offers the even share only when it fits under the maximum', () => {
-    expect(pointsChoices(null, 40, 3333)).toEqual([]);
-    expect(pointsChoices(null, 3400, 3333)).toContain(3333);
-    expect(pointsChoices(null, 3000, 3333)).not.toContain(3333);
+    expect(pointsChoices(null, 40, 3334, 100)).toEqual([]);
+    expect(pointsChoices(null, 3400, 3334, 100)).toContain(3334);
+    expect(pointsChoices(null, 3000, 3334, 100)).not.toContain(3334);
   });
 
   it('keeps the current value even when it is off the list', () => {
-    const choices = pointsChoices(3334, 9998, 3333);
-    expect(choices).toContain(3334);
+    const choices = pointsChoices(1234, 9998, 3333, 100);
+    expect(choices).toContain(1234);
     expect(choices).toEqual([...choices].sort((a, b) => a - b));
   });
 
   it('does not repeat a value the list already has', () => {
-    const choices = pointsChoices(5000, 9998, 3333);
+    const choices = pointsChoices(5000, 9998, 3333, 100);
     expect(new Set(choices).size).toBe(choices.length);
     expect(choices).toContain(5000);
+    expect(pointsChoices(null, 1000, 0, 10).filter(cents => cents === 250)).toHaveLength(1);
   });
 
   it('lowers the maximum when another question is fixed', () => {
     // Another question fixed at 50,00 and two free ones: 10000 - 5000 - 2 = 4998.
-    const choices = pointsChoices(null, 4998, 2500);
-    expect(choices.at(-1)).toBe(4950);
+    const choices = pointsChoices(null, 4998, 2500, 100);
+    expect(choices.at(-1)).toBe(4500);
     expect(choices).not.toContain(5000);
+  });
+});
+
+describe('pointsFormatProblem', () => {
+  it('tells an empty, a malformed and a non positive points text apart', () => {
+    expect(pointsFormatProblem('')).toBe('empty');
+    expect(pointsFormatProblem('   ')).toBe('empty');
+    expect(pointsFormatProblem('abc')).toBe('invalid');
+    expect(pointsFormatProblem('12,345')).toBe('invalid');
+    expect(pointsFormatProblem('0')).toBe('notPositive');
+    expect(pointsFormatProblem('-3')).toBe('notPositive');
+  });
+
+  it('accepts a positive amount with a comma or a dot and up to 2 decimals', () => {
+    expect(pointsFormatProblem('12,25')).toBeNull();
+    expect(pointsFormatProblem('12.5')).toBeNull();
+    expect(pointsFormatProblem('2')).toBeNull();
   });
 });
 

@@ -1003,26 +1003,59 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(secondQuestion);
       page.addItem(thirdQuestion);
       const values = (index: number): string[] =>
-        (page.questionRows()[index].pointsOptions ?? []).map(option => option.value);
+        (page.pointsLimits().get(page.questionRows()[index].key)?.options ?? []).map(
+          option => option.value,
+        );
 
       expect(values(0)).toContain('33,33');
-      expect(values(0)).toContain('99,50');
+      expect(values(0)).toContain('95,00');
       expect(values(0)).not.toContain('100,00');
 
-      // Fixed at 50,00: the two free questions keep 1 cent each, so the others top out at 49,50.
+      // Fixed at 50,00: the two free questions keep 1 cent each, so the others top out at 45,00.
       page.setSelectionPoints('bank-10', '50');
       expect(values(0)).toContain('50,00');
-      expect(values(1).at(-1)).toBe('49,50');
+      expect(values(1).at(-1)).toBe('45,00');
       expect(values(1)).not.toContain('50,00');
     });
 
-    it('leaves a quiz of one question only its full score as the choice', async () => {
+    it('offers 20 steps of 5 points on the scale of 100, the usual shares and the value of the question', async () => {
+      await start([firstQuestion, secondQuestion, thirdQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+      const values = page.pointsLimits().get(page.questionRows()[0].key)?.options ?? [];
+
+      expect(values.map(option => option.value)).toEqual(
+        expect.arrayContaining(['5,00', '10,00', '25,00', '33,33', '75,00', '95,00']),
+      );
+      expect(values.map(option => option.value).filter(text => text.endsWith(',00'))).toHaveLength(
+        19,
+      );
+    });
+
+    it('offers the full score as the most of a quiz of one question, with its usual shares', async () => {
       await start([firstQuestion]);
       page.addItem(firstQuestion);
+      const values = (page.pointsLimits().get(page.questionRows()[0].key)?.options ?? []).map(
+        option => option.value,
+      );
 
-      expect((page.questionRows()[0].pointsOptions ?? []).map(option => option.value)).toEqual([
-        '100,00',
-      ]);
+      expect(values.at(-1)).toBe('100,00');
+      expect(values).toContain('33,33');
+      expect(values).toHaveLength(21);
+    });
+
+    it('gives the most a question may take, which the free-typed points may not pass', async () => {
+      await start([firstQuestion, secondQuestion, thirdQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+      page.setSelectionPoints('bank-10', '40');
+
+      // Its own value does not count: bank-10 leaves 1 cent to each of the two free questions.
+      expect(page.pointsLimits().get('bank-10')?.maxCents).toBe(10000 - 2);
+      // bank-20 leaves the 40,00 of bank-10 and 1 cent to the free question.
+      expect(page.pointsLimits().get('bank-20')?.maxCents).toBe(10000 - 4000 - 1);
     });
 
     it('keeps a typed score fixed and splits the rest among the others', async () => {
@@ -1038,6 +1071,21 @@ describe('ComposeQuizPageComponent', () => {
 
       page.toggleLock('bank-10');
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
+    });
+
+    it('fixes a free-typed value as a typed one: the others split what is left, and the value is an option', async () => {
+      await start([firstQuestion, secondQuestion, thirdQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+
+      page.setSelectionPoints('bank-10', '12,25');
+
+      expect(points()).toEqual(['12,25', '43,88', '43,88']);
+      expect(page.questionRows()[0].locked).toBe(true);
+      expect(
+        (page.pointsLimits().get('bank-10')?.options ?? []).map(option => option.value),
+      ).toContain('12,25');
     });
 
     it('keeps a fixed score on screen while the others absorb the difference, through each edit', async () => {
@@ -3326,6 +3374,20 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.showCorrection()).toBe(true);
       expect(element.textContent).toContain('Editar cuestionario');
       expect(element.textContent).toContain('¿Qué es un puerto?');
+    });
+
+    it('offers the steps of 0,50 and the shares of a quiz graded on 10 up to what is left of it', async () => {
+      loadForEdit.mockReturnValue(loaded());
+
+      await startEditing();
+
+      // The other question is fixed at 4,00: the first may take 6,00 at most.
+      const options = (page.pointsLimits().get('bank-71')?.options ?? []).map(
+        option => option.value,
+      );
+      expect(options).toEqual(expect.arrayContaining(['0,50', '3,33', '6,00']));
+      expect(options).not.toContain('6,50');
+      expect(options.at(-1)).toBe('6,00');
     });
 
     it('restores the correction switch of the saved quiz, on when it does not say', async () => {

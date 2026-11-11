@@ -1,5 +1,3 @@
-import type { GenericSelectOption } from '@2026-p4-fe/ui';
-
 import {
   TheoryItem,
   TheoryItemBase,
@@ -101,8 +99,6 @@ export interface QuizQuestionRow {
   typeLabel: string;
   pointsInput: string;
   pointsError: string;
-  /** The values the points select offers for this question; see `pointsChoices`. */
-  pointsOptions?: GenericSelectOption[];
   locked: boolean;
   /** Question pool: the points are not typed (every question is worth the same), so the field is left out. */
   pointsHidden?: boolean;

@@ -646,6 +646,41 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(teacherView.content.value()?.shuffleQuestions).toBe(true);
   });
 
+  it('reads show_correction of the teacher view as showCorrection, false when the correction is hidden', async () => {
+    const teacherView = TestBed.inject(TeacherContentViewService);
+    teacherView.view('c-1');
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/contents/c-1/teacher-view').flush({
+      content_id: 'c-1',
+      grade_scale: 100,
+      quiz_mode: 'STANDARD',
+      show_correction: false,
+      questions: [],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(teacherView.content.value()?.showCorrection).toBe(false);
+  });
+
+  it('leaves showCorrection absent when the teacher view does not send show_correction', async () => {
+    const teacherView = TestBed.inject(TeacherContentViewService);
+    teacherView.view('c-2');
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/contents/c-2/teacher-view').flush({
+      content_id: 'c-2',
+      grade_scale: 100,
+      quiz_mode: 'STANDARD',
+      questions: [],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // Absent means the correction is on: the composer reads it that way (`showCorrection ?? true`).
+    expect(teacherView.content.value()).toBeDefined();
+    expect(teacherView.content.value()?.showCorrection).toBeUndefined();
+  });
+
   it('reads the 409 of FORWARD_ONLY by its field and key (HU74)', () => {
     let error: unknown;
     TestBed.inject(StudentAttemptService)

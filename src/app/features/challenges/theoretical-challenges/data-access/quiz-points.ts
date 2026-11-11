@@ -63,33 +63,65 @@ export const isWithinSumTolerance = (
   scale: GradeScale,
 ): boolean => Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
 
-/**
- * The step of the points choices, in cents: half a point. Small enough for both scales (1,5 or 3
- * out of 10; 7,5 or 12 out of 100), so the select never takes away a value the professor could type.
- */
-const POINTS_CHOICE_STEP_CENTS = 50;
+/** The value of the points select that opens the free-typed points: not a number, so it never clashes with one. */
+export const CUSTOM_POINTS_VALUE = 'custom';
+
+/** Steps a scale offers in its points select: the step is the scale over this, so both scales get 20. */
+const POINTS_STEPS_PER_SCALE = 20;
+
+/** The shares of the full score the points select offers, in ten-thousandths: 3333 is 33,33 %, not a third. */
+const POINTS_SHARES = [1000, 2000, 2500, 3333, 5000, 7500, 10000];
 
 /**
- * The values a question's points can take from its select: every 0,50 up to the most it may take,
- * the even share of the full score when it fits, and the current value even when it is off the list.
+ * The step of the points select in cents of the scale: 0,50 on a scale of 10, 5 on a scale of 100.
+ * @param scale the scale the points are typed in
+ * @returns the step in cents of the scale
+ */
+export const pointsStepCents = (scale: GradeScale): number =>
+  (scale * 100) / POINTS_STEPS_PER_SCALE;
+
+/**
+ * The values a question's points can take from its select: a step of the scale up to the most the
+ * question may take, the usual shares of the full score (10 %, 25 %, 33,33 %...), the even share when
+ * it fits, and the current value even when it is off the list.
  * @param currentCents the value the question has now, in cents of the scale; null when it has none
  * @param maxCents the most the question may take, in cents of the scale
  * @param evenShareCents the even share of the full score, in cents of the scale
+ * @param scale the scale the points are typed in
  * @returns the values in cents, ascending and without repeats
  */
 export function pointsChoices(
   currentCents: number | null,
   maxCents: number,
   evenShareCents: number,
+  scale: GradeScale,
 ): number[] {
   const choices = new Set<number>();
-  for (let cents = POINTS_CHOICE_STEP_CENTS; cents <= maxCents; cents += POINTS_CHOICE_STEP_CENTS) {
-    choices.add(cents);
-  }
-  if (evenShareCents > 0 && evenShareCents <= maxCents) choices.add(evenShareCents);
+  const offer = (cents: number): void => {
+    if (cents > 0 && cents <= maxCents) choices.add(cents);
+  };
+  const step = pointsStepCents(scale);
+  for (let cents = step; cents <= maxCents; cents += step) offer(cents);
+  for (const share of POINTS_SHARES) offer(Math.round((scale * 100 * share) / 10000));
+  offer(evenShareCents);
   if (currentCents !== null && currentCents > 0) choices.add(currentCents);
   return [...choices].sort((a, b) => a - b);
 }
+
+/** Why the text of a points value is not one: empty, not of the pattern, or not above 0. */
+export type PointsFormatProblem = 'empty' | 'invalid' | 'notPositive';
+
+/**
+ * Checks the text of a points value: that it is written as a number of the pattern and is above 0.
+ * @param raw the points as typed
+ * @returns the problem, or null when the text is a valid positive amount
+ */
+export const pointsFormatProblem = (raw: string): PointsFormatProblem | null => {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'empty';
+  if (!POINTS_PATTERN.test(trimmed)) return 'invalid';
+  return toCents(trimmed) <= 0 ? 'notPositive' : null;
+};
 
 /**
  * Splits what the fixed questions leave of the full score between the automatic ones, each one

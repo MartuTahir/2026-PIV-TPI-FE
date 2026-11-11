@@ -1960,6 +1960,30 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.step()).toBe('content');
     });
 
+    it('lets an empty quiz go on when the challenge is not published, and stops it once it is', () => {
+      fillTheoretical();
+      page.setPublishVisible(false);
+      page.next();
+      page.next();
+      page.next();
+
+      expect(page.step()).toBe('content');
+      expect(page.contentState()).toBe('empty');
+      expect(page.mustPublish()).toBe(false);
+      expect(page.contentStepValid()).toBe(true);
+
+      page.next();
+      expect(page.step()).toBe('review');
+
+      page.back();
+      page.setPublishVisible(true);
+
+      expect(page.mustPublish()).toBe(true);
+      expect(page.contentStepValid()).toBe(false);
+      page.next();
+      expect(page.step()).toBe('content');
+    });
+
     it('publishes the challenge before leaving, so its node is enabled with it', async () => {
       fillTheoretical();
       fakeComposer(null, () => page.onContentSaved());

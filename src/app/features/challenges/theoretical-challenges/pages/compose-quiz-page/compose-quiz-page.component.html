@@ -314,7 +314,8 @@
                     cdkDrag
                     [attr.data-question-position]="row.position"
                     [row]="row"
-                    [pointsOptions]="row.pointsOptions ?? []"
+                    [pointsOptions]="pointsLimits().get(row.key)?.options ?? []"
+                    [pointsMaxCents]="pointsLimits().get(row.key)?.maxCents"
                     (pointsChange)="setSelectionPoints(row.key, $event)"
                     (lockToggle)="toggleLock(row.key)"
                     (edit)="editQuestion(row.key)"

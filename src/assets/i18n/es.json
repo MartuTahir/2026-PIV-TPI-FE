@@ -6294,6 +6294,8 @@
       "showPreview": "Ver",
       "hidePreview": "Ocultar",
       "pointsLabel": "Puntaje",
+      "customPoints": "Personalizado",
+      "customPointsLabel": "Puntaje personalizado",
       "arcadeHelp": {
         "trigger": "¿Qué es el modo arcade?",
         "title": "Modo arcade",
@@ -6510,7 +6512,8 @@
     "pointsErrors": {
       "empty": "Falta",
       "invalid": "No válido",
-      "notPositive": "Mayor a 0"
+      "notPositive": "Mayor a 0",
+      "aboveMax": "No puede pasar de {{ max }}"
     },
     "validation": {
       "missingChallenge": "No pudimos identificar el desafío. Volvé a abrir el editor desde el desafío.",
