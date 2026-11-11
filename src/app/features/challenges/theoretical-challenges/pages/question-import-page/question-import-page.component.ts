@@ -22,6 +22,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericImportButton,
   GenericIcon,
   GenericSelect,
   GenericSelectOption,
@@ -90,8 +91,8 @@ const ANY_VALUE = 'ALL';
  * columns, so its tables show the position and the Moodle name of each question (CA7), and their
  * texts talk of questions instead of rows.
  *
- * Accessibility: the picker is a labelled `generic-button` (a native, focusable control) that opens
- * a hidden file input; the file is sent with a labelled button instead of on drop. Import messages use the persistent
+ * Accessibility: the picker is the kit's `GenericImportButton` (a native, focusable control), the
+ * file is sent with a labelled button instead of on drop. Import messages use the persistent
  * polite live region; export errors use a separate alert to avoid duplicate announcements. When the button
  * that has the focus leaves the page (import, remove, import another), the focus moves to the
  * heading of what comes next instead of falling back to the top of the page.
@@ -103,6 +104,7 @@ const ANY_VALUE = 'ALL';
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericImportButton,
     GenericIcon,
     GenericSelect,
     GenericStat,
@@ -456,20 +458,6 @@ export class QuestionImportPageComponent {
         next: blob => this.files.saveBlob(blob, questionImportTemplateName(format)),
         error: () => this._templateFailed.set(true),
       });
-  }
-
-  /**
-   * Passes the file the hidden input picked to `onFilesSelected`, then clears the input so the
-   * same file can be picked again.
-   * @param event the change event of the file input
-   */
-  pickFile(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const files = Array.from(input.files ?? []);
-    input.value = '';
-    if (files.length) {
-      this.onFilesSelected(files);
-    }
   }
 
   /**

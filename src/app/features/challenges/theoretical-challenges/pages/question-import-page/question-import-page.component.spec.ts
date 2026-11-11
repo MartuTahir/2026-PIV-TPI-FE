@@ -200,29 +200,20 @@ describe('QuestionImportPageComponent (HU108)', () => {
       ),
     );
 
-  it('picks the file with a labelled button over a hidden input, with the upload and download arrows (H-45)', () => {
+  it('picks the file with the kit import button and keeps the download arrow on export (H-45)', () => {
     render();
     const root = fixture.nativeElement as HTMLElement;
-    const importButton = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(
-      button => button.textContent?.trim() === 'Importar',
-    );
-    const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const importButton = root.querySelector('generic-import-button')!;
+    const input = importButton.querySelector<HTMLInputElement>('input[type="file"]')!;
 
-    expect(root.querySelector('generic-import-button')).toBeNull();
-    expect(importButton?.querySelector('generic-icon[name="upload"]')).not.toBeNull();
+    expect(importButton.textContent?.trim()).toContain('Importar');
     expect(input.getAttribute('accept')).toContain('.csv');
-    expect(input.tabIndex).toBe(-1);
-    expect(input.getAttribute('aria-hidden')).toBe('true');
-    const clicked = vi.spyOn(input, 'click');
-    importButton!.querySelector('button')!.click();
-    expect(clicked).toHaveBeenCalled();
 
     Object.defineProperty(input, 'files', { value: [csv()], configurable: true });
     input.dispatchEvent(new Event('change'));
     refresh();
 
     expect(root.querySelector('.staged-name')?.textContent).toContain('preguntas.csv');
-    expect(input.value).toBe('');
     const exportButton = Array.from(root.querySelectorAll<HTMLElement>('generic-button')).find(
       button => button.textContent?.trim() === 'Exportar',
     );

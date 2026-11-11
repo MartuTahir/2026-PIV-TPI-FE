@@ -43,24 +43,14 @@
           {{ 'theoryBankUi.import.file.title' | t }}
         </h2>
         <div class="file-actions">
-          <generic-button
+          <generic-import-button
             variant="secondary"
             size="md"
+            [accept]="accept"
+            [multiple]="false"
+            [label]="'theoryBankUi.import.file.choose' | t"
             [disabled]="submitting() || exporting()"
-            (click)="fileInput.click()"
-          >
-            <generic-icon name="upload" [size]="16" aria-hidden="true" />
-            {{ 'theoryBankUi.import.file.choose' | t }}
-          </generic-button>
-          <input
-            #fileInput
-            type="file"
-            class="file-input"
-            tabindex="-1"
-            aria-hidden="true"
-            [attr.accept]="accept"
-            [disabled]="submitting() || exporting()"
-            (change)="pickFile($event)"
+            (filesSelected)="onFilesSelected($event)"
           />
           <generic-button
             #exportTrigger
