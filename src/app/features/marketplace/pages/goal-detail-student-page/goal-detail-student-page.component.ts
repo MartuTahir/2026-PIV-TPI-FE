@@ -27,9 +27,9 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
-import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { auctionStage } from '../../data-access/auction-stage';
 import { goalClock } from '../../data-access/goal-clock';
@@ -72,6 +72,7 @@ const STUDENT = 'marketplace.goals.student';
   providers: [GoalContributionSubmissionService],
   imports: [
     AuctionTimeComponent,
+    BackLinkComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -85,7 +86,6 @@ const STUDENT = 'marketplace.goals.student';
     GoalContributionStatusComponent,
     GoalContributorsComponent,
     MarketBenefitComponent,
-    BackLinkComponent,
     MarketHeaderComponent,
     TPipe,
   ],

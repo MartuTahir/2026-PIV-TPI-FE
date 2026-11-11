@@ -28,6 +28,7 @@ import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import {
   ChestStudentPrize,
   ChestStudentView,
@@ -41,7 +42,6 @@ import { ChestStudentService } from '../../data-access/chest-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { chestErrorMessage, marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
 import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component';
