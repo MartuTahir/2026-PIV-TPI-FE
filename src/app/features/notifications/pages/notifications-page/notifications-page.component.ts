@@ -33,6 +33,7 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { valueOr } from '../../../../core/http';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -71,7 +72,7 @@ import { NotificationGuideDrawerComponent } from '../../ui/notification-guide-dr
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Items per page, as agreed for this screen. */
-export const HISTORY_PAGE_SIZE = 10;
+export const HISTORY_PAGE_SIZE = PAGE_SIZE.list;
 
 /** Tabs of the page: the history, the channel settings and the invitation centre. */
 export type NotificationsTab = 'history' | 'channels' | 'invitations';
@@ -166,7 +167,8 @@ export class NotificationsPageComponent implements LeaveConfirmable {
 
   /** This page's own view of the history. */
   readonly feed = this.service.createFeed();
-  protected readonly pageSize = HISTORY_PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(HISTORY_PAGE_SIZE);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly placeholders = [0, 1, 2, 3];
   /** Moment the relative times are counted from; refreshed with every page load. */
   protected readonly now = signal(new Date());
@@ -230,9 +232,10 @@ export class NotificationsPageComponent implements LeaveConfirmable {
   constructor() {
     effect(() => {
       const { filters, page } = this.state();
+      const size = this.pageSize();
       untracked(() => {
         this.now.set(new Date());
-        this.feed.showPage(filters, page, HISTORY_PAGE_SIZE);
+        this.feed.showPage(filters, page, size);
       });
     });
     effect(() => {
@@ -281,8 +284,14 @@ export class NotificationsPageComponent implements LeaveConfirmable {
     this.listHeading()?.nativeElement.focus();
   }
 
+  /** A new size always goes back to the first page. */
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.setPage(0);
+  }
+
   reload(): void {
-    this.feed.showPage(this.filters(), this.page(), HISTORY_PAGE_SIZE);
+    this.feed.showPage(this.filters(), this.page(), this.pageSize());
   }
 
   /**

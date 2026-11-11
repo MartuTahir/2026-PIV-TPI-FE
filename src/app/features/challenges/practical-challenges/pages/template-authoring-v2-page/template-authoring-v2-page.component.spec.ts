@@ -7208,21 +7208,33 @@ describe('TemplateAuthoringV2PageComponent', () => {
         });
       });
 
-      it('warns that the generic exercise of the TypeScript base template is not a valid one, until the sample replaces it', async () => {
+      it('warns a refactoring challenge that the generic TypeScript exercise is not a valid starter, until the sample replaces it', async () => {
         await withTypeScript(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(
+            [{ path: 'src/index.ts', content: 'export function add_numbers() { return 0; }' }],
+            { type: 'REFACTORING' },
+          );
+          const component = fixture.componentInstance;
+
+          expect(component.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedRefactoring'),
+          );
+
+          await component.loadSample();
+          expect(component.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('does not warn a bug-fixing challenge: the generic TypeScript exercise is a defect its private tests detect', async () => {
+        await withTypeScript(() => {
           fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
           render(
             [{ path: 'src/index.ts', content: 'export function add_numbers() { return 0; }' }],
             { type: 'BUG_FIXING' },
           );
-          const component = fixture.componentInstance;
 
-          expect(component.untouchedTemplateMessage()).toBe(
-            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedBugFixing'),
-          );
-
-          await component.loadSample();
-          expect(component.untouchedTemplateMessage()).toBeNull();
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
         });
       });
 

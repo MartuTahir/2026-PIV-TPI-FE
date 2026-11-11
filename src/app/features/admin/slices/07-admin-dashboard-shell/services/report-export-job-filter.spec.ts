@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { ReportExportJob } from './report-export.models';
 import {
-  JOB_PAGE_SIZE_OPTIONS,
   NO_JOB_FILTERS,
   ReportExportJobFilters,
   activeDateBounds,
@@ -34,12 +33,6 @@ const filters = (patch: Partial<ReportExportJobFilters>): ReportExportJobFilters
 });
 
 const SEARCH = normalizeSearchText('Métricas dinámicas · Toda la plataforma (CSV) Listo');
-
-describe('JOB_PAGE_SIZE_OPTIONS', () => {
-  it('startsAtTenAndStaysUnderTheBackendCap', () => {
-    expect([...JOB_PAGE_SIZE_OPTIONS]).toEqual([10, 20, 50]);
-  });
-});
 
 describe('normalizeSearchText', () => {
   it('lowercasesAndDropsAccents', () => {

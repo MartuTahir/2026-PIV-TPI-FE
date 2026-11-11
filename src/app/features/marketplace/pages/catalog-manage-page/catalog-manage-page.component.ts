@@ -48,7 +48,7 @@ import {
   mapOffer,
 } from '../../data-access/catalog-manage.service';
 import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
-import { MarketGridTrack, injectMarketPageSizing } from '../../data-access/market-page-sizing';
+import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import { togglePayload } from '../../data-access/catalog-manage-update';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
@@ -63,10 +63,6 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 const CLOCK_TICK_MS = 30_000;
-/** Rows per page in the list view. */
-const LIST_PAGE_SIZE = 10;
-/** The offers grid: 18rem tracks; the columns that fit set the page size (5 until measured). */
-const OFFERS_GRID: MarketGridTrack = { minTrackRem: 18, gap: '--space-3', columns: 5 };
 const VIEW_KEY = 'tpi.view.marketplace.store';
 
 const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
@@ -293,6 +289,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
                   [total]="total()"
                   [pageSize]="pageSize()"
                   [pageSizeOptions]="pageSizeOptions()"
+                  allowCustomPageSize
                   [page]="page()"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
@@ -474,10 +471,11 @@ export class CatalogManagePageComponent {
       label: this.i18n.t(`marketplace.professor.store.sort.${value}`),
     }));
   });
-  /** The cards page whole rows of the grid, the list ten rows; the pick survives a resize. */
-  private readonly sizing = injectMarketPageSizing(() => this.view(), LIST_PAGE_SIZE, OFFERS_GRID);
-  readonly pageSizeOptions = this.sizing.options;
-  readonly pageSize = this.sizing.size;
+  /** The shared options of the active view; the size goes back to its default when the view changes. */
+  readonly pageSizeOptions = computed(() =>
+    this.view() === 'list' ? PAGE_SIZE_OPTIONS.list : PAGE_SIZE_OPTIONS.cards,
+  );
+  readonly pageSize = persistedViewPageSize(() => this.view());
 
   /** One skeleton per offer of the first page, shaped like the view, while the catalog loads. */
   protected readonly loadingPlaceholders = computed(() =>
@@ -519,18 +517,13 @@ export class CatalogManagePageComponent {
   });
 
   /**
-   * Page the user asked for: the first one again whenever a filter, the search or the order
-   * changes. A new column count (the window was resized) keeps the first offer in view instead.
+   * Page the user asked for: the first one again whenever a filter, the search, the order, the
+   * view or the page size changes.
    */
-  readonly requestedPage = linkedSignal<{ key: string; size: number }, number>({
-    source: () => ({
-      key: `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}`,
-      size: this.pageSize(),
-    }),
-    computation: (source, previous) =>
-      previous?.source.key === source.key
-        ? Math.floor((previous.value * previous.source.size) / source.size)
-        : 0,
+  readonly requestedPage = linkedSignal<string, number>({
+    source: () =>
+      `${this.courseId()}|${this.selectedCategory()}|${this.statusFilter()}|${this.appliedSearch()}|${this.sort()}|${this.view()}|${this.pageSize()}`,
+    computation: () => 0,
   });
 
   /** The page shown; it is pulled back to the last one when the server reports fewer offers. */
@@ -567,9 +560,8 @@ export class CatalogManagePageComponent {
   }
 
   setPageSize(size: number): void {
-    if (!this.sizing.pick(size)) return;
-    // A chosen size starts again from the first page; a resize keeps the first offer in view.
-    this.requestedPage.set(0);
+    // The page goes back to the first one by itself: the size is part of its source.
+    this.pageSize.set(size);
   }
 
   onViewChange(mode: ViewMode): void {

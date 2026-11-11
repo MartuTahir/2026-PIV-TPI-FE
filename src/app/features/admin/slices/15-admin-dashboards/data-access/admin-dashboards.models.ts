@@ -60,6 +60,25 @@ export interface EconomySummaryDto {
 }
 
 /**
+ * External contract DTO from tpi-accounting: GET /api/accounting/courses/{courseId}/economy/summary.
+ * It has no `cohorts`, and an average is null when the cohort has no active account.
+ */
+export interface CourseEconomySummaryDto {
+  readonly coins: {
+    readonly earned: number;
+    readonly spent: number;
+    readonly inCirculation: number;
+    readonly reserved: number;
+    readonly averagePerStudent: number | null;
+  };
+  readonly lives: {
+    readonly lostTotal: number;
+    readonly studentsWithoutLives: number;
+    readonly averagePerStudent: number | null;
+  };
+}
+
+/**
  * Whether any purchase closed in the period. With `NO_DATA` every counter comes at zero, which is
  * not a measured zero.
  */

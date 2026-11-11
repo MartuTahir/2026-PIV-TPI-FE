@@ -211,6 +211,9 @@
           [caption]="resultTexts().duplicatesCaption | t"
           [columns]="duplicateColumns()"
           [rows]="duplicateRows()"
+          [(pageSize)]="duplicatesPageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
           [actions]="duplicateActions()"
           [actionsHeader]="'theoryBankUi.import.result.actions' | t"
           (actionClick)="openExisting($event)"
@@ -225,6 +228,9 @@
           [caption]="resultTexts().errorsCaption | t"
           [columns]="errorColumns()"
           [rows]="errorRows()"
+          [(pageSize)]="errorsPageSize"
+          [pageSizeOptions]="pageSizeOptions"
+          allowCustomPageSize
         />
       }
 

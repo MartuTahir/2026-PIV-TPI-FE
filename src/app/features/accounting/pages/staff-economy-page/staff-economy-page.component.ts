@@ -39,6 +39,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { formatInstant } from '../../../../core/format';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -139,7 +140,6 @@ const EXPORT_COLUMNS: readonly (keyof StaffExportRow & string)[] = [
 const EXPORT_DATE_TIME = 'yyyy-MM-dd HH:mm';
 
 /** Transactions per page, the standard of a list. */
-const PAGE_SIZE = 10;
 
 /** The last page of a server read that came back past its end; null for any other read. */
 const lastPageOf = (read: StaffMovementsRead | undefined): number | null =>
@@ -240,7 +240,8 @@ export class StaffEconomyPageComponent {
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.list);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
 
   private readonly canView = computed(() => this.permissions.can('viewCohortEconomy'));
   private readonly course = computed(() => (this.canView() ? this.courseId() : undefined));
@@ -449,7 +450,7 @@ export class StaffEconomyPageComponent {
     () => {
       const base = this.baseQuery();
       if (!base) return undefined;
-      return this.serverPaged() ? { ...base, page: this.page(), size: PAGE_SIZE } : base;
+      return this.serverPaged() ? { ...base, page: this.page(), size: this.pageSize() } : base;
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
@@ -502,14 +503,14 @@ export class StaffEconomyPageComponent {
 
   /** The page shown; the last one when a reload left fewer pages than the one open. */
   protected readonly shownPage = computed(() =>
-    Math.min(this.page(), Math.max(Math.ceil(this.total() / PAGE_SIZE) - 1, 0)),
+    Math.min(this.page(), Math.max(Math.ceil(this.total() / this.pageSize()) - 1, 0)),
   );
 
   /** Transactions of the page shown: the server's page as it came, or a slice of the period. */
   private readonly ledger = computed(() => {
     if (this.lastPage()?.paged) return this.filtered();
-    const start = this.shownPage() * PAGE_SIZE;
-    return this.filtered().slice(start, start + PAGE_SIZE);
+    const start = this.shownPage() * this.pageSize();
+    return this.filtered().slice(start, start + this.pageSize());
   });
 
   /**
@@ -697,15 +698,15 @@ export class StaffEconomyPageComponent {
   );
 
   protected readonly historyShownPage = computed(() =>
-    Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / PAGE_SIZE) - 1, 0)),
+    Math.min(this.historyPage(), Math.max(Math.ceil(this.historyTotal() / this.pageSize()) - 1, 0)),
   );
 
   /** Transactions of the page of the panel, one row each. */
   private readonly historyRows = computed<StaffMovementRow[]>(() => {
-    const start = this.historyShownPage() * PAGE_SIZE;
+    const start = this.historyShownPage() * this.pageSize();
     const sales = this.historySalesByOrder();
     return this.toRows(
-      this.historyFiltered().slice(start, start + PAGE_SIZE),
+      this.historyFiltered().slice(start, start + this.pageSize()),
       sales,
       chestOrdersOf(sales),
     );
@@ -919,6 +920,13 @@ export class StaffEconomyPageComponent {
         this.challengeTitles.set(titles);
       });
     });
+  }
+
+  /** A new rows-per-page size restarts both pagers on their first page. */
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+    this.historyPage.set(0);
   }
 
   protected pickPeriod(value: string): void {

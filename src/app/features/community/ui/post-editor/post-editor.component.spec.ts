@@ -1,20 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { GenericMarkdownEditor } from '@2026-p4-fe/ui';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import {
-  WYSIWYG_ENGINE_WARM_UP_TIMEOUT,
-  warmUpWysiwygEngine,
-} from '../../../../testing/wysiwyg-engine.testing';
 import { Forum, PostDetail } from '../../data-access/community.models';
+import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 import { PostEditorComponent, SubmitPostEvent } from './post-editor.component';
 
 describe('PostEditorComponent', () => {
-  // The body is the kit WYSIWYG editor: load its engine once, outside each test's timeout.
-  beforeAll(warmUpWysiwygEngine, WYSIWYG_ENGINE_WARM_UP_TIMEOUT);
-
   let component: PostEditorComponent;
   let fixture: ComponentFixture<PostEditorComponent>;
 
@@ -48,6 +42,14 @@ describe('PostEditorComponent', () => {
     fixture.debugElement
       .query(By.directive(GenericMarkdownEditor))
       .injector.get(GenericMarkdownEditor);
+
+  /** A button of the Markdown / HTML selector of the body. */
+  const formatButton = (label: string): HTMLButtonElement =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'app-community-content-editor generic-segmented button',
+      ),
+    ).find(button => button.textContent?.trim() === label)!;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -243,6 +245,7 @@ describe('PostEditorComponent', () => {
       challengeId: null,
       title: '¿Cómo implementar recursión en Java?',
       contentMarkdown: 'Tengo una duda con el caso base...',
+      contentFormat: 'MARKDOWN',
       tags: ['java', 'recursion'],
     } satisfies SubmitPostEvent);
   });
@@ -267,6 +270,7 @@ describe('PostEditorComponent', () => {
       challengeId: null,
       title: '¿Cómo implementar recursión en Java?',
       contentMarkdown: 'Tengo una duda con el caso base...',
+      contentFormat: 'MARKDOWN',
       tags: [],
     } satisfies SubmitPostEvent);
   });
@@ -291,6 +295,7 @@ describe('PostEditorComponent', () => {
       challengeId: 'b1234567-89ab-cdef-0123-456789abcdef',
       title: 'Mi solución al laberinto usando BFS',
       contentMarkdown: 'Adjunto la estrategia con cola FIFO...',
+      contentFormat: 'MARKDOWN',
       tags: ['algoritmos', 'bfs'],
     });
   });
@@ -298,11 +303,36 @@ describe('PostEditorComponent', () => {
   describe('body editor', () => {
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-    it('writes the body in one WYSIWYG editor, with no write and preview tabs', () => {
-      expect(bodyEditor().variant()).toBe('wysiwyg');
-      expect(host().querySelector('[role="tablist"]')).toBeNull();
-      expect(host().querySelector('app-markdown-toolbar')).toBeNull();
+    it('writes the body as Markdown in the kit editor, with write and preview tabs', () => {
+      expect(bodyEditor().variant()).toBe('tabs');
+      expect(host().querySelector('[role="tablist"]')).not.toBeNull();
+      expect(host().querySelector('textarea')).not.toBeNull();
       expect(host().querySelector('generic-textarea')).toBeNull();
+    });
+
+    it('previews the draft through app-community-markdown, as the thread will show it', () => {
+      component.edit('contentMarkdown', '## Duda\n\nUso **signals** y `List<String>`');
+      bodyEditor().mode.set('preview');
+      fixture.detectChanges();
+
+      const preview = fixture.debugElement.query(By.directive(CommunityMarkdownComponent));
+      const markdown = preview.injector.get(CommunityMarkdownComponent);
+      const element = preview.nativeElement as HTMLElement;
+      expect(markdown.source()).toBe('## Duda\n\nUso **signals** y `List<String>`');
+      expect(markdown.topHeadingLevel()).toBe(2);
+      // `##` under a level-2 top heading is the second level: h3, as in the published post.
+      expect(element.querySelector('h3')?.textContent).toBe('Duda');
+      expect(element.querySelector('strong')?.textContent).toBe('signals');
+    });
+
+    it('shows the empty preview text when there is nothing to preview', () => {
+      bodyEditor().mode.set('preview');
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.directive(CommunityMarkdownComponent))).toBeNull();
+      expect(host().querySelector('.empty')?.textContent).toContain(
+        'No hay nada para previsualizar',
+      );
     });
 
     it('keeps the label, the character limit and the counter of the body', () => {
@@ -328,6 +358,131 @@ describe('PostEditorComponent', () => {
       );
     });
 
+    describe('format', () => {
+      it('offers Markdown and HTML, with Markdown selected', () => {
+        expect(formatButton('Markdown').getAttribute('aria-pressed')).toBe('true');
+        expect(formatButton('HTML').getAttribute('aria-pressed')).toBe('false');
+        expect(component.contentFormat()).toBe('MARKDOWN');
+      });
+
+      it('shows the formatting bar in Markdown on the Write tab, and only there', () => {
+        const bar = (): Element | null => host().querySelector('[role="toolbar"]');
+        expect(bar()?.getAttribute('aria-label')).toBe('Formato del texto');
+        expect(bar()?.querySelectorAll('button')).toHaveLength(7);
+
+        bodyEditor().mode.set('preview');
+        fixture.detectChanges();
+        expect(bar()).toBeNull();
+
+        bodyEditor().mode.set('write');
+        formatButton('HTML').click();
+        fixture.detectChanges();
+        expect(bar()).toBeNull();
+      });
+
+      it('sends the selected format and tells that only a safe subset of HTML is shown', () => {
+        const submitted = vi.fn();
+        component.submitted.subscribe(submitted);
+        expect(host().querySelector('.html-info')).toBeNull();
+
+        formatButton('HTML').click();
+        fixture.detectChanges();
+        expect(host().querySelector('.html-info')?.getAttribute('aria-label')).toContain(
+          'subconjunto seguro de HTML',
+        );
+
+        component.edit('title', 'Cómo funciona el loader de Angular');
+        component.onTagsChange(['angular']);
+        bodyEditor().value.set('<table><tr><td>1</td></tr></table>');
+        fixture.detectChanges();
+        component.onSubmit();
+
+        expect(submitted).toHaveBeenCalledWith(
+          expect.objectContaining({
+            contentMarkdown: '<table><tr><td>1</td></tr></table>',
+            contentFormat: 'HTML',
+          }),
+        );
+      });
+
+      it('previews HTML as the thread will show it: a table is drawn, script and style are not', () => {
+        formatButton('HTML').click();
+        component.edit(
+          'contentMarkdown',
+          '<table><tr><td>1</td></tr></table><script>alert(1)</script><p style="color:red">x</p>',
+        );
+        bodyEditor().mode.set('preview');
+        fixture.detectChanges();
+
+        const preview = fixture.debugElement.query(By.directive(CommunityMarkdownComponent));
+        const element = preview.nativeElement as HTMLElement;
+        expect(preview.injector.get(CommunityMarkdownComponent).format()).toBe('html');
+        expect(element.querySelector('table td')?.textContent).toBe('1');
+        expect(element.querySelector('script')).toBeNull();
+        expect(element.querySelector('[style]')).toBeNull();
+      });
+
+      it('previews Markdown as Markdown, with the HTML typed in it as text', () => {
+        component.edit('contentMarkdown', '**negrita** <b>x</b>');
+        bodyEditor().mode.set('preview');
+        fixture.detectChanges();
+
+        const element = fixture.debugElement.query(By.directive(CommunityMarkdownComponent))
+          .nativeElement as HTMLElement;
+        expect(element.querySelector('strong')?.textContent).toBe('negrita');
+        expect(element.querySelector('b')).toBeNull();
+      });
+
+      it('counts a chosen format as work in progress', () => {
+        const dirty: boolean[] = [];
+        component.dirtyChanged.subscribe(value => dirty.push(value));
+
+        formatButton('HTML').click();
+        fixture.detectChanges();
+        expect(dirty.at(-1)).toBe(true);
+      });
+
+      it('formats the selection with a button of the bar and keeps the draft in sync', () => {
+        const textarea = host().querySelector('textarea')!;
+        textarea.value = 'palabra';
+        textarea.setSelectionRange(0, 7);
+        host().querySelector<HTMLButtonElement>('button[data-cmd="bold"]')!.click();
+        fixture.detectChanges();
+
+        expect(component.content()).toBe('**palabra**');
+      });
+
+      it('applies Ctrl+B from the textarea, and nothing in HTML mode', () => {
+        const textarea = host().querySelector('textarea')!;
+        textarea.value = 'palabra';
+        textarea.setSelectionRange(0, 7);
+        textarea.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'b',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        fixture.detectChanges();
+        expect(component.content()).toBe('**palabra**');
+
+        formatButton('HTML').click();
+        fixture.detectChanges();
+        textarea.value = 'otra';
+        textarea.setSelectionRange(0, 4);
+        textarea.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'b',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        expect(textarea.value).toBe('otra');
+      });
+    });
+
     it('rejects a body above the limit, which the editor cannot stop while typing', () => {
       bodyEditor().value.set('x'.repeat(30001));
       fixture.detectChanges();
@@ -345,11 +500,24 @@ describe('PostEditorComponent', () => {
       expect(bodyEditor().disabled()).toBe(true);
     });
 
-    it('translates the toolbar and the counter texts', () => {
-      expect(bodyEditor().toolbarLabel()).toBe('Formato del texto');
-      expect(bodyEditor().codeBlockLabel()).toBe('Bloque de código');
-      expect(bodyEditor().linkInvalidLabel()).toContain('mailto:');
+    it('translates the tab and the counter texts', () => {
+      expect(bodyEditor().writeLabel()).toBe('Escribir');
+      expect(bodyEditor().previewLabel()).toBe('Vista previa');
+      expect(bodyEditor().emptyPreviewLabel()).toBe('No hay nada para previsualizar');
       expect(bodyEditor().countLabel()).toBe('{used} de {max} caracteres');
+    });
+
+    it('goes back to the write tab to focus a body with an error', () => {
+      bodyEditor().mode.set('preview');
+      component.edit('title', 'Un título suficientemente largo');
+      component.onTagsChange(['angular']);
+      fixture.detectChanges();
+
+      component.onSubmit();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(bodyEditor().mode()).toBe('write');
     });
 
     it('moves the focus to the body when it is the first field with an error', () => {
@@ -453,6 +621,7 @@ describe('PostEditorComponent', () => {
       challengeId: null,
       title: '¿Cómo implementar recursión en Java?',
       contentMarkdown: 'Tengo una duda con el caso base...',
+      contentFormat: 'MARKDOWN',
       tags: ['java', 'recursión'],
     });
   });
@@ -519,6 +688,7 @@ describe('PostEditorComponent', () => {
       challengeId: null,
       title: 'Título válido con más de diez caracteres',
       contentMarkdown: 'Contenido válido',
+      contentFormat: 'MARKDOWN',
       tags: ['java'],
     });
   });
@@ -701,7 +871,9 @@ describe('PostEditorComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const title = host.querySelector<HTMLInputElement>('generic-input input')!;
     expect(title.disabled).toBe(true);
-    const typeButtons = host.querySelectorAll<HTMLButtonElement>('generic-segmented button');
+    const typeButtons = host.querySelectorAll<HTMLButtonElement>(
+      '.type-selector generic-segmented button',
+    );
     expect(typeButtons).toHaveLength(2);
     for (const button of typeButtons) expect(button.disabled).toBe(true);
     typeButtons[1].click();
@@ -774,7 +946,9 @@ describe('PostEditorComponent', () => {
       edit(loadedPost({ postType: 'CHALLENGE_RESOLUTION', challengeId: 'chal-1' }));
 
       expect(component.selectedType()).toBe('CHALLENGE_RESOLUTION');
-      for (const control of host().querySelectorAll<HTMLButtonElement>('generic-segmented button'))
+      for (const control of host().querySelectorAll<HTMLButtonElement>(
+        '.type-selector generic-segmented button',
+      ))
         expect(control.disabled).toBe(true);
       expect(host().querySelectorAll('generic-select')).toHaveLength(1);
       expect(host().textContent).not.toContain('chal-1');
@@ -878,8 +1052,57 @@ describe('PostEditorComponent', () => {
         title: 'A new and longer title',
         tags: ['angular', 'signals'],
         contentMarkdown: 'Brand new body',
+        contentFormat: 'MARKDOWN',
       });
       expect(submitted).not.toHaveBeenCalled();
+    });
+
+    it('keeps the stored format of the post and lets the author change it', () => {
+      const updated = vi.fn();
+      component.updated.subscribe(updated);
+      edit(loadedPost({ contentMarkdown: '<p>hola</p>', contentFormat: 'HTML' }));
+
+      expect(component.contentFormat()).toBe('HTML');
+      expect(formatButton('HTML').getAttribute('aria-pressed')).toBe('true');
+      expect(component.editDirty()).toBe(false);
+
+      // Same format, new body: the format travels with it
+      component.edit('contentMarkdown', '<p>chau</p>');
+      submitForm();
+      expect(updated).toHaveBeenLastCalledWith({
+        title: 'How does the loader work?',
+        tags: ['angular', 'signals'],
+        contentMarkdown: '<p>chau</p>',
+        contentFormat: 'HTML',
+      });
+
+      // Another format with the same body is still an edit, sent with the body
+      component.edit('contentMarkdown', '<p>hola</p>');
+      formatButton('Markdown').click();
+      fixture.detectChanges();
+      expect(component.editDirty()).toBe(true);
+      submitForm();
+      expect(updated).toHaveBeenLastCalledWith({
+        title: 'How does the loader work?',
+        tags: ['angular', 'signals'],
+        contentMarkdown: '<p>hola</p>',
+        contentFormat: 'MARKDOWN',
+      });
+    });
+
+    it('reads a post with no format as Markdown', () => {
+      edit(loadedPost({ contentFormat: null }));
+
+      expect(component.contentFormat()).toBe('MARKDOWN');
+      expect(component.editDirty()).toBe(false);
+    });
+
+    it('does not change the format of a body the person may not edit', () => {
+      edit(loadedPost({ contentFormat: 'HTML' }), { canEditBody: false });
+
+      expect(formatButton('Markdown').disabled).toBe(true);
+      formatButton('Markdown').click();
+      expect(component.contentFormat()).toBe('HTML');
     });
 
     it('emits the PATCH payload with empty tags when clearing all tags (#2290)', () => {

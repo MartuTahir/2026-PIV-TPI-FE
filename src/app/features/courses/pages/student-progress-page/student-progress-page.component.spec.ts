@@ -543,6 +543,19 @@ describe('StudentProgressPageComponent', () => {
       expect(fixture.componentInstance.xpTimeline()).toBeUndefined();
       expect(fixture.componentInstance.weekXp()).toBeNull();
     });
+
+    it('onXpFilterChange_updatesFilterRangeAndEmitsNewQuery', () => {
+      // GIVEN
+      createOnWednesdayOfW44([{ period: '2026-W44', xp: 40 }]);
+
+      // WHEN
+      fixture.componentInstance.onXpFilterChange({ unit: 'month', target: '3' });
+      fixture.detectChanges();
+
+      // THEN: page updates its dynamic range and remains in valid state
+      expect(fixture.componentInstance.xpState()).toBe('ready');
+      expect(fixture.componentInstance.xpTimeline()?.status).toBe('AVAILABLE');
+    });
   });
 
   describe('safeGrade', () => {

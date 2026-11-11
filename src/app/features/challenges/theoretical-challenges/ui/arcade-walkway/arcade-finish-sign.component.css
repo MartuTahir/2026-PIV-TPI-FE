@@ -322,7 +322,7 @@
   background: var(--accent-secondary-fill);
   color: var(--on-accent-secondary);
   font-family: var(--font-retro, monospace);
-  font-size: 1rem;
+  font-size: var(--fs-lead);
   line-height: 1.5;
   white-space: normal;
   text-shadow: none;
@@ -746,6 +746,6 @@
 
 .items-status,
 .items-hint {
-  font-size: 0.85em;
+  font-size: 0.85em; /* ui-kit#322 */
   opacity: 0.85;
 }

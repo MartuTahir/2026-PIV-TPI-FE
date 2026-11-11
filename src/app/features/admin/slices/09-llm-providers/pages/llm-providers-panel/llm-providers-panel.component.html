@@ -140,14 +140,16 @@
         </li>
       }
     </ul>
-    @if (total() > pageSize()) {
+    @if (total() > pageSizeOptions()[0]) {
       <div class="pagination">
         <generic-pagination
           appAnnouncePagination
           [(page)]="page"
           [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
+          [pageSizeOptions]="pageSizeOptions()"
+          allowCustomPageSize
           [total]="total()"
+          (pageSizeChange)="setPageSize($event)"
           [noun]="'admin.llm.providers.noun' | t"
           [showingLabel]="'admin.llm.common.pagination.showing' | t"
           [ofLabel]="'admin.llm.common.pagination.of' | t"
