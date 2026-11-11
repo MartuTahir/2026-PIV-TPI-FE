@@ -13,7 +13,9 @@ describe('similarityTokens', () => {
   });
 
   it('keeps names, texts and numbers of markup and style sheets and drops HTML comments', () => {
-    expect(similarityTokens('.card { color: red; }', 'a.css').join(' ')).toBe('. card { color : red ; }');
+    expect(similarityTokens('.card { color: red; }', 'a.css').join(' ')).toBe(
+      '. card { color : red ; }',
+    );
     expect(similarityTokens('<!-- note -->\n<p class="x">10</p>', 'a.html').join(' ')).toBe(
       '< p class = "x" > 10 < / p >',
     );

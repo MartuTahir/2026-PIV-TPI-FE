@@ -19,14 +19,24 @@ const row = (
 
 describe('review level', () => {
   it('follows the level the backend calibrated over the score', () => {
-    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.95, similarityLevel: 'LOW' })).toBe('normal');
-    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.45, similarityLevel: 'MEDIUM' })).toBe('grave');
-    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.72, similarityLevel: 'HIGH' })).toBe('critical');
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.95, similarityLevel: 'LOW' })).toBe(
+      'normal',
+    );
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.45, similarityLevel: 'MEDIUM' })).toBe(
+      'grave',
+    );
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.72, similarityLevel: 'HIGH' })).toBe(
+      'critical',
+    );
     expect(reviewLevel({ priorityCount: 1, maxSimilarity: 0.45, similarityLevel: 'MEDIUM' })).toBe(
       'critical',
     );
-    expect(reviewLevel({ priorityCount: 1, maxSimilarity: 0.3, similarityLevel: 'LOW' })).toBe('grave');
-    expect(reviewLevel({ priorityCount: 0, maxSimilarity: null, similarityLevel: 'NONE' })).toBe('normal');
+    expect(reviewLevel({ priorityCount: 1, maxSimilarity: 0.3, similarityLevel: 'LOW' })).toBe(
+      'grave',
+    );
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: null, similarityLevel: 'NONE' })).toBe(
+      'normal',
+    );
   });
 
   it('falls back to the shared thresholds when an older backend sends only the score', () => {
