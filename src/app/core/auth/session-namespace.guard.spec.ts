@@ -11,11 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { API } from '../config/api.config';
 import { authInterceptor } from '../interceptors/auth.interceptor';
+import { authOrganizationInterceptor } from '../interceptors/auth-organization.interceptor';
 import {
   sessionNamespaceInterceptor,
   SESSION_NAMESPACE_HEADER,
 } from '../interceptors/session-namespace.interceptor';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
+import { OrganizationContextService } from '../organization/organization-context.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { authGuard, platformGuard } from './auth.guard';
@@ -75,13 +77,20 @@ describe('session namespace navigation (#2366)', () => {
           },
         ]),
         provideLocationMocks(),
-        provideHttpClient(withInterceptors([authInterceptor, sessionNamespaceInterceptor])),
+        provideHttpClient(
+          withInterceptors([
+            authInterceptor,
+            authOrganizationInterceptor,
+            sessionNamespaceInterceptor,
+          ]),
+        ),
         provideHttpClientTesting(),
         {
           provide: UserCapabilitiesService,
           useValue: { sessionEstablished: vi.fn(), clearSession: vi.fn() },
         },
         { provide: OrganizationScopedStorageService, useValue: { clearCurrentAccount: vi.fn() } },
+        { provide: OrganizationContextService, useValue: { slug: (): null => null } },
       ],
     });
     router = TestBed.inject(Router);

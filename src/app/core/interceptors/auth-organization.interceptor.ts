@@ -6,6 +6,7 @@ import { OrganizationContextService } from '../organization/organization-context
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { TokenStoreService } from '../services/token-store.service';
 import { isPlatformNamespace } from '../auth/auth-navigation.util';
+import { REQUEST_SESSION_NAMESPACE } from './auth-context.tokens';
 
 const ORGANIZATION_AUTH_PATH =
   /\/api\/users\/public\/(auth|registration|invitations|staff-invitations)\//;
@@ -27,11 +28,15 @@ export const authOrganizationInterceptor: HttpInterceptorFn = (request, next) =>
   const context = inject(OrganizationContextService);
   const tokenStore = inject(TokenStoreService);
   const body = request.body as Record<string, unknown>;
-  const isPlatform = isPlatformNamespace(router);
+  const namespace = request.context.get(REQUEST_SESSION_NAMESPACE);
+  const isPlatform = namespace === null ? isPlatformNamespace(router) : namespace === 'platform';
+  const requestedSlug = namespace === 'organization' ? body['organizationSlug'] : undefined;
   const slug =
-    organizationSlugFromUrl(currentUrl(router.url)) ??
-    context.slug() ??
-    tokenStore.organizationSlug();
+    typeof requestedSlug === 'string'
+      ? requestedSlug
+      : (organizationSlugFromUrl(currentUrl(router.url)) ??
+        context.slug() ??
+        tokenStore.organizationSlug());
 
   if (isPlatform) {
     return next(request.clone({ body: { ...body, namespace: 'platform' } }));
