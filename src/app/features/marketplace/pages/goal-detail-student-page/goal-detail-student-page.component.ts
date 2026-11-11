@@ -66,8 +66,8 @@ const STUDENT = 'marketplace.goals.student';
 
 /**
  * One collective goal as an enrolled student sees it (US-9481, Taiga #9567): benefit, confirmed
- * progress, contribution rules and the student's own contribution. It never asks for the
- * contributors roster (D16).
+ * progress, contribution rules, the student's own contribution and every classmate who contributed
+ * (DEC-048).
  */
 @Component({
   selector: 'app-goal-detail-student-page',
@@ -203,7 +203,11 @@ const STUDENT = 'marketplace.goals.student';
           </generic-card>
 
           <generic-card class="people-card" padding="md">
-            <app-goal-contributors [count]="g.contributorsCount" [mine]="g.myContribution" />
+            <app-goal-contributors
+              [count]="g.contributorsCount"
+              [mine]="g.myContribution"
+              [contributors]="contributors()"
+            />
           </generic-card>
 
           <generic-card class="contribute-card" padding="md">
@@ -289,6 +293,26 @@ export class GoalDetailStudentPageComponent {
   readonly goalResource = this.goalsService.get(
     () => this.courseId(),
     () => this.goalId(),
+  );
+
+  /**
+   * Who contributed and how much (DEC-048). It asks again whenever the goal's figures change, so
+   * a contribution confirmed while the page is open shows up in the list too.
+   */
+  private readonly contributorsResource = this.goalsService.contributorsSummary(
+    () => this.courseId(),
+    () => (this.goal() ? this.goalId() : undefined),
+    () => {
+      const g = this.goal();
+      return g ? `${g.contributorsCount}|${g.confirmedAmount}` : '';
+    },
+  );
+
+  /** The list of contributors; `null` while it loads or when it failed (the page shows less). */
+  readonly contributors = computed(() =>
+    this.contributorsResource.error()
+      ? null
+      : (this.contributorsResource.value()?.contributors ?? null),
   );
 
   /** Coins the header shows as available; `undefined` while loading or when the account failed. */

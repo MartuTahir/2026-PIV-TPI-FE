@@ -49,14 +49,20 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--accent-primary);
+  border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
   color: var(--text-primary);
 }
 
+/* The student's own row stands out from the classmates'. */
+.row.is-me {
+  border-color: var(--accent-primary);
+}
+
 .name {
   display: inline-flex;
+  overflow-wrap: anywhere;
   flex: 1;
   flex-wrap: wrap;
   align-items: center;

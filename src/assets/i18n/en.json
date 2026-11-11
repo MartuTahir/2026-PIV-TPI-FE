@@ -8315,6 +8315,7 @@
         "people": {
           "title": "Contributors",
           "you": "You",
+          "unknownName": "Unnamed student",
           "yourContribution": "Your contribution",
           "yourPending": "Your contribution in progress",
           "noneYet": "You haven't contributed yet",
