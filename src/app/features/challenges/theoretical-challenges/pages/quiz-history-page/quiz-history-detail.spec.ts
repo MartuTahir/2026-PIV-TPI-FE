@@ -155,14 +155,27 @@ describe('entryDetail', () => {
       });
     });
 
-    it('takes the most recent entry before the restore when several hold that content', () => {
+    it('names none when several entries of that content tell different stories', () => {
       const history = [
         at(1, 'content-a', 'CREATE', 1, '2026-11-01T10:00:00Z'),
         at(2, 'content-a', 'EDIT_POINTS', 1, '2026-11-01T11:00:00Z'),
         at(3, 'content-d', 'RESTORE', 3, '2026-11-01T12:00:00Z', 'content-a'),
       ];
 
-      expect(restoredEntry(history[2], history)?.operation).toBe('EDIT_POINTS');
+      expect(restoredEntry(history[2], history)).toBeUndefined();
+    });
+
+    it('names the entry when every candidate says the same', () => {
+      const history = [
+        at(1, 'content-a', 'EDIT_POINTS', 1, '2026-11-01T10:00:00Z'),
+        at(2, 'content-a', 'EDIT_POINTS', 1, '2026-11-01T11:00:00Z'),
+        at(3, 'content-d', 'RESTORE', 3, '2026-11-01T12:00:00Z', 'content-a'),
+      ];
+
+      expect(restoredEntry(history[2], history)).toEqual({
+        versionNumber: 1,
+        operation: 'EDIT_POINTS',
+      });
     });
 
     it('is undefined when the history does not hold the content it copied', () => {

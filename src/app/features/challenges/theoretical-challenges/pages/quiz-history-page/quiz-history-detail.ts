@@ -60,7 +60,7 @@ export interface RestoredEntry {
 /**
  * The entry a restore went back to: the history entry that created the content it copied. The back
  * repeats version numbers (a creation and a change of points are both "1"), so the entry is found by
- * its content id; when several entries hold that content, the most recent one before the restore.
+ * its content id; when several entries hold that content and tell different stories, none is named.
  * @param entry the restore entry
  * @param history every entry of the quiz
  * @returns the entry it points to, or undefined when the history does not hold it
@@ -77,11 +77,15 @@ export function restoredEntry(
   const when = (candidate: ChallengeHistoryEntry): number => Date.parse(candidate.occurredAt);
   const earlier = same.filter(candidate => when(candidate) <= when(entry));
   const pool = earlier.length > 0 ? earlier : same;
-  const latest = pool.reduce<ChallengeHistoryEntry | undefined>(
-    (best, candidate) => (!best || when(candidate) > when(best) ? candidate : best),
-    undefined,
+  // The back does not say which entry was picked: when the candidates tell different stories (a
+  // creation and a change of points hold the same content), none is named.
+  const [first] = pool;
+  if (!first) return undefined;
+  const agree = pool.every(
+    candidate =>
+      candidate.versionNumber === first.versionNumber && candidate.operation === first.operation,
   );
-  return latest ? { versionNumber: latest.versionNumber, operation: latest.operation } : undefined;
+  return agree ? { versionNumber: first.versionNumber, operation: first.operation } : undefined;
 }
 
 /**

@@ -97,6 +97,40 @@ describe('QuizPreviewPageComponent', () => {
     expect(questionInstance.payload()).toEqual({ options: ['3', '4', '5'] });
   });
 
+  it('shows every option that scores in a weighted question, with its weight', () => {
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Cuanto es 2+2?',
+          points: 100,
+          payload: { options: ['3', '4', '5'] },
+          criterion: { correctIndex: 0, weights: [50, 50, 0] },
+        },
+        {
+          itemVersionId: 43,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Importada',
+          points: 100,
+          payload: { options: ['a', 'b', 'c'] },
+          criterion: { weights: [0, 100, 0] },
+        },
+      ],
+    });
+    const { fixture, component } = render();
+    component.showKey.set(true);
+    fixture.detectChanges();
+
+    const keys = (fixture.nativeElement as HTMLElement).querySelectorAll('.answer-key');
+    expect(keys[0].textContent).toContain('3 (50 %)');
+    expect(keys[0].textContent).toContain('4 (50 %)');
+    expect(keys[0].textContent).not.toContain('5 (');
+    expect(keys[1].textContent).toContain('b (100 %)');
+    expect(keys[1].querySelector('.answer-key-none')).toBeNull();
+  });
+
   it('hides the keys by default and shows each one, or none, with the switch on', () => {
     contentValue.set({
       contentId: 'c123',

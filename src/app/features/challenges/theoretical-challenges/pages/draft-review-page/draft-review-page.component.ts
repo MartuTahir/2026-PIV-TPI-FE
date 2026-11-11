@@ -1244,12 +1244,17 @@ export class DraftReviewPageComponent {
     const failed: { id: string; error: unknown }[] = [];
     this.regenerating.set(true);
     this.actionError.set(null);
+    // The whole batch is reserved now: a question waiting for its turn cannot be regenerated, edited
+    // or approved on its own, and each one is released as its own call ends.
+    this.setBusyMany(
+      questions.map(question => question.id),
+      true,
+    );
     // The notice of the last regeneration is not the one of this batch: it goes until the batch ends.
     this.announcement.set('');
     from(questions)
       .pipe(
         concatMap(question => {
-          this.setBusy(question.id, true);
           return this.generator
             .regenerateQuestion(this.cohortId(), this.requestId(), question.id)
             .pipe(
@@ -1521,6 +1526,20 @@ export class DraftReviewPageComponent {
           }),
         );
       });
+  }
+
+  private setBusyMany(questionIds: readonly string[], busy: boolean): void {
+    this.busyIds.update(current => {
+      const next = new Set(current);
+      for (const id of questionIds) {
+        if (busy) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+      return next;
+    });
   }
 
   private setBusy(questionId: string, busy: boolean): void {

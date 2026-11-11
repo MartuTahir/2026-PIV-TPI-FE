@@ -184,6 +184,15 @@ export const describeCriterion = (
   switch (type) {
     case 'MULTIPLE_CHOICE': {
       const options = (payload as MultipleChoicePayload | null)?.options;
+      const weights = responseField(criterion, 'weights');
+      if (Array.isArray(weights) && weights.some(weight => typeof weight === 'number')) {
+        // A weighted question: every option that scores is part of the key, with what it is worth.
+        return weights.flatMap((weight, index) =>
+          typeof weight === 'number' && weight > 0
+            ? [line(`${optionAt(options, index, t)} (${String(weight).replace('.', ',')} %)`)]
+            : [],
+        );
+      }
       const many = responseField(criterion, 'correctIndexes');
       const indexes = Array.isArray(many) ? many : [responseField(criterion, 'correctIndex')];
       return indexes

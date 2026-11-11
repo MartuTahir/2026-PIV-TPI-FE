@@ -1186,6 +1186,34 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         expect(text(fixture)).toContain('Se regeneraron 2 preguntas.');
       });
 
+      it('reserves every question of the batch while the first one is still waiting', () => {
+        const first = new Subject<DraftQuestion>();
+        generator['regenerateQuestion'].mockImplementation(
+          (_cohort: string, _request: string, id: string) =>
+            id === 'q-1' ? first : of(question({ id, statement: `Nueva ${id}` })),
+        );
+        const fixture = renderRegenerating([question(), question({ id: 'q-2', position: 2 })]);
+        const busy = (): string[] =>
+          [
+            ...(
+              fixture.componentInstance as unknown as { busyIds(): ReadonlySet<string> }
+            ).busyIds(),
+          ].sort();
+
+        click(fixture, 'Regenerar seleccionadas (2)');
+        answer(fixture, 'Regenerar');
+
+        expect(regenerated()).toEqual(['q-1']);
+        expect(busy()).toEqual(['q-1', 'q-2']);
+
+        first.next(question({ id: 'q-1', statement: 'Nueva q-1' }));
+        first.complete();
+        fixture.detectChanges();
+
+        expect(regenerated()).toEqual(['q-1', 'q-2']);
+        expect(busy()).toEqual([]);
+      });
+
       it('a failure does not stop the others, and only that one stays picked', () => {
         generator['regenerateQuestion'].mockImplementation(
           (_cohort: string, _request: string, id: string) =>
