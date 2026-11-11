@@ -63,7 +63,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
 
     @if (selected(); as chest) {
-      <!-- The way back lives in the page header above (app-page), as on every detail screen. -->
+      <!-- The way back is the page's own back link above the view, so the open chest has none. -->
       <section class="open-view" [attr.aria-label]="chest.name">
         <div class="open-layout">
           <div class="open-panel">
