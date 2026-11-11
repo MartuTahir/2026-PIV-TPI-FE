@@ -62,6 +62,7 @@ import {
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 import { persistDefaultViewMode } from '../../../../../../core/utils/persisted-view-mode.util';
+import { DEFAULT_PAGE_SIZE_STORAGE_KEY } from '../../../../../../core/pagination';
 
 /** A collapsible group by its key. */
 const groupKey = (group: HTMLElement): string | null => group.dataset['settingsGroup'] ?? null;
@@ -190,6 +191,8 @@ describe('SystemSettingsPageComponent', () => {
     sessionOrganizationId = signal<string | null>(ORG_A);
     queryParams = new Subject<ParamMap>();
     persistDefaultViewMode('cards');
+    // A size saved by an earlier test would leak into the next one through localStorage.
+    localStorage.removeItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
     // The platform has no default institution; these specs start from an organization with one.
     settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
@@ -2301,6 +2304,78 @@ describe('SystemSettingsPageComponent', () => {
       discardChanges();
 
       expect(selects()[5].value).toBe('cards');
+      expect(element.textContent).toContain('No hay cambios sin guardar.');
+    });
+  });
+
+  describe('default page size setting', () => {
+    const pageSizeSelect = (): HTMLSelectElement => selects()[6];
+    const customInput = (): HTMLInputElement | null =>
+      element.querySelector<HTMLInputElement>(
+        'fieldset[data-settings-group="viewMode"] input[type="number"]',
+      );
+    const storedDefault = (): string | null => localStorage.getItem(DEFAULT_PAGE_SIZE_STORAGE_KEY);
+
+    it('marks the form dirty when another listed size is picked and saves it', async () => {
+      // GIVEN
+      expect(pageSizeSelect().value).toBe('10');
+
+      // WHEN
+      choose(pageSizeSelect(), '30');
+
+      // THEN
+      expect(element.textContent).toContain('Sin guardar: Límite de paginado predeterminado');
+      await submit();
+      expect(toast.success).toHaveBeenCalled();
+      expect(storedDefault()).toBe('30');
+      expect(pageSizeSelect().value).toBe('30');
+      expect(element.textContent).toContain('Guardado a las');
+    });
+
+    it('"Otro..." opens the custom field, saves a valid amount and closes the field', async () => {
+      // GIVEN
+      expect(customInput()).toBeNull();
+
+      // WHEN
+      choose(pageSizeSelect(), 'custom');
+      type(customInput()!, '37');
+      await submit();
+
+      // THEN: the saved amount becomes an option of the select
+      expect(toast.success).toHaveBeenCalled();
+      expect(storedDefault()).toBe('37');
+      expect(customInput()).toBeNull();
+      expect(pageSizeSelect().value).toBe('37');
+    });
+
+    it.each(['500', '0'])('an amount of %s shows its error and blocks the save', async amount => {
+      // GIVEN
+      choose(pageSizeSelect(), 'custom');
+
+      // WHEN
+      type(customInput()!, amount);
+
+      // THEN: the save is offered, but it stops on the field instead of saving another size
+      expect(customInput()!.getAttribute('aria-invalid')).toBe('true');
+      expect(element.textContent).toContain('Ingresá un número entero entre 1 y 100.');
+      expect(button('Guardar cambios').disabled).toBe(false);
+      await submit();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(storedDefault()).toBeNull();
+    });
+
+    it('discard closes the custom field and goes back to the stored default', () => {
+      // GIVEN
+      choose(pageSizeSelect(), 'custom');
+      type(customInput()!, '37');
+      expect(element.textContent).toContain('Sin guardar: Límite de paginado predeterminado');
+
+      // WHEN
+      discardChanges();
+
+      // THEN
+      expect(customInput()).toBeNull();
+      expect(pageSizeSelect().value).toBe('10');
       expect(element.textContent).toContain('No hay cambios sin guardar.');
     });
   });

@@ -15861,14 +15861,11 @@
         },
         "pageSize": {
           "label": "Default page size limit",
-          "hint": "Number of items per page that tables and panels display initially in this browser.",
+          "hint": "Number of items per page that lists start with in this browser. Large data tables and card views keep their own size.",
           "other": "Other...",
           "customLabel": "Custom number of items",
           "customHint": "Enter an integer between 1 and {{ max }}."
         }
-      },
-      "pageSize": {
-        "other": "Other..."
       },
       "viewMode": {
         "cards": "Cards",

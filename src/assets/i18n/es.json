@@ -15861,14 +15861,11 @@
         },
         "pageSize": {
           "label": "Límite de paginado predeterminado",
-          "hint": "Cantidad de registros por página que muestran inicialmente las tablas y paneles en este navegador.",
+          "hint": "Cantidad de registros por página con la que arrancan las listas en este navegador. Las tablas de datos extensas y las vistas de tarjetas mantienen su propio tamaño.",
           "other": "Otro...",
           "customLabel": "Cantidad personalizada de registros",
           "customHint": "Ingresá un número entero entre 1 y {{ max }}."
         }
-      },
-      "pageSize": {
-        "other": "Otro..."
       },
       "viewMode": {
         "cards": "Tarjetas",

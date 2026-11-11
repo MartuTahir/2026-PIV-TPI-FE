@@ -736,7 +736,7 @@
                 (valueChange)="onPageSizeSelectChange($event)"
               />
 
-              @if (isCustomPageSize()) {
+              @if (pageSize().custom !== null) {
                 <generic-input
                   type="number"
                   inputmode="numeric"
@@ -745,16 +745,14 @@
                   [step]="1"
                   [label]="'admin.settings.fields.pageSize.customLabel' | t"
                   [hint]="
-                    customPageSizeError()
+                    pageSize().error
                       ? ''
                       : ('admin.settings.fields.pageSize.customHint' | t: { max: maxPageSize })
                   "
-                  [error]="
-                    customPageSizeError() ? (customPageSizeError()! | t: { max: maxPageSize }) : ''
-                  "
-                  [value]="pageSizeText()"
+                  [error]="pageSize().error ? (pageSize().error! | t: { max: maxPageSize }) : ''"
+                  [value]="pageSize().custom ?? ''"
                   [disabled]="saving()"
-                  (valueChange)="onCustomPageSizeChange($event)"
+                  (valueChange)="pageSizeCustomChange.emit($event)"
                 />
               }
             </div>
@@ -948,7 +946,7 @@
                   type="button"
                   variant="ghost"
                   [disabled]="!dirty() || saving()"
-                  (click)="onDiscard()"
+                  (click)="discard.emit()"
                 >
                   {{ 'admin.settings.actions.discard' | t }}
                 </generic-button>
