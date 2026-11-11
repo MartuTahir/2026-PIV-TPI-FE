@@ -649,3 +649,64 @@ describe('a web stack that could not be run (no error code, backend-owned reason
     expect(second?.key).toBe(first?.key);
   });
 });
+
+describe('bugFixPreviewProblem for a C# draft', () => {
+  const cs = (path: string, content = 'public class A {}'): { path: string; content: string } => ({
+    path,
+    content,
+  });
+  const COMPLETE = [
+    cs('src/Exercise/Solution.cs'),
+    cs('visible/AdditionTests.cs'),
+    cs('tests/hidden/AdditionTests.cs'),
+    cs('tests/grading.yml', 'profile: dotnet10-mstest'),
+  ];
+  const KEY = 'practicalAuthoringV2.bugFixBaseline.previewLimits';
+
+  it('accepts the layout of the C# template, whatever the case of the language code', () => {
+    expect(bugFixPreviewProblem(COMPLETE, 'CSHARP')).toBeNull();
+    expect(bugFixPreviewProblem(COMPLETE, 'csharp')).toBeNull();
+  });
+
+  it('is not satisfied by the Java or TypeScript rules', () => {
+    expect(bugFixPreviewProblem(COMPLETE, 'JAVA')).toBe(`${KEY}.java`);
+    expect(bugFixPreviewProblem(COMPLETE, 'TYPESCRIPT')).toBe(`${KEY}.typescript`);
+  });
+
+  it('asks for a C# source, not counting tests, projects or the wrapper', () => {
+    expect(
+      bugFixPreviewProblem(
+        [
+          cs('src/Exercise/Exercise.csproj', '<Project/>'),
+          cs('visible/AdditionTests.cs'),
+          cs('src/Exercise/ExtraTests.cs'),
+          cs('tests/reference/Solution.cs'),
+          ...COMPLETE.slice(2),
+        ],
+        'CSHARP',
+      ),
+    ).toBe(`${KEY}.csharp`);
+  });
+
+  it('asks for a private test under tests/hidden and a non-blank grading file', () => {
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[1], COMPLETE[3]], 'CSHARP')).toBe(
+      `${KEY}.privateTestsCsharp`,
+    );
+    expect(
+      bugFixPreviewProblem(
+        [COMPLETE[0], cs('tests/hidden/HiddenTests.csproj', '<Project/>'), COMPLETE[3]],
+        'CSHARP',
+      ),
+    ).toBe(`${KEY}.privateTestsCsharp`);
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2]], 'CSHARP')).toBe(`${KEY}.grading`);
+  });
+
+  it('reads backslash separators like the backend', () => {
+    expect(
+      bugFixPreviewProblem(
+        [cs('src\\Exercise\\Solution.cs'), cs('tests\\hidden\\AdditionTests.cs'), COMPLETE[3]],
+        'CSHARP',
+      ),
+    ).toBeNull();
+  });
+});

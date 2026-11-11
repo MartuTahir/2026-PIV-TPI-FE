@@ -19,6 +19,9 @@ const PRIVATE_JAVA_ROOT = 'tests/src/test/java/';
 /** Source root of the private TypeScript tests, inside the wrapper. */
 const PRIVATE_TYPESCRIPT_ROOT = 'tests/hidden/';
 
+/** Source root of the private C# tests, inside the wrapper. */
+const PRIVATE_CSHARP_ROOT = 'tests/hidden/';
+
 /** Most files a draft preview may send, as the backend accepts them. */
 export const BUG_FIX_PREVIEW_MAX_FILES = 100;
 
@@ -285,16 +288,45 @@ const TYPESCRIPT_SHAPE: DraftShape = {
   privateTestsKey: 'privateTestsTypescript',
 };
 
+const CSHARP_SOURCE = /.cs$/i;
+
+/** A source named like a test of the language: it is a test input wherever it sits. */
+const CSHARP_TEST_NAME = /Tests?.cs$/i;
+
+/** The layout of the C# base template: sources in `src/Exercise/`, `visible/` and the wrapper's `hidden/`. */
+const CSHARP_SHAPE: DraftShape = {
+  isProduction: path => {
+    const normalized = normalizePath(path).toLowerCase();
+    return (
+      CSHARP_SOURCE.test(normalized) &&
+      !isPrivatePath(path) &&
+      !normalized.startsWith('visible/') &&
+      !CSHARP_TEST_NAME.test(normalized)
+    );
+  },
+  isPrivateTest: path =>
+    normalizePath(path).startsWith(PRIVATE_CSHARP_ROOT) && CSHARP_SOURCE.test(path),
+  sourceKey: 'csharp',
+  privateTestsKey: 'privateTestsCsharp',
+};
+
 /** The draft shape of a language; Java, the language of every challenge before this one, is the default. */
 function draftShapeOf(language: string | null | undefined): DraftShape {
-  return language?.toUpperCase() === 'TYPESCRIPT' ? TYPESCRIPT_SHAPE : JAVA_SHAPE;
+  switch (language?.toUpperCase()) {
+    case 'TYPESCRIPT':
+      return TYPESCRIPT_SHAPE;
+    case 'CSHARP':
+      return CSHARP_SHAPE;
+    default:
+      return JAVA_SHAPE;
+  }
 }
 
 /**
  * Checks a draft preview against what the backend needs, so the professor is told what to change
  * instead of a generic failure: between 1 and 100 files, at most 512 KiB, at least one production
  * source of the language, one private test under its private tree (`tests/src/test/java/` for Java,
- * `tests/hidden/` for TypeScript) and a non-blank `tests/grading.yml`.
+ * `tests/hidden/` for TypeScript and C#) and a non-blank `tests/grading.yml`.
  * Production packages that merely contain a `tests` directory count as production code.
  * @param files the complete draft files the preview would send
  * @param language the language of the challenge; Java when it is not given

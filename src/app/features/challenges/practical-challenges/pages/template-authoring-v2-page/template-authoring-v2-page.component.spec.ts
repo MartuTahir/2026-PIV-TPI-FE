@@ -80,6 +80,10 @@ import {
 } from '../../data-access/practical-authoring-recovery.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import {
+  buildCsharpBugFixingSample,
+  CSHARP_BUG_FIXING_SAMPLE_MAIN_PATH,
+} from '../../data-access/sample-csharp-bug-fixing.fixture';
+import {
   buildCsharpRefactoringSample,
   CSHARP_REFACTORING_SAMPLE_MAIN_PATH,
   CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH,
@@ -6833,7 +6837,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
           expect(sampleButton()).toBeNull();
           expect(reasonNote()).toBe(
-            'El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript: este desafío usa otro lenguaje o tipo.',
+            'El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#: este desafío usa otro lenguaje o tipo.',
           );
         } finally {
           challenge.language = 'JAVA';
@@ -6953,7 +6957,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
-    it('loads the C# refactoring sample for a C# refactoring challenge, and offers none for other C# types', async () => {
+    it('loads the C# refactoring sample for a C# refactoring challenge, and offers none for the other C# types', async () => {
       challenge.language = 'CSHARP';
       try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -6973,11 +6977,117 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.destroy();
 
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([], { type: 'BUG_FIXING' });
+        render([], { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
         expect(fixture.componentInstance.sampleAvailable()).toBe(false);
       } finally {
         challenge.language = 'JAVA';
       }
+    });
+
+    describe('C# bug-fixing sample', () => {
+      const CSHARP_BUG_FIXING_README = 'practicalAuthoringV2.loadSample.csharpBugFixingReadme';
+      const BASE_EXERCISE = [
+        {
+          path: 'src/Exercise/Solution.cs',
+          content: 'public static class Solution { int Add(int a, int b) => a + b; }',
+        },
+        { path: 'visible/AdditionTests.cs', content: 'class AdditionTests {}' },
+        { path: 'tests/hidden/AdditionTests.cs', content: 'class AdditionTests {}' },
+      ];
+      const withCsharp = async (run: () => void | Promise<void>): Promise<void> => {
+        challenge.language = 'CSHARP';
+        try {
+          await run();
+        } finally {
+          challenge.language = 'JAVA';
+        }
+      };
+
+      it('loads the C# bug-fixing sample, with its translated README, and keeps the build files', async () => {
+        await withCsharp(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(
+            [
+              { path: 'global.json', content: '{"sdk":{"version":"10.0.401"}}' },
+              { path: 'NuGet.Config', content: '<configuration/>' },
+              { path: 'src/Exercise/packages.lock.json', content: '{}' },
+              ...BASE_EXERCISE,
+            ],
+            { type: 'BUG_FIXING' },
+          );
+          const component = fixture.componentInstance;
+          const readme = TestBed.inject(I18nPort).t(CSHARP_BUG_FIXING_README);
+
+          expect(component.sampleAvailable()).toBe(true);
+          await component.loadSample();
+
+          const paths = component.draftFiles().map(file => file.path);
+          expect(readme).not.toBe(CSHARP_BUG_FIXING_README);
+          for (const sample of buildCsharpBugFixingSample(readme)) {
+            expect(component.draftFiles()).toContainEqual(sample);
+          }
+          for (const kept of ['global.json', 'NuGet.Config', 'src/Exercise/packages.lock.json']) {
+            expect(paths).toContain(kept);
+          }
+          for (const dropped of BASE_EXERCISE.map(file => file.path)) {
+            expect(paths).not.toContain(dropped);
+          }
+          expect(component.selectedPath()).toBe(CSHARP_BUG_FIXING_SAMPLE_MAIN_PATH);
+          expect(api.clearRefactoringPreview).not.toHaveBeenCalled();
+          expect(api.syncTemplate).not.toHaveBeenCalled();
+        });
+      });
+
+      it('lets a C# bug-fixing challenge preview its draft', async () => {
+        await withCsharp(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([], { type: 'BUG_FIXING' });
+
+          expect(fixture.componentInstance.canPreviewBugFix()).toBe(true);
+        });
+      });
+
+      it('warns that the generic exercise of the C# base template detects no bug, until the sample replaces it', async () => {
+        await withCsharp(async () => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(BASE_EXERCISE, { type: 'BUG_FIXING' });
+          const component = fixture.componentInstance;
+
+          expect(component.untouchedTemplateMessage()).toBe(
+            TestBed.inject(I18nPort).t('practicalAuthoringV2.loadSample.untouchedBugFixing'),
+          );
+
+          await component.loadSample();
+          expect(component.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('stays silent for a C# challenge of another type or once the exercise was replaced', async () => {
+        await withCsharp(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(BASE_EXERCISE, { type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+          fixture.destroy();
+
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render(
+            [{ path: 'src/Exercise/Solution.cs', content: 'public static class Pricing {}' }],
+            { type: 'BUG_FIXING' },
+          );
+          expect(fixture.componentInstance.untouchedTemplateMessage()).toBeNull();
+        });
+      });
+
+      it('does not offer the sample over a composed project', async () => {
+        await withCsharp(() => {
+          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+          render([{ path: 'components/api/src/Exercise/Solution.cs', content: 'class A {}' }], {
+            type: 'BUG_FIXING',
+          });
+
+          expect(fixture.componentInstance.sampleAvailable()).toBe(false);
+        });
+      });
     });
 
     it('keeps the C# build files when the refactoring sample is loaded', async () => {

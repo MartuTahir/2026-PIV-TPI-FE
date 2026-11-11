@@ -1,5 +1,5 @@
-import { languageDefinition } from './language-registry';
 import { WorkspaceFileDto } from './practical-challenges.models';
+import { csharpScaffoldedFile, replaceCsharpFiles } from './sample-csharp-scaffold';
 import { sampleLines } from './sample-java-scaffold';
 import { REFACTORING_SAMPLE_POLICY_PATH } from './sample-refactoring.fixture';
 
@@ -13,12 +13,7 @@ export const CSHARP_REFACTORING_SAMPLE_REFERENCE_PATH = 'tests/reference/TicketP
 const PRICE_TABLE_CLASS = 'Exercise.Hidden.TicketPriceTableTests';
 const CATEGORY_RULES_CLASS = 'Exercise.Hidden.TicketCategoryRulesTests';
 
-/** Content of a project file the C# registry already scaffolds, so the sample never copies its build setup. */
-function scaffoldedFile(path: string): string {
-  const file = languageDefinition('CSHARP').scaffolding.find(entry => entry.path === path);
-  if (!file) throw new Error(`The C# scaffolding has no ${path}`);
-  return file.content;
-}
+const scaffoldedFile = csharpScaffoldedFile;
 
 /**
  * Prepared C# refactoring sample (ticket price table), the equivalent of the Java one. The starter is correct and
@@ -350,23 +345,8 @@ export function buildCsharpRefactoringSample(readme: string): readonly Workspace
   ];
 }
 
-/**
- * Exercise files of the C# base template that the sample replaces or removes. Everything else in the draft
- * (`global.json`, `NuGet.Config`, the `packages.lock.json` files, `.gitignore`, `.vscode/`) is kept: the backend
- * requires those files for a C# template to be complete, and dropping them makes the save fail.
- */
-const CSHARP_EXERCISE_PATHS: ReadonlySet<string> = new Set([
-  'README.md',
-  'src/Exercise/Exercise.csproj',
-  'src/Exercise/Solution.cs',
-  'visible/VisibleTests.csproj',
-  'visible/AdditionTests.cs',
-  'tests/hidden/HiddenTests.csproj',
-  'tests/hidden/AdditionTests.cs',
-  'tests/grading.yml',
-  'tests/reference/Solution.cs',
-  'reference/TicketPricer.cs',
-]);
+/** The reference of an earlier load of this sample, outside the folder the base template reserves. */
+const CSHARP_REFACTORING_OWN_PATHS: readonly string[] = ['reference/TicketPricer.cs'];
 
 /**
  * Replaces the exercise of a C# draft with the refactoring sample and keeps the rest of the repository, so the
@@ -380,10 +360,9 @@ export function replaceCsharpExercise(
   draft: readonly WorkspaceFileDto[],
   readme: string,
 ): readonly WorkspaceFileDto[] {
-  const sample = buildCsharpRefactoringSample(readme);
-  const samplePaths = new Set(sample.map(file => file.path));
-  const kept = draft.filter(
-    file => !CSHARP_EXERCISE_PATHS.has(file.path) && !samplePaths.has(file.path),
+  return replaceCsharpFiles(
+    draft,
+    buildCsharpRefactoringSample(readme),
+    CSHARP_REFACTORING_OWN_PATHS,
   );
-  return [...kept, ...sample];
 }

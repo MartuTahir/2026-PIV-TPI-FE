@@ -259,14 +259,24 @@ type SampleKind =
   | 'springBugFixing'
   | 'springRefactoring'
   | 'typescriptBugFixing'
-  | 'typescriptRefactoring';
+  | 'typescriptRefactoring'
+  | 'csharpBugFixing';
 
 /** Languages whose bug-fixing drafts the backend can preview: the ones with a draft layout and a Sandbox profile. */
-const PREVIEWABLE_BUG_FIXING_LANGUAGES: ReadonlySet<string> = new Set(['JAVA', 'TYPESCRIPT']);
+const PREVIEWABLE_BUG_FIXING_LANGUAGES: ReadonlySet<string> = new Set([
+  'JAVA',
+  'TYPESCRIPT',
+  'CSHARP',
+]);
 
 /** Whether the sample is one of a bug-fixing challenge, whatever its language. */
 function isBugFixingSample(kind: SampleKind): boolean {
-  return kind === 'bugFixing' || kind === 'springBugFixing' || kind === 'typescriptBugFixing';
+  return (
+    kind === 'bugFixing' ||
+    kind === 'springBugFixing' ||
+    kind === 'typescriptBugFixing' ||
+    kind === 'csharpBugFixing'
+  );
 }
 
 /** Whether the sample is one of a refactoring challenge, whatever its language. */
@@ -2478,15 +2488,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const stack = declaredStackComponent(this.draftFiles());
     return stack && hasSpringBootSample(stack.stackId) ? stack.root : null;
   });
-  /** Java has every sample; TypeScript has the bug-fixing and refactoring ones; C# only the refactoring one. */
+  /** Java has every sample; TypeScript and C# have the bug-fixing and refactoring ones. */
   private readonly sampleLanguageSupported = computed(() => {
     const code = this.language().code;
     const typed = this.isBugFixing() || this.isRefactoring();
-    return (
-      code === 'JAVA' ||
-      (code === 'TYPESCRIPT' && typed) ||
-      (code === 'CSHARP' && this.isRefactoring())
-    );
+    return code === 'JAVA' || ((code === 'TYPESCRIPT' || code === 'CSHARP') && typed);
   });
   /**
    * The plain sample is a project at the repository root: it is not offered over a composed project
@@ -2536,6 +2542,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.language().code === 'TYPESCRIPT') {
       return this.isRefactoring() ? 'typescriptRefactoring' : 'typescriptBugFixing';
     }
+    if (this.language().code === 'CSHARP' && this.isBugFixing()) return 'csharpBugFixing';
     if (this.isBugFixing()) return 'bugFixing';
     return this.isRefactoring() ? 'refactoring' : 'library';
   });
@@ -2551,7 +2558,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.sampleTemplatePending()) return null;
     const holdsGenericExercise =
       root === null
-        ? this.holdsTypeScriptBaseExercise()
+        ? this.holdsTypeScriptBaseExercise() || this.holdsCsharpBaseExercise()
         : this.draftFiles().some(file =>
             file.path.startsWith(springBootStarterExercisePrefix(root)),
           );
@@ -2573,6 +2580,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     return this.draftFiles().some(
       file => file.path === 'src/index.ts' && file.content.includes('add_numbers'),
+    );
+  }
+  /**
+   * Whether a C# bug-fixing challenge still holds the generic exercise of the C# base template (`Solution.Add`),
+   * whose private test passes on the starter, so it detects no bug. Another language, or another type, never speaks.
+   */
+  private holdsCsharpBaseExercise(): boolean {
+    if (this.language().code !== 'CSHARP' || !this.isBugFixing()) return false;
+    return this.draftFiles().some(
+      file =>
+        file.path === 'src/Exercise/Solution.cs' &&
+        file.content.includes('class Solution') &&
+        file.content.includes('Add('),
     );
   }
   /** Tooltip of the action: it says what the typed sample is, and never calls it validated. */
@@ -5056,6 +5076,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return {
         files: sample.buildTypeScriptRefactoringSample(readme).map(file => ({ ...file })),
         mainPath: sample.TYPESCRIPT_REFACTORING_SAMPLE_MAIN_PATH,
+      };
+    }
+    if (kind === 'csharpBugFixing') {
+      const sample = await import('../../data-access/sample-csharp-bug-fixing.fixture');
+      const readme = this.i18n.t('practicalAuthoringV2.loadSample.csharpBugFixingReadme');
+      return {
+        files: sample.replaceCsharpBugFixingExercise(draft, readme).map(file => ({ ...file })),
+        mainPath: sample.CSHARP_BUG_FIXING_SAMPLE_MAIN_PATH,
       };
     }
     if (kind === 'bugFixing') {
