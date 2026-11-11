@@ -2826,6 +2826,35 @@ describe('AttemptPageComponent', () => {
       }
     });
 
+    it('warns that an attempt with no answer would go out empty, and still delivers when confirmed (H-59)', () => {
+      service.submit.mockReturnValue(of({ ...open, status: 'NO_ANSWERS', submitted: true }));
+      const page = render();
+      press(NEXT);
+      press(NEXT);
+
+      press(SUBMIT);
+
+      const text = dialogs().confirm?.textContent ?? '';
+      expect(text).toContain('theoretical.attempt.confirm.noneAnswered');
+      expect(text).not.toContain('theoretical.attempt.confirm.unansweredMany');
+      const labels = Array.from(dialogs().confirm!.querySelectorAll('button')).map(
+        candidate => candidate.textContent?.trim() ?? '',
+      );
+      expect(labels).toEqual([
+        'theoretical.attempt.confirm.keep',
+        'theoretical.attempt.confirm.confirmAnyway',
+      ]);
+      expect(service.submit).not.toHaveBeenCalled();
+
+      Array.from(dialogs().confirm!.querySelectorAll<HTMLButtonElement>('button'))
+        .find(candidate => candidate.textContent?.includes('confirmAnyway'))!
+        .click();
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.delivery()).toBe('sending');
+    });
+
     it('asks before delivering and counts the questions left unanswered', () => {
       const page = render();
       page.answer(7, { value: true });
@@ -2842,7 +2871,8 @@ describe('AttemptPageComponent', () => {
     });
 
     it('asks with the kit confirmation, destructive, with verb labels', () => {
-      render();
+      const page = render();
+      page.answer(7, { value: true });
       press(NEXT);
       press(NEXT);
 

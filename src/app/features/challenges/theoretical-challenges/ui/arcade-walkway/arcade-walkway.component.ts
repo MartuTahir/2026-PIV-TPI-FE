@@ -1619,6 +1619,9 @@ export class ArcadeWalkwayComponent {
   /** Questions still without an answer, for the warning at the door. */
   readonly pendingCount = computed(() => this.questions().length - this.answeredCount());
 
+  /** H-59: nothing is answered yet, so delivering now would go out empty; the door warns about it. */
+  readonly noneAnswered = computed(() => this.questions().length > 0 && this.answeredCount() === 0);
+
   /** The jump button: to the next character still to talk to, or to the door. */
   readonly nextLabel = computed(() =>
     this.nextTarget() === 'door' ? 'Ir a la salida' : 'Ir al siguiente personaje',
