@@ -54,11 +54,13 @@ function waitBeforeRepeat(error: WriteHttpError, attempt: number): number {
  * waiting budget is spent the last failure is surfaced.
  * @param send builds one attempt; called again for every repeat
  * @param budgetMs longest total time spent waiting between attempts
+ * @param onRepeat called each time a wait for another attempt starts
  * @returns the first successful answer, or the failure that ended the attempts
  */
 export function repeatSameSave<T>(
   send: () => Observable<T>,
   budgetMs: number = TEMPLATE_SYNC_RETRY_BUDGET_MS,
+  onRepeat?: () => void,
 ): Observable<T> {
   return defer(() => {
     let waited = 0;
@@ -69,6 +71,7 @@ export function repeatSameSave<T>(
           const wait = waitBeforeRepeat(error, attempt);
           if (waited + wait > budgetMs) return throwError(() => error);
           waited += wait;
+          onRepeat?.();
           return timer(wait);
         },
       }),

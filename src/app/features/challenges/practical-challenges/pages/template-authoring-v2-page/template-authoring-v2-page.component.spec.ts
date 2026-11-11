@@ -340,6 +340,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       { ref: 'refs/heads/tests', sha: 'tests-sha' },
     ]),
     holdsRepositoryRefs: vi.fn(() => true),
+    saveRetrying: signal(false),
     syncTemplate: vi.fn(
       (
         _files: readonly { path: string; content: string }[],
@@ -4469,6 +4470,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.discardTarget()).toBeNull();
   });
 
+  it('names the retry wait on the save button while a save repeats itself', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    page.editContent('main edited');
+    page.saving.set(true);
+    expect(page.saveLabelKey()).toBe('practicalAuthoringV2.saving');
+
+    api.saveRetrying.set(true);
+
+    expect(page.saveLabelKey()).toBe('practicalAuthoringV2.retryingSave');
+    api.saveRetrying.set(false);
+  });
+
   it('does not discard or leave when a save starts while the exit confirmation is open', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
@@ -6135,6 +6150,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         ['ROOT_MOVE_UNSAVED_FILES', 'Guardá tu borrador primero'],
         ['ROOT_PATH_CONFLICT', 'esa carpeta ya existe'],
         ['GRADING_PROFILE_MISMATCH', 'configuración de corrección'],
+        ['GRADING_COMPONENT_STACK_REQUIRED', 'no tiene stack'],
+        ['GRADING_COMPONENT_STACKS_NOT_DISPATCHED', 'perfiles distintos'],
         ['COMPOSITION_COMPONENT_ROOT_INVALID', 'composición'],
       ];
       for (const [code, text] of diagnostics) {
@@ -6301,6 +6318,28 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
         const texts = toast.show.mock.calls.map(call => String(call[2]));
         expect(texts.some(text => text.includes('raw backend text'))).toBe(false);
+      });
+
+      it('says the binary files of the moved project stayed in place', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([{ path: COMPOSITION, content: '{}' }]);
+        preview({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":2}' },
+            { path: 'components/web-2/package.json', content: '{}' },
+          ],
+          warnings: [{ code: 'ROOT_MOVE_BINARY_FILES_LEFT', componentId: null, message: 'raw' }],
+        });
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'warning',
+          expect.any(String),
+          expect.stringContaining('archivos binarios'),
+          8000,
+        );
       });
 
       it('says a generic warning for a code it has no text for', () => {

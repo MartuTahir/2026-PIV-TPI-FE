@@ -117,6 +117,11 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "PRACTICAL_TEMPLATE_OPERATION_IN_FLIGHT": "El guardado sigue en curso. Esperá unos segundos y volvé a intentar.",
+      "PRACTICAL_TEMPLATE_OPERATION_PAYLOAD_MISMATCH": "Esa operación de guardado ya se había enviado con otro contenido. Recargá la plantilla y volvé a guardar.",
+      "PRACTICAL_TEMPLATE_OPERATION_NOT_COMPLETED": "Un guardado anterior con esta operación no terminó correctamente. Recargá la plantilla y volvé a guardar.",
+      "GRADING_COMPONENT_STACK_REQUIRED": "Un componente seleccionado para corregir no tiene stack, y ejecutaría otro lenguaje distinto al del desafío. Elegí un stack para ese componente y volvé a intentar.",
+      "GRADING_COMPONENT_STACKS_NOT_DISPATCHED": "Mientras los componentes usen perfiles distintos, la corrección todavía no envía un stack por componente. Usá el mismo perfil en todos los componentes seleccionados o quitá alguno de la corrección.",
       "PAYLOAD_TOO_LARGE": "El contenido que enviaste supera el tamaño máximo permitido. Reducilo y volvé a intentar.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
@@ -29302,6 +29307,8 @@
         "rootMoved": "El proyecto original se movió a su propia carpeta para que el nuevo componente quede a su lado. Revisá los archivos movidos y guardá para aplicar el cambio.",
         "rootMoveUnsaved": "Algunos archivos del proyecto original todavía no tienen contenido guardado, así que no se puede mover el proyecto. Guardá tu borrador primero y volvé a agregar el componente.",
         "rootPathConflict": "El proyecto original no se puede mover a su propia carpeta porque esa carpeta ya existe. Renombrala o quitala y probá de nuevo.",
+        "gradingStackRequired": "Un componente seleccionado para corregir no tiene stack y ejecutaría otro lenguaje distinto al del desafío. Tu borrador no cambió; elegí un stack para ese componente e intentá de nuevo.",
+        "gradingStacksNotDispatched": "Los componentes usan perfiles distintos y la corrección todavía no envía un stack por componente. Tu borrador no cambió; usá el mismo perfil en los componentes seleccionados o dejá solo uno.",
         "gradingRejected": "Agregar este componente dejaría inválida la configuración de corrección. Tu borrador no cambió; revisá el archivo de corrección y probá de nuevo.",
         "compositionRejected": "Agregar este componente dejaría inválida la composición. Tu borrador no cambió; revisá los valores y probá de nuevo.",
         "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
@@ -29310,6 +29317,7 @@
       },
       "warnings": {
         "componentNotSelected": "El componente “{{ component }}” se agregó, pero no está seleccionado para evaluación: no se puntúa. Podés guardar igual.",
+        "rootMoveBinaryLeft": "Algunos archivos binarios del proyecto original no se movieron y quedaron en su lugar. Revisalos antes de guardar.",
         "generic": "Se agregó el componente “{{ component }}” con una advertencia. Podés guardar igual."
       }
     },
@@ -29319,6 +29327,7 @@
       "unknownComponent": "un componente seleccionado"
     },
     "validatingSave": "Validando y guardando…",
+    "retryingSave": "Reintentando el guardado…",
     "commitMessageLabel": "Mensaje del commit (obligatorio)",
     "commitMessageRequired": "Escribí un mensaje para el commit.",
     "send": "Enviar",

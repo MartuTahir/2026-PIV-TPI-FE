@@ -1050,6 +1050,19 @@ describe('ChallengeAuthoringService', () => {
         expect(second).not.toBe(first);
       });
 
+      it('reports the retry wait while it lasts and clears it when the save ends', async () => {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        vi.spyOn(httpStub, 'post').mockReturnValueOnce(unavailable()).mockReturnValueOnce(of(saved));
+        expect(service.saveRetrying()).toBe(false);
+        const result = firstValueFrom(service.syncTemplate([{ path: 'a', content: 'b' }], [], 'S'));
+        await vi.advanceTimersByTimeAsync(500);
+        expect(service.saveRetrying()).toBe(true);
+        await vi.advanceTimersByTimeAsync(1_000);
+        await result;
+        expect(service.saveRetrying()).toBe(false);
+      });
+
       it('still sends an operation id when crypto.randomUUID does not exist', async () => {
         const original = crypto.randomUUID;
         Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true });

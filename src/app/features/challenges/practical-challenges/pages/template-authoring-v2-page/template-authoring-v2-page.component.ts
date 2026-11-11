@@ -335,6 +335,12 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
   COMPONENT_NOT_SCORED: 'componentNotScored',
 };
 
+/** Dictionary entry of each warning a component proposal carries; unknown codes use the generic one. */
+const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
+  COMPONENT_NOT_SELECTED: 'componentNotSelected',
+  ROOT_MOVE_BINARY_FILES_LEFT: 'rootMoveBinaryLeft',
+};
+
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
   selector: 'app-template-authoring-v2-page',
@@ -702,12 +708,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                           data-testid="save-challenge"
                         >
                           {{
-                            (headerSaving()
-                              ? isBugFixing()
-                                ? 'practicalAuthoringV2.validatingSave'
-                                : 'practicalAuthoringV2.saving'
-                              : 'practicalAuthoringV2.save'
-                            ) | t
+                            saveLabelKey() | t
                           }}
                         </span>
                         <form class="save-prompt" novalidate (submit)="confirmSave($event)">
@@ -758,12 +759,7 @@ const COMPOSITION_WARNING_KEYS: Readonly<Record<string, string>> = {
                         (click)="saveHeader()"
                       >
                         {{
-                          (headerSaving()
-                            ? isBugFixing()
-                              ? 'practicalAuthoringV2.validatingSave'
-                              : 'practicalAuthoringV2.saving'
-                            : 'practicalAuthoringV2.save'
-                          ) | t
+                          saveLabelKey() | t
                         }}
                       </button>
                     }
@@ -3181,6 +3177,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly headerDirty = computed(() => this.isDirty() || this.rubricDirty());
   readonly headerPending = computed(() => this.pendingChanges() + this.rubricPending());
   readonly headerSaving = computed(() => this.saving() || !!this.rubricTab()?.isSaving());
+
+  /** Label of the save button: the retry wait is named so a long save does not look frozen. */
+  readonly saveLabelKey = computed(() => {
+    if (!this.headerSaving()) return 'practicalAuthoringV2.save';
+    if (this.service.saveRetrying()) return 'practicalAuthoringV2.retryingSave';
+    return this.isBugFixing() ? 'practicalAuthoringV2.validatingSave' : 'practicalAuthoringV2.saving';
+  });
   readonly autoGradingSaveReason = computed(() =>
     this.gradingBlocksSave() ? this.autoGrading.saveDisabledReason() : null,
   );
@@ -5304,6 +5307,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return `${prefix}multiServiceUnavailable`;
     if (codes.includes('ROOT_MOVE_UNSAVED_FILES')) return `${prefix}rootMoveUnsaved`;
     if (codes.includes('ROOT_PATH_CONFLICT')) return `${prefix}rootPathConflict`;
+    if (codes.includes('GRADING_COMPONENT_STACK_REQUIRED')) return `${prefix}gradingStackRequired`;
+    if (codes.includes('GRADING_COMPONENT_STACKS_NOT_DISPATCHED'))
+      return `${prefix}gradingStacksNotDispatched`;
     if (codes.some(code => code.startsWith('GRADING_'))) return `${prefix}gradingRejected`;
     if (codes.some(code => code.startsWith('TEMPLATE_') || code.endsWith('_UNAVAILABLE'))) {
       return `${prefix}unavailable`;
@@ -5393,7 +5399,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       );
     }
     for (const warning of outcome.warnings) {
-      const key = warning.code === 'COMPONENT_NOT_SELECTED' ? 'componentNotSelected' : 'generic';
+      const key = COMPONENT_ADD_WARNING_KEYS[warning.code] ?? 'generic';
       this.toast.show(
         'warning',
         this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
