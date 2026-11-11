@@ -6,7 +6,6 @@ export {
   PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
   PAGE_SIZE_STORAGE_PREFIX,
-  buildPageSizeOptions,
   fromUrlPage,
   lastPageIndex,
   normalizePageSizePath,

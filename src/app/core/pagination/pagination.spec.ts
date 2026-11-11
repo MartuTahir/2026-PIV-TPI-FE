@@ -8,7 +8,6 @@ import {
   MAX_PAGE_SIZE,
   PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
-  buildPageSizeOptions,
   fromUrlPage,
   lastPageIndex,
   normalizePageSizePath,
@@ -137,14 +136,7 @@ describe('pageState', () => {
     expect(state.size()).toBe(PAGE_SIZE.list);
   });
 
-  it('uses configured default page size when available', () => {
-    persistDefaultPageSize(30);
-    const state = pageState();
-    expect(state.size()).toBe(30);
-  });
-
-  it('takes the initial size override over configured default', () => {
-    persistDefaultPageSize(30);
+  it('takes the initial size, e.g. the cards one', () => {
     expect(pageState(PAGE_SIZE.cards).size()).toBe(12);
   });
 
@@ -227,23 +219,6 @@ describe('configured default page size', () => {
   });
 });
 
-describe('buildPageSizeOptions', () => {
-  it('combines base options and current size in ascending order', () => {
-    const options = buildPageSizeOptions([10, 20, 50], 30);
-    expect(options).toEqual([10, 20, 30, 50]);
-  });
-
-  it('deduplicates when current size is already in options', () => {
-    const options = buildPageSizeOptions([10, 20, 50], 20);
-    expect(options).toEqual([10, 20, 50]);
-  });
-
-  it('ignores current size when outside 1..MAX_PAGE_SIZE', () => {
-    expect(buildPageSizeOptions([10, 20, 50], 0)).toEqual([10, 20, 50]);
-    expect(buildPageSizeOptions([10, 20, 50], 150)).toEqual([10, 20, 50]);
-  });
-});
-
 describe('persistedPageSize', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -270,6 +245,19 @@ describe('persistedPageSize', () => {
   it('preserves cards layout fallback even if global default is configured', () => {
     persistDefaultPageSize(50);
     expect(readPersistedPageSize(PAGE_SIZE.cards, 'some.cards.screen')).toBe(12);
+  });
+
+  it('keeps the dense fallback: 30 is not one of its pager options (20/50/100)', () => {
+    persistDefaultPageSize(30);
+    expect(readPersistedPageSize(PAGE_SIZE.dense, 'some.dense.table')).toBe(PAGE_SIZE.dense);
+    expect(persistedPageSize(PAGE_SIZE.dense, 'some.dense.table')()).toBe(PAGE_SIZE.dense);
+  });
+
+  it('applies the global default to a list signal and to the list view of a cards/list screen', () => {
+    persistDefaultPageSize(30);
+    expect(persistedPageSize(PAGE_SIZE.list, 'some.list')()).toBe(30);
+    expect(persistedViewPageSize(() => 'list', 'some.switchable')()).toBe(30);
+    expect(persistedViewPageSize(() => 'cards', 'some.switchable')()).toBe(PAGE_SIZE.cards);
   });
 
   it('prefers screen-specific choice over global default', () => {

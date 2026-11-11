@@ -118,33 +118,20 @@ export function persistDefaultPageSize(size: number): void {
 }
 
 /**
- * Builds an array of page size numbers ensuring `currentSize` is included and sorted ascending.
- *
- * @param baseOptions default choices (e.g. [10, 20, 30, 50, 100])
- * @param currentSize size to ensure is in the list
- */
-export function buildPageSizeOptions(
-  baseOptions: readonly number[] = DEFAULT_PAGE_SIZE_OPTIONS,
-  currentSize: number = readDefaultPageSize(),
-): number[] {
-  const set = new Set(baseOptions);
-  if (currentSize > 0 && currentSize <= MAX_PAGE_SIZE) {
-    set.add(currentSize);
-  }
-  return Array.from(set).sort((a, b) => a - b);
-}
-
-/**
- * Reads the rows-per-page size remembered in `localStorage` for a screen or profile, or returns
- * `fallback` (or the configured default page size) when none was saved or the stored value is outside `1..MAX_PAGE_SIZE`.
+ * Reads the rows-per-page size of a screen or profile. Checks in order:
+ * 1. The size remembered for this screen (`key`, or the normalized pathname + `fallback`).
+ * 2. The default page size configured in `/admin/settings`, only for the `list` profile: `dense`
+ *    tables and `cards` grids keep their own default because their pager options (`20/50/100`,
+ *    `12/24/48`) would not include it.
+ * 3. `fallback`.
+ * Stored values outside `1..MAX_PAGE_SIZE` are ignored.
  *
  * @param fallback default size of the list (`PAGE_SIZE.list`, `PAGE_SIZE.dense` or `PAGE_SIZE.cards`)
  * @param key optional storage key suffix (defaults to the normalized pathname + fallback)
  */
 export function readPersistedPageSize(fallback: number, key?: string): number {
-  const configured = readConfiguredDefaultPageSize();
-  const effectiveFallback =
-    fallback !== PAGE_SIZE.cards && configured !== null ? configured : fallback;
+  const configured = fallback === PAGE_SIZE.list ? readConfiguredDefaultPageSize() : null;
+  const effectiveFallback = configured ?? fallback;
   const storageKey = resolvePageSizeStorageKey(fallback, key);
   if (!storageKey) return effectiveFallback;
   try {
@@ -310,12 +297,12 @@ export interface PageState {
 }
 
 /**
- * @param initialSize items per page at the start (defaults to configured default page size or 10)
+ * @param initialSize items per page at the start
  * @returns the page state of one list
  */
-export function pageState(initialSize?: number): PageState {
+export function pageState(initialSize: number = PAGE_SIZE.list): PageState {
   const page = signal(0);
-  const size = signal(initialSize ?? readDefaultPageSize());
+  const size = signal(initialSize);
   return {
     page,
     size,
