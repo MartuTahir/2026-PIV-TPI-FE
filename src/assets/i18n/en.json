@@ -12317,7 +12317,7 @@
         "tutor": "Tutor",
         "agent": "Agent",
         "personalizedChallenge": "Personalized challenges",
-        "evaluator": "Conversation evaluator",
+        "evaluator": "Tutor work evaluator",
         "rag": "Material search",
         "moderation": "Tutor classifier",
         "generator": "Theory generator",
@@ -14869,8 +14869,8 @@
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
-          "name": "Conversation evaluator",
-          "description": "When a practical attempt closes, it grades how the student worked with the tutor, according to the rubric. A new model has to pass calibration before it is activated."
+          "name": "Tutor work evaluator",
+          "description": "When a practical attempt closes, it grades how the student worked with the tutor in that attempt, according to the rubric. A new model has to pass calibration before it is activated."
         },
         "PRACTICAL_GRADER": {
           "name": "Practical evaluator",
@@ -21460,8 +21460,8 @@
             "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails before answering, the platform answers."
           },
           "evaluator": {
-            "title": "Tutor evaluator",
-            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."
+            "title": "Tutor work evaluator",
+            "body": "Grades how the student worked with the tutor in each practical attempt with your key, but only with the same model the administration already calibrated. If your key fails before grading, it continues with that same model on the platform key."
           },
           "generator": {
             "title": "Theory generator",

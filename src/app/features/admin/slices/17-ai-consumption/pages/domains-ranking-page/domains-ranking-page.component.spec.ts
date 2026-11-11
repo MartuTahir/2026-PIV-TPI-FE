@@ -246,7 +246,7 @@ describe('DomainsRankingPageComponent', () => {
 
     // GIVEN twelve domains and ten per page: the first page holds ten
     let text = harness.routeNativeElement!.textContent;
-    expect(text).toContain('RAG');
+    expect(text).toContain('Búsqueda en el material');
     expect(text).toContain('Clasificador del tutor');
     expect(text).not.toContain('Plataforma');
     expect(text).toMatch(/Mostrando 1–10 de 12/);

@@ -12317,7 +12317,7 @@
         "tutor": "Tutor",
         "agent": "Agente",
         "personalizedChallenge": "Desafíos personalizados",
-        "evaluator": "Evaluador de la conversación",
+        "evaluator": "Evaluador del trabajo con el tutor",
         "rag": "Búsqueda en el material",
         "moderation": "Clasificador del tutor",
         "generator": "Generador teóricos",
@@ -14869,8 +14869,8 @@
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluador de la conversación",
-          "description": "Al cerrar un intento de práctico, pone nota a cómo trabajó el alumno con el tutor, según la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
+          "name": "Evaluador del trabajo con el tutor",
+          "description": "Al cerrar un intento de práctico, pone nota a cómo trabajó el alumno con el tutor en ese intento, según la rúbrica. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
         "PRACTICAL_GRADER": {
           "name": "Evaluador Práctico",
@@ -21460,8 +21460,8 @@
             "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla sin llegar a responder, responde la plataforma."
           },
           "evaluator": {
-            "title": "Evaluador Tutor",
-            "body": "Corrige los intentos con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la plataforma."
+            "title": "Evaluador del trabajo con el tutor",
+            "body": "Pone nota a cómo trabajó el alumno con el tutor en cada intento de práctico con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla sin llegar a corregir, sigue con ese mismo modelo con la key de la plataforma."
           },
           "generator": {
             "title": "Generador teóricos",

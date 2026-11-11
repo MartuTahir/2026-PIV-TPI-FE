@@ -1589,7 +1589,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('EVALUATOR')?.pending).toBe(true);
     panel.save('EVALUATOR', { principal: 'platform|d1', backups: [] });
     expect(toast.success).toHaveBeenCalledWith(
-      'Evaluador de la conversación actualizado',
+      'Evaluador del trabajo con el tutor actualizado',
       'Queda pendiente de la calibración del curso.',
     );
   });
