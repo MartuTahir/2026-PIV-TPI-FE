@@ -4,9 +4,7 @@
 
 .help-center {
   width: 100%;
-  max-width: 80rem;
-  margin-inline: auto;
-  padding: clamp(var(--space-4), 3vw, 3rem);
+  padding: clamp(var(--space-3), 1.5vw, var(--space-5));
   display: grid;
   gap: var(--space-6);
   color: var(--tpi-text);
@@ -45,7 +43,6 @@ p {
 
 .lead {
   color: var(--tpi-text-secondary);
-  max-width: 70ch;
   font-size: var(--fs-title-3);
 }
 
@@ -230,4 +227,9 @@ p {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin: 0;
+}
+
+/* The back button keeps the width of its text instead of stretching across the grid. */
+.help-center > a {
+  justify-self: start;
 }

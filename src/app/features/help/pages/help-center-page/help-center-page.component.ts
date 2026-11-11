@@ -373,12 +373,15 @@ export class HelpCenterPageComponent {
     });
   }
 
-  expandAll(): void {
-    this.closedChapters.set(new Set());
-  }
+  /** True while every chapter shown is open: the single button then offers to collapse. */
+  readonly allOpen = computed(() => this.openChapterKeys().size === this.chapters().length);
+  readonly isSearching = computed(() => this.query().trim() !== '');
 
-  collapseAll(): void {
-    this.closedChapters.set(new Set(this.chapters().map(chapter => chapter.key)));
+  /** One button for both directions: it does the opposite of what the list shows now. */
+  toggleAll(): void {
+    this.closedChapters.set(
+      this.allOpen() ? new Set(this.chapters().map(chapter => chapter.key)) : new Set(),
+    );
   }
 
   reloadManual(): void {

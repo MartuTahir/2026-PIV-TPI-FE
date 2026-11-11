@@ -39161,7 +39161,7 @@
     "tasks": "Tasks to get started",
     "results": "Search results",
     "clearFilters": "Show all guides",
-    "back": "Back to the help center",
+    "back": "Back",
     "goal": "What you will achieve:",
     "tip": "Keep in mind",
     "noResultsTitle": "No guides match these filters",
@@ -40362,7 +40362,6 @@
       "related": "Related guides",
       "source": "Source: {{ audience }} manual, section {{ number }}.",
       "index": "In this guide",
-      "ask": "Ask the assistant",
       "limits": "Limits and reversibility",
       "spanishOnly": "This guide is available in Spanish only.",
       "blocks": {

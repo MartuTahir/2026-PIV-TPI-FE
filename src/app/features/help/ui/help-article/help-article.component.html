@@ -1,11 +1,11 @@
 <a
   genericButton
-  variant="link"
+  variant="secondary"
+  size="sm"
   [routerLink]="[]"
   [queryParams]="{ article: null }"
   queryParamsHandling="merge"
 >
-  <generic-icon name="arrow-left" [size]="18" />
   {{ 'helpCenter.back' | t }}
 </a>
 <div class="layout">
@@ -85,8 +85,5 @@
         </li>
       }
     </ol>
-    <generic-button variant="primary" size="sm" (click)="askAssistant.emit()">
-      {{ 'helpCenter.manual.ask' | t }}
-    </generic-button>
   </nav>
 </div>

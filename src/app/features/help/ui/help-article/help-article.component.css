@@ -57,7 +57,6 @@ p {
 }
 
 .lead {
-  max-width: 70ch;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-title-3);
 }
@@ -167,4 +166,9 @@ p {
     border-inline-start-color: var(--tpi-primary);
     color: var(--tpi-primary);
   }
+}
+
+/* The back button keeps the width of its text instead of stretching across the grid. */
+:host > a {
+  justify-self: start;
 }

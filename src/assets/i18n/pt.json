@@ -39161,7 +39161,7 @@
     "tasks": "Tarefas para começar",
     "results": "Resultados da busca",
     "clearFilters": "Mostrar todos os guias",
-    "back": "Voltar à central de ajuda",
+    "back": "Voltar",
     "goal": "O que você vai conseguir:",
     "tip": "Lembre-se",
     "noResultsTitle": "Nenhum guia corresponde a esses filtros",
@@ -40362,7 +40362,6 @@
       "related": "Guias relacionados",
       "source": "Fonte: Manual de {{ audience }}, seção {{ number }}.",
       "index": "Neste guia",
-      "ask": "Pergunte ao assistente",
       "limits": "Limites e reversibilidade",
       "spanishOnly": "Este guia está disponível apenas em espanhol.",
       "blocks": {

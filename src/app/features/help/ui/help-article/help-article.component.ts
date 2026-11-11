@@ -5,11 +5,10 @@ import {
   ElementRef,
   inject,
   input,
-  output,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { HELP_SECTION_ORDER, HelpFeatureDetail } from '../../data-access/help-manual.models';
@@ -18,7 +17,7 @@ import { HelpBlockComponent } from '../help-block/help-block.component';
 /** Open guide of the manual: purpose, where the screen is, its blocks, an index and related guides. */
 @Component({
   selector: 'app-help-article',
-  imports: [RouterLink, GenericButton, GenericButtonStyle, GenericIcon, HelpBlockComponent, TPipe],
+  imports: [RouterLink, GenericButtonStyle, HelpBlockComponent, TPipe],
   templateUrl: './help-article.component.html',
   styleUrl: './help-article.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,7 +28,6 @@ export class HelpArticleComponent {
   readonly guide = input.required<HelpFeatureDetail>();
   /** Route of the screen the guide describes, already scoped to the organization; null hides the button. */
   readonly screenPath = input<string | null>(null);
-  readonly askAssistant = output<void>();
 
   /** The blocks present, in the order of the SDD; a missing one is left out of body and index. */
   readonly sections = computed(() =>

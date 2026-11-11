@@ -47,12 +47,12 @@
   } @else if (article(); as guide) {
     <a
       genericButton
-      variant="link"
+      variant="secondary"
+      size="sm"
       [routerLink]="[]"
       [queryParams]="{ article: null }"
       queryParamsHandling="merge"
     >
-      <generic-icon name="arrow-left" [size]="18" />
       {{ 'helpCenter.back' | t }}
     </a>
     <article class="guide">
@@ -321,11 +321,13 @@
         </h2>
         @if (chapters().length) {
           <div class="list-actions">
-            <generic-button variant="secondary" size="sm" (click)="expandAll()">
-              {{ 'helpCenter.expandAll' | t }}
-            </generic-button>
-            <generic-button variant="secondary" size="sm" (click)="collapseAll()">
-              {{ 'helpCenter.collapseAll' | t }}
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="isSearching()"
+              (click)="toggleAll()"
+            >
+              {{ (allOpen() ? 'helpCenter.collapseAll' : 'helpCenter.expandAll') | t }}
             </generic-button>
           </div>
           <app-help-guide-list
