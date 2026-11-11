@@ -1579,6 +1579,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * Once the author has answered, the control stays while the backend judges that answer. A new request drops
    * the previous resolution, so asking alone would unmount the control, and the focus with it, until the reply
    * arrives, and for good if the request fails.
+   * The store reads a function as chosen only for a standalone JavaScript pick, so a function kept from
+   * an old draft of a TypeScript pick never counts here and never brings the control back.
    */
   readonly offersFunctionChoice = computed(() => {
     const selection = this.form.selection;

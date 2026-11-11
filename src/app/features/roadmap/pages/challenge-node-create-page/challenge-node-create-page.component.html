@@ -859,8 +859,9 @@
                       }
                     </div>
 
-                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, always on
-                         screen and enabled once picked), and what it is for. -->
+                    <!-- One technology: the pick, what it runs as (JavaScript: its choice, enabled once
+                         picked; picked alone it appears when the backend asks for it, and next to
+                         another technology it is always there), and what it is for. -->
                     <ng-template #technologyRow let-row>
                       <div class="cn-tech-row" [class.is-picked]="row.picked">
                         <div class="cn-tech-pick">
